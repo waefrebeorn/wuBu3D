@@ -26,9 +26,10 @@ $(OBJ):
 # entry point) must not come along — with it the link is a duplicate-symbol error. The Wua headers live
 # under $(WUA)/src, not src/, so the include path is explicit.
 HOST_OBJS = $(filter-out $(OBJ)/wu_main.o,$(OBJS))
-host: $(OBJS) wuapi.c
+host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -I$(WUA)/src -o wu3d_host wuapi.c $(HOST_OBJS) $(WUA)/src/*.o -lm
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -o wu3d_host wua/wua_engine.c wua/wua_bind.c \
+	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WUA)/src/*.o -lm
 
 run: wu3d
 	./wu3d

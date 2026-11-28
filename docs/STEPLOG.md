@@ -1457,6 +1457,28 @@ without the fix is not recorded here.
   layout, Lua surface) and the binding it wants is an editor applet over this film record.
 - **STATUS: CLOSED for the Lua surface; OPEN on the wua/ split and .wet/.**
 
+### Step 0079 — `wuapi.c` split into `wua/`: four units, one concern each
+- **Was:** one 532-line file at the repo root doing four jobs — the plain-C engine object, the Lua bindings, the film
+  bindings and the host's own tests — in a directory that already held 130 unrelated scratch files.
+- **Now:** `wua/` holds four translation units plus one header:
+  - `wua_engine.c` (156 lines) — the engine object: scene, light rig, primitives, transforms, one render call. Knows
+    nothing about Lua.
+  - `wua_bind.c` (274) — the `wu` table, one host function per engine call, and the film record. The only unit that
+    includes the VM's header for a reason.
+  - `wua_tests.c` (111) and `wua_main.c` (42) — the host's checks and `main`.
+  - `wua_engine.h` — the smallest set of declarations that lets those four talk, and **wua's header, not the
+    engine's**: no engine module includes it, so the engine's headers stay as narrow as they were. A host header that
+    engine code started including would be exactly the god header this tree avoids.
+- **Two link errors, both instructive:** `Wu` was defined twice (once in the new header, once in the extracted text),
+  and `g_pass`/`g_fail` were *defined* here although the engine's test harness already defines them — the same
+  duplicate-definition class the split of `wu_tests.c` hit, so the rule is now written at the site: definitions live
+  in the harness, this file only declares them.
+- **Verified after the split:** `make host` → **0 warnings, 0 errors**; `./wu3d_host examples/film.lua /tmp/lua.ppm` →
+  `declared from Lua: 4.0`, soundtrack written, **83,423 px** rendered, **17 passed, 0 failed**; engine suite
+  unchanged at **362/362**.
+- **Nothing in `src/` or `wua/` is now over 530 lines**, and `wuapi.c` no longer exists at the repo root.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
