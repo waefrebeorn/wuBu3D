@@ -15,6 +15,7 @@
 #include "wu_denoise.h"
 #include "wu_grab.h"
 #include "wu_sim.h"
+#include "wu_brdf.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2284,6 +2285,57 @@ void test_all(void)
         /* and it cannot produce a value outside the frame's range, however hard it is pushed */
         CHECK(post_sharpen_px(0.98f, 0.2f, 5.0f) <= 1.0f && post_sharpen_px(0.02f, 0.8f, 5.0f) >= 0.0f,
               "post: sharpen clamps into [0,1] -> %.3f", post_sharpen_px(0.98f, 0.2f, 5.0f));
+    }
+
+    /* --- BRDF terms: refraction, absorption, Fresnel, coat, sheen --- */
+    {
+        /* straight-on refraction through glass must bend and stay a unit vector */
+        V3 d = vnorm(v3(0.4f, -1.0f, 0.0f));
+        V3 out;
+        int rc = brdf_refract(d, v3(0, 0, 1), 1.5f, &out);
+        CHECK(rc == 0 && fabsf(vlen(out) - 1.0f) < 1e-5f && vdot(out, d) > 0.0f,
+              "brdf: refraction keeps a unit direction pointing forward -> |d| %.4f", vlen(out));
+
+        /* TIR needs light LEAVING a dense medium: eta = 1/ior > 1 only when ior < 1, so the incident medium
+           is glass and the far side is air. Testing it with ior 2.42 (entering diamond) can never produce
+           total internal reflection — the first version of this assertion was asking for an impossible case. */
+        V3 grazing = vnorm(v3(1.0f, 0.02f, 0.0f));
+        V3 tir;
+        int rct = brdf_refract(grazing, v3(0, 0, 1), 0.66f, &tir);
+        CHECK(rct == -1 && fabsf(tir.x) < 1e-9f,
+              "brdf: total internal reflection is reported, not faked -> rc %d", rct);
+
+        /* Beer-Lambert: no thickness is no absorption, and doubling thickness squares the transmission */
+        V3 none = brdf_beer_lambert(v3(1.0f, 1.0f, 1.0f), 0.0f);
+        V3 t1 = brdf_beer_lambert(v3(1.0f, 1.0f, 1.0f), 0.5f);
+        V3 t2 = brdf_beer_lambert(v3(1.0f, 1.0f, 1.0f), 1.0f);
+        CHECK(fabsf(none.x - 1.0f) < 1e-6f && fabsf(t2.x - t1.x * t1.x) < 1e-6f && t1.x > 0.5f,
+              "brdf: absorption is exponential in thickness -> %.4f, %.4f (squared %.4f)", t1.x, t2.x, t1.x * t1.x);
+
+        /* and a red-absorbing medium keeps more red than green — the reason glass tints */
+        V3 tint = brdf_beer_lambert(v3(0.2f, 1.2f, 1.2f), 1.0f);
+        CHECK(tint.x > tint.y * 2.0f, "brdf: a channel with less sigma survives more -> %.3f vs %.3f", tint.x, tint.y);
+
+        /* F0 from IOR: the textbook values, which is the only reason this function is trustworthy */
+        CHECK(fabsf(brdf_ior_to_f0(1.5f) - 0.04f) < 0.005f && fabsf(brdf_ior_to_f0(1.0f)) < 1e-9f,
+              "brdf: F0(glass 1.5) ~ 0.04 and F0(1.0) = 0 -> %.4f, %.4f",
+              brdf_ior_to_f0(1.5f), brdf_ior_to_f0(1.0f));
+
+        /* clearcoat: strongest head-on, and coat 0 switches it off entirely (control) */
+        float c_head = brdf_clearcoat(1.0f, 1.0f, 1.0f);
+        float c_graze = brdf_clearcoat(0.2f, 0.1f, 1.0f);
+        CHECK(c_head > c_graze && brdf_clearcoat(1.0f, 1.0f, 0.0f) == 0.0f,
+              "brdf: clearcoat peaks head-on and switches off at 0 -> %.4f vs %.4f", c_head, c_graze);
+
+        /* sheen: grows toward grazing angles, and amount 0 is the identity */
+        float s_face = brdf_sheen(1.0f, 0.4f, 1.0f);
+        float s_edge = brdf_sheen(0.1f, 0.4f, 1.0f);
+        CHECK(s_edge > s_face && brdf_sheen(0.1f, 0.4f, 0.0f) == 0.0f,
+              "brdf: sheen rises toward grazing -> %.3f face vs %.3f edge", s_face, s_edge);
+        /* rough cloth has a broader, weaker rim than smooth cloth */
+        CHECK(brdf_sheen(0.5f, 1.0f, 1.0f) > brdf_sheen(0.5f, 0.05f, 1.0f),
+              "brdf: rough cloth has the broader sheen -> %.3f vs %.3f",
+              brdf_sheen(0.5f, 1.0f, 1.0f), brdf_sheen(0.5f, 0.05f, 1.0f));
     }
 }
 

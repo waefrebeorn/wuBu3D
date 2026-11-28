@@ -783,6 +783,29 @@ without the fix is not recorded here.
 - **legacy/ stays at 3.**
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0049 — the BRDF five, and an assertion that asked for an impossible case
+- **Claim:** refraction, absorption, Fresnel, coat and sheen are one subject — what a surface does to light
+  where it is hit — and belong in one module with no Frame, no allocation and no globals.
+- **Evidence:** new module `src/wu_brdf.c`, suite **246/246**:
+  - refraction returns a **unit** direction pointing forward (|d| **1.0000**);
+  - total internal reflection returns **−1** with a zeroed direction rather than a NaN;
+  - Beer-Lambert: zero thickness → **1.0000**, and doubling thickness **squares** transmission
+    (0.6065 → 0.3679, and 0.6065² = 0.3679 exactly);
+  - a channel with less sigma survives more (**0.819** vs **0.301**), which is why glass tints;
+  - F0(glass 1.5) = **0.0400**, F0(1.0) = **0.0000** — the textbook values, which is the only reason to
+    trust the function;
+  - clearcoat peaks head-on (**14.148** vs **0.0002** at grazing) and is exactly **0** at coat 0;
+  - sheen rises toward grazing (**0.454** vs **0.000** face-on) and rough cloth has the broader rim
+    (**0.125** vs **0.000**).
+- **The bad assertion:** I asked for total internal reflection with `ior = 2.42`, i.e. light *entering*
+  diamond. TIR needs eta = 1/ior > 1, so it can only happen leaving a dense medium; the case was impossible
+  and the function was right to return 0. Fixed by inverting the geometry (glass → air, ior 0.66). An
+  assertion can encode a misunderstanding just as easily as code can.
+- **Note on the clearcoat magnitude:** 14.1 is a GGX *distribution* term at normal incidence, not a final
+  radiance. It is large by construction and is meant to be multiplied by NdotL and the Fresnel-weighted base.
+- **legacy/ stays at 3** — `render3.c` keeps fifteen functions, all named in the table.
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates
