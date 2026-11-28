@@ -48,6 +48,12 @@ Cartoon gradients band at 8 bits after fog. Gate: round-trip a frame through the
 
 ## DONE
 
+### 8-10. Face decals, captions, colour grading — DONE
+`node_face()` parents eye/mouth cards to a head (two-sided, unlit, so they travel with it and never go
+dark); `draw_caption()` paints screen-space type after the grade; `grade_pass()` with DAY/NIGHT/SUNSET/
+HORROR presets. Gate: eyes paint 2,799 dark px, decals follow the head, caption 1,170 px, DAY identity,
+NIGHT r 56->19 and blue/red 0.72 -> 1.30. Suite 66/66.
+
 ### 1. Shadow map — DONE
 Light-space depth map (`shadow_build`/`shadow_draw`/`shadow_raster_tri`), one 256x256 map, `shadow_at`
 unchanged. Gate output:

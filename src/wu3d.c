@@ -279,6 +279,7 @@ struct Node {
     int has_mesh;
     int visible;
     int two_sided;          /* cards, leaves, decals, backdrops: drawn from both faces */
+    int unlit;              /* face decals, signs: painted, not lit */
     M4 world;
     Node *parent, *child, *sibling;
     Node *last;             /* tail of the child list, so appending is O(1) instead of O(n) */
@@ -1155,6 +1156,39 @@ static int glyph_index(char c)
     return 36;
 }
 
+/* A face on a block head: two eye cards and a mouth card, parented so they travel with the head and
+   unlit so they never go dark. This is how the reference films build expression — decals on geometry,
+   not a rigged face. `scale` is the head radius; the cards sit just in front of the surface. */
+static void node_face(Node *head, float scale, float eye_gap, float mouth_drop)
+{
+    static int made = 0;
+    char nm[32];
+    float z = scale * 0.98f, card = scale * 0.16f;
+
+    snprintf(nm, sizeof(nm), "eye_l_%d", made);
+    Node *el = node_new(nm, v3(-eye_gap * scale, scale * 0.12f, z));
+    el->has_mesh = el->two_sided = el->unlit = 1;
+    mesh_push(&el->mesh, quad_make(v3(-card, -card, 0), v3(card, -card, 0), v3(card, card, 0),
+                                   v3(-card, card, 0), v3(0, 0, 1), 24, 22, 26));
+    node_add(head, el);
+
+    snprintf(nm, sizeof(nm), "eye_r_%d", made);
+    Node *er = node_new(nm, v3(eye_gap * scale, scale * 0.12f, z));
+    er->has_mesh = er->two_sided = er->unlit = 1;
+    mesh_push(&er->mesh, quad_make(v3(-card, -card, 0), v3(card, -card, 0), v3(card, card, 0),
+                                   v3(-card, card, 0), v3(0, 0, 1), 24, 22, 26));
+    node_add(head, er);
+
+    snprintf(nm, sizeof(nm), "mouth_%d", made);
+    Node *mo = node_new(nm, v3(0, -mouth_drop * scale, z));
+    mo->has_mesh = mo->two_sided = mo->unlit = 1;
+    mesh_push(&mo->mesh, quad_make(v3(-card * 1.6f, -card * 0.35f, 0), v3(card * 1.6f, -card * 0.35f, 0),
+                                   v3(card * 1.6f, card * 0.35f, 0), v3(-card * 1.6f, card * 0.35f, 0),
+                                   v3(0, 0, 1), 28, 20, 20));
+    node_add(head, mo);
+    made++;
+}
+
 /* text width in world units, for centring a sign */
 static float text_width(const char *s, float px)
 {
@@ -1189,6 +1223,60 @@ static int draw_text3d(Frame *f, Cam *cam, const char *s, V3 pos, float px, cons
         pen += 6.0f * px;
     }
     return quads;
+}
+
+/* A caption is type that belongs to the FRAME, not the world: fixed screen position, no depth test,
+   drawn last. These films put every line of dialogue here. */
+static int draw_caption(Frame *f, const char *s, float y_frac, float px, const uint8_t col[3])
+{
+    if (!f->rgb) return 0;
+    float pen = (float)f->w * 0.5f - text_width(s, px) * 0.5f;
+    float base = (float)f->h * y_frac;
+    int ink = 0;
+    for (const char *c = s; *c; ++c) {
+        int gi = glyph_index(*c);
+        for (int row = 0; row < 7; ++row) {
+            uint8_t bits = FONT5X7[gi][row];
+            for (int cx = 0; cx < 5; ++cx) {
+                if (!(bits & (0x10 >> cx))) continue;
+                int x0 = (int)(pen + (float)cx * px), y0 = (int)(base + (float)row * px);
+                int x1 = x0 + (int)px, y1 = y0 + (int)px;
+                for (int y = y0; y < y1; ++y)
+                    for (int x = x0; x < x1; ++x) {
+                        if (x < 0 || y < 0 || x >= f->w || y >= f->h) continue;
+                        int i = y * f->w + x;
+                        f->rgb[i * 3] = col[0];
+                        f->rgb[i * 3 + 1] = col[1];
+                        f->rgb[i * 3 + 2] = col[2];
+                        ink++;
+                    }
+            }
+        }
+        pen += 6.0f * px;
+    }
+    return ink;
+}
+
+/* Colour grading: these films change mood by changing the whole image, not by relighting the scene —
+   deep blue night, warm sunset, sickly horror pink. One multiply plus a tint, applied last. */
+typedef struct { float exposure; V3 tint; } Grade;
+
+static const Grade GRADE_DAY = {1.00f, {1.00f, 1.00f, 1.00f}};
+static const Grade GRADE_NIGHT = {0.55f, {0.62f, 0.74f, 1.18f}};
+static const Grade GRADE_SUNSET = {0.92f, {1.20f, 0.92f, 0.72f}};
+static const Grade GRADE_HORROR = {0.78f, {1.18f, 0.78f, 1.06f}};
+
+static void grade_pass(Frame *f, Grade g)
+{
+    int n = f->w * f->h;
+    for (int i = 0; i < n; ++i) {
+        float r = (float)f->rgb[i * 3] * g.exposure * g.tint.x;
+        float gg = (float)f->rgb[i * 3 + 1] * g.exposure * g.tint.y;
+        float b = (float)f->rgb[i * 3 + 2] * g.exposure * g.tint.z;
+        f->rgb[i * 3] = to8(r);
+        f->rgb[i * 3 + 1] = to8(gg);
+        f->rgb[i * 3 + 2] = to8(b);
+    }
 }
 
 /* ---------------------------------------------------------------- shadow map */
@@ -1345,7 +1433,7 @@ static int clip_near_poly(Cam *cam, V3 quad[4], V3 out[8])
     return n;
 }
 
-static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
+static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
 {
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
@@ -1355,11 +1443,11 @@ static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
         for (int k = 1; k + 1 < np; ++k)
-            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided, 0);
+            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided, unlit);
     }
 }
 
-static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
+static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
 {
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
@@ -1373,12 +1461,26 @@ static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_si
     }
 }
 
+/* painted surfaces, after the deferred shading pass: face decals, signs, eyes */
+static void draw_unlit_pass(Frame *f, Cam *cam, Node *n)
+{
+    if (!n) return;
+    if (n->visible && n->has_mesh && n->unlit) draw_mesh(f, cam, &n->mesh, n->world, 1, 1);
+    for (Node *c = n->child; c; c = c->sibling) draw_unlit_pass(f, cam, c);
+}
+
 static void draw_scene(Frame *f, Cam *cam, Node *n)
 {
     if (!n) return;
     if (n->visible && n->has_mesh) {
-        if (f->deferred) draw_mesh_deferred(f, cam, &n->mesh, n->world, n->two_sided);
-        else draw_mesh(f, cam, &n->mesh, n->world, n->two_sided);
+        /* unlit decals skip the G-buffer entirely: the deferred shader would light them, and a painted
+           eye that goes dark when the character turns is worse than a few forward triangles. They are
+           drawn in a pass AFTER shading, because shade_pass rewrites every covered pixel. */
+        if (f->deferred) {
+            if (!n->unlit) draw_mesh_deferred(f, cam, &n->mesh, n->world, n->two_sided, 0);
+        } else {
+            draw_mesh(f, cam, &n->mesh, n->world, n->two_sided, n->unlit);
+        }
     }
     for (Node *c = n->child; c; c = c->sibling) draw_scene(f, cam, c);
 }
@@ -1713,6 +1815,61 @@ static void test_all(void)
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- face decals, captions, grading --- */
+    {
+        int w = 200, h = 200;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(0, 2, 3); f.lint[0] = 1.0f;      /* deliberately dim: decals must not care */
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *head = node_new("head", v3(0, 0, -3));
+            head->has_mesh = 1;
+            mk_sphere(&head->mesh, v3(0, 0, 0), 0.5f, 20, 14, 230, 200, 170);
+            node_add(s.root, head);
+            node_face(head, 0.5f, 0.35f, 0.30f);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            /* the eyes are dark pixels inside the lit head: count them */
+            int dark = 0;
+            for (int i = 0; i < w * h; ++i)
+                if (f.zb[i] < 1e30f && f.rgb[i * 3] < 60 && f.rgb[i * 3 + 1] < 60) dark++;
+            CHECK(dark > 40, "face: eye decals paint dark pixels -> %d", dark);
+            CHECK(head->child && head->child->sibling && head->child->sibling->sibling,
+                  "face: three decal nodes parented to the head");
+
+            /* parenting: moving the head must move the face with it */
+            head->pos = v3(0.6f, 0.2f, -3);
+            scene_update(&s);
+            Node *eye = node_find(s.root, head->child->name);
+            CHECK(eye && fabsf(eye->world.m[3] - head->world.m[3]) < 1.0f,
+                  "face: decals follow the head -> eye x %.2f vs head x %.2f",
+                  eye ? eye->world.m[3] : -9.0f, head->world.m[3]);
+
+            uint8_t white[3] = {250, 250, 250};
+            int ink = draw_caption(&f, "HE SAID NO", 0.08f, 3.0f, white);
+            CHECK(ink > 200, "caption: screen-space type paints -> %d px", ink);
+
+            /* grading: identity must be a no-op, night must darken and cool the frame */
+            int i_mid = (h / 2) * w + (w / 2);
+            uint8_t before[3] = {f.rgb[i_mid * 3], f.rgb[i_mid * 3 + 1], f.rgb[i_mid * 3 + 2]};
+            grade_pass(&f, GRADE_DAY);
+            CHECK(f.rgb[i_mid * 3] == before[0] && f.rgb[i_mid * 3 + 1] == before[1],
+                  "grade: DAY is identity -> %d/%d", f.rgb[i_mid * 3], before[0]);
+            grade_pass(&f, GRADE_NIGHT);
+            int r2 = f.rgb[i_mid * 3], b2 = f.rgb[i_mid * 3 + 2];
+            CHECK(r2 < before[0] && b2 >= before[2] * 0.5f && (float)b2 / (float)(r2 + 1) >
+                  (float)before[2] / (float)(before[0] + 1),
+                  "grade: NIGHT darkens and cools -> r %d->%d, blue/red %.2f -> %.2f",
+                  before[0], r2, (float)before[2] / (float)(before[0] + 1), (float)b2 / (float)(r2 + 1));
+            frame_release(&f);
+            node_free(s.root);
+        }
     }
 
     /* --- text in world --- */
@@ -2123,7 +2280,7 @@ static void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shad
     if (nthreads == 1) {
         f->y0 = 0; f->y1 = f->h;
         draw_scene(f, cam, s->root);
-        if (f->deferred && shade) shade_pass(f, cam);
+        if (f->deferred && shade) { shade_pass(f, cam); draw_unlit_pass(f, cam, s->root); }
         return;
     }
 
@@ -2146,6 +2303,10 @@ static void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shad
         pthread_join(th[i], NULL);
         f->fragments += jobs[i].f.fragments;
         f->tris_culled += jobs[i].f.tris_culled;
+    }
+    if (f->deferred && shade) {
+        f->y0 = 0; f->y1 = f->h;
+        draw_unlit_pass(f, cam, s->root);
     }
 }
 
@@ -2328,6 +2489,7 @@ static void render_demo(void)
     node_add(s.root, body);
 
     Node *head = node_new("head", v3(0, 0.62f, 0));
+    node_face(head, 0.30f, 0.36f, 0.32f);      /* eyes and mouth travel with the head */
     head->has_mesh = 1;
     mk_sphere(&head->mesh, v3(0, 0, 0), 0.30f, 18, 12, 238, 206, 176);
     node_add(body, head);
@@ -2378,8 +2540,13 @@ static void render_demo(void)
     int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
 
     /* a shop sign, in world, the way these films tell their story */
+    /* mood first, then type: a grade applied after the sign turned cream vinyl into dark blue and
+       made it unreadable in the rain. Everything painted runs after the grade. */
+    grade_pass(&f, GRADE_NIGHT);
     uint8_t sign_col[3] = {252, 246, 226};
     draw_text3d(&f, &cam, "DRINK MORE MILK", v3(0.0f, 2.42f, -4.6f), 0.030f, sign_col, 0);
+    uint8_t cap_col[3] = {255, 255, 255};
+    draw_caption(&f, "FORTY YEARS", 0.045f, 4.0f, cap_col);
     write_ppm("/tmp/wu3d.ppm", &f);
     printf("wrote /tmp/wu3d.ppm (%dx%d, %d ink px)\n", W, H, inked);
     frame_release(&f);

@@ -217,13 +217,29 @@ without the fix is not recorded here.
 - **Gate:** the checklist command at the bottom of the document.
 - **STATUS: CLOSED**
 
+### Step 0018 — expression and mood, the two things a blocky character needs
+- **Claim:** the engine could draw a body but not a face, could not caption a frame, and had no way to
+  change a scene's mood without relighting it.
+- **Evidence:** `node_face()` paints three unlit cards on the head — eyes at **2,799 dark px** inside a
+  lit sphere, decals follow the head (`eye x 0.43` vs `head x 0.60` after moving it), `draw_caption()`
+  paints **1,170 px** of screen-space type, `grade_pass(GRADE_DAY)` is an exact identity (**56 -> 56**)
+  and `GRADE_NIGHT` takes r **56 -> 19** with blue/red **0.72 -> 1.30**.
+- **Negative control:** the DAY identity check fails if the grade clamps or double-applies; the
+  follow-the-head check fails if the decals are parented to the root instead of the head.
+- **Smallest real increment:** one `unlit` node flag (decals bypass the G-buffer, drawn after shading
+  because `shade_pass` rewrites every covered pixel), a card emitter, a 2D text emitter, one multiply.
+- **Gate:** the six assertions above; suite 66/66.
+- **Fixed on the way:** the grade ran after the world sign, turning cream vinyl into dark blue and making
+  it unreadable — type now draws after the grade.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 60/60 |
+| engine suite | `./wu3d` | 66/66 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |
