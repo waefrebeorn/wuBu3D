@@ -189,6 +189,34 @@ without the fix is not recorded here.
 - **Gate:** frame output `wrote /tmp/wu3d.ppm (540x960, 2842 ink px)` and the image reads cream.
 - **STATUS: CLOSED**
 
+### Step 0016 — the relay's hashed identity was not in the allowlist
+- **Claim:** `/goal` on this deployment fails with the generic failure reply because the relay delivers a
+  hashed principal (`h:3dcd2e55ee`) while `TELEGRAM_ALLOWED_USERS` held only the numeric id, so an event
+  without the relay-delegation marker falls through to the plain allowlist and is refused.
+- **Evidence:** gateway log at the failure moment — `15:36:24 [Relay] Sending response (427 chars)`,
+  then `15:36:27 ERROR gateway.platforms.base: [Relay] Error handling message: permission_denied`, then
+  `15:36:50 inbound message: platform=telegram user=h:3dcd2e55ee`. Admission refuses at
+  `gateway/session_envelope.py: _refuse(event, 'permission_denied', 'user_not_authorized')`, and the chat
+  renders `gateway.errors.generic_failed` plus the failure reaction.
+- **Negative control:** the runtime's own matcher over the old list returns False for the hashed id; over
+  the new list — `relay hashed id allowed: True`, `numeric id allowed: True`, `a stranger allowed: False`.
+- **Smallest real increment:** append the relay's hashed principal to `TELEGRAM_ALLOWED_USERS` (2 entries).
+  Not `allow_all_users`, which would admit any relay-authenticated sender.
+- **Gate:** the three matcher results above; needs a gateway restart to load the environment.
+- **Also recorded:** `goals.max_turns` was 20 for gateway goals regardless of `agent.max_turns`; now 666.
+- **STATUS: CLOSED (pending restart to take effect)**
+
+### Step 0017 — every gate that can refuse /goal or /loop, written down
+- **Claim:** the refusals seen on this surface came from eight distinct layers, not one bug.
+- **Evidence:** `docs/CLOUD_SURFACE.md` — relay identity hashing, the cron approval gate, the separate
+  `goals.max_turns` budget, judge 429 auto-pause, mid-run rejection by design, admin-only gates, silent
+  manager-unavailable, and the relay command manifest omitting goal/loop.
+- **Negative control:** each entry names the log line or code path that produces it, so a reader can check
+  the claim rather than trust it.
+- **Smallest real increment:** one page, re-checkable after any restart.
+- **Gate:** the checklist command at the bottom of the document.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

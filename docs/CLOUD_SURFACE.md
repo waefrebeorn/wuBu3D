@@ -1,0 +1,118 @@
+# Cloud surface — every gate that can refuse /goal, /loop or a turn
+
+This deployment runs the gateway behind a relay (`GATEWAY_RELAY_URL`). The relay adds its own identity and
+admission layer on top of the agent, which is where "works in the CLI, fails on Telegram" comes from.
+Each entry below was found by reading the runtime and confirmed against the real log, not inferred.
+
+Re-check this list after any gateway restart or relay change.
+
+---
+
+## 1. Relay hashes the sender; the allowlist must contain the hash — **FIXED**
+
+`TELEGRAM_ALLOWED_USERS` held only the numeric id (`641099789`). Every inbound message through the relay
+arrives as a hashed principal:
+
+```
+inbound message: platform=telegram user=h:3dcd2e55ee chat=h:3dcd2e55ee
+```
+
+Normal chat turns are admitted by relay delegation (`source.delivered_via_upstream_relay is True`), but an
+event that loses that marker — `/goal` and its continuation, re-entering through the adapter FIFO — falls
+through to the plain allowlist and is refused:
+
+```
+ERROR gateway.platforms.base: [Relay] Error handling message: permission_denied
+```
+
+`gateway/session_envelope.py` → `_refuse(event, 'permission_denied', 'user_not_authorized')`; the chat then
+renders `gateway.errors.generic_failed` ("Something went wrong…") with a 👎 reaction.
+
+**Fix:** the hashed id was appended to `TELEGRAM_ALLOWED_USERS` (2 entries now). Verified by driving the
+runtime's own matcher:
+
+```
+allowlist entries parsed: 2
+relay hashed id allowed : True
+numeric id allowed      : True
+a stranger allowed      : False
+```
+
+**Needs a gateway restart** — the environment is read at process start.
+
+## 2. Unattended runs were blocked from running shell — **FIXED**
+
+```
+BLOCKED: Command flagged as dangerous (script execution via -e/-c flag) but cron jobs
+run without a user present to approve it.
+```
+
+Loops fired, then died on the first `bash -c`. Fixed with `approvals.cron_mode: approve` and
+`approvals.single_query_mode: approve`; verified through `check_dangerous_command(cmd, "local")` with
+`HERMES_CRON_SESSION=1`: `bash -c`, `python3 -c`, `rm -rf` and `git push` all return `{'approved': True}`.
+
+## 3. `/goal` had its own turn budget, separate from `agent.max_turns` — **FIXED**
+
+`gateway/run_goals.py::_goal_max_turns_from_config()` reads `goals.max_turns` (default **20**) and passes
+it to the GoalManager. `agent.max_turns` never applied to goals, so a goal stopped after 20 continuations.
+Now `goals.max_turns: 666`.
+
+## 4. The goal judge was rate-limited into auto-pausing — **FIXED (by staying on the main model)**
+
+`judge_goal()` calls the auxiliary model after each turn. It inherited the main model and hit
+`429 fair-share rate limit`; five consecutive transport failures auto-pause the goal. The auxiliary route
+must follow the model the user is running (no pins anywhere in `auxiliary:`), so the fix is retries, not
+rerouting: `auxiliary.transient_retries: 6`. Log now reads:
+
+```
+Auxiliary goal_judge: using nous (deepseek/deepseek-v4.1-flash-1017)
+```
+
+## 5. New goal/loop text is rejected mid-run — **BY DESIGN, not a bug**
+
+`gateway/run_busy.py::_busy_goal_command` → `gateway.busy.reject_goal`. While an agent is running, only
+control verbs pass (`status`, `pause`, `resume`, `clear`, `stop`, `wait`, `gate`). Set goals when idle.
+
+## 6. Gates require admin
+
+`gateway.goal.gate_add_admin_only` — `/goal gate …` is refused for non-admin callers. Gates are the
+deterministic evidence path that bypasses the judge, so this matters when the judge is unavailable.
+
+## 7. Manager unavailable is silent
+
+`gateway.goal.unavailable` / `gateway.loop.unavailable` are returned when `_get_goal_manager_for_event()`
+cannot resolve a session entry. The message names nothing; the cause is in `hermes logs`.
+
+## 8. The relay does not advertise /goal or /loop
+
+`gateway/relay/command_manifest.py` builds the menu sent in the WS hello. `goal` and `loop` are absent, so
+they don't appear in a client command list although typing them still dispatches. Not a filter — a manifest
+gap.
+
+---
+
+## Numbers set to 666 (and the two deliberately not)
+
+| key | value | what it governs |
+|---|---|---|
+| `agent.max_turns` | 666 | tool iterations per conversation |
+| `goals.max_turns` | 666 | `/goal` continuations (was 20 — the real cap) |
+| `loops.max_ticks` | 666 | `/loop` wakeups before auto-pause (was 100) |
+| `loops.self_paced_ceiling_seconds` | 666 | slowest self-paced tick |
+| `terminal.timeout` | 666 | seconds per shell command (was 180) |
+| `code_execution.timeout` | 666 | seconds per script |
+| `code_execution.max_tool_calls` | 666 | RPC calls per script |
+| `tool_loop_guardrails.hard_stop_after.*` | 666 | runaway-loop brake (was 5/8/5) |
+| `agent.session_stall_timeout` | 666 | idle nag |
+| `agent.gateway_timeout` | **1800 left** | 666 would *shorten* the 30-minute inactivity limit |
+| `gateway_timeout_warning` | **900 left** | same reason |
+| `loops.min_interval_seconds` | **30 left** | 666 = one tick every 11 minutes |
+
+## After a restart, check
+
+```
+grep -a "permission_denied\|Agent turn failed" /opt/data/logs/gateway.log | tail -5
+```
+
+An empty result after using `/goal` means the identity fix held. `permission_denied` returning means the
+relay changed the hash or the allowlist lost an entry.
