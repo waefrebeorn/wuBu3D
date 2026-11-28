@@ -71,6 +71,11 @@ lua_gate: film_lua
 	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
+# size_gate: "no monolithic files" as a number. Fails on any hand-written file over 600 lines and prints the largest.
+.PHONY: size_gate
+size_gate:
+	@python3 tools/size_gate.py
+
 # test_census: every test file on disk must be reachable from test_all(). A test that is compiled and never called
 # contributes nothing while the reported total still reads like it does.
 .PHONY: test_census
@@ -141,7 +146,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers test_census lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

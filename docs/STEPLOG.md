@@ -2192,6 +2192,26 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **417/417** (8 new), `test_census` 16 defined / 16 reachable, `flags_gate` PASS with four
   picture-changing flags plus the side-effect-free export.
 
+### Step 0108 — `legacy/` retired, and "no monolithic files" made a number
+- **The last two monoliths are gone from the tree.** `legacy/render2.c` (559 lines) and `legacy/sim3.c` (529) were never
+  built, never included, never tested — and leaving them made the doctrine decorative: "no monoliths, except these two".
+  Last commit containing them: **`2718398`**, so `git show 2718398:legacy/render2.c` still works. `docs/RETIRED.md`
+  records the audit, the mapping and the four reimplementations.
+- **What made it safe was the concept audit from step 0106**, not an assumption: twenty concepts checked against the
+  whole of `src/`, four gaps found (fresnel, ggx, catmull, bezier) and all four reimplemented with gates in 0106/0107
+  before anything was removed. The work was read as a **reference**, not carried as a dependency.
+- **What was NOT verified, stated plainly in the doc:** the twenty concepts were each checked; the remaining functions
+  were not compared one by one for behavioural equivalence. Accepted because nothing that ships referenced them and the
+  file is one `git show` away.
+- **`tools/size_gate.py` makes the rule a build failure**: any hand-written file over **600 lines** across `src/`,
+  `tools/`, `wua/`, `wet/` fails `make check`, and the largest is printed whether it passes or not, so growth is visible
+  before it trips. Generated data is exempt by name (`wu_font_anton.h` is a baked bitmap, not a file anyone edits).
+  Negative control: a 700-line file reports `OVER: tools/zz_big.c at 700 lines (100 past the limit)` and exits 1.
+- **Current shape:** largest hand-written file **`src/wuapi.c` at 532 lines**, then `wu_tests_brdf_5.c` 509,
+  `wu_tests_pcf_1.c` 477, `tools/film_cut.c` 464 — 146 hand-written files, none near the limit except by design.
+- **Gates:** suite **417/417**, raster hash **`4b769e2962d17153`** unchanged, dupcheck 0 findings, `make check` is now
+  **eight** — pedantic, headers, **size_gate**, test_census, lua_gate, wet_gate, flags_gate, dupcheck.
+
 ---
 
 ## Standing gates
