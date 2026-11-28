@@ -88,7 +88,7 @@ read the sign. That makes **legible in-world signage a first-class requirement**
 | 265-shot timeline | `wu_cut` (`cut_new/add/…`) | exists |
 | yellow caption preset | `text_face_draw(..., col, out_col, thick)` | exists — pass `#ecfa59` and black |
 | fixed 73% anchor | `text_face_draw` takes `y_frac` | exists |
-| in-world signage on a quad | `text_face_to_buffer` → a tile, then a quad | **tile half done** (step 0061); the sampler half is still missing — see below |
+| in-world signage on a quad | `text_face_to_buffer` → `wu_tex` `tex_quad` | **done** (steps 0061–0062); no mips yet |
 | phone-screen UI inset | a separate render into a sub-rect | possible with a second `Frame`, no code path yet |
 | flat, low-AO lighting | `wu_shade` with AO off and no DOF/bloom in `wu_post` | parameters, not code |
 
@@ -99,9 +99,13 @@ Half of that was built in step 0061: `text_face_to_buffer` renders a caption int
 **same blitter** as the frame path — a gate asserts the two outputs are byte-identical over 38,577 ink pixels, so
 they cannot drift. `tools/sign_sheet.c` writes a `GRADE PAYOUTS` tile and it reads correctly.
 
-What is still missing is the other half: **texture sampling in the shading path**. `wu_shade` is flat-colour per
-quad, so a tile cannot yet be mapped onto a surface in perspective. That is the same work as research item #97
-(2.5D matte cards), and until it exists a sign can be built but not hung on a wall.
+Both halves now exist. Step 0062 added `wu_tex` — a bilinear, clamped sampler and a perspective-correct
+`tex_quad` — so a tile can be hung on a wall in perspective. `tools/card_sheet.c` renders the `GRADE PAYOUTS` tile on
+a tilted sign quad in front of a receding wall, and the text is legible and correctly foreshortened.
+
+The remaining limitation is honest: **no mip chain**, so a tile seen at a steep minification will alias. And the sign
+is lit like any surface — a *glowing* sign (the Stellan fourth film's LED board) still needs an emissive term, which
+`wu_shade` does not have.
 
 ## Reproducing
 

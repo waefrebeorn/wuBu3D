@@ -1083,6 +1083,33 @@ without the fix is not recorded here.
   colour per quad today. Same body of work as research item #97. A sign can now be built but not yet hung on a wall.
 - **STATUS: CLOSED** (tile half).
 
+### Step 0062 — `wu_tex`: a tile on a surface, perspective-correct
+- **New module `src/wu_tex.{c,h}`** (~150 lines, no allocation, includes only `wu_math`/`wu_frame`/`wu_camera`):
+  `tex_sample` (bilinear, clamped, v = 0 at the top like a PPM and like a text tile), `tex_sample8`, and
+  `tex_quad` (world-space quad in image-corner order, writes albedo + normal + world position + depth so the existing
+  shade pass lights it). This is the half the last step left open: step 0061 could build a sign, and nothing could
+  hang it.
+- **Gates (suite 318 → 322):**
+  - **bilinear exactness** — a texel centre returns that texel exactly (`0.784` = 200/255), the seam between two
+    texels is their mean (`0.392`), and both edges clamp (`0.784` / `0.000` rather than wrapping or going black);
+  - **orientation** — `v = 0` is the top row (`0.000` then `0.784` in blue on a 1×2 tile);
+  - **the perspective gate, which is the reason this module exists** — on a quad receding to the right, the boundary
+    between the two texture halves lands at **59 px**, where the projected 3D midpoint of `u = 0.5` is **58.6 px** and
+    screen-space (affine) interpolation would put it at **80.0 px**. The gate asserts within 2 px of the first and
+    more than 12 px away from the second, so it cannot pass with the cheap wrong answer;
+  - **tint is a multiply** — `0.5` on a `200` texel gives `100`, not a shifted `140`.
+- **Three wrong versions before the gate was trustworthy**, all recorded in the test source because all three looked
+  correct while being wrong: (1) far corners at world z = 10 with the eye at z = 8 — behind the camera, so the
+  near-clip guard rejected the triangles and the card drew nothing; (2) expectations computed from **world** z when
+  the projection divides by **view** z, which is what made a correct 92.9 px seam look like a 7 px bug; (3) a probe
+  that reported a stale `40` because `frame_clear` resets `rgb` but **not** `alb` — the G-buffer needed its own clear.
+- **Visual evidence:** `tools/card_sheet.c` maps the `GRADE PAYOUTS` tile from step 0061 onto a tilted sign quad in
+  front of a receding wall, with the floor and wall on their own 1×1 tiles. The headline is legible and correctly
+  foreshortened, near end taller than far end, no tearing and no upside-down text.
+- **Known open cost, stated not hidden:** no mip chain, so a tile minified far from the camera will alias. An offline
+  renderer can over-sample its way out of most of it; it is a real limitation, not a rounding error.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

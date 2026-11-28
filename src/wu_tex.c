@@ -1,0 +1,132 @@
+/* wu_tex — see wu_tex.h for why bilinear-and-clamped and why 1/z. */
+#include "wu_tex.h"
+#ifdef WU_TEX_DEBUG
+#include <stdio.h>
+#endif
+
+int tex_sample(const Tex *t, float u, float v, float out[3])
+{
+    if (!t || !t->px || t->w < 1 || t->h < 1) return 0;
+    /* texel space, then half-texel offset so u = 0 and u = 1 land ON the edge texels rather than outside them */
+    float x = u * (float)t->w - 0.5f;
+    float y = v * (float)t->h - 0.5f;
+    if (x < 0.0f) x = 0.0f;
+    if (y < 0.0f) y = 0.0f;
+    if (x > (float)(t->w - 1)) x = (float)(t->w - 1);
+    if (y > (float)(t->h - 1)) y = (float)(t->h - 1);
+    int x0 = (int)x, y0 = (int)y;
+    int x1 = x0 + 1 < t->w ? x0 + 1 : x0;
+    int y1 = y0 + 1 < t->h ? y0 + 1 : y0;
+    float fx = x - (float)x0, fy = y - (float)y0;
+    const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * 3u;
+    const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * 3u;
+    for (int k = 0; k < 3; ++k) {
+        float a = (float)r0[x0 * 3 + k] * (1.0f - fx) + (float)r0[x1 * 3 + k] * fx;
+        float b = (float)r1[x0 * 3 + k] * (1.0f - fx) + (float)r1[x1 * 3 + k] * fx;
+        out[k] = (a * (1.0f - fy) + b * fy) * (1.0f / 255.0f);
+    }
+    return 1;
+}
+
+int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
+{
+    float s[3];
+    if (!tex_sample(t, u, v, s)) return 0;
+    for (int k = 0; k < 3; ++k) {
+        float v8 = s[k] * 255.0f + 0.5f;
+        out[k] = (uint8_t)(v8 < 0.0f ? 0.0f : (v8 > 255.0f ? 255.0f : v8));
+    }
+    return 1;
+}
+
+/* One triangle of the quad. u,v arrive as the per-vertex texture coordinates and are interpolated as u/z, v/z. */
+static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float u[3], const float vv[3],
+                    V3 n, const float tint[3], int *written)
+{
+    float ax, ay, az, bx, by, bz, cx2, cy2, cz;
+    V3 va = cam_view(cam, w[0]), vb = cam_view(cam, w[1]), vc = cam_view(cam, w[2]);
+    if (va.z <= 0.05f || vb.z <= 0.05f || vc.z <= 0.05f) return;   /* no near clipping: a card, not a wall */
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx2, &cy2, &cz);
+    float area = (bx - ax) * (cy2 - ay) - (cx2 - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+
+    int gx0 = (int)floorf(fminf(ax, fminf(bx, cx2))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx2)));
+    int gy0 = (int)floorf(fminf(ay, fminf(by, cy2))), gy1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy2)));
+    if (gx1 < 0 || gy1 < 0 || gx0 > f->w - 1 || gy0 > f->h - 1) return;
+    int x0 = gx0 < 0 ? 0 : gx0, x1 = gx1 > f->w - 1 ? f->w - 1 : gx1;
+    int y0 = gy0 < 0 ? 0 : gy0, y1 = gy1 > f->h - 1 ? f->h - 1 : gy1;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (x0 > x1 || y0 > y1) return;
+
+    float inv = 1.0f / area;
+    float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    /* u/z and v/z at each vertex: the pair that interpolates linearly in screen space */
+    float ua = u[0] * iza, ub = u[1] * izb, uc = u[2] * izc;
+    float eva = vv[0] * iza, evb = vv[1] * izb, evc = vv[2] * izc;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+            float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+            float b2 = 1.0f - b0 - b1;
+            if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
+            float iz = b0 * iza + b1 * izb + b2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            if (z >= f->zb[i]) continue;
+            float uu = (b0 * ua + b1 * ub + b2 * uc) * z;      /* divide by interpolated 1/z: the perspective fix */
+            float ev = (b0 * eva + b1 * evb + b2 * evc) * z;
+#ifdef WU_TEX_DEBUG
+            if (y == 60 && (x % 10) == 0) printf("  x %3d  z %.3f  u %.4f  v %.4f\n", x, (double)z, (double)uu, (double)ev);
+#endif
+            float s[3];
+            if (!tex_sample(t, uu, ev, s)) return;
+            f->zb[i] = z;
+            f->alb[i * 3] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
+            f->alb[i * 3 + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
+            f->alb[i * 3 + 2] = (uint8_t)(s[2] * tint[2] * 255.0f + 0.5f);
+            if (f->gnrm) {
+                f->gnrm[i * 3] = n.x; f->gnrm[i * 3 + 1] = n.y; f->gnrm[i * 3 + 2] = n.z;
+            }
+            if (f->gwp) {
+                float pw = b0 * iza * z, qw = b1 * izb * z, rw = b2 * izc * z;
+                f->gwp[i * 3] = pw * w[0].x + qw * w[1].x + rw * w[2].x;
+                f->gwp[i * 3 + 1] = pw * w[0].y + qw * w[1].y + rw * w[2].y;
+                f->gwp[i * 3 + 2] = pw * w[0].z + qw * w[1].z + rw * w[2].z;
+            }
+            (*written)++;
+        }
+    }
+}
+
+int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
+{
+    if (!f || !f->zb || !f->alb || !cam || !t || !c) return 0;
+    V3 nn = vnorm(n);
+    V3 cen = vmul(vadd(vadd(c[0], c[1]), vadd(c[2], c[3])), 0.25f);
+    if (!two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) return 0;
+
+    /* corner order is (0,0),(1,0),(1,1),(0,1) */
+    static const float cu[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+    static const float cv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+    float ti[3] = { 1.0f, 1.0f, 1.0f };
+    const float *tn = tint ? tint : ti;
+    int written = 0;
+    for (int k = 0; k < 2; ++k) {
+        V3 w[3];
+        float u[3], vv3[3];
+        for (int j = 0; j < 3; ++j) {
+            int cj = tri[k][j];
+            w[j] = c[cj];
+            u[j] = cu[cj];
+            vv3[j] = cv[cj];
+        }
+        tex_tri(f, cam, t, w, u, vv3, nn, tn, &written);
+    }
+    return written;
+}
