@@ -1974,6 +1974,27 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **388/388**, `make check` green. The render path is a tool, so the film itself is the evidence —
   delivered as a 9:16 cut with blur and grade.
 
+### Step 0101 — 24 of 54 modules have no consumer, and the first two are now wired
+- **The LUT defect is a class.** `tools/usage_audit.py` counts call sites for every function prototyped in a header,
+  excluding the module that owns it, and separates production consumers from test-only ones. **344 public functions:
+  130 called from the product, 168 only from tests, 46 never called at all.** At module level, **24 of 54 have no
+  production consumer** — implemented, gated, and never shipped.
+- **The first run was wrong in a way worth recording:** it did not scan `tools/`, so the film — the product — counted as
+  nowhere. That made the whole of `wu_post` and `wu_y4m` look unused. A scope error in an audit reads exactly like a
+  finding; the fix moved 168 tests-only down from 211 and 130 production up from 84.
+- **`docs/UNUSED.md`** lists every unwired module with what it would add to a film and why it is not wired. The honest
+  summary is that the engine is broad and the film uses a narrow slice.
+- **`wu_cartoon` wired, since it is the most on-brand of the lot:** `boil_offset` is the hand-drawn shimmer that stops
+  CG silhouettes reading as machined. `film_cut --boil=<metres>` adds it to the camera eye, frame-quantised (the film is
+  on twos, and a boil that changes on a held frame fights the hold) and seeded per shot so two shots never shimmer in
+  lockstep.
+- **And the first amplitude was invisible, which the measurement said plainly:** at 0.02 m on this scene, the same
+  frame rendered with and without boil differs in **1,425 pixels by more than 2 levels**, max 49, and the best alignment
+  between the two images is **dx=0, dy=0** — a sub-pixel edge flutter, not motion. At 0.05 m the displacement is about
+  three pixels at 288p and scales with resolution, which is what a boil should be.
+- **Gates:** suite **388/388**, `make check` green. The film is the artifact: 9:16, 96 frames, blur + LUT grade + boil,
+  every one of the three now coming from a module the film actually calls.
+
 ---
 
 ## Standing gates
