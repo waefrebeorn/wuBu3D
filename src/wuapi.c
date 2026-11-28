@@ -6,7 +6,7 @@ lua.org build would have bolted someone else's runtime to our code, which is the
 
     sh scripts/fetch_wua.sh third_party
     gcc -O3 -march=native -std=c11 -I third_party/Wua/src -o wu3d_host wuapi.c \
-        third_party/Wua/src/*.o -lm
+        third_party/Wua/src/OBJ -lm        (the glob's star-slash would close this comment)
 
 The ABI is plain C — int, float, char*, void* and nothing else — because that is the surface a .NET
 P/Invoke declaration binds to:
@@ -25,6 +25,7 @@ P/Invoke declaration binds to:
 #include "wu_layout.h"
 #include "wu_camera.h"
 #include "wu_frame.h"
+#include "wu_film.h"
 #include "wu_shade.h"
 #include "wu_raster.h"
 #include "wu_text.h"
@@ -287,6 +288,73 @@ static wb_lv_value l_layout(wb_lv *L, wb_lv_value *a, int n, void *ud)
     return wb_lv_bool(1);
 }
 
+/* ---------------------------------------------------------------- film binding
+
+The engine's film record, exposed to Lua. A script declares the edit and the host renders the soundtrack from exactly
+that record — the same WuFilm the C renderer uses, so a .lua and a C caller cannot disagree about the cut.
+
+    wu.film_new(24, 8)
+    wu.film_shot{ set = 1, dur = 1.6, hold = 1, cue = 4, gain = 0.55,
+                 cx = 0, cy = 0.9, cz = 6.2, lx = 0, ly = 0.7, lz = -2, fov = 58 }
+
+Fields are FLAT (cx/cy/cz, lx/ly/lz) on purpose: reading a nested {x,y,z} array out of the VM's table needs numeric
+key handling that is easy to get subtly wrong, and a host API that fails silently on a malformed table is the exact
+class of defect this tree keeps finding. */
+
+static WuFilm *g_film;
+
+static float t_num(wb_lv *L, wb_lv_table *t, const char *k, float def)
+{
+    wb_lv_value v = wb_lv_table_get(L, t, wb_lv_str(k));
+    if (v.t == WB_LV_NUM) return (float)v.as.n;
+    if (v.t == WB_LV_INT) return (float)v.as.i;
+    return def;
+}
+
+static wb_lv_value l_film_new(wb_lv *L, wb_lv_value *a, int n, void *ud)
+{
+    (void)L; (void)ud;
+    if (g_film) { film_free(g_film); g_film = NULL; }
+    g_film = film_new((int)arg_num(a, n, 1, 16), (float)arg_num(a, n, 0, 24));
+    return wb_lv_bool(g_film != NULL);
+}
+
+static wb_lv_value l_film_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
+{
+    (void)ud;
+    if (!g_film || n < 1 || a[0].t != WB_LV_TABLE) return wb_lv_bool(0);
+    wb_lv_table *t = a[0].as.tab;
+    FilmShot s;
+    memset(&s, 0, sizeof s);
+    s.set = (int)t_num(L, t, "set", 0);
+    s.cue = (int)t_num(L, t, "cue", 0);
+    s.cue_gain = t_num(L, t, "gain", 1.0f);
+    s.fov_deg = t_num(L, t, "fov", 55.0f);
+    s.cam[0] = t_num(L, t, "cx", 0); s.cam[1] = t_num(L, t, "cy", 1); s.cam[2] = t_num(L, t, "cz", 5);
+    s.look[0] = t_num(L, t, "lx", 0); s.look[1] = t_num(L, t, "ly", 0); s.look[2] = t_num(L, t, "lz", -2);
+    int idx = film_add(g_film, t_num(L, t, "dur", 1.0f), (int)t_num(L, t, "hold", 1), &s);
+    return wb_lv_bool(idx >= 0);
+}
+
+static wb_lv_value l_film_info(wb_lv *L, wb_lv_value *a, int n, void *ud)
+{
+    (void)L; (void)a; (void)n; (void)ud;
+    if (!g_film) return wb_lv_number(0);
+    printf("film: %d shots, %.3f s, %d fps\n", film_count(g_film),
+           (double)film_duration(g_film), film_fps(g_film));
+    return wb_lv_number((double)film_duration(g_film));
+}
+
+static wb_lv_value l_film_audio(wb_lv *L, wb_lv_value *a, int n, void *ud)
+{
+    (void)L; (void)ud;
+    const char *path = arg_str(a, n, 0);
+    if (!g_film || !path) return wb_lv_bool(0);
+    int ok = film_cues_to_wav(g_film, 48000.0f, path);
+    printf("film: soundtrack %s -> %s\n", ok ? "written" : "FAILED", path);
+    return wb_lv_bool(ok);
+}
+
 /* a table of host functions, installed as the global `wu` */
 static void install_wu_table(wb_lv *L)
 {
@@ -294,6 +362,8 @@ static void install_wu_table(wb_lv *L)
         {"prim", l_prim}, {"pos", l_pos}, {"rot", l_rot}, {"scale", l_scale},
         {"hide", l_hide}, {"parent", l_parent}, {"light", l_light}, {"fog", l_fog},
         {"count", l_count}, {"x", l_x}, {"y", l_y}, {"layout", l_layout},
+        {"film_new", l_film_new}, {"film_shot", l_film_shot},
+        {"film_info", l_film_info}, {"film_audio", l_film_audio},
     };
     const int nf = (int)(sizeof(fns) / sizeof(fns[0]));
     wb_lv_table *t = wb_lv_table_new(L, 0, nf);

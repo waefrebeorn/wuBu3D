@@ -1435,6 +1435,28 @@ without the fix is not recorded here.
      two of them before noticing.
 - **STATUS: CLOSED.**
 
+### Step 0078 — WUA in the repo: Lua declares the edit, the host renders it
+- **The standing order** ("WUA for Lua in repo") was satisfied only as a fetch script and a root-level `wuapi.c`
+  that knew about primitives and nothing about the film record. **Wua** (slerm-Lua, the ground-up Lua 5.4) builds here
+  and its own LV-script tests pass **14/14**; what was missing was the binding to everything built this week.
+- **New Lua surface:** `wu.film_new(fps, cap)`, `wu.film_shot{…}`, `wu.film_info()`, `wu.film_audio(path)`.
+  A shot table is **flat** (`cx/cy/cz`, `lx/ly/lz`) on purpose: reading a nested `{x,y,z}` array out of the VM's table
+  needs numeric-key handling that fails subtly, and a host API that silently ignores a malformed table is the same
+  defect class as entries 7 and 14.
+- **`examples/film.lua`** is the edit as a script: three shots, one of them on twos, with cues. Run:
+  `./wu3d_host examples/film.lua /tmp/lua.ppm` →
+  **`film: 3 shots, 4.000 s, 24 fps`**, **`declared from Lua: 4.0`**, soundtrack written,
+  **48 kHz stereo, 4.000021 s** (4.0 s plus the one guard sample), and the PPM renders **83,423 px**.
+  The host's own self-tests: **17 passed, 0 failed**.
+- **The two warnings that were sitting in the host build** are gone: an unused `L` parameter, and `/*` inside the
+  usage comment — caused by the literal `src/*.o` in a block comment, which the preprocessor reads as a nested
+  comment opener.
+- **Still open, and named:** `wuapi.c` is 462 lines and does four jobs (C ABI, scene bindings, film bindings, the
+  host's own tests). It should become `wua/wua_engine.c`, `wua/wua_bind.c`, `wua/wua_film.c` and `wua/wua_tests.c`.
+  **`.wet/`** does not exist yet either: WET is the WPF-style applet framework (`WetApp`/`WetWidget`, measure/arrange
+  layout, Lua surface) and the binding it wants is an editor applet over this film record.
+- **STATUS: CLOSED for the Lua surface; OPEN on the wua/ split and .wet/.**
+
 ---
 
 ## Standing gates
