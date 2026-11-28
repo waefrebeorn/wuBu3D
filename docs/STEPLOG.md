@@ -1352,6 +1352,19 @@ without the fix is not recorded here.
   means.
 - **STATUS: CLOSED.**
 
+### Step 0073 — the hold becomes an optimisation, not a semantic change
+- **What was wrong with the last step:** the hold produced identical frames only because the second frame was never
+  rendered. Motion followed wall-clock local time and the grain seed was the wall frame index, so rendering the same
+  held frame twice would have produced two different pictures. The "optimisation" was quietly part of the film's
+  definition — the kind of thing that changes the output the day someone removes the skip.
+- **Now:** a frame is a pure function of `(shot, frame)`. Camera drift runs on quantised time (`fr.frame / fps`,
+  normalised by `film_duration_of()`), and the grain seed is `shot * 1000 + frame`. Nothing in the image depends on
+  wall time.
+- **The gate that proves it:** render the film with the hold and render it again with `--no-hold`, then `cmp` the two
+  streams — **byte-identical**, 96 frames each. Same picture, 14 fewer renders: **8636 ms** (hold) vs **9841 ms** (no
+  hold), **98.8 ms** per drawn frame both ways. Skipping work can no longer change what the film is.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

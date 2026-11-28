@@ -68,6 +68,9 @@ int     film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot);
 int     film_count(const WuFilm *f);
 float   film_duration(const WuFilm *f);
 int     film_fps(const WuFilm *f);
+/* Duration of shot i in seconds (0 when out of range) — what a renderer needs to normalise motion within a shot. */
+float   film_duration_of(const WuFilm *f, int i);
+
 /* Read back a shot: 1 on success, 0 when i is out of range. */
 int     film_shot(const WuFilm *f, int i, FilmShot *out);
 
