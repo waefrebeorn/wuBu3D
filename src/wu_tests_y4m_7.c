@@ -151,6 +151,43 @@ void wu_test_y4m_7(void)
             mix_free(mx);
             wav_free(&w);
         }
+
+        /* A clip whose rate differs from the mix's cannot be placed by sample: 44100/48000 plays 8% fast and about
+           1.5 semitones sharp, and it reads as "the sound is wrong" rather than as a bug. Refused, and counted. */
+        WuMix *mx2 = mix_new(48000);
+        Wav w48, w44;
+        memset(&w48, 0, sizeof w48);
+        memset(&w44, 0, sizeof w44);
+        w48.rate = 48000; w48.channels = 1; w48.frames = 4800;
+        w48.pcm = (int16_t *)calloc(4800, sizeof(int16_t));
+        for (int i = 0; i < 4800; ++i) w48.pcm[i] = 16000;
+        w44.rate = 44100; w44.channels = 1; w44.frames = 4410;
+        w44.pcm = (int16_t *)calloc(4410, sizeof(int16_t));
+        for (int i = 0; i < 4410; ++i) w44.pcm[i] = 16000;
+        int r0 = mix_rate_mismatches();
+        int took_ok = mix_add(mx2, &w48, 0.0f, 1.0f);
+        int r1 = mix_rate_mismatches();
+        /* the ONLY thing in this mix is the clip that must be refused, so any non-zero sample proves it was accepted.
+           (Measuring "the tail" of a mix that also holds a full-length clip cannot distinguish the two cases — the
+           first version of this assertion failed for exactly that reason.) */
+        WuMix *mx3 = mix_new(48000);
+        int took_bad = mix_add(mx3, &w44, 0.0f, 1.0f);
+        int r2 = mix_rate_mismatches();
+        float buf2[4800 * 2];        /* 2*n floats, interleaved: the first attempt passed 4800 and smashed the stack */
+        float buf3[4800 * 2];
+        for (int i = 0; i < 4800 * 2; ++i) { buf2[i] = 0.0f; buf3[i] = 0.0f; }
+        int rendered2 = mx2 ? mix_render(mx2, buf2, 4800) : 0;
+        int rendered3 = mx3 ? mix_render(mx3, buf3, 4800) : 0;
+        float loudest = 0.0f;
+        for (int i = 0; i < 4800 * 2; ++i) if (fabsf(buf3[i]) > loudest) loudest = fabsf(buf3[i]);
+        CHECK(took_ok == 1 && took_bad == 0 && r1 == r0 && r2 == r1 + 1 && rendered2 == 4800 && rendered3 == 4800 &&
+              fabsf(buf2[100 * 2] - 0.488f) < 0.02f && loudest == 0.0f,
+              "audio: a 44.1 kHz clip is refused by a 48 kHz mix (counted %d), and a mix holding only it renders "
+              "silence -> loudest %.6f; the 48 kHz clip still spans all 4800 samples (mid %.3f)",
+              r2 - r1, (double)loudest, (double)buf2[100 * 2]);
+        free(w48.pcm); free(w44.pcm);
+        mix_free(mx2);
+        mix_free(mx3);
     }
 
     {

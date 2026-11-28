@@ -141,9 +141,17 @@ void mix_free(WuMix *m)
     free(m);
 }
 
+static int g_rate_mismatches;
+
+int mix_rate_mismatches(void) { return g_rate_mismatches; }
+
 int mix_add(WuMix *m, const Wav *src, float at_s, float gain)
 {
     if (!m || !src || !src->pcm || at_s < 0.0f) return 0;
+    /* The clip's samples are placed one-for-one, so its rate IS the timeline's rate. Differing rates would play the
+       clip fast and sharp by the ratio — 44100/48000 is 8% and about 1.5 semitones — and no listener would call it a
+       bug, they would call it "the sound is wrong". Refuse, count, and let the caller decide what to do about it. */
+    if (src->rate != m->rate) { g_rate_mismatches++; return 0; }
     if (m->n == m->cap) {
         int cap = m->cap * 2;
         Track *t = (Track *)realloc(m->t, (size_t)cap * sizeof(Track));

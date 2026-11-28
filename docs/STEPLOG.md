@@ -1396,6 +1396,25 @@ without the fix is not recorded here.
   observable; a counter a test reads is.
 - **STATUS: CLOSED.**
 
+### Step 0076 — the sample-rate boundary: a clip that cannot be placed is refused, not played fast
+- **The defect (unbitten, found by looking for the class rather than waiting):** `mix_add` places a clip by
+  `at_s * m->rate` and then copies its samples **one for one**, so the clip's rate *is* the timeline's. A 44.1 kHz
+  clip in a 48 kHz mix would play **8% fast and about 1.5 semitones sharp** — and no listener reports that as a bug,
+  they report "the sound is wrong". Nothing anywhere compared the two rates.
+- **Now:** `mix_add` refuses a clip whose rate differs from the mix's, increments `mix_rate_mismatches()`, and the
+  header says why. Resampling is a separate job and is not silently approximated.
+- **Gate (360 → 361):** a 44.1 kHz clip is refused (counter +1) and **a mix holding only it renders silence**
+  (loudest 0.000000), while a 48 kHz clip still spans all 4800 samples (0.488). Two-sided: the refusal is proven by
+  the absence of sound, not by a return code alone.
+- **Two mistakes of my own on the way, both worth the entry:**
+  1. I sized the test buffer `n` floats when `mix_render` writes **2n** (interleaved stereo) and smashed the stack.
+     The header now states the contract explicitly — the count is frames, the buffer is twice that, and they were only
+     a comment apart.
+  2. The first version of the assertion measured "the tail" of a mix that also held a full-length clip, which cannot
+     distinguish accepted from refused. The fix is the one this project keeps relearning: **make the test isolate the
+     thing it claims about.**
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
