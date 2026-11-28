@@ -323,6 +323,77 @@ int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *
     return 0;
 }
 
+/* ---------------------------------------------------------------- R15 auto-rig */
+
+int skin_autorig(const Mesh *m, Skeleton *out)
+{
+    static const char *names[WU_RIG_JOINTS] = {"LowerTorso", "UpperTorso", "Head",
+        "LUpperArm", "LLowerArm", "LHand", "RUpperArm", "RLowerArm", "RHand",
+        "LUpperLeg", "LLowerLeg", "LFoot", "RUpperLeg", "RLowerLeg", "RFoot"};
+    static const int parents[WU_RIG_JOINTS] = {-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13};
+    static const float bf[WU_RIG_JOINTS] = {0.495f, 0.655f, 0.870f,
+        0.650f, 0.500f, 0.355f, 0.650f, 0.500f, 0.355f,
+        0.325f, 0.145f, 0.030f, 0.325f, 0.145f, 0.030f};
+    if (!m || !out || !m->q || m->n < 2) return -1;
+    int nv = m->n * 4;
+
+    V3 lo = v3(1e30f, 1e30f, 1e30f), hi = v3(-1e30f, -1e30f, -1e30f);
+    for (int i = 0; i < m->n; ++i)
+        for (int k = 0; k < 4; ++k) {
+            V3 p = m->q[i].v[k];
+            lo = v3(fminf(lo.x, p.x), fminf(lo.y, p.y), fminf(lo.z, p.z));
+            hi = v3(fmaxf(hi.x, p.x), fmaxf(hi.y, p.y), fmaxf(hi.z, p.z));
+        }
+    float h = hi.y - lo.y;
+    if (h < 1e-4f) return -2;                      /* nothing to proportion from */
+    float midx = (lo.x + hi.x) * 0.5f;
+
+    for (int j = 0; j < WU_RIG_JOINTS; ++j) {
+        float cy = lo.y + bf[j] * h;
+        float bw = h * 0.045f;
+        float sx = 0.0f, sz = 0.0f, sxl = 0.0f, sxr = 0.0f;
+        int cnt = 0, cnl = 0, cnr = 0;
+        for (int i = 0; i < nv; ++i) {
+            V3 p = m->q[i / 4].v[i % 4];
+            if (p.y < cy - bw || p.y > cy + bw) continue;
+            float x = p.x - midx;
+            sx += x; sz += p.z; cnt++;
+            /* arms are the outboard cluster, legs the inboard one. Without this split the hip band
+               averages in the hands, which hang to hip height, and pushes both hips to arm width. */
+            int leg_band = (j >= 9);
+            float lim = 0.175f * h;
+            int in_zone = leg_band ? (fabsf(x) < lim) : (fabsf(x) > lim);
+            if (!in_zone) continue;
+            /* Sides by SIGN of x: the mean of |x| over a symmetric body is zero. The dead band is TINY
+               (1% of height) because it is only there to stop float noise choosing a side — at 5% it also
+               swallowed the inner corners of a narrow leg, so the left leg's only in-zone vertices fell
+               into no man's land, cnl stayed zero, and BOTH hip joints collapsed onto the spine at x = 0. */
+            if (x < -0.01f * h) { sxl += x; cnl++; }
+            else if (x > 0.01f * h) { sxr += x; cnr++; }
+        }
+        float px = cnt ? sx / (float)cnt : 0.0f;
+        float pz = cnt ? sz / (float)cnt : 0.0f;
+        /* A body is symmetric, so a side with no vertices of its own mirrors the other side's mean rather
+           than falling back to the spine. Coarse meshes (a box has eight corners) routinely leave one side
+           empty inside a thin band, and a limb joint on the spine is worse than a mirrored guess. */
+        float sidex_l = cnl ? sxl / (float)cnl : 0.0f;
+        float sidex_r = cnr ? sxr / (float)cnr : 0.0f;
+        if (!cnl && cnr) sidex_l = -fabsf(sidex_r);
+        if (!cnr && cnl) sidex_r = fabsf(sidex_l);
+
+        int left = (j >= 3 && j <= 5) || (j >= 9 && j <= 11);
+        int right = (j >= 6 && j <= 8) || (j >= 12);
+        float x = (left || right) ? (left ? sidex_l : sidex_r) : px;
+        out->j[j].pos = v3(midx + x, cy, pz);
+        out->j[j].parent = parents[j];
+        int c = 0;
+        for (; c < 15 && names[j][c]; ++c) out->name[j][c] = names[j][c];
+        out->name[j][c] = '\0';
+    }
+    out->n = WU_RIG_JOINTS;
+    return 0;
+}
+
 /* ---------------------------------------------------------------- rig-side twist fixes */
 
 static void qmul4(const float a[4], const float b[4], float o[4])

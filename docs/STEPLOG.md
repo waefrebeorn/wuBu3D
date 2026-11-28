@@ -708,6 +708,24 @@ without the fix is not recorded here.
 - **legacy/ 6 → 5 files.**
 - **STATUS: CLOSED**
 
+### Step 0045 — auto-rig, and the dead band that put both hips on the spine
+- **Claim:** an R15 rig can be derived from a mesh's own silhouette — 15 joints at fixed fractions of height,
+  spine on the medial axis, limbs out at their side cluster.
+- **Evidence:** `wu_skin::skin_autorig`. Six assertions, suite **214/214**: 15 joints; head **0.786** > torso
+  **0.456** > foot **0.046**; hands split to **−0.160 / +0.160**; hips inboard of arm width; the parent chain
+  intact; **negative control** — a flat mesh is refused (rc −1).
+- **The bug the numbers caught:** both hips sat at **x = 0.000** — on the spine. The side-split dead band was
+  5% of height, and a narrow leg's only in-band corners were *inside* that band, so the left cluster stayed
+  empty and the joint fell back to the mean. Two fixes: the dead band is now 1% (it exists to beat float
+  noise, not to classify anatomy), and a side with no vertices mirrors the other side's mean instead of
+  collapsing to the spine. Hips moved to **−0.020 / +0.020** — still narrow, because the input is five boxes
+  with eight corners each, and that is a property of the mesh, not of the rig.
+- **And a bad assertion:** the flat-mesh control asserted rc == −2 (the height guard), but a single quad trips
+  the "too few faces" guard first and returns −1. Asserting a specific error code asserts my reading of the
+  guard order, not the behaviour. It now asserts "refused".
+- **legacy/ 5 → 4 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

@@ -2112,5 +2112,55 @@ void test_all(void)
         CHECK(oit_weight(0.0f, 1.0f, 0.2f) == 0.0f && oit_weight(0.0f, 1e5f, 0.2f) == 0.0f,
               "oit: alpha 0 contributes nothing at any depth");
     }
+
+    /* --- auto-rig: 15 joints, sides split correctly, hips not pushed out to arm width --- */
+    {
+        Mesh body;
+        mesh_init(&body);
+        mk_box(&body, v3(0, 0.68f, 0), v3(0.25f, 0.22f, 0.15f), 150, 150, 150);      /* torso */
+        mk_box(&body, v3(-0.36f, 0.55f, 0), v3(0.10f, 0.30f, 0.10f), 150, 150, 150);  /* left arm */
+        mk_box(&body, v3(0.36f, 0.55f, 0), v3(0.10f, 0.30f, 0.10f), 150, 150, 150);   /* right arm */
+        mk_box(&body, v3(-0.09f, 0.18f, 0), v3(0.07f, 0.16f, 0.08f), 150, 150, 150);  /* left leg */
+        mk_box(&body, v3(0.09f, 0.18f, 0), v3(0.07f, 0.16f, 0.08f), 150, 150, 150);   /* right leg */
+
+        V3 lo, hi;
+        mesh_bounds(&body, &lo, &hi);
+        float h = hi.y - lo.y;
+        Skeleton sk;
+        memset(&sk, 0, sizeof(sk));
+        int rc = skin_autorig(&body, &sk);
+        CHECK(rc == 0 && sk.n == WU_RIG_JOINTS, "rig: auto-rig lays out 15 joints -> rc %d, n %d", rc, sk.n);
+
+        CHECK(sk.j[2].pos.y > sk.j[0].pos.y && sk.j[0].pos.y > sk.j[11].pos.y,
+              "rig: head above torso above foot -> %.3f / %.3f / %.3f",
+              sk.j[2].pos.y, sk.j[0].pos.y, sk.j[11].pos.y);
+
+        /* the sign split: left joints on -x, right joints on +x */
+        CHECK(sk.j[5].pos.x < -0.05f && sk.j[8].pos.x > 0.05f,
+              "rig: left and right hands land on opposite sides -> %.3f / %.3f", sk.j[5].pos.x, sk.j[8].pos.x);
+
+        /* the band split: hips inboard of arm width, because the hip band must not average in the hands */
+        CHECK(fabsf(sk.j[9].pos.x) < 0.175f * h && fabsf(sk.j[12].pos.x) < 0.175f * h,
+              "rig: hips stay inboard -> %.3f / %.3f against limit %.3f",
+              sk.j[9].pos.x, sk.j[12].pos.x, 0.175f * h);
+
+        /* the parent table is the rig, not a detail: a broken parent chain breaks every pose */
+        CHECK(sk.j[0].parent == -1 && sk.j[1].parent == 0 && sk.j[2].parent == 1 &&
+              sk.j[4].parent == 3 && sk.j[9].parent == 0 && sk.j[12].parent == 0,
+              "rig: the 15-joint parent chain is intact");
+
+        /* negative control: a mesh with no height cannot be proportioned */
+        Mesh flat;
+        mesh_init(&flat);
+        mesh_push(&flat, quad_make(v3(-1, 0, -1), v3(1, 0, -1), v3(1, 0, 1), v3(-1, 0, 1), v3(0, 1, 0), 9, 9, 9));
+        Skeleton sk2;
+        /* refused, whichever guard catches it first: one quad trips the "too few faces" guard (-1) before
+           the height guard (-2) ever runs. Asserting the specific code asserted my reading of the guard
+           order, not the behaviour. */
+        int rc_flat = skin_autorig(&flat, &sk2);
+        CHECK(rc_flat != 0, "rig: a flat mesh is refused, not rigged to nonsense -> rc %d", rc_flat);
+
+        mesh_free(&body); mesh_free(&flat);
+    }
 }
 

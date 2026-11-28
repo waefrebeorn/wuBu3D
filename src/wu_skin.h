@@ -63,6 +63,24 @@ int skin_topk(float *W, int n, int bones, int k);
 int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *adj,
                          const unsigned char *pinned, int iters, float lambda);
 
+/* --- auto-rigging, ingested from legacy/rig.c ------------------------------------------------------ */
+
+#define WU_RIG_JOINTS 15
+
+typedef struct { V3 pos; int parent; } Joint;
+
+typedef struct { Joint j[WU_RIG_JOINTS]; int n; char name[WU_RIG_JOINTS][16]; } Skeleton;
+
+/* R15-proportion auto-rig: 15 joints placed from the mesh's own silhouette. Each joint sits at a fixed
+   fraction of total height, on the medial axis for the spine and out at a side cluster for the limbs.
+   Two details carry the whole result and both were bugs before they were rules:
+     - sides split by the SIGN of x, because the mean of |x| over a symmetric body is zero — which put both
+       arm joints on the spine;
+     - arms and legs separated by a band of |x|, because the hip band otherwise averages in the hands (which
+       hang to hip height) and pushes both hips out to arm width.
+   Returns 0, or -1 on a bad mesh, or -2 when the mesh has no height to proportion from. */
+int skin_autorig(const Mesh *m, Skeleton *out);
+
 /* --- rig-side fixes, ingested from legacy/wuburig.c ------------------------------------------------ */
 
 /* The candy-wrapper is not a weight problem: LBS averages MATRICES, and the average of two rotations 180
