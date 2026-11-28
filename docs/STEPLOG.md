@@ -1924,6 +1924,35 @@ void wu_test_y4m_7_a(void)
 - **Gates:** clean build from scratch, suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px**,
   `make check` green (0 pedantic warnings, 54/54 headers self-contained, dupcheck PASS).
 
+### Step 0099 — opaque structs: measured first, then proved on the smallest one
+- **"Opaque structs" cannot be applied to this tree at once, and the measurement says exactly why.** Every public struct
+  was counted — fields, translation units that mention it, and direct field accesses:
+
+  | struct | fields | TUs | field accesses |
+  |---|---|---|---|
+  | `Frame` | 63 | 32 | **628** |
+  | `V3` | 3 | 33 | 516 |
+  | `Mesh` | 3 | 13 | 153 |
+  | `Cam` | 9 | 20 | 112 |
+  | `Grade` | 2 | 1 | **6** |
+
+  `Frame` is a 63-field struct poked 628 times from 32 units: making it opaque is a rewrite of the engine, not a
+  refactor, and doing it to satisfy a rule would be the worst reason to do it.
+- **`Grade` was converted, as the proof of the pattern and not as the satisfying win.** It was a two-field struct in the
+  header, passed **by value**, with four `extern const Grade` presets — so every consumer could read `g.exposure` and
+  `g.tint`, and any field added later would be a source change in every unit that included the header.
+- **Now:** `typedef struct Grade Grade;` in the header, the definition in the `.c`, presets behind `grade_day()`,
+  `grade_night()`, `grade_sunset()`, `grade_horror()` returning `const Grade *`, `grade_new`/`grade_free` for a grade
+  the presets do not cover, and `grade_exposure`/`grade_tint` so a test can assert preset values without reaching
+  inside. `grade_pass(Frame *, const Grade *)`.
+- **Opacity proved, not asserted:** a probe unit doing `grade_night()->exposure` now fails with
+  **"invalid use of incomplete typedef 'Grade'"**, while the accessor path compiles. That is the gate.
+- **Gates:** suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px** unchanged, `make check` green.
+- **The policy this establishes:** a struct becomes opaque when its fields are not part of any caller's contract. `Frame`
+  is a shared pixel contract — `wu_raster` and `wu_shade` write into it by design, and hiding it would buy indirection
+  and cost the thing that makes the engine fast to work on. Recorded rather than pretended: the tree is opaque where it
+  pays and open where it is the interface.
+
 ---
 
 ## Standing gates

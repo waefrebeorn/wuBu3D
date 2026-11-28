@@ -108,7 +108,7 @@ void render_demo(void)
 
     /* mood first, then type: a grade applied after the sign turned cream vinyl into dark blue and
        made it unreadable in the rain. Everything painted runs after the grade. */
-    grade_pass(&f, GRADE_NIGHT);
+    grade_pass(&f, grade_night());
 
     /* The grade is a preset; the look is a lattice. Built here rather than shipped as data so the whole
        path (curve -> lattice -> trilinear sample -> 8-bit) is exercised by the demo, not just the tests. */

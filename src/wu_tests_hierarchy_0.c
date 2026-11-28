@@ -310,10 +310,10 @@ void wu_test_hierarchy_0(void)
             /* grading: identity must be a no-op, night must darken and cool the frame */
             int i_mid = (h / 2) * w + (w / 2);
             uint8_t before[3] = {f.rgb[i_mid * 3], f.rgb[i_mid * 3 + 1], f.rgb[i_mid * 3 + 2]};
-            grade_pass(&f, GRADE_DAY);
+            grade_pass(&f, grade_day());
             CHECK(f.rgb[i_mid * 3] == before[0] && f.rgb[i_mid * 3 + 1] == before[1],
                   "grade: DAY is identity -> %d/%d", f.rgb[i_mid * 3], before[0]);
-            grade_pass(&f, GRADE_NIGHT);
+            grade_pass(&f, grade_night());
             int r2 = f.rgb[i_mid * 3], b2 = f.rgb[i_mid * 3 + 2];
             CHECK(r2 < before[0] && b2 >= before[2] * 0.5f && (float)b2 / (float)(r2 + 1) >
                   (float)before[2] / (float)(before[0] + 1),
