@@ -38,6 +38,13 @@ int  mesh_save_obj(const Mesh *m, const char *path);
 /* Bounds and a whole-mesh transform — the two tools every caller wrote for itself. */
 void mesh_bounds(const Mesh *m, V3 *lo, V3 *hi);
 void mesh_transform(Mesh *m, M4 xf);
+
+/* QEM simplification (Garland & Heckbert): collapse the cheapest edge until the face count reaches
+   `target_quads` OUTPUT faces. Quads are split into triangles for the solve and emitted back as
+   degenerate quads (one per face), which is the engine's one primitive. Returns the new face count, or -1
+   on bad input.
+   Ingested from legacy/wubumesh.c, which held the last mesh operation the engine lacked. */
+int mesh_simplify(Mesh *m, int target_quads);
 Quad quad_make(V3 , V3 , V3 , V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_box(Mesh *, V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_sphere(Mesh *, V3 , float , int , int , uint8_t , uint8_t , uint8_t);

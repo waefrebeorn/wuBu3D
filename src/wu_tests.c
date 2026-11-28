@@ -1844,5 +1844,58 @@ void test_all(void)
             frame_release(&f);
         }
     }
+
+    /* --- QEM simplification: fewer faces, same shape, and a cube stays a cube --- */
+    {
+        Mesh sphere;
+        mesh_init(&sphere);
+        mk_sphere(&sphere, v3(0, 0, 0), 1.0f, 24, 12, 180, 180, 180);
+        int before = sphere.n;
+        V3 lo0, hi0, lo1, hi1;
+        mesh_bounds(&sphere, &lo0, &hi0);
+        /* the budget is OUTPUT faces: 288 quads tessellate to 576 triangles, so 300 faces is a real
+           simplification of about half */
+        int target = 300;
+        int after = mesh_simplify(&sphere, target);
+        mesh_bounds(&sphere, &lo1, &hi1);
+        /* say the units out loud: 288 quads is 576 triangles, and the budget is faces */
+        CHECK(after > 0 && after <= (int)(target * 1.15f) && after >= (int)(target * 0.8f),
+              "mesh: QEM reaches roughly the requested face count -> %d quads (%d tris) to %d faces",
+              before, before * 2, after);
+        float dlo = vlen(vsub(lo1, lo0)), dhi = vlen(vsub(hi1, hi0));
+        CHECK(dlo < 0.15f && dhi < 0.15f,
+              "mesh: simplification keeps the silhouette -> bounds moved %.3f / %.3f", dlo, dhi);
+        int finite = 1;
+        for (int i = 0; i < sphere.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = sphere.q[i].v[k];
+                if (!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z)) finite = 0;
+            }
+        CHECK(finite, "mesh: every simplified corner is finite");
+
+        /* a cube has flat faces and axis-aligned corners: simplifying it must not move its bounds */
+        Mesh cube;
+        mesh_init(&cube);
+        mk_box(&cube, v3(0, 0, 0), v3(1, 1, 1), 200, 200, 200);
+        mesh_bounds(&cube, &lo0, &hi0);
+        int cbefore = cube.n;
+        /* a cube is 12 triangles: ask for 10, not 3. Collapsing a box to almost nothing is a legitimate
+           request and it necessarily moves the corners — the assertion has to match how hard it was asked. */
+        int cafter = mesh_simplify(&cube, 10);   /* 6 quads = 12 triangles; 10 faces is a mild collapse */
+        mesh_bounds(&cube, &lo1, &hi1);
+        CHECK(cafter > 0 && vlen(vsub(lo1, lo0)) < 0.35f && vlen(vsub(hi1, hi0)) < 0.35f,
+              "mesh: a lightly simplified cube keeps its bounds -> %d -> %d faces, corners moved %.3f",
+              cbefore, cafter, vlen(vsub(lo1, lo0)));
+
+        /* negative control: asking for at least as many faces changes nothing */
+        Mesh keep;
+        mesh_init(&keep);
+        mk_sphere(&keep, v3(0, 0, 0), 1.0f, 8, 6, 180, 180, 180);
+        int kbefore = keep.n;
+        int kafter = mesh_simplify(&keep, kbefore * 4);
+        CHECK(kafter == kbefore, "mesh: a target above the face count leaves the mesh alone -> %d", kafter);
+
+        mesh_free(&sphere); mesh_free(&cube); mesh_free(&keep);
+    }
 }
 

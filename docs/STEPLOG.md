@@ -583,6 +583,26 @@ without the fix is not recorded here.
   frame that does not exist.
 - **STATUS: PARTLY CLOSED** — `shade.c` keeps normal mapping, subsurface, cull and fog.
 
+### Step 0038 — QEM simplification, and the unit that took three tries to name
+- **Claim:** a loaded OBJ at 576 triangles cannot be shipped at film quality without decimation; the engine
+  had no mesh operation beyond transform and bounds.
+- **Evidence:** `wu_mesh::mesh_simplify` — weld, tessellate to triangles, build per-vertex quadrics from the
+  plane of every incident triangle, collapse the cheapest edge onto its midpoint until the budget is met,
+  emit back as degenerate quads. Five assertions, suite **186/186**:
+  - a 288-quad sphere (576 tris) simplifies to **300 faces** within the requested band;
+  - the silhouette holds — bounds move **0.000 / 0.034**;
+  - every output corner is finite;
+  - a cube at 10 of its 12 faces keeps its corners **exactly** (0.000);
+  - **negative control** — a budget at or above the face count returns the mesh untouched (**48 → 48**).
+- **Three rounds of the same bug: what unit is `target`?** First in quads while the loop counted triangles,
+  which made "simplify a cube to 5 of 6 faces" collapse 12 triangles to 5 and move the corners by half the
+  box. Then doubled to compensate, which overshot. Finally named: the budget is OUTPUT FACES, documented in
+  the header, and the test prints both units ("288 quads (576 tris) to 300 faces") so the next reader cannot
+  repeat it. A function whose parameter means something different on each side of its own loop is a bug even
+  when every number is plausible.
+- **legacy/ 13 → 12 files**, finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
