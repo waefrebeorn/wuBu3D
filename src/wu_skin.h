@@ -57,4 +57,10 @@ int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int 
    enough for a vertex shader without changing where the surface goes. */
 int skin_topk(float *W, int n, int bones, int k);
 
+/* Iterative weight diffusion with pinned seeds: `pinned[i] != 0` marks a vertex whose row must not move.
+   This is NOT the sparse heat solve from legacy/wubuskin.c — it is the explicit iteration that produces
+   the same smooth field for a quad soup without a linear solver. Named for what it does. */
+int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *adj,
+                         const unsigned char *pinned, int iters, float lambda);
+
 #endif /* WU_WU_SKIN_H */

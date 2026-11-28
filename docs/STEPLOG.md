@@ -603,6 +603,23 @@ without the fix is not recorded here.
 - **legacy/ 13 → 12 files**, finished.
 - **STATUS: CLOSED**
 
+### Step 0039 — three files out: two duplicates and one honest substitution
+- **Claim:** `wubuik.c` and `wubuzbuf.c` are duplicates of what `src/` already does, and `wubuskin.c`'s heat
+  solve can be answered without a linear solver.
+- **Evidence:** `legacy/` **12 → 10** files.
+  - `wubuik.c` — `two_bone` is `ik2`, `fabrik` is `ik_fabrik`. Deleted as a duplicate.
+  - `wubuzbuf.c` — `wb_clear` is `frame_clear`, `wb_draw_tris` is `shade_tri`. Deleted, with `wb_decal_cyl`
+    dropped **because** it needs a texture pipeline the engine does not have: porting it alone would be dead
+    code, which is what this migration removes.
+  - `wubuskin.c` — the last unique piece was heat-diffusion weights. `skin_weights_diffuse` is explicit
+    diffusion with pinned seeds, **named for what it does** rather than claiming to be the sparse solve.
+- **A real bug the diffusion test exposed:** `skin_adjacency_quads` linked only *coincident* corners, which
+  welds seams but leaves every quad an island — a weight field could never cross a face. It now links
+  same-quad corners as well. Launch test went from **0 blended slots to 12**.
+- **Suite 190/190.** The new assertion that matters: pinned seeds stay exact (1.000, 0.000) while the field
+  spreads (12 blended slots) and every row still sums to 1.
+- **STATUS: CLOSED for these three.**
+
 ---
 
 ## Standing gates

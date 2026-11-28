@@ -206,14 +206,16 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
     int n = m->n * 4;
     int *deg = (int *)calloc((size_t)n, sizeof(int));
     if (!deg) return -2;
-    /* count: two corner slots are neighbours when they sit within a hair of each other */
+    /* Two corner slots are neighbours when they belong to the same quad, or sit within a hair of each
+       other. Coincident-only adjacency welds the seams but leaves each quad an island, so a weight field
+       cannot diffuse across a face — which reads as a mesh that smooths nowhere. */
     for (int i = 0; i < n; ++i) {
         V3 pi = m->q[i / 4].v[i % 4];
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
-            V3 pj = m->q[j / 4].v[j % 4];
-            V3 d = vsub(pi, pj);
-            if (vdot(d, d) < 1e-10f) deg[i]++;
+            int same_quad = (i / 4) == (j / 4);
+            V3 d = vsub(pi, m->q[j / 4].v[j % 4]);
+            if (same_quad || vdot(d, d) < 1e-10f) deg[i]++;
         }
     }
     int *o = (int *)malloc((size_t)(n + 1) * sizeof(int));
@@ -228,8 +230,9 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
         V3 pi = m->q[i / 4].v[i % 4];
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
+            int same_quad = (i / 4) == (j / 4);
             V3 d = vsub(pi, m->q[j / 4].v[j % 4]);
-            if (vdot(d, d) < 1e-10f) a[o[i] + fill[i]++] = j;
+            if (same_quad || vdot(d, d) < 1e-10f) a[o[i] + fill[i]++] = j;
         }
     }
     free(deg); free(fill);
@@ -285,6 +288,38 @@ int skin_topk(float *W, int n, int bones, int k)
         else
             w[0] = 1.0f;
     }
+    return 0;
+}
+
+int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *adj,
+                         const unsigned char *pinned, int iters, float lambda)
+{
+    if (!W || !off || !adj || n < 1 || bones < 1) return -1;
+    float lam = clampf(lambda, 0.0f, 1.0f);
+    float *tmp = (float *)malloc((size_t)n * bones * sizeof(float));
+    if (!tmp) return -2;
+    for (int it = 0; it < iters; ++it) {
+        memcpy(tmp, W, (size_t)n * bones * sizeof(float));
+        for (int v = 0; v < n; ++v) {
+            if (pinned && pinned[v]) continue;              /* a seed never moves */
+            int s = off[v], e = off[v + 1];
+            if (e <= s) continue;
+            float inv = 1.0f / (float)(e - s);
+            for (int b = 0; b < bones; ++b) {
+                float acc = 0.0f;
+                for (int i = s; i < e; ++i) acc += tmp[(size_t)adj[i] * bones + b];
+                W[(size_t)v * bones + b] =
+                        (1.0f - lam) * tmp[(size_t)v * bones + b] + lam * acc * inv;
+            }
+            float sum = 0.0f;
+            for (int b = 0; b < bones; ++b) sum += W[(size_t)v * bones + b];
+            if (sum > 1e-8f)
+                for (int b = 0; b < bones; ++b) W[(size_t)v * bones + b] /= sum;
+            else
+                W[(size_t)v * bones] = 1.0f;
+        }
+    }
+    free(tmp);
     return 0;
 }
 

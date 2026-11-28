@@ -41,7 +41,7 @@ leaving the original is what created the problem.
 | `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
 | `emit.c` | 155 | **PORTED** → `src/wu_particles.c` | ramp over life: birth rgba(1.00 1.00 0.80 1.00), mid a 0.80, death a 0.000 |
 | `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |
-| `wubuzbuf.c` | 144 | `wu_frame` / `wu_raster` | z-buffer helpers already partly in `wu_frame` — check, then delete |
+| `wubuzbuf.c` | 144 | **DUPLICATE + one dropped function** — `wb_clear` is `frame_clear`, `wb_draw_tris` is `shade_tri`. `wb_decal_cyl` (cylindrical decal projection) needs a texture pipeline the engine does not have; dropped rather than ported as dead code, recoverable from git history. |
 | `scatter.c` | 143 | **PORTED** → `src/wu_scatter.c` | 185 points at r=0.5, closest pair 0.5002, clearing empty |
 | `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
 | `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |

@@ -1897,5 +1897,48 @@ void test_all(void)
 
         mesh_free(&sphere); mesh_free(&cube); mesh_free(&keep);
     }
+
+    /* --- weight diffusion with pinned seeds: the field spreads and the seeds stay put --- */
+    {
+        /* a strip of four quads in a row, so the adjacency graph is a chain */
+        Mesh m;
+        mesh_init(&m);
+        for (int i = 0; i < 4; ++i)
+            mesh_push(&m, quad_make(v3((float)i, 0, 0), v3((float)i + 1, 0, 0),
+                                    v3((float)i + 1, 1, 0), v3((float)i, 1, 0), v3(0, 0, 1), 90, 90, 90));
+        int *off = NULL, *adj = NULL;
+        int rc = skin_adjacency_quads(&m, &off, &adj);
+        int nv = 16, bones = 2;
+        float *W = (float *)calloc((size_t)nv * bones, sizeof(float));
+        unsigned char *pinned = (unsigned char *)calloc((size_t)nv, 1);
+        /* a hard split first (left half bone 0, right half bone 1), then two pinned seeds — an all-zero
+           row is not a weight field, it is an absence, and the fallback bakes it to bone 0 so nothing can
+           ever diffuse. That was the first version of this test. */
+        for (int v = 0; v < nv; ++v) {
+            float x = m.q[v / 4].v[v % 4].x;
+            W[v * 2 + (x < 2.0f ? 0 : 1)] = 1.0f;
+        }
+        pinned[0] = 1;
+        pinned[15] = 1;
+        int dr = skin_weights_diffuse(W, nv, bones, off, adj, pinned, 12, 0.5f);
+
+        CHECK(rc == 0 && dr == 0, "skin: diffusion runs on quad adjacency");
+        CHECK(W[0] == 1.0f && W[1] == 0.0f,
+              "skin: a pinned seed does not move -> (%.3f, %.3f)", W[0], W[1]);
+
+        /* somewhere between the seeds, both bones must have some weight — the field spread */
+        int spread = 0;
+        for (int v = 1; v < nv; ++v)
+            if (W[v * 2] > 0.01f && W[v * 2 + 1] > 0.01f) spread++;
+        CHECK(spread > 0, "skin: the field spreads between the seeds -> %d blended slots", spread);
+
+        int normalised = 1;
+        for (int v = 0; v < nv; ++v)
+            if (fabsf(W[v * 2] + W[v * 2 + 1] - 1.0f) > 1e-4f) normalised = 0;
+        CHECK(normalised, "skin: every row still sums to 1 after diffusion");
+
+        free(off); free(adj); free(W); free(pinned);
+        mesh_free(&m);
+    }
 }
 
