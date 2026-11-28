@@ -1070,6 +1070,97 @@ static void shade_pass(Frame *f, Cam *cam)
     }
 }
 
+/* ---------------------------------------------------------------- shadow map */
+
+/* The shadow terms in Frame (smap/smat/stan/sbias) and shadow_at() already existed as a lookup with
+   nothing to look at. This builds the map: a camera at the light aimed at the scene, depth rasterised
+   into a square buffer. Deliberately one map and one tap first — hard edges are visible and wrong, but
+   a missing shadow is worse: without it nothing is grounded. */
+
+static void shadow_raster_tri(Frame *f, V3 a, V3 b, V3 c)
+{
+    const float *m = f->smat;
+    float av[3], bv[3], cv[3];
+    V3 vs[3] = {a, b, c};
+    for (int k = 0; k < 3; ++k) {
+        float *o = k == 0 ? av : (k == 1 ? bv : cv);
+        o[0] = m[0] * vs[k].x + m[1] * vs[k].y + m[2] * vs[k].z + m[3];
+        o[1] = m[4] * vs[k].x + m[5] * vs[k].y + m[6] * vs[k].z + m[7];
+        o[2] = m[8] * vs[k].x + m[9] * vs[k].y + m[10] * vs[k].z + m[11];
+    }
+    if (av[2] <= 0.05f || bv[2] <= 0.05f || cv[2] <= 0.05f) return;   /* no near clipping in light space */
+    float inv = 1.0f / f->stan;
+    float ax = (av[0] / av[2] * inv * 0.5f + 0.5f) * f->ssize;
+    float ay = (0.5f - av[1] / av[2] * inv * 0.5f) * f->ssize;
+    float bx = (bv[0] / bv[2] * inv * 0.5f + 0.5f) * f->ssize;
+    float by = (0.5f - bv[1] / bv[2] * inv * 0.5f) * f->ssize;
+    float cx = (cv[0] / cv[2] * inv * 0.5f + 0.5f) * f->ssize;
+    float cy = (0.5f - cv[1] / cv[2] * inv * 0.5f) * f->ssize;
+    float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (fabsf(area) < 1e-6f) return;
+    float ia = 1.0f / area, iza = 1.0f / av[2], izb = 1.0f / bv[2], izc = 1.0f / cv[2];
+
+    int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > f->ssize - 1) x1 = f->ssize - 1;
+    if (y1 > f->ssize - 1) y1 = f->ssize - 1;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * ia;
+            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * ia;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            float z = 1.0f / (w0 * iza + w1 * izb + w2 * izc);
+            int i = y * f->ssize + x;
+            if (z < f->smap[i]) f->smap[i] = z;
+        }
+}
+
+static void shadow_draw(Frame *f, Node *n, M4 parent)
+{
+    if (!n) return;
+    M4 w = m4_mul(parent, m4_trs(n->pos, n->rot_y, n->scale));
+    if (n->visible && n->has_mesh)
+        for (int i = 0; i < n->mesh.n; ++i) {
+            Quad q = n->mesh.q[i];
+            V3 p[4];
+            for (int k = 0; k < 4; ++k) p[k] = m4_point(w, q.v[k]);
+            shadow_raster_tri(f, p[0], p[1], p[2]);
+            shadow_raster_tri(f, p[0], p[2], p[3]);
+        }
+    for (Node *c = n->child; c; c = c->sibling) shadow_draw(f, c, w);
+}
+
+/* returns the number of shadow texels written */
+static int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_deg, float bias)
+{
+    free(f->smap);
+    f->ssize = size;
+    f->sbias = bias;
+    f->stan = tanf(fov_deg * PI / 360.0f);
+    f->smap = (float *)malloc((size_t)size * size * sizeof(float));
+    if (!f->smap) return 0;
+    for (int i = 0; i < size * size; ++i) f->smap[i] = 1e30f;
+
+    V3 fwd = vnorm(vsub(centre, light));
+    V3 ref = v3(0, 1, 0);
+    V3 r = vcross(fwd, ref);
+    if (vlen(r) < 1e-4f) { ref = v3(0, 0, 1); r = vcross(fwd, ref); }
+    r = vnorm(r);
+    V3 u = vnorm(vcross(r, fwd));
+    f->smat[0] = r.x; f->smat[1] = r.y; f->smat[2] = r.z;  f->smat[3] = -vdot(r, light);
+    f->smat[4] = u.x; f->smat[5] = u.y; f->smat[6] = u.z;  f->smat[7] = -vdot(u, light);
+    f->smat[8] = fwd.x; f->smat[9] = fwd.y; f->smat[10] = fwd.z; f->smat[11] = -vdot(fwd, light);
+
+    shadow_draw(f, s->root, m4_identity());
+    int written = 0;
+    for (int i = 0; i < size * size; ++i) written += f->smap[i] < 1e30f;
+    return written;
+}
+
 /* ---------------------------------------------------------------- ink (/outline) pass */
 
 /* A cartoon engine without an outline is a renderer wearing a hat. The G-buffer already holds depth
@@ -1499,6 +1590,61 @@ static void test_all(void)
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- shadow map --- */
+    {
+        int w = 200, h = 200;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *floor_n = node_new("floor", v3(0, 0, 0));
+            floor_n->has_mesh = 1;
+            mk_box(&floor_n->mesh, v3(0, -0.05f, 0), v3(2.5f, 0.05f, 2.5f), 190, 190, 190);
+            node_add(s.root, floor_n);
+            Node *ball = node_new("ball", v3(0, 0.65f, 0));
+            ball->has_mesh = 1;
+            mk_sphere(&ball->mesh, v3(0, 0, 0), 0.55f, 20, 14, 200, 80, 60);
+            node_add(s.root, ball);
+            scene_update(&s);
+
+            /* light straight overhead, so the shadow lands under the ball */
+            V3 light = v3(0.0f, 4.0f, 0.6f);
+            int written = shadow_build(&f, &s, light, v3(0, 0, 0), 256, 80.0f, 0.02f);
+            CHECK(written > 1000, "shadow: depth map built -> %d texels", written);
+
+            f.lights[0] = light; f.lint[0] = 18.0f;
+            Cam cam = cam_make(v3(0.0f, 2.2f, 3.4f), v3(0, 0.3f, 0), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            /* sample: under the ball (shadowed) vs open floor a metre away (lit). Both points must
+               actually project inside the frame — the first version picked a corner behind the
+               camera and read pixel 0. */
+            float sx, sy, z, lx, ly, lz;
+            cam_project(&cam, cam_view(&cam, v3(0.0f, 0.02f, 0.15f)), &sx, &sy, &z);
+            cam_project(&cam, cam_view(&cam, v3(1.05f, 0.02f, 0.55f)), &lx, &ly, &lz);
+            int si = (int)sy * w + (int)sx;
+            int li = (int)ly * w + (int)lx;
+            int shadow_px = 0;
+            for (int i = 0; i < w * h; ++i) if (f.zb[i] < 1e30f && f.rgb[i * 3] < 60) shadow_px++;
+            CHECK(sx >= 0 && sx < w && sy >= 0 && sy < h && lx >= 0 && lx < w && ly >= 0 && ly < h,
+                  "shadow: sample points are on screen -> (%.0f,%.0f) and (%.0f,%.0f)", sx, sy, lx, ly);
+            float sum_sh = 0.0f, sum_lit = 0.0f;
+            int near_sh = 0, near_lit = 0;
+            for (int dy = -3; dy <= 3; ++dy)
+                for (int dx = -3; dx <= 3; ++dx) {
+                    int a = si + dy * w + dx, b = li + dy * w + dx;
+                    if (a >= 0 && a < w * h) { sum_sh += f.rgb[a * 3]; near_sh++; }
+                    if (b >= 0 && b < w * h) { sum_lit += f.rgb[b * 3]; near_lit++; }
+                }
+            float msh = near_sh ? sum_sh / near_sh : 0.0f, mlit = near_lit ? sum_lit / near_lit : 0.0f;
+            CHECK(mlit > msh * 1.4f, "shadow: floor under the ball is darker -> %.0f shadowed vs %.0f lit",
+                  msh, mlit);
+            frame_release(&f);
+            node_free(s.root);
+        }
     }
 
     /* --- ink pass --- */

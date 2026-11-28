@@ -91,13 +91,28 @@ without the fix is not recorded here.
 - **Gate:** four ink assertions; demo frame reports 2,842 ink px at 540×960.
 - **STATUS: CLOSED**
 
+### Step 0008 — the frame had no shadow at all
+- **Claim:** `Frame` carried `smap/smat/ssize/stan/sbias` and `shadow_at()` read them, but nothing in
+  `wu3d.c` ever filled them, so the shadow term was identically 1.0 — "fully lit" for every pixel of
+  every frame the engine has ever produced.
+- **Evidence:** `shadow_build` rasterises depth from a camera at the light (256x256, 80 deg, bias 0.02):
+  **35,766 texels** written. With a ball 0.55 above a floor and an overhead light, the floor directly
+  under it averages **23** while open floor a metre away averages **46**.
+- **Negative control:** with the map absent the same sample read **25 vs 0** (the "lit" sample was
+  uninitialised), and the 1.4x brighter-than assertion fails immediately.
+- **Smallest real increment:** a light-space z-rasteriser and one matrix build; the lookup, the bias and
+  the per-pixel call were already there.
+- **Gate:** `PASS shadow: depth map built -> 35766 texels`, `PASS ... floor under the ball is darker ->
+  23 shadowed vs 46 lit`; suite 55/55.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 52/52 |
+| engine suite | `./wu3d` | 55/55 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | exit 0, no findings |
