@@ -24,6 +24,7 @@ module reaching into another module's internals.
 | `wu_text` | `FONT5X7`, `glyph_index`, `text_width`, `draw_text3d`, `draw_caption`, `node_face` | type and face decals |
 | `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading presets |
 | `wu_lut` | `Lut3D`, `lut_alloc/free/identity/from_curve/apply/apply_frame/write_cube/read_cube` | 3D LUT grading: trilinear lattice, `.cube` round trip |
+| `wu_denoise` | `DenoiseParams`, `denoise_frame`, `denoise_defaults` | à-trous bilateral denoiser in YCbCr, edge-stop on luma |
 | `wu_exr` | `exr_write_rgb`, `exr_write_rgb_z`, `exr_write_passes`, `exr_read` | uncompressed HALF scanline EXR with Z and normal passes |
 | `wu_nav` | `nav_inflate`, `nav_path`, `nav_smooth`, `nav_clear_line` | A* on a cost grid, agent inflation, string pulling |
 | `wu_scatter` | `Scatter`, `Instance`, `scatter_poisson`, `scatter_stats` | Poisson-disk placement, clearings, per-instance jitter |

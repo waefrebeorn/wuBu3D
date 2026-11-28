@@ -549,6 +549,23 @@ without the fix is not recorded here.
 - **legacy/ 15 → 14 files**, finished.
 - **STATUS: CLOSED**
 
+### Step 0036 — the denoiser, and the tuning rule that made it work
+- **Claim:** a denoiser whose edge-stop is smaller than the noise treats every noisy pixel as an edge and
+  smooths nothing. That is not a bug in the code; it is the parameter being wrong, and it is invisible unless
+  the test measures variance rather than "it ran".
+- **Evidence:** `src/wu_denoise.c` — à-trous bilateral over YCbCr, edge-stop on luma for every plane. Three
+  assertions, suite **178/178**:
+  - noise variance **342.2 → 4.4** at sigma 40 (a 98.7% collapse);
+  - edge contrast **100%** of 175 levels preserved at the default sigma;
+  - **negative control** — a constant frame drifts on **0** pixels.
+- **First measurement was the lesson:** at the default sigma 10 against ±32 noise the variance only fell
+  **36%** (342 → 219). The stop was rejecting neighbours whose difference was ordinary noise. sigma has to
+  exceed the noise amplitude; the test now says so in a comment and in the numbers.
+- **Why luma stops chroma:** a colour-only difference at a sharp luminance edge is a real edge. Stopping on
+  chroma alone lets noise through wherever the edge is grey.
+- **legacy/ 14 → 13 files**, finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

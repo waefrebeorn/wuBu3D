@@ -34,7 +34,7 @@ leaving the original is what created the problem.
 | `wubumesh.c` | 365 | **PARTLY PORTED** → `wu_mesh` (`mesh_transform`, `mesh_bounds`). Still here: grid weld, corner normals, QEM simplify |
 | `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
 | `visbuf.c` | 252 | **PORTED** → `src/wu_vis.c::vis_raster` | id+depth per pixel, nearest triangle wins (id 3, z 2.00) |
-| `wubudenoise.c` | 236 | `wu_post` or `wu_vis` | denoiser for the G-buffer |
+| `wubudenoise.c` | 236 | **PORTED** → `src/wu_denoise.c` | noise variance 342.2 → 4.4 at sigma 40, edge contrast 100%, constant frame unchanged |
 | `exr.c` | 206 | **PORTED** → `src/wu_exr.c` | HALF round trip worst 2.36e-04, Z pass 0.00e+00, ffprobe reads it as `8x4 gbrpf16le` |
 | `wubuobj.c` | 182 | **PORTED** → `src/wu_mesh.c::mesh_load_obj/save_obj` | round trip keeps the count and the corners (0.00e+00); a 4-gon stays one quad |
 | `navmesh.c` | 179 | **PORTED** → `src/wu_nav.c` | 20-cell diagonal route, wall detour 22 cells, inflation closes a 1-cell gap and keeps a 3-cell one |
