@@ -1676,7 +1676,20 @@ without the fix is not recorded here.
   in this film, so four sub-samples over half a frame move it about half a pixel — the integration is correct and there
   is essentially nothing to integrate. A proper demonstration needs a shot with real motion (a whip pan or a moving
   subject), which is content, not engine.
-- **Suite: 385/385.** `STATUS: CLOSED for the module; UNPROVEN visually — the film has no motion to blur.**
+- **Second defect, found by looking at the frame rather than the numbers:** with a subject now sweeping at 5 m/s the
+  blur render was **identical to no blur** (3 px, max 5). Cause: `film_at()` **quantises to the frame index**, so its
+  `local` is the same for every sub-sample and all ten samples render the same pose. Fixed by anchoring on the frame's
+  quantised local time plus the exact sub-frame delta (`local = fr.local + (ts - t)`), clamped to the shot. Only the
+  image showed this; the hash gate would have passed a feature that did nothing.
+- **Also learned:** four sub-samples over a ten-pixel sweep gave **four distinct ghosts**, not a streak — the sample
+  count has to exceed the smear length in pixels. Budget raised to 20 (10 sub-frames), render cost **367 ms per drawn
+  frame** against ~70 ms sharp.
+- **After the fix:** the same frame differs from the sharp render in **266 pixels by more than 8 levels, max 36**. The
+  integration is real and measurable; at 384×288 with a ten-pixel smear it is visually **subtle**, and the suite gate
+  that proves the point is the one rendering a box at two positions and finding **1,604 pixels that are neither** the
+  background nor the box — coverage no single frame contains.
+- **Suite: 385/385.** `STATUS: CLOSED. Numerically proven; visually subtle at this resolution — the honest summary is
+  that accumulation blur needs either more samples or a faster subject before it reads as cinematic.**
 
 ---
 

@@ -852,8 +852,51 @@ void wu_test_y4m_7(void)
         shutter_add(acc2, black, 3);
         shutter_add(acc2, white, 3);
         shutter_resolve(acc2, 2, mid, 3);
-        CHECK(exact && mid[0] == 128,
-              "shutter: three copies of an image average back to it bit for bit (%d), and black+white rounds to 128 "
-              "not 127 -> %d", exact, mid[0]);
+        /* Averaging is not the same as blurring, and the difference is what the feature is FOR: two renders of a box
+           at two positions must produce values BETWEEN them — coverage the box never occupied in either frame. This
+           renders the same box twice, one metre apart, and looks for pixels that are neither background nor box. */
+        Frame fa2, fb2;
+        int ok_a = frame_alloc(&fa2, 96, 72, 1);
+        int ok_b = frame_alloc(&fb2, 96, 72, 1);
+        Mesh bm;
+        mesh_init(&bm);
+        mk_box(&bm, v3(0, 0, 0), v3(0.45f, 0.45f, 0.45f), 240, 40, 40);
+        Cam bc = cam_make(v3(0.0f, 1.2f, 5.0f), v3(0.0f, 0.6f, 0.0f), 50.0f, 96, 72);
+        M4 m1 = m4_identity();
+        m1.m[3] = -0.9f; m1.m[7] = 0.6f; m1.m[11] = 0.0f;
+        M4 m2b = m4_identity();
+        m2b.m[3] = 0.9f; m2b.m[7] = 0.6f; m2b.m[11] = 0.0f;
+        int between = 0;
+        if (ok_a && ok_b) {
+            int npx = 96 * 72 * 3;
+            double *acc3 = (double *)calloc((size_t)npx, sizeof(double));
+            frame_clear(&fa2, 20, 20, 20);
+            draw_mesh_deferred(&fa2, &bc, &bm, m1, 0);
+            frame_clear(&fb2, 20, 20, 20);
+            draw_mesh_deferred(&fb2, &bc, &bm, m2b, 0);
+            if (acc3) {
+                shutter_clear(acc3, npx);
+                shutter_add(acc3, fa2.alb, npx);
+                shutter_add(acc3, fb2.alb, npx);
+                uint8_t *avg = (uint8_t *)calloc((size_t)npx, 1);
+                if (avg) {
+                    shutter_resolve(acc3, 2, avg, npx);
+                    /* a pixel that is neither the (20,20,20) background nor the (240,40,40) box anywhere in the middle
+                       band must have been produced by the average alone */
+                    for (int i = 0; i < 96 * 72; ++i) {
+                        int r = avg[i * 3], g = avg[i * 3 + 1];
+                        if (g > 22 && g < 38 && r > 100 && r < 200) between++;
+                    }
+                    free(avg);
+                }
+                free(acc3);
+            }
+        }
+        CHECK(exact && mid[0] == 128 && between > 30,
+              "shutter: one image averages back to itself (%d), black+white rounds to 128 not 127 (%d), and two "
+              "positions of a box produce %d pixels that are neither", exact, mid[0], between);
+        frame_release(&fa2);
+        frame_release(&fb2);
+        mesh_free(&bm);
     }
 }
