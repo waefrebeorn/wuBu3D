@@ -68,3 +68,42 @@ int clip_near_poly(Cam *cam, V3 quad[4], V3 out[8])
     return n;
 }
 
+
+int cam_frustum_planes(M4 vp, float out[24])
+{
+    if (!out) return -1;
+    float r[4][4];
+    for (int i = 0; i < 4; ++i) {
+        r[0][i] = vp.m[i];
+        r[1][i] = vp.m[4 + i];
+        r[2][i] = vp.m[8 + i];
+        r[3][i] = vp.m[12 + i];
+    }
+    for (int i = 0; i < 4; ++i) {
+        out[0 * 4 + i] = r[3][i] + r[0][i];      /* left   */
+        out[1 * 4 + i] = r[3][i] - r[0][i];      /* right  */
+        out[2 * 4 + i] = r[3][i] + r[1][i];      /* bottom */
+        out[3 * 4 + i] = r[3][i] - r[1][i];      /* top    */
+        out[4 * 4 + i] = r[3][i] + r[2][i];      /* near   */
+        out[5 * 4 + i] = r[3][i] - r[2][i];      /* far    */
+    }
+    for (int p = 0; p < 6; ++p) {
+        float l = sqrtf(out[p * 4] * out[p * 4] + out[p * 4 + 1] * out[p * 4 + 1] +
+                        out[p * 4 + 2] * out[p * 4 + 2]);
+        if (l > 1e-9f) for (int i = 0; i < 4; ++i) out[p * 4 + i] /= l;
+    }
+    return 0;
+}
+
+int cam_frustum_aabb(const float planes[24], V3 lo, V3 hi)
+{
+    if (!planes) return 1;                        /* no planes: never cull, never lose geometry */
+    for (int p = 0; p < 6; ++p) {
+        const float *pl = planes + p * 4;
+        float px = pl[0] > 0.0f ? hi.x : lo.x;    /* the corner furthest along the plane normal */
+        float py = pl[1] > 0.0f ? hi.y : lo.y;
+        float pz = pl[2] > 0.0f ? hi.z : lo.z;
+        if (pl[0] * px + pl[1] * py + pl[2] * pz + pl[3] < 0.0f) return 0;
+    }
+    return 1;
+}

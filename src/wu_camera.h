@@ -18,6 +18,17 @@ typedef struct {
 Cam cam_make(V3 , V3 , float , int , int);
 V3 cam_view(Cam *, V3);
 void cam_project(Cam *, V3 , float *, float *, float *);
+
+/* Frustum culling: six planes (left, right, bottom, top, near, far) from a row-major view-projection, each
+   normalised so a plane's value IS a signed distance and the AABB test needs no scaling. `out` is 6*4 floats.
+   Normalising matters: an un-normalised plane still classifies correctly but cannot be compared against a
+   distance threshold anywhere else. */
+int cam_frustum_planes(M4 vp, float out[24]);
+
+/* AABB against those planes: 1 if any part of the box is inside, 0 to reject. Deliberately conservative —
+   a box straddling a plane stays, because dropping a visible object is a bug and drawing an invisible one
+   is only a cost. */
+int cam_frustum_aabb(const float planes[24], V3 lo, V3 hi);
 int clip_near_poly(Cam *, V3 quad[4], V3 out[8]);
 
 #endif /* WU_WU_CAMERA_H */

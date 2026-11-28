@@ -16,7 +16,8 @@ void post_linearise(const uint8_t *in, float *out, int n)
     if (!in || !out) return;
     for (int i = 0; i < n * 3; ++i) {
         float v = (float)in[i] * (1.0f / 255.0f);
-        out[i] = powf(v, 2.2f);                 /* the engine writes display-referred bytes */
+        /* the engine writes display-referred bytes: decode with the SAME transfer the encoder uses */
+        out[i] = post_srgb_decode(v);
     }
 }
 
@@ -24,8 +25,10 @@ void post_encode(const float *in, uint8_t *out, int n)
 {
     if (!in || !out) return;
     for (int i = 0; i < n * 3; ++i) {
-        float v = in[i] < 0.0f ? 0.0f : (in[i] > 1.0f ? 1.0f : in[i]);
-        out[i] = (uint8_t)(powf(v, 1.0f / 2.2f) * 255.0f + 0.5f);
+        /* Exact sRGB, not a 2.2 power. They agree near white and diverge in the toe: linear 0.01 encodes to
+           0.0999 under sRGB and 0.1233 under 2.2, so the approximation lifts every shadow by about a fifth —
+           visible as washed-out blacks on a dark frame, invisible on a bright one. */
+        out[i] = (uint8_t)(post_srgb_encode(in[i]) * 255.0f + 0.5f);
     }
 }
 
@@ -293,4 +296,16 @@ float post_caustic(float x, float y, float t)
     float b = sinf((x + y) * 6.0f - t * 2.1f);
     float c = sinf((x - y) * 7.0f + t * 1.1f);
     return clampf(0.5f + 0.35f * (a + 0.6f * b + 0.4f * c), 0.0f, 1.0f);
+}
+
+float post_srgb_encode(float linear)
+{
+    float l = clampf(linear, 0.0f, 1.0f);
+    return l <= 0.0031308f ? 12.92f * l : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
+}
+
+float post_srgb_decode(float encoded)
+{
+    float e = clampf(encoded, 0.0f, 1.0f);
+    return e <= 0.04045f ? e / 12.92f : powf((e + 0.055f) / 1.055f, 2.4f);
 }

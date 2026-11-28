@@ -87,7 +87,13 @@ int post_lens_flare(Frame *f, float threshold, float amount);
 
 /* Procedural caustic: a cheap interference pattern for water-lit surfaces. Deterministic in (x, y, t) with
    no state, so two calls with the same time always agree — that is what makes it usable in a render farm. */
-float post_caustic(float x, float y, float t);                     /* exposed for the tests: the fit, not a black box */
+float post_caustic(float x, float y, float t);
+
+/* sRGB transfer function. The engine tonemaps in LINEAR light and then stores 8-bit pixels, so without this
+   pair every gradient bands and mid-grey lands at 0.18 instead of the 0.5 the eye expects. The two
+   functions are exact inverses across the whole range, including the linear toe below 0.0031308. */
+float post_srgb_encode(float linear);
+float post_srgb_decode(float encoded);                     /* exposed for the tests: the fit, not a black box */
 void  post_linearise(const uint8_t *in, float *out, int n);
 void  post_encode(const float *in, uint8_t *out, int n);
 

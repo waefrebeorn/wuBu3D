@@ -874,6 +874,29 @@ without the fix is not recorded here.
 - **legacy/ 3 → 2 files.** Remaining: `render2.c` and `sim3.c`'s unported baking/interchange half.
 - **STATUS: CLOSED**
 
+### Step 0053 — sRGB, and the gamma curve that was already there
+- **Claim:** the engine needed the exact sRGB transfer, not a 2.2 power, and it needed frustum culling.
+- **What I nearly did (third time this habit has bitten):** added `post_srgb_encode/decode` as brand-new
+  functions beside `post_linearise`/`post_encode`, which already did a `powf(v, 2.2)` / `powf(v, 1/2.2)` pair.
+  Two transfer curves in one engine is worse than an approximate one. The pair was folded in, so there is now
+  **one** implementation and `post_frame` uses it end to end.
+- **Evidence:** suite **280/280**:
+  - 0.5 linear encodes to **0.7354** (the value every colour picker shows);
+  - encode∘decode is the identity across all **21** sampled points in [0,1];
+  - the toe is linear: 0.002 → **0.025840** = 12.92 × 0.002;
+  - the difference that justified the change — linear 0.01 is **0.0999** under sRGB and **0.1233** under 2.2,
+    a ~19% lift of every shadow;
+  - frustum: six planes each of **unit** length; a box inside is kept, outside dropped, **straddling kept**,
+    just-outside dropped (**1/0/1/0**).
+- **A number I asserted before measuring:** I wrote "the two disagree by 60% in the toe" and the test measured
+  0.0999 vs 0.1233. The 60% came from the DECODE direction at a different input — a real difference, in a
+  different place. The comment and the assertion now both say 19%, which is what this operation does.
+- **Why the frustum test uses an identity matrix:** identity yields exactly the cube [−1,1]³, so every plane
+  is checkable by hand instead of inheriting whatever convention the projection happens to use.
+- **`legacy/` stays at 2** — `render2.c` keeps twenty functions, most of them duplicates that will be deleted
+  rather than ported.
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates
