@@ -531,6 +531,24 @@ without the fix is not recorded here.
 - **legacy/ 16 → 15 files**, finished.
 - **STATUS: CLOSED**
 
+### Step 0035 — EXR with passes, verified by a reader that is not mine
+- **Claim:** a renderer that emits only a picture forces a re-render for every grade change. Depth and
+  normal passes belong in the file, and the engine wrote PPM and nothing else.
+- **Evidence:** `src/wu_exr.c` — uncompressed HALF scanline writer for `B,G,R`, `B,G,R,Z` and
+  `B,G,NX,NY,NZ,R,Z`, plus the reader that proves it. Seven assertions, suite **175/175**:
+  - magic bytes `76 2f 31 01`;
+  - RGB round trip 8×4, worst error **2.36e-04** (HALF precision, not a bug);
+  - Z pass round trip worst **0.00e+00**;
+  - the full pass file carries NX/NY/NZ (z reads back 1.000);
+  - **negative control** — a file that is not an EXR is refused with rc −4 rather than misread.
+- **Third-party check:** `ffprobe` reports `8,4,gbrpf16le` for the RGB file and `8,4` for the pass file, so
+  an independent reader parses the chlist and dataWindow correctly. A writer tested only against its own
+  reader proves the two agree, not that the format is right.
+- **Channel order is in a comment and in the code:** alphabetical (`B,G,NX,NY,NZ,R,Z`), because a chlist out
+  of order is legal but readers that assume sorted entries mis-parse the sizes.
+- **legacy/ 15 → 14 files**, finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
