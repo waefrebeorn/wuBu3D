@@ -23,6 +23,7 @@
 #include "wu_tex.h"
 #include "wu_glow.h"
 #include "wu_sheet.h"
+#include "wu_y4m.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -3245,6 +3246,75 @@ void test_all(void)
                   "sheet: an out-of-range layer, a zero hold and an empty sheet are all refused -> %d/%d/%d",
                   bad_layer, bad_hold, sheet_new(0) == NULL);
             sheet_free(sh);
+        }
+    }
+
+    {
+        /* ---- the encode path: RGB -> YUV -> RGB must survive, and the stream must be a stream ---- */
+        static const uint8_t cols[7][3] = {
+            { 0, 0, 0 }, { 255, 255, 255 }, { 255, 0, 0 }, { 0, 255, 0 },
+            { 0, 0, 255 }, { 128, 64, 32 }, { 20, 200, 140 }
+        };
+        int worst = 0;
+        for (int i = 0; i < 7; ++i) {
+            uint8_t yuv[3], back[3];
+            y4m_rgb_to_yuv(cols[i], yuv);
+            y4m_yuv_to_rgb(yuv, back);
+            for (int k = 0; k < 3; ++k) {
+                int d = abs((int)back[k] - (int)cols[i][k]);
+                if (d > worst) worst = d;
+            }
+        }
+        uint8_t k_black[3], k_white[3], k_mid[3];
+        y4m_rgb_to_yuv((const uint8_t[3]){ 0, 0, 0 }, k_black);
+        y4m_rgb_to_yuv((const uint8_t[3]){ 255, 255, 255 }, k_white);
+        y4m_rgb_to_yuv((const uint8_t[3]){ 128, 128, 128 }, k_mid);
+        CHECK(worst <= 2 && k_black[0] == 16 && k_white[0] == 235 && k_mid[0] == 126,
+              "y4m: BT.601 limited range round-trips within %d levels, black 16 / white 235 / mid-grey 126 -> %d/%d/%d",
+              worst, k_black[0], k_white[0], k_mid[0]);
+
+        /* the container: header line, then a FRAME marker and w*h*3 planar bytes per frame */
+        Frame yf;
+        if (frame_alloc(&yf, 4, 3, 0)) {
+            for (int i = 0; i < 4 * 3; ++i) {
+                yf.rgb[i * 3] = 200; yf.rgb[i * 3 + 1] = 40; yf.rgb[i * 3 + 2] = 90;
+            }
+            Y4mWriter w;
+            int opened = y4m_open(&w, "/tmp/wu_probe.y4m", 4, 3, 24, 1);
+            int ok1 = y4m_frame(&w, &yf);
+            int ok2 = y4m_frame(&w, &yf);
+            long n = y4m_close(&w);
+            /* read it back and check the shape, not just that a file exists */
+            /* Read the whole file and scan for the literal marker. The first attempt counted an 'F' that followed
+               a newline, which only the FIRST frame satisfies — after that the marker follows binary plane data, so
+               it reported 0 markers on a perfectly valid stream. Scan for the six bytes, then check the arithmetic:
+               two frames of 4x3 planes is 2 * (6 + 36) = 84 bytes after the header line. */
+            int markers = 0;
+            long size = 0, hdr_len = 0;
+            char hdr[128] = { 0 };
+            FILE *rf = fopen("/tmp/wu_probe.y4m", "rb");
+            if (rf) {
+                static unsigned char all[4096];
+                size = (long)fread(all, 1, sizeof(all), rf);
+                fclose(rf);
+                /* the loop must include the newline in the header length: assigning i+1 only for non-newline
+                   bytes left the '\n' counted as payload, which read as 85 bytes instead of 84 */
+                long hi = 0;
+                while (hi < size && all[hi] != '\n') ++hi;
+                hdr_len = (hi < size) ? hi + 1 : 0;
+                if (hdr_len > 0 && hdr_len < (long)sizeof(hdr)) {
+                    memcpy(hdr, all, (size_t)hdr_len);
+                    hdr[hdr_len] = 0;
+                }
+                for (long i = hdr_len; i + 6 <= size; ++i)
+                    if (memcmp(all + i, "FRAME\n", 6) == 0) markers++;
+                size -= hdr_len;
+            }
+            int hdr_ok = strstr(hdr, "YUV4MPEG2 W4 H3 F24:1 Ip A1:1 C444") != NULL;
+            CHECK(opened && ok1 && ok2 && n == 2 && hdr_ok && markers == 2 && size == 84,
+                  "y4m: valid YUV4MPEG2 header, 2 frames of 4x3 land as 84 payload bytes -> %d markers, %ld bytes",
+                  markers, size);
+            frame_release(&yf);
         }
     }
 }

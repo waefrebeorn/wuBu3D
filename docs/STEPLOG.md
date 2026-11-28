@@ -1160,6 +1160,26 @@ without the fix is not recorded here.
   seconds to frames. Adjacent modules by design; both tested at their boundary.
 - **STATUS: CLOSED.**
 
+### Step 0065 — `wu_y4m`: the engine writes a film a muxer will take
+- **New module `src/wu_y4m.{c,h}`**: `y4m_open/frame_rgb/frame/close` writing **YUV4MPEG2** — one text header, then
+  6 bytes of marker and w·h·3 planar bytes per frame, BT.601 **limited range, 4:4:4**. H.264 stays somebody else's
+  job: a bit-exact encoder is a year of work and what the engine actually lacked was a frame pipe.
+- **Why limited range, stated in the header:** every player expects Y in 16..235; handing full-range data to a
+  limited-range decoder is how clips arrive with crushed blacks. Measured: **black → 16, white → 235, mid-grey → 126.**
+- **The colour matrices are in the module and tested round-trip**, because a silent shift here would touch every
+  frame of every film and no viewer would file it as a bug. Seven colours (primaries, white, black, and two mixed)
+  come back within **1 level**.
+- **Container gate, verified by parsing the file back:** header matches `YUV4MPEG2 W4 H3 F24:1 Ip A1:1 C444`, two
+  frames land as exactly **84 payload bytes** (2 × (6 marker + 36 planes)).
+- **External verification, which is the part I cannot fake:** `tools/film_sheet.c` renders **48 frames** (a glowing
+  counter ticking, camera orbiting) and writes them through `wu_y4m`; **ffmpeg accepts the stream** and transcodes to
+  H.264 — `48 frames, 24/1, duration 2.000000, 320x240 yuv420p, 364 KB`. A frame decoded back out of that mp4 is
+  intact: no colour shift, no tint, board legible. Artifact committed at `renders/film_board.mp4`.
+- **Two bugs in my own test instrument, both found by running it:** the marker scan looked for an `F` after a newline,
+  which only the *first* frame satisfies — after that the marker follows binary plane data, so a valid stream read as
+  **0 markers**; and the header length excluded its own newline, so 84 payload bytes read as **85**.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

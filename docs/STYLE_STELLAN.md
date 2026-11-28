@@ -154,8 +154,9 @@ Assembling **an actual film** is now half-built. `wu_cut` owns the timeline (sho
 exact cut, on-twos/threes holds) and `wu_sheet` owns the exposure sheet (per-layer holds and offsets, plus the
 per-layer dirty bitmask a renderer uses to skip held drawings — a 24 fps second of ones+twos+threes costs 44
 drawings, not 72). What is still missing is the part that makes it a *film* rather than a sequence of stills:
-**audio** (no audio path at all) and **encode** (no muxer; frames go out as PPM), plus binding shot content to the
-timeline.
+**audio** (no audio path at all) and binding shot content to the timeline. **Encode is done** as of step 0065: the
+engine writes YUV4MPEG2 (`wu_y4m`), ffmpeg accepts the stream, and a 48-frame clip has been transcoded and checked —
+`renders/film_board.mp4`.
 
 ## Reproducing the numbers
 
