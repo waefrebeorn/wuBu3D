@@ -61,7 +61,10 @@ int ps_step(ParticleSystem *ps, float dt)
         d = vadd(vmul(ps->e.dir, 1.0f - ps->e.spread * 0.5f), d);
         d = vnorm(d);
         d.y += ps->e.up_bias;
-        q->pos = ps->e.origin;
+        q->pos = vadd(ps->e.origin,
+                      v3((wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.x,
+                         (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.y,
+                         (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.z));
         q->vel = vmul(vnorm(d), ps->e.speed_min + wu_rand01(&ps->seed) * (ps->e.speed_max - ps->e.speed_min));
         q->age = 0.0f;
         q->life = ps->e.life_min + wu_rand01(&ps->seed) * (ps->e.life_max - ps->e.life_min);

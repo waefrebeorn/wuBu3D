@@ -94,6 +94,45 @@ void wu_test_cloth_3(void)
         for (int s = 0; s < 40; ++s) ps_step(&ps, 0.05f);
         CHECK(ps_alive(&ps) == 0, "particles: everything dies after life_max -> %d alive", ps_alive(&ps));
 
+        /* spawn volume: zero half-extents must keep every particle at the origin (the fire/smoke contract), and a
+           non-zero box must scatter them inside it — this is the property the film's dust pass needs, and the one whose
+           absence rendered 1200 motes as a single white ball. */
+        {
+            ParticleSystem q0, q1;
+            Emitter ez;
+            memset(&ez, 0, sizeof ez);
+            ez.rate = 400.0f; ez.life_min = ez.life_max = 4.0f;
+            ez.speed_min = ez.speed_max = 0.0f; ez.size_min = ez.size_max = 0.01f;
+            ez.dir = v3(0, 1, 0);
+            ez.origin = v3(1.0f, 2.0f, 3.0f);
+            ez.spawn_half = v3(0, 0, 0);
+            CHECK0(ps_init(&q0, 32, ez, fire, 3, 5) == 0, "particles: spawn-volume system initialises");
+            ps_step(&q0, 0.05f);
+            int at_origin = 0, alive0 = 0;
+            for (int i = 0; i < q0.cap; ++i)
+                if (q0.p[i].life > 0.0f) { alive0++; if (vlen(vsub(q0.p[i].pos, ez.origin)) < 1e-6f) at_origin++; }
+            CHECK(alive0 > 0 && at_origin == alive0,
+                  "particles: zero spawn box keeps every particle at the origin -> %d of %d", at_origin, alive0);
+
+            ez.spawn_half = v3(1.0f, 0.5f, 2.0f);
+            CHECK0(ps_init(&q1, 32, ez, fire, 3, 5) == 0, "particles: scattered system initialises");
+            ps_step(&q1, 0.05f);
+            int inside = 0, alive1 = 0, spread = 0;
+            V3 first = v3(0, 0, 0);
+            for (int i = 0; i < q1.cap; ++i) {
+                if (q1.p[i].life <= 0.0f) continue;
+                if (alive1 == 0) first = q1.p[i].pos;
+                alive1++;
+                V3 d = vsub(q1.p[i].pos, ez.origin);
+                if (fabsf(d.x) <= 1.0f && fabsf(d.y) <= 0.5f && fabsf(d.z) <= 2.0f) inside++;
+                if (vlen(vsub(q1.p[i].pos, first)) > 1e-4f) spread++;
+            }
+            CHECK(alive1 > 0 && inside == alive1 && spread > 0,
+                  "particles: a spawn box scatters them inside it -> %d inside, %d of %d differ from the first",
+                  inside, spread, alive1);
+            ps_free(&q0); ps_free(&q1);
+        }
+
         /* determinism: same seed, same first particle */
         ParticleSystem p1, p2;
         ps_init(&p1, 64, e, fire, 3, 777);

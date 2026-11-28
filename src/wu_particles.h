@@ -34,6 +34,11 @@ typedef struct {
     float size_min, size_max;
     float gravity, drag;
     V3 wind, origin;
+    /* Half-extents of a box around `origin` that a particle may spawn anywhere inside. Without it every particle starts
+       at the exact same point, which is right for a jet and wrong for anything filling a room — the first dust pass in
+       the film rendered as one white ball, because 800 motes were all born in the same cubic millimetre.
+       Zero keeps the old behaviour, which is what the existing fire and smoke gates check. */
+    V3 spawn_half;
     V3 dir;             /* emit direction; normalised by ps_init */
     float up_bias;
 } Emitter;

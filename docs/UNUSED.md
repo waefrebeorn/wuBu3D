@@ -26,7 +26,7 @@ which is a scope error that reads exactly like a finding.
 
 | module | API | what it would add to a film | why it is not wired |
 |---|---|---|---|
-| `wu_particles` | 6 | dust, snow, embers in a light beam | nothing calls `ps_step`; the film has no particle pass |
+| `wu_particles` | 6 | dust, snow, embers in a light beam | **now used**: `film_cut --dust=<cap>` runs a room-dust pass (and the module gained a spawn volume to make it possible) |
 | `wu_cartoon` | 6 | **boil, squash/stretch, ease, hold** — the Stellan hand-drawn read | **now used**: `film_cut --boil=` drives `boil_offset` as a camera jitter |
 | `wu_vis` | 9 | order-independent transparency | the film has no transparent geometry |
 | `wu_skin` | 14 | LBS/DQS skinning, auto-rig | no characters yet |

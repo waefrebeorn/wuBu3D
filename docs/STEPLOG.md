@@ -2212,6 +2212,26 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **417/417**, raster hash **`4b769e2962d17153`** unchanged, dupcheck 0 findings, `make check` is now
   **eight** — pedantic, headers, **size_gate**, test_census, lua_gate, wet_gate, flags_gate, dupcheck.
 
+### Step 0109 — dust, and two modules that were wrong in ways only a render shows
+- **`wu_particles` wired** as `film_cut --dust=<cap>`: the establishing shot is an empty lit room by design, and dust is
+  what an empty lit room is missing — atmosphere, not furniture. Scene pass (splatted before AA so the motes get the same
+  edge treatment as geometry), stepped **once per drawn frame** so a blur's ten sub-samples do not advance it ten times.
+- **The first render was byte-identical to no dust.** `ps_init` returns **zero on success**, not 1, so
+  `have_dust = ps_init(...)` was never true. That is the same trap as `frame_alloc` returning 1 on success in the same
+  tree — two conventions, and the caller pays for both. This is exactly the failure `flags_gate` exists to catch, and it
+  caught it in the next step rather than never.
+- **The second render was a single white ball.** Every particle spawns at `ps->e.origin`, so 1,200 motes were born in
+  one cubic millimetre, at 0.6–1.7 **metres** across (`rad = size * f / z`). Two separate faults: no spawn volume, and
+  a size unit I had guessed wrong by three orders of magnitude.
+- **`wu_particles` gained a spawn volume** — `Emitter.spawn_half`, a box around the origin, zero by default so the fire
+  and smoke gates are untouched. A point emitter cannot make room dust; that is a missing feature, not a tuning
+  problem, and it is now **gated**: zero half-extents keep every particle exactly at the origin (**20 of 20**), and a
+  non-zero box scatters them inside it (**20 inside, 19 of 20 differ from the first**).
+- **Looked at every stage**: single white ball → confirm-and-fix → fine motes across the wall and air. A number can pass
+  while the image is wrong, and here two numbers passed while the image was a moon.
+- **Gates:** suite **421/421** (4 new), raster hash **`4b769e2962d17153`** unchanged, `flags_gate` now requires
+  **five** picture-changing flags (boil, grade, blur, spline, dust) plus the side-effect-free export.
+
 ---
 
 ## Standing gates
