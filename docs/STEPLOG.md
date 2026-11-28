@@ -1207,6 +1207,28 @@ without the fix is not recorded here.
 - **STATUS: CLOSED. The film-assembly chain is complete**: timeline (`wu_cut`), exposure sheet (`wu_sheet`),
   picture (`wu_render` → `wu_tex` → `wu_glow` → `wu_post`), sound (`wu_audio`), container (`wu_y4m`).
 
+### Step 0067 — the test monolith split (3,402 lines → 9 files)
+- **`src/wu_tests.c` was the largest file in the repo** — 3,402 lines, one function, 65 top-level blocks inside it —
+  and the one file every future change has to load. Now: a harness (`wu_tests.c`, ~120 lines) plus
+  `src/wu_tests_<domain>_<n>.c` ×8 (147–455 lines each), each calling its blocks from one `wu_test_*()` function, and
+  `src/wu_tests.h` holding the shared includes, counters and helper prototypes.
+- **Generator:** `tools/split_tests.py` — brace matching that respects strings, chars and comments (a naive count
+  breaks on the first printf with a quote), cutting **only at top-level block boundaries**, and splitting into
+  **contiguous runs, never by topic**, so call order — and therefore the printed output — is unchanged.
+- **The gate: identical stdout.** `diff` of the PASS/FAIL stream before and after: **341 passes, same order, no
+  differences.** That is the only proof a structural change changed nothing.
+- **Two things the split surfaced, both worth recording:**
+  1. `src/wu_tests.h` **already existed** and my generator overwrote it from the .c file's include block, which had
+     grown by appending modules ad hoc inside the test body. That lost `wu_check.h` (the `CHECK` macro) and
+     `wu_text.h` — two build errors that only appeared in the extracted units. The header now lists the original's
+     21 modules plus the 24 added since, in one place.
+  2. **One test was silently dropped**: `fog: exp table initialises on first use` was a bare `CHECK` at the top of
+     `test_all`, not inside a block, so the block-splitting pass skipped it and the suite went **341 → 340**. Caught
+     by diffing output rather than by trusting the "builds clean" signal, and restored as the first statement.
+- **Compile-time effect:** editing a test now rebuilds one ~400-line unit instead of a 3,400-line one, and reading a
+  test domain no longer means loading the whole suite.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
