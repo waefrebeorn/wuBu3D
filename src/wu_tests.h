@@ -66,6 +66,7 @@ below is the original's plus the modules added since, in one place, which is whe
 #include "wu_sheet.h"
 #include "wu_y4m.h"
 #include "wu_audio.h"
+#include "wu_dsp.h"
 
 Clip make_walk(void);
 int guard_slow(StateMachine *, Engine *);

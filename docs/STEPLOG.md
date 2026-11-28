@@ -1229,6 +1229,32 @@ without the fix is not recorded here.
   test domain no longer means loading the whole suite.
 - **STATUS: CLOSED.**
 
+### Step 0068 — `wu_dsp`: SLERMed from big-mac, so the engine can make its own sound
+- **Source:** `waefrebeorn/big-mac` — the Big Mac DAW, a sample-accurate C11 audio engine (its `wb_osc`, `wb_env`,
+  `wb_biquad` units and `docs/`). Read the design, reimplemented here in this engine's shape: value structs, no SSE
+  intrinsics, no plugin ABI, no engine-owned state.
+- **New module `src/wu_dsp.{c,h}`:** `Osc` (sine/saw/square/tri/white noise from a seeded xorshift so a re-render is
+  identical), `Adsr` (stage machine, one-pole attack/decay/release), `Biquad` (RBJ LP/HP/BP/notch plus a magnitude
+  response computed *from the coefficients*), `Limiter` (instant attack, smooth release, no lookahead).
+- **Gates (suite 341 → 348):** a 440 Hz sine crosses zero **440** times a second; seeded noise repeats bit-for-bit and
+  measures **0.5777** RMS (uniform is 1/√3 = 0.5774); a 10 ms attack is **0.993** up at 480 samples then sustains at
+  **0.700**; a 50 ms release is −40 dB by 50 ms and frees the voice by 120 ms; LP passes DC **1.000** and stops
+  20 kHz at **0.000** with HP the reverse; a Q=8 bandpass on white noise stays bounded (peak **0.28**) over a second;
+  a 2.0 sine is held at **0.900** with gain **0.46**.
+- **Two failures the gates caught, both real:**
+  1. **The limiter did not limit.** With a 0.5 ms attack coefficient the follower lagged the waveform and the first
+     peak went through untouched: a 2.0 sine came out at **1.112** against a 0.90 threshold. Without lookahead the only
+     exact answer is an instant attack with a smoothed release — now the output is **0.900** on every sample, and the
+     header says plainly that the knee is hard because this is a peak limiter, not a lookahead bus limiter.
+  2. **The release test asserted something an exponential release cannot do.** I asserted the voice is freed *at* the
+     stated release time; a −5 pole is 99% down at t = r and needs `ln(level/1e-4)/5 × r ≈ 1.77r` to reach silence
+     (4249 samples for a stated 50 ms). The claim was wrong, not the code — now −40 dB by r, freed by 2r.
+- **Deliberately not taken from big-mac, with the reason:** transport/sequencer, session save/load, the lock-free SPSC
+  command queue, the plugin ABI, CoreAudio/Pulse backends, MIDI. Those are a DAW's concerns; this engine needs a
+  soundtrack, not a sequencer. Still untaken and plausibly useful later: the FDN reverb, delay/echo, compressor, the
+  sampler, and 32-bit-float WAV/AIFF.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

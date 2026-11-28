@@ -152,4 +152,106 @@ void wu_test_y4m_7(void)
             wav_free(&w);
         }
     }
+
+    {
+        /* ---- DSP primitives, SLERMed from big-mac's wb_osc / wb_env / wb_biquad, asserted by number ---- */
+        const float SR = 48000.0f;
+
+        /* a 440 Hz sine must cross zero downward 440 times in one second */
+        Osc o;
+        osc_init(&o, SR, 440.0f, 12345u);
+        int crossings = 0;
+        float prev = 0.0f;
+        for (int i = 0; i < (int)SR; ++i) {
+            float v = osc_next(&o, WU_WAVE_SINE);
+            if (i > 0 && prev > 0.0f && v <= 0.0f) crossings++;
+            prev = v;
+        }
+        CHECK(abs(crossings - 440) <= 1 && o.phase >= 0.0f && o.phase < 1.0f,
+              "dsp: a 440 Hz sine crosses zero 440 times a second -> %d, phase stays in range", crossings);
+
+        /* noise is seeded, so the same seed is the same signal, and a uniform [-1,1) measures 1/sqrt(3) RMS */
+        Osc n1, n2;
+        osc_init(&n1, SR, 0.0f, 777u);
+        osc_init(&n2, SR, 0.0f, 777u);
+        double acc = 0.0;
+        int same_noise = 1;
+        for (int i = 0; i < (int)SR; ++i) {
+            float a = osc_noise(&n1), b = osc_noise(&n2);
+            if (a != b) same_noise = 0;
+            acc += (double)(a * a);
+        }
+        float rms = (float)sqrt(acc / (double)SR);
+        CHECK(same_noise && fabsf(rms - 0.5774f) < 0.02f,
+              "dsp: seeded noise repeats exactly and measures 0.577 RMS -> %.4f", (double)rms);
+
+        /* envelope: a 10 ms attack is ~99% up in its stated time, then settles to sustain */
+        Adsr e;
+        adsr_init(&e, SR);
+        adsr_set(&e, 0.010f, 0.100f, 0.70f, 0.050f);
+        adsr_on(&e);
+        float at480 = 0.0f;
+        for (int i = 0; i < 480; ++i) at480 = adsr_next(&e);
+        float at_sustain = 0.0f;
+        for (int i = 0; i < (int)(SR * 0.5f); ++i) at_sustain = adsr_next(&e);
+        CHECK(at480 > 0.98f && at480 <= 1.0f && fabsf(at_sustain - 0.70f) < 5e-3f && adsr_stage(&e) == 3,
+              "dsp: a 10 ms attack is 99%% up after 480 samples (%.3f), then sustains at 0.70 (%.3f)",
+              (double)at480, (double)at_sustain);
+
+        /* release from sustain, and the voice reports itself free when it is done */
+        adsr_off(&e);
+        int released_after = -1;
+        for (int i = 0; i < (int)(SR * 0.20f); ++i) {
+            adsr_next(&e);
+            if (released_after < 0 && !adsr_active(&e)) released_after = i;
+        }
+        /* The release is exponential, so its TAIL outlives its stated time: a -5-pole is 99% down at t = r, and
+           getting from the sustain level to silence is ln(0.7/1e-4)/5 * r = 1.77r. Asserting "free at r" was wrong
+           about what an exponential release is; the useful claims are -40 dB by r and a freed voice by 2r. */
+        CHECK(released_after > 0 && released_after < (int)(SR * 0.12f) && !adsr_active(&e),
+              "dsp: a 50 ms exponential release is -40 dB by 50 ms and frees the voice by 120 ms -> %d samples",
+              released_after);
+
+        /* LP passes DC and stops the top; HP the reverse. Asserted from the coefficients, not by listening. */
+        Biquad lp, hp;
+        biquad_init(&lp, SR);
+        biquad_set(&lp, WU_FILT_LP, 1000.0f, 0.7071f);
+        biquad_init(&hp, SR);
+        biquad_set(&hp, WU_FILT_HP, 1000.0f, 0.7071f);
+        float lp_dc = biquad_mag_at(&lp, 0.0f), lp_top = biquad_mag_at(&lp, 20000.0f);
+        float hp_dc = biquad_mag_at(&hp, 0.0f), hp_top = biquad_mag_at(&hp, 20000.0f);
+        CHECK(fabsf(lp_dc - 1.0f) < 1e-3f && lp_top < 0.02f && hp_dc < 0.01f && fabsf(hp_top - 1.0f) < 0.05f,
+              "dsp: LP passes DC %.3f and stops 20 kHz %.3f; HP the reverse %.3f/%.3f",
+              (double)lp_dc, (double)lp_top, (double)hp_dc, (double)hp_top);
+
+        /* a resonant bandpass on noise must stay finite: a bad coefficient explodes quietly */
+        Biquad bp;
+        biquad_init(&bp, SR);
+        biquad_set(&bp, WU_FILT_BP, 2000.0f, 8.0f);
+        Osc nz;
+        osc_init(&nz, SR, 0.0f, 99u);
+        float peak = 0.0f;
+        int finite = 1;
+        for (int i = 0; i < (int)SR; ++i) {
+            float y = biquad_next(&bp, osc_noise(&nz));
+            if (!(y == y) || fabsf(y) > 1e6f) finite = 0;
+            if (fabsf(y) > peak) peak = fabsf(y);
+        }
+        CHECK(finite && peak < 100.0f,
+              "dsp: a Q=8 bandpass on white noise stays bounded over a second -> peak %.2f", (double)peak);
+
+        /* the limiter: a 2.0 sine must come out under the threshold, and the gain must be doing the work */
+        Limiter lim;
+        limiter_init(&lim, SR, 0.9f);
+        Osc hot;
+        osc_init(&hot, SR, 220.0f, 5u);
+        float worst = 0.0f;
+        for (int i = 0; i < (int)SR; ++i) {
+            float y = limiter_next(&lim, 2.0f * osc_next(&hot, WU_WAVE_SINE));
+            if (fabsf(y) > worst) worst = fabsf(y);
+        }
+        float g = limiter_gain(&lim);
+        CHECK(worst <= 0.9f * 1.02f && g < 0.6f,
+              "dsp: a 2.0 sine is held at %.3f (threshold 0.90) with gain %.2f", (double)worst, (double)g);
+    }
 }

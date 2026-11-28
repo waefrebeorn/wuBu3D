@@ -27,6 +27,7 @@
 #include "wu_sheet.h"
 #include "wu_y4m.h"
 #include "wu_audio.h"
+#include "wu_dsp.h"
 #include <stdio.h>
 #include <string.h>
 
