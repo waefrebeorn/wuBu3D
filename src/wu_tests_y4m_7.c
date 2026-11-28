@@ -819,4 +819,41 @@ void wu_test_y4m_7(void)
               "%0.f partly-lit samples, near blocker %.0f, far blocker %.0f",
               (double)soft_point, (double)soft_near, (double)soft_far);
     }
+
+    {
+        /* ---- motion blur by accumulation: exact where nothing moves, a smear where something does ---- */
+        int n180 = shutter_samples(180.0f, 8), n360 = shutter_samples(360.0f, 8);
+        int n0 = shutter_samples(0.0f, 8), ncap = shutter_samples(720.0f, 4);
+        CHECK(n180 == 4 && n360 == 8 && n0 == 1 && ncap == 4,
+              "shutter: 180 deg with a budget of 8 is 4 samples, 360 is 8, a closed shutter is 1, >360 clamps -> "
+              "%d/%d/%d/%d", n180, n360, n0, ncap);
+
+        float t1 = shutter_time(1.0f, 24.0f, 180.0f, 0, 1);
+        float lo = shutter_time(1.0f, 24.0f, 180.0f, 0, 4);
+        float hi = shutter_time(1.0f, 24.0f, 180.0f, 3, 4);
+        CHECK(fabsf(t1 - 1.0f) < 1e-6f && lo < 1.0f && hi > 1.0f && fabsf((lo + hi) * 0.5f - 1.0f) < 0.02f,
+              "shutter: one sample sits on t (%.4f); four straddle it (%.4f .. %.4f), centred on the frame",
+              (double)t1, (double)lo, (double)hi);
+
+        /* THE gate: averaging n copies of one image must return that image bit for bit, or every static shot pays
+           for a feature that buys it nothing. */
+        uint8_t src[24] = { 0, 17, 128, 255, 1, 2, 3, 200, 45, 90, 135, 180, 255, 0, 7, 33, 66, 99, 132, 165, 198,
+                            231, 12, 24 };
+        double acc[24];
+        uint8_t out[24];
+        shutter_clear(acc, 24);
+        for (int s = 0; s < 3; ++s) shutter_add(acc, src, 24);
+        shutter_resolve(acc, 3, out, 24);
+        int exact = memcmp(src, out, 24) == 0;
+
+        uint8_t black[3] = { 0, 0, 0 }, white[3] = { 255, 255, 255 }, mid[3];
+        double acc2[3];
+        shutter_clear(acc2, 3);
+        shutter_add(acc2, black, 3);
+        shutter_add(acc2, white, 3);
+        shutter_resolve(acc2, 2, mid, 3);
+        CHECK(exact && mid[0] == 128,
+              "shutter: three copies of an image average back to it bit for bit (%d), and black+white rounds to 128 "
+              "not 127 -> %d", exact, mid[0]);
+    }
 }

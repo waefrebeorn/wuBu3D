@@ -1656,6 +1656,28 @@ without the fix is not recorded here.
   both paths. `docs/WORKQUEUE.md` item 5 moved to DONE with these numbers attached.
 - **Suite: 382/382.** `STATUS: CLOSED (as a hoist, not an incremental step).`
 
+### Step 0088 — `wu_shutter`: motion blur by accumulation, and the film with nothing to blur
+- **The gap:** the engine had spatial blur (`wu_blur`) and depth of field (`wu_dof`) and no **motion** blur. At 24 fps a
+  camera integrates for 1/48 s at a 180° shutter; rendering one instant and calling it a frame is why CG reads as a
+  slideshow where film does not.
+- **New module `src/wu_shutter.{c,h}`:** `shutter_samples(angle, budget)` (180° of a budget of 8 → 4; 360° → 8; closed
+  → 1), `shutter_time()` with the interval **centred on the frame's own instant** (starting it at t gives every frame
+  half a shutter of lag, visible as the scene trailing the camera on a pan), and a **double** accumulator —
+  `shutter_clear/add/resolve`. No motion vectors: reprojection needs per-pixel velocity and manufactures the classic
+  artefacts; accumulating real sub-frames is exact and costs N× the render.
+- **Gates (382 → 385):** 4/8/1/4 sample counts; one sample sits exactly on t while four straddle it (0.9922 … 1.0078,
+  centred); and **three copies of an image average back to it bit for bit**, with black+white resolving to **128, not
+  127** — a truncating average would darken every static frame by one level, which is a bug you can only see in a
+  difference image.
+- **Wired into `tools/film_cut.c` behind `--blur`** (never across a cut: a blur that carries the outgoing shot's
+  geometry into the incoming one is a dissolve nobody asked for).
+- **What the render says, and it is not what I wanted:** between the blur and no-blur renders of the same frame,
+  **3 pixels differ by more than 2 levels and the maximum difference is 5**. The camera drifts about **1 px per frame**
+  in this film, so four sub-samples over half a frame move it about half a pixel — the integration is correct and there
+  is essentially nothing to integrate. A proper demonstration needs a shot with real motion (a whip pan or a moving
+  subject), which is content, not engine.
+- **Suite: 385/385.** `STATUS: CLOSED for the module; UNPROVEN visually — the film has no motion to blur.**
+
 ---
 
 ## Standing gates
