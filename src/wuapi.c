@@ -16,6 +16,9 @@ P/Invoke declaration binds to:
 */
 
 #define WU3D_NO_MAIN
+/* the split into modules dropped the transitive <stdio.h> that the monolith got from its one include
+   block; wu_run_file opens the script and wu_run_src writes an error string, so it is needed here */
+#include <stdio.h>
 #include "wu_math.h"
 #include "wu_mesh.h"
 #include "wu_scene.h"

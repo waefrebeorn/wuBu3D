@@ -22,10 +22,13 @@ $(OBJ)/%.o: src/%.c | $(OBJ)
 $(OBJ):
 	mkdir -p $(OBJ)
 
-# wu3d_host links the engine into the Lua/.WET host ABI
+# wu3d_host links the engine into the Lua/.WET host ABI. It owns main(), so wu_main.o (the demo's
+# entry point) must not come along — with it the link is a duplicate-symbol error. The Wua headers live
+# under $(WUA)/src, not src/, so the include path is explicit.
+HOST_OBJS = $(filter-out $(OBJ)/wu_main.o,$(OBJS))
 host: $(OBJS) wuapi.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -o wu3d_host wuapi.c $(OBJS) $(WUA)/src/*.o -lm
+	$(CC) $(CFLAGS) -Isrc -I$(WUA)/src -o wu3d_host wuapi.c $(HOST_OBJS) $(WUA)/src/*.o -lm
 
 run: wu3d
 	./wu3d
