@@ -32,7 +32,7 @@ leaving the original is what created the problem.
 | `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
 | `shade.c` | 371 | **PARTLY PORTED** → alpha test (`Quad.alpha` + `Frame.alpha_ref`) and the G-buffer writer are in `wu_shade`/`wu_raster`. Still here: `wubu_nmap`, `wubu_sss`, `wubu_cull`, `wubu_fog` |
 | `wubumesh.c` | 365 | **PORTED** → `wu_mesh` (`mesh_transform`, `mesh_bounds`, `mesh_weld`, `mesh_normals`, `mesh_simplify` QEM) | 576 tris → 300 faces, bounds moved 0.000/0.034, cube corners exact |
-| `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
+| `wubuskin.c` | 330 | **PORTED** → `wu_skin` (`skin_bone_matrix`, `skin_lbs`, `skin_dqs`, `skin_weights_diffuse`). The sparse heat SOLVE was not copied: explicit diffusion reaches the same field for a quad soup without a linear solver, and is named for what it does. |
 | `visbuf.c` | 252 | **PORTED** → `src/wu_vis.c::vis_raster` | id+depth per pixel, nearest triangle wins (id 3, z 2.00) |
 | `wubudenoise.c` | 236 | **PORTED** → `src/wu_denoise.c` | noise variance 342.2 → 4.4 at sigma 40, edge contrast 100%, constant frame unchanged |
 | `exr.c` | 206 | **PORTED** → `src/wu_exr.c` | HALF round trip worst 2.36e-04, Z pass 0.00e+00, ffprobe reads it as `8x4 gbrpf16le` |
