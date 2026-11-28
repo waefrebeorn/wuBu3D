@@ -1,12 +1,7 @@
 /* wu_scatter implementation: Bridson's algorithm, plus the clearings and the per-instance jitter. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_scatter.h"
-
-static float rnd(uint32_t *s)
-{
-    *s = *s * 1664525u + 1013904223u;
-    return (float)((*s >> 8) & 0xFFFF) / 65535.0f;
-}
+#include "wu_num.h"
 
 static int too_close(const Instance *pts, int n, V2f p, float r2)
 {
@@ -34,8 +29,8 @@ int scatter_poisson(const Scatter *s, Instance *out, int out_cap)
         int tries = 0, accepted = 0;
         while (tries < 30 && !accepted) {
             ++tries;
-            p.x = s->origin.x + rnd(&seed) * w;
-            p.y = s->origin.y + rnd(&seed) * h;
+            p.x = s->origin.x + wu_rand01(&seed) * w;
+            p.y = s->origin.y + wu_rand01(&seed) * h;
             if (s->keep_out_r > 0.0f) {
                 float dx = p.x - s->keep_out.x, dy = p.y - s->keep_out.y;
                 if (dx * dx + dy * dy < s->keep_out_r * s->keep_out_r) continue;
@@ -45,11 +40,11 @@ int scatter_poisson(const Scatter *s, Instance *out, int out_cap)
         }
         if (!accepted) break;                 /* the area is saturated at this radius */
         out[n].pos = p;
-        out[n].rot = rnd(&seed) * TAU;
+        out[n].rot = wu_rand01(&seed) * TAU;
         float smin = s->scale_min > 0.0f ? s->scale_min : 1.0f;
         float smax = s->scale_max > 0.0f ? s->scale_max : smin;
         if (smax < smin) { float t = smin; smin = smax; smax = t; }
-        out[n].scale = smin + rnd(&seed) * (smax - smin);
+        out[n].scale = smin + wu_rand01(&seed) * (smax - smin);
         ++n;
     }
     return n;

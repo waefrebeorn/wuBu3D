@@ -243,31 +243,12 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
 
 int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int iters, float lambda)
 {
-    if (!W || !off || !adj || n < 1 || bones < 1) return -1;
-    float lam = clampf(lambda, 0.0f, 1.0f);
-    float *tmp = (float *)malloc((size_t)n * bones * sizeof(float));
-    if (!tmp) return -2;
-    for (int it = 0; it < iters; ++it) {
-        memcpy(tmp, W, (size_t)n * bones * sizeof(float));
-        for (int v = 0; v < n; ++v) {
-            int s = off[v], e = off[v + 1];
-            if (e <= s) continue;                       /* no neighbours: leave it alone */
-            float inv = 1.0f / (float)(e - s);
-            for (int b = 0; b < bones; ++b) {
-                float acc = 0.0f;
-                for (int i = s; i < e; ++i) acc += tmp[(size_t)adj[i] * bones + b];
-                acc *= inv;
-                W[(size_t)v * bones + b] =
-                        (1.0f - lam) * tmp[(size_t)v * bones + b] + lam * acc;
-            }
-            float sum = 0.0f;
-            for (int b = 0; b < bones; ++b) sum += W[(size_t)v * bones + b];
-            if (sum > 1e-8f)
-                for (int b = 0; b < bones; ++b) W[(size_t)v * bones + b] /= sum;
-        }
-    }
-    free(tmp);
-    return 0;
+    /* Was forty lines of the same Laplacian loop as skin_weights_diffuse, differing only in that one honoured a pinned
+       mask and wrote `lam * acc * inv` where the other wrote `acc *= inv; lam * acc` — the same value in a different
+       multiplication order, which is why nobody ever noticed the pair. Merged only after a probe showed the unpinned
+       path is bit-for-bit identical (memcmp over the whole weight array), so this is a de-duplication with a proof
+       rather than a refactor with a hope. */
+    return skin_weights_diffuse(W, n, bones, off, adj, NULL, iters, lambda);
 }
 
 int skin_topk(float *W, int n, int bones, int k)

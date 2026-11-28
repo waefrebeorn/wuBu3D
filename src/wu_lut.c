@@ -1,10 +1,10 @@
 /* wu_lut implementation: one trilinear sampler, used by both the float and the frame entry points. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_lut.h"
+#include "wu_num.h"
 
 #include <string.h>
 
-static inline float cl01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 int lut_alloc(Lut3D *l, int size)
 {
@@ -54,10 +54,10 @@ int lut_from_curve(Lut3D *l, float contrast, float lift, float gamma)
                 float v[3] = {(float)r / maxi, (float)gg / maxi, (float)b / maxi};
                 int idx = ((b * size + gg) * size + r) * 3;
                 for (int c = 0; c < 3; ++c) {
-                    float x = powf(cl01(v[c]), 1.0f / g);
+                    float x = powf(wu_clamp01(v[c]), 1.0f / g);
                     x = x + contrast * (x - 0.5f) * (1.0f - fabsf(2.0f * x - 1.0f));
                     x = lift + x * (1.0f - 2.0f * lift);
-                    l->tab[idx + c] = cl01(x);
+                    l->tab[idx + c] = wu_clamp01(x);
                 }
             }
     return 0;
@@ -69,12 +69,12 @@ int lut_apply(const Lut3D *l, float *rgb, int n, float strength)
     if (!l || !l->tab || l->size < 2 || !rgb || n < 1) return -1;
     const float *tab = l->tab;
     int size = l->size;
-    float s = cl01(strength);
+    float s = wu_clamp01(strength);
     float maxi = (float)(size - 1);
     for (int i = 0; i < n; ++i) {
-        float r = cl01(rgb[i * 3]) * maxi;
-        float g = cl01(rgb[i * 3 + 1]) * maxi;
-        float b = cl01(rgb[i * 3 + 2]) * maxi;
+        float r = wu_clamp01(rgb[i * 3]) * maxi;
+        float g = wu_clamp01(rgb[i * 3 + 1]) * maxi;
+        float b = wu_clamp01(rgb[i * 3 + 2]) * maxi;
         int r0 = (int)r, g0 = (int)g, b0 = (int)b;
         if (r0 > size - 2) r0 = size - 2;
         if (g0 > size - 2) g0 = size - 2;
@@ -89,7 +89,7 @@ int lut_apply(const Lut3D *l, float *rgb, int n, float strength)
                         float w = (dr ? fr : 1.0f - fr) * (dg ? fg : 1.0f - fg) * (db ? fb : 1.0f - fb);
                         acc += tab[idx] * w;
                     }
-            rgb[i * 3 + c] = cl01(rgb[i * 3 + c] * (1.0f - s) + acc * s);
+            rgb[i * 3 + c] = wu_clamp01(rgb[i * 3 + c] * (1.0f - s) + acc * s);
         }
     }
     return 0;
@@ -106,7 +106,7 @@ int lut_apply_frame(const Lut3D *l, Frame *f, float strength)
     int rc = lut_apply(l, buf, n, strength);
     if (rc == 0)
         for (int i = 0; i < n * 3; ++i)
-            f->rgb[i] = (uint8_t)(cl01(buf[i]) * 255.0f + 0.5f);
+            f->rgb[i] = (uint8_t)(wu_clamp01(buf[i]) * 255.0f + 0.5f);
     free(buf);
     return rc;
 }

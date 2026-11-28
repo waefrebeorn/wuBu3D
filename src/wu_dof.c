@@ -1,13 +1,13 @@
 /* wu_dof implementation: separable running-sum blur at three radii, composited by CoC. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_dof.h"
+#include "wu_num.h"
 #include "wu_blur.h"
 
 #include <string.h>
 
 #define FAR_Z 1e29f
 
-static inline float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 int dof_level_radius(DofParams p, int level)
 {
@@ -27,7 +27,7 @@ float dof_coc(const Frame *f, int x, int y, DofParams p)
     float z = f->zb[y * f->w + x];
     if (z >= FAR_Z || z <= 0.0f) return 1.0f;   /* nothing there: the sky is always at infinity */
     float band = p.band > 1e-4f ? p.band : 1e-4f;
-    return clamp01(fabsf(z - p.focus_z) / band);
+    return wu_clamp01(fabsf(z - p.focus_z) / band);
 }
 
 int dof_pass(Frame *f, DofParams p)

@@ -1,12 +1,7 @@
 /* wu_particles implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_particles.h"
-
-static float frnd(uint32_t *s)
-{
-    *s = *s * 1664525u + 1013904223u;
-    return (float)((*s >> 8) & 0xFFFF) / 65535.0f;
-}
+#include "wu_num.h"
 
 int ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed)
 {
@@ -57,8 +52,8 @@ int ps_step(ParticleSystem *ps, float dt)
             if (ps->p[i].life <= 0.0f) { slot = i; break; }
         if (slot < 0) break;                       /* full: drop the spawn rather than overwrite a life */
         Particle *q = &ps->p[slot];
-        float a = frnd(&ps->seed) * TAU * ps->e.spread;
-        float r = sqrtf(frnd(&ps->seed));
+        float a = wu_rand01(&ps->seed) * TAU * ps->e.spread;
+        float r = sqrtf(wu_rand01(&ps->seed));
         V3 side = vnorm(vcross(ps->e.dir, v3(0, 0, 1)));
         if (vlen(side) < 1e-4f) side = v3(1, 0, 0);
         V3 updir = vcross(side, ps->e.dir);
@@ -67,10 +62,10 @@ int ps_step(ParticleSystem *ps, float dt)
         d = vnorm(d);
         d.y += ps->e.up_bias;
         q->pos = ps->e.origin;
-        q->vel = vmul(vnorm(d), ps->e.speed_min + frnd(&ps->seed) * (ps->e.speed_max - ps->e.speed_min));
+        q->vel = vmul(vnorm(d), ps->e.speed_min + wu_rand01(&ps->seed) * (ps->e.speed_max - ps->e.speed_min));
         q->age = 0.0f;
-        q->life = ps->e.life_min + frnd(&ps->seed) * (ps->e.life_max - ps->e.life_min);
-        q->size = ps->e.size_min + frnd(&ps->seed) * (ps->e.size_max - ps->e.size_min);
+        q->life = ps->e.life_min + wu_rand01(&ps->seed) * (ps->e.life_max - ps->e.life_min);
+        q->size = ps->e.size_min + wu_rand01(&ps->seed) * (ps->e.size_max - ps->e.size_min);
     }
     int alive = 0;
     for (int i = 0; i < ps->cap; ++i) if (ps->p[i].life > 0.0f) alive++;

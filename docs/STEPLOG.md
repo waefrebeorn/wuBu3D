@@ -1691,6 +1691,33 @@ without the fix is not recorded here.
 - **Suite: 385/385.** `STATUS: CLOSED. Numerically proven; visually subtle at this resolution — the honest summary is
   that accumulation blur needs either more samples or a faster subject before it reads as cinematic.**
 
+### Step 0089 — measuring double coding instead of asserting it is absent
+- **The instruction** is "prevent double coding". A claim that there is none is worth nothing; a **tool** that finds it
+  is worth something. `tools/dupcheck.py` parses every definition in `src/wu_*.c` (387 functions across 57 translation
+  units), then runs two passes: **exact** (same name twice, or two names with byte-identical normalised bodies) and
+  **Jaccard over token sets** (bodies that share most identifiers and operators without being identical).
+- **What it found on the first run:** zero duplicate names, zero identical bodies — and **four primitives written
+  twice**: `clamp01`/`cl01` and `rnd`/`frnd`, two clamps and two linear congruential generators with the same constants
+  (`1664525`, `1013904223`, `>>8 & 0xffff / 65535`) in four files. The RNG was the dangerous pair: two generators with
+  identical constants are indistinguishable until one of them is edited, and then grain and scatter stop reproducing
+  from the same seed, with nothing pointing at the cause.
+- **`src/wu_num.h`** now holds `wu_clamp01` and `wu_rand01` as `static inline`. Deliberately not a general maths header:
+  it contains exactly what was duplicated, needs only `<stdint.h>`, keeps no state, and a module that wants a clamp does
+  not have to pull in a library.
+- **Gate for the merge (behaviour, not structure):** suite **385/385** and the raster hash **`4b769e2962d17153`,
+  282,478 px** — unchanged. A de-duplication that moves the image is not a de-duplication.
+- **Fifth pair, real and larger:** `skin_smooth` and `skin_weights_diffuse` were the same forty-line Laplacian loop,
+  one honouring a pinned mask and writing `lam * acc * inv` where the other wrote `acc *= inv; lam * acc` — the same
+  value in a different multiplication order. Merged **only after a probe showed the unpinned path is bit-for-bit
+  identical** (`memcmp` over the whole weight array returns equal), so `skin_smooth` is now a three-line call with a
+  proof rather than a refactor with a hope. Suite still **385/385**.
+- **The remaining four findings are API variants, not duplication** and are left alone: `cut_hold`/`cut_set_hold` is a
+  getter and its setter; `exr_write_rgb`/`exr_write_rgb_z` are two-line wrappers that exist to spare callers from
+  building a `Passes` struct; `blur_rgb8_inplace`/`blur_rgb_f32_inplace` differ in element type; `text_face_draw`/
+  `text_face_to_buffer` are one blitter with two targets, which is the point of that module. A Jaccard score is a
+  question, never a verdict.
+- **`tools/dupcheck.py` exits 1 when it finds anything**, so it can gate a commit.
+
 ---
 
 ## Standing gates
