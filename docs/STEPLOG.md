@@ -692,6 +692,22 @@ without the fix is not recorded here.
 - **legacy/ 7 → 6 files.**
 - **STATUS: CLOSED**
 
+### Step 0044 — OIT: the repo already had it, with the wrong curve
+- **What I nearly did:** wrote `post_oit_weight` in `wu_post` as if the engine had no order-independent
+  transparency. The migration table said otherwise — `wu_vis::oit_add` already existed.
+- **What was actually wrong:** `oit_add` used a LINEAR falloff, `alpha * clamp(1 - z*scale, 0, 1)`. It hits
+  zero at a fixed depth, so every layer beyond that depth is invisible rather than merely faint — a hard
+  cut where the whole point of weighted-blended OIT is a soft one.
+- **The fix, in one place:** `oit_weight(alpha, z, scale)` in `wu_vis` implements McGuire's
+  `10 / (1e-5 + d^2 + d^6)` with clamps `[0.01a, 3000a]`, and `oit_add` calls it. The duplicate I had just
+  written into `wu_post` was deleted. **One weight, one caller, no second copy** — which is the entire point
+  of this migration, and I broke it for about ten minutes.
+- **Evidence:** suite **208/208**, including the pre-existing `vis: oit` tests, which still hold: nearer
+  layers still win. New assertions: near **62.5** vs far **0.2**; alpha scales linearly (1.250 vs 2.500);
+  clamps hold at **0.0100** and **3000.0**; **negative control** — alpha 0 contributes nothing at 1 or 1e5.
+- **legacy/ 6 → 5 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

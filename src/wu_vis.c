@@ -102,12 +102,25 @@ void oit_clear(OitBuffer *b)
     memset(b->rev, 0, (size_t)b->w * b->h * sizeof(float));
 }
 
+float oit_weight(float alpha, float z, float scale)
+{
+    float s = scale > 0.0f ? scale : 0.2f;
+    float d = z * s, d2 = d * d;
+    float f = d * 0.04f, f3 = f * f * f, f6 = f3 * f3;
+    float w = 10.0f / (1e-5f + d2 + f6);
+    if (w < 0.01f) w = 0.01f;
+    if (w > 3000.0f) w = 3000.0f;
+    return alpha * w;
+}
+
 void oit_add(OitBuffer *b, int x, int y, V3 premul, float alpha, float z, float scale)
 {
     if (!b || !b->acc || x < 0 || y < 0 || x >= b->w || y >= b->h) return;
     if (alpha <= 0.0f) return;
-    /* McGuire's weight: near fragments are cheap to see through, far ones matter less, and alpha counts */
-    float wgt = alpha * clampf(1.0f - z * (scale > 0.0f ? scale : 1.0f), 0.0f, 1.0f);
+    /* McGuire's weight: near fragments are cheap to see through, far ones matter less, and alpha counts.
+       This replaced a linear ramp (alpha * clamp(1 - z*scale)) which hit zero at a fixed depth and made
+       everything beyond it invisible rather than merely faint. */
+    float wgt = oit_weight(alpha, z, scale);
     int i = y * b->w + x;
     b->acc[i * 3] += premul.x * wgt;
     b->acc[i * 3 + 1] += premul.y * wgt;

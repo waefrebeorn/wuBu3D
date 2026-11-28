@@ -55,7 +55,12 @@ void oit_free(OitBuffer *b);
 void oit_clear(OitBuffer *b);
 /* one fragment: premultiplied rgb, coverage alpha in 0..1, view depth, and a depth scale that sets how
    strongly nearer fragments win */
-void oit_add(OitBuffer *b, int x, int y, V3 premul, float alpha, float z, float scale);
+/* McGuire's weighted-blend falloff, clamped to [0.01a, 3000a]: the floor keeps a distant face from
+   vanishing entirely, the ceiling keeps a fragment on the near plane from swamping every other layer.
+   `scale` multiplies z before the curve, so a caller can retune the depth response without editing the
+   formula. One implementation: oit_add calls this, and callers who need the weight alone call it too. */
+float oit_weight(float alpha, float z, float scale);
+void oit_add(OitBuffer *, int , int , V3 , float , float , float );
 /* composite over the opaque frame: out = f->rgb * (1 - coverage) + accumulated colour */
 int  oit_resolve(const OitBuffer *b, Frame *f);
 

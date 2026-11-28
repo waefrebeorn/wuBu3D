@@ -2089,5 +2089,28 @@ void test_all(void)
         CHECK(fabsf(vlen(vsub(tgt, v3(0, 1, 0))) - 0.6f) < 1e-5f,
               "grab: the reach target is standoff units from the object -> %.4f", vlen(vsub(tgt, v3(0, 1, 0))));
     }
+
+    /* --- OIT weight: nearer layers must outvote farther ones, and alpha must scale it linearly --- */
+    {
+        float near_w = oit_weight(1.0f, 2.0f, 0.2f);
+        float far_w = oit_weight(1.0f, 40.0f, 0.2f);
+        CHECK(near_w > far_w * 10.0f,
+              "oit: a near layer outweighs a far one -> %.1f vs %.1f", near_w, far_w);
+
+        float half_a = oit_weight(0.5f, 10.0f, 0.2f);
+        float full_a = oit_weight(1.0f, 10.0f, 0.2f);
+        CHECK(fabsf(half_a * 2.0f - full_a) < 1e-3f,
+              "oit: alpha scales the weight linearly -> %.3f vs %.3f", half_a, full_a);
+
+        /* the clamps must actually clamp, and the floor must not be zero */
+        float floor_w = oit_weight(1.0f, 1e6f, 0.2f);
+        float ceil_w = oit_weight(1.0f, 1e-4f, 0.2f);
+        CHECK(fabsf(floor_w - 0.01f) < 1e-6f && fabsf(ceil_w - 3000.0f) < 1e-3f,
+              "oit: the clamps hold at both ends -> floor %.4f, ceiling %.1f", floor_w, ceil_w);
+
+        /* negative control: a transparent fragment contributes nothing at any depth */
+        CHECK(oit_weight(0.0f, 1.0f, 0.2f) == 0.0f && oit_weight(0.0f, 1e5f, 0.2f) == 0.0f,
+              "oit: alpha 0 contributes nothing at any depth");
+    }
 }
 

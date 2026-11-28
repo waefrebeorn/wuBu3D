@@ -25,7 +25,7 @@ leaving the original is what created the problem.
 
 | file | lines | destination | what actually needs ingesting |
 |---|---|---|---|
-| `wuburaster.c` | 741 | `wu_raster` | **partly ingested** — its OIT weighting became `wu_vis::oit_add`; the rest is the older rasteriser |
+| `wuburaster.c` | 741 | **PORTED** → its McGuire OIT falloff became `wu_vis::oit_weight`, now the ONE weight `oit_add` uses (the engine had a linear ramp that went to zero at a fixed depth). Rasteriser, shadow map and the demo `main` were superseded by `wu_raster`/`wu_shadow`/`wu_main` | near 62.5 vs far 0.2, clamps 0.0100/3000, alpha 0 → 0 |
 | `render2.c` | 559 | `wu_shade` / `wu_raster` | per-feature check against what already exists; port only the gaps |
 | `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
 | `rig.c` | 387 | **PARTLY PORTED** → `wu_skin` (`skin_adjacency_quads`, `skin_smooth`, `skin_topk`, `fabrik` in `wu_ik`). Still here: `wubu_skin` (per-triangle distance weights), `autorig` (15-joint skeleton) |
