@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int g_pass = 0, g_fail = 0;
+/* g_pass/g_fail are defined in wu_check.c, next to check_report() which is the only thing that increments them */
 
 /* ---------------------------------------------------------------- tests */
 

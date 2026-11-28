@@ -72,6 +72,9 @@ wb_lv *make_state(Wu *e);
 int   wu_run_src(Wu *e, const char *src, char *err, size_t errlen);
 int   wu_run_file(Wu *e, const char *path, char *err, size_t errlen);
 
+/* the film the last script built (wua_bind.c owns it) — NULL if no script declared one */
+struct WuFilm *film_bound(void);
+
 /* ---- wua_tests.c ---- */
 extern int g_pass, g_fail;
 void test_wua(void);

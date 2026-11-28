@@ -2023,6 +2023,35 @@ void wu_test_y4m_7_a(void)
   and the beauty plane written back out as a PPM shows the shot — wall, floor, black plate, red title.
 - **Gates:** suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px** unchanged by any of it.
 
+### Step 0103 — the film, declared twice, renders to the same bytes
+- **The goal's own words are "assemble and edit a whole film from C, Lua (Wua) and a `.wet` applet".** The picture was
+  C-only: `tools/film_cut.c` built its `WuFilm` with `film_add` calls, while `examples/film.lua`, the Wua VM and
+  `wet/film.wet` described a film that nothing in the render path consumed.
+- **`make host` did not build at all.** `wua/wua_tests.c` used `CHECK`, which moved to `wu_check.h` when the variadic
+  macro became `check_report` — and **`make check` never built the host**, so a broken host was invisible for as long as
+  it was broken. Fixed the include, converted its six two-argument `CHECK` calls to `CHECK0` (the same variadic trap as
+  before), and **`lua_gate` is part of `make check`** so it cannot rot again.
+- **Then the engine would not link without the test harness.** `check_report()` — an engine function — incremented
+  `g_pass`/`g_fail`, which were **defined in `wu_tests.c`**. The counters moved to `wu_check.c`, next to the only code
+  that touches them; `SHIP_OBJS` now excludes `wu_tests*.o` and `wu_main.o`, because a renderer that links the suite is
+  shipping its own tests (and collides on the counters).
+- **`make film_lua`** builds the renderer against the Wua VM, and `film_cut --lua=<script>` takes its edit from
+  `film_bound()` — the `WuFilm` the script built — instead of from C. Both paths go through `wu_film`, so the renderer
+  cannot tell the difference, which is what makes the comparison meaningful.
+- **The two descriptions had already drifted, and the drift was invisible.** The C record reuses one `FilmShot` between
+  shots, so shot 2 silently inherited shot 1's exposure; the Lua binding memsets each shot, so the script's shot 2 fell
+  back to the default. Each description was internally consistent and no unit test could see the disagreement. Fixed by
+  **stating** exposure in both (and adding `strength`/`dist` to the binding, which could describe every camera and no
+  lighting).
+- **Result: `91120e1f946d92323f0c4cf6159e4d10` from the C record and from the Lua record** — the same 96 frames, the same
+  31,851,111 bytes, and the same soundtrack md5. A byte-identical film from two descriptions is the strongest available
+  statement that the script really is the edit.
+- **The control, without which the identical hash would prove nothing:** changing one shot's duration from 1.6 s to
+  1.2 s in a copy of the script gives **86 frames, 3.600 s, md5 `9ba3908e…`** — so `--lua` is genuinely driving the
+  render, not quietly falling back to C.
+- **Gates:** suite **388/388**, raster hash **`4b769e2962d17153`** unchanged, `make check` = pedantic (0 warnings) +
+  headers (54/54) + **lua_gate** + dupcheck (0 findings), and the host's own 17 checks pass.
+
 ---
 
 ## Standing gates

@@ -10,6 +10,8 @@
 #include "wu_shade.h"
 #include "wu_raster.h"
 #include "wu_text.h"
+#include "wu_check.h"   /* CHECK: it lived in wu_tests.h until that header stopped being included everywhere, and
+                           nothing caught the break because `make check` never built the host */
 #include "wu_grade.h"
 #include "wu_render.h"
 
@@ -27,7 +29,7 @@
 void test_wua(void)
 {
     Wu *e = wu_new(64, 64);
-    CHECK(e != NULL, "host: engine context created");
+    CHECK0(e != NULL, "host: engine context created");
 
     char err[512] = {0};
     const char *src =
@@ -51,7 +53,7 @@ void test_wua(void)
     scene_update(&e->scene);
     Node *body = wu_node(e, "body");
     Node *head = wu_node(e, "head");
-    CHECK(body && head, "wua: nodes exist after script");
+    CHECK0(body && head, "wua: nodes exist after script");
     CHECK(body && fabsf(body->rot_y - 0.5f) < 1e-6f, "wua: rotation applied -> %.3f",
           body ? body->rot_y : -1.0f);
     CHECK(head && fabsf(head->world.m[3]) > 0.2f, "wua: parenting composes -> head x %.3f",
@@ -100,13 +102,13 @@ void test_wua(void)
 void test_abi(void)
 {
     Wu *e = wu_new(32, 32);
-    CHECK(wu_prim(e, "box", "a", 0, 1, 0, 0.5f, 0.5f, 0.5f, 200, 200, 200) == 1, "abi: prim returns 1");
-    CHECK(wu_prim(e, "nonsense", "b", 0, 0, 0, 1, 1, 1, 0, 0, 0) == 0, "abi: unknown kind returns 0");
-    CHECK(wu_set_pos(e, "a", 1.5f, 0.0f, 0.0f) == 1, "abi: set_pos returns 1");
+    CHECK0(wu_prim(e, "box", "a", 0, 1, 0, 0.5f, 0.5f, 0.5f, 200, 200, 200) == 1, "abi: prim returns 1");
+    CHECK0(wu_prim(e, "nonsense", "b", 0, 0, 0, 1, 1, 1, 0, 0, 0) == 0, "abi: unknown kind returns 0");
+    CHECK0(wu_set_pos(e, "a", 1.5f, 0.0f, 0.0f) == 1, "abi: set_pos returns 1");
     scene_update(&e->scene);
     Node *n = wu_node(e, "a");
     CHECK(n && fabsf(n->world.m[3] - 1.5f) < 1e-6f, "abi: read back -> %.3f", n ? n->world.m[3] : 0.0f);
-    CHECK(wu_set_pos(e, "missing", 0, 0, 0) == 0, "abi: missing node returns 0");
+    CHECK0(wu_set_pos(e, "missing", 0, 0, 0) == 0, "abi: missing node returns 0");
     wu_free(e);
 }
 

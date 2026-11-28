@@ -25,11 +25,32 @@ $(OBJ):
 # wu3d_host links the engine into the Lua/.WET host ABI. It owns main(), so wu_main.o (the demo's
 # entry point) must not come along — with it the link is a duplicate-symbol error. The Wua headers live
 # under $(WUA)/src, not src/, so the include path is explicit.
+# Two exclusions, for the same reason twice: wu_main.o owns main(), and the wu_tests_* objects ARE the test harness —
+# a host or a renderer that links them ships the suite inside the product (and collides on the assertion counters).
 HOST_OBJS = $(filter-out $(OBJ)/wu_main.o,$(OBJS))
+SHIP_OBJS = $(filter-out $(OBJ)/wu_main.o $(OBJ)/wu_tests.o $(OBJ)/wu_tests_%.o,$(OBJS))
 host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -o wu3d_host wua/wua_engine.c wua/wua_bind.c \
 	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WUA)/src/*.o -lm
+
+# film_lua: the renderer with the edit loadable from a Wua script. Same engine objects, plus the VM, plus the film
+# bindings — so `--lua=examples/film.lua` renders the picture from the record the host already renders the sound from.
+.PHONY: film_lua
+film_lua: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# lua_gate: the same film, declared twice, must render identical bytes. The C record and the Wua script described the
+# same edit and disagreed on lighting for one shot — shot 2 inherited shot 1's exposure in C while the script started
+# from zero — which is a drift no unit test could see because each description was internally consistent.
+.PHONY: lua_gate
+lua_gate: film_lua
+	@./film_lua /tmp/gate_c.y4m /tmp/gate_c.wav >/dev/null 2>&1
+	@./film_lua /tmp/gate_l.y4m /tmp/gate_l.wav --lua=examples/film.lua >/dev/null 2>&1
+	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
+	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
 # .WET applet host: the editor applet over the film record (see wet/wubu3d_wet.c)
 .PHONY: wet
@@ -79,7 +100,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers
+check: pedantic headers lua_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

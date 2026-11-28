@@ -183,9 +183,18 @@ static wb_lv_value l_film_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
     s.fov_deg = t_num(L, t, "fov", 55.0f);
     s.cam[0] = t_num(L, t, "cx", 0); s.cam[1] = t_num(L, t, "cy", 1); s.cam[2] = t_num(L, t, "cz", 5);
     s.look[0] = t_num(L, t, "lx", 0); s.look[1] = t_num(L, t, "ly", 0); s.look[2] = t_num(L, t, "lz", -2);
+    /* Exposure lives in the record (each set needs its own), so the script has to be able to say it. Without these two
+       the Lua could describe every shot's camera and none of its lighting, and the "the script is the film" claim
+       would be false for the one field that most changes how a shot reads. */
+    s.light.strength = t_num(L, t, "strength", 0.34f);
+    s.light.dist = t_num(L, t, "dist", 14.0f);
     int idx = film_add(g_film, t_num(L, t, "dur", 1.0f), (int)t_num(L, t, "hold", 1), &s);
     return wb_lv_bool(idx >= 0);
 }
+
+/* A renderer needs the film the script built, not just its duration — otherwise the only thing that can consume a Lua
+   edit is the one-frame PPM host. */
+WuFilm *film_bound(void) { return g_film; }
 
 static wb_lv_value l_film_info(wb_lv *L, wb_lv_value *a, int n, void *ud)
 {
