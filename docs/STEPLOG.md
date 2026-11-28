@@ -1953,6 +1953,27 @@ void wu_test_y4m_7_a(void)
   and cost the thing that makes the engine fast to work on. Recorded rather than pretended: the tree is opaque where it
   pays and open where it is the interface.
 
+### Step 0100 — a gap list that was wrong, and the half-built feature it hid
+- **Audited `docs/FILM_GAPS.md` against the tree** instead of trusting it. The row for grade nodes said "LAB statistics
+  match + ACES; **no LUT**". `wu_lut` exists with the whole stage: `lut_alloc`, `lut_identity`, `lut_from_curve`,
+  `lut_apply`, `lut_apply_frame`, `lut_write_cube`, `lut_read_cube`, gated in `wu_tests_caption_2.c`. The doc was
+  false, and the priority list built on it — "a LUT stage" as task #2 — was already satisfied.
+- **But the pipeline never called it.** `grep lut tools/film_cut.c` returned nothing: the engine could grade and the
+  film did not. That is a different defect from a missing module, and the more embarrassing one, because no test fails
+  when a finished component is simply not wired in.
+- **`film_cut --grade=<strength>`** now builds a look at startup (`lut_from_curve(1.12, 0.02, 0.95)` at size 33) and
+  applies it to every frame **after AA and before the write** — grading what is actually in the frame rather than what
+  the shader produced.
+- **Measured on the title shot:** frame mean **34.2/31.8/43.9 → 15.9/11.0/16.5**, max channel difference **39**, and
+  **100 %** of pixels changed. The plate separates from the wall; the ungraded frame sits in a milky field with the wall
+  noise legible, the graded one has a rich red and a clean black. The large mean drop is the frame being mostly
+  background — darkening the background is the point of a title card, not a defect.
+- **Doc corrected at the source:** the LUT row now reads "done", with what is still missing from a real grade node
+  (power windows, curves, lift/gamma/gain) listed beside it; the priority entry is struck through with the reason it
+  was wrong. A capability table is a claim about the repository and it decays like any other comment.
+- **Gates:** suite **388/388**, `make check` green. The render path is a tool, so the film itself is the evidence —
+  delivered as a 9:16 cut with blur and grade.
+
 ---
 
 ## Standing gates
