@@ -1926,6 +1926,9 @@ static int frame_alloc(Frame *f, int w, int h, int deferred)
 static void frame_release(Frame *f)
 {
     free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp);
+    /* smap is allocated by shadow_build, not frame_alloc, so it survived every release: LeakSanitizer
+       reported exactly 262,144 bytes = 256x256x4, one shadow map per run. */
+    free(f->smap);
     memset(f, 0, sizeof(*f));
 }
 

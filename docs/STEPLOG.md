@@ -106,6 +106,62 @@ without the fix is not recorded here.
   23 shadowed vs 46 lit`; suite 55/55.
 - **STATUS: CLOSED**
 
+### Step 0009 — backface culling deleted every two-sided card
+- **Claim:** the cull added with deferred shading removes any triangle whose normal faces away, so
+  cards, leaves, decals and backdrops — geometry with no back face — stopped drawing.
+- **Evidence:** `probe_states.c` renders a single card wound away from the camera. With the cull in
+  place: **0 px covered, 2 triangles culled**. A cartoon engine that cannot draw a painted backdrop is
+  broken, and no existing test noticed because every test uses closed primitives.
+- **Negative control:** the probe runs the same card twice, with `two_sided` off and on —
+  **0 px** vs **12,996 px** — so the flag is what changes the outcome, not the scene.
+- **Smallest real increment:** a per-node `two_sided` flag threaded through both raster paths; the
+  cull stays on by default for solids.
+- **Gate:** `PASS cull: two-sided card draws from its back face -> 7396 px` and
+  `PASS cull: one-sided card still culls its back face -> 0 px`.
+- **STATUS: CLOSED**
+
+### Step 0010 — the shadow map leaked 256 KB per run
+- **Claim:** `frame_release` frees the buffers `frame_alloc` owns; `smap` is allocated by
+  `shadow_build`, so it was never freed.
+- **Evidence:** `-fsanitize=address,undefined` over the suite: `LeakSanitizer: detected memory leaks /
+  Direct leak of 262144 byte(s) in 1 object(s)` — exactly 256×256×4, one shadow map.
+- **Negative control:** the same ASan run before the shadow feature was exit 0 with no leaks.
+- **Smallest real increment:** free `smap` in `frame_release`.
+- **Gate:** suite and bench both `EXIT=0`, 57 PASS, no `ERROR`/`SUMMARY` lines.
+- **STATUS: CLOSED**
+
+### Step 0011 — appending children was O(n^2)
+- **Claim:** `node_add` walked to the tail on every append, so a wide scene cost quadratic time and
+  every layout pass got slower as the scene grew.
+- **Evidence:** 5000 children took **24.0 ms**.
+- **Negative control:** the same probe after the tail pointer: **0.9 ms** — 26x, which only happens if
+  the walk is gone.
+- **Smallest real increment:** a `last` pointer per node, recomputed once if the tail was detached.
+- **Gate:** `C  5000 children appended in 0.9 ms`.
+- **STATUS: CLOSED**
+
+### Step 0012 — a 4K deferred frame is 269 MB with no ceiling
+- **Claim:** the G-buffer grew the per-pixel cost to 34 bytes, so production resolutions can exhaust
+  memory with no diagnostic.
+- **Evidence:** 540x960 = 16.8 MB, 1080x1920 = 67.2 MB, 2160x3840 = **268.9 MB**.
+- **Negative control:** a 5000x5000 deferred alloc (~811 MB) now prints a refusal instead of dying:
+  `frame_alloc: 5000x5000 deferred needs 811 MB, over the 512 MB ceiling`.
+- **Smallest real increment:** compute the size first, refuse above 512 MB with a message.
+- **Gate:** `E  5000x5000 deferred alloc: refused (guard works)`.
+- **STATUS: CLOSED**
+
+### Step 0013 — publisher and scheduled runner could interleave
+- **Claim:** the cron job and an interactive session both run `wuBu3D-publish.sh`; two concurrent
+  `git add -A && commit && push` in one worktree corrupt the index or reject the push.
+- **Evidence:** the script had no lock and no pull; a scheduled run pushing during a manual run is a
+  race by construction, not a hypothetical.
+- **Negative control:** `flock -n` returns immediately when the lock is held — a second invocation
+  prints `publish: another run holds the lock` instead of proceeding.
+- **Smallest real increment:** `flock` around the whole publish, plus `git pull --rebase --autostash`
+  before staging so a push from the other process replays cleanly.
+- **Gate:** publish prints `pushed ... / verified: remote main == ...` under the lock.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
@@ -115,4 +171,4 @@ without the fix is not recorded here.
 | engine suite | `./wu3d` | 55/55 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
-| sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | exit 0, no findings |
+| sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |
