@@ -1504,6 +1504,27 @@ without the fix is not recorded here.
   `cut_hold()` so an editor can read back the hold it wrote.
 - **STATUS: CLOSED — the standing order "WUA for Lua in repo, .WET for .NET in repo" is met for both.**
 
+### Step 0081 — the repo gets a face: README rewritten, v0.1.0 tagged with the film attached
+- **The front page was describing a different project.** `README.md` in the working tree was the old **Python +
+  Blender** spec-to-film pipeline (`python3 wubu3d.py demo`, Cycles render times, numpy scoring) — none of which is in
+  this repository — and the version published to GitHub was a *third* text, about `wuburaster.c` and the 2D pipeline.
+  A stranger arriving at a C11 engine read about Python scripts that do not exist here.
+- **Rewritten from the tree, not from memory.** Every number in the new README is one this session measured and
+  committed: **362 assertions / 0 failed / no warnings**, 50 modules and 311 functions with no file over 530 lines, a
+  film of **4.000000 s** with **82 drawn / 14 held** on twos, hold vs `--no-hold` **byte-identical** (8636 vs 9841 ms),
+  sound at **−22.6 dB mean, −1.3 dB peak**, the reverb reporting **1.50 s** and measuring **1.35 s**, an assembled
+  frame at **mean 97.4 over 91 %**. The "not done" section names the data-driven light rig and the ungated colour
+  space, because a README that only lists successes is a brochure.
+- **The publisher now carries `README.md`** — previously it lived only in the clone, so it could rot forever without
+  anyone noticing. That is how it drifted two projects out of date.
+- **`v0.1.0` tagged and released** at `b75d5a2` with the film attached rather than merely described:
+  release page **200**, asset **film_cut.mp4 150,844 bytes**, h264 + aac, **4.000000 s** on download; and
+  `sfx_whoosh.wav 240,044 bytes` beside it.
+  → https://github.com/waefrebeorn/wuBu3D/releases/tag/v0.1.0
+- **Honest state of "famous":** **0 stars**, 5.1 MB, pushed today. The release is the first thing a stranger can
+  download and check, which is the part that is in my control.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
