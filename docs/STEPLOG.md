@@ -55,13 +55,49 @@ without the fix is not recorded here.
 - **Gate:** `PASS metric: cull count is thread-count independent -> 5799 vs 5799`.
 - **STATUS: CLOSED**
 
+### Step 0005 — depth resolution at distance
+- **Claim:** storing view-space z (rather than 1/z) with a linear depth test resolves small separations
+  far from the camera, so the 0.05 near clip does not force z-fighting on wide exteriors.
+- **Evidence:** two quads 0.02 apart at 40 units and again at 200 units, drawn far-then-near; the near
+  one wins in both cases (`PASS depth: 0.02 separation resolves at 40 and 200 units -> 0 failures`).
+- **Negative control:** the test also re-runs the same pair at 1/5 the distance; a comparison that
+  only worked near the camera would fail the 200-unit case.
+- **Smallest real increment:** none needed — recorded so a future switch to a 1/z buffer has to beat it.
+- **Gate:** the two-distance assertion above.
+- **STATUS: VERIFIED_NEGATIVE**
+
+### Step 0006 — deep rig hierarchy
+- **Claim:** `node_find` recurses once per level and world transforms compose by multiplication, so a
+  deep chain could overflow the stack or accumulate error.
+- **Evidence:** a 400-level chain; `node_find(root,"d399")` returns the node, and the accumulated
+  translation after `node_update` is `y 4.0000` for 400 × 0.01.
+- **Negative control:** the accuracy assertion fails at 1e-3 if the composition double-applies a level,
+  which is the bug class that a flat test tree hides.
+- **Smallest real increment:** none; 400 levels is far past any rig this engine will carry.
+- **Gate:** `PASS hierarchy: find works 400 levels deep`, `PASS ... 400 accumulated transforms stay
+  accurate -> y 4.0000`.
+- **STATUS: VERIFIED_NEGATIVE**
+
+### Step 0007 — no ink: the engine rendered but did not draw
+- **Claim:** a cartoon renderer needs an outline pass, and the deferred G-buffer already carries what
+  one needs (depth + normal), so this is detection, not modelling.
+- **Evidence:** `ink_pass` marks a pixel when a right/down neighbour is background (silhouette), differs
+  in relative depth by > 2% (hard step), or differs in normal beyond cos 0.86 (crease); it then darkens
+  that pixel by 0.70. On a 24×16 sphere at 240×240: **481 ink px out of 13,643 covered** — a rim, not a
+  fill — with the interior still at r=167 and the silhouette at r=19.
+- **Negative control:** the "rim not fill" assertion (painted < covered/3) fails immediately if the
+  detector tests the pixel against itself or floods.
+- **Smallest real increment:** one post pass over the image, no extra geometry, no second render.
+- **Gate:** four ink assertions; demo frame reports 2,842 ink px at 540×960.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 45/45 |
+| engine suite | `./wu3d` | 52/52 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | exit 0, no findings |

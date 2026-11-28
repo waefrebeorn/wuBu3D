@@ -1070,6 +1070,44 @@ static void shade_pass(Frame *f, Cam *cam)
     }
 }
 
+/* ---------------------------------------------------------------- ink (/outline) pass */
+
+/* A cartoon engine without an outline is a renderer wearing a hat. The G-buffer already holds depth
+   and normal, so the ink is a detection problem, not a modelling one: a pixel is ink when a neighbour
+   differs in depth (silhouette against the background or a hard step), or in normal (a crease), or is
+   part of the background edge where an object ends. Runs once, after shading, over the whole image. */
+static int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
+{
+    if (!f->alb || !f->gnrm) return 0;
+    int painted = 0;
+    const int W = f->w, H = f->h;
+    for (int y = 1; y < H - 1; ++y) {
+        for (int x = 1; x < W - 1; ++x) {
+            int i = y * W + x;
+            if (f->zb[i] >= 1e30f) continue;                  /* sky is not ink */
+            float z = f->zb[i];
+            for (int k = 0; k < 2; ++k) {                     /* right, then down */
+                int j = k == 0 ? i + 1 : i + W;
+                if (f->zb[j] >= 1e30f) {                      /* silhouette against the background */
+                    painted++;
+                    goto write;
+                }
+                float zz = f->zb[j];
+                if (fabsf(zz - z) / z > depth_rel) { painted++; goto write; }
+                float d = f->gnrm[i * 3] * f->gnrm[j * 3] + f->gnrm[i * 3 + 1] * f->gnrm[j * 3 + 1] +
+                          f->gnrm[i * 3 + 2] * f->gnrm[j * 3 + 2];
+                if (d < normal_cos) { painted++; goto write; }
+            }
+            continue;
+        write:
+            f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3]     * (1.0f - strength));
+            f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * (1.0f - strength));
+            f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * (1.0f - strength));
+        }
+    }
+    return painted;
+}
+
 /* near-plane clipping: a quad whose vertices straddle the camera plane becomes a polygon.
    This is the bug that made every large ground plane disappear: unclipped vertices project to
    tens of thousands of pixels and the triangle covers nothing. */
@@ -1195,6 +1233,11 @@ static float run_fixed(int fps, float wall, int hitch_at, long *frames_out)
     node_free(s.root);
     return sim;
 }
+
+/* declared here because the render driver lives further down the file and the tests use it */
+static int frame_alloc(Frame *f, int w, int h, int deferred);
+static void frame_release(Frame *f);
+static void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade);
 
 static void test_all(void)
 {
@@ -1456,6 +1499,93 @@ static void test_all(void)
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- ink pass --- */
+    {
+        int w = 240, h = 240;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(2.0f, 3.0f, 3.0f); f.lint[0] = 30.0f;
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *ball = node_new("ball", v3(0, 0, -4));
+            ball->has_mesh = 1;
+            mk_sphere(&ball->mesh, v3(0, 0, 0), 1.0f, 24, 16, 220, 120, 90);
+            node_add(s.root, ball);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            int covered = 0;
+            for (int i = 0; i < w * h; ++i) covered += f.zb[i] < 1e30f;
+            int painted = ink_pass(&f, 0.02f, 0.86f, 0.75f);
+            CHECK(painted > 100, "ink: draws an outline around the sphere -> %d px", painted);
+            CHECK(painted < covered / 3, "ink: outline is a rim, not a fill -> %d of %d covered px",
+                  painted, covered);
+            /* the middle of the ball must be untouched: the outline lives on the silhouette */
+            int mid = (h / 2) * w + (w / 2);
+            CHECK(f.rgb[mid * 3] > 40, "ink: interior keeps its colour -> r %d", f.rgb[mid * 3]);
+            /* and the silhouette must actually be darker than the interior */
+            int rim_i = -1;
+            for (int x = 0; x < w; ++x) {
+                int i = (h / 2) * w + x;
+                if (f.zb[i] < 1e30f && rim_i < 0) { rim_i = i; break; }
+            }
+            CHECK(rim_i >= 0 && f.rgb[rim_i * 3] < f.rgb[mid * 3],
+                  "ink: edge pixel is darker than the centre -> %d vs %d",
+                  rim_i >= 0 ? f.rgb[rim_i * 3] : -1, f.rgb[mid * 3]);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
+    /* --- depth precision at distance --- */
+    {
+        int w = 96, h = 96;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 0, 0, 0);
+        Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+        uint8_t near_c[3] = {220, 40, 40}, far_c[3] = {40, 40, 220};
+        /* two coplanar-facing quads 0.02 apart at 40 units, then the same at 200 units */
+        int fails = 0;
+        float dists[2] = {40.0f, 200.0f};
+        for (int k = 0; k < 2; ++k) {
+            float zf = dists[k], zn = dists[k] - 0.02f;
+            frame_clear(&f, 0, 0, 0);
+            shade_tri(&f, &cam, v3(-9, -9, -zf), v3(9, -9, -zf), v3(0, 9, -zf), v3(0, 0, 1), far_c);
+            shade_tri(&f, &cam, v3(-9, -9, -zn), v3(9, -9, -zn), v3(0, 9, -zn), v3(0, 0, 1), near_c);
+            int i = (h / 2) * w + w / 2;
+            if (!(f.rgb[i * 3] > f.rgb[i * 3 + 2])) fails++;
+        }
+        CHECK(fails == 0, "depth: 0.02 separation resolves at 40 and 200 units -> %d failures", fails);
+        /* storing 1/z would lose this; storing z keeps world-space separation uniform */
+        free(f.rgb); free(f.zb);
+    }
+
+    /* --- deep hierarchy: find() must not recurse forever --- */
+    {
+        Node *root = node_new("root", v3(0, 0, 0));
+        Node *cur = root;
+        for (int i = 0; i < 400; ++i) {
+            char nm[24];
+            snprintf(nm, sizeof(nm), "d%d", i);
+            Node *c = node_new(nm, v3(0, 0.01f, 0));
+            node_add(cur, c);
+            cur = c;
+        }
+        Node *found = node_find(root, "d399");
+        CHECK(found != NULL, "hierarchy: find works 400 levels deep");
+        node_update(root, m4_identity());
+        CHECK(found && fabsf(found->world.m[7] - 4.0f) < 1e-3f,
+              "hierarchy: 400 accumulated transforms stay accurate -> y %.4f want 4.0", found ? found->world.m[7] : -1.0f);
+        node_free(root);
     }
 
     /* --- degenerate camera: straight down --- */
@@ -1830,13 +1960,7 @@ static void render_demo(void)
 {
     const int W = 540, H = 960;
     Frame f;
-    memset(&f, 0, sizeof(f));
-    f.w = W; f.h = H;
-    f.rgb = (uint8_t *)calloc((size_t)W * H * 3, 1);
-    f.zb = (float *)malloc((size_t)W * H * sizeof(float));
-    f.nbuf = (float *)calloc((size_t)W * H * 3, sizeof(float));
-    frame_clear(&f, 26, 30, 40);
-
+    if (!frame_alloc(&f, W, H, 1)) return;      /* deferred: the ink pass needs normals and depth */
     f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
     f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
     f.fogd = 0.020f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
@@ -1900,10 +2024,11 @@ static void render_demo(void)
 
     scene_update(&s);
     Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
-    draw_scene(&f, &cam, s.root);
+    render_scene_mt(&f, &cam, &s, 4, 1);
+    int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
     write_ppm("/tmp/wu3d.ppm", &f);
-    printf("wrote /tmp/wu3d.ppm (%dx%d)\n", W, H);
-    free(f.rgb); free(f.zb); free(f.nbuf);
+    printf("wrote /tmp/wu3d.ppm (%dx%d, %d ink px)\n", W, H, inked);
+    frame_release(&f);
     node_free(s.root);
 }
 
