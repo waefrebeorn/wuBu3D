@@ -48,4 +48,10 @@ int tex_sample8(const Tex *t, float u, float v, uint8_t out[3]);
    Returns pixels written. */
 int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided);
 
+/* The same quad, emitting instead of reflecting: each texel's value times `tint` is ADDED to the frame's emissive
+   buffer (depth-read, not depth-written). This is what makes a sign read as a sign — a bright face with dark gaps
+   between the digits — where a uniform emission makes the whole panel a white slab. `tint` carries the gain, so
+   (6, 1.8, 1.3) makes the lit texels 6x white and the dark field stay dark. One interpolator serves both modes. */
+int tex_quad_emit(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided);
+
 #endif /* WU_WU_TEX_H */

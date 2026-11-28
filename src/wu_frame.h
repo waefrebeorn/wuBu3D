@@ -30,6 +30,10 @@ typedef struct {
     uint8_t *alb;
     float *gnrm;
     float *gwp;
+    /* Emissive: what the surface gives off by itself, in linear floats per pixel. Not part of albedo because
+       albedo is multiplied by light and this must not be — a lit sign reads black at night, and a self-lit sign
+       has to read at 4.0 linear so the tonemap shoulder and the bloom can see it. NULL until something glows. */
+    float *emis;
     int deferred;
     /* Alpha test: a fragment is discarded when its quad's alpha is below this. 0 disables cutting, which
        is the default — a renderer that silently drops geometry at alpha 0 is worse than one that draws it. */

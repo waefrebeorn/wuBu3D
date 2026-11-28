@@ -1,0 +1,92 @@
+/* wu_glow — see wu_glow.h for why emission is not a bright albedo. */
+#include "wu_glow.h"
+
+void glow_clear(Frame *f)
+{
+    if (f && f->emis) {
+        size_t n = (size_t)f->w * (size_t)f->h * 3u;
+        for (size_t i = 0; i < n; ++i) f->emis[i] = 0.0f;
+    }
+}
+
+/* One triangle of an emitting quad: same coverage as the geometry pass, but additive and depth-read only. */
+/* `excl` is the barycentric index that this triangle must NOT own when a pixel lands exactly on it, because the
+   pixel is on the edge shared with the other half of the quad. Without it both triangles claim the diagonal, the
+   emission there is added twice (a visible brighter seam across a glowing board) and the pixel count exceeds the
+   number of pixels. One triangle keeps the edge, the other yields it. */
+static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float e[3][3], int excl, int *pixels)
+{
+    float ax, ay, az, bx, by, bz, cx2, cy2, cz;
+    V3 va = cam_view(cam, w[0]), vb = cam_view(cam, w[1]), vc = cam_view(cam, w[2]);
+    if (va.z <= 0.05f || vb.z <= 0.05f || vc.z <= 0.05f) return;
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx2, &cy2, &cz);
+    float area = (bx - ax) * (cy2 - ay) - (cx2 - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+    int gx0 = (int)floorf(fminf(ax, fminf(bx, cx2))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx2)));
+    int gy0 = (int)floorf(fminf(ay, fminf(by, cy2))), gy1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy2)));
+    if (gx1 < 0 || gy1 < 0 || gx0 > f->w - 1 || gy0 > f->h - 1) return;
+    int x0 = gx0 < 0 ? 0 : gx0, x1 = gx1 > f->w - 1 ? f->w - 1 : gx1;
+    int y0 = gy0 < 0 ? 0 : gy0, y1 = gy1 > f->h - 1 ? f->h - 1 : gy1;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (x0 > x1 || y0 > y1) return;
+
+    float inv = 1.0f / area, iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+            float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+            float b2 = 1.0f - b0 - b1;
+            if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
+            /* eps, not zero: the two halves compute the shared edge in opposite vertex order, so they disagree by
+               an ULP and a pixel lying on the line was claimed by both — two pixels emitted twice (4.0 + 4.0) in the
+               first version of this rule. 1e-6 of a triangle is far below a pixel, so no gap opens. */
+            if (excl == 0 ? (b0 <= 1e-6f) : excl == 1 ? (b1 <= 1e-6f) : excl == 2 ? (b2 <= 1e-6f) : 0) continue;
+            float iz = b0 * iza + b1 * izb + b2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            /* depth-TESTED (a board behind a wall must not glow through it) but the tolerance lets the board's
+               own surface pass, since the geometry pass has already written this exact z. */
+            if (z > f->zb[i] + 1e-3f) continue;
+            for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += b0 * e[0][k] + b1 * e[1][k] + b2 * e[2][k];
+            (*pixels)++;
+        }
+    }
+}
+
+int glow_quad(Frame *f, Cam *cam, const V3 c[4], V3 n, V3 colour, float gain, int two_sided)
+{
+    if (!f || !f->emis || !f->zb || !cam || !c) return 0;
+    V3 nn = vnorm(n);
+    V3 cen = vmul(vadd(vadd(c[0], c[1]), vadd(c[2], c[3])), 0.25f);
+    if (!two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) return 0;
+    V3 em = vmul(colour, gain);
+    float e[3][3];
+    for (int i = 0; i < 3; ++i) { e[i][0] = em.x; e[i][1] = em.y; e[i][2] = em.z; }
+    static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+    int pixels = 0;
+    for (int k = 0; k < 2; ++k) {
+        V3 w[3];
+        for (int j = 0; j < 3; ++j) w[j] = c[tri[k][j]];
+        /* the second triangle yields the diagonal (its local barycentric 2 is opposite the shared edge 0-2) */
+        glow_tri(f, cam, w, e, k == 0 ? -1 : 2, &pixels);
+    }
+    return pixels;
+}
+
+int glow_add(const Frame *f, float *linear, int n)
+{
+    if (!f || !f->emis || !linear) return 0;      /* no buffer means this step does not exist, byte for byte */
+    int touched = 0;
+    for (int i = 0; i < n; ++i) {
+        if (f->emis[i] != 0.0f) {
+            linear[i] += f->emis[i];
+            touched++;
+        }
+    }
+    return touched / 3;
+}

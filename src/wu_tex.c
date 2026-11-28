@@ -41,7 +41,7 @@ int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
 
 /* One triangle of the quad. u,v arrive as the per-vertex texture coordinates and are interpolated as u/z, v/z. */
 static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float u[3], const float vv[3],
-                    V3 n, const float tint[3], int *written)
+                    V3 n, const float tint[3], int excl, int emit, int *written)
 {
     float ax, ay, az, bx, by, bz, cx2, cy2, cz;
     V3 va = cam_view(cam, w[0]), vb = cam_view(cam, w[1]), vc = cam_view(cam, w[2]);
@@ -73,11 +73,20 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
             float b2 = 1.0f - b0 - b1;
             if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
+            /* eps, not zero: the two halves compute the shared edge in opposite vertex order, so they disagree by
+               an ULP and a pixel lying on the line was claimed by both — two pixels emitted twice (4.0 + 4.0) in the
+               first version of this rule. 1e-6 of a triangle is far below a pixel, so no gap opens. */
+            if (excl == 0 ? (b0 <= 1e-6f) : excl == 1 ? (b1 <= 1e-6f) : excl == 2 ? (b2 <= 1e-6f) : 0) continue;
             float iz = b0 * iza + b1 * izb + b2 * izc;
             if (iz <= 0.0f) continue;
             float z = 1.0f / iz;
             int i = y * f->w + x;
-            if (z >= f->zb[i]) continue;
+            if (emit) {
+                /* emission: depth-READ only, and additive, so two overlapping glows add like light does */
+                if (!f->emis || z > f->zb[i] + 1e-3f) continue;
+            } else if (z >= f->zb[i]) {
+                continue;
+            }
             float uu = (b0 * ua + b1 * ub + b2 * uc) * z;      /* divide by interpolated 1/z: the perspective fix */
             float ev = (b0 * eva + b1 * evb + b2 * evc) * z;
 #ifdef WU_TEX_DEBUG
@@ -85,6 +94,11 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
 #endif
             float s[3];
             if (!tex_sample(t, uu, ev, s)) return;
+            if (emit) {
+                for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += s[k] * tint[k];
+                (*written)++;
+                continue;                                  /* an emitter is not a surface: no depth write */
+            }
             f->zb[i] = z;
             f->alb[i * 3] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
             f->alb[i * 3 + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
@@ -103,7 +117,8 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
     }
 }
 
-int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
+static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3],
+                         int two_sided, int emit)
 {
     if (!f || !f->zb || !f->alb || !cam || !t || !c) return 0;
     V3 nn = vnorm(n);
@@ -126,7 +141,17 @@ int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float 
             u[j] = cu[cj];
             vv3[j] = cv[cj];
         }
-        tex_tri(f, cam, t, w, u, vv3, nn, tn, &written);
+        tex_tri(f, cam, t, w, u, vv3, nn, tn, k == 0 ? -1 : 2, emit, &written);
     }
     return written;
+}
+
+int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
+{
+    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 0);
+}
+
+int tex_quad_emit(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
+{
+    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 1);
 }

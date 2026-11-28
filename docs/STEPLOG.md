@@ -1110,6 +1110,36 @@ without the fix is not recorded here.
   renderer can over-sample its way out of most of it; it is a real limitation, not a rounding error.
 - **STATUS: CLOSED.**
 
+### Step 0063 — `wu_glow`: surfaces that light themselves
+- **`Frame` gained `emis`** (3 floats per pixel, allocated with the deferred G-buffer, `calloc` so "nothing glows" is
+  the default). **New module `src/wu_glow.{c,h}`**: `glow_clear`, `glow_quad` (uniform emitter, depth-tested, no
+  depth write) and `glow_add` (adds the buffer into a linear RGB buffer). `post_frame` now calls `glow_add` **after
+  linearise and before exposure/tonemap**, because emission added later is clipped to white before the shoulder can
+  roll it off and the bloom threshold never sees it.
+- **`wu_tex` gained `tex_quad_emit`**: the same interpolator, a second destination. Emission is per **texel**, so a
+  sign's digits glow and the field between them does not. `tex_quad` and `tex_quad_emit` share one
+  `tex_quad_mode()`; there is no second rasteriser.
+- **Gates (suite 322 → 327):**
+  - with nothing emitting, the composite touches **0** floats and the linear buffer is **byte-identical** — the
+    no-emission path is the pre-emissive renderer, not merely a similar one;
+  - a board emits **4.0 linear**, lands on 0.2 ambient as **4.2**, unclipped — the value a tonemap shoulder needs;
+  - **uniformity, min 4.000 / max 4.000**: no pixel emits twice, so no brighter seam across the board;
+  - **exactly one triangle per pixel**: 0 doubled, **680 written / 680 composited**;
+  - occlusion: a board behind a wall emits **0** px, in front of it **5948**;
+  - **texel-wise**: a half-bright tile gives **2.00** on its bright texels and **0.00** on its dark ones, with **no
+    depth and no albedo** written.
+- **A real bug the gates found: double coverage on the shared diagonal.** Both triangles of a quad claimed pixels
+  lying exactly on their common edge, so the emission there was added twice — a brighter diagonal seam, and more
+  pixels written than exist. Fixed by letting the second triangle yield that edge. The first version of the fix used
+  `<= 0.0f` and still doubled **2** pixels: the two halves compute the shared edge in opposite vertex order and
+  disagree by an ULP, so the rule needs an epsilon (**1e-6** of a triangle, far below a pixel).
+- **A failure the numbers could not see, and the picture could.** With `glow_quad` the whole panel emitted one
+  value and the render was a **white slab with a halo**, while every assertion passed — a uniform board *is*
+  uniform. That is why `tex_quad_emit` exists and why the texel-wise gate above was added. `tools/glow_sheet.c`
+  now renders the fourth film's `-10,000 / AURA` board through the real chain (text tile → texture → emission →
+  ACES → bloom) and the digits read hot with the field dark; the halo lands on the wall behind.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

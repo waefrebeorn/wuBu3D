@@ -1,6 +1,7 @@
 /* wu_post implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_post.h"
+#include "wu_glow.h"   /* emission is added in linear light, before exposure and tonemap */
 
 #include "wu_blur.h"
 
@@ -171,6 +172,10 @@ int post_frame(Frame *f, PostParams p)
     float *buf = (float *)malloc((size_t)n * 3 * sizeof(float));
     if (!buf) return -2;
     post_linearise(f->rgb, buf, n);
+    /* Emission joins the linear buffer here, not after the tonemap: added later it would be clipped to white
+       before the shoulder could roll it off, and the bloom threshold would never see it. With no emissive buffer
+       glow_add returns 0 and touches nothing, so this line is a no-op for every existing render. */
+    glow_add(f, buf, n * 3);
     post_process(buf, f->w, f->h, p);
     post_encode(buf, f->rgb, n);
     free(buf);

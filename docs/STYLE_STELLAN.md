@@ -143,7 +143,7 @@ that the set is a tabletop.
 | bloom, vignette, grain, CA | `wu_post` | exists |
 | word captions, fit-to-width | `wu_text` (`text_face_*`, Anton baked into `wu_font_anton.h`) | exists as of this doc |
 | in-world signage (newspapers, shop signs) | `text_face_draw` on a quad + `wu_raster` | daily-able, not yet a demo shot |
-| **emissive surfaces** (the AURA board) | nowhere — `wu_shade` is `albedo * light` with no additive term and `Quad` has no emissive channel | **missing, and it is the fourth film's signature prop** |
+| **emissive surfaces** (the AURA board) | `wu_glow` (`glow_quad`, `glow_add`) + `wu_tex`'s `tex_quad_emit`, added in linear light before the tonemap | **done** (step 0063); `tools/glow_sheet.c` renders the board |
 | 3:4 or any other ratio | `frame_alloc(w,h,depth)` takes arbitrary sizes; `cam_make` derives the focal from fov and height | works today, untested at 3:4 |
 | per-shot caption colour | `text_face_draw(..., col, out_col, thick)` | exists; `#f2f651` fill + black outline is a parameter |
 | multi-line centred title card | `wu_text` draws one line at a time with a single scale | missing as a layout: needs a 3-line centred block with per-line scale |

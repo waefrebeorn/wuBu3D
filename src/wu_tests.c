@@ -21,6 +21,7 @@
 #include "wu_cut.h"
 #include "wu_ramp.h"
 #include "wu_tex.h"
+#include "wu_glow.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -3109,6 +3110,88 @@ void test_all(void)
             CHECK(start >= 0 && abs((int)xf.alb[i0] - 100) <= 2,
                   "tex: a 0.5 tint halves the sample instead of shifting it -> %d (200 x 0.5)", xf.alb[i0]);
             frame_release(&xf);
+        }
+    }
+
+    {
+        /* ---- emission: light that does not come from a lamp ---- */
+        Frame gf;
+        if (frame_alloc(&gf, 96, 96, 1)) {
+            Cam cam = cam_make(v3(0, 0, 6), v3(0, 0, 0), 50.0f, 96, 96);
+            V3 board[4] = { v3(-1, 0.6f, 0), v3(1, 0.6f, 0), v3(1, -0.6f, 0), v3(-1, -0.6f, 0) };
+
+            /* the pass-through control: with nothing emitting, the composite must not touch one byte */
+            frame_clear(&gf, 0, 0, 0);
+            glow_clear(&gf);
+            float lin[96 * 96 * 3];
+            for (int i = 0; i < 96 * 96 * 3; ++i) lin[i] = 0.2f;
+            float before[96 * 96 * 3];
+            for (int i = 0; i < 96 * 96 * 3; ++i) before[i] = lin[i];
+            int touched = glow_add(&gf, lin, 96 * 96 * 3);
+            int same = (memcmp(lin, before, sizeof(before)) == 0);
+            CHECK(touched == 0 && same,
+                  "glow: with nothing emitting the composite is a true no-op -> %d px touched, identical %d",
+                  touched, same);
+
+            /* an emitting board: added, not clamped, and it does not need a light to be visible */
+            for (int i = 0; i < 96 * 96 * 3; ++i) gf.zb[i / 3] = 1e30f;
+            int px = glow_quad(&gf, &cam, board, v3(0, 0, 1), v3(1.0f, 0.25f, 0.12f), 4.0f, 0);
+            for (int i = 0; i < 96 * 96 * 3; ++i) lin[i] = 0.2f;
+            int add = glow_add(&gf, lin, 96 * 96 * 3);
+            float centre = gf.emis[((48 * 96) + 48) * 3];
+            /* The claim that matters is UNIFORMITY, not that two counters agree: before the shared-edge fix every
+               pixel on the quad's diagonal was claimed by both triangles and emitted twice, so the board carried a
+               brighter seam and the maximum was 8.0 instead of 4.0. A min/max over the emissive buffer catches that
+               exactly, and an off-by-two in two different counters cannot hide it. */
+            float emin = 1e30f, emax = -1e30f;
+            for (int i = 0; i < 96 * 96; ++i) {
+                float v = gf.emis[i * 3];
+                if (v > 0.0f) { if (v < emin) emin = v; if (v > emax) emax = v; }
+            }
+            CHECK(px > 500 && px < 1100 && fabsf(centre - 4.0f) < 1e-4f && fabsf(emin - 4.0f) < 1e-4f &&
+                  fabsf(emax - 4.0f) < 1e-4f && fabsf(lin[((48 * 96) + 48) * 3] - 4.2f) < 1e-3f,
+                  "glow: the board emits a uniform 4.0 with no brighter seam (min %.3f max %.3f), 4.2 over ambient, %d px",
+                  (double)emin, (double)emax, px);
+            int doubles = 0;
+            for (int i = 0; i < 96 * 96; ++i) if (gf.emis[i * 3] > 4.5f) doubles++;
+            CHECK(doubles == 0 && add == px,
+                  "glow: every pixel is claimed by exactly one triangle -> %d doubled, %d written / %d composited",
+                  doubles, px, add);
+
+            /* occlusion: the same board behind a wall at z = 3 must not glow through it */
+            glow_clear(&gf);
+            for (int i = 0; i < 96 * 96; ++i) gf.zb[i] = 3.0f;
+            V3 behind[4] = { v3(-1, 0.6f, -2), v3(1, 0.6f, -2), v3(1, -0.6f, -2), v3(-1, -0.6f, -2) };
+            int hidden = glow_quad(&gf, &cam, behind, v3(0, 0, 1), v3(1, 1, 1), 2.0f, 0);
+            /* and the same geometry in FRONT of that wall does glow. zb holds VIEW depth, so a wall at zb = 3 is
+               3 units from the eye and "in front" means world z = 4 (view 2), not world z = 2 (view 4) — the first
+               version of this test put the near board behind the wall and got 0 for both counts. */
+            V3 infront[4] = { v3(-1, 0.6f, 4), v3(1, 0.6f, 4), v3(1, -0.6f, 4), v3(-1, -0.6f, 4) };
+            int seen = glow_quad(&gf, &cam, infront, v3(0, 0, 1), v3(1, 1, 1), 2.0f, 0);
+            CHECK(hidden == 0 && seen > 1000,
+                  "glow: a board behind a wall does not glow through it, in front of it does -> %d / %d px",
+                  hidden, seen);
+
+            /* TEXEL-WISE emission. The uniform glow_quad above made the whole panel one value, which rendered as a
+               white slab with a halo — every assertion passed because a uniform board is uniform. A sign glows only
+               where the tile is bright, so this is the gate that would have caught it: a half-bright tile must
+               produce a hot half and a cold half, and no depth must be written. */
+            glow_clear(&gf);
+            static const uint8_t half_tile[4 * 3] = { 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0 };
+            Tex ht = { half_tile, 4, 1 };
+            for (int i = 0; i < 96 * 96; ++i) gf.zb[i] = 1e30f;
+            float g2[3] = { 2.0f, 2.0f, 2.0f };
+            V3 flat[4] = { v3(-2, 1, 0), v3(2, 1, 0), v3(2, -1, 0), v3(-2, -1, 0) };
+            int epx = tex_quad_emit(&gf, &cam, &ht, flat, v3(0, 0, 1), g2, 0);
+            float hotv = gf.emis[((48 * 96) + 20) * 3];      /* left third of the quad: bright texels */
+            float coldv = gf.emis[((48 * 96) + 76) * 3];     /* right third: dark texels */
+            int zb_untouched = (gf.zb[(48 * 96) + 48] > 1e29f);
+            int alb_untouched = (gf.alb[((48 * 96) + 20) * 3] == 0);
+            CHECK(epx > 1000 && fabsf(hotv - 2.0f) < 1e-4f && fabsf(coldv) < 1e-4f &&
+                  zb_untouched && alb_untouched,
+                  "glow: a texel-wise emitter lights only its bright texels (%.2f vs %.2f), writes no depth, no albedo",
+                  (double)hotv, (double)coldv);
+            frame_release(&gf);
         }
     }
 }
