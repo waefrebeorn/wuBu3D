@@ -827,6 +827,28 @@ without the fix is not recorded here.
 - **legacy/ stays at 3** — `render3.c` keeps twelve functions, all named in the table.
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0051 — outline, soft particles, contact shadow: three receivers, two wrong samples
+- **Claim:** contour lines, sprite fade and contact darkening all read the G-buffer the deferred pass already
+  writes, and none of them is geometry.
+- **Evidence:** `wu_post` gained `post_outline`, `post_soft_particle`, `post_contact_shadow`. Suite **259/259**:
+  - the outline traces a r=10 disc in **116 px** — a ring, not a blob — and the interior stays **120**;
+  - **negative control** — a flat depth field inks **0** pixels;
+  - contact shadow: **0.443** on the floor beside the occluder, **1.000** on open floor, **1.000** inside the
+    occluder itself;
+  - soft particle: **0.500** at half a fade, **0.0** touching the surface, **1.0** beyond the fade.
+- **Two wrong samples, both mine:**
+  1. Contact shadow was sampled at the *disc's own centre* — z=3 surrounded by z=3, no difference, a
+     perfectly lit **1.000**. The receiver is the far surface and the occluder the near one, so the shadow
+     lands on the floor *beside* the disc. The test now asserts all three positions, including the occluder
+     itself being lit.
+  2. "A sprite touching the surface" was tested at `d == fade`, where coverage is by definition **1.0**.
+     Touching is `d == 0`. The assertion was checking the far end of the ramp and calling it the near end.
+- **Floor of 0.35 is deliberate:** a contact shadow that reaches black reads as a hole in the floor rather
+  than as shading, so the function cannot return less than 0.35 no matter how close the occluder is.
+- **legacy/ stays at 3** — `render3.c` keeps nine functions: lens flare, reversed-Z, depth resolution, cube
+  UV, planar reflect, unlit, POM, displace, caustic.
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates

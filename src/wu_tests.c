@@ -2394,6 +2394,74 @@ void test_all(void)
                 CHECK(out.rgb[0] >= 195,
                       "aa: a change past the clamp rejects history -> %d (current 200, history 10)",
                       out.rgb[0]);
+
+                /* --- screen-space: outline, soft particles, contact shadow --- */
+                {
+                    Frame g;
+                    if (frame_alloc(&g, 64, 64, 1)) {          /* deferred: zb + nrm exist */
+                        /* a flat plane at z=5, with a disc at z=3 stamped into it */
+                        for (int i = 0; i < 64 * 64; ++i) {
+                            g.zb[i] = 5.0f;
+                            g.gnrm[i * 3] = 0.0f; g.gnrm[i * 3 + 1] = 0.0f; g.gnrm[i * 3 + 2] = 1.0f;
+                        }
+                        int cx = 32, cy = 32, rad = 10;
+                        for (int y = 0; y < 64; ++y)
+                            for (int x = 0; x < 64; ++x) {
+                                int dx = x - cx, dy = y - cy;
+                                if (dx * dx + dy * dy <= rad * rad) g.zb[y * 64 + x] = 3.0f;
+                            }
+                        frame_clear(&g, 120, 120, 120);        /* clear FIRST: it resets rgb */
+                        for (int i = 0; i < 64 * 64; ++i) {    /* restore the depth we just built */
+                            int x = i % 64, y = i / 64;
+                            int dx = x - cx, dy = y - cy;
+                            g.zb[i] = (dx * dx + dy * dy <= rad * rad) ? 3.0f : 5.0f;
+                        }
+                        int inked = post_outline(&g, 0.15f, 0.9f, v3(0, 0, 0));
+                        /* a ring, not a blob: the count should sit near the circumference */
+                        CHECK(inked > 20 && inked < 130,
+                              "post: the outline traces the silhouette, not the shape -> %d px for r=%d", inked, rad);
+                        /* the middle of the disc must survive untouched */
+                        CHECK(g.rgb[(32 * 64 + 32) * 3] == 120,
+                              "post: the outline leaves the interior alone -> %d", g.rgb[(32 * 64 + 32) * 3]);
+
+                        /* negative control: a constant depth field inks nothing */
+                        for (int i = 0; i < 64 * 64; ++i) g.zb[i] = 4.0f;
+                        frame_clear(&g, 120, 120, 120);
+                        int none = post_outline(&g, 0.15f, 0.9f, v3(0, 0, 0));
+                        CHECK(none == 0, "post: a flat depth field inks nothing -> %d", none);
+
+                        /* contact shadow: under the disc is darker than open floor */
+                        for (int y = 0; y < 64; ++y)
+                            for (int x = 0; x < 64; ++x) {
+                                int dx = x - cx, dy = y - cy;
+                                g.zb[y * 64 + x] = (dx * dx + dy * dy <= rad * rad) ? 3.0f : 5.0f;
+                            }
+                        /* the RECEIVER is the far surface (z=5) and the occluder is the near one (z=3), so the
+                           darkening lands on the floor BESIDE the disc, not inside it: sampling the disc's own
+                           centre found z=3 surrounded by z=3 and reported a perfectly lit 1.000. */
+                        float beside = post_contact_shadow(&g, 32, 44, 6, 4.0f);
+                        float open = post_contact_shadow(&g, 58, 58, 6, 4.0f);
+                        float inside = post_contact_shadow(&g, 32, 32, 6, 4.0f);
+                        CHECK(beside < 1.0f && beside >= 0.35f && open == 1.0f && inside == 1.0f,
+                              "post: contact shadow darkens the floor beside the occluder only -> %.3f beside, %.3f open",
+                              beside, open);
+                        frame_release(&g);
+                    }
+
+                    /* soft particles: the sprite fades as it approaches the surface behind it */
+                    /* "touching" means d = 0, not d = fade: at exactly `fade` units the sprite is by
+                       definition fully opaque, which is what the first version of this assertion got wrong. */
+                    CHECK(post_soft_particle(5.0f, 5.0f, 1.0f) == 0.0f &&
+                          post_soft_particle(4.95f, 5.0f, 1.0f) < 0.1f,
+                          "post: a sprite touching the surface is faded out -> %.3f at 0.05 units",
+                          post_soft_particle(4.95f, 5.0f, 1.0f));
+                    CHECK(fabsf(post_soft_particle(4.5f, 5.0f, 1.0f) - 0.5f) < 1e-5f,
+                          "post: half a fade away is half covered -> %.3f",
+                          post_soft_particle(4.5f, 5.0f, 1.0f));
+                    CHECK(post_soft_particle(1.0f, 5.0f, 1.0f) == 1.0f &&
+                          post_soft_particle(6.0f, 5.0f, 1.0f) == 0.0f,
+                          "post: beyond the fade is opaque, behind the scene is gone (controls)");
+                }                                   /* end screen-space block */
                 frame_release(&prev); frame_release(&out);
             }
             frame_release(&f);

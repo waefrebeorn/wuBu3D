@@ -187,3 +187,66 @@ float post_sharpen_px(float centre, float blurred, float amount)
     float v = centre + (centre - blurred) * amount;
     return clampf(v, 0.0f, 1.0f);
 }
+
+int post_outline(Frame *f, float depth_thresh, float normal_thresh, V3 colour)
+{
+    if (!f || !f->rgb || !f->zb) return -1;          /* no G-buffer, no discontinuity to find */
+    int w = f->w, h = f->h, inked = 0;
+    uint8_t col[3] = {to8(colour.x), to8(colour.y), to8(colour.z)};
+    for (int y = 1; y < h - 1; ++y)
+        for (int x = 1; x < w - 1; ++x) {
+            int i = y * w + x;
+            float z = f->zb[i];
+            if (!(z < 1e30f)) continue;
+            int edge = 0;
+            for (int k = 0; k < 4 && !edge; ++k) {
+                int dx = (k == 0) - (k == 1), dy = (k == 2) - (k == 3);
+                int j = (y + dy) * w + x + dx;
+                float z2 = f->zb[j];
+                if (!(z2 < 1e30f)) { edge = 1; break; }        /* silhouette against nothing */
+                if (fabsf(z - z2) > depth_thresh * z) edge = 1;
+                if (f->gnrm) {
+                    float nd = f->gnrm[i * 3] * f->gnrm[j * 3] +
+                               f->gnrm[i * 3 + 1] * f->gnrm[j * 3 + 1] +
+                               f->gnrm[i * 3 + 2] * f->gnrm[j * 3 + 2];
+                    if (nd < normal_thresh) edge = 1;
+                }
+            }
+            if (edge) {
+                for (int c = 0; c < 3; ++c) f->rgb[i * 3 + c] = col[c];
+                inked++;
+            }
+        }
+    return inked;
+}
+
+float post_soft_particle(float particle_z, float scene_z, float fade)
+{
+    float d = scene_z - particle_z;
+    if (d <= 0.0f) return 0.0f;                       /* the sprite is behind the scene: gone */
+    if (fade <= 1e-6f) return 1.0f;                   /* no fade configured: fully opaque */
+    return clampf(d / fade, 0.0f, 1.0f);
+}
+
+float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_diff)
+{
+    if (!f || !f->zb || x < 0 || y < 0 || x >= f->w || y >= f->h) return 1.0f;
+    float z = f->zb[y * f->w + x];
+    if (!(z < 1e30f)) return 1.0f;
+    float best = 1.0f;
+    for (int r = 1; r <= reach; ++r) {
+        for (int k = 0; k < 8; ++k) {
+            int dx = (int)lrintf(cosf((float)k * 0.7854f) * (float)r);
+            int dy = (int)lrintf(sinf((float)k * 0.7854f) * (float)r);
+            int xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= f->w || yy >= f->h) continue;
+            float diff = z - f->zb[yy * f->w + xx];
+            if (diff > 0.004f && diff < max_diff) {
+                float fac = 1.0f - (float)r / (float)(reach + 1);
+                if (fac < best) best = fac;
+            }
+        }
+    }
+    /* the floor is 0.35, not 0: a contact shadow that reaches black reads as a hole in the floor */
+    return 0.35f + 0.65f * best;
+}

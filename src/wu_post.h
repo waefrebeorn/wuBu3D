@@ -59,7 +59,26 @@ float post_auto_exposure(float avg_luma, float key, float lo, float hi);
 
 /* Unsharp mask against a blurred estimate. amount 0 is the identity — the negative control — and the
    clamp at the end is what stops a halo from clipping into a white ring around every edge. */
-float post_sharpen_px(float centre, float blurred, float amount);                     /* exposed for the tests: the fit, not a black box */
+float post_sharpen_px(float centre, float blurred, float amount);
+
+/* --- screen-space effects, ingested from legacy/render3.c ------------------------------------------
+   All three read the deferred G-buffer, so they only mean anything on a frame that has one. `wu_ink` draws
+   contour lines in 3D by geometry; this outline finds them in the image by depth and normal discontinuity,
+   which catches silhouettes that geometry cannot — an object against the sky has no shared edge to expand. */
+
+/* Depth+normal discontinuity outline. `depth_thresh` is RELATIVE (a fraction of z) because an absolute
+   threshold that works at 5 units erases the outline at 50. Returns the number of pixels inked. */
+int post_outline(Frame *f, float depth_thresh, float normal_thresh, V3 colour);
+
+/* Soft particles: fade a sprite as it approaches the surface behind it, so smoke does not show its quad.
+   Returns 0..1 coverage — 0 when the sprite is already behind the scene, 1 when it is `fade` units in front.
+   Without this every puff of smoke has four visible corners. */
+float post_soft_particle(float particle_z, float scene_z, float fade);
+
+/* Screen-space contact shadow: darken a receiver that has an occluder within `reach` pixels and closer than
+   max_diff. Returns a 0..1 multiplier (1.0 = nothing above it), never zero — a contact shadow that reaches
+   black reads as a hole, not as shading. */
+float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_diff);                     /* exposed for the tests: the fit, not a black box */
 void  post_linearise(const uint8_t *in, float *out, int n);
 void  post_encode(const float *in, uint8_t *out, int n);
 
