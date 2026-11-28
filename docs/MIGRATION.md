@@ -47,7 +47,7 @@ leaving the original is what created the problem.
 | `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |
 | `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
 | `procedural.c` | 109 | `wu_procedural` (new) | tileable materials |
-| `cloth.c` | 91 | `wu_cloth` (new) | verlet cloth with distance + bend constraints |
+| `cloth.c` | 91 | **PORTED** → `src/wu_cloth.c` | 4x4 sheet drops to y −1.137 under gravity, structural stretch 0.2%, fully pinned sheet drifts 0.00e+00 |
 | `occl.c` | 47 | **PORTED** → `src/wu_vis.c::vis_cull` | a box behind a full wall culls; empty buffer never culls |
 | `probe_states.c` | 119 | `tests/probes/` | already a probe; move with the rest |
 

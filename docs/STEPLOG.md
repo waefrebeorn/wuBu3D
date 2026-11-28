@@ -463,6 +463,22 @@ without the fix is not recorded here.
   usually describes the author's model, not the program.
 - **STATUS: PARTLY CLOSED** — `rig.c` keeps `wubu_skin` (per-triangle distances) and `autorig`.
 
+### Step 0031 — cloth, and a file finished rather than left "partly"
+- **Claim:** a character in a cape with no simulation looks like cardboard. `legacy/cloth.c` had verlet with
+  distance and bend constraints; nothing in the engine could deform a sheet.
+- **Evidence:** `src/wu_cloth.c` — grid state, structural + shear + bend links (58 links on a 4x4), pinning,
+  fixed step and a mesh conversion. Six assertions, suite **136/136**:
+  - gravity drops the free edge from y **0.000 to −1.137** over 90 steps at 1/60 s;
+  - structural links keep their length — worst stretch **0.2%**;
+  - pinned corners are exactly where they were (0.00e+00 drift);
+  - the render path is one quad per cell (**9** for a 4x4);
+  - **negative control** — a fully pinned sheet drifts **0.00e+00**, so the integration cannot be moving
+    anything it was not told to move.
+- **Order enforced in code:** structural and shear links solve before bend links, because a bend constraint
+  that runs first is violated by the stretch solve and shows up as a seam that creases where it should not.
+- **legacy/ 21 → 20 files**, and this one is *finished*: no "partly ported" caveat.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
