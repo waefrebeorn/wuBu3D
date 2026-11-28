@@ -8,7 +8,27 @@ Re-check this list after any gateway restart or relay change.
 
 ---
 
-## 1. Relay hashes the sender; the allowlist must contain the hash — **FIXED**
+## 0. Decision: the relay is now OFF — native Telegram is the transport — **APPLIED**
+
+`platforms.relay.enabled: false` in `/opt/data/config.yaml`. The relay was injected by the platform through
+`GATEWAY_RELAY_URL` / `GATEWAY_RELAY_PLATFORMS=discord,telegram`, but `gateway/relay/__init__.py::
+relay_explicitly_disabled()` gives an explicit YAML disable a veto over that env URL:
+
+```
+relay explicitly disabled : True
+effective relay url       : None
+fronted platforms         : none
+```
+
+Native path verified before switching: `getMe` → **ok, BigMacSlermesBot (8372426366)**, `getWebhookInfo` →
+`url ''`, `pending 0`, and the numeric id `641099789` is in `TELEGRAM_ALLOWED_USERS`. With the relay gone,
+`source.delivered_via_upstream_relay` is False for every message, so the seal check in section 1 cannot fire —
+which is what was killing `/goal`: the command stored the goal at 16:30:07 and its continuation turn was
+refused at 16:30:11.
+
+**Rollback:** `hermes config set platforms.relay.enabled true`, then restart.
+
+## 1. Relay hashes the sender; the allowlist must contain the hash — **FIXED (moot once relay is off)**
 
 `TELEGRAM_ALLOWED_USERS` held only the numeric id (`641099789`). Every inbound message through the relay
 arrives as a hashed principal:
