@@ -1180,6 +1180,33 @@ without the fix is not recorded here.
   **0 markers**; and the header length excluded its own newline, so 84 payload bytes read as **85**.
 - **STATUS: CLOSED.**
 
+### Step 0066 — `wu_audio`: the engine has sound
+- **New module `src/wu_audio.{c,h}`**: `wav_load` / `wav_save` (16-bit PCM, 1–2 channels) and a timeline mixer —
+  `mix_new/add/tracks/samples/render/encode_i16`. No decoder, no dependency, and clips are referenced not copied.
+- **Three decisions, documented in the header:**
+  - **mix in float, clamp once at the write.** Two loud clips overlapping is normal; summing in int16 *wraps*, so
+    0.9 + 0.9 becomes a large negative sample — a full-scale click mid-mix and the commonest bug in hand-rolled
+    audio. The worst case here is a squared-off peak, not a discontinuity.
+  - **sample-exact placement**, one conversion per clip, no resampling: a clip at 0.5 s at 48 kHz starts on sample
+    24000 and everything before it is *exactly* zero.
+  - **chunk-walking WAV reader.** Assuming a 44-byte header breaks on any file carrying a `LIST/INFO` block before
+    `data` — which is most DAW output — and the reader would then decode metadata as audio.
+- **Gates (suite 335 → 341):**
+  - a 48 kHz sine round-trips through the file **sample-exact, max diff 0** (48000 frames, 1 ch, 48000 Hz);
+  - the header declares **96000 data bytes and RIFF 96036**, with `RIFF/WAVE/fmt /data` all present;
+  - placement: a 0.05 s clip at 0.5 s lands **exactly on sample 24000** at **0.5000** amplitude, with exact silence
+    on both sides;
+  - **the film tie**: 48 frames at 24 fps is **exactly 96000 samples** at 48 kHz;
+  - **the wrap trap**: 0.9 + 0.9 clamps to float **1.000** and int16 **32767**, not a negative spike;
+  - refusals: a non-WAV file, a negative start time and a zero rate are all refused.
+- **End to end, verified by ffmpeg rather than by me:** `tools/film_sheet.c` now writes both `film.y4m` (48 frames)
+  and `film.wav` (2.000 s stereo hum + a tick every quarter second), and
+  `ffmpeg -i film.y4m -i film.wav -c:v libx264 -c:a aac -shortest` produces a real film:
+  **h264 320x240 24/1 + aac 48 kHz stereo, duration 2.000000**. `volumedetect` on the result: mean **−22.0 dB**,
+  peak **−7.1 dB** — real sound, no clipping. Artifact: `renders/film_board_av.mp4`.
+- **STATUS: CLOSED. The film-assembly chain is complete**: timeline (`wu_cut`), exposure sheet (`wu_sheet`),
+  picture (`wu_render` → `wu_tex` → `wu_glow` → `wu_post`), sound (`wu_audio`), container (`wu_y4m`).
+
 ---
 
 ## Standing gates

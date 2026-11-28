@@ -24,6 +24,7 @@
 #include "wu_glow.h"
 #include "wu_sheet.h"
 #include "wu_y4m.h"
+#include "wu_audio.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -3315,6 +3316,86 @@ void test_all(void)
                   "y4m: valid YUV4MPEG2 header, 2 frames of 4x3 land as 84 payload bytes -> %d markers, %ld bytes",
                   markers, size);
             frame_release(&yf);
+        }
+    }
+
+    {
+        /* ---- audio: a WAV round-trips, a clip lands on the right sample, and a loud mix clamps instead of wrapping ---- */
+        static int16_t sine[48000];
+        for (int i = 0; i < 48000; ++i) {
+            float t = (float)i / 48000.0f;
+            sine[i] = audio_to_i16(0.5f * sinf(2.0f * 3.14159265f * 440.0f * t));
+        }
+        int saved = wav_save("/tmp/wu_probe.wav", sine, 48000, 1, 48000);
+        Wav w;
+        int loaded = saved && wav_load(&w, "/tmp/wu_probe.wav");
+        int diff = 0;
+        if (loaded) {
+            for (int i = 0; i < 48000; ++i) {
+                int d = abs((int)w.pcm[i] - (int)sine[i]);
+                if (d > diff) diff = d;
+            }
+        }
+        CHECK(loaded && w.frames == 48000 && w.channels == 1 && w.rate == 48000 && diff == 0,
+              "audio: a 16-bit PCM WAV round-trips sample-exact -> %d frames, %d ch, %d Hz, max diff %d",
+              loaded ? w.frames : -1, loaded ? w.channels : -1, loaded ? w.rate : -1, diff);
+
+        /* header bytes: RIFF size is 36 + data, data is 48000 * 2 */
+        unsigned char hb[44] = { 0 };
+        FILE *hf = fopen("/tmp/wu_probe.wav", "rb");
+        if (hf) { size_t got = fread(hb, 1, 44, hf); (void)got; fclose(hf); }
+        unsigned riff_size = (unsigned)hb[4] | ((unsigned)hb[5] << 8) | ((unsigned)hb[6] << 16) | ((unsigned)hb[7] << 24);
+        unsigned data_size = (unsigned)hb[40] | ((unsigned)hb[41] << 8) | ((unsigned)hb[42] << 16) | ((unsigned)hb[43] << 24);
+        int hdr_ok2 = memcmp(hb, "RIFF", 4) == 0 && memcmp(hb + 8, "WAVE", 4) == 0 &&
+                      memcmp(hb + 12, "fmt ", 4) == 0 && memcmp(hb + 36, "data", 4) == 0;
+        CHECK(hdr_ok2 && riff_size == 36u + 96000u && data_size == 96000u,
+              "audio: the WAV header declares 96000 data bytes and RIFF 96036 -> %u / %u", riff_size, data_size);
+
+        if (loaded) {
+            /* sample-exact placement: a 0.05 s clip of a constant half-scale tone at 0.5 s lands on sample 24000 */
+            static int16_t flat[2400];
+            for (int i = 0; i < 2400; ++i) flat[i] = 16384;         /* 0.5 exactly (16384 / 32768) */
+            Wav clip = { flat, 2400, 1, 48000 };
+            WuMix *mx = mix_new(48000);
+            static float out[48000 * 2];
+            int placed = mx && mix_add(mx, &clip, 0.5f, 1.0f) && mix_render(mx, out, 48000);
+            int before_silent = (out[23999 * 2] == 0.0f && out[0] == 0.0f);
+            int on_time = fabsf(out[24000 * 2] - 0.5f) < 1e-4f && fabsf(out[24000 * 2 + 1] - 0.5f) < 1e-4f;
+            int after_end = (out[26400 * 2] == 0.0f);
+            CHECK(placed && before_silent && on_time && after_end,
+                  "audio: a clip at 0.5 s starts exactly on sample 24000 and silence surrounds it -> %.4f at that sample",
+                  (double)out[24000 * 2]);
+            /* the mix length follows the film: 48 frames at 24 fps is exactly 2.0 s */
+            CHECK(mx && mix_samples(mx, 48.0f / 24.0f) == 96000,
+                  "audio: 48 frames at 24 fps is exactly 96000 samples at 48 kHz -> %d",
+                  mx ? mix_samples(mx, 48.0f / 24.0f) : -1);
+
+            /* the trap: two near-full-scale clips summing past 1.0 must CLAMP at the write, never wrap negative */
+            WuMix *loud = mix_new(48000);
+            static int16_t hot[480];
+            for (int i = 0; i < 480; ++i) hot[i] = 29490;           /* ~0.9 */
+            Wav loudclip = { hot, 480, 1, 48000 };
+            static float lout[480 * 2];
+            static int16_t enc[480 * 2];
+            int ok_loud = loud && mix_add(loud, &loudclip, 0.0f, 1.0f) &&
+                          mix_add(loud, &loudclip, 0.0f, 1.0f) && mix_render(loud, lout, 480);
+            if (ok_loud) mix_encode_i16(lout, enc, 480);
+            CHECK(ok_loud && fabsf(lout[0] - 1.0f) < 1e-6f && enc[0] == 32767,
+                  "audio: 0.9 + 0.9 clamps to 32767 instead of wrapping negative -> float %.3f, int16 %d",
+                  (double)lout[0], ok_loud ? enc[0] : 0);
+            if (loud) mix_free(loud);
+
+            /* refusals: a negative placement, a non-WAV file, and a zero rate */
+            FILE *junk = fopen("/tmp/wu_junk.wav", "wb");
+            if (junk) { fwrite("not a wave file at all", 1, 22, junk); fclose(junk); }
+            Wav bad;
+            int bad_load = wav_load(&bad, "/tmp/wu_junk.wav");
+            int bad_at = mix_add(mx, &clip, -1.0f, 1.0f);
+            CHECK(bad_load == 0 && bad_at == 0 && mix_new(0) == NULL,
+                  "audio: a non-WAV file, a negative start time and a zero rate are all refused -> %d/%d",
+                  bad_load, bad_at);
+            mix_free(mx);
+            wav_free(&w);
         }
     }
 }
