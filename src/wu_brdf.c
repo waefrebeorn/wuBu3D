@@ -41,3 +41,36 @@ float brdf_sheen(float ndotv, float roughness, float amount)
     float x = 1.0f - clampf(ndotv, 0.0f, 1.0f);
     return amount * powf(x, 3.0f / r);
 }
+
+float brdf_strand_spec(V3 T, V3 L, V3 V, float n)
+{
+    float tl = vdot(T, L);
+    float tv = vdot(T, V);
+    float sin_tl = sqrtf(clampf(1.0f - tl * tl, 0.0f, 1.0f));
+    float sin_tv = sqrtf(clampf(1.0f - tv * tv, 0.0f, 1.0f));
+    /* == -cos(thetaL + thetaV): zero when the light and the eye are symmetric about the strand's normal plane at
+       45 degrees each, which is why real hair has a dark gap either side of the highlight band. */
+    float d = sin_tl * sin_tv - tl * tv;
+    if (d <= 0.0f) return 0.0f;
+    return powf(d, n > 0.0f ? n : 0.0f);
+}
+
+float brdf_hair_lobe(V3 T, V3 N, V3 L, V3 V, float shift, float expo)
+{
+    V3 t = vnorm(vadd(T, vmul(N, shift)));
+    return brdf_strand_spec(t, L, V, expo);
+}
+
+float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness)
+{
+    float a = clampf(roughness, 0.07f, 1.0f);     /* the exponent is 1/(2a^2); smaller than this overflows */
+    float m = a * a;
+    float nh = clampf(vdot(N, H), 0.0f, 1.0f);
+    float sin2 = clampf(1.0f - nh * nh, 1e-6f, 1.0f);
+    float d = (2.0f + 1.0f / m) * powf(sin2, 1.0f / (2.0f * m)) / (2.0f * PI);
+    float nl = clampf(vdot(N, L), 0.0f, 1.0f);
+    float nv = clampf(vdot(N, V), 0.0f, 1.0f);
+    float denom = nl + nv - nl * nv;
+    float vis = denom > 1e-5f ? 1.0f / (4.0f * denom) : 0.0f;   /* height-correlated, same as our GGX path */
+    return d * vis;
+}

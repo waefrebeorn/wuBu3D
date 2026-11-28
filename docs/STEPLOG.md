@@ -998,6 +998,28 @@ without the fix is not recorded here.
   no `Frame`, no camera, no renderer — and builds with `-Wall -Wextra` clean.
 - **STATUS: CLOSED.**
 
+### Step 0058 — strand specular and Charlie sheen: two lobes `wu_brdf` could not make
+- **Added to `src/wu_brdf.{c,h}`:** `brdf_strand_spec` (Kajiya–Kay 1989), `brdf_hair_lobe` (tangent displaced in the
+  normal plane), `brdf_sheen_charlie` (Estevez & Kulla 2017, `D·Vis`). `brdf_sheen` is kept and now documented as
+  what it is: a function of the view angle alone, blind to the light, "kept for compatibility".
+- **The gates name the property, not the screenshot (suite 308 → 312, 0 warnings):**
+  - strand spec is **1.000** with light and eye both perpendicular to the strand, **0.000** looking straight down it,
+    and **0.000** at 45°/45° — the dark gap either side of the band, which is why real hair reads as banded;
+  - at a light in the surface plane the Lambert term is **0.00** while the strand term is **1.00** — the whole reason
+    the cylinder model exists;
+  - two lobes on ±0.35 tangents peak on **both** sides (**1.00 at −0.68 rad, 0.60 at +0.68 rad, 78° apart**) while a
+    single lobe is measurably **one-sided (0.000** on the far side). This is the gate that proves the tangent
+    displacement is doing the work, and it replaced a local-maxima counter that lied;
+  - Charlie sheen gives **0.1479 vs 0.0671** for two lights on the same surface (**55% apart**) and is reciprocal
+    (`L↔V` identical to 1e-6), where the old sheen returns the same **0.0750** for both.
+- **The instrument lied twice before the numbers were trustworthy.** (1) Local-maxima counting over 181 samples
+  reported **47** peaks on a smooth lobe, then **3** and **6** with a ±3 window: a sharp `d^40` lobe has a plateau of
+  bit-identical samples at its top, so every neighbour test either splits the plateau or merges it. The test now
+  states the claim that cannot depend on float ripple: one lobe one-sided, two lobes maxima on both sides. (2) The
+  first Charlie geometry put `H = N` exactly, where the model is legitimately ~0 — the test now uses geometry chosen
+  by evaluating the model first (0.148 / 0.067), and asserts those values to 5e-4 rather than just "different".
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

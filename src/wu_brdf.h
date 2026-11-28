@@ -29,7 +29,29 @@ float brdf_ior_to_f0(float ior);
    A coat is always smooth, so its roughness is fixed at 0.03 by construction. */
 float brdf_clearcoat(float ndoth, float ndotv, float coat);
 
-/* Cloth sheen: a soft rim that grows as the surface turns away, stronger at low roughness. */
+/* Cloth sheen: a soft rim that grows as the surface turns away, stronger at low roughness.
+   NOTE: this is a function of the view angle ALONE, so it cannot respond to where the light is and is not a BSDF —
+   it brightens a silhouette identically whether the lamp is in front or behind. Kept for compatibility; new work
+   should call `brdf_sheen_charlie`. */
 float brdf_sheen(float ndotv, float roughness, float amount);
+
+/* Strand specular, Kajiya & Kay 1989: treat the fibre as a cylinder with tangent T and shade its cross-section.
+       spec = Ks * max(0, sin(T,L) sin(T,V) - cos(T,L) cos(T,V))^n   ( == -cos(thetaL + thetaV) )
+   The highlight is a band lying across the strands that slides with T, and it survives at grazing angles where a
+   normal-based lobe has already collapsed. Hair, fur, brushed fibre, grass. A surface NDF cannot produce it: there
+   is no T in the equation, so the highlight is always round. */
+float brdf_strand_spec(V3 T, V3 L, V3 V, float n);
+
+/* One hair lobe with its tangent displaced in the normal plane: T' = normalize(T + shift*N). Two calls, +shift and
+   -shift, give the white primary + tinted secondary pair of game hair. The displacement is what separates the
+   highlights the way Marschner's per-lobe tilt does, at a fraction of the cost. */
+float brdf_hair_lobe(V3 T, V3 N, V3 L, V3 V, float shift, float expo);
+
+/* Charlie sheen, Estevez & Kulla 2017: the velvet/denim halo as a real microfacet term, D * Vis.
+       D    = (2 + 1/m) * sin(theta_h)^(1/(2m)) / (2*pi),  m = alpha^2
+       Vis  = 1 / (4 (N.L + N.V - (N.L)(N.V)))
+   Because D blows up as theta_h approaches 90 degrees this is a broad soft lobe that brightens at grazing angles
+   AND depends on the light direction, which `brdf_sheen` does not. Roughness selects velvet (high) to satin (low). */
+float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness);
 
 #endif /* WU_WU_BRDF_H */

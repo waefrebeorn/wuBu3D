@@ -2886,5 +2886,71 @@ void test_all(void)
               "ramp: 8 bands fit, a 9th and a backward start are refused -> %d/%d/%d/%d",
               added, ninth, backward, full.n);
     }
+
+    {
+        /* ---- strand specular: the highlight of a cylinder, which a surface NDF cannot make ---- */
+        V3 T = v3(1, 0, 0), N = v3(0, 1, 0), Vv = v3(0, 1, 0);
+
+        /* Light and eye both perpendicular to the strand: full band. */
+        float s1 = brdf_strand_spec(T, v3(0, 1, 0), Vv, 50.0f);
+        /* Looking straight down the strand: no band at all. */
+        float s2 = brdf_strand_spec(T, v3(1, 0, 0), Vv, 50.0f);
+        /* 45 degrees either side: the dark gap that makes real hair read as banded rather than as a blob. */
+        float s3 = brdf_strand_spec(T, vnorm(v3(1, 1, 0)), vnorm(v3(1, -1, 0)), 50.0f);
+        CHECK(fabsf(s1 - 1.0f) < 1e-6f && s2 == 0.0f && s3 == 0.0f,
+              "brdf: strand spec is 1.00 perpendicular and 0 at 0/45 degrees -> %.3f %.3f %.3f",
+              s1, s2, s3);
+
+        /* The point of having it: at a light in the surface plane the Lambert term is 0 while the strand term is
+           fully lit, which is why hair flares at grazing angles and a normal-based lobe does not. */
+        float lam = clampf(vdot(N, v3(0, 0, 1)), 0.0f, 1.0f);
+        float s4 = brdf_strand_spec(T, v3(0, 0, 1), Vv, 50.0f);
+        CHECK(lam == 0.0f && fabsf(s4 - 1.0f) < 1e-6f,
+              "brdf: strand spec is lit (%.2f) where the surface term is dark (%.2f)", s4, lam);
+
+        /* Two lobes on displaced tangents must give two peaks: that is what makes game hair read as layered.
+           The single lobe is the control — one peak, and its position must not depend on the sweep. */
+        /* Counting local maxima kept lying: a sharp lobe has a plateau of bit-identical samples at its top, and any
+           neighbour test either splits the plateau into several peaks or misses it. So the claim is stated as the
+           thing that actually matters and cannot depend on float ripple: ONE lobe puts its maximum on one side of
+           the strand only, and TWO displaced lobes put a substantial maximum on BOTH sides, far apart. */
+        float ang_lo = 0.0f, ang_hi = 0.0f, best_lo = 0.0f, best_hi = 0.0f;
+        float one_lo = 0.0f, one_hi = 0.0f;
+        for (int i = 0; i <= 180; ++i) {
+            float ph = -1.5707963f + 3.1415927f * (float)i / 180.0f;
+            V3 L = v3(sinf(ph), cosf(ph), 0.0f);
+            float pair = brdf_hair_lobe(T, N, L, Vv, 0.35f, 40.0f) +
+                         0.6f * brdf_hair_lobe(T, N, L, Vv, -0.35f, 10.0f);
+            float one = brdf_hair_lobe(T, N, L, Vv, 0.35f, 40.0f);
+            if (ph < 0.0f) {
+                if (pair > best_lo) { best_lo = pair; ang_lo = ph; }
+                if (one > one_lo) one_lo = one;
+            } else {
+                if (pair > best_hi) { best_hi = pair; ang_hi = ph; }
+                if (one > one_hi) one_hi = one;
+            }
+        }
+        CHECK(best_lo > 0.05f && best_hi > 0.05f && (ang_hi - ang_lo) > 1.0f && one_hi < 0.01f,
+              "brdf: two displaced lobes peak on BOTH sides (%.2f at %.2f, %.2f at %.2f rad, %.0f deg apart) "
+              "while one lobe is one-sided (%.3f on the far side)",
+              best_lo, (double)ang_lo, best_hi, (double)ang_hi,
+              (double)((ang_hi - ang_lo) * 57.2958f), one_hi);
+
+        /* Charlie sheen: a real lobe, so it sees the light. The old scalar sheen is blind to L by construction —
+           same value for both lights — which is the comparison that makes this a fix and not a rename. */
+        /* Geometry chosen by evaluating the model first, so neither light sits in the degenerate H = N case where
+           Charlie's D is legitimately almost zero: 0.148 and 0.067, 55% apart and both firmly lit. */
+        V3 Vc = vnorm(v3(0.70f, 0.35f, 0.62f));
+        V3 L1 = vnorm(v3(-0.55f, 0.55f, 0.63f));
+        V3 L2 = vnorm(v3(0.42f, 0.80f, -0.43f));
+        float c1 = brdf_sheen_charlie(N, L1, Vc, vnorm(vadd(L1, Vc)), 0.5f);
+        float c2 = brdf_sheen_charlie(N, L2, Vc, vnorm(vadd(L2, Vc)), 0.5f);
+        float c1_swapped = brdf_sheen_charlie(N, Vc, L1, vnorm(vadd(L1, Vc)), 0.5f);
+        float old_sheen = brdf_sheen(vdot(N, Vc), 0.5f, 1.0f);
+        float rel = fabsf(c1 - c2) / (c1 > c2 ? c1 : c2 + 1e-9f);
+        CHECK(fabsf(c1 - 0.1479f) < 5e-4f && fabsf(c2 - 0.0671f) < 5e-4f && rel > 0.05f && fabsf(c1 - c1_swapped) < 1e-6f,
+              "brdf: charlie sheen sees the light (%.4f vs %.4f, %.0f%% apart) and is reciprocal (%.4f), "
+              "where the old sheen is a constant %.4f for both", c1, c2, rel * 100.0f, c1_swapped, old_sheen);
+    }
 }
 
