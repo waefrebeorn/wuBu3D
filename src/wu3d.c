@@ -1155,6 +1155,7 @@ static void render_demo(void)
     node_free(s.root);
 }
 
+#ifndef WU3D_NO_MAIN
 int main(int argc, char **argv)
 {
     if (!(argc > 1 && strcmp(argv[1], "--no-test") == 0)) test_all();
@@ -1162,3 +1163,4 @@ int main(int argc, char **argv)
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
+#endif  /* WU3D_NO_MAIN */
