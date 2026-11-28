@@ -26,7 +26,12 @@ typedef struct {
     int shade;             /* 0 = raster only, used to split raster cost from lighting cost */
 } BandJob;
 
-void draw_mesh(Frame *, Cam *, Mesh *, M4 , int , int);
+/* Two entry points, and choosing the wrong one fails silently — which is why they are named for the path rather
+   than one of them being called "draw_mesh". FORWARD shades each triangle as it rasterises into f->rgb. DEFERRED
+   writes the G-buffer (albedo, normal, world position, depth) for a later shade_pass. Calling forward on a deferred
+   frame leaves the G-buffer empty under those pixels, and shade_pass then overwrites the frame from that empty
+   buffer: a lit box came out black, with every assertion passing. */
+void draw_mesh_forward(Frame *, Cam *, Mesh *, M4 , int , int);
 void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided);
 void draw_unlit_pass(Frame *, Cam *, Node *);
 void draw_scene(Frame *, Cam *, Node *);

@@ -1311,6 +1311,27 @@ without the fix is not recorded here.
   and in the right place; they are not lit. That is the next gate: *a lit box must not be black*.
 - **STATUS: CLOSED for the record; OPEN on meshes-in-deferred.**
 
+### Step 0071 — a lit box is not black: the forward/deferred trap, closed at the API
+- **The defect:** calling `draw_mesh` on a deferred frame shades each triangle straight into `f->rgb`, while
+  `shade_pass` later **overwrites every covered pixel from the G-buffer** — which the forward path never wrote. The
+  result was a box that rendered black with the light rig correct, the geometry correct, and nothing failing.
+- **Fixed at the name, not at the call site.** `draw_mesh` → **`draw_mesh_forward`**, with the pair documented as
+  "choosing the wrong one fails silently", and the compiler left to find the call sites (6 of them). A function
+  called `draw_mesh` sitting next to `draw_mesh_deferred` reads as "the" mesh drawer; that ambiguity is what cost
+  three render iterations.
+- **Second bug in the same call:** the last two arguments are `(two_sided, unlit)` and I passed `unlit = 1`, so the
+  boxes were never lit even on the forward path. Both are now `draw_mesh_deferred(…, two_sided)`.
+- **Gate (357 → 358), two-sided:** on a 64×48 deferred frame holding one lit box, **520 pixels covered, deferred
+  mean luminance 178.6 against forward 178.6** — the box is lit, and the two paths agree exactly, which is the claim
+  `shade_pixel`'s own comment makes ("keeping it one function is what makes 'deferred equals forward' a checkable
+  claim instead of two shaders that drift"). It is checkable now.
+- **Look:** a third light — a weak front fill 2.6 m from the eye — was needed because the key sits above and behind,
+  so every face pointing at the lens was ambient-only and the props read as silhouettes with lit tops. The room now
+  reads: two boxes standing on a visible floor, wall behind them, sign glowing in the middle shot.
+- **`renders/film_cut.mp4`** re-rendered: 4.000000 s, h264 + aac, 96 frames, 82 of them new updates (the middle shot
+  is on twos).
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

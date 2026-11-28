@@ -25,7 +25,7 @@ already exists under another name is not a gap, it is a second implementation wa
 
 ## `wu_render` — 11
 
-`band_worker`, `bench_scene`, `draw_mesh`, `draw_mesh_deferred`, `draw_scene`, `draw_unlit_pass`, `now_ms`, `render_scene`, `render_scene_mt`, `run_bench`, `write_ppm`
+`band_worker`, `bench_scene`, `draw_mesh_deferred`, `draw_mesh_forward`, `draw_scene`, `draw_unlit_pass`, `now_ms`, `render_scene`, `render_scene_mt`, `run_bench`, `write_ppm`
 
 ## `wu_text` — 11
 

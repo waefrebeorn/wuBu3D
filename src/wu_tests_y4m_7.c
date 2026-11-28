@@ -418,4 +418,46 @@ void wu_test_y4m_7(void)
               "film: the shot record round-trips its set, cue and lens -> %d set %d cue %d", have, back.set, back.cue);
         film_free(fl);
     }
+
+    {
+        /* ---- a lit box must not be black ----
+           The defect this holds: draw_mesh_forward shades into rgb while shade_pass overwrites every covered pixel
+           from the G-buffer, so a forward-drawn mesh on a deferred frame came out black with nothing failing. The
+           gate is two-sided — the deferred box must be lit, and the forward box must agree with it, because
+           "deferred equals forward" is a claim the shader makes in its own comment. */
+        const int W2 = 64, H2 = 48;
+        Frame f;
+        int okf = frame_alloc(&f, W2, H2, 1);
+        Mesh b;
+        memset(&b, 0, sizeof b);
+        mk_box(&b, v3(0, 0, 0), v3(0.6f, 0.6f, 0.6f), 210, 210, 210);
+        Cam cam = cam_make(v3(0.0f, 0.9f, 3.2f), v3(0.0f, 0.25f, 0.0f), 50.0f, W2, H2);
+        f.lights[0] = v3(0.6f, 2.6f, 2.2f);
+        f.lint[0] = 12.0f;
+
+        frame_clear(&f, 0, 0, 0);
+        draw_mesh_deferred(&f, &cam, &b, m4_identity(), 0);
+        int covered = 0;
+        for (int i = 0; i < W2 * H2; ++i) if (f.zb[i] < 1e30f) covered++;
+        shade_pass(&f, &cam);
+        long s1 = 0; int n1 = 0;
+        for (int i = 0; i < W2 * H2; ++i)
+            if (f.zb[i] < 1e30f) { s1 += f.rgb[i * 3] + f.rgb[i * 3 + 1] + f.rgb[i * 3 + 2]; n1++; }
+        float def_mean = n1 ? (float)s1 / (float)(n1 * 3) : 0.0f;
+
+        frame_clear(&f, 0, 0, 0);
+        draw_mesh_forward(&f, &cam, &b, m4_identity(), 0, 0);
+        long s2 = 0; int n2 = 0;
+        for (int i = 0; i < W2 * H2; ++i) {
+            if (f.zb[i] < 1e30f) {
+                s2 += f.rgb[i * 3] + f.rgb[i * 3 + 1] + f.rgb[i * 3 + 2];
+                n2++;
+            }
+        }
+        float fwd_mean = n2 ? (float)s2 / (float)(n2 * 3) : 0.0f;
+        CHECK(okf && covered > 300 && def_mean > 40.0f && fabsf(def_mean - fwd_mean) < fwd_mean * 0.15f,
+              "mesh: a lit box is not black and deferred equals forward -> covered %d, deferred %.1f, forward %.1f",
+              covered, (double)def_mean, (double)fwd_mean);
+        frame_release(&f);
+    }
 }

@@ -6,7 +6,7 @@
 #include <pthread.h>
 
 
-void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
+void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
 {
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
@@ -38,7 +38,7 @@ void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 void draw_unlit_pass(Frame *f, Cam *cam, Node *n)
 {
     if (!n) return;
-    if (n->visible && n->has_mesh && n->unlit) draw_mesh(f, cam, &n->mesh, n->world, 1, 1);
+    if (n->visible && n->has_mesh && n->unlit) draw_mesh_forward(f, cam, &n->mesh, n->world, 1, 1);
     for (Node *c = n->child; c; c = c->sibling) draw_unlit_pass(f, cam, c);
 }
 
@@ -52,7 +52,7 @@ void draw_scene(Frame *f, Cam *cam, Node *n)
         if (f->deferred) {
             if (!n->unlit) draw_mesh_deferred(f, cam, &n->mesh, n->world, n->two_sided);
         } else {
-            draw_mesh(f, cam, &n->mesh, n->world, n->two_sided, n->unlit);
+            draw_mesh_forward(f, cam, &n->mesh, n->world, n->two_sided, n->unlit);
         }
     }
     for (Node *c = n->child; c; c = c->sibling) draw_scene(f, cam, c);
