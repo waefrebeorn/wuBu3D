@@ -620,6 +620,21 @@ without the fix is not recorded here.
   spreads (12 blended slots) and every row still sums to 1.
 - **STATUS: CLOSED for these three.**
 
+### Step 0040 — the clean clone caught a stale build the local tree hid
+- **Claim:** a local `make` that passes is not evidence the tree builds. The Makefile had no generated
+  header dependencies, so changing `wu_raster.h` (a new `alpha` parameter) rebuilt nothing: every object
+  kept the old prototype and the link stayed green while `src/wu_text.c` still called the old signature.
+- **Evidence:** `git clone` of the published repo then `make` failed with
+  `src/wu_text.c:122: too few arguments to function 'shade_tri_x'`. Fixed the two call sites (text draws are
+  opaque, alpha 255) and taught the Makefile to generate dependencies:
+  `-MMD -MP` per object plus `-include $(OBJS:.o=.d)`.
+- **Gate:** `make clean && make` now builds **0 warnings** and the suite is **190/190**; the clone is
+  re-verified after publishing, not assumed.
+- **Why this matters for the migration:** every module this work has added widens the shared header surface,
+  and a build system that ignores headers turns each signature change into a time bomb that only fires for
+  the next person to clone.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

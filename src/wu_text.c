@@ -119,8 +119,8 @@ int draw_text3d(Frame *f, Cam *cam, const char *s, V3 pos, float px, const uint8
                 V3 o = vadd(pos, vadd(vmul(right, x0), vmul(up, y0)));
                 V3 a = o, b = vadd(o, vmul(right, px)), c2 = vadd(o, vadd(vmul(right, px), vmul(up, px))),
                    d = vadd(o, vmul(up, px));
-                shade_tri_x(f, cam, a, b, c2, nrm, col, 1, 1);
-                shade_tri_x(f, cam, a, c2, d, nrm, col, 1, 1);
+                shade_tri_x(f, cam, a, b, c2, nrm, col, 255, 1, 1);
+                shade_tri_x(f, cam, a, c2, d, nrm, col, 255, 1, 1);
                 quads += 2;
             }
         }

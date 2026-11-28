@@ -11,8 +11,13 @@ OBJS = $(patsubst src/%.c,$(OBJ)/%.o,$(SRC))
 wu3d: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm -lpthread
 
+# -MMD -MP: without generated header dependencies, changing a header rebuilt nothing and a stale object
+# hid a broken call site until a clean clone failed. That is exactly what happened with shade_tri_x's alpha
+# parameter, so the dependency files are not optional here.
 $(OBJ)/%.o: src/%.c | $(OBJ)
-	$(CC) $(CFLAGS) -Isrc -c $< -o $@
+	$(CC) $(CFLAGS) -Isrc -MMD -MP -c $< -o $@
+
+-include $(OBJS:.o=.d)
 
 $(OBJ):
 	mkdir -p $(OBJ)
