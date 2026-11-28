@@ -294,6 +294,24 @@ without the fix is not recorded here.
   card cull) are the behavioural gate after the move.
 - **STATUS: CLOSED**
 
+### Step 0022 — 33 files retired: src/ is the engine, legacy/ is a library of ideas
+- **Claim:** `src/` had become a dumping ground — the engine's modules next to three generations of
+  renderers, a rigging pipeline, an EXR writer, an OIT implementation and a cloth solver, none of it built,
+  all of it shipped. That is how `box_blur` ends up existing twice (fx.c and wu_dof.c) and how a fix lands
+  in the copy nobody runs.
+- **Evidence:** 33 files totalling **7,647 lines** moved to `legacy/`; top level now holds only `wuapi.c`
+  (the host ABI); `src/` is 19 module files plus that. Build after the move: 0 warnings, **83/83**.
+- **Negative control:** the move is not a deletion — every file is still in the tree, so a port can be
+  written from it, and `git log` still reaches every earlier revision. What changed is that nothing there
+  is compiled, so the suite can no longer pass while pointing at code nobody ships.
+- **Disposition:** `docs/LEGACY.md` classifies all 33 — **covered** (wuburaster, shade.c, model3, shadow.c,
+  the three probes), **port queue** (rig, skinning, fx stack, EXR, OIT, occlusion, particles, scatter,
+  procedural, cloth, navmesh, LUT, mesh/obj/zbuf/ik tools), **retired** (wubu3d_tmp.c).
+- **Rule written down:** a file leaves `legacy/` only by being rewritten into a module and deleted there.
+  Porting is a rewrite against a module header, never a file copy — a port that keeps its own `box_blur`
+  has not been ported.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
