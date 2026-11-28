@@ -18,17 +18,17 @@ Rules:
 
 ## OPEN
 
-### 12. Fog costs ~24 ns/px — more than the lights, and both exponentials are out-of-line calls
+### 12. Fog costs ~25 ns/px — more than the lights, and both exponentials are out-of-line calls
 Measured with `tools/shadeab.c` (518,400 px, min of 15 **CPU** ms, interleaved in one process):
 
-- 2 lights, no fog: **31.1–31.6 ns/px**
+- 2 lights, no fog: **30.2–31.6 ns/px**
 - 2 lights + the film's fog (density 0.02, height falloff 0.08): **55.0–56.1 ns/px**
-- so fog is **~24 ns/px, 43 % of a fogged pixel** — the largest single term left in the shader, larger than both
+- so fog is **~25 ns/px (43–45 % of a fogged pixel)** — the largest single term left in the shader, larger than both
   lights together (~5–6 ns/px for the pair).
 
 `shade_pixel` calls `fast_exp_neg` twice per fogged pixel. That function is in the same TU but has external linkage,
 so each call is a real call, and each begins with a load of `g_exp_lut_ready` plus a branch. Two calls, two checks,
-two dependent table loads: ~24 ns/px is about 72 cycles, which is the shape of a call-and-load chain rather than of a
+two dependent table loads: ~25 ns/px is about 72 cycles, which is the shape of a call-and-load chain rather than of a
 lerp. The first thing to try is a static-inline core with `fast_exp_neg` as the wrapper — the same trick that made the
 rim's helper pay off (a public function cost the shader 0.5 ns/px more than the inline core did), and it changes no
 arithmetic, so the gate can demand a bit-identical image rather than a 1-ulp one.
@@ -63,7 +63,7 @@ Newton step, no division, no vector.
 - Image: **identical**, by two independent instruments — the 518,400-px bench scene still hashes
   **`3bca065d8f6c2fb0`** (the number step 0092 stored), and the 540×960 demo PPM is **byte-identical (1,555,215 B)**.
 - Speed, `tools/shadeab.c`, two real modules interleaved in one process, min of 15 CPU ms, 518,400 px:
-  **shadeold 33.3–34.3 ns/px → shade2 31.1–31.6 ns/px (−1.7…−2.9 ns/px, 0.92–0.95×)**. The isolated rim variant
+  **shadeold 32.9 → shade2 30.2 ns/px (−2.6 ns/px, 0.92×)** on the clean tree, and 32.9–34.3 → 30.2–31.6 across repeats. The isolated rim variant
   measures the division itself at **7.7–7.9 → 6.9–7.2 ns/px**; the whole shader gains more than the rim does because
   the old form also kept a three-float `ev` alive across the rest of the shader.
 - Gate, printed by `./wu3d` (12 new checks, 388 → 400):

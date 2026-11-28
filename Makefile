@@ -51,7 +51,7 @@ shadebench: $(OBJS)
 # tilebench: the scene item 6 was judged on, and the raster/shade/fog decomposition.
 .PHONY: tilebench
 tilebench: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -Dg_pass=tb_pass -Dg_fail=tb_fail -o tilebench tools/tilebench.c $(OBJS) -lm -lpthread
+	$(CC) $(CFLAGS) -Isrc -Dg_pass=tb_pass -Dg_fail=tb_fail -o tilebench tools/tilebench.c $(SHIP_OBJS) -lm -lpthread
 
 # film_lua: the renderer with the edit loadable from a Wua script. Same engine objects, plus the VM, plus the film
 # bindings — so `--lua=examples/film.lua` renders the picture from the record the host already renders the sound from.

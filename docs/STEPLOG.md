@@ -2117,7 +2117,7 @@ void wu_test_y4m_7_a(void)
 - **The Newton step is not decoration:** the raw estimate's worst relative error is **2.53e-04**, enough to move
   8-bit levels; one step gives **1.88e-07**. Image: the bench scene still hashes **`3bca065d8f6c2fb0`** and the 540×960
   demo PPM is **byte-identical, 1,555,215 B**.
-- **Measured:** shadeold **33.3–34.3 ns/px** → shade2 **31.1–31.6 ns/px** (0.92–0.95×), min of 15 CPU ms, one process.
+- **Measured:** shadeold **32.9 ns/px** → shade2 **30.2 ns/px** on the clean tree (32.9–34.3 → 30.2–31.6 across repeats, 0.92×), min of 15 CPU ms, one process.
   The isolated division costs **7.7–7.9 → 6.9–7.2 ns/px**; the shader gains more than the rim does because the old
   form also carried a live `V3` through the rest of the function.
 - **Two instruments had to be fixed before any of those numbers meant anything.** The first A/B copy of the old shader
@@ -2129,8 +2129,8 @@ void wu_test_y4m_7_a(void)
   divfree 0 — 396 passed, 4 failed.
 - **Also corrected in passing:** `shadebench --radius=0.35` measures **31.2 ns/px against 31.4** for radius 0, not
   "double". The bench frame has no shadow map, so the soft-shadow path was never in that measurement; the PCSS
-  claim item 11 carried was the same wall-clock noise. The next item (12) is the largest real term left: **fog, ~24
-  ns/px, 43 % of a fogged pixel**, from two out-of-line `fast_exp_neg` calls.
+  claim item 11 carried was the same wall-clock noise. The next item (12) is the largest real term left: **fog, ~25
+  ns/px, 43–45 % of a fogged pixel**, from two out-of-line `fast_exp_neg` calls.
 - **Suite: 400/400** (388 + 12). Host 17/17, `./wu3d_host examples/hello.lua` 17/17.
 
 ### Step 0106 — the last monolith's missing pieces, and a number I had been repeating that was stale
