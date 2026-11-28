@@ -948,6 +948,29 @@ without the fix is not recorded here.
   only counting renders over a real second exposed it.
 - **STATUS: CLOSED** for the timeline. Still absent for an actual film: shot content binding, audio, and encode.
 
+### Step 0056 — 100 researched gaps, and the gate that checks them
+- **Deliverable:** `docs/RESEARCH_100.md` — 100 numbered gaps across ten domains (skinning maths, IK, retargeting and
+  locomotion, rig structure and faces, secondary motion, physics characters, stylized rendering, material models,
+  cinematic post, anime/2D craft). Each entry: what the technique is with its maths, why *this* engine lacks it named
+  down to the module, a concrete C11 approach, sources, and a day estimate. Plus a ranked first twelve by
+  visible-difference-per-day.
+- **Evidence:** **181 unique citations, 181 live, 0 dead** (`tools/verify_sources.py`, exits non-zero on any dead
+  link). Entries are numbered 1–100 with none missing, checked programmatically rather than by eye.
+- **The claims about our own code were checked too.** Ten spot-checks against source, all confirmed: `PostParams` is
+  one struct applied uniformly (`wu_post.h:36`); `wu_sim` has no quaternion/orientation/inertia state; `hold_time()`
+  exists at `wu_cartoon.c:49` and only tests call it; `wu_cloth.c:89` multiplies by `l->stiff` inside the loop;
+  `Clip` channels are `"y"/"rot_y"/"x"/"scale"` with `MAX_KEYS 16`; `squash_stretch()` has no caller; `exr_write_passes`
+  emits `B,G,NX,NY,NZ,R,Z` and no id/motion; `ik2` is `V2f`-only with an integer bend flag; `brdf_sheen` is a scalar
+  function of `N·V`; the Python finish path really does hard-disable cinema bars on tall frames
+  (`wubu3d.py:1922`).
+- **Two bugs in my own gate, found by running it:** the URL pattern excluded `)`, so `Letterboxing_(filming)` and the
+  Penner deck were truncated mid-path and reported as 404s — the doc was right, the checker was wrong; and 406
+  (host refusing curl's content negotiation) was counted as dead, which is how a gate starts crying wolf and gets
+  ignored. Both fixed; the gate now reports refusals separately from deaths.
+- **Deliberately not in the list:** audio, authoring tools, LOD/streaming, networking, tooling — out of scope by
+  instruction, and named as such at the end of the doc so the count is not mistaken for completeness.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
