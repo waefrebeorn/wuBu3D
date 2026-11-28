@@ -1,7 +1,6 @@
 /* wu_logic implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_logic.h"
-#include <stdio.h>
 #include <string.h>
 
 

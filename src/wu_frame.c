@@ -27,8 +27,8 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->deferred = deferred;
     f->y0 = 0;
     f->y1 = h;
-    f->pcf = 1;             /* hard edges unless a caller asks for the filter */
-    f->pcf_texels = 1.0f;
+    f->shadow.pcf = 1;             /* hard edges unless a caller asks for the filter */
+    f->shadow.pcf_texels = 1.0f;
     size_t n = (size_t)w * h;
     size_t bytes = n * (3 + 4 + (deferred ? 3 + 12 + 12 : 0));
     if (bytes > (size_t)512 * 1024 * 1024) {      /* 4K deferred is 269 MB; be explicit past 512 MB */
@@ -51,6 +51,6 @@ void frame_release(Frame *f)
     free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp);
     /* smap is allocated by shadow_build, not frame_alloc, so it survived every release: LeakSanitizer
        reported exactly 262,144 bytes = 256x256x4, one shadow map per run. */
-    free(f->smap);
+    free(f->shadow.smap);
     memset(f, 0, sizeof(*f));
 }

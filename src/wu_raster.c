@@ -1,7 +1,6 @@
 /* wu_raster implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_raster.h"
-#include <stdio.h>
 #include <string.h>
 
 

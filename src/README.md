@@ -15,7 +15,8 @@ module reaching into another module's internals.
 | `wu_cartoon` | `ease`, `hold_time`, `squash_stretch`, `spring_step`, `ik2`, `boil_offset` | the on-twos vocabulary |
 | `wu_logic` | `Rule`, `Timer`, `Engine`, `StateMachine`, `eng_*`, `sm_transition` | game rules and the fixed-step tick |
 | `wu_camera` | `Cam`, `cam_make/view/project`, `clip_near_poly` | projection + near-plane clipper |
-| `wu_frame` | `Frame`, `frame_alloc/release/clear`, `band_y0/band_y1` | the render contract every render module shares |
+| `wu_shadow_map` | `ShadowMap` | the shadow pass's own state — light matrix, depth map, PCF — so `Frame` doesn't carry it |
+| `wu_frame` | `Frame`, `frame_alloc/release/clear`, `band_y0/band_y1` | the pixel contract: colour, depth, size, band, lights |
 | `wu_shade` | `shade_pixel`, `shadow_at`, `shade_pass`, the `exp` LUT | lighting, one evaluation per pixel |
 | `wu_raster` | `shade_tri_x`, `shade_tri`, `raster_tri` | perspective-correct raster, G-buffer writer |
 | `wu_shadow` | `shadow_raster_tri`, `shadow_draw`, `shadow_build` | light-space depth pass |

@@ -2,7 +2,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_dof.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #define FAR_Z 1e29f

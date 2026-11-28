@@ -277,6 +277,23 @@ without the fix is not recorded here.
   px of ring, which is what keeps white type legible over a blown-out classroom.
 - **STATUS: CLOSED**
 
+### Step 0021 — minimal includes proven by rebuild, and Frame stops carrying a pass
+- **Claim:** the "minimal includes" rule was aspirational; nothing enforced it. `tools/prune_includes.py`
+  now removes one include at a time and recompiles the unit, keeping only what the compiler demands.
+- **Evidence:** 13 includes removed across 13 modules (`stdio.h` from camera/cartoon/dof/grade/ink/layout/
+  logic/raster/shade/shadow, `string.h` from mesh, `time.h` from render, `wu_dof.h` from main). Strict
+  rebuild after pruning: **0 warnings, 0 errors** at `-Wall -Wextra`; suite **83/83**.
+- **Claim:** `Frame` was the god struct — it carried `smap/ssize/smat/stan/sbias/pcf/pcf_texels`, the
+  shadow pass's private state, so every module that merely wanted pixels could see a light matrix.
+- **Evidence:** those seven fields are now one `ShadowMap` in `src/wu_shadow_map.h` (~36 references moved
+  in `wu_shadow.c`, 18 in `wu_shade.c`, 3 in `wu_frame.c`, 2 in the suite). `Frame` is colour, depth, size,
+  band, lights, G-buffer and counters — the pixel contract, nothing else.
+- **Negative control:** the rename touched two unrelated legacy files (`visbuf.c`, `probe_states.c`) that
+  happen to have their own `smap`; both were reverted, which is why the substitution was scripted with a
+  reviewable diff rather than trusted blind. The suite's pixel-level assertions (ink counts, DoF energy,
+  card cull) are the behavioural gate after the move.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

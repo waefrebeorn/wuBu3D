@@ -1,7 +1,6 @@
 /* wu_ink implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_ink.h"
-#include <stdio.h>
 #include <string.h>
 
 

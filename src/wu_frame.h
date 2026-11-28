@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include "wu_math.h"
 #include "wu_camera.h"
+#include "wu_shadow_map.h"
 
 
 typedef struct {
@@ -17,14 +18,8 @@ typedef struct {
     int w, h;
     V3 lights[8];
     float lint[8];
-    float *smap;
-    int ssize;
-    float smat[16];
-    float stan, sbias;
-    /* shadow filter: taps is 1 (hard, one texel) or 9 (3x3 box), pcf_texels is the tap spacing in
-       shadow-map texels. Both live on the Frame so the shade pass and the tests read one setting. */
-    int pcf;
-    float pcf_texels;
+    /* the shadow pass owns these; they are a pass, not part of the pixel contract */
+    ShadowMap shadow;
     float fogd, fogh;
     V3 fogc;
     /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */

@@ -1,7 +1,6 @@
 /* wu_camera implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_camera.h"
-#include <stdio.h>
 #include <string.h>
 
 

@@ -559,8 +559,8 @@ void test_all(void)
             a.lights[0] = light; a.lint[0] = 18.0f;
             b.lights[0] = light; b.lint[0] = 18.0f;
             Cam cam = cam_make(v3(0.0f, 2.2f, 3.4f), v3(0, 0.3f, 0), 50.0f, w, h);
-            a.pcf = 1;
-            b.pcf = 9;
+            a.shadow.pcf = 1;
+            b.shadow.pcf = 9;
             render_scene_mt(&a, &cam, &s, 1, 1);
             render_scene_mt(&b, &cam, &s, 1, 1);
 

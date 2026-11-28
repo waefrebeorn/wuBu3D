@@ -1,7 +1,6 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shade.h"
-#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -43,18 +42,18 @@ float fast_exp_neg(float t)
    spacing is the tap pitch in texels, 1.0 = the immediate neighbours. */
 float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
 {
-    if (!f->smap) return 1.0f;
-    const float *m = f->smat;
+    if (!f->shadow.smap) return 1.0f;
+    const float *m = f->shadow.mat;
     float x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3];
     float y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7];
     float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
     if (z <= 0.05f) return 1.0f;
-    float su = (x / (z * f->stan) * 0.5f + 0.5f) * f->ssize;
-    float sv = (0.5f - y / (z * f->stan) * 0.5f) * f->ssize;
+    float su = (x / (z * f->shadow.tan) * 0.5f + 0.5f) * f->shadow.ssize;
+    float sv = (0.5f - y / (z * f->shadow.tan) * 0.5f) * f->shadow.ssize;
     if (taps <= 1) {
         int ix = (int)su, iy = (int)sv;
-        if (ix < 0 || iy < 0 || ix >= f->ssize || iy >= f->ssize) return 1.0f;
-        return (f->smap[iy * f->ssize + ix] + f->sbias > z) ? 1.0f : 0.0f;
+        if (ix < 0 || iy < 0 || ix >= f->shadow.ssize || iy >= f->shadow.ssize) return 1.0f;
+        return (f->shadow.smap[iy * f->shadow.ssize + ix] + f->shadow.bias > z) ? 1.0f : 0.0f;
     }
     /* the receiver depth is the same for every tap; only the stored depth changes */
     int lit = 0, n = 0;
@@ -64,13 +63,13 @@ float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
             int iy = (int)(sv + (float)dy * spacing);
             n++;
             /* off the map is lit, matching the single tap's edge behaviour */
-            if (ix < 0 || iy < 0 || ix >= f->ssize || iy >= f->ssize) { lit++; continue; }
-            if (f->smap[iy * f->ssize + ix] + f->sbias > z) lit++;
+            if (ix < 0 || iy < 0 || ix >= f->shadow.ssize || iy >= f->shadow.ssize) { lit++; continue; }
+            if (f->shadow.smap[iy * f->shadow.ssize + ix] + f->shadow.bias > z) lit++;
         }
     return (float)lit / (float)n;
 }
 
-float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->pcf, f->pcf_texels); }
+float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->shadow.pcf_texels); }
 
 /* the lighting model, once, for a surface point. Forward mode calls it per fragment (so overdraw pays
    for it several times); deferred calls it once per visible pixel. Keeping it one function is what makes

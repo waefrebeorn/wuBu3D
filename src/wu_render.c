@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>
-#include <time.h>
 
 
 void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)

@@ -1,7 +1,6 @@
 /* wu_cartoon implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cartoon.h"
-#include <stdio.h>
 #include <string.h>
 
 

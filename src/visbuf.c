@@ -156,15 +156,15 @@ typedef struct {
 static inline float shadow_at(const ShadeCtx *c, float wx, float wy, float wz)
 {
     if (!c->smap) return 1.0f;
-    float x = c->smat[0] * wx + c->smat[1] * wy + c->smat[2] * wz + c->smat[3];
-    float y = c->smat[4] * wx + c->smat[5] * wy + c->smat[6] * wz + c->smat[7];
-    float z = c->smat[8] * wx + c->smat[9] * wy + c->smat[10] * wz + c->smat[11];
+    float x = c->mat[0] * wx + c->mat[1] * wy + c->mat[2] * wz + c->mat[3];
+    float y = c->mat[4] * wx + c->mat[5] * wy + c->mat[6] * wz + c->mat[7];
+    float z = c->mat[8] * wx + c->mat[9] * wy + c->mat[10] * wz + c->mat[11];
     if (z <= 0.05f) return 1.0f;
-    float u = (x / (z * c->stan) * 0.5f + 0.5f) * (float)c->ssize;
-    float v = (0.5f - y / (z * c->stan) * 0.5f) * (float)c->ssize;
+    float u = (x / (z * c->tan) * 0.5f + 0.5f) * (float)c->ssize;
+    float v = (0.5f - y / (z * c->tan) * 0.5f) * (float)c->ssize;
     int ix = (int)u, iy = (int)v;
     if (ix < 0 || iy < 0 || ix >= c->ssize || iy >= c->ssize) return 1.0f;
-    return (c->smap[iy * c->ssize + ix] + c->sbias > z) ? 1.0f : 0.0f;
+    return (c->smap[iy * c->ssize + ix] + c->bias > z) ? 1.0f : 0.0f;
 }
 
 int wubu_vis_shade(uint8_t *rgb, const float *zb, int W, int H, const int32_t *pxlist, int npx,
