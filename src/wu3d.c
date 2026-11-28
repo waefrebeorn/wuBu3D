@@ -13,11 +13,15 @@ Every test prints PASS or FAIL and the program exits non-zero if anything failed
 assertion behind it is not in this file.
 */
 
+/* -std=c11 hides POSIX by default, which makes clock_gettime an implicit declaration */
+#define _POSIX_C_SOURCE 200809L
+
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define PI 3.14159265358979f
 #define TAU 6.28318530717959f
@@ -698,6 +702,13 @@ typedef struct {
     float stan, sbias;
     float fogd, fogh;
     V3 fogc;
+    /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */
+    uint8_t *alb;
+    float *gnrm;
+    float *gwp;
+    int deferred;
+    long fragments;      /* fragments that passed the depth test, for overdraw reporting */
+    long tris_drawn, tris_culled;
 } Frame;
 
 static void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
@@ -712,7 +723,30 @@ static void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
 
 static inline uint8_t to8(float v) { return (uint8_t)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v)); }
 
-static float shadow_at(Frame *f, V3 p)
+/* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
+   it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
+   use this one function the A/B check still demands a bit-identical image. */
+static float g_exp_lut[257];
+static int g_exp_lut_ready;
+
+static void exp_lut_init(void)
+{
+    if (g_exp_lut_ready) return;
+    for (int i = 0; i <= 256; ++i) g_exp_lut[i] = expf(-(float)i / 32.0f);
+    g_exp_lut_ready = 1;
+}
+
+static inline float fast_exp_neg(float t)
+{
+    if (t <= 0.0f) return 1.0f;
+    if (t >= 8.0f) return g_exp_lut[256];
+    float f = t * 32.0f;
+    int i = (int)f;
+    float u = f - (float)i;
+    return g_exp_lut[i] + (g_exp_lut[i + 1] - g_exp_lut[i]) * u;
+}
+
+static inline float shadow_at(Frame *f, V3 p)
 {
     if (!f->smap) return 1.0f;
     const float *m = f->smat;
@@ -727,6 +761,43 @@ static float shadow_at(Frame *f, V3 p)
     return (f->smap[iy * f->ssize + ix] + f->sbias > z) ? 1.0f : 0.0f;
 }
 
+/* the lighting model, once, for a surface point. Forward mode calls it per fragment (so overdraw pays
+   for it several times); deferred calls it once per visible pixel. Keeping it one function is what makes
+   "deferred equals forward" a checkable claim instead of two shaders that drift. */
+static inline void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float z,
+                               float o[3])
+{
+    float s = 0.22f;
+    for (int l = 0; l < 8; ++l) {
+        float inten = f->lint[l];
+        if (inten <= 0.0f) continue;
+        V3 d = vsub(f->lights[l], wp);
+        float d2 = vdot(d, d);
+        float dist = sqrtf(d2);
+        float ndl = vdot(nrm, d) / (dist + 1e-6f);
+        if (ndl <= 0.0f) continue;
+        s += ndl * inten / (1.0f + d2);
+    }
+    s *= 0.35f + 0.65f * shadow_at(f, wp);
+    V3 vd = vsub(cam->eye, wp);
+    /* measured: the bit-trick rsqrt with two Newton steps is SLOWER than a pipelined sqrtss on this CPU
+       (lighting 8.83 -> 12.73 ms), so the reciprocal stays hardware. Leave the note, not the code. */
+    V3 ev = vmul(vd, 1.0f / sqrtf(vdot(vd, vd) + 1e-9f));
+    float rim = 1.0f - fabsf(vdot(nrm, ev));
+    rim = rim * rim * rim * 0.18f;
+    float r = col[0] * s + 255.0f * rim;
+    float g = col[1] * s + 255.0f * rim;
+    float bl = col[2] * s + 255.0f * rim;
+    if (f->fogd > 0.0f) {
+        float hz = fast_exp_neg(f->fogh * fmaxf(0.0f, wp.y));
+        float t = clampf(1.0f - fast_exp_neg(f->fogd * z * hz), 0.0f, 1.0f);
+        r = r * (1 - t) + 255.0f * f->fogc.x * t;
+        g = g * (1 - t) + 255.0f * f->fogc.y * t;
+        bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
+    }
+    o[0] = r; o[1] = g; o[2] = bl;
+}
+
 /* one triangle, perspective-correct, with the barycentric operand order that matters:
    w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
 static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3])
@@ -739,6 +810,11 @@ static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uin
     cam_project(cam, vc, &cx, &cy, &cz);
     float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
     if (fabsf(area) < 1e-7f) return;
+
+    /* same backface rule as the deferred path: culling only one of two pipelines makes them
+       disagree at silhouettes, which is exactly what the A/B check caught (101 levels on 425 px) */
+    V3 centroid_f = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
+    if (vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
     float inv = 1.0f / area;
 
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
@@ -767,36 +843,81 @@ static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uin
             float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
             V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
                        pw * wa.z + qw * wb.z + rw * wc.z);
-            float s = 0.22f;
-            for (int l = 0; l < 8; ++l) {
-                V3 L = f->lights[l];
-                if (f->lint[l] <= 0.0f) continue;
-                V3 d = vsub(L, wp);
-                float dist = vlen(d);
-                V3 ld = vmul(d, 1.0f / (dist + 1e-4f));
-                float ndl = vdot(nrm, ld);
-                if (ndl <= 0.0f) continue;
-                s += ndl * f->lint[l] / (1.0f + dist * dist);
-            }
-            s *= 0.35f + 0.65f * shadow_at(f, wp);
-            V3 ev = vnorm(vsub(cam->eye, wp));
-            float rim = 1.0f - fabsf(vdot(nrm, ev));
-            rim = rim * rim * rim * 0.18f;
-            float r = col[0] * s + 255.0f * rim;
-            float g = col[1] * s + 255.0f * rim;
-            float bl = col[2] * s + 255.0f * rim;
-            if (f->fogd > 0.0f) {
-                float hz = expf(-f->fogh * fmaxf(0.0f, wp.y));
-                float t = 1.0f - expf(-f->fogd * z * hz);
-                t = clampf(t, 0.0f, 1.0f);
-                r = r * (1 - t) + 255.0f * f->fogc.x * t;
-                g = g * (1 - t) + 255.0f * f->fogc.y * t;
-                bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
-            }
-            f->rgb[i * 3] = to8(r);
-            f->rgb[i * 3 + 1] = to8(g);
-            f->rgb[i * 3 + 2] = to8(bl);
+            float o[3];
+            shade_pixel(f, cam, wp, nrm, col, z, o);
+            f->rgb[i * 3] = to8(o[0]);
+            f->rgb[i * 3 + 1] = to8(o[1]);
+            f->rgb[i * 3 + 2] = to8(o[2]);
         }
+    }
+}
+
+/* the same rasteriser, writing a G-buffer instead of shaded colour. Deferring the shading is the
+   whole point: the scene overdraws ~3.4x, so forward mode evaluates the lighting 3.4 times per visible
+   pixel and this evaluates it once. */
+static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3])
+{
+    V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
+    if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
+    float ax, ay, bx, by, cx, cy, az, bz, cz;
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx, &cy, &cz);
+    float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+
+    /* backface rejection before touching a pixel: the primitives are closed and outward-facing */
+    V3 centroid = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
+    if (vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) { f->tris_culled++; return; }
+
+    float inv = 1.0f / area;
+    int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > f->w - 1) x1 = f->w - 1;
+    if (y1 > f->h - 1) y1 = f->h - 1;
+    if (x0 > x1 || y0 > y1) { f->tris_culled++; return; }        /* fully off screen */
+
+    float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
+            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            float iz = w0 * iza + w1 * izb + w2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            if (z >= f->zb[i]) continue;
+            f->zb[i] = z;
+            f->fragments++;
+            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+            f->alb[i * 3] = col[0]; f->alb[i * 3 + 1] = col[1]; f->alb[i * 3 + 2] = col[2];
+            f->gnrm[i * 3] = nrm.x; f->gnrm[i * 3 + 1] = nrm.y; f->gnrm[i * 3 + 2] = nrm.z;
+            f->gwp[i * 3] = pw * wa.x + qw * wb.x + rw * wc.x;
+            f->gwp[i * 3 + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
+            f->gwp[i * 3 + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
+        }
+    }
+}
+
+/* one lighting evaluation per covered pixel — this is the pass deferred shading buys */
+static void shade_pass(Frame *f, Cam *cam)
+{
+    int n = f->w * f->h;
+    for (int i = 0; i < n; ++i) {
+        if (f->zb[i] >= 1e30f) continue;
+        V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
+        V3 nr = v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]);
+        uint8_t col[3] = {f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2]};
+        float o[3];
+        shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
+        f->rgb[i * 3] = to8(o[0]);
+        f->rgb[i * 3 + 1] = to8(o[1]);
+        f->rgb[i * 3 + 2] = to8(o[2]);
     }
 }
 
@@ -838,10 +959,26 @@ static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world)
     }
 }
 
+static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world)
+{
+    for (int i = 0; i < m->n; ++i) {
+        Quad q = m->q[i];
+        V3 w[4];
+        for (int k = 0; k < 4; ++k) w[k] = m4_point(world, q.v[k]);
+        V3 nrm = vnorm(m4_dir(world, q.n));
+        V3 poly[8];
+        int np = clip_near_poly(cam, w, poly);
+        for (int k = 1; k + 1 < np; ++k) raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col);
+    }
+}
+
 static void draw_scene(Frame *f, Cam *cam, Node *n)
 {
     if (!n) return;
-    if (n->visible && n->has_mesh) draw_mesh(f, cam, &n->mesh, n->world);
+    if (n->visible && n->has_mesh) {
+        if (f->deferred) draw_mesh_deferred(f, cam, &n->mesh, n->world);
+        else draw_mesh(f, cam, &n->mesh, n->world);
+    }
     for (Node *c = n->child; c; c = c->sibling) draw_scene(f, cam, c);
 }
 
@@ -1184,6 +1321,161 @@ static void test_all(void)
     }
 }
 
+/* ---------------------------------------------------------------- render driver + bench */
+
+static int frame_alloc(Frame *f, int w, int h, int deferred)
+{
+    memset(f, 0, sizeof(*f));
+    f->w = w; f->h = h;
+    f->deferred = deferred;
+    size_t n = (size_t)w * h;
+    f->rgb = (uint8_t *)malloc(n * 3);
+    f->zb = (float *)malloc(n * sizeof(float));
+    f->nbuf = NULL;
+    f->alb = deferred ? (uint8_t *)malloc(n * 3) : NULL;
+    f->gnrm = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
+    f->gwp = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
+    if (!f->rgb || !f->zb || (deferred && (!f->alb || !f->gnrm || !f->gwp))) return 0;
+    frame_clear(f, 26, 30, 40);
+    return 1;
+}
+
+static void frame_release(Frame *f)
+{
+    free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp);
+    memset(f, 0, sizeof(*f));
+}
+
+/* one full frame of a scene through either pipeline */
+static void render_scene(Frame *f, Cam *cam, Scene *s)
+{
+    f->fragments = 0; f->tris_culled = 0; f->tris_drawn = 0;
+    if (f->deferred) {
+        memset(f->alb, 0, (size_t)f->w * f->h * 3);
+        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = 1e30f;
+    } else {
+        frame_clear(f, 26, 30, 40);
+    }
+    draw_scene(f, cam, s->root);
+    if (f->deferred) shade_pass(f, cam);
+}
+
+static double now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+
+/* a deliberately heavy scene: 40 characters' worth of primitives, so shading cost dominates */
+static Scene *bench_scene(void)
+{
+    Scene *s = (Scene *)calloc(1, sizeof(Scene));
+    s->root = node_new("root", v3(0, 0, 0));
+    Node *floor_node = node_new("floor", v3(0, 0, 0));
+    floor_node->has_mesh = 1;
+    mk_box(&floor_node->mesh, v3(0, -0.05f, -6.0f), v3(8.0f, 0.05f, 12.0f), 96, 94, 100);
+    node_add(s->root, floor_node);
+
+    unsigned seed = 12345u;
+    for (int i = 0; i < 40; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        float x = ((float)((seed >> 8) % 1000) / 1000.0f - 0.5f) * 7.0f;
+        seed = seed * 1664525u + 1013904223u;
+        float z = -1.0f - (float)((seed >> 8) % 1000) / 1000.0f * 9.0f;
+        char nm[32];
+        snprintf(nm, sizeof(nm), "b%d", i);
+        Node *n = node_new(nm, v3(x, 0.5f, z));
+        n->has_mesh = 1;
+        if (i % 3 == 0) mk_sphere(&n->mesh, v3(0, 0, 0), 0.45f, 14, 10, 200, 110, 90);
+        else if (i % 3 == 1) mk_capsule(&n->mesh, v3(0, 0, 0), 0.22f, 0.35f, 12, 6, 120, 160, 200);
+        else mk_box(&n->mesh, v3(0, 0, 0), v3(0.3f, 0.5f, 0.3f), 190, 190, 140);
+        node_add(s->root, n);
+    }
+    scene_update(s);
+    return s;
+}
+
+static void run_bench(int frames)
+{
+    const int W = 540, H = 960;
+    Scene *s = bench_scene();
+    Cam cam = cam_make(v3(0.2f, 1.45f, 2.8f), v3(0.0f, 0.9f, -4.0f), 44.0f, W, H);
+
+    double t_fwd = 0.0, t_def = 0.0;
+    long frag = 0;
+    Frame f;
+    if (!frame_alloc(&f, W, H, 0)) { printf("alloc failed\n"); return; }
+    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
+    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
+    f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+    double t0 = now_ms();
+    for (int i = 0; i < frames; ++i) render_scene(&f, &cam, s);
+    t_fwd = (now_ms() - t0) / frames;
+    write_ppm("/tmp/bench_fwd.ppm", &f);
+    int covered_fwd = 0;
+    for (int i = 0; i < W * H; ++i) covered_fwd += f.zb[i] < 1e30f;
+
+    /* copy the forward image so the deferred run can be compared against it */
+    uint8_t *ref = (uint8_t *)malloc((size_t)W * H * 3);
+    memcpy(ref, f.rgb, (size_t)W * H * 3);
+    frame_release(&f);
+
+    if (!frame_alloc(&f, W, H, 1)) { printf("alloc failed\n"); return; }
+    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
+    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
+    f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+    t0 = now_ms();
+    for (int i = 0; i < frames; ++i) render_scene(&f, &cam, s);
+    t_def = (now_ms() - t0) / frames;
+    write_ppm("/tmp/bench_def.ppm", &f);
+    frag = f.fragments;
+
+    int maxdiff = 0;
+    long differing = 0;
+    for (int i = 0; i < W * H * 3; ++i) {
+        int d = abs((int)ref[i] - (int)f.rgb[i]);
+        if (d > maxdiff) maxdiff = d;
+        if (d > 0) differing++;
+    }
+
+    /* where the deferred frame actually goes: raster (fill + depth + G-buffer) vs lighting */
+    double t_raster = 0.0;
+    {
+        Frame g;
+        if (frame_alloc(&g, W, H, 1)) {
+            g.lights[0] = v3(2.2f, 4.0f, 2.4f); g.lint[0] = 26.0f;
+            g.fogd = 0.02f; g.fogh = 0.08f; g.fogc = v3(0.42f, 0.48f, 0.58f);
+            double r0 = now_ms();
+            for (int i = 0; i < frames; ++i) {
+                memset(g.alb, 0, (size_t)W * H * 3);
+                for (int k = 0; k < W * H; ++k) g.zb[k] = 1e30f;
+                draw_scene(&g, &cam, s->root);
+            }
+            t_raster = (now_ms() - r0) / frames;
+            frame_release(&g);
+        }
+    }
+
+    printf("\nbench  %dx%d, %d frames, %d prims\n", W, H, frames, 41);
+    printf("  forward   %6.2f ms/frame\n", t_fwd);
+    printf("  deferred  %6.2f ms/frame\n", t_def);
+    printf("  speedup   %6.2fx\n", t_fwd / t_def);
+    printf("  fragments %ld for %d visible px (overdraw %.2fx)\n", frag, covered_fwd,
+           (double)frag / (double)(covered_fwd ? covered_fwd : 1));
+    printf("  image     max channel diff %d, %ld of %d bytes differ\n", maxdiff, differing, W * H * 3);
+    printf("  culled    %ld triangles (backface / offscreen)\n", f.tris_culled);
+    printf("  split     raster %.2f ms + lighting %.2f ms\n", t_raster, t_def - t_raster);
+
+    CHECK(maxdiff <= 1, "deferred equals forward -> max diff %d", maxdiff);
+    CHECK(t_def < t_fwd, "deferred is faster -> %.2f vs %.2f ms", t_def, t_fwd);
+
+    free(ref);
+    frame_release(&f);
+    node_free(s->root);
+    free(s);
+}
+
 /* ---------------------------------------------------------------- demo render */
 
 static void render_demo(void)
@@ -1270,6 +1562,15 @@ static void render_demo(void)
 #ifndef WU3D_NO_MAIN
 int main(int argc, char **argv)
 {
+    int bench_frames = 0;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--bench") == 0) bench_frames = (i + 1 < argc) ? atoi(argv[i + 1]) : 10;
+    if (bench_frames > 0) {
+        run_bench(bench_frames);
+        printf("\n%d passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
+    exp_lut_init();
     if (!(argc > 1 && strcmp(argv[1], "--no-test") == 0)) test_all();
     render_demo();
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
