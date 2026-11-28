@@ -31,8 +31,31 @@ INC = re.compile(r'^#include "(wu_[A-Za-z0-9_]+\.h)"')
 
 
 def compiles(text, path):
-    """Write text to a temp file next to the original (so relative includes resolve) and syntax-check it."""
+    """Write text to a temp file next to the original (so relative includes resolve) and syntax-check it.
+
+    For a HEADER, the text under test is not the header itself but a one-line TU that includes it — a header has no
+    translation unit of its own, and prepending it to a .c would be testing that .c."""
     d = os.path.dirname(path)
+    if path.endswith(".h"):
+        # The trial text must be written to a file and that FILE included — writing `#include "<original name>"` and
+        # compiling it re-reads the header from disk, so every removal looked successful and the tool reported all 139
+        # project includes in all headers as unnecessary. A checker that never fails is not a checker.
+        import uuid
+        trial_name = f"__trial_{uuid.uuid4().hex[:8]}.h"
+        trial_path = os.path.join(d, trial_name)
+        with open(trial_path, "w") as fh:
+            fh.write(text)
+        fd, tmp = tempfile.mkstemp(suffix=".c", dir=d)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(f'#include "{trial_name}"\n')
+        try:
+            r = subprocess.run(
+                ["gcc", "-fsyntax-only", "-std=c11", "-Isrc", "-Werror=implicit-function-declaration", tmp],
+                cwd=ROOT, capture_output=True, text=True)
+            return r.returncode == 0, r.stderr
+        finally:
+            os.unlink(tmp)
+            os.unlink(trial_path)
     fd, tmp = tempfile.mkstemp(suffix=".c", dir=d)
     try:
         with os.fdopen(fd, "w") as fh:
@@ -51,7 +74,14 @@ def main():
     args = ap.parse_args()
 
     total_removed = 0
-    for path in sorted(glob.glob(os.path.join(SRC, "wu_*.c"))):
+    # Headers too: a header that includes six other headers is a hub, and every consumer pays for all six. The test is
+    # the same — remove one line, compile the file alone — but for a header "alone" means a TU that includes only it,
+    # which is also what `header_check.py` gates.
+    files = sorted(glob.glob(os.path.join(SRC, "wu_*.c")))
+    if os.environ.get("MIN_INCLUDES_HEADERS"):
+        files = sorted(glob.glob(os.path.join(SRC, "wu_*.h")))
+
+    for path in files:
         lines = open(path).read().split("\n")
         incl = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := INC.match(ln))]
         if not incl:

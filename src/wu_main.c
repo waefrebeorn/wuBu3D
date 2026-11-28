@@ -1,6 +1,12 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_main.h"
+#include "wu_post.h"      /* PostParams / post_defaults — the app configures the post chain itself */
+#include "wu_lut.h"       /* Lut3D — the grade LUT the app applies */
+
+/* `--test` runs the suite. The prototype is here rather than the harness header: the application needs one symbol,
+   and pulling wu_tests.h to get it dragged 49 engine headers into the shipping binary's translation unit. */
+void test_all(void);
 #include <stdio.h>
 #include <string.h>
 #include <time.h>

@@ -1900,6 +1900,26 @@ void wu_test_y4m_7_a(void)
   raster hash **`4b769e2962d17153`, 282,478 px** unchanged. Documented API variants live in `tools/dupcheck.allow`,
   each with its reason on the line, so the gate fails on anything new.
 
+### Step 0098 — the app was including its own test suite, and that was the whole hub
+- **Question:** how many project headers does a translation unit pull in when it includes just `wu_main.h`? Answered with
+  `gcc -E -H`: **50**, which is nearly the entire engine. The application entry point does not need 50 headers; it needs
+  a handful.
+- **Cause:** `wu_main.h` included **`wu_tests.h`** — the test harness, which exists to aggregate all 46 engine headers so
+  a test file can call anything. A shipping binary was pulling its own test suite into every unit that touched main.
+- **Fix:** the include is gone from `wu_main.h`. What `wu_main.c` actually uses it now includes itself —
+  `wu_post.h` (`PostParams`, `post_defaults`) and `wu_lut.h` (`Lut3D`) — and `--test`'s call to `test_all` got a
+  **one-line prototype** instead of a header, because the app needs one symbol, not 49 headers' worth of them.
+- **Measured result:** a unit including `wu_main.h` alone now pulls **16** project headers instead of **50**.
+- **Two process notes, both of which nearly produced a false result:**
+  - The first patch of `wu_main.h` **never ran**: it was in a cell that died on a Python syntax error before execution,
+    and the following "clean build" was clean because nothing had changed. A build that passes proves nothing unless the
+    change is known to be in the tree.
+  - `tools/header_includes.py` reported 34 more includes as removable, and **the build rejected them twice** — first
+    `Node` (from `typedef struct Node Node;`, a form the extractor could not parse), then `Frame` in `wu_main.c`, which
+    had been getting it through the harness. The tool is now report-only; the compiler is the arbiter.
+- **Gates:** clean build from scratch, suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px**,
+  `make check` green (0 pedantic warnings, 54/54 headers self-contained, dupcheck PASS).
+
 ---
 
 ## Standing gates

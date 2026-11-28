@@ -18,7 +18,9 @@
 #include "wu_shadow.h"
 #include "wu_ink.h"
 #include "wu_check.h"
-#include "wu_tests.h"
+/* wu_tests.h was included here, which made the application entry point depend on the test harness and, through it,
+   on 49 engine headers. A shipping binary has no business including its own test suite; whatever wu_main.c needs, it
+   includes itself. Measured with `gcc -E -H`: a unit including wu_main.h alone pulled 50 project headers before. */
 
 
 
