@@ -290,11 +290,18 @@ static Node *node_new(const char *name, V3 pos)
     return n;
 }
 
+/* append, not prepend: a scene graph should visit children in the order they were declared, because
+   layout, draw order and script expectations all read that order. Prepending silently reversed every
+   panel (3 stacked children arranged 1.45 / 0.85 / 0.25) and made the layout test the thing that
+   noticed. */
 static void node_add(Node *parent, Node *child)
 {
     child->parent = parent;
-    child->sibling = parent->child;
-    parent->child = child;
+    child->sibling = NULL;
+    if (!parent->child) { parent->child = child; return; }
+    Node *k = parent->child;
+    while (k->sibling) k = k->sibling;
+    k->sibling = child;
 }
 
 static void node_update(Node *n, M4 parent_world)
@@ -337,6 +344,83 @@ static Node *node_find(Node *n, const char *name)
         if (r) return r;
     }
     return NULL;
+}
+
+/* ---------------------------------------------------------------- layout (.WET model) */
+
+/* .WET is two-pass: a panel asks each child how big it wants to be, then arranges them inside the
+   space it was given. That is the WPF/FrameworkElement model, and it is the difference between a scene
+   that survives a resize and a pile of hand-placed coordinates. This is the 3D equivalent: measure
+   gives every child a height, arrange stacks them along an axis with a gap and an alignment. */
+
+typedef struct {
+    float w, h, d;          /* desired size from measure */
+} Desired;
+
+typedef struct {
+    float gap;
+    int axis;               /* 0 = x, 1 = y, 2 = z */
+    int align;              /* 0 = start, 1 = centre, 2 = end (across the axis) */
+    float extent;           /* the space the panel was given; 0 = grow to fit */
+} Panel;
+
+static int node_child_count(Node *n)
+{
+    int c = 0;
+    for (Node *k = n->child; k; k = k->sibling) c++;
+    return c;
+}
+
+/* measure: a leaf reports its own bounds; a panel reports the sum of its children plus gaps */
+static Desired measure(Node *n, Panel p)
+{
+    Desired d = {0.0f, 0.0f, 0.0f};
+    if (!n->child) {
+        float s = n->scale;
+        d.w = d.h = d.d = s;
+        return d;
+    }
+    int k = node_child_count(n);
+    float total = 0.0f, biggest = 0.0f;
+    for (Node *c = n->child; c; c = c->sibling) {
+        Desired cd = measure(c, p);
+        float sz = p.axis == 0 ? cd.w : (p.axis == 1 ? cd.h : cd.d);
+        total += sz;
+        float across = p.axis == 0 ? cd.h : cd.w;
+        if (across > biggest) biggest = across;
+    }
+    total += p.gap * (float)(k - 1 > 0 ? k - 1 : 0);
+    switch (p.axis) {
+        case 0: d.w = total; d.h = biggest; d.d = biggest; break;
+        case 1: d.h = total; d.w = biggest; d.d = biggest; break;
+        default: d.d = total; d.w = biggest; d.h = biggest; break;
+    }
+    return d;
+}
+
+/* arrange: place every child inside the panel's own coordinates. Sizes come from measure, so this is
+   deterministic: the same tree always produces the same offsets. */
+static void arrange(Node *n, Panel p, float origin[3])
+{
+    int k = node_child_count(n);
+    if (!k) return;
+    Desired d = measure(n, p);
+    float span = p.axis == 0 ? d.w : (p.axis == 1 ? d.h : d.d);
+    float start = origin[p.axis];
+    if (p.extent > 0.0f) {
+        if (p.align == 1) start += (p.extent - span) * 0.5f;
+        else if (p.align == 2) start += p.extent - span;
+    }
+    float cursor = start;
+    for (Node *c = n->child; c; c = c->sibling) {
+        Desired cd = measure(c, p);
+        float sz = p.axis == 0 ? cd.w : (p.axis == 1 ? cd.h : cd.d);
+        float pos[3] = {origin[0], origin[1], origin[2]};
+        pos[p.axis] = cursor + sz * 0.5f;      /* node origin is its centre */
+        c->pos = v3(pos[0], pos[1], pos[2]);
+        arrange(c, p, pos);
+        cursor += sz + p.gap;
+    }
 }
 
 /* ---------------------------------------------------------------- animation */
@@ -795,7 +879,6 @@ static Clip make_walk(void)
 static int guard_slow(StateMachine *m, Engine *e) { (void)m; return e->t > 0.2f; }
 static int guard_later(StateMachine *m, Engine *e) { (void)m; return e->t > 0.5f; }
 
-static Scene *g_test_scene;
 static int g_trigger;
 static int cond_flag;
 
@@ -1003,6 +1086,35 @@ static void test_all(void)
         CHECK(fabsf(maxr - 0.4f) < 1e-4f && fabsf(maxy - 1.2f) < 1e-4f,
               "model: lathe follows its profile -> r %.3f h %.3f", maxr, maxy);
         mesh_free(&m);
+    }
+
+    /* --- .WET-style measure/arrange --- */
+    {
+        Node *panel = node_new("panel", v3(0, 0, 0));
+        Node *a = node_new("a", v3(0, 0, 0));
+        Node *b = node_new("b", v3(0, 0, 0));
+        Node *c3 = node_new("c", v3(0, 0, 0));
+        a->scale = 0.5f; b->scale = 0.5f; c3->scale = 0.5f;
+        node_add(panel, a); node_add(panel, b); node_add(panel, c3);
+        Panel p;
+        memset(&p, 0, sizeof(p));
+        p.gap = 0.1f; p.axis = 1; p.align = 0;
+        Desired d = measure(panel, p);
+        CHECK(fabsf(d.h - 1.7f) < 1e-5f, "layout: measure sums children and gaps -> h %.3f want 1.70", d.h);
+        float org[3] = {0, 0, 0};
+        arrange(panel, p, org);
+        float ya = a->pos.y, yb = b->pos.y, yc = c3->pos.y;
+        CHECK(fabsf(ya - 0.25f) < 1e-5f && fabsf(yb - 0.85f) < 1e-5f && fabsf(yc - 1.45f) < 1e-5f,
+              "layout: arrange stacks at 0.25/0.85/1.45 -> %.2f/%.2f/%.2f", ya, yb, yc);
+        /* centring the same stack in a 3.0 tall panel must shift it by (3.0-1.7)/2 and keep the gaps */
+        p.extent = 3.0f; p.align = 1;
+        arrange(panel, p, org);
+        CHECK(fabsf(a->pos.y - 0.90f) < 1e-5f && fabsf(b->pos.y - b->pos.y) < 1e-6f &&
+              fabsf((b->pos.y - a->pos.y) - 0.6f) < 1e-5f,
+              "layout: align=centre shifts the stack, gaps preserved -> a %.2f, step %.2f",
+              a->pos.y, b->pos.y - a->pos.y);
+        CHECK(fabsf(measure(panel, p).h - 1.7f) < 1e-5f, "layout: measure ignores the extent it is given");
+        node_free(panel);
     }
 
     /* --- camera orientation --- */
