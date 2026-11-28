@@ -173,3 +173,17 @@ int post_frame(Frame *f, PostParams p)
     free(buf);
     return 0;
 }
+
+float post_auto_exposure(float avg_luma, float key, float lo, float hi)
+{
+    if (avg_luma <= 1e-6f) return hi;            /* a black frame cannot ask for infinite gain */
+    float e = key / avg_luma;
+    return clampf(e, lo, hi);
+}
+
+float post_sharpen_px(float centre, float blurred, float amount)
+{
+    if (amount <= 0.0f) return centre;
+    float v = centre + (centre - blurred) * amount;
+    return clampf(v, 0.0f, 1.0f);
+}

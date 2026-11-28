@@ -49,7 +49,17 @@ void  post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, f
    shot into the next one. */
 void  post_accum(float *acc, const float *frame, int n, int index, int total);
 
-float post_aces(float x);                     /* exposed for the tests: the fit, not a black box */
+float post_aces(float x);
+
+/* Adaptive exposure, ingested from legacy/render3.c's wubu_auto_exposure: scale the frame so the scene's
+   average luminance lands on `key` (0.18 is photographic mid-grey). Clamped so a black frame cannot produce
+   an infinite multiplier and a blown frame cannot produce zero light. A fixed exposure is correct for one
+   shot and wrong for the next, which is the entire argument for this function. */
+float post_auto_exposure(float avg_luma, float key, float lo, float hi);
+
+/* Unsharp mask against a blurred estimate. amount 0 is the identity — the negative control — and the
+   clamp at the end is what stops a halo from clipping into a white ring around every edge. */
+float post_sharpen_px(float centre, float blurred, float amount);                     /* exposed for the tests: the fit, not a black box */
 void  post_linearise(const uint8_t *in, float *out, int n);
 void  post_encode(const float *in, uint8_t *out, int n);
 

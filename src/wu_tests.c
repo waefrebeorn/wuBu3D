@@ -2254,5 +2254,36 @@ void test_all(void)
         float high = shade_fog_amount(30.0f, 0.1f, 0.2f, 20.0f);
         CHECK(high < low, "shade: height falloff thins fog with altitude -> %.3f low, %.3f high", low, high);
     }
+
+    /* --- adaptive exposure and unsharp mask --- */
+    {
+        /* a scene already at key needs no correction at all */
+        CHECK(fabsf(post_auto_exposure(0.18f, 0.18f, 0.05f, 8.0f) - 1.0f) < 1e-6f,
+              "post: a frame at key is left alone -> %.4f", post_auto_exposure(0.18f, 0.18f, 0.05f, 8.0f));
+
+        /* half as bright asks for exactly double the exposure */
+        CHECK(fabsf(post_auto_exposure(0.09f, 0.18f, 0.05f, 8.0f) - 2.0f) < 1e-6f,
+              "post: half the luminance doubles the exposure -> %.4f",
+              post_auto_exposure(0.09f, 0.18f, 0.05f, 8.0f));
+
+        /* the clamps are the point: a black frame must not ask for infinity */
+        CHECK(fabsf(post_auto_exposure(0.0f, 0.18f, 0.05f, 8.0f) - 8.0f) < 1e-6f &&
+              fabsf(post_auto_exposure(1.0f, 0.18f, 0.05f, 8.0f) - 0.18f) < 1e-6f,
+              "post: exposure is clamped at both ends -> black %.1f, blown %.2f",
+              post_auto_exposure(0.0f, 0.18f, 0.05f, 8.0f),
+              post_auto_exposure(1.0f, 0.18f, 0.05f, 8.0f));
+
+        /* sharpen: amount 0 is the identity, and a soft edge becomes a hard one */
+        CHECK(post_sharpen_px(0.42f, 0.30f, 0.0f) == 0.42f,
+              "post: sharpen 0 leaves the pixel untouched (control)");
+        float soft = 0.30f - 0.42f;                     /* a blurred edge is a soft gradient */
+        float sharpened = post_sharpen_px(0.42f, 0.30f, 1.0f);
+        CHECK(sharpened > 0.42f && (sharpened - 0.30f) > fabsf(soft),
+              "post: sharpen widens the gap across an edge -> %.4f against blur %.2f", sharpened, 0.30f);
+
+        /* and it cannot produce a value outside the frame's range, however hard it is pushed */
+        CHECK(post_sharpen_px(0.98f, 0.2f, 5.0f) <= 1.0f && post_sharpen_px(0.02f, 0.8f, 5.0f) >= 0.0f,
+              "post: sharpen clamps into [0,1] -> %.3f", post_sharpen_px(0.98f, 0.2f, 5.0f));
+    }
 }
 

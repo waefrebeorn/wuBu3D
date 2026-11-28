@@ -767,6 +767,22 @@ without the fix is not recorded here.
 - **legacy/ 4 → 3 files.**
 - **STATUS: CLOSED**
 
+### Step 0048 — adaptive exposure, and the identity that proves a filter is off
+- **Claim:** a fixed exposure is correct for exactly one shot. The engine now scales the frame so average
+  luminance lands on key, with clamps that make a black frame finite and a blown frame non-zero.
+- **Evidence:** `wu_post` gained `post_auto_exposure` and `post_sharpen_px`. Suite **238/238**:
+  - a frame already at key → **1.0000** (identity);
+  - half the luminance → **2.0000** (exactly double);
+  - a black frame → **8.0**, a blown frame → **0.18**, both the clamped ends rather than infinity and zero;
+  - sharpen amount 0 → the pixel is returned **unchanged** (the negative control);
+  - a soft edge 0.30→0.42 sharpens to **0.5400** — the gap widens, which is what an unsharp mask is for;
+  - pushed to amount 5 the result stays inside **[0,1]**, so no white halo around every edge.
+- **What is still in `render3.c`:** nineteen functions, all listed by name in the migration table —
+  antialiasing, lens flare, POM, clearcoat, caustics. They are a feature menu, not a module, and each one
+  wants its own assertion before it earns a home.
+- **legacy/ stays at 3.**
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates
