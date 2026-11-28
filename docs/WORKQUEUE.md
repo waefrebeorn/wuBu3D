@@ -90,7 +90,11 @@ PASS  shade rim: with counting off the shipped path increments nothing -> 0
   the first A/B copy of the old shader was **inlined into the benchmark's own loop** while the engine's function
   cannot be — the reference measured 0.5 ns/px faster on the strength of a call it was not making. The baseline is now
   a frozen module (`tools/shade_old.c`) built as its own TU and linked beside the engine's.
-- **Suite: 400/400.** `wu3d_host` 17/0 and `./wu3d_host examples/hello.lua` 17/0 from a clean build.
+- **Suite: 400/400 for this arm** (388 + the 12 new checks), measured on HEAD-as-it-stood with a concurrent
+  session's in-flight BRDF files excluded. **The repository at the publish commit is 409/409**: that session's
+  GGX/Fresnel gates (9 checks) landed underneath this change in the same window, and a fresh shallow clone of
+  `6e40ce1` builds with no warnings and passes all 409. `wu3d_host` 17/0 and `./wu3d_host examples/hello.lua` 17/0
+  from a clean build.
 
 
 

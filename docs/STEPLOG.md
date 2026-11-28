@@ -2131,7 +2131,13 @@ void wu_test_y4m_7_a(void)
   "double". The bench frame has no shadow map, so the soft-shadow path was never in that measurement; the PCSS
   claim item 11 carried was the same wall-clock noise. The next item (12) is the largest real term left: **fog, ~25
   ns/px, 43–45 % of a fogged pixel**, from two out-of-line `fast_exp_neg` calls.
-- **Suite: 400/400** (388 + 12). Host 17/17, `./wu3d_host examples/hello.lua` 17/17.
+- **Suite: 400/400** (388 + 12) on the tree as measured. The publish commit carries **409/409**: another session's
+  GGX/Fresnel work landed underneath this change while it was being written, so a fresh shallow clone of the published
+  `6e40ce1` builds warning-free and passes all 409. Host 17/17, `./wu3d_host examples/hello.lua` 17/17.
+- **The shared-tree hazard, again, both ways.** At 21:35 a sibling's publish swept a stale copy of this change into
+  *their* commit (shade.c, shade.h, wu_tests.c, the new test file — under a message about `flags_gate`); at 21:44 this
+  publish fast-forwarded onto *their* GGX work. Neither was avoidable from inside one session, but the record now names
+  both, and the docs' numbers are the numbers the repo actually produces.
 
 ### Step 0106 — the last monolith's missing pieces, and a number I had been repeating that was stale
 - **`legacy/` was audited instead of assumed dead.** Two files, 1,088 lines, not built. Name-matching against `src/`
