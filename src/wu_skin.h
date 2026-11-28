@@ -63,4 +63,22 @@ int skin_topk(float *W, int n, int bones, int k);
 int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *adj,
                          const unsigned char *pinned, int iters, float lambda);
 
+/* --- rig-side fixes, ingested from legacy/wuburig.c ------------------------------------------------ */
+
+/* The candy-wrapper is not a weight problem: LBS averages MATRICES, and the average of two rotations 180
+   degrees apart collapses. DQS fixes the pixels but does not survive export — glTF, Unity and Unreal all
+   skin with LBS — so the rig-side fix is to never let a joint twist that far. These three functions are
+   that fix: decompose the twist, spread it over the chain, and blend FK against IK. Quaternions are
+   (x, y, z, w). */
+
+/* Splits q into a swing about the shortest arc and a twist about `axis`; twist_deg is the signed twist. */
+void skin_swing_twist(const float q[4], const float axis[3], float swing[4], float *twist_deg);
+
+/* Spreads total_deg across n joints. mode 0 = even, mode 1 = weighted toward the end of the chain (the
+   joint that actually rotated). Returns the sum written, so a caller can assert the total is preserved. */
+float skin_twist_distribute(int n, float total_deg, float *out_angles, int mode);
+
+/* Per-element blend of two quaternions: w=0 is `fk`, w=1 is `ik`, and the result is normalised. */
+void skin_fkik_blend(const float fk[4], const float ik[4], float w, float out[4]);
+
 #endif /* WU_WU_SKIN_H */

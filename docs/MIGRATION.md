@@ -43,7 +43,7 @@ leaving the original is what created the problem.
 | `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |
 | `wubuzbuf.c` | 144 | **DUPLICATE + one dropped function** — `wb_clear` is `frame_clear`, `wb_draw_tris` is `shade_tri`. `wb_decal_cyl` (cylindrical decal projection) needs a texture pipeline the engine does not have; dropped rather than ported as dead code, recoverable from git history. |
 | `scatter.c` | 143 | **PORTED** → `src/wu_scatter.c` | 185 points at r=0.5, closest pair 0.5002, clearing empty |
-| `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
+| `wuburig.c` | 138 | **PORTED** → `wu_skin` (`skin_swing_twist`, `skin_twist_distribute`, `skin_fkik_blend`) | twist 90/0 split exact, 180 over 3 joints → 60/60/60, weighted 30/60/90, FK/IK endpoints + unit |q| |
 | `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |
 | `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
 | `procedural.c` | 109 | **PORTED** → `src/wu_proc.c` | fbm 0..1 and deterministic, voronoi F1 ≤ 0.93, flat height → (128,128,255) |

@@ -323,6 +323,73 @@ int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *
     return 0;
 }
 
+/* ---------------------------------------------------------------- rig-side twist fixes */
+
+static void qmul4(const float a[4], const float b[4], float o[4])
+{
+    o[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+    o[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+    o[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+    o[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+}
+
+static void qnorm4(float q[4])
+{
+    float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    if (n > 1e-8f) for (int i = 0; i < 4; ++i) q[i] /= n;
+}
+
+void skin_swing_twist(const float q[4], const float axis[3], float swing[4], float *twist_deg)
+{
+    if (!q || !axis || !swing) return;
+    float an = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+    if (an < 1e-8f) { swing[0] = swing[1] = swing[2] = 0.0f; swing[3] = 1.0f; if (twist_deg) *twist_deg = 0.0f; return; }
+    float ax[3] = {axis[0] / an, axis[1] / an, axis[2] / an};
+    /* the twist is the projection of the quaternion's vector part onto the axis */
+    float proj = q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2];
+    float twist[4] = {ax[0] * proj, ax[1] * proj, ax[2] * proj, q[3]};
+    qnorm4(twist);
+    /* swing = q * twist^-1 */
+    float ti[4] = {-twist[0], -twist[1], -twist[2], twist[3]};
+    qmul4(q, ti, swing);
+    qnorm4(swing);
+    if (twist_deg) {
+        float deg = 2.0f * atan2f(fabsf(proj), twist[3]) * (180.0f / PI);
+        *twist_deg = proj < 0.0f ? -deg : deg;
+    }
+}
+
+float skin_twist_distribute(int n, float total_deg, float *out_angles, int mode)
+{
+    if (!out_angles || n < 1) return 0.0f;
+    float sum = 0.0f;
+    if (mode == 1) {
+        /* weighted toward the end of the chain: bone k gets (k+1) shares */
+        float denom = (float)(n * (n + 1)) * 0.5f;
+        for (int k = 0; k < n; ++k) {
+            out_angles[k] = total_deg * (float)(k + 1) / denom;
+            sum += out_angles[k];
+        }
+    } else {
+        for (int k = 0; k < n; ++k) {
+            out_angles[k] = total_deg / (float)n;
+            sum += out_angles[k];
+        }
+    }
+    return sum;
+}
+
+void skin_fkik_blend(const float fk[4], const float ik[4], float w, float out[4])
+{
+    if (!fk || !ik || !out) return;
+    float t = clampf(w, 0.0f, 1.0f);
+    /* shortest-arc blend: if the two are more than 180 degrees apart as quaternions, use -ik */
+    float dot = fk[0] * ik[0] + fk[1] * ik[1] + fk[2] * ik[2] + fk[3] * ik[3];
+    float s = dot < 0.0f ? -1.0f : 1.0f;
+    for (int i = 0; i < 4; ++i) out[i] = fk[i] * (1.0f - t) + ik[i] * s * t;
+    qnorm4(out);
+}
+
 int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
                              float falloff, float *W)
 {

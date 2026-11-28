@@ -1940,5 +1940,51 @@ void test_all(void)
         free(off); free(adj); free(W); free(pinned);
         mesh_free(&m);
     }
+
+    /* --- swing/twist: the rig-side answer to the candy-wrapper --- */
+    {
+        /* a pure 90-degree twist about +Z: swing must be identity, twist must be 90 */
+        float half = 45.0f * (PI / 180.0f);
+        float qtw[4] = {0.0f, 0.0f, sinf(half), cosf(half)};
+        float sw[4], tw_deg = 0.0f;
+        skin_swing_twist(qtw, (float[]){0, 0, 1}, sw, &tw_deg);
+        CHECK(fabsf(tw_deg - 90.0f) < 1.0f && fabsf(sw[0]) < 1e-3f && fabsf(sw[1]) < 1e-3f,
+              "rig: a pure twist puts nothing in the swing -> twist %.1f deg, swing (%.3f, %.3f)",
+              tw_deg, sw[0], sw[1]);
+
+        /* a pure 90-degree swing about +X: the twist about Z must be ~0 */
+        float qsw[4] = {sinf(half), 0.0f, 0.0f, cosf(half)};
+        skin_swing_twist(qsw, (float[]){0, 0, 1}, sw, &tw_deg);
+        CHECK(fabsf(tw_deg) < 1.0f, "rig: a pure swing leaves no twist -> %.1f deg", tw_deg);
+
+        /* spread 180 degrees over three joints: each carries 60, and the total survives */
+        float ang[3];
+        float total = skin_twist_distribute(3, 180.0f, ang, 0);
+        CHECK(fabsf(ang[0] - 60.0f) < 0.01f && fabsf(total - 180.0f) < 0.01f,
+              "rig: twist spreads evenly over the chain -> %.1f / %.1f / %.1f (sum %.1f)",
+              ang[0], ang[1], ang[2], total);
+        /* the point of the fix: no single joint carries the whole turn */
+        CHECK(ang[0] < 180.0f * 0.5f,
+              "rig: no joint carries the whole twist -> max %.1f of 180", ang[0]);
+
+        /* weighted mode puts more on the end joint, and still conserves the total */
+        float wang[3], wsum = skin_twist_distribute(3, 180.0f, wang, 1);
+        CHECK(wang[2] > wang[0] && fabsf(wsum - 180.0f) < 0.01f,
+              "rig: weighted distribution leans to the end -> %.1f vs %.1f (sum %.1f)",
+              wang[2], wang[0], wsum);
+
+        /* FK/IK blend endpoints and the midpoint */
+        float fk[4] = {sinf(half), 0, 0, cosf(half)};
+        float ik[4] = {0, sinf(half), 0, cosf(half)};
+        float out[4];
+        skin_fkik_blend(fk, ik, 0.0f, out);
+        int at_fk = fabsf(out[0] - fk[0]) < 1e-4f && fabsf(out[2]) < 1e-4f;
+        skin_fkik_blend(fk, ik, 1.0f, out);
+        int at_ik = fabsf(out[1] - ik[1]) < 1e-4f && fabsf(out[0]) < 1e-4f;
+        skin_fkik_blend(fk, ik, 0.5f, out);
+        float len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]);
+        CHECK(at_fk && at_ik && fabsf(len - 1.0f) < 1e-4f && out[0] > 0.01f && out[1] > 0.01f,
+              "rig: FK/IK blend hits both ends and stays a unit quaternion -> |q| %.4f", len);
+    }
 }
 

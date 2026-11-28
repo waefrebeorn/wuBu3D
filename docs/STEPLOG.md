@@ -635,6 +635,24 @@ without the fix is not recorded here.
   the next person to clone.
 - **STATUS: CLOSED**
 
+### Step 0041 — the twist fix, which is not a weight problem
+- **Claim:** the candy-wrapper is not a painting problem. LBS averages bone MATRICES, and the average of two
+  rotations 180 degrees apart collapses toward zero scale. DQS fixes the pixels but does not survive export
+  — glTF, Unity and Unreal all skin with LBS — so the fix belongs on the rig: never let one joint twist that
+  far, spread it over the chain instead.
+- **Evidence:** `wu_skin` gained `skin_swing_twist`, `skin_twist_distribute`, `skin_fkik_blend`. Six
+  assertions, suite **196/196**:
+  - a pure 90-degree twist about +Z → twist **90.0**, swing **(0.000, 0.000)**;
+  - a pure swing → twist **0.0** (the decomposition is not just "call everything twist");
+  - 180 degrees over three joints → **60.0 / 60.0 / 60.0**, sum **180.0**;
+  - no joint carries the whole turn → max **60.0** of 180, which is the entire point of the fix;
+  - weighted mode → **90.0 vs 30.0**, sum still **180.0**;
+  - FK/IK blend hits both endpoints and stays a unit quaternion (|q| **1.0000**).
+- **Why both directions are asserted:** a decomposition that returns everything as twist would pass the
+  first test alone. The swing case is the negative control.
+- **legacy/ 9 → 8 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
