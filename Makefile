@@ -43,6 +43,29 @@ shadeab: $(OBJS) tools/shade_old.c tools/shadeab.c
 	$(CC) $(CFLAGS) -Isrc -c tools/shade_old.c -o $(OBJ)/shade_old.o
 	$(CC) $(CFLAGS) -Isrc -o shadeab tools/shadeab.c $(OBJ)/shade_old.o $(SHIP_OBJS) -lm
 
+# fogctl: the item-12 negative control, and the "before" numbers for tools/shadeab.c. Same sources with
+# WU_FOG_INLINE=0 (the public entry twice per fogged pixel, libm fmaxf), in its own object directory so the shipped
+# objects are untouched. The suite has to FAIL its fog-op checks against this build; a gate that cannot fail is not a gate.
+OBJCTL = $(OBJ)/fog0
+FOG0_OBJS = $(patsubst src/%.c,$(OBJCTL)/%.o,$(SRC))
+SHIP0_OBJS = $(filter-out $(OBJCTL)/wu_main.o $(OBJCTL)/wu_tests.o $(OBJCTL)/wu_tests_%.o,$(FOG0_OBJS))
+$(OBJCTL)/%.o: src/%.c | $(OBJCTL)
+	$(CC) $(CFLAGS) -DWU_FOG_INLINE=0 -Isrc -MMD -MP -c $< -o $@
+$(OBJCTL):
+	mkdir -p $(OBJCTL)
+.PHONY: fogctl
+fogctl: wu3d_fog0 shadeab_fog0
+wu3d_fog0: $(FOG0_OBJS)
+	$(CC) $(CFLAGS) -DWU_FOG_INLINE=0 -o $@ $(FOG0_OBJS) -lm -lpthread
+shadeab_fog0: $(FOG0_OBJS) tools/shade_old.c tools/shadeab.c
+	$(CC) $(CFLAGS) -DWU_FOG_INLINE=0 -Isrc -c tools/shade_old.c -o $(OBJCTL)/shade_old.o
+	$(CC) $(CFLAGS) -DWU_FOG_INLINE=0 -Isrc -o $@ tools/shadeab.c $(OBJCTL)/shade_old.o $(SHIP0_OBJS) -lm
+
+# fogab: the fog term decomposed, nine variants interleaved in one process (tools/fogab.c).
+.PHONY: fogab
+fogab: $(OBJS) tools/fogab.c
+	$(CC) $(CFLAGS) -Isrc -o $@ tools/fogab.c $(SHIP_OBJS) -lm
+
 # shadebench: shade_pixel alone, no G-buffer and no rasteriser — "is the cost the shader or the buffers".
 .PHONY: shadebench
 shadebench: $(OBJS)
@@ -58,7 +81,7 @@ tilebench: $(OBJS)
 .PHONY: film_lua
 film_lua: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # lua_gate: the same film, declared twice, must render identical bytes. The C record and the Wua script described the

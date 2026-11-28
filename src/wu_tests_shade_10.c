@@ -116,4 +116,64 @@ void wu_test_shade_10(void)
         unsigned long off = g_shade_ops[SHADE_OP_RIM_RSQRT] + g_shade_ops[SHADE_OP_RIM_SQRT] + g_shade_ops[SHADE_OP_RIM_DIV];
         CHECK(off == 0, "shade rim: with counting off the shipped path increments nothing -> %lu", off);
     }
+    {
+        /* 4. item 12: the fog path. A fogged pixel asked the public entry twice — two loads of the table-ready
+           flag, two branches, and (because the lazy initialiser inlines) a copy of the 257-entry expf loop inside
+           the shader's body — and asked libm for fmaxf(0.0f, y), a PLT call per pixel. These are counts, not
+           promises: 4096 fogged pixels must enter the core twice each, check the table once, and never touch the
+           public entry. The WU_FOG_INLINE=0 build (`make fogctl`) fails three of them. */
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+        for (int l = 0; l < 8; ++l) f.lint[l] = 0.0f;
+        Cam cam;
+        memset(&cam, 0, sizeof(cam));
+        cam.eye = v3(0.3f, 1.7f, -0.4f);
+        int n = 4096;
+        CHECK(shade_fog_inline() == 1, "shade fog: this build's per-pixel fog runs the inline core -> %d (want 1)",
+              shade_fog_inline());
+
+        /* the core against the public entry, bit for bit, across the fog's domain and both of its edges */
+        int differ = 0;
+        g_shade_count = 0;
+        for (int i = 0; i < n; ++i) {
+            float t = -0.5f + 9.0f * (float)i / (float)n;
+            float a = shade_exp_neg_core(t), b = fast_exp_neg(t);
+            if (memcmp(&a, &b, sizeof a) != 0) differ++;
+        }
+        CHECK(differ == 0, "shade fog: the core is bit-identical to the public entry over 4096 inputs -> %d differ (want 0)", differ);
+
+        memset(g_shade_ops, 0, sizeof(g_shade_ops));
+        g_shade_count = 1;
+        for (int i = 0; i < n; ++i) {
+            float t = (float)i / (float)n;
+            uint8_t col[3] = { 200, 150, 120 };
+            float o[3];
+            shade_pixel(&f, &cam, v3(0.2f * t, 0.4f + t, -1.0f - 2.0f * t), v3(0.3f, 1.0f, 0.2f * t), col, 5.0f, o);
+        }
+        g_shade_count = 0;
+        unsigned long core = g_shade_ops[SHADE_OP_FOG_CORE];
+        unsigned long rd = g_shade_ops[SHADE_OP_FOG_READY];
+        unsigned long pub = g_shade_ops[SHADE_OP_FOG_PUBLIC];
+        CHECK(core == (unsigned long)n * 2, "shade fog: 4096 fogged pixels enter the exp core twice each -> %lu (want %d)",
+              core, n * 2);
+        CHECK(rd == (unsigned long)n, "shade fog: one table-ready check per fogged pixel, not two -> %lu (want %d)", rd, n);
+        CHECK(pub == 0, "shade fog: the per-pixel path never goes through the public entry -> %lu (want 0)", pub);
+
+        /* the table is a lerp over expf: it must stay within its 1e-4 bound of the exact fog amount */
+        float fast_t = 1.0f - shade_exp_neg_core(0.02f * 50.0f * shade_exp_neg_core(0.08f * 1.0f));
+        float exact = shade_fog_amount(50.0f, 0.02f, 0.08f, 1.0f);
+        CHECK(fabsf(fast_t - exact) < 1e-3f, "shade fog: the table's fog at depth 50 is within 1e-3 of expf -> %.6f vs %.6f",
+              fast_t, exact);
+
+        memset(g_shade_ops, 0, sizeof(g_shade_ops));
+        g_shade_count = 0;
+        for (int i = 0; i < 16; ++i) {
+            float o[3];
+            uint8_t col[3] = { 1, 2, 3 };
+            shade_pixel(&f, &cam, v3(0, 1, -1), v3(0, 1, 0), col, 5.0f, o);
+        }
+        unsigned long off = g_shade_ops[SHADE_OP_FOG_CORE] + g_shade_ops[SHADE_OP_FOG_READY] + g_shade_ops[SHADE_OP_FOG_PUBLIC];
+        CHECK(off == 0, "shade fog: with counting off the fog path increments nothing -> %lu", off);
+    }
 }

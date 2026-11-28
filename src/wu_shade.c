@@ -17,6 +17,13 @@
 #define WU_RIM_DIVFREE 0
 #endif
 
+/* Does a fogged pixel run the inline exp core, or call the public entry twice (the pre-item-12 shape)? The shipped
+   build is 1; 0 is the suite's negative control, because a gate about what the hot path skips has to be able to
+   fail — a build with the old fog block must report the old counts. */
+#ifndef WU_FOG_INLINE
+#define WU_FOG_INLINE 1
+#endif
+
 
 /* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
    it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
@@ -24,19 +31,26 @@
 float g_exp_lut[257];
 int g_exp_lut_ready;
 
-void exp_lut_init(void)
+/* noinline + cold: this runs once per process, and inlined into shade_pixel it put a 257-iteration expf loop
+   inside the shader's hot body (the disassembly of the shipped build showed a PLT call to expf inside shade_pixel,
+   reachable only from that cold path). The hot path should hold a load, a test and — once — a call to elsewhere. */
+__attribute__((noinline)) void exp_lut_init(void)
 {
     if (g_exp_lut_ready) return;
     for (int i = 0; i <= 256; ++i) g_exp_lut[i] = expf(-(float)i / 32.0f);
     g_exp_lut_ready = 1;
 }
 
-float fast_exp_neg(float t)
+/* The lookup with the table known built. Item 12: a fogged pixel needs this arithmetic, not the question
+   "has anything initialised the table yet" — that question is the public entry's job, and it was being asked
+   twice inside one pixel. It also dragged the 257-entry expf initialiser into shade_pixel's body: disassembling
+   the shipped build showed shade_pixel containing a call to expf that only the cold init path can reach, and a
+   PLT call to fmaxf, both in the hot function. Same arithmetic as before, so the gate demands a bit-identical
+   image rather than a 1-ulp one. Counting lives here on purpose: the suite's claim is about what ran, and a
+   counter at the call site would be the caller's opinion rather than an observation. */
+static inline float exp_neg_core(float t)
 {
-    /* lazy: wu3d's main() initialised this table, but the host has a different main(), so a scene
-       rendered through wuapi.c saw an all-zero table and turned every fog term into opaque black.
-       A table that only one entry point initialises is a bug with a delay on it. */
-    if (!g_exp_lut_ready) exp_lut_init();
+    if (g_shade_count) g_shade_ops[SHADE_OP_FOG_CORE]++;
     if (t <= 0.0f) return 1.0f;
     if (t >= 8.0f) return g_exp_lut[256];
     float f = t * 32.0f;
@@ -44,6 +58,21 @@ float fast_exp_neg(float t)
     float u = f - (float)i;
     return g_exp_lut[i] + (g_exp_lut[i + 1] - g_exp_lut[i]) * u;
 }
+
+float fast_exp_neg(float t)
+{
+    /* lazy: wu3d's main() initialised this table, but the host has a different main(), so a scene
+       rendered through wuapi.c saw an all-zero table and turned every fog term into opaque black.
+       A table that only one entry point initialises is a bug with a delay on it. */
+    if (g_shade_count) { g_shade_ops[SHADE_OP_FOG_PUBLIC]++; g_shade_ops[SHADE_OP_FOG_READY]++; }
+    if (!g_exp_lut_ready) exp_lut_init();
+    return exp_neg_core(t);
+}
+
+/* the way the suite reaches the core without keeping a second copy of the arithmetic (same reason shade_rsqrt
+   exists); the counting above makes a call to this visible, which is why the tests turn counting off around it. */
+float shade_exp_neg_core(float t) { return exp_neg_core(t); }
+int shade_fog_inline(void) { return WU_FOG_INLINE; }
 
 /* a zero-initialised Frame means "the whole image": y1 == 0 is not an empty band, it is an unset one.
    Without this every test that builds a Frame by hand silently renders nothing — which is exactly what
@@ -213,8 +242,20 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
     float g = col[1] * sg + 255.0f * rim;
     float bl = col[2] * sb + 255.0f * rim;
     if (f->fogd > 0.0f) {
+#if WU_FOG_INLINE
+        /* Item 12. Two things were in this path that a pixel does not need: `fmaxf(0.0f, wp.y)` is a libm PLT call
+           (tools/fogab.c measures it at 2.9 ns/px on its own) for a max against zero, and each exponential asked
+           the public entry whether the table existed. The select is the same value for every input, including NaN,
+           and emits a maxss; one ready check covers both exponentials. */
+        if (g_shade_count) g_shade_ops[SHADE_OP_FOG_READY]++;
+        if (!g_exp_lut_ready) exp_lut_init();
+        float y = wp.y > 0.0f ? wp.y : 0.0f;
+        float hz = exp_neg_core(f->fogh * y);
+        float t = clampf(1.0f - exp_neg_core(f->fogd * z * hz), 0.0f, 1.0f);
+#else
         float hz = fast_exp_neg(f->fogh * fmaxf(0.0f, wp.y));
         float t = clampf(1.0f - fast_exp_neg(f->fogd * z * hz), 0.0f, 1.0f);
+#endif
         r = r * (1 - t) + 255.0f * f->fogc.x * t;
         g = g * (1 - t) + 255.0f * f->fogc.y * t;
         bl = bl * (1 - t) + 255.0f * f->fogc.z * t;

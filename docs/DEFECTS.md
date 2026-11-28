@@ -1,4 +1,9 @@
-# Defects found by looking — and the gates that now catch them
+# Defects
+
+## EXR export writes an empty image (open)
+`--exr=NN` produces `/tmp/wu_rgb.exr` at **537 B** and `/tmp/wu_rgbz.exr` at **619 B** — headers with no scanlines. Probe
+reads from them are meaningless, and any measurement taken this way is a fabrication. Until fixed, sample the rendered
+PNG/y4m instead; `cache/scratch/pxprobe.c` is correct and will be again the moment export lands. found by looking — and the gates that now catch them
 
 Every defect on this page passed the test suite at the time it was shipped. None of them was a typo; each was a
 **silent fallback** — code that did something reasonable-looking when the real thing was missing — or an

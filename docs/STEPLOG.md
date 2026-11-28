@@ -2306,6 +2306,39 @@ void wu_test_y4m_7_a(void)
   PASS, `flags_gate` PASS with **six** connected flags and a new baseline `283d292b242843e00aacefa790403c8e`,
   dupcheck 0, suite **430/430**.
 
+### Step 0113 — the "corner seam" was not a seam, and the ceiling is a lever
+- **I reported a bright vertical strip at the right corner and was wrong about it.** A pixel dump across the frame edge
+  showed a 1-px step from (13,14,38) to (145,110,145) running the full height — which I read as two walls disagreeing.
+  It is the **ceiling/wall junction** seen near the vanishing point, where a horizontal world edge projects almost
+  vertically. The dark side was the unlit ceiling, i.e. the fault already on the list, not a new one. Written down because
+  the wrong reading would have sent the next hour into the wall code.
+- **`--bounce=<gain>`, swept instead of guessed.** 384×288 renders a whole 96-frame film in **2.5 s**, so a four-point sweep
+  costs less than one 768×576 frame. Ceiling (top 12%) against bounce: **0.55 → 27.1**, 1.6 → 31.9, 3.0 → 38.8, 5.0 → 49.3,
+  **8.0 → 65.8**, 14.0 → 99.4 — while the floor (bottom 25%) moved only **176.8 → 185.5** across the entire range. So the
+  bounce is a lever on the ceiling and *not* on exposure; 8.0 puts the ceiling at **36% of the floor**, and 14.0 starts
+  flattening the room (ceiling 99 vs wall 88 means the contrast that defines the space is gone).
+- **Default is 8.0**, gated by `flags_gate` as the **seventh** picture-changing flag.
+- **A defect found while trying to measure the geometry:** `--exr=` still writes 537- and 619-byte files. The probe was
+  abandoned rather than trusted, and the geometry question was answered from rendered pixels instead. Recorded in
+  `docs/DEFECTS.md`.
+
+### Step 0114 — film_cut split, and the split is proved by a hash
+- `tools/film_cut.c` reached **587 lines** against the 600 limit: timeline, set construction, lighting, post and encoding
+  all in one `main`. Three steps of picture work had added 110 lines, which is how a monolith happens — not by design but
+  by one more feature at a time.
+- Extracted the **set** into `tools/film_sets.{c,h}` behind an **opaque `FilmSets` handle**: albedo pixels, the sign's
+  512×256 buffer, the box mesh, and `film_build_set()` — floor strips, room walls, ceiling, sign board, mesh boxes and
+  their shadow map. `film_cut.c` is **459 lines**; `film_sets.c` is **172**.
+- **The witness is a hash, not an opinion:** the 384×288 film rendered before the split and after it is the same bytes,
+  **`60beb55c9bf959f413d9bfe307024291`**. A refactor that changes no pixels is the only kind that can be landed without
+  re-judging the picture.
+- Two things the compiler caught that a "clean" extraction would have got wrong: the shot type is **`FilmShot`** (from
+  `wu_film.h`), not the `Shot` I assumed; and `draw_mesh_deferred` takes a **non-const `Mesh *`**, so the handle is
+  non-const — the protection is that the struct is **opaque**, not a `const` that would be cast away three lines in.
+- **One thing I broke and noticed:** the extraction regex that removed the old declarations swallowed `glow_gain[3]` and
+  the `lin` accumulation buffer with them. The compiler reported both as undeclared at their use sites, which is the
+  argument for extracting by anchor plus a build, rather than by line numbers and a hope.
+
 ---
 
 ## Standing gates
