@@ -57,6 +57,29 @@ float film_duration_of(const WuFilm *f, int i)
     return cut_duration(f->cut, i);
 }
 
+void film_shot_light(const WuFilm *f, int i, float *strength, float *dist,
+                     float key[3], float fill[3], float rim[3])
+{
+    FilmShot s;
+    /* defaults: a neutral three-point at 8 m — the values film_cut had to arrive at by rendering three times */
+    float st = 0.55f, ds = 8.0f;
+    float kc[3] = { 1.00f, 0.94f, 0.88f }, fc[3] = { 0.45f, 0.60f, 1.00f }, rc[3] = { 1.00f, 0.90f, 0.78f };
+    if (f && i >= 0 && i < f->n && film_shot(f, i, &s)) {
+        if (s.light.strength > 0.0f) st = s.light.strength;
+        if (s.light.dist > 0.0f) ds = s.light.dist;
+        for (int c = 0; c < 3; ++c) {
+            if (s.light.key[c] > 0.0f) kc[c] = s.light.key[c];
+            if (s.light.fill[c] > 0.0f) fc[c] = s.light.fill[c];
+            if (s.light.rim[c] > 0.0f) rc[c] = s.light.rim[c];
+        }
+    }
+    if (strength) *strength = st;
+    if (dist) *dist = ds;
+    if (key) for (int c = 0; c < 3; ++c) key[c] = kc[c];
+    if (fill) for (int c = 0; c < 3; ++c) fill[c] = fc[c];
+    if (rim) for (int c = 0; c < 3; ++c) rim[c] = rc[c];
+}
+
 int film_hold_of(const WuFilm *f, int i)
 {
     if (!f || i < 0 || i >= f->n) return 1;

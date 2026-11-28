@@ -44,6 +44,16 @@ enum {
     WU_CUE_HALL          /* a rising swell, for a held shot */
 };
 
+/* The shot's own lighting. A set has one albedo, but two shots look at it from different angles and distances, so
+   one exposure cannot serve both: brightening the floor until a shadow reads in the props shot blew out the
+   establishing shot that sees the same floor at a grazing angle near the key. Exposure belongs to the shot.
+   strength <= 0 means "use the renderer's default", so shots written before this field existed are unchanged. */
+typedef struct {
+    float strength;       /* the key's contribution on a white surface facing it; 0 = default */
+    float dist;           /* the rig's working distance in metres; 0 = default */
+    float key[3], fill[3], rim[3];
+} FilmLight;
+
 typedef struct {
     int   set;            /* WU_SET_* */
     float cam[3];         /* eye position */
@@ -51,7 +61,14 @@ typedef struct {
     float fov_deg;
     int   cue;            /* WU_CUE_* */
     float cue_gain;       /* 0..1 */
+    FilmLight light;      /* this shot's exposure */
 } FilmShot;
+
+/* Fill `out` with the rig for shot i: the shot's own strength/distance/colours, or the defaults when unset. Kept out of
+   wu_film proper so the record stays data — wu_film does not include wu_light, and a caller that never lights anything
+   does not link it. */
+void  film_shot_light(const WuFilm *f, int i, float *strength, float *dist,
+                      float key[3], float fill[3], float rim[3]);
 
 typedef struct {
     int   shot;           /* live shot index, or -1 outside the film */

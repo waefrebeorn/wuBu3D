@@ -727,4 +727,45 @@ void wu_test_y4m_7(void)
               (double)o_under_nomap[0], (double)o_under[0], (double)o_away[0], (double)away_after[0], built);
         frame_release(&sf);
     }
+
+    {
+        /* ---- exposure belongs to the shot ----
+           One albedo cannot serve two shots that see the same floor from different angles: brightening it until a
+           shadow read in the props shot blew out the establishing shot. So the record carries the light, and this gate
+           says the record is what decides: two shots of one film, different strengths, and the lit value follows the
+           SHOT, not a constant. */
+        FilmShot a, b;
+        memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
+        a.fov_deg = b.fov_deg = 55.0f;
+        a.light.strength = 0.34f; a.light.dist = 14.0f;
+        b.light.strength = 0.75f; b.light.dist = 9.0f;
+        WuFilm *lf2 = film_new(4, 24.0f);
+        film_add(lf2, 1.0f, 1, &a);
+        film_add(lf2, 1.0f, 1, &b);
+
+        float s0, d0, s1, d1, k0[3], f0[3], r0[3], k1[3], f1[3], r1[3];
+        film_shot_light(lf2, 0, &s0, &d0, k0, f0, r0);
+        film_shot_light(lf2, 1, &s1, &d1, k1, f1, r1);
+        WuRig *ra = rig_new(4), *rb = rig_new(4);
+        V3 subj = v3(0, 0.9f, -1.0f), face = v3(0, 0, 1);
+        rig_three_point(ra, subj, d0, s0, v3(k0[0], k0[1], k0[2]), v3(f0[0], f0[1], f0[2]), v3(r0[0], r0[1], r0[2]));
+        rig_three_point(rb, subj, d1, s1, v3(k1[0], k1[1], k1[2]), v3(f1[0], f1[1], f1[2]), v3(r1[0], r1[1], r1[2]));
+        float la = rig_lit_value(ra, subj, face), lb = rig_lit_value(rb, subj, face);
+
+        /* a shot that never set a light gets the default, so every film written before this field is unchanged */
+        memset(&b.light, 0, sizeof b.light);
+        WuFilm *lf3 = film_new(2, 24.0f);
+        film_add(lf3, 1.0f, 1, &b);
+        float sd, dd, kd[3], fd[3], rd[3];
+        film_shot_light(lf3, 0, &sd, &dd, kd, fd, rd);
+        /* 0.75/0.34 is 2.2× the strength but only 1.77× the lit value: ambient is a constant 0.22 added to every
+           surface, so it compresses the ratio, and the two rigs sit at 14 m and 9 m. The gate asserts the ratio is
+           clearly more than the 1.0 a constant would give, not the 2.2 the strengths would suggest — the difference
+           between those two numbers is what ambient does, and pretending otherwise would hide it. */
+        CHECK(fabsf(s0 - 0.34f) < 1e-6f && fabsf(s1 - 0.75f) < 1e-6f && lb > la * 1.7f &&
+              fabsf(sd - 0.55f) < 1e-6f && fabsf(dd - 8.0f) < 1e-6f,
+              "film: exposure comes from the shot -> 0.34 lights to %.2f, 0.75 to %.2f; an unset shot defaults to "
+              "%.2f at %.0f m", (double)la, (double)lb, (double)sd, (double)dd);
+        rig_free(ra); rig_free(rb); film_free(lf2); film_free(lf3);
+    }
 }

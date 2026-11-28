@@ -1594,6 +1594,28 @@ without the fix is not recorded here.
   can prove the picture.
 - **Suite: 366/366.** `STATUS: CLOSED for the pass; OPEN for per-shot lighting.**
 
+### Step 0085 — exposure belongs to the shot
+- **The problem, stated exactly:** one albedo cannot serve two shots that see the same floor from different angles.
+  Lifting the floor until a contact shadow read in the props shot blew out the establishing shot at a grazing angle,
+  and every fix in the set's albedo moved both.
+- **`FilmShot` gained a `FilmLight`:** strength, working distance, and key/fill/rim colours. `strength <= 0` means
+  "renderer default" (`0.55` at `8 m`), so every film written before the field existed renders exactly as before —
+  which the gate checks rather than assumes.
+- **`film_shot_light()`** resolves a shot's light with that default applied. It lives in `wu_film.c` and **wu_film does
+  not include wu_light**: the record stays data, and a caller that never lights anything does not link the rig.
+- **Gate (366 → 367):** two shots of one film at **0.34 / 14 m** and **0.75 / 9 m** light to **0.60** and **1.06** —
+  the lit value follows the shot. An unset shot resolves to **0.55 at 8 m**.
+- **The number that is more interesting than the gate:** the strengths differ by **2.2×** and the lit values by
+  **1.77×**, because ambient is a constant `0.22` on every surface and the two rigs sit at different distances.
+  Ambient compresses every exposure ratio in the engine. Asserting `> 1.7` rather than `≈ 2.2` is the difference stated
+  out loud instead of hidden behind a loose threshold.
+- **Still imperfect, and named:** the props shot now reads — floor visible, wall lavender, boxes grounded — but there
+  is **shadow acne left on one front face** (a 256² map over a 62° cone at 9 m is coarse) and a **blown white wedge**
+  where the key is closest to the floor. Both are the same missing feature: **the light has no size**, so there is no
+  penumbra, no softening, and no way to trade sharpness for cleanliness. That is the next thing, and it is a lighting
+  model change, not a parameter.
+- **Suite: 367/367.** `STATUS: CLOSED for per-shot exposure; OPEN for light size.**
+
 ---
 
 ## Standing gates
