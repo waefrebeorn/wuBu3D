@@ -22,6 +22,12 @@ typedef struct {
 void mesh_init(Mesh *);
 void mesh_free(Mesh *);
 void mesh_push(Mesh *, Quad);
+
+/* Weld vertices closer than eps by snapping them onto the first one seen, then recompute every quad's
+   normal from its corners (flat shading). Ingested from legacy/model3.c: the engine could build primitives
+   but never repair one, and an imported mesh with split seams cannot be shaded as a surface. */
+int  mesh_weld(Mesh *m, float eps);
+void mesh_normals(Mesh *m);
 Quad quad_make(V3 , V3 , V3 , V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_box(Mesh *, V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_sphere(Mesh *, V3 , float , int , int , uint8_t , uint8_t , uint8_t);

@@ -1,6 +1,7 @@
 /* wu_cartoon implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cartoon.h"
+#include "wu_ik.h"
 #include <string.h>
 
 
@@ -81,25 +82,6 @@ void spring_step(Spring *s, float dt)
 /* two-bone IK in the plane: the limb reaches the target when it can, and points at it when it cannot
    (a cartoon limb that stretches to infinity when the target runs away is a bug, not a style). */
 
-
-V2f ik2(V2f root, V2f target, float l1, float l2, int bend, V2f *elbow_out)
-{
-    float dx = target.x - root.x, dy = target.y - root.y;
-    float d = sqrtf(dx * dx + dy * dy);
-    float dmax = l1 + l2, dmin = fabsf(l1 - l2);
-    if (d < 1e-6f) d = 1e-6f;
-    float dcl = d < dmin ? dmin : (d > dmax ? dmax : d);
-    /* law of cosines for the shoulder angle */
-    float cosA = (l1 * l1 + dcl * dcl - l2 * l2) / (2.0f * l1 * dcl);
-    cosA = clampf(cosA, -1.0f, 1.0f);
-    float ang = atan2f(dy, dx) + (float)bend * acosf(cosA);
-    V2f elbow = {root.x + l1 * cosf(ang), root.y + l1 * sinf(ang)};
-    if (elbow_out) *elbow_out = elbow;
-    /* the end effector is placed along the (possibly clamped) direction */
-    float ux = dx / d, uy = dy / d;
-    V2f end = {root.x + ux * dcl, root.y + uy * dcl};
-    return end;
-}
 
 /* Line boil: hand-inked drawings wobble because no two are traced identically. Deterministic per
    (frame, seed) so a re-render reproduces the film exactly. */

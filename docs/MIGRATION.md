@@ -1,0 +1,64 @@
+# Migration: no `legacy/` folder
+
+The standing order is that the tree has one organisation and no parallel copies. `legacy/` was a holding pen,
+and holding pens leak: two files had already been rebuilt into `src/` while the pen still shipped them. This
+is the plan to empty it, with each file's destination named up front.
+
+**Rule:** a file leaves `legacy/` only by being **rewritten into a module under `src/`** (or, when it is a
+duplicate of something `src/` already does, deleted with the reason recorded). Copying a file into `src/` and
+leaving the original is what created the problem.
+
+## Done
+
+| was | became | evidence |
+|---|---|---|
+| `legacy/lut.c` | `src/wu_lut.c` | 7 assertions: identity no-op, R/B swap proves axis order, `.cube` round trip |
+| `legacy/fx.c` | `src/wu_post.c` + `src/wu_blur.c` | tonemap/bloom/lens/rays/accumulation; rays marched <2 px, fixed |
+| `legacy/model3.c` | `src/wu_mesh.c` (`mesh_weld`, `mesh_normals`) | weld snaps a split seam (z 0.00010 -> 0.00000), normals unit + winding-correct |
+| `legacy/wubuskin.c` (part) | `src/wu_skin.c` (`skin_bone_matrix`, `skin_lbs`, `skin_dqs`) | candy-wrapper: LBS 0.000 vs DQS 1.000 |
+| `legacy/rig.c` (part) | `src/wu_skin.c` (`skin_weights_by_distance`) | nearest-bone weight 1.000, row normalised |
+| `legacy/wubuik.c` / `ik2` | `src/wu_ik.h` (re-exported by `wu_cartoon.h`) | existing two-bone assertions still pass |
+| `legacy/probe_*.c` | `tests/probes/` | diagnostics, not engine; they build against `src/` headers |
+| `legacy/wubu3d_tmp.c` | deleted | scratch merge of an earlier pass, nothing unique |
+
+## Remaining 25 files, and where each one goes
+
+| file | lines | destination | what actually needs ingesting |
+|---|---|---|---|
+| `wuburaster.c` | 741 | `wu_raster` + `wu_vis` | `oit_weight`, `is_ground_tri`, `shadow_vis`, `build_coarse` |
+| `render2.c` | 559 | `wu_shade` / `wu_raster` | per-feature check against what already exists; port only the gaps |
+| `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
+| `rig.c` | 387 | `wu_skin` | triangle-adjacency skinning (`wubu_skin`), `skin_topk`, `smooth_weights`, `fabrik`, `autorig` |
+| `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
+| `shade.c` | 371 | `wu_shade` | normal mapping (`wubu_nmap`), alpha cut (`wubu_alpha_cut`), fog, G-buffer writer |
+| `wubumesh.c` | 365 | `wu_mesh` | mesh tools: subdivide, transform, merge — `mk_*` are primitives, not tools |
+| `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
+| `visbuf.c` | 252 | `wu_vis` (new) | visibility-buffer rasterisation, shade only what is visible |
+| `wubudenoise.c` | 236 | `wu_post` or `wu_vis` | denoiser for the G-buffer |
+| `exr.c` | 206 | `wu_exr` (new) | OpenEXR output with passes; today the engine writes PPM only |
+| `wubuobj.c` | 182 | `wu_mesh` | OBJ read/write |
+| `navmesh.c` | 179 | `wu_nav` (new) | A* on an inflated grid |
+| `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
+| `emit.c` | 155 | `wu_emit` (new) | emitters and colour ramps |
+| `particles.c` | 147 | `wu_particles` (new) | VFX particle system |
+| `wubuzbuf.c` | 144 | `wu_frame` / `wu_raster` | z-buffer helpers already partly in `wu_frame` — check, then delete |
+| `scatter.c` | 143 | `wu_scatter` (new) | procedural placement |
+| `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
+| `oit.c` | 125 | `wu_vis` (new) | weighted blended OIT |
+| `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
+| `procedural.c` | 109 | `wu_procedural` (new) | tileable materials |
+| `cloth.c` | 91 | `wu_cloth` (new) | verlet cloth with distance + bend constraints |
+| `occl.c` | 47 | `wu_vis` (new) | software occlusion culling against the previous depth buffer |
+| `probe_states.c` | 119 | `tests/probes/` | already a probe; move with the rest |
+
+## Order of work
+
+1. **Merge, don't multiply.** `wu_vis` absorbs `visbuf`, `oit` and `occl` — three files, one module, one
+   header. `wu_skin` absorbs the rest of `rig.c`/`wubuskin.c`/`wuburig.c`. `wu_mesh` absorbs `wubumesh`
+   and `wubuobj`.
+2. **New modules only where the domain is genuinely new** — `wu_exr`, `wu_nav`, `wu_emit`, `wu_particles`,
+   `wu_scatter`, `wu_procedural`, `wu_cloth`.
+3. **Delete on completion, same commit.** The file leaves `legacy/` the moment its last unique function is
+   in a module with an assertion behind it, so the folder can only shrink.
+4. **The publish script mirrors `legacy/`** (it deletes before copying), so a ported file cannot linger on
+   GitHub the way `lut.c` and `fx.c` did.

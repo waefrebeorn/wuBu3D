@@ -13,6 +13,7 @@
 /* ---------------------------------------------------------------- math */
 
 typedef struct { float x, y, z; } V3;
+typedef struct { float x, y; } V2f;
 static inline V3 v3(float x, float y, float z) { V3 r = {x, y, z}; return r; }
 static inline V3 vadd(V3 a, V3 b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
 static inline V3 vsub(V3 a, V3 b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }

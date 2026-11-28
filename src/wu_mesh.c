@@ -23,6 +23,48 @@ void mesh_push(Mesh *m, Quad q)
     m->q[m->n++] = q;
 }
 
+/* Weld: snap every corner within eps of an earlier corner onto it. O(n^2) on purpose — a mesh that needs
+   welding is one that came from a file, and files are read once, not per frame. */
+int mesh_weld(Mesh *m, float eps)
+{
+    if (!m || !m->q || m->n < 1) return 0;
+    float e2 = (eps > 1e-6f ? eps : 1e-6f);
+    e2 *= e2;
+    int merged = 0;
+    V3 *seen = (V3 *)malloc((size_t)m->n * 4 * sizeof(V3));
+    if (!seen) return 0;
+    int nseen = 0;
+    for (int i = 0; i < m->n; ++i) {
+        V3 *c[4] = {&m->q[i].v[0], &m->q[i].v[1], &m->q[i].v[2], &m->q[i].v[3]};
+        for (int k = 0; k < 4; ++k) {
+            V3 p = *c[k];
+            int hit = -1;
+            for (int s = 0; s < nseen; ++s) {
+                V3 d = vsub(p, seen[s]);
+                if (vdot(d, d) <= e2) { hit = s; break; }
+            }
+            if (hit >= 0) { *c[k] = seen[hit]; merged++; }
+            else if (nseen < m->n * 4) seen[nseen++] = p;
+        }
+    }
+    free(seen);
+    return merged;
+}
+
+/* Flat normals from the corners: the engine stores a normal per quad, so a mesh that arrives without one
+   (or with a wrong one) is unusable by the shade pass. */
+void mesh_normals(Mesh *m)
+{
+    if (!m || !m->q) return;
+    for (int i = 0; i < m->n; ++i) {
+        Quad *q = &m->q[i];
+        V3 u = vsub(q->v[1], q->v[0]), v = vsub(q->v[3], q->v[0]);
+        V3 n = vcross(u, v);
+        float l = vlen(n);
+        q->n = l > 1e-9f ? vmul(n, 1.0f / l) : v3(0, 0, 1);
+    }
+}
+
 Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
 {
     Quad q;

@@ -396,6 +396,24 @@ without the fix is not recorded here.
   ported** rather than claiming the port is done.
 - **STATUS: PARTLY CLOSED**
 
+### Step 0027 — migration plan written, and the first batch ingested
+- **Order:** "migrating to not need a legacy folder by ingesting all into new organization."
+- **Evidence:** `docs/MIGRATION.md` names a destination module for all 25 remaining files, with the
+  functions that actually need moving. Executed in this step:
+  - **probes** (`probe_fog`, `probe_cam`, `probe_dof`, `probe_states`) → `tests/probes/` — diagnostics are
+    not engine modules;
+  - **`model3.c`** → `wu_mesh` gained `mesh_weld` and `mesh_normals` (the engine could build a primitive but
+    never repair a mesh that arrived from a file). Gates: a duplicated seam snaps (z 0.00010 → 0.00000, 2
+    corners merged), normals are unit and winding-correct — +Z for the XY quad, **−Y** for the XZ quad, which
+    is the assertion that catches a flipped cross product;
+  - **`wubu3d_tmp.c`** deleted: scratch merge, nothing unique;
+  - **`ik2`** moved into `src/wu_ik` (with the new FABRIK), re-exported by `wu_cartoon.h` so callers do not
+    churn. `V2f` moved to `wu_math.h`, where it belongs — a vector is not cartoon vocabulary.
+  - `legacy/` **31 → 25 files**; suite **109/109**.
+- **Negative control:** the normals assertion checks the *sign* on a non-XY plane. A cross product in the
+  wrong order still produces a unit vector, so a length-only test would pass a flipped surface.
+- **STATUS: IN PROGRESS** — 25 files remain, each with a named destination.
+
 ---
 
 ## Standing gates

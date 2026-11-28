@@ -1207,5 +1207,35 @@ void test_all(void)
         CHECK(fabsf(messy[0] - 0.75f) < 1e-6f && fabsf(messy[1] - 0.25f) < 1e-6f,
               "skin: unnormalised weights are fixed -> %.3f / %.3f", messy[0], messy[1]);
     }
+
+    /* --- mesh repair, ingested from legacy/model3.c: weld split seams, recompute flat normals --- */
+    {
+        Mesh m;
+        mesh_init(&m);
+        /* two quads that share an edge, but with corners emitted twice at slightly different positions */
+        mesh_push(&m, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,1), 200,200,200));
+        mesh_push(&m, quad_make(v3(0,0,0.0001f), v3(0,1,0), v3(-1,1,0), v3(-1,0,0),
+                                v3(0,0,-1), 200,200,200));
+        V3 shared_before = m.q[1].v[0];
+        int merged = mesh_weld(&m, 0.001f);
+        V3 shared_after = m.q[1].v[0];
+        CHECK(merged >= 2 && fabsf(shared_after.z) < 1e-6f,
+              "mesh: weld snaps a duplicated seam onto its twin -> %d corners, z %.5f -> %.5f",
+              merged, shared_before.z, shared_after.z);
+
+        /* normals: a quad in the XY plane winds to +Z, one on the XZ plane to +Y */
+        Mesh n2;
+        mesh_init(&n2);
+        mesh_push(&n2, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,0), 1,1,1));
+        mesh_push(&n2, quad_make(v3(0,0,0), v3(1,0,0), v3(1,0,1), v3(0,0,1), v3(0,0,0), 1,1,1));
+        mesh_normals(&n2);
+        V3 nA = n2.q[0].n, nB = n2.q[1].n;
+        CHECK(fabsf(vlen(nA) - 1.0f) < 1e-5f && fabsf(nA.z) > 0.99f &&
+              fabsf(vlen(nB) - 1.0f) < 1e-5f && fabsf(nB.y) > 0.99f,
+              "mesh: normals are unit and match the winding -> (%.2f,%.2f,%.2f) / (%.2f,%.2f,%.2f)",
+              nA.x, nA.y, nA.z, nB.x, nB.y, nB.z);
+        mesh_free(&m);
+        mesh_free(&n2);
+    }
 }
 
