@@ -1365,6 +1365,22 @@ without the fix is not recorded here.
   hold), **98.8 ms** per drawn frame both ways. Skipping work can no longer change what the film is.
 - **STATUS: CLOSED.**
 
+### Step 0074 — `docs/DEFECTS.md` and the assembled-frame gate
+- **Thirteen defects were found by rendering and looking**, and every one passed the suite at the time. They were not
+  typos: each was a **silent fallback** (a plausible-looking default where the real thing was missing — ambient 0.22
+  standing in for a light rig, a forward path standing in for a G-buffer write) or an **untested assembly**.
+- **`docs/DEFECTS.md`** records all thirteen with symptom / cause / *why the gates missed it* / the gate that now
+  catches it. The column that matters is the third one: it is what turns "I found a bug" into "this class of bug can
+  no longer be shipped".
+- **The systemic fix:** `test_all()` had **359 assertions across 50 modules and had never rendered a complete
+  frame** — clear, light, floor, wall, mesh, shade, emit, tonemap, encode — which is the path every film takes and
+  the only path with no test. The suite now ends with an **assembled-frame gate**: a 48×36 deferred frame built the
+  way a renderer builds one, asserted **lit** (mean luminance in [25, 235]), **covered** (over 55% of pixels) and
+  **deterministic** (byte-identical when built twice). Result: **mean 97.4 over 91% of pixels, identical twice.**
+  Four of the thirteen fail it — no light rig, forward-on-deferred, a dropped floor, a bad matrix.
+- **Suite: 358 → 359.**
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

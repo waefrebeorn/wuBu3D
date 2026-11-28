@@ -460,4 +460,68 @@ void wu_test_y4m_7(void)
               covered, (double)def_mean, (double)fwd_mean);
         frame_release(&f);
     }
+
+    {
+        /* ---- ASSEMBLED-FRAME GATE ----
+           Every module in this suite was tested; nothing tested a whole frame end to end, and that is exactly where
+           the defects lived. Between one afternoon of rendering and looking, the pipeline had: no light rig at all
+           (shade_pixel's f->lights[] never set, so ambient 0.22 was the whole light), a forward-drawn mesh whose
+           pixels shade_pass overwrote from an empty G-buffer (black boxes), quads dropped whole for crossing the eye
+           plane (missing floor), and an sRGB buffer run twice through ACES + encode (a grey wash: 34/255 -> 89).
+           All four are the same class — "the frame is assembled correctly" — so they get one gate: build a frame
+           the way a renderer does and check it is lit, covered, and deterministic. */
+        const int W3 = 48, H3 = 36;
+        Frame fa, fb;
+        int ok_a = frame_alloc(&fa, W3, H3, 1);
+        int ok_b = frame_alloc(&fb, W3, H3, 1);
+        Mesh bx;
+        memset(&bx, 0, sizeof bx);
+        mk_box(&bx, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 210, 190, 120);
+        Cam cam = cam_make(v3(0.0f, 1.4f, 4.0f), v3(0.0f, 0.5f, -1.0f), 55.0f, W3, H3);
+        const uint8_t fl_px[3] = { 132, 126, 138 }, wl_px[3] = { 104, 98, 122 };
+        Tex fl_tex = { fl_px, 1, 1 }, wl_tex = { wl_px, 1, 1 };
+        float one[3] = { 1, 1, 1 };
+        float lin3[W3 * H3 * 3];
+
+        for (int pass = 0; pass < 2; ++pass) {
+            Frame *fr2 = pass == 0 ? &fa : &fb;
+            frame_clear(fr2, 20, 22, 28);
+            glow_clear(fr2);
+            fr2->lights[0] = v3(-3.0f, 6.0f, 2.0f); fr2->lint[0] = 22.0f;
+            fr2->lights[1] = v3(3.5f, 2.0f, 3.0f);  fr2->lint[1] = 6.0f;
+            V3 fq[4] = { v3(-8, 0, 3.4f), v3(8, 0, 3.4f), v3(8, 0, -9), v3(-8, 0, -9) };
+            tex_quad(fr2, &cam, &fl_tex, fq, v3(0, 1, 0), one, 1);
+            V3 wq[4] = { v3(-6, 3, -2), v3(6, 3, -4), v3(6, 0, -4), v3(-6, 0, -2) };
+            tex_quad(fr2, &cam, &wl_tex, wq, v3(0, 0, 1), one, 1);
+            M4 mw = m4_identity();
+            mw.m[3] = 0.0f; mw.m[7] = 0.5f; mw.m[11] = -1.2f;
+            draw_mesh_deferred(fr2, &cam, &bx, mw, 0);
+            shade_pass(fr2, &cam);
+            for (int i = 0; i < W3 * H3 * 3; ++i)
+                lin3[i] = post_srgb_decode((float)fr2->rgb[i] * (1.0f / 255.0f));
+            PostParams pp;
+            post_defaults(&pp);
+            pp.tonemap = 1; pp.bloom_threshold = 0.5f; pp.bloom_strength = 0.4f; pp.bloom_radius = 6;
+            pp.grain = 0.0f; pp.seed = 7;
+            post_process(lin3, W3, H3, pp);
+            post_encode(lin3, fr2->rgb, W3 * H3);
+        }
+
+        int cov = 0;
+        long lum = 0;
+        for (int i = 0; i < W3 * H3; ++i) {
+            if (fa.zb[i] < 1e30f) {
+                cov++;
+                lum += fa.rgb[i * 3] + fa.rgb[i * 3 + 1] + fa.rgb[i * 3 + 2];
+            }
+        }
+        float mean = cov ? (float)lum / (float)(cov * 3) : 0.0f;
+        float cover = (float)cov / (float)(W3 * H3);
+        int identical = memcmp(fa.rgb, fb.rgb, (size_t)(W3 * H3 * 3)) == 0;
+        CHECK(ok_a && ok_b && cover > 0.55f && mean > 25.0f && mean < 235.0f && identical,
+              "frame: an assembled frame is lit and covered (mean %.1f over %.0f%% of pixels) and renders "
+              "byte-identically twice -> %d", (double)mean, (double)(cover * 100.0f), identical);
+        frame_release(&fa);
+        frame_release(&fb);
+    }
 }

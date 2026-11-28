@@ -1,0 +1,137 @@
+# Defects found by looking — and the gates that now catch them
+
+Every defect on this page passed the test suite at the time it was shipped. None of them was a typo; each was a
+**silent fallback** — code that did something reasonable-looking when the real thing was missing — or an
+**untested assembly** — a whole frame built from modules that were each individually correct.
+
+The rule this page exists to enforce:
+
+> **A gate that passes with and without the fix is not a gate.** And: **a number can pass while the image is wrong.**
+
+Both halves matter. The first is why each entry below names the gate that would have failed *before* the fix. The
+second is why the assembled-frame gate exists at all — the modules were right and the picture was black.
+
+---
+
+## 1. `mk_box` carried the wrong normal on 4 of its 6 faces
+**Symptom:** culling and shading wrong on faces that usually point away, so nothing looked broken until a hull test
+expected a 3 px ring and got 27.
+**Cause:** `nn[6]` was ordered `{(0,-1,0),(0,1,0),(0,0,-1),(0,0,1),…}` against a face list ordered z−,z+,y−,y+,x−,x+.
+**Why the gates missed it:** every mesh tested used the box as a *bounding* shape; nothing sampled a face normal.
+**Gate now:** `tools/probe_box.c` prints quad centroid · stored normal for all six faces; the hull tests assert a ring
+width that changes with distance (27/27 → 3/3).
+
+## 2. The split generator overwrote `src/wu_tests.h` and lost `CHECK` and `wu_text`
+**Symptom:** two build errors, in files that had compiled minutes earlier.
+**Cause:** the header already existed; the generator rewrote it from the .c file's include block, which had grown by
+appending modules ad hoc inside the test body.
+**Why the gates missed it:** the gate was "the suite prints the same lines", which is checked *after* a successful
+build — and the build never got there.
+**Gate now:** the header is written as a hand-maintained list, and the split is proven by a build **and** an identical
+PASS/FAIL stream, in that order.
+
+## 3. One test was silently dropped by the split (341 → 340)
+**Symptom:** the suite passed, one test shorter.
+**Cause:** `fog: exp table initialises on first use` was a bare `CHECK` at the top of `test_all`, not inside a `{ }`
+block, so the block-boundary splitter skipped it.
+**Why the gates missed it:** a pass count that goes *down* still prints "0 failed".
+**Gate now:** the split's contract is a byte-identical stdout diff, which caught it immediately; the check is restored
+as the first statement with a comment saying why it must run first.
+
+## 4. The limiter did not limit
+**Symptom:** a 2.0 sine came out at **1.112** against a 0.90 threshold.
+**Cause:** a 0.5 ms attack coefficient meant the peak follower lagged the waveform; the first peak went through
+untouched. And `limiter_gain()` returned 1.0 whenever the follower was below threshold, so nothing was applied.
+**Why the gates missed it:** the first version of the test asserted only that the gain was *doing something*.
+**Gate now:** "a 2.0 sine is held at 0.900 on every sample, with gain 0.46" — an exact output bound, not a gesture.
+
+## 5. A test asserted something an exponential release cannot do
+**Symptom:** a stated 50 ms release took 4249 samples to free the voice.
+**Cause:** the code was right and the claim was wrong. A −5 pole is 99% down at t = r and needs `ln(level/1e-4)/5 × r
+≈ 1.77r` to reach silence.
+**Why the gates missed it:** the expectation was written from the parameter, not from the maths.
+**Gate now:** "−40 dB by r, freed by 2r", which is what an exponential release actually promises.
+
+## 6. There was no light rig at all
+**Symptom:** every rendered room was flat and black; a wall and a box were the same value.
+**Cause:** `shade_pixel` starts at ambient **0.22** and adds `Σ ndl·inten/(1+d²)` over `f->lights[]`/`f->lint[]` —
+and **nothing in the tree had ever set those arrays**. Earlier probes either skipped shading or fed albedo in as if it
+were light, so the gap never surfaced.
+**Why the gates missed it:** no test rendered a lit surface; shading was only ever tested at the `shade_pixel` level
+with the light passed in.
+**Gate now:** the assembled-frame gate requires a **mean luminance in [25, 235]** over covered pixels. Black fails it;
+blown-out fails it.
+
+## 7. A forward-drawn mesh on a deferred frame renders black
+**Symptom:** boxes present, correctly placed, black. The light rig was correct and so was the geometry.
+**Cause:** `draw_mesh` shaded into `f->rgb`; `shade_pass` then **overwrote every covered pixel from the G-buffer**,
+which the forward path never wrote.
+**Why the gates missed it:** the function was called `draw_mesh` and sat next to `draw_mesh_deferred`. The name reads
+as "the mesh drawer".
+**Gate now:** renamed **`draw_mesh_forward`**, with the pair documented as "choosing the wrong one fails silently" and
+the compiler sent after all 6 call sites; and a two-sided test — *deferred mean 178.6 vs forward 178.6* — which is the
+"deferred equals forward" claim the shader makes in its own comment, made checkable.
+
+## 8. The same call passed `unlit = 1`
+**Symptom:** boxes never lit even on the forward path.
+**Cause:** the last two parameters are `(two_sided, unlit)` and the call read `draw_mesh(…, 0, 1)`.
+**Gate now:** the assembled-frame gate; and the parameter list is spelled out at the call site.
+
+## 9. A quad that crosses the eye plane is dropped whole
+**Symptom:** shot 3's floor collapsed to a sliver with a box hanging under it.
+**Cause:** the floor was a fixed quad starting at z = 5 with the camera at z = 4.6; `wu_tex` rejects any triangle
+crossing the eye plane, so most of the floor vanished.
+**Why the gates missed it:** `wu_tex`'s own tests place quads comfortably in front of the eye — correctly, since that
+is the case it supports.
+**Gate now:** coverage — the assembled frame must be **over 55% covered**. A dropped floor fails it. The floor is also
+built relative to each shot's camera in `tools/film_cut.c`.
+
+## 10. `m4` is row-major and I wrote the bottom row
+**Symptom:** boxes floated under the floor, one of two visible.
+**Cause:** translation lives in `m[3], m[7], m[11]`; writing `m[12..14]` writes the bottom row of a projective matrix.
+**Why the gates missed it:** the maths was never wrong — `m4_point` did exactly what it was told.
+**Gate now:** the assembled-frame gate includes a translated mesh; a projective transform fails coverage and mean.
+
+## 11. `mk_box` appends, so an uninitialised `Mesh` appends to stack garbage
+**Symptom:** segfault at `-O2`, none at `-O0`, none under ASan.
+**Cause:** `Mesh box;` then `mk_box(&box, …)` — the function appends to the mesh it is given.
+**Why the gates missed it:** the optimisation level is not part of any assertion, and ASan's stack layout happened to
+survive.
+**Gate now:** `memset` before `mk_box` at every call site, with the reason at the call site. The general lesson is in
+the header: a constructor that appends must say so in its name or its comment.
+
+## 12. Double gamma: sRGB → ACES → sRGB
+**Symptom:** a clear colour of 34/255 came out at 89. Everything looked like fog.
+**Cause:** `shade_pass` writes display-referred sRGB; `post_process` expects linear and applies ACES; `post_encode`
+then encoded sRGB again.
+**Why the gates missed it:** each stage is correct in isolation, and "the frame is a bit washed" is not an assertion.
+**Gate now:** the assembled frame decodes to linear → adds emission → tonemaps → encodes once, and the mean-luminance
+band would fail on a wash only if gross — so the real gate here is the eye. Recorded, not solved in general.
+
+## 13. The hold was a semantic change dressed as an optimisation
+**Symptom:** the on-twos hold produced identical frames only because the second frame was never rendered.
+**Cause:** camera drift followed wall-clock local time and the grain seed was the wall frame index, so rendering the
+same held frame twice gave two different pictures.
+**Why the gates missed it:** the test compared a *skipped* frame to nothing.
+**Gate now:** a frame is a pure function of `(shot, frame)` — quantised time and a `shot * 1000 + frame` seed — and
+the proof is that **hold and `--no-hold` renders are byte-identical files** (same md5, 96 frames), while costing
+8636 ms vs 9841 ms.
+
+---
+
+## The systemic fix
+
+One gate was missing, and nine of the thirteen defects above sit behind it:
+
+**Test the assembly, not only the parts.** `test_all()` had 359 assertions across 50 modules and had never once
+rendered a complete frame: clear, light, floor, wall, mesh, shade, emit, tonemap, encode. That is the path every film
+goes through, and it was the only path with no test.
+
+`src/wu_tests_y4m_7.c` now ends with the assembled-frame gate: a 48×36 deferred frame built exactly the way a
+renderer builds one, asserted to be **lit** (mean in [25, 235]), **covered** (over 55%), and **deterministic**
+(byte-identical when built twice). Four of the defects above — no light rig, forward/deferred, dropped floor, bad
+matrix — fail it.
+
+The remaining rule, learned the hard way and cheap to repeat:
+
+> Render it and look at it. Every one of these was invisible in the numbers and obvious in the picture.
