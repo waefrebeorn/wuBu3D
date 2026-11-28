@@ -45,7 +45,7 @@ leaving the original is what created the problem.
 | `scatter.c` | 143 | **PORTED** → `src/wu_scatter.c` | 185 points at r=0.5, closest pair 0.5002, clearing empty |
 | `wuburig.c` | 138 | **PORTED** → `wu_skin` (`skin_swing_twist`, `skin_twist_distribute`, `skin_fkik_blend`) | twist 90/0 split exact, 180 over 3 joints → 60/60/60, weighted 30/60/90, FK/IK endpoints + unit |q| |
 | `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |
-| `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
+| `grab.c` | 123 | **PORTED** → `src/wu_grab.c` (grip inverse, attach, place-on-surface, reach target, snap, rigidity) | hand*grip round trip **1.19e-07**, placement lands on 0.2500, snap preserves on-grid |
 | `procedural.c` | 109 | **PORTED** → `src/wu_proc.c` | fbm 0..1 and deterministic, voronoi F1 ≤ 0.93, flat height → (128,128,255) |
 | `cloth.c` | 91 | **PORTED** → `src/wu_cloth.c` | 4x4 sheet drops to y −1.137 under gravity, structural stretch 0.2%, fully pinned sheet drifts 0.00e+00 |
 | `occl.c` | 47 | **PORTED** → `src/wu_vis.c::vis_cull` | a box behind a full wall culls; empty buffer never culls |
