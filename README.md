@@ -1,131 +1,118 @@
-# ~ WuBu ~
+# WuBu3D
 
-One human, four cores, no GPU. Films, and the pipeline that makes them.
+**A C11 renderer and film assembler. A film is data, and the picture and the sound come from the same data.**
 
-**854×480 · 144 frames · 47.5 s raster · 4 cores · no GPU**
+No GPU, no engine dependency, no scripting required: `src/` is 50 modules of C11 and links against `libm`. The
+scripting hosts that exist (Lua, and a .WET applet) drive the same C core rather than reimplementing it.
 
-That is the whole claim, and every part of it is checkable from this repository.
+The claim is small enough to check in a minute:
 
-## The films
+```bash
+make wu3d && ./wu3d          # 362 assertions, 0 failed, no warnings with -Wall -Wextra
+```
 
-| film | length | what it is |
+---
+
+## A film is a shot record
+
+A shot names a set, a camera and a sound cue. The list of shots *is* the edit:
+
+```c
+WuFilm *f = film_new(8, 24.0f);
+FilmShot s = {0};
+s.set = WU_SET_SIGN; s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
+/* camera and lens go here */
+film_add(f, 1.2f, 2, &s);        /* 1.2 s, on twos */
+```
+
+`film_at(t)` answers *which shot, which frame, did the frame change*. `wu_cut` owns time — boundaries, durations,
+on-twos quantisation — and `wu_film` owns content. There is one set of durations, so the soundtrack cannot drift from
+the picture when a shot is re-timed.
+
+```bash
+gcc -O2 -std=c11 -Isrc -o /tmp/film_cut tools/film_cut.c src/wu_*.c -lm
+/tmp/film_cut /tmp/f.y4m /tmp/f.wav    # 3 shots, 4.000 s, 96 frames, 82 of them new updates
+```
+
+Three ways to declare the same record, all driving the same C core:
+
+| host | source | run |
 |---|---|---|
-| **THE LAMP** | 47 s | a lamplighter gives away his only light. Narrated, captioned, scored. `THE_LAMP.mp4` |
-| **THE LIGHTKEEPER** | 90 s | 8 shots, 2,160 frames, Cycles CPU at 400×225 / 4 spp, denoised with a C11 filter written here |
-| **FIRST LIGHT** | 40 s | 960 frames, 5 shots |
+| C | `tools/film_cut.c` | `/tmp/film_cut out.y4m out.wav` |
+| Lua (Wua) | `examples/film.lua` | `make host && ./wu3d_host examples/film.lua` |
+| .WET applet | `wet/film.wet` | `make wet && ./wu3d_wet wet/film.wet` |
 
-## What is in here
+---
 
-| file | what it does | measured |
-|---|---|---|
-| `wuburaster.c` | fixed-function C11 rasteriser: colour, depth and normal passes, near-plane clipping, weighted blended OIT, software occlusion culling, per-pixel shadow map (2×2 PCF) | 0.57 ms/frame at 320×180, +0.38 ms/frame for shadows |
-| `wubu3d_rig.py` | 21-joint skeleton, walk cycle, pose overrides | 1.78 m, 7.2 heads |
-| `wubu2d.py` | flat cartoon puppets drawn in code, joint-driven | 9 poses × 7 expressions |
-| `wubudenoise.c` | edge-aware à-trous denoiser, RGB→YCbCr, temporal reuse | 34.53 → 35.96 dB PSNR, 56 ms/frame |
-| `wubu3d.py` | spec → film: geometry, camera, grade, score, mux | 110 s end to end at 480p |
-| `wubu3d_spec.py` | the spec contract: schema, validation, resolve, cost estimate | 12 contract tests pass |
+## What is measured
 
-Sources live in `src/`. Around them:
+Every number below is asserted in the suite or printed by the program that produces it.
 
-| path | what it is |
+| what | number |
 |---|---|
-| `tools/silhouette.py` | measures a silhouette PNG: heads tall, shoulder-widths, hip width, knee height, leg gap |
-| `tools/salience.py` · `tools/cull_bench.py` | composition sampling and occlusion-culling benchmark |
-| `tools/build_body.py` · `tools/character_sheet.py` | body builder and contact-sheet generator used by the rig |
-| `specs/` | twelve worked specs — preview, cartoon, cinematic, heavy, OIT, camera moves, plates, meshes |
-| `assets/` | OBJ test geometry; `props.meshes[]` imports any OBJ on both render paths |
-| `docs/` | measured notes: OIT, occlusion culling, the 10-step pipeline, SLERM provenance, security audit |
+| assertions | **362 passing, 0 failing**, no warnings under `-Wall -Wextra` |
+| modules / public functions | 50 / 311 — no hand-written file over 530 lines |
+| a film from a record | 3 shots, **4.000000 s**, 96 frames, **82 drawn / 14 held** on twos |
+| the hold costs nothing | hold vs `--no-hold`: **byte-identical streams**, 8636 ms vs 9841 ms |
+| synthesised sound, no sample library | thud + whoosh + tick through a delay and an 8-line FDN → **−22.6 dB mean, −1.3 dB peak** |
+| the reverb's own claim | reports RT60 **1.50 s**, measures **1.35 s** from its impulse response |
+| text | frame caption and in-world tile byte-identical, **38,577 ink px** each |
+| an assembled frame | mean luminance **97.4** over **91 %** of pixels, byte-identical when built twice |
 
-## The SLERM battlefield
+---
 
-`docs/SLERM_BATTLEFIELD.md` is a scraped census of the Roblox tool market: 168 listings from Gumroad
-search across 16 queries, 68 kept as Roblox-related, each row carrying its seller, price, the listing's
-own claim, and its source URL. A paid tool's description is a specification — it names the operation
-and the promise — which is enough to reimplement the operation in C11 and measure whether it holds.
+## How this is built, and what it means for you
 
-Capabilities already standing on that floor, with the number each one is judged by: per-pixel lighting
-(`src/shade.c`), adaptive auto-skinning and IK (`src/rig.c`), grip and surface placement
-(`src/grab.c`).
+Two rules run through the tree, and both exist because of defects that shipped green:
+
+> **A gate that passes with and without the fix is not a gate.**
+> **A number can pass while the image is wrong — render it and look at it.**
+
+`docs/DEFECTS.md` is the register: sixteen defects found by *looking*, each with why the tests missed it and the gate
+that now catches it. They were not typos — they were silent fallbacks (an ambient constant standing in for a light rig
+that had never once been set; a forward draw on a deferred frame whose pixels were then overwritten from an empty
+buffer) and untested assemblies. The suite ends with an assembled-frame gate for exactly that reason.
+
+Three counters turn preconditions into observable failures instead of comments nobody reads:
+
+| counter | fires when |
+|---|---|
+| `draw_path_warnings()` | a mesh is drawn on the wrong path for its frame |
+| `mix_rate_mismatches()` | a clip's sample rate differs from the mix's — refused, not played fast |
+| `film_cue_truncations()` | a cue outlives its shot and is faded at the edge |
+
+---
+
+## Layout
+
+```
+src/        50 C11 modules, one subject each (film, cut, texture, glow, audio, dsp, space, ramp, ink, …)
+tools/      probes and demos: film_cut, sfx_sheet, ramp_sheet, glow_sheet, card_sheet, inventory
+wua/        the Lua host, split into engine / bindings / tests / main
+wet/        the .WET applet host: an editor over the film record
+examples/   film.lua — the edit as a script
+docs/       STEPLOG, DEFECTS, STYLE_STELLAN, RESEARCH_100, ENGINE_INVENTORY, MIGRATION
+renders/    film_cut.mp4 (picture + sound), sfx_whoosh.wav
+```
+
+`make wu3d` builds the suite. `make host` builds the Lua host (fetches Wua). `make wet` builds the applet host
+(fetches WET and links the same Wua — one VM in the tree). Nothing else is required.
+
+---
+
+## Status, honestly
+
+**Working:** rendering, the film record, on-twos holds, synthesised sound design, delay and FDN reverb, text and
+in-world signage, emissive surfaces, audio mixing with rate checking, three scripting hosts.
+
+**Not done:** there is no way to author a light rig from data — `f->lights[]` is filled by hand at each call site,
+which is the gap the register's entry 6 came from. Colour space is documented as entry 12 and *not* gated: a
+double-gamma image passes the luminance band because it is only grossly wrong. Meshes and the deferred G-buffer agree
+(entry 7), but only because there are now two entry points and a counter — the API still lets you choose the wrong one.
+
+## Licence
+
+MIT for this code. The ~ WuBu ~ name and doctrine belong to WaefreBeorn.
 
 > "to slerm is to raise the floor standards, do not feel bad you are on here, understand that time
 > marches forward, do not become a boomer"
-
-## Run it
-
-```bash
-mkdir -p bin
-gcc -O2 -o bin/wuburaster src/wuburaster.c -lm      # the C11 preview renderer
-gcc -O2 -o bin/wubudenoise src/wubudenoise.c -lm
-
-python3 src/wubu3d.py build  specs/demo_preview.json   # emit scene.py — inspect before spending CPU
-python3 src/wubu3d.py raster specs/demo_preview.json   # 144 frames, 20 s, no Blender
-python3 src/wubu3d.py make   specs/demo_cinematic.json # Blender 5.x → denoise → grade → score → mp4
-```
-
-Outputs land in `out/<name>/`: `scene.py`, `frames/`, `denoised/`, `graded/`, `score.wav`, `<name>.mp4`.
-Blender 5.x is required for the Cycles path; the raster path runs on `gcc` and `libm`.
-
-Nothing here is a secret, a fork, or a wrapper. The renderer, the denoiser, the rig and the
-grade are all written from scratch against this project's own formats.
-
-## Driven by an agent, not a mouse
-
-The interface is a JSON file and a CLI with exit codes, because a process has to be able to
-tell a bad spec from a broken box. `schema` describes the file, `validate` names the exact
-field that is wrong, `plan` prices both render paths from measured receipts, and every
-delivery writes `out/<name>/receipt.json` — resolution, frames, per-stage seconds, triangle
-count, QA numbers and the MP4's sha256.
-
-```bash
-python3 src/wubu3d.py schema                       # the spec, as JSON Schema
-python3 src/wubu3d.py validate specs/demo_preview.json   # exit 2 + field paths if illegal
-python3 src/wubu3d.py plan     specs/demo_preview.json   # frames, shots, cost on both paths
-python3 src/wubu3d.py still    specs/demo_preview.json --at 70   # one frame, ~1 s
-python3 src/wubu3d.py raster   specs/demo_preview.json   # a whole film in ~20 s, no Blender
-python3 src/wubu3d.py make     specs/probe_cycles.json   # Cycles delivery + receipt
-python3 src/wubu3d.py qa       specs/demo_preview.json   # lit? moving? dead frames?
-python3 tests/test_agent_cli.py                    # the contract, 12 cases, ~2 s
-```
-
-Full contract, exit codes and receipt schema: [`docs/AGENT_API.md`](docs/AGENT_API.md).
-
-## The ecosystem
-
-~ WuBu ~ is more than this repository: **100+ public repos, 113 stars, 6,807 dataset downloads,
-6 models, zero venture dollars.** Agents in C11, a 744B MoE on a 25 GB machine, a video codec,
-an OS, a memory system, and the media corpus the films are cut from.
-
-Full map: [`ECOSYSTEM.md`](ECOSYSTEM.md)
-
-## The doctrine
-
-> **The work is the receipt.**
-
-1. **Measure it.** If you cannot put a number on it, you do not know if it is good.
-2. **Ship it.** A finished thing at 480p beats a perfect thing at never.
-3. **Show the cost.** Say what it took — seconds, cores, watts, attempts.
-
-> **A number is a promise you can keep.**
-> **Permission is a rounding error.**
-> **Cheap is not small. Cheap is honest about its budget.**
-
-Full text: [`DOCTRINE.md`](DOCTRINE.md)
-
-## The test
-
-Ask anyone what their last piece cost: **resolution, frames, seconds, hardware.**
-Four numbers means a pipeline. Adjectives mean a prompt.
-
-Run it on this repository first. If the numbers do not hold up, say so — corrections are the
-point, not a threat.
-
-## Contact
-
-James Taylor · Dayton, Ohio · open to remote research and technical work, and to building an
-animation and ML lab in Ohio.
-
-* GitHub: [github.com/waefrebeorn](https://github.com/waefrebeorn)
-* Hugging Face: [huggingface.co/WaefreBeorn](https://huggingface.co/WaefreBeorn)
-* YouTube: [youtube.com/@wubustreams](https://youtube.com/@wubustreams)
-
-MIT licensed. Attribution appreciated, not required.
