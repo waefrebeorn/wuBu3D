@@ -31,12 +31,12 @@ leaving the original is what created the problem.
 | `rig.c` | 387 | `wu_skin` | triangle-adjacency skinning (`wubu_skin`), `skin_topk`, `smooth_weights`, `fabrik`, `autorig` |
 | `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
 | `shade.c` | 371 | `wu_shade` | normal mapping (`wubu_nmap`), alpha cut (`wubu_alpha_cut`), fog, G-buffer writer |
-| `wubumesh.c` | 365 | `wu_mesh` | mesh tools: subdivide, transform, merge — `mk_*` are primitives, not tools |
+| `wubumesh.c` | 365 | **PARTLY PORTED** → `wu_mesh` (`mesh_transform`, `mesh_bounds`). Still here: grid weld, corner normals, QEM simplify |
 | `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
 | `visbuf.c` | 252 | **PORTED** → `src/wu_vis.c::vis_raster` | id+depth per pixel, nearest triangle wins (id 3, z 2.00) |
 | `wubudenoise.c` | 236 | `wu_post` or `wu_vis` | denoiser for the G-buffer |
 | `exr.c` | 206 | `wu_exr` (new) | OpenEXR output with passes; today the engine writes PPM only |
-| `wubuobj.c` | 182 | `wu_mesh` | OBJ read/write |
+| `wubuobj.c` | 182 | **PORTED** → `src/wu_mesh.c::mesh_load_obj/save_obj` | round trip keeps the count and the corners (0.00e+00); a 4-gon stays one quad |
 | `navmesh.c` | 179 | `wu_nav` (new) | A* on an inflated grid |
 | `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
 | `emit.c` | 155 | `wu_emit` (new) | emitters and colour ramps |

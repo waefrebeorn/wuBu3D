@@ -28,6 +28,15 @@ void mesh_push(Mesh *, Quad);
    but never repair one, and an imported mesh with split seams cannot be shaded as a surface. */
 int  mesh_weld(Mesh *m, float eps);
 void mesh_normals(Mesh *m);
+
+/* Asset IO, ingested from legacy/wubuobj.c: the engine could generate a mesh but never load one.
+   A triangle becomes a degenerate quad (v3 == v2) so the rest of the pipeline keeps one primitive. */
+int  mesh_load_obj(Mesh *m, const char *path);
+int  mesh_save_obj(const Mesh *m, const char *path);
+
+/* Bounds and a whole-mesh transform — the two tools every caller wrote for itself. */
+void mesh_bounds(const Mesh *m, V3 *lo, V3 *hi);
+void mesh_transform(Mesh *m, M4 xf);
 Quad quad_make(V3 , V3 , V3 , V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_box(Mesh *, V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_sphere(Mesh *, V3 , float , int , int , uint8_t , uint8_t , uint8_t);

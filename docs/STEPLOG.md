@@ -431,6 +431,20 @@ without the fix is not recorded here.
   older rasteriser and has not been fully ingested.
 - **STATUS: CLOSED for the three files.**
 
+### Step 0029 — the engine can load a mesh: OBJ in, and a round trip that does not double it
+- **Claim:** the engine could generate primitives but could not read a file, so every asset had to be
+  written in C. `legacy/wubuobj.c` held a parser that nothing could reach.
+- **Evidence:** `wu_mesh` gained `mesh_load_obj`, `mesh_save_obj`, `mesh_bounds`, `mesh_transform`.
+  Six assertions, suite **125/125**:
+  - OBJ round trip keeps the quad count (2 → 2) and the corners (max error **0.00e+00**);
+  - a triangle and a 4-gon load as 2 quads, the triangle as a degenerate quad (v3 == v2);
+  - bounds span the geometry (z 0.00..1.00, x hi 1.00);
+  - a whole-mesh transform moves it (x 5.00..6.00).
+- **Bug found by the round trip, not by reading:** the loader fanned every polygon into triangles, so a
+  4-gon became two quads and each save/load cycle doubled the mesh (2 → 4 on the first test run). The
+  engine has one primitive; a 4-gon must stay one quad. Fixed before the count assertion could go green.
+- **STATUS: PARTLY CLOSED** — `wubumesh.c` keeps grid weld, corner normals and QEM simplification.
+
 ---
 
 ## Standing gates

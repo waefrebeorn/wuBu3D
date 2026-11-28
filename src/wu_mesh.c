@@ -65,6 +65,114 @@ void mesh_normals(Mesh *m)
     }
 }
 
+/* ---------------------------------------------------------------- asset IO */
+
+/* Minimal, honest OBJ: `v` and `f` lines, faces as `a`, `a/b`, `a//c` or `a/b/c`, polygons fanned into
+   triangles. Anything else is skipped rather than guessed at — a parser that invents geometry is worse than
+   one that reports it could not read the file. */
+int mesh_load_obj(Mesh *m, const char *path)
+{
+    if (!m || !path) return -1;
+    FILE *f = fopen(path, "r");
+    if (!f) return -2;
+    V3 *verts = NULL;
+    int nv = 0, capv = 0;
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == 'v' && (line[1] == ' ' || line[1] == '\t')) {
+            float x, y, z;
+            if (sscanf(line + 1, "%f %f %f", &x, &y, &z) == 3) {
+                if (nv == capv) {
+                    capv = capv ? capv * 2 : 64;
+                    V3 *nv2 = (V3 *)realloc(verts, (size_t)capv * sizeof(V3));
+                    if (!nv2) { free(verts); fclose(f); return -2; }
+                    verts = nv2;
+                }
+                verts[nv++] = v3(x, y, z);
+            }
+        } else if (line[0] == 'f' && (line[1] == ' ' || line[1] == '\t')) {
+            int idx[16], n = 0;
+            char *p = line + 1;
+            while (n < 16) {
+                while (*p == ' ' || *p == '\t') ++p;
+                if (*p < '0' || *p > '9') break;
+                idx[n++] = atoi(p) - 1;
+                while (*p && *p != ' ' && *p != '\t' && *p != '\n') ++p;   /* skip /uv/normal */
+            }
+            /* a 4-gon stays one quad — fanning it into two triangles would double the count on every
+               round trip and turn the engine's one primitive into two */
+            if (n == 4 && idx[0] >= 0 && idx[1] >= 0 && idx[2] >= 0 && idx[3] >= 0 &&
+                idx[0] < nv && idx[1] < nv && idx[2] < nv && idx[3] < nv) {
+                Quad q;
+                q.v[0] = verts[idx[0]]; q.v[1] = verts[idx[1]];
+                q.v[2] = verts[idx[2]]; q.v[3] = verts[idx[3]];
+                q.n = v3(0, 0, 1);
+                q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
+                mesh_push(m, q);
+            } else {
+                for (int k = 1; k + 1 < n; ++k) {
+                    int a = idx[0], b = idx[k], c = idx[k + 1];
+                    if (a < 0 || b < 0 || c < 0 || a >= nv || b >= nv || c >= nv) continue;
+                    Quad q;
+                    q.v[0] = verts[a]; q.v[1] = verts[b]; q.v[2] = verts[c]; q.v[3] = verts[c];
+                    q.n = v3(0, 0, 1);
+                    q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
+                    mesh_push(m, q);
+                }
+            }
+        }
+    }
+    free(verts);
+    fclose(f);
+    mesh_normals(m);
+    return 0;
+}
+
+int mesh_save_obj(const Mesh *m, const char *path)
+{
+    if (!m || !path) return -1;
+    FILE *f = fopen(path, "w");
+    if (!f) return -2;
+    int vcount = 0;
+    for (int i = 0; i < m->n; ++i)
+        for (int k = 0; k < 4; ++k) {
+            V3 p = m->q[i].v[k];
+            fprintf(f, "v %.6f %.6f %.6f\n", p.x, p.y, p.z);
+            vcount++;
+        }
+    for (int i = 0; i < m->n; ++i) {
+        int base = i * 4 + 1;
+        /* a degenerate quad (v3 == v2) is written as the triangle it is */
+        if (vlen(vsub(m->q[i].v[3], m->q[i].v[2])) < 1e-9f)
+            fprintf(f, "f %d %d %d\n", base, base + 1, base + 2);
+        else
+            fprintf(f, "f %d %d %d %d\n", base, base + 1, base + 2, base + 3);
+    }
+    fclose(f);
+    return 0;
+}
+
+void mesh_bounds(const Mesh *m, V3 *lo, V3 *hi)
+{
+    V3 mn = v3(1e30f, 1e30f, 1e30f), mx = v3(-1e30f, -1e30f, -1e30f);
+    for (int i = 0; i < m->n; ++i)
+        for (int k = 0; k < 4; ++k) {
+            V3 p = m->q[i].v[k];
+            mn.x = fminf(mn.x, p.x); mn.y = fminf(mn.y, p.y); mn.z = fminf(mn.z, p.z);
+            mx.x = fmaxf(mx.x, p.x); mx.y = fmaxf(mx.y, p.y); mx.z = fmaxf(mx.z, p.z);
+        }
+    if (lo) *lo = mn;
+    if (hi) *hi = mx;
+}
+
+void mesh_transform(Mesh *m, M4 xf)
+{
+    if (!m) return;
+    for (int i = 0; i < m->n; ++i)
+        for (int k = 0; k < 4; ++k) m->q[i].v[k] = m4_point(xf, m->q[i].v[k]);
+    mesh_normals(m);
+}
+
 Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
 {
     Quad q;

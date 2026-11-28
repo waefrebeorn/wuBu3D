@@ -1308,5 +1308,50 @@ void test_all(void)
         oit_free(&oit);
         free(ids); free(zb); free(wall);
     }
+
+    /* --- asset IO: a mesh survives a trip through a file, and bounds/transform are right --- */
+    {
+        Mesh src;
+        mesh_init(&src);
+        mesh_push(&src, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,1), 10,20,30));
+        mesh_push(&src, quad_make(v3(0,0,1), v3(1,0,1), v3(1,1,1), v3(0,1,1), v3(0,0,1), 40,50,60));
+        int wr = mesh_save_obj(&src, "/tmp/wu_mesh_rt.obj");
+        Mesh back;
+        mesh_init(&back);
+        int rd = wr == 0 ? mesh_load_obj(&back, "/tmp/wu_mesh_rt.obj") : -1;
+        CHECK(wr == 0 && rd == 0 && back.n == src.n,
+              "mesh: OBJ round trip keeps the quad count -> %d of %d", back.n, src.n);
+        float err = 0.0f;
+        if (back.n == src.n)
+            for (int i = 0; i < src.n; ++i)
+                for (int k = 0; k < 4; ++k) err = fmaxf(err, vlen(vsub(src.q[i].v[k], back.q[i].v[k])));
+        CHECK(err < 1e-4f, "mesh: OBJ round trip keeps the corners -> max error %.2e", err);
+
+        /* a triangle in the file becomes a degenerate quad; slashes and polygon fans are handled */
+        FILE *f = fopen("/tmp/wu_mesh_tri.obj", "w");
+        if (f) {
+            fprintf(f, "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\n");
+            fprintf(f, "f 1/1/1 2/1/1 3/1/1\n");
+            fprintf(f, "f 1 2 4 3\n");
+            fclose(f);
+        }
+        Mesh tri;
+        mesh_init(&tri);
+        mesh_load_obj(&tri, "/tmp/wu_mesh_tri.obj");
+        /* one triangle -> one degenerate quad; one 4-gon -> one real quad. Fanning the 4-gon would
+           make it two, and a round trip would silently double the mesh every time it was saved. */
+        CHECK(tri.n == 2, "mesh: a triangle and a 4-gon load as 2 quads -> %d", tri.n);
+        CHECK(vlen(vsub(tri.q[0].v[3], tri.q[0].v[2])) < 1e-9f,
+              "mesh: a loaded triangle is a degenerate quad (v3 == v2)");
+        V3 lo, hi;
+        mesh_bounds(&src, &lo, &hi);
+        CHECK(fabsf(lo.z) < 1e-6f && fabsf(hi.z - 1.0f) < 1e-6f && fabsf(hi.x - 1.0f) < 1e-6f,
+              "mesh: bounds span the geometry -> z %.2f..%.2f, x hi %.2f", lo.z, hi.z, hi.x);
+        mesh_transform(&src, m4_trs(v3(5, 0, 0), 0.0f, 1.0f));
+        mesh_bounds(&src, &lo, &hi);
+        CHECK(fabsf(lo.x - 5.0f) < 1e-5f && fabsf(hi.x - 6.0f) < 1e-5f,
+              "mesh: transform moves the whole mesh -> x %.2f..%.2f", lo.x, hi.x);
+        mesh_free(&src); mesh_free(&back); mesh_free(&tri);
+    }
 }
 
