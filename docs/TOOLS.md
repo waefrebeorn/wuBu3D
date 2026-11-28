@@ -17,6 +17,7 @@ gcc -O2 -std=c11 -Wall -Wextra -Isrc -o /tmp/<tool> tools/<tool>.c $SRC -lm
 | `tilebench.c` | is the frame raster or shader? does threading help? | `--decompose` interleaves three configurations in one process and reports raster / +shade / +fog |
 | `shadebench.c` | is the per-pixel cost the shader or the G-buffer? | `shade_pixel` alone in ns/px, with `--lights=` and `--fog=` to subtract parts |
 | `grad16.c` | does 16-bit output carry more levels on a *rendered* frame? | unique red levels at 8 vs 16 bits; exits **3** when there is no gain |
+| `min_includes.py` | which `#include` lines are unnecessary? | removes one line at a time and re-validates with `gcc -fsyntax-only -Werror=implicit-function-declaration`; greedy to a fixpoint |
 | `dupcheck.py` | is any function written twice? | Jaccard pairs + exact duplicates; exits **1** on any finding |
 | `film_cut.c` | can the engine assemble and edit a whole film? | writes y4m + wav; `--blur` for a 180° shutter, `-DWU_FILM_W/-DH` for another canvas |
 | `film_sheet.c` | does motion look right in a stream? | writes a stream and lets ffmpeg be the judge |

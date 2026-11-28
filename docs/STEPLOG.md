@@ -1828,6 +1828,26 @@ void wu_test_y4m_7_a(void)
 - **The rule this re-learns, at my own expense:** one frame cannot show you a crop. The comparison between the same
   frame at both aspects is the measurement, and it takes one extra command.
 
+### Step 0095 — minimal includes: 33 removed, and the compile-time argument refuted
+- **The doctrine** is "minimal includes, no god headers". Rather than audit by eye, `tools/min_includes.py` removes one
+  `#include "wu_*.h"` line at a time and asks the compiler whether the unit still compiles
+  (`-fsyntax-only -Werror=implicit-function-declaration`, so a missing prototype cannot pass as C89 implicit
+  declaration). An include whose removal compiles is unnecessary by definition.
+- **First version was unsound and the build proved it.** Testing each include against the ORIGINAL file reported
+  **all 27** of `wu_tests.c`'s project includes as unnecessary; removing all of them failed with `unknown type name
+  'Clip'` — two headers both declared it, so each looked removable alone and removing both broke the unit. Rewritten
+  greedy: one removal at a time, re-validated after each, iterating to a fixpoint. It then correctly removed **26 of
+  27** and kept the one that actually provides `Clip`.
+- **33 include lines across 6 units removed:** `wu_tests.c` 26, `wu_main.c` 3, and one each from `wu_aa.c`,
+  `wu_cartoon.c`, `wu_tests_ink_shadow_8.c`, `wu_tests_out_9.c`. Notable: `wu_tests.c` does not need `wu_tests.h` at
+  all, because it declares its own callees.
+- **Behaviour unchanged, as it must be:** suite **388/388** and the raster hash **`4b769e2962d17153`, 282,478 px**.
+- **The compile-time claim does not survive measurement.** Five interleaved compiles of the heaviest unit
+  (`wu_tests.c`, 26 headers lighter) against the original: **0.063–0.069 s both ways**. Twenty-six small guarded
+  headers are not where compile time goes; the code is. The hygiene argument — a unit that includes 26 things it does
+  not use is 26 undeclared couplings — is the one that stands, and it is the only one claimed from here on.
+- **Suite: 388/388.**
+
 ---
 
 ## Standing gates

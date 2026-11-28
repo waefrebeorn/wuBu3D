@@ -1,9 +1,6 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_main.h"
-#include "wu_dof.h"
-#include "wu_lut.h"
-#include "wu_post.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>

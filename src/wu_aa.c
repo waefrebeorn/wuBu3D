@@ -2,7 +2,6 @@
 #include "wu_aa.h"
 #include <string.h>
 #include <stdlib.h>
-#include "wu_math.h"
 
 static float lum8(const uint8_t *p)
 {

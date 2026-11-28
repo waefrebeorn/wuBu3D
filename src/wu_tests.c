@@ -2,32 +2,6 @@
 #define _POSIX_C_SOURCE 200809L
 /* the harness gets its includes from the shared header, so every test unit and the harness see the same set */
 #include "wu_tests.h"
-#include "wu_tests.h"
-#include "wu_dof.h"
-#include "wu_lut.h"
-#include "wu_post.h"
-#include "wu_skin.h"
-#include "wu_vis.h"
-#include "wu_cloth.h"
-#include "wu_particles.h"
-#include "wu_scatter.h"
-#include "wu_proc.h"
-#include "wu_nav.h"
-#include "wu_exr.h"
-#include "wu_denoise.h"
-#include "wu_grab.h"
-#include "wu_sim.h"
-#include "wu_brdf.h"
-#include "wu_aa.h"
-#include "wu_depth.h"
-#include "wu_cut.h"
-#include "wu_ramp.h"
-#include "wu_tex.h"
-#include "wu_glow.h"
-#include "wu_sheet.h"
-#include "wu_y4m.h"
-#include "wu_audio.h"
-#include "wu_dsp.h"
 #include <stdio.h>
 #include <string.h>
 

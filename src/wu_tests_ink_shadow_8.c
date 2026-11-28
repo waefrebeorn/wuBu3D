@@ -5,7 +5,6 @@
    edges put ink in the middle of a face, where a black surface really is 0; a sphere's 18-degree
    segments never trip the normal test and its silhouettes all carry the rim lift. */
 #include "wu_tests.h"
-#include "wu_ink.h"
 
 static double t_lum(int r, int g, int b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
 

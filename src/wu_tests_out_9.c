@@ -1,7 +1,6 @@
 #include "wu_tests.h"
 
 #include "wu_iout.h"
-#include "wu_post.h"
 
 /* 16-bit output. The queue's gate was "round-trip a frame through the writer and read back 756 unique levels or more on
    a gradient ramp" — 756 rather than 256 because eight bits is where the banding comes from: after fog, a smooth
