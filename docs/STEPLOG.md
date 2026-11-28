@@ -513,6 +513,24 @@ without the fix is not recorded here.
 - **legacy/ 18 → 16 files**, both finished.
 - **STATUS: CLOSED**
 
+### Step 0034 — navigation, and the inflation step that makes a path fit a body
+- **Claim:** A* on an open grid will happily route a point through a gap no character fits through.
+  Inflation is the difference between a path that exists and a path that can be walked.
+- **Evidence:** `src/wu_nav.c` — cost-field A* (8-connected, octile heuristic, heap), `nav_inflate`,
+  `nav_smooth` (string pull), `nav_clear_line`. Nine assertions, suite **168/168**:
+  - an open route between two cells is **20** cells, diagonally direct rather than a 38-step staircase;
+  - a wall with one gap gives a **22**-cell route that never crosses a blocked cell;
+  - a closed wall gives **0**;
+  - **inflation by 1 closes the 1-cell gap (0 cells)** while a 3-cell gap survives with one cell to spare
+    (22 cells);
+  - the smoother drops 22 waypoints to **2** and both lines still clear;
+  - **negative control** — a line straight through the wall reports not clear.
+- **My first assertion was the bug:** I claimed inflation by 1 would still leave a 1-cell gap walkable. It
+  closes it, which is exactly what inflation is for. The corrected pair — gap of 1 closes, gap of 3 keeps
+  one cell — measures the thing the function promises instead of the thing I assumed.
+- **legacy/ 16 → 15 files**, finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

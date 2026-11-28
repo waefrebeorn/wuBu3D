@@ -37,7 +37,7 @@ leaving the original is what created the problem.
 | `wubudenoise.c` | 236 | `wu_post` or `wu_vis` | denoiser for the G-buffer |
 | `exr.c` | 206 | `wu_exr` (new) | OpenEXR output with passes; today the engine writes PPM only |
 | `wubuobj.c` | 182 | **PORTED** → `src/wu_mesh.c::mesh_load_obj/save_obj` | round trip keeps the count and the corners (0.00e+00); a 4-gon stays one quad |
-| `navmesh.c` | 179 | `wu_nav` (new) | A* on an inflated grid |
+| `navmesh.c` | 179 | **PORTED** → `src/wu_nav.c` | 20-cell diagonal route, wall detour 22 cells, inflation closes a 1-cell gap and keeps a 3-cell one |
 | `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
 | `emit.c` | 155 | **PORTED** → `src/wu_particles.c` | ramp over life: birth rgba(1.00 1.00 0.80 1.00), mid a 0.80, death a 0.000 |
 | `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |

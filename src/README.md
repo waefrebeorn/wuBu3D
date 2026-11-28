@@ -24,6 +24,7 @@ module reaching into another module's internals.
 | `wu_text` | `FONT5X7`, `glyph_index`, `text_width`, `draw_text3d`, `draw_caption`, `node_face` | type and face decals |
 | `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading presets |
 | `wu_lut` | `Lut3D`, `lut_alloc/free/identity/from_curve/apply/apply_frame/write_cube/read_cube` | 3D LUT grading: trilinear lattice, `.cube` round trip |
+| `wu_nav` | `nav_inflate`, `nav_path`, `nav_smooth`, `nav_clear_line` | A* on a cost grid, agent inflation, string pulling |
 | `wu_scatter` | `Scatter`, `Instance`, `scatter_poisson`, `scatter_stats` | Poisson-disk placement, clearings, per-instance jitter |
 | `wu_proc` | `proc_fbm`, `proc_voronoi`, `proc_height_to_normal` | tileable fields and normal maps |
 | `wu_particles` | `Emitter`, `ParticleSystem`, `ps_init/step/alive/color/splat`, `FxStop` | emitters, colour ramp over life, depth-tested splat |
