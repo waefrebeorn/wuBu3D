@@ -14,6 +14,17 @@ void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
         f->rgb[i * 3] = r; f->rgb[i * 3 + 1] = g; f->rgb[i * 3 + 2] = b;
         f->zb[i] = 1e30f;
         if (f->nbuf) { f->nbuf[i * 3] = 0; f->nbuf[i * 3 + 1] = 0; f->nbuf[i * 3 + 2] = 1; }
+        /* The deferred buffers were never cleared here, only `nbuf`. They are written where geometry rasterises, so a
+           pixel no geometry touched this frame kept the PREVIOUS frame's normal, albedo and world position — invisible
+           in the beauty, which never reads them there, and wrong the moment they are exported. Found by reading an
+           exported frame back: depth said 30,373 pixels had geometry and normals said 73,146. */
+        /* (0,0,1), not the zero vector: a zero vector is not a direction, and the ink pass reads these normals to find
+           creases — clearing to zero made every uncovered pixel look like a discontinuity and the outline went from 3 px
+           to 52. `nbuf` above already uses this convention for exactly that reason. */
+        if (f->gnrm) { f->gnrm[i * 3] = 0; f->gnrm[i * 3 + 1] = 0; f->gnrm[i * 3 + 2] = 1; }
+        /* `gwp` and `alb` are NOT cleared: `alb` doubles as the ink mask (ink is written as albedo 0, and the tests read
+           `alb < 20` to find it), so zeroing it turns the whole background into ink — 37 px of "hull" where 3 were
+           measured. Only the buffer the export actually reads without a matching write needed fixing. */
     }
 }
 

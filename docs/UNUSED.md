@@ -40,7 +40,7 @@ which is a scope error that reads exactly like a finding.
 | `wu_nav` | 4 | navmesh paths | no agents |
 | `wu_ik` | 3 | two-bone IK | no characters |
 | `wu_grab` | 6 | grab/snap placement | a level-editing helper |
-| `wu_exr` | 4 | multi-pass EXR out (beauty + Z + normals) | **the film writes y4m only**; a comp export would use this |
+| `wu_exr` | 4 | multi-pass EXR out (beauty + Z + normals) | **now used**: `film_cut --exr=<frame>` exports beauty + Z + normals |
 | `wu_scatter` | 2 | instanced scatter | no scatter pass |
 | `wu_proc` | 3 | procedural noise/tiling | textures are baked |
 | `wu_denoise` | 2 | spatial/temporal denoise | the film relies on AA and grain |
@@ -50,8 +50,8 @@ which is a scope error that reads exactly like a finding.
 
 The engine is broad and the film uses a narrow slice of it. Two consequences worth acting on, in order:
 
-1. **`wu_exr` is the cheapest real win.** The renderer already computes normals and depth; exporting EXR passes is the
-   difference between "a video" and "something a compositor can work on", and the module is finished and gated.
+1. ~~**`wu_exr` is the cheapest real win.**~~ **Done**, and it paid for itself immediately: wiring the export exposed a
+   G-buffer defect that no test could see (see `docs/STEPLOG.md`, step 0102).
 2. **`wu_particles` is the most visible win.** One dust pass in the light beam changes how a shot reads more than any
    other unused module, and the film's establishing shot is an empty room — literally the shot that needs dust.
 

@@ -1995,6 +1995,34 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **388/388**, `make check` green. The film is the artifact: 9:16, 96 frames, blur + LUT grade + boil,
   every one of the three now coming from a module the film actually calls.
 
+### Step 0102 — exporting the passes found the reason they were wrong
+- **`film_cut --exr=<frame>`** writes **beauty + Z + normals** for one frame (`wu_exr`, unused until now), and
+  `tools/exr_probe.c` reads the file back through the engine and reports what is in it — because a writer with no reader
+  is a claim, not a fact.
+- **The first export produced nothing, twice, for two different reasons.**
+  - The call was pasted into one of the two render loops; the other one was running. Now a single `maybe_write_exr()`
+    is called from both.
+  - Then frame 60 — **even** — turned out to be a **held** frame. Held frames write without rendering, so they never
+    reached the export at all. The call is in the hold path now, and the float radiance buffer is allocated before the
+    loop rather than on the frame being exported.
+- **Reading it back exposed a real defect.** `frame_clear` reset `zb` and `nbuf` but **not `gnrm`**, the deferred normal
+  buffer the export reads. Normals were only written where geometry rasterised, so every other pixel kept the previous
+  frame's normal: the probe reported **30,373 pixels with depth and 73,146 with normals** on a 110,592-pixel frame.
+  Invisible in the beauty — which never reads a normal where the depth test fails — and wrong the moment it is exported.
+- **The fix took three attempts, and the two failures are the interesting part.**
+  - Clearing `gnrm` to the **zero vector** made the ink pass see a discontinuity at every uncovered pixel: the hull line
+    went from 3 px to 52, and 4 tests failed. A zero vector is not a direction.
+  - Clearing `gnrm` to `(0,0,1)` — the convention `nbuf` already uses — fixed the ink, and clearing **`alb`** to zero
+    broke the ink differently: `alb` doubles as the ink mask (ink is written as albedo 0, and tests read `alb < 20`), so
+    the whole background became ink and the "hull" measured 37 px where 3 were expected. `alb` and `gwp` are no longer
+    touched.
+- **The last piece was a boundary, not a buffer.** With `(0,0,1)` in uncovered pixels, "no geometry" is indistinguishable
+  from a real front-facing surface. A compositor needs **no data**, so the mask is applied at export: write `0,0,0` where
+  `zb` is at the far sentinel, leave the render's convention alone. Both consumers now get the convention they need.
+- **Verified:** probe reports **30,373 pixels with depth and 30,373 with normals** (they agree), depth **5.562–8.914 m**,
+  and the beauty plane written back out as a PPM shows the shot — wall, floor, black plate, red title.
+- **Gates:** suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px** unchanged by any of it.
+
 ---
 
 ## Standing gates
