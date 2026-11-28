@@ -18,11 +18,6 @@ Rules:
 
 ## OPEN
 
-### 2. PCF on the shadow lookup
-Once 1 lands, `shadow_at` is a single tap: hard stair-stepped edges. Sample 3×3 (or 4-tap rotated) and
-report the edge-pixel difference between 1 tap and 9 taps.
-Gate: shadow edge pixel count drops measurably while interior shadow area stays within 2%.
-
 ### 3. Ink line weight by depth
 `ink_pass` uses one global strength, so a close-up and a wide shot get identical line weight. Modulate
 strength with view depth (lines fade toward the fog colour at distance, like aerial perspective).
@@ -65,6 +60,32 @@ PASS  shadow: floor under the ball is darker -> 23 shadowed vs 46 lit
 Negative control: the darker-than check (lit mean must exceed shadowed mean by 1.4x) fails outright if
 the map is empty or the lookup returns 1.0 everywhere — which is exactly what the engine did before.
 Next: PCF, since one tap gives stair-stepped edges.
+
+### 2. PCF on the shadow lookup — DONE
+`shadow_at` is now `shadow_at_taps(f, p, taps, spacing)`; `shadow_at` is a one-line wrapper that reads
+`Frame.pcf` / `Frame.pcf_texels` (defaults 1 / 1.0, set in `frame_alloc`). 9 taps runs the same depth
+test on the 8 neighbour texels and averages, so the silhouette becomes a 3-level ramp instead of a
+flip. Off-map taps count as lit, matching the single tap's edge rule. Gate output:
+```
+PASS  pcf: scene renders against a shadow map -> 35766 texels, 39044 px
+PASS  pcf: one tap leaves a stair-stepped silhouette -> 944 hard edge px
+PASS  pcf: 9 taps cut the hard edge px -> 944 -> 54 (94% fewer)
+PASS  pcf: partial shadow px exist only with taps -> 0 -> 3560
+PASS  pcf: the filter moves px on the silhouette only -> 3560 px changed
+PASS  pcf: interior shadow area holds within 2% -> 1858 vs 1858 px of 33830 (0.00% off)
+PASS  pcf: the shade pass uses it -> 3560 px differ, max channel diff 74
+PASS  pcf: interior px with an unchanged term shade identically -> 32998 px, max diff 0, 832 touched
+```
+77 passed, 0 failed (the binary printed 60 before this item). "Hard edge" = an adjacent pixel pair
+flipping the shadow term by more than half the range; the term is sampled per visible pixel from the
+G-buffer world position, so it is the number the shade pass consumes. Negative control: collapse the
+tap loop to one sample (`if (taps >= 0)`) and 4 of the 8 checks fail — 944 -> 944 (0% fewer), penumbra
+0 -> 0, 0 px moved, 0 px differ — and the binary exits 1.
+Found on the way, because "keep both binaries green" could not be met without it: `wu_set_parent`
+detached a node but left `scene.root->last` pointing at it, so the next root append followed the stale
+tail into the moved subtree. That is why the host's layout script lost p3 and then segfaulted on the
+NULL lookup, and why `wu.count()` read 1 instead of 2. `node_detach` now repairs the tail; host prints
+17 passed, 0 failed (it segfaulted before this fix).
 
 ---
 

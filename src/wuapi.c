@@ -94,9 +94,7 @@ static int wu_set_parent(Wu *e, const char *child, const char *parent)
 {
     Node *c = wu_node(e, child), *p = wu_node(e, parent);
     if (!c || !p) return 0;
-    Node **pp = &e->scene.root->child;
-    while (*pp && *pp != c) pp = &(*pp)->sibling;
-    if (*pp == c) *pp = c->sibling;
+    node_detach(c);                  /* also repairs scene.root->last; see node_detach in wu3d.c */
     node_add(p, c);
     return 1;
 }
