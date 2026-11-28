@@ -78,7 +78,16 @@ float post_soft_particle(float particle_z, float scene_z, float fade);
 /* Screen-space contact shadow: darken a receiver that has an occluder within `reach` pixels and closer than
    max_diff. Returns a 0..1 multiplier (1.0 = nothing above it), never zero — a contact shadow that reaches
    black reads as a hole, not as shading. */
-float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_diff);                     /* exposed for the tests: the fit, not a black box */
+float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_diff);
+
+/* Lens flare: finds the energy-weighted centroid of everything brighter than `threshold` and lays a chain of
+   ghost discs along the line through the frame centre. Returns the number of sources found (0 = no flare,
+   which is the negative control: a frame with no highlight must gain no ghosts). */
+int post_lens_flare(Frame *f, float threshold, float amount);
+
+/* Procedural caustic: a cheap interference pattern for water-lit surfaces. Deterministic in (x, y, t) with
+   no state, so two calls with the same time always agree — that is what makes it usable in a render farm. */
+float post_caustic(float x, float y, float t);                     /* exposed for the tests: the fit, not a black box */
 void  post_linearise(const uint8_t *in, float *out, int n);
 void  post_encode(const float *in, uint8_t *out, int n);
 

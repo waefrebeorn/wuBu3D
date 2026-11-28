@@ -250,3 +250,47 @@ float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_dif
     /* the floor is 0.35, not 0: a contact shadow that reaches black reads as a hole in the floor */
     return 0.35f + 0.65f * best;
 }
+
+int post_lens_flare(Frame *f, float threshold, float amount)
+{
+    if (!f || !f->rgb || amount <= 0.0f) return 0;
+    int w = f->w, h = f->h;
+    float bx = 0.0f, by = 0.0f, energy = 0.0f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            /* luminance, not the red channel: a blue-white highlight has almost no red and would be
+               invisible to a red-only test */
+            const uint8_t *p = f->rgb + ((size_t)y * w + x) * 3;
+            float b = (0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2]) / 255.0f;
+            if (b > threshold) { bx += (float)x * b; by += (float)y * b; energy += b; }
+        }
+    if (energy < 1e-4f) return 0;
+    bx /= energy; by /= energy;
+    float cx = 0.5f * (float)w, cy = 0.5f * (float)h;
+    for (int g = 1; g <= 4; ++g) {
+        float t = -0.55f * (float)g;
+        float gx = bx + (bx - cx) * t, gy = by + (by - cy) * t;
+        float rad = 8.0f + 6.0f * (float)g;
+        for (int y = (int)(gy - rad); y <= (int)(gy + rad); ++y)
+            for (int x = (int)(gx - rad); x <= (int)(gx + rad); ++x) {
+                if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                float dx = (float)x - gx, dy = (float)y - gy;
+                float d = sqrtf(dx * dx + dy * dy) / rad;
+                if (d > 1.0f) continue;
+                float a = (1.0f - d) * (1.0f - d) * amount * 0.25f / (float)g;
+                for (int c = 0; c < 3; ++c) {
+                    int v = (int)((float)f->rgb[((size_t)y * w + x) * 3 + c] + a * 255.0f);
+                    f->rgb[((size_t)y * w + x) * 3 + c] = (uint8_t)(v > 255 ? 255 : v);
+                }
+            }
+    }
+    return 1;
+}
+
+float post_caustic(float x, float y, float t)
+{
+    float a = sinf(x * 9.0f + t * 1.7f) * sinf(y * 8.0f - t * 1.3f);
+    float b = sinf((x + y) * 6.0f - t * 2.1f);
+    float c = sinf((x - y) * 7.0f + t * 1.1f);
+    return clampf(0.5f + 0.35f * (a + 0.6f * b + 0.4f * c), 0.0f, 1.0f);
+}

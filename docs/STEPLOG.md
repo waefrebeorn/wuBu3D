@@ -849,6 +849,31 @@ without the fix is not recorded here.
   UV, planar reflect, unlit, POM, displace, caustic.
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0052 — `render3.c` closes: 22 of 22 accounted for
+- **Claim:** the whole file was a feature menu, and every item was either a pure function with a physical
+  property to assert, or a duplicate of something the engine already has.
+- **Final disposition:**
+  - `wu_depth` — reversed-Z, depth resolution, cube UV, planar reflection, POM, displacement;
+  - `wu_post` — lens flare, caustic (on top of the earlier exposure/sharpen/outline/soft-particle/contact);
+  - `wu_brdf`, `wu_aa` — as before;
+  - `unlit` — an identity function; the engine has the flag, so it is a duplicate, not a port.
+- **Evidence for this batch, suite **274/274**:
+  - resolution degrades with z SQUARED — **0.00298** at 100, **0.01192** at 200 (exactly 4×);
+  - a 24-bit buffer steps **0.2980** units at 1000 with n=0.1, and 16 bits is ~256× coarser;
+  - +X and −X land on cube faces **0 / 1**; a zero direction still picks a face rather than dividing by zero;
+  - planar reflection fixes the plane (**2.00**) and mirrors height (**−1.00**);
+  - POM: a flat field is hit on layer **1** at the original uv; full depth is reached on the **last** layer
+    with the sample displaced (u 0.4825); an unreachable height is a clean miss returning the ORIGINAL uv;
+  - displacement moves **only** along the normal (y 2.00 → 4.00, x unchanged);
+  - lens flare: no highlight → **0** ghosts and a byte-identical frame; one spot → **1** source and the
+    opposite ghost brightens **30 → 75**;
+  - the caustic is deterministic (**0.5789** twice) and varies across the surface.
+- **A wrong expectation caught:** I predicted that a height of 1.0 would be a miss. It is the *deepest
+  reachable* value and the march hits it on the final layer — the function was right and my reading of
+  "impossibly deep" was wrong. A height of 2.0 is the actual miss, and that case now exists separately.
+- **legacy/ 3 → 2 files.** Remaining: `render2.c` and `sim3.c`'s unported baking/interchange half.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
