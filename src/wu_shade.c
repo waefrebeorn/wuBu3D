@@ -3,6 +3,19 @@
 #include "wu_shade.h"
 #include <string.h>
 #include <time.h>
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
+
+/* Does the rim's reciprocal length use the div-free instruction on this target? One definition, because the negative
+   control for the suite's op-count gate flips exactly this: while these were two separate #if defined(__SSE__)
+   blocks, forcing the old path left shade_rim_divfree() still answering 1 and the test believed it. A question about
+   which code is compiled has to be answered by the same condition that compiles it. */
+#if defined(__SSE__)
+#define WU_RIM_DIVFREE 1
+#else
+#define WU_RIM_DIVFREE 0
+#endif
 
 
 /* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
@@ -96,6 +109,49 @@ float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
 
 float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->shadow.pcf_texels); }
 
+/* ---------------------------------------------------------------- the rim's reciprocal length
+
+   `1.0f / sqrtf(x)` is two serialising instructions — sqrtss then divss — and shade_pixel used to pay both for a
+   vector it immediately threw away. `_mm_rsqrt_ss` is one instruction that is accurate to ~12 bits; that is not
+   enough on its own: the 1.2e-4 relative error moves the rim by up to 1.5e-3, which is 0.07 of an 8-bit level before
+   the rim's 255*0.18 scale, and about 3 % of channel values would round to a different level. One Newton step takes
+   the relative error to 1.3e-7 — the same as divss. A probe over 400,000 view/normal pairs found the largest rim
+   disagreement 2.98e-07 (one float ulp) and not one 8-bit level moved; the suite gates the same thing over 65,536
+   samples. So: estimate, one step, no division.
+
+   This is NOT the "bit-trick rsqrt with two Newton steps" the old comment measured as slower than a pipelined sqrtss
+   (lighting 8.83 -> 12.73 ms). That was an integer-bit hack refining through extra multiplies per step; this is one
+   hardware instruction and three multiplies.
+
+   The counters cost one load and one not-taken branch per pixel when switched off (g_shade_count == 0), which is what
+   the shipped build runs; the suite switches them on to prove which instructions the rim path actually issues
+   instead of asserting it in a comment. tools/shadeab.c prints the guard's cost so "free" is a measurement. */
+unsigned long g_shade_ops[SHADE_OP_N];
+int g_shade_count;
+
+/* The inline core. `shade_rsqrt` is public so the suite can gate its accuracy, but a public function is a call per
+   pixel: with the maths only reachable through it, shadeab measured the shader 0.5 ns/px SLOWER than the frozen
+   pre-change module it is supposed to beat. So the maths lives here, shade_pixel calls this, and the public name is
+   a wrapper for callers outside the hot loop. */
+static inline float rim_rsqrt(float x)
+{
+#if WU_RIM_DIVFREE
+    float r = _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x)));
+    if (g_shade_count) g_shade_ops[SHADE_OP_RIM_RSQRT]++;
+    return r * (1.5f - 0.5f * x * r * r);
+#else
+    /* no SSE: the old pair, and the counters say so rather than pretending the path is the fast one */
+    float s = sqrtf(x);
+    if (g_shade_count) { g_shade_ops[SHADE_OP_RIM_SQRT]++; g_shade_ops[SHADE_OP_RIM_DIV]++; }
+    return 1.0f / s;
+#endif
+}
+
+float shade_rsqrt(float x) { return rim_rsqrt(x); }
+
+/* what the rim path issues, for a caller that wants to check rather than trust: 1 = div-free. */
+int shade_rim_divfree(void) { return WU_RIM_DIVFREE; }
+
 /* the lighting model, once, for a surface point. Forward mode calls it per fragment (so overdraw pays
    for it several times); deferred calls it once per visible pixel. Keeping it one function is what makes
    "deferred equals forward" a checkable claim instead of two shaders that drift. */
@@ -122,10 +178,11 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
     float sh = 0.35f + 0.65f * shadow_at(f, wp);
     sr *= sh; sg *= sh; sb *= sh;
     V3 vd = vsub(cam->eye, wp);
-    /* measured: the bit-trick rsqrt with two Newton steps is SLOWER than a pipelined sqrtss on this CPU
-       (lighting 8.83 -> 12.73 ms), so the reciprocal stays hardware. Leave the note, not the code. */
-    V3 ev = vmul(vd, 1.0f / sqrtf(vdot(vd, vd) + 1e-9f));
-    float rim = 1.0f - fabsf(vdot(nrm, ev));
+    /* The rim needs |n.v| with v normalised, and nothing else needs the vector. Forming `ev` costs a sqrtss
+       plus a divss plus three multiplies to scale a vector that is used once; `dot(n,v) * rsqrt(|v|^2)` is the
+       same quantity from one instruction and three multiplies fewer. Item 11, candidate 1: skinning the rim's
+       normalise. See shade_rsqrt() for why the estimate gets a Newton step and how much it moves a pixel. */
+    float rim = 1.0f - fabsf(vdot(nrm, vd) * rim_rsqrt(vdot(vd, vd) + 1e-9f));
     rim = rim * rim * rim * 0.18f;
     float r = col[0] * sr + 255.0f * rim;
     float g = col[1] * sg + 255.0f * rim;

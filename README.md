@@ -8,7 +8,8 @@ scripting hosts that exist (Lua, and a .WET applet) drive the same C core rather
 The claim is small enough to check in a minute:
 
 ```bash
-make wu3d && ./wu3d          # 362 assertions, 0 failed, no warnings with -Wall -Wextra
+make wu3d && ./wu3d          # 388 assertions, 0 failed, no warnings with -Wall -Wextra
+make check                   # every gate below, including two that render and compare bytes
 ```
 
 ---
@@ -50,14 +51,19 @@ Every number below is asserted in the suite or printed by the program that produ
 
 | what | number |
 |---|---|
-| assertions | **362 passing, 0 failing**, no warnings under `-Wall -Wextra` |
-| modules / public functions | 50 / 311 — no hand-written file over 530 lines |
+| assertions | **388 passing, 0 failing**, no warnings under `-Wall -Wextra` |
+| modules / public functions | **64 translation units, 54 headers, 344 public functions** — largest hand-written file **477 lines**, and no function written twice (Jaccard ≥ 0.85: none) |
+| C11 only | `make pedantic` — **0 warnings** across 63 units under `-std=c11 -pedantic` |
+| no god headers | every one of the 54 headers compiles alone; a unit including only `wu_main.h` pulls **16** project headers, not 50 |
+| the edit is data | the same film declared in C and in `examples/film.lua` renders **byte-identical** — 96 frames, 31,851,111 bytes |
 | a film from a record | 3 shots, **4.000000 s**, 96 frames, **82 drawn / 14 held** on twos |
 | the hold costs nothing | hold vs `--no-hold`: **byte-identical streams**, 8636 ms vs 9841 ms |
 | synthesised sound, no sample library | thud + whoosh + tick through a delay and an 8-line FDN → **−22.6 dB mean, −1.3 dB peak** |
 | the reverb's own claim | reports RT60 **1.50 s**, measures **1.35 s** from its impulse response |
 | text | frame caption and in-world tile byte-identical, **38,577 ink px** each |
 | an assembled frame | mean luminance **97.4** over **91 %** of pixels, byte-identical when built twice |
+| multi-pass export | beauty + Z + normals; read back, **30,373 pixels with depth and 30,373 with normals** agree, depth 5.562–8.914 m |
+| every film flag | `--blur`, `--grade`, `--boil` each change the picture; `--exr` writes a file and leaves it byte-identical |
 
 ---
 
@@ -92,11 +98,33 @@ wua/        the Lua host, split into engine / bindings / tests / main
 wet/        the .WET applet host: an editor over the film record
 examples/   film.lua — the edit as a script
 docs/       STEPLOG, DEFECTS, STYLE_STELLAN, RESEARCH_100, ENGINE_INVENTORY, MIGRATION
-renders/    NOT in the repository — the tools write here on your machine
+renders/    the films and exported frames that are in the repository, for inspection without a build
 ```
 
 `make wu3d` builds the suite. `make host` builds the Lua host (fetches Wua). `make wet` builds the applet host
 (fetches WET and links the same Wua — one VM in the tree). Nothing else is required.
+
+### The gates
+
+`make check` runs all of them; each prints its number and exits non-zero on failure.
+
+| gate | what it refuses to accept |
+|---|---|
+| `pedantic` | any warning, under `-std=c11 -pedantic`, across every unit |
+| `headers` | a header that does not compile on its own |
+| `dupcheck` | the same function written twice, or two near-identical ones past Jaccard ≥ 0.85 |
+| `lua_gate` | a C record and `examples/film.lua` that are not the same film — **fails if the two differ by one byte** |
+| `wet_gate` | an applet whose numbers do not move when the script does — a rebuilt record cannot pass |
+| `flags_gate` | a flag that parses and does not reach the pixels; or an export that perturbs the film it exports |
+
+Cost, measured rather than hoped: a full `make check` from cold took **400 s on one loaded core** here (the two
+byte-comparison gates render six films between them), and the `pedantic` rebuild dominates. Run the suite alone
+(`./wu3d`, 388 assertions) for a fast loop.
+
+Two of these exist because of a defect that no unit test could see: a finished component sitting unwired (a 3D LUT the
+film never called, an EXR export pasted into the render loop that was not running) and a second description of the same
+film drifting from the first on one shot's exposure. Both are classes, not incidents — so both now have a gate that
+compares across the boundary instead of inside it.
 
 ---
 

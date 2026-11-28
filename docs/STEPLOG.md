@@ -2070,6 +2070,32 @@ void wu_test_y4m_7_a(void)
   pedantic (0 warnings / 63 TUs), headers (54/54), **lua_gate** (C record == Lua record, 31,851,111 bytes),
   **wet_gate** (applet tracks the script), dupcheck (0 findings).
 
+### Step 0105 — a gate for the defect class itself: does the flag reach the pixels?
+- **Three of the defects in this stretch were one shape** — a thing that existed, was correct in isolation, and was not
+  connected to what ships: the LUT the film never called, the `--exr` pasted into a loop that was not running, the
+  `--boil=0.02` that was wired and moved less than a pixel. Every unit test passed in all three cases, because the unit
+  was right and the *connection* was missing.
+- **`tools/flags_gate.sh` renders and compares bytes**: the renderer twice with no flags (must be identical),
+  then `--boil`, `--grade`, `--blur` (each must differ from the baseline), then `--exr=60` (must write a file **and
+  leave the picture byte-identical** — an export is a side effect, not an edit).
+- **Proved the gate can fail before trusting it.** A renderer built with the boil guard sed'd to `if (0 && boil > 0.0f)`
+  — parses the flag, ignores it — makes the gate report exactly
+  *"boil: parsed but the picture is byte-identical — the flag is not connected"* and exit non-zero. A gate that cannot
+  fail is decoration.
+- **A caveat the control exposed:** the broken build also had a **different baseline** (`24610a52…` vs `91120e1f…`) purely
+  from `-O2` versus `-O3 -march=native`. FMA and vectorisation reorder float arithmetic, so byte-identity is a property
+  **within one build**, never across builds. Every comparison in `flags_gate` and `lua_gate` is between runs of the same
+  binary, which is what those gates need and all they can honestly claim.
+- **Gates:** `make check` is now **six** — pedantic, headers, lua_gate, wet_gate, **flags_gate**, dupcheck — and a full
+  cold run took **400 s** on this box's one effective core (the two comparison gates render six films between them, and
+  the pedantic rebuild dominates). Measured, and stated in the README, so nobody assumes `check` is a fast loop; `./wu3d`
+  is the fast loop.
+- **README brought back in line with the tree** while the gates ran: it still claimed **362 assertions** and
+  **50 modules / 311 functions** — the numbers were from before the splits — and it did not mention a single gate. Now:
+  388 assertions, 64 translation units, 54 headers, 344 public functions, largest hand-written file 477 lines, and a
+  table of the six gates with what each refuses to accept. A README is a set of claims about the repository like any
+  other, and this one had been decaying since the first split.
+
 ---
 
 ## Standing gates

@@ -34,6 +34,25 @@ host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -o wu3d_host wua/wua_engine.c wua/wua_bind.c \
 	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WUA)/src/*.o -lm
 
+# shadeab: the shader A/B rig. Links tools/shade_old.c — the pre-item-11 shader, frozen as its own TU — next to the
+# engine's wu_shade.c, so the two are measured against each other in one process, alternating, with the same linkage.
+# It reports PROCESS CPU time, not wall: this container is throttled to a fifth of a core (measured cpu/wall 0.20),
+# and a wall-clock benchmark here reports the throttle window.
+.PHONY: shadeab
+shadeab: $(OBJS) tools/shade_old.c tools/shadeab.c
+	$(CC) $(CFLAGS) -Isrc -c tools/shade_old.c -o $(OBJ)/shade_old.o
+	$(CC) $(CFLAGS) -Isrc -o shadeab tools/shadeab.c $(OBJ)/shade_old.o $(SHIP_OBJS) -lm
+
+# shadebench: shade_pixel alone, no G-buffer and no rasteriser — "is the cost the shader or the buffers".
+.PHONY: shadebench
+shadebench: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Dg_pass=sb_pass -Dg_fail=sb_fail -o shadebench tools/shadebench.c $(SHIP_OBJS) -lm
+
+# tilebench: the scene item 6 was judged on, and the raster/shade/fog decomposition.
+.PHONY: tilebench
+tilebench: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Dg_pass=tb_pass -Dg_fail=tb_fail -o tilebench tools/tilebench.c $(OBJS) -lm -lpthread
+
 # film_lua: the renderer with the edit loadable from a Wua script. Same engine objects, plus the VM, plus the film
 # bindings — so `--lua=examples/film.lua` renders the picture from the record the host already renders the sound from.
 .PHONY: film_lua
@@ -51,6 +70,12 @@ lua_gate: film_lua
 	@./film_lua /tmp/gate_l.y4m /tmp/gate_l.wav --lua=examples/film.lua >/dev/null 2>&1
 	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
+
+# flags_gate: every film flag must change the output, and the EXR export must not. Fails on a flag that parses and does
+# nothing — proven by breaking one and watching it fail.
+.PHONY: flags_gate
+flags_gate: film_lua
+	@sh tools/flags_gate.sh ./film_lua
 
 # wet_gate: the applet must read the same record the renderer renders. It used to build a fourth copy of the film in C;
 # the gate points it at a modified script and requires its numbers to move, which a rebuilt record cannot do.
@@ -110,7 +135,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers lua_gate wet_gate
+check: pedantic headers lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

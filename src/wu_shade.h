@@ -16,6 +16,17 @@ float fast_exp_neg(float);
 float shadow_at_taps(Frame *, V3 , int , float);
 float shadow_at(Frame *, V3);
 void shade_pixel(Frame *, Cam *, V3 , V3 , const uint8_t col[3], float , float o[3]);
+
+/* The rim's reciprocal length: 1/sqrtf without the division. Accurate to 1 ulp after its Newton step, so the
+   quantised image does not move; the counters let the suite prove which instructions the rim path issues
+   (g_shade_count == 0 leaves one not-taken branch per pixel, which is what the shipped build runs). */
+float shade_rsqrt(float x);
+int shade_rim_divfree(void);
+/* Only the rim's reciprocal length is counted — not the light loop's square roots or its divisions. The counters
+   say what one named operation issued, which is the claim the suite gates. */
+enum { SHADE_OP_RIM_SQRT = 0, SHADE_OP_RIM_DIV = 1, SHADE_OP_RIM_RSQRT = 2, SHADE_OP_N = 3 };
+extern unsigned long g_shade_ops[SHADE_OP_N];
+extern int g_shade_count;
 void shade_pass(Frame *, Cam *);
 
 /* --- material terms, ingested from legacy/shade.c ------------------------------------------------
