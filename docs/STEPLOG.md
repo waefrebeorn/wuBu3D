@@ -1809,6 +1809,25 @@ void wu_test_y4m_7_a(void)
 - **Suite: 388/388.** Two new tools (`tilebench`, `shadebench`) and `tools/pxhash.h`; no engine code changed, because
   nothing measured so far justifies changing it.
 
+### Step 0094 — 9:16 output, and a diagnosis I made from one picture
+- **The format:** every reference short in the census is portrait (1080×1440, 1080×1920); this film is 4:3. The width
+  and height are compile-time macros now, so a vertical cut is `-DWU_FILM_W=540 -DWU_FILM_H=960` with no code change —
+  `cam_make`'s fov is **vertical** (`f = h/2 / tan(fov/2)`), so the same 44–58° keeps the vertical framing and narrows
+  the sides, which is what a vertical frame of a mostly-vertical composition wants.
+- **The title card reads better in 9:16 than in 4:3.** "THE ROOM" on its red plate fills the frame; the landscape
+  version had more dead space either side.
+- **Then I made a mistake worth recording.** Shot 1 at 9:16 came back as an empty wall and an empty floor, and I
+  concluded the narrow field had **cropped the subject out** — that this was the in-engine version of centre-cropping a
+  wide frame, the thing this project's own notes warn about. So I wrote `fov_for_canvas()`: hold the **horizontal**
+  field constant and let the vertical adapt, which turns 58° at 4:3 into **105°** at 9:16.
+- **It did not bring the subject back, because the subject was never there.** Frame 20 of the *landscape* render is the
+  same empty room. The establishing shot is an empty room by design; the boxes belong to the later shots. The
+  "crop" was a conclusion drawn from a single image with nothing to compare it to.
+- **Reverted.** The conversion is gone, not left in the tree as an unused helper: it changes every frame of the film to
+  solve a problem that does not exist, and a function nobody calls is a claim nobody checks.
+- **The rule this re-learns, at my own expense:** one frame cannot show you a crop. The comparison between the same
+  frame at both aspects is the measurement, and it takes one extra command.
+
 ---
 
 ## Standing gates
