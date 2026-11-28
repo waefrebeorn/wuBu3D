@@ -27,7 +27,7 @@ leaving the original is what created the problem.
 |---|---|---|---|
 | `wuburaster.c` | 741 | **PORTED** → its McGuire OIT falloff became `wu_vis::oit_weight`, now the ONE weight `oit_add` uses (the engine had a linear ramp that went to zero at a fixed depth). Rasteriser, shadow map and the demo `main` were superseded by `wu_raster`/`wu_shadow`/`wu_main` | near 62.5 vs far 0.2, clamps 0.0100/3000, alpha 0 → 0 |
 | `render2.c` | 559 | `wu_shade` / `wu_raster` | per-feature check against what already exists; port only the gaps |
-| `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
+| `sim3.c` | 529 | **PARTLY PORTED** → `src/wu_sim.c` (integrate, plane contact, spring, boids). Still here: `spline`, `polyline_length`, `impostor`, `atlas_pack`, `decal_project`, `irradiance`, `morph`, `splat_cov`, `gltf_material`, `channel_sample`, `auto_tangent`, `rgbe_encode`, `vt_tile`, `boxmap`, `ridged` — the payoff half (interchange/baking) waits for an importer that would use it | step v −4.900/y 7.550, contact vy 1.500, spring energy 2.500→10.000 (4×), boid steer 2.000, empty flock 0 |
 | `rig.c` | 387 | **PORTED** → `wu_skin` (`skin_weights_by_distance`, `skin_adjacency_quads`, `skin_smooth`, `skin_topk`, `skin_autorig`) and `wu_ik` (`ik2`, `fabrik`) | 15 joints; head 0.786 > torso 0.456 > foot 0.046; hands ±0.160; hips inboard; parent chain intact; flat mesh refused |
 | `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
 | `shade.c` | 371 | **PARTLY PORTED** → alpha test (`Quad.alpha` + `Frame.alpha_ref`) and the G-buffer writer are in `wu_shade`/`wu_raster`. Still here: `wubu_nmap`, `wubu_sss`, `wubu_cull`, `wubu_fog` |

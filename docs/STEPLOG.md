@@ -726,6 +726,26 @@ without the fix is not recorded here.
 - **legacy/ 5 → 4 files.**
 - **STATUS: CLOSED**
 
+### Step 0046 — motion, and why semi-implicit is not a detail
+- **Claim:** a simulation step needs four primitives and nothing else: integration, plane contact, a spring,
+  and flocking. The other fifteen functions in `legacy/sim3.c` are interchange and baking, which want an
+  importer before they want an engine core.
+- **Evidence:** new module `src/wu_sim.c`, pure functions with no globals and no frame. Suite **222/222**:
+  - one step of gravity → **v −4.900**, **y 7.550** — the position used the NEW velocity, not the old one;
+  - drag decays **10.000 → 8.333** and can never flip a sign;
+  - contact reflects the normal component only: vy **−3 → +1.5** at restitution 0.5, while vx stays 1.0;
+  - **negative control** — a body above the plane is untouched (hit 0);
+  - a spring at rest length produces **0.00e+00** energy and no acceleration;
+  - a stretched spring's energy quadruples when the extension doubles (**2.500 → 10.000**), so it is k·x²/2
+    and not k·x;
+  - a lagging boid steers toward its flock (**+2.000**); **negative control** — an empty flock steers nowhere.
+- **Why semi-implicit:** explicit Euler adds energy to an orbit instead of removing it, and the error stays
+  invisible until the orbit spirals out. The assertion checks the position against `v_new·dt` specifically,
+  because that is the whole difference and it is one line.
+- **legacy/ stays at 4** — `sim3.c` remains, marked partly ported, with its fifteen unported functions named
+  in the table rather than forgotten.
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates

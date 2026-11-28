@@ -14,6 +14,7 @@
 #include "wu_exr.h"
 #include "wu_denoise.h"
 #include "wu_grab.h"
+#include "wu_sim.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2161,6 +2162,56 @@ void test_all(void)
         CHECK(rc_flat != 0, "rig: a flat mesh is refused, not rigged to nonsense -> rc %d", rc_flat);
 
         mesh_free(&body); mesh_free(&flat);
+    }
+
+    /* --- motion: integration, contact, springs, flocking --- */
+    {
+        /* gravity for one step: v must be exactly g*dt, and p must use the NEW v (semi-implicit) */
+        V3 p = v3(0, 10, 0), v = v3(0, 0, 0);
+        sim_integrate(&p, &v, v3(0, -9.8f, 0), 0.5f, 0.0f);
+        CHECK(fabsf(v.y + 4.9f) < 1e-5f && fabsf(p.y - (10.0f - 4.9f * 0.5f)) < 1e-5f,
+              "sim: semi-implicit step uses the NEW velocity -> v %.3f, y %.3f", v.y, p.y);
+
+        /* drag can only ever remove speed, never add it */
+        V3 vd = v3(10, 0, 0);
+        sim_integrate(&(V3){0, 0, 0}, &vd, v3(0, 0, 0), 0.1f, 2.0f);
+        CHECK(vd.x > 0.0f && vd.x < 10.0f, "sim: drag decays speed without sign flips -> %.3f", vd.x);
+
+        /* contact: a body under the plane is pushed back and its normal velocity is reflected */
+        V3 cp = v3(0, -0.5f, 0), cv = v3(1, -3, 0);
+        int hit = sim_collide_plane(&cp, &cv, 0.0f, 0.5f);
+        CHECK(hit == 1 && fabsf(cp.y) < 1e-6f && fabsf(cv.y - 1.5f) < 1e-5f && fabsf(cv.x - 1.0f) < 1e-5f,
+              "sim: a contact reflects the normal component only -> y %.3f, vy %.3f", cp.y, cv.y);
+
+        /* negative control: above the plane, nothing happens at all */
+        V3 up_p = v3(0, 2, 0), up_v = v3(0, -1, 0);
+        int miss = sim_collide_plane(&up_p, &up_v, 0.0f, 0.5f);
+        CHECK(miss == 0 && up_p.y == 2.0f && up_v.y == -1.0f,
+              "sim: a body above the plane is untouched -> hit %d", miss);
+
+        /* spring: at rest length there is no force at all */
+        V3 sp = v3(1, 0, 0), sv = v3(0, 0, 0);
+        float e0 = sim_spring(&sp, &sv, v3(0, 0, 0), 1.0f, 20.0f, 0.0f, 0.016f);
+        CHECK(e0 < 1e-6f && fabsf(sv.x) < 1e-6f,
+              "sim: a spring at rest length pulls with nothing -> energy %.2e", e0);
+
+        /* stretched: the force points back to the anchor and energy scales with extension squared */
+        V3 sp2 = v3(1.5f, 0, 0), sv2 = v3(0, 0, 0);
+        float e1 = sim_spring(&sp2, &sv2, v3(0, 0, 0), 1.0f, 20.0f, 0.0f, 0.016f);
+        V3 sp3 = v3(2.0f, 0, 0), sv3 = v3(0, 0, 0);
+        float e2 = sim_spring(&sp3, &sv3, v3(0, 0, 0), 1.0f, 20.0f, 0.0f, 0.016f);
+        CHECK(sv2.x < 0.0f && e2 > e1 * 3.9f && e2 < e1 * 4.1f,
+              "sim: a stretched spring pulls inward with energy ~ extension^2 -> %.3f vs %.3f", e1, e2);
+
+        /* boids: a boid lagging behind its flock steers toward it */
+        V3 flock[3] = {v3(1, 0, 0), v3(2, 0, 0), v3(3, 0, 0)};
+        V3 vel[3] = {v3(1, 0, 0), v3(1, 0, 0), v3(1, 0, 0)};
+        V3 steer = sim_boids(v3(0, 0, 0), v3(-1, 0, 0), flock, vel, 3, 0.5f, 1.0f, 1.0f, 1.0f);
+        CHECK(steer.x > 0.0f, "sim: cohesion pulls a lagging boid toward the flock -> steer %.3f", steer.x);
+
+        /* negative control: a lone boid in the middle of nowhere steers nowhere */
+        V3 lone = sim_boids(v3(0, 0, 0), v3(1, 0, 0), flock, vel, 0, 0.5f, 1.0f, 1.0f, 1.0f);
+        CHECK(vlen(lone) < 1e-6f, "sim: an empty flock produces no steering -> %.3f", vlen(lone));
     }
 }
 
