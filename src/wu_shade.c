@@ -77,7 +77,10 @@ float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->
 void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float z,
                                float o[3])
 {
-    float s = 0.22f;
+    /* Per-channel since the light rig arrived: a warm key and a cool fill are the whole of art direction at this
+       level, and a scalar sum could not carry them. With the default white lights (frame_alloc sets every lcol white)
+       the three channels stay equal and every earlier render is bit-for-bit what it was. */
+    float sr = 0.22f, sg = 0.22f, sb = 0.22f;
     for (int l = 0; l < 8; ++l) {
         float inten = f->lint[l];
         if (inten <= 0.0f) continue;
@@ -86,18 +89,22 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         float dist = sqrtf(d2);
         float ndl = vdot(nrm, d) / (dist + 1e-6f);
         if (ndl <= 0.0f) continue;
-        s += ndl * inten / (1.0f + d2);
+        float k = ndl * inten / (1.0f + d2);
+        sr += k * f->lcol[l].x;
+        sg += k * f->lcol[l].y;
+        sb += k * f->lcol[l].z;
     }
-    s *= 0.35f + 0.65f * shadow_at(f, wp);
+    float sh = 0.35f + 0.65f * shadow_at(f, wp);
+    sr *= sh; sg *= sh; sb *= sh;
     V3 vd = vsub(cam->eye, wp);
     /* measured: the bit-trick rsqrt with two Newton steps is SLOWER than a pipelined sqrtss on this CPU
        (lighting 8.83 -> 12.73 ms), so the reciprocal stays hardware. Leave the note, not the code. */
     V3 ev = vmul(vd, 1.0f / sqrtf(vdot(vd, vd) + 1e-9f));
     float rim = 1.0f - fabsf(vdot(nrm, ev));
     rim = rim * rim * rim * 0.18f;
-    float r = col[0] * s + 255.0f * rim;
-    float g = col[1] * s + 255.0f * rim;
-    float bl = col[2] * s + 255.0f * rim;
+    float r = col[0] * sr + 255.0f * rim;
+    float g = col[1] * sg + 255.0f * rim;
+    float bl = col[2] * sb + 255.0f * rim;
     if (f->fogd > 0.0f) {
         float hz = fast_exp_neg(f->fogh * fmaxf(0.0f, wp.y));
         float t = clampf(1.0f - fast_exp_neg(f->fogd * z * hz), 0.0f, 1.0f);

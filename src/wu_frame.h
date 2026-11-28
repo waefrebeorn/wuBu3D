@@ -18,6 +18,9 @@ typedef struct {
     int w, h;
     V3 lights[8];
     float lint[8];
+    /* per-light colour, defaulted to white by frame_alloc. Zeroed instead, every scene would go black the first
+       time a caller set a light without a colour — init must be explicit, not a fallback inside the shader. */
+    V3 lcol[8];
     /* the shadow pass owns these; they are a pass, not part of the pixel contract */
     ShadowMap shadow;
     float fogd, fogh;

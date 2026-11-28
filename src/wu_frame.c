@@ -29,6 +29,7 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->y1 = h;
     f->shadow.pcf = 1;             /* hard edges unless a caller asks for the filter */
     f->shadow.pcf_texels = 1.0f;
+    for (int i = 0; i < 8; ++i) f->lcol[i] = v3(1.0f, 1.0f, 1.0f);   /* white until a rig says otherwise */
     f->ink_near = 2.5f;            /* inside the close-up range the line carries its full weight */
     f->ink_far = 35.0f;            /* a wide shot's back wall */
     f->ink_far_scale = 0.22f;      /* distance thins the line; it never erases it */

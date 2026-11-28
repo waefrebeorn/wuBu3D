@@ -69,6 +69,7 @@ below is the original's plus the modules added since, in one place, which is whe
 #include "wu_dsp.h"
 #include "wu_space.h"
 #include "wu_film.h"
+#include "wu_light.h"
 
 Clip make_walk(void);
 int guard_slow(StateMachine *, Engine *);

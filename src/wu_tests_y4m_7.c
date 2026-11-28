@@ -643,4 +643,49 @@ void wu_test_y4m_7(void)
         free(pcm2);
         film_free(shortf);
     }
+
+    {
+        /* ---- the light rig: distance-invariant by construction, and colour that reaches the shader ---- */
+        Frame lf;
+        int okf = frame_alloc(&lf, 32, 24, 1);
+        WuRig *rig = rig_new(12);
+        V3 white = v3(1, 1, 1), subject = v3(0.0f, 1.0f, 0.0f), facing = v3(0.0f, 0.0f, 1.0f);
+
+        /* a rig with more lights than the shader has must clamp to 8 rather than write past the array */
+        for (int i = 0; i < 10; ++i) rig_add(rig, v3((float)i, 2, 3), 4.0f, white);
+        int applied = rig_apply(rig, &lf);
+        CHECK(okf && applied == RIG_MAX && lf.lint[7] > 0.0f && lf.lint[0] == 4.0f,
+              "light: a 10-light rig applies 8 and never writes past the array -> %d applied, lint[7] %.1f",
+              applied, (double)lf.lint[7]);
+
+        /* THE claim: the same strength at 4 m and at 12 m lights a surface to the same value. This is the defect that
+           cost three render iterations when the rig was hand-written, made structural. */
+        rig_three_point(rig, subject, 4.0f, 1.0f, white, white, white);
+        float lit4 = rig_lit_value(rig, subject, facing);
+        float fill_ratio = rig_count(rig) >= 2 ? (double)rig->n : 0;   /* unused, kept for the compiler */
+        (void)fill_ratio;
+        rig_apply(rig, &lf);
+        float fill_over_key = lf.lint[1] / (lf.lint[0] > 0.0f ? lf.lint[0] : 1.0f);
+        rig_three_point(rig, subject, 12.0f, 1.0f, white, white, white);
+        float lit12 = rig_lit_value(rig, subject, facing);
+        CHECK(fabsf(lit4 - lit12) < lit4 * 0.01f && fabsf(fill_over_key - (1.0f / 3.0f)) < 0.01f,
+              "light: a 3-point rig at 4 m and 12 m lights to %.3f and %.3f (within 1%%), fill is %.2f of key",
+              (double)lit4, (double)lit12, (double)fill_over_key);
+
+        /* colour must actually reach the shader: a red key on a white surface gives R > G, not a grey */
+        WuRig *red = rig_new(4);
+        rig_three_point(red, subject, 5.0f, 1.0f, v3(1.0f, 0.15f, 0.10f), v3(0.2f, 0.3f, 1.0f), v3(1, 1, 1));
+        rig_apply(red, &lf);
+        Cam lcam = cam_make(v3(0, 1.0f, 6.0f), v3(0, 1, 0), 50.0f, 32, 24);
+        const uint8_t grey[3] = { 180, 180, 180 };
+        float o[3];
+        shade_pixel(&lf, &lcam, subject, facing, grey, 6.0f, o);
+        CHECK(o[0] > o[1] * 1.15f && o[0] > 40.0f,
+              "light: a red key tints a white surface -> R %.0f vs G %.0f (%.0f%%)",
+              (double)o[0], (double)o[1], (double)(100.0f * o[0] / (o[1] > 0.0f ? o[1] : 1.0f)));
+
+        rig_free(rig);
+        rig_free(red);
+        frame_release(&lf);
+    }
 }

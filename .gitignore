@@ -19,3 +19,9 @@ renders/*.ppm
 # the fetched runtimes
 third_party/Wua/
 third_party/WET/
+
+# asset packs are fetched on demand, never committed
+assets/cache/
+
+# compiled from src/wubuskin.c on first import
+*.so
