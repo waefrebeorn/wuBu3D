@@ -132,3 +132,36 @@ void shade_pass(Frame *f, Cam *cam)
 /* A 5x7 bitmap font for A-Z, 0-9, space and a few marks. Stellan's films are built out of readable
    type INSIDE the scene — billboards, price signs, shop fronts — and world-embedded text is also the
    cheapest way to tell a story with no voice-over. Each glyph is 7 rows of 5 bits, high bit leftmost. */
+
+/* ---------------------------------------------------------------- material terms */
+
+float shade_wrap(float ndl, float k)
+{
+    float w = clampf(k, 0.0f, 0.95f);
+    /* the wrap is on the LAMBERT term: (ndl + k) / (1 + k) keeps a lit surface's peak at 1.0 instead of
+       brightening the whole body as k rises */
+    float d = (ndl + w) / (1.0f + w);
+    return d > 0.0f ? d : 0.0f;
+}
+
+V3 shade_sss_tint(float ndl, float k, V3 tint)
+{
+    if (ndl >= 0.0f) return v3(0, 0, 0);         /* front-lit: ordinary shading already covers it */
+    float w = clampf(k, 0.0f, 0.95f);
+    /* transmission falls off as the surface turns fully away; -0.6 is the knee where skin stops glowing */
+    float t = clampf((0.6f - fabsf(ndl)) / 0.6f, 0.0f, 1.0f) * w;
+    return vmul(tint, t);
+}
+
+float shade_fog_amount(float depth, float density, float height_falloff, float y)
+{
+    if (density <= 0.0f || depth <= 0.0f) return 0.0f;
+    float d = density;
+    if (height_falloff > 0.0f) {
+        /* fog thins with height; the exponent is clamped so a high camera cannot invert the sign */
+        float hf = expf(-height_falloff * (y > 0.0f ? y : 0.0f));
+        d *= hf;
+    }
+    float a = 1.0f - expf(-d * depth);
+    return clampf(a, 0.0f, 1.0f);
+}

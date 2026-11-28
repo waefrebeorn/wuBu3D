@@ -746,6 +746,27 @@ without the fix is not recorded here.
   in the table rather than forgotten.
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0047 — material terms, out of the globals they were bound in
+- **Claim:** the legacy bound `g_sss`, `g_nmap` and `g_fogd` as globals because its rasteriser had no
+  parameter path. Per-material state in globals is exactly what a second module re-reads wrongly, so each
+  term is a pure function of its inputs here.
+- **Evidence:** `wu_shade` gained `shade_wrap`, `shade_sss_tint`, `shade_fog_amount`. Suite **232/232**:
+  - wrap 0 is **exactly** plain lambert (0.5000, and −0.2 → 0.0), so no material silently gains light;
+  - a fully lit surface keeps its peak at **1.0000** however much wrap is applied — the wrap must not
+    brighten the whole body;
+  - at ndl −0.3 the wrap carries **0.1333** where plain lambert gives 0 (the control for the same angle);
+  - back-light tint is **0.000** in front and **0.533** behind, and never exceeds the tint itself;
+  - fog: **0** at depth 0, **1.0000** far away, **0.632 at 10** vs **0.950 at 30**, density 0 is the identity;
+  - height falloff thins it with altitude: **0.950** at y=0 against **0.053** at y=20.
+- **One assertion was written badly and fixed before shipping:** `back.x < 1e-5f + 1.0f` is an upper bound
+  that bounds nothing. It now asserts the tint can only be attenuated, never exceeded — the claim I actually
+  meant to make.
+- **`wubu_nmap` is dropped, not ported:** it binds a normal map through a global and the engine has no
+  texture pipeline to sample. Porting it alone would be dead code; recorded in the table and recoverable
+  from git history, the same disposition as `wb_decal_cyl`.
+- **legacy/ 4 → 3 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

@@ -2213,5 +2213,46 @@ void test_all(void)
         V3 lone = sim_boids(v3(0, 0, 0), v3(1, 0, 0), flock, vel, 0, 0.5f, 1.0f, 1.0f, 1.0f);
         CHECK(vlen(lone) < 1e-6f, "sim: an empty flock produces no steering -> %.3f", vlen(lone));
     }
+
+    /* --- material terms: wrapped lambert, back-lit tint, fog --- */
+    {
+        /* k = 0 must be exactly plain lambert, or every material silently gains light */
+        CHECK(fabsf(shade_wrap(0.5f, 0.0f) - 0.5f) < 1e-6f && shade_wrap(-0.2f, 0.0f) == 0.0f,
+              "shade: wrap 0 is plain lambert -> %.4f", shade_wrap(0.5f, 0.0f));
+
+        /* a lit surface keeps its peak at 1.0 no matter how much wrap is applied */
+        CHECK(fabsf(shade_wrap(1.0f, 0.9f) - 1.0f) < 1e-6f,
+              "shade: wrap keeps the lit peak at 1.0 -> %.4f", shade_wrap(1.0f, 0.9f));
+
+        /* the point of the wrap: light survives past the terminator */
+        float past = shade_wrap(-0.3f, 0.5f);
+        CHECK(past > 0.05f, "shade: wrap carries light past the terminator -> %.4f at ndl -0.3", past);
+        CHECK(shade_wrap(-0.3f, 0.0f) == 0.0f, "shade: without wrap that same angle is black (control)");
+
+        /* back-lit tint only exists behind the surface */
+        V3 tint = v3(1.0f, 0.62f, 0.52f);
+        V3 front = shade_sss_tint(0.4f, 0.8f, tint);
+        V3 back = shade_sss_tint(-0.2f, 0.8f, tint);
+        /* the tint can only ever be attenuated by it, never exceed it */
+        CHECK(vlen(front) < 1e-6f && back.x > 0.3f && back.x <= tint.x + 1e-6f,
+              "shade: back-light tint appears only behind the surface -> front %.3f, back %.3f",
+              vlen(front), back.x);
+
+        /* fog: none at zero depth, saturating far away, and density 0 is the identity */
+        CHECK(shade_fog_amount(0.0f, 0.1f, 0.0f, 0.0f) == 0.0f,
+              "shade: no fog at zero depth");
+        CHECK(shade_fog_amount(1e4f, 0.1f, 0.0f, 0.0f) > 0.999f,
+              "shade: fog saturates far away -> %.4f", shade_fog_amount(1e4f, 0.1f, 0.0f, 0.0f));
+        float near_a = shade_fog_amount(10.0f, 0.1f, 0.0f, 0.0f);
+        float far_a = shade_fog_amount(30.0f, 0.1f, 0.0f, 0.0f);
+        CHECK(far_a > near_a, "shade: fog grows with depth -> %.3f at 10, %.3f at 30", near_a, far_a);
+        CHECK(shade_fog_amount(30.0f, 0.0f, 0.0f, 0.0f) == 0.0f,
+              "shade: density 0 is the identity (control)");
+
+        /* height falloff thins the fog as you climb, which is the whole reason it exists */
+        float low = shade_fog_amount(30.0f, 0.1f, 0.2f, 0.0f);
+        float high = shade_fog_amount(30.0f, 0.1f, 0.2f, 20.0f);
+        CHECK(high < low, "shade: height falloff thins fog with altitude -> %.3f low, %.3f high", low, high);
+    }
 }
 
