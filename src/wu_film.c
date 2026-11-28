@@ -96,6 +96,10 @@ cue that takes twelve parameters is a patch, not a cue. `tools/sfx_sheet.c` rema
 whoosh with a chosen frequency range); when the film needs those, the generator moves into wu_dsp with arguments and
 both callers share it. Until then, two small renderers beat one over-general one. */
 
+static int g_truncations;
+
+int film_cue_truncations(void) { return g_truncations; }
+
 static void cue_render(int cue, float gain, int at, float *l, float *r, int n, float sr)
 {
     if (cue == WU_CUE_NONE || gain <= 0.0f) return;
@@ -132,6 +136,17 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
         break;
     }
     adsr_on(&e);
+    /* A cue that outlives the buffer would otherwise be chopped mid-waveform, and a hard edge from whatever the
+       envelope happened to be at to zero is a click — the one thing an audience hears instantly and a level meter
+       never shows. Fade the last 30 ms into the edge and count it: the truncation is real information (the edit gave
+       the cue less room than the cue needs), but it must not be audible as a defect. */
+    int avail = at >= 0 ? n - at : 0;
+    int fade_from = avail;
+    if (avail < len) {
+        g_truncations++;
+        fade_from = avail - (int)(0.030f * sr);
+        if (fade_from < 0) fade_from = 0;
+    }
     for (int i = 0; i < len; ++i) {
         int idx = at + i;
         if (idx < 0 || idx >= n) continue;
@@ -152,6 +167,10 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
             v = biquad_next(&flt, osc_next(&o, WU_WAVE_SQUARE));
         }
         float s = v * adsr_next(&e) * gain;
+        if (i >= fade_from && avail > 0 && i < avail) {
+            float u = (float)(avail - i) / (float)(avail - fade_from + 1);
+            s *= u * u;                     /* squared: a linear ramp still has a corner, a squared one does not */
+        }
         l[idx] += s;
         r[idx] += s;
     }

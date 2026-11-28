@@ -1415,6 +1415,26 @@ without the fix is not recorded here.
      thing it claims about.**
 - **STATUS: CLOSED.**
 
+### Step 0077 — a cue that outlives its shot is faded and counted, not chopped
+- **The defect:** `film_cues_to_wav` sizes its buffer to the film's duration. A cue longer than its shot — a 1.2 s
+  whoosh on a 0.4 s final shot — was written until the buffer ran out and then **stopped mid-envelope**. The step from
+  whatever the envelope was at to silence is a click: audible instantly, invisible on any meter, and invisible to every
+  assertion in the suite.
+- **Now:** the last 30 ms before the edge fade on a squared curve (linear still leaves a corner), and every truncation
+  increments `film_cue_truncations()`. The truncation is *information*, not just noise: it means the edit gave the cue
+  less room than the cue needs, and that is worth knowing.
+- **Gate (361 → 362), falsifiable both ways:** a 1.2 s cue on a 0.4 s shot renders 19201 frames, **truncation count
+  +1**, **worst adjacent-sample jump 257 against a mid level of 3316** (7.8%), **last sample 617** (19% of mid) and a
+  tail mean of 311. Without the fade the last sample sits at roughly half the mid level, so `|last| < mid/2` fails.
+- **Three attempts to write this gate, and the first two are the lesson:**
+  1. `last < 60` — wrong, because the delay and the hall keep sounding after the dry cue stops; the first version was
+     measuring the reverb, not the cue.
+  2. "max jump in the last 300 frames" alone — cannot fail, because the chop happens between the end of the file and
+     the silence after it, which no in-file measurement can see.
+  3. Both bounds plus the level comparison — the version above. **A gate that cannot fail is not a gate**, and I wrote
+     two of them before noticing.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

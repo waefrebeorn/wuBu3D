@@ -85,4 +85,9 @@ float   film_cue_duration(const WuFilm *f, int i);
    room and a limiter, written as a 48 kHz stereo WAV. Returns 1 on success. */
 int     film_cues_to_wav(const WuFilm *f, float sr, const char *path);
 
+/* How many cues had to be cut short because they outlived the buffer — i.e. the last shot's cue rings past the end
+   of the film. They are faded over the last 30 ms rather than chopped, but a truncation is still information: a
+   1.2 s whoosh on a 0.4 s final shot is a cue the edit never had room for. */
+int     film_cue_truncations(void);
+
 #endif /* WU_WU_FILM_H */

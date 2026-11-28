@@ -588,4 +588,59 @@ void wu_test_y4m_7(void)
         frame_release(&df);
         frame_release(&ff);
     }
+
+    {
+        /* ---- a cue that outlives the film is faded, not chopped ----
+           A 1.2 s whoosh on a 0.4 s final shot ends mid-envelope. Writing the buffer edge there leaves a step from
+           whatever the envelope was at to zero, which is a click — audible immediately, invisible on any meter. */
+        FilmShot s2;
+        memset(&s2, 0, sizeof s2);
+        s2.set = WU_SET_STAGE; s2.fov_deg = 50.0f;
+        s2.cue = WU_CUE_WHOOSH; s2.cue_gain = 1.0f;
+        WuFilm *shortf = film_new(2, 24.0f);
+        film_add(shortf, 0.4f, 1, &s2);
+        int t0 = film_cue_truncations();
+        int wrote = film_cues_to_wav(shortf, 48000.0f, "/tmp/wu_trunc.wav");
+        int t1 = film_cue_truncations();
+        int16_t *pcm2 = NULL;
+        long bytes = 0;
+        FILE *fp = fopen("/tmp/wu_trunc.wav", "rb");
+        if (fp) {
+            fseek(fp, 0, SEEK_END); bytes = ftell(fp); fseek(fp, 0, SEEK_SET);
+            pcm2 = (int16_t *)malloc((size_t)bytes);
+            if (pcm2 && fread(pcm2, 1, (size_t)bytes, fp) != (size_t)bytes) { free(pcm2); pcm2 = NULL; }
+            fclose(fp);
+        }
+        long frames2 = pcm2 ? (bytes - 44) / 4 : 0;       /* stereo 16-bit */
+        /* A click is a STEP, not a level: the room keeps sounding after the dry cue stops, so the last sample is not
+           near zero and asserting that was measuring the wrong object (the third time this session). What a chop
+           would leave is a jump between adjacent samples at the buffer edge; a fade leaves the tail smooth. */
+        int last = 0, mid = 0, worst_jump = 0, tail_mean = 0, tail_n = 0;
+        if (pcm2 && frames2 > 400) {
+            for (long i = frames2 / 4; i < frames2 / 2; ++i) {
+                int v = abs(pcm2[i * 2]);
+                if (v > mid) mid = v;
+            }
+            for (long i = frames2 - 300; i < frames2; ++i) {
+                int a = pcm2[(i - 1) * 2], b = pcm2[i * 2];
+                int j = a > b ? a - b : b - a;
+                if (j > worst_jump) worst_jump = j;
+                tail_mean += abs(b);
+                tail_n++;
+            }
+            if (tail_n) tail_mean /= tail_n;
+            last = pcm2[(frames2 - 1) * 2];
+        }
+        /* Two bounds, because either alone can pass for the wrong reason: the last sample must be well below the
+           cue's own level (without the fade it would be sitting at ~half the mid level, and the chop happens between
+           the end of the file and the silence after it, which no in-file measurement can see), and the tail must be
+           smooth. Together they are falsifiable. */
+        CHECK(wrote && t1 == t0 + 1 && frames2 > 1000 && mid > 500 && worst_jump < 400 &&
+              tail_mean < mid / 2 && abs(last) < mid / 2,
+              "film: a 1.2 s cue on a 0.4 s shot is counted as truncated (%d) and the edge is a decay, not a chop "
+              "-> worst adjacent jump %d (mid level %d), last sample %d, tail mean %d",
+              t1 - t0, worst_jump, mid, last, tail_mean);
+        free(pcm2);
+        film_free(shortf);
+    }
 }
