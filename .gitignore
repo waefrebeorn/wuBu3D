@@ -1,24 +1,21 @@
-# build products
-__pycache__/
-*.pyc
-bin/wuburaster
-bin/wubudenoise
+# build output — regenerable, and a repository is not a build directory
+build/
+*.o
+*.d
+wu3d
+wu3d_host
+wu3d_wet
+bin/
 
-# renders and working output
-out/
-film3/
-qc/
-dist/
-*.png.tmp
-frames/
-denoised/
-graded/
+# renders are produced by the tools, not shipped: a video is not source, and git is a bad distribution channel for one
+renders/*.mp4
+renders/*.wav
+renders/*.y4m
+renders/*.ppm
+*.mp4
+*.wav
+*.y4m
 
-# scratch specs written by `demo`
-specs/demo_*.json.bak
-
-# asset packs are fetched on demand, never committed
-assets/cache/
-
-# compiled from src/wubuskin.c on first import
-*.so
+# the fetched runtimes
+third_party/Wua/
+third_party/WET/
