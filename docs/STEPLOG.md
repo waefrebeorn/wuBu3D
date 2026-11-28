@@ -164,13 +164,38 @@ without the fix is not recorded here.
 - **Gate:** publish prints `pushed ... / verified: remote main == ...` under the lock.
 - **STATUS: CLOSED**
 
+### Step 0014 — the engine could not put a word in the world
+- **Claim:** every film in this style carries its story in readable type inside the scene (billboards,
+  shop signs, one-word captions). wu3d had no text primitive at all.
+- **Evidence:** reference study `docs/REF_paper.md` (Stellan, 174.1 s, 122 cuts, mean shot 1.43 s) — the
+  sign "DRINK MORE MILK" is a world object, not an overlay. After adding a 5x7 font:
+  "MILK" -> **108 quads, 383 lit px**; four spaces -> **0 quads, 0 px**; width linear at 1.440 vs 2.880.
+- **Negative control:** the space test is the negative control for a missing-glyph bug — a fallback that
+  rendered a box would have produced quads for spaces too.
+- **Smallest real increment:** a 40-glyph bitmap table plus a quad emitter that reuses the existing
+  triangle rasteriser with a flat (unlit) flag.
+- **Gate:** `PASS text: MILK draws -> 108 quads, 383 lit px`, `PASS text: spaces draw nothing`,
+  `PASS text: width is linear in length -> 1.440 vs 2.880`; suite 60/60.
+- **STATUS: CLOSED**
+
+### Step 0015 — the ink pass was eating the type it framed
+- **Claim:** `ink_pass` marks any pixel adjacent to background or a normal/depth step. A glyph at sign
+  size is 1-2 px thick, so every letter edge qualified and the sign rendered olive instead of cream.
+- **Evidence:** the first render showed "DRINK MORE MILK" at roughly 30% of its intended brightness with
+  7,032 ink px in the frame, versus 2,842 once the order was fixed.
+- **Negative control:** the same frame re-rendered with ink before type — the sign is cream and the ink
+  count drops by 4,190 px, all of it previously landing on glyph edges.
+- **Smallest real increment:** call `ink_pass` before `draw_text3d`.
+- **Gate:** frame output `wrote /tmp/wu3d.ppm (540x960, 2842 ink px)` and the image reads cream.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 55/55 |
+| engine suite | `./wu3d` | 60/60 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |

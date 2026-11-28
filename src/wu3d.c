@@ -949,7 +949,7 @@ static inline void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t 
 /* one triangle, perspective-correct, with the barycentric operand order that matters:
    w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
 static void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
-                        int two_sided)
+                        int two_sided, int flat)
 {
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
     if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
@@ -995,6 +995,12 @@ static void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const u
             float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
             V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
                        pw * wa.z + qw * wb.z + rw * wc.z);
+            if (flat) {                     /* signs and captions: no lighting term at all */
+                f->rgb[i * 3] = col[0];
+                f->rgb[i * 3 + 1] = col[1];
+                f->rgb[i * 3 + 2] = col[2];
+                continue;
+            }
             float o[3];
             shade_pixel(f, cam, wp, nrm, col, z, o);
             f->rgb[i * 3] = to8(o[0]);
@@ -1006,7 +1012,7 @@ static void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const u
 
 static void shade_tri(Frame *f, Cam *cam, V3 a, V3 b, V3 c, V3 nrm, const uint8_t col[3])
 {
-    shade_tri_x(f, cam, a, b, c, nrm, col, 0);
+    shade_tri_x(f, cam, a, b, c, nrm, col, 0, 0);
 }
 
 /* the same rasteriser, writing a G-buffer instead of shaded colour. Deferring the shading is the
@@ -1086,6 +1092,103 @@ static void shade_pass(Frame *f, Cam *cam)
         f->rgb[i * 3 + 1] = to8(o[1]);
         f->rgb[i * 3 + 2] = to8(o[2]);
     }
+}
+
+
+/* ---------------------------------------------------------------- text in world */
+
+/* A 5x7 bitmap font for A-Z, 0-9, space and a few marks. Stellan's films are built out of readable
+   type INSIDE the scene — billboards, price signs, shop fronts — and world-embedded text is also the
+   cheapest way to tell a story with no voice-over. Each glyph is 7 rows of 5 bits, high bit leftmost. */
+static const uint8_t FONT5X7[40][7] = {
+    {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}, /* A */
+    {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}, /* B */
+    {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}, /* C */
+    {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E}, /* D */
+    {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}, /* E */
+    {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}, /* F */
+    {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}, /* G */
+    {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}, /* H */
+    {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}, /* I */
+    {0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C}, /* J */
+    {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}, /* K */
+    {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}, /* L */
+    {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}, /* M */
+    {0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11}, /* N */
+    {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}, /* O */
+    {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}, /* P */
+    {0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D}, /* Q */
+    {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}, /* R */
+    {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}, /* S */
+    {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}, /* T */
+    {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}, /* U */
+    {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}, /* V */
+    {0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11}, /* W */
+    {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}, /* X */
+    {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}, /* Y */
+    {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F}, /* Z */
+    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, /* 0 */
+    {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, /* 1 */
+    {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, /* 2 */
+    {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, /* 3 */
+    {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, /* 4 */
+    {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}, /* 5 */
+    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, /* 6 */
+    {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, /* 7 */
+    {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, /* 8 */
+    {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}, /* 9 */
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, /* space */
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04}, /* . */
+    {0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x00}, /* : */
+    {0x00, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00}, /* ! */
+};
+
+static int glyph_index(char c)
+{
+    if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= '0' && c <= '9') return 26 + (c - '0');
+    if (c == ' ') return 36;
+    if (c == '.') return 37;
+    if (c == ':') return 38;
+    if (c == '!') return 39;
+    return 36;
+}
+
+/* text width in world units, for centring a sign */
+static float text_width(const char *s, float px)
+{
+    return (float)strlen(s) * 6.0f * px;
+}
+
+/* Every lit font pixel becomes one small quad. `billboard` keeps it facing the camera, which is what a
+   shop sign or a caption card in these films does; pass 0 for a sign painted on a wall. */
+static int draw_text3d(Frame *f, Cam *cam, const char *s, V3 pos, float px, const uint8_t col[3],
+                       int billboard)
+{
+    V3 right = billboard ? cam->right : v3(1, 0, 0);
+    V3 up = billboard ? cam->up : v3(0, 1, 0);
+    V3 nrm = billboard ? vmul(cam->fwd, -1.0f) : v3(0, 0, -1);
+    float pen = -text_width(s, px) * 0.5f;
+    int quads = 0;
+    for (const char *c = s; *c; ++c) {
+        int gi = glyph_index(*c);
+        for (int row = 0; row < 7; ++row) {
+            uint8_t bits = FONT5X7[gi][row];
+            for (int cx = 0; cx < 5; ++cx) {
+                if (!(bits & (0x10 >> cx))) continue;
+                float x0 = pen + (float)cx * px, y0 = (float)(6 - row) * px;
+                V3 o = vadd(pos, vadd(vmul(right, x0), vmul(up, y0)));
+                V3 a = o, b = vadd(o, vmul(right, px)), c2 = vadd(o, vadd(vmul(right, px), vmul(up, px))),
+                   d = vadd(o, vmul(up, px));
+                shade_tri_x(f, cam, a, b, c2, nrm, col, 1, 1);
+                shade_tri_x(f, cam, a, c2, d, nrm, col, 1, 1);
+                quads += 2;
+            }
+        }
+        pen += 6.0f * px;
+    }
+    return quads;
 }
 
 /* ---------------------------------------------------------------- shadow map */
@@ -1252,7 +1355,7 @@ static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
         for (int k = 1; k + 1 < np; ++k)
-            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided);
+            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided, 0);
     }
 }
 
@@ -1610,6 +1713,40 @@ static void test_all(void)
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- text in world --- */
+    {
+        int w = 240, h = 120;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(0, 2, 4); f.lint[0] = 40.0f;
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            uint8_t white[3] = {255, 255, 255};
+            /* 0.02 units per font pixel is sub-pixel at 3 units: 108 quads drew 37 px. Sign text needs
+               to be sized for the distance it will be read from. */
+            int q = draw_text3d(&f, &cam, "MILK", v3(0, 0, -3), 0.06f, white, 1);
+            int lit = 0;
+            for (int i = 0; i < w * h; ++i) lit += f.zb[i] < 1e30f;
+            CHECK(q > 100 && lit > 100, "text: MILK draws -> %d quads, %d lit px", q, lit);
+
+            /* a space must contribute no ink at all — the classic font bug is a missing glyph that
+               renders as a box, which is only visible when a string has a gap in it */
+            Frame g;
+            if (frame_alloc(&g, w, h, 1)) {
+                g.lights[0] = v3(0, 2, 4); g.lint[0] = 40.0f;
+                int q2 = draw_text3d(&g, &cam, "    ", v3(0, 0, -3), 0.06f, white, 1);
+                int lit2 = 0;
+                for (int i = 0; i < w * h; ++i) lit2 += g.zb[i] < 1e30f;
+                CHECK(q2 == 0 && lit2 == 0, "text: spaces draw nothing -> %d quads, %d px", q2, lit2);
+                frame_release(&g);
+            }
+            /* width must scale with the string, so a sign can be centred */
+            /* 4 chars vs 8: "MILK MILK" is nine, which is why the first version was not 2x */
+            float w4 = text_width("MILK", 0.06f), w8 = text_width("MILKMILK", 0.06f);
+            CHECK(fabsf(w8 - 2.0f * w4) < 1e-5f, "text: width is linear in length -> %.3f vs %.3f", w4, w8);
+            frame_release(&f);
+        }
     }
 
     /* --- two-sided geometry (regression gate for backface culling) --- */
@@ -2235,7 +2372,14 @@ static void render_demo(void)
     scene_update(&s);
     Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
     render_scene_mt(&f, &cam, &s, 4, 1);
+
+    /* ink runs BEFORE the type: every glyph edge is a silhouette against the background, so the outline
+       pass was darkening the sign it was supposed to frame (7023 ink px, and the text read olive). */
     int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
+
+    /* a shop sign, in world, the way these films tell their story */
+    uint8_t sign_col[3] = {252, 246, 226};
+    draw_text3d(&f, &cam, "DRINK MORE MILK", v3(0.0f, 2.42f, -4.6f), 0.030f, sign_col, 0);
     write_ppm("/tmp/wu3d.ppm", &f);
     printf("wrote /tmp/wu3d.ppm (%dx%d, %d ink px)\n", W, H, inked);
     frame_release(&f);
