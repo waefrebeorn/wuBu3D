@@ -278,8 +278,10 @@ struct Node {
     Mesh mesh;              /* owned */
     int has_mesh;
     int visible;
+    int two_sided;          /* cards, leaves, decals, backdrops: drawn from both faces */
     M4 world;
     Node *parent, *child, *sibling;
+    Node *last;             /* tail of the child list, so appending is O(1) instead of O(n) */
 };
 
 static Node *node_new(const char *name, V3 pos)
@@ -303,10 +305,14 @@ static void node_add(Node *parent, Node *child)
 {
     child->parent = parent;
     child->sibling = NULL;
-    if (!parent->child) { parent->child = child; return; }
-    Node *k = parent->child;
-    while (k->sibling) k = k->sibling;
-    k->sibling = child;
+    if (!parent->child) { parent->child = parent->last = child; return; }
+    if (!parent->last) {                       /* tail unknown (a child was detached): find it once */
+        Node *k = parent->child;
+        while (k->sibling) k = k->sibling;
+        parent->last = k;
+    }
+    parent->last->sibling = child;
+    parent->last = child;
 }
 
 static void node_update(Node *n, M4 parent_world)
@@ -942,7 +948,8 @@ static inline void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t 
 
 /* one triangle, perspective-correct, with the barycentric operand order that matters:
    w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
-static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3])
+static void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+                        int two_sided)
 {
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
     if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
@@ -954,9 +961,11 @@ static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uin
     if (fabsf(area) < 1e-7f) return;
 
     /* same backface rule as the deferred path: culling only one of two pipelines makes them
-       disagree at silhouettes, which is exactly what the A/B check caught (101 levels on 425 px) */
+       disagree at silhouettes, which is exactly what the A/B check caught (101 levels on 425 px).
+       A two-sided card has no back face to cull — that was a regression the probe caught: a card
+       facing away rendered 0 px after culling went in. */
     V3 centroid_f = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
-    if (vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
+    if (!two_sided && vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
     float inv = 1.0f / area;
 
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
@@ -995,10 +1004,16 @@ static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uin
     }
 }
 
+static void shade_tri(Frame *f, Cam *cam, V3 a, V3 b, V3 c, V3 nrm, const uint8_t col[3])
+{
+    shade_tri_x(f, cam, a, b, c, nrm, col, 0);
+}
+
 /* the same rasteriser, writing a G-buffer instead of shaded colour. Deferring the shading is the
    whole point: the scene overdraws ~3.4x, so forward mode evaluates the lighting 3.4 times per visible
    pixel and this evaluates it once. */
-static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3])
+static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+                       int two_sided)
 {
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
     if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
@@ -1013,7 +1028,10 @@ static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const ui
     V3 centroid = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
     /* every band iterates every triangle, so a per-band increment counts each cull once per thread.
        Only the band that owns row 0 counts; the triangle is still culled by all of them. */
-    if (vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) { if (band_y0(f) == 0) f->tris_culled++; return; }
+    if (!two_sided && vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) {
+        if (band_y0(f) == 0) f->tris_culled++;
+        return;
+    }
 
     float inv = 1.0f / area;
     int gx0 = (int)floorf(fminf(ax, fminf(bx, cx))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
@@ -1224,7 +1242,7 @@ static int clip_near_poly(Cam *cam, V3 quad[4], V3 out[8])
     return n;
 }
 
-static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world)
+static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 {
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
@@ -1233,11 +1251,12 @@ static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world)
         V3 nrm = vnorm(m4_dir(world, q.n));
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
-        for (int k = 1; k + 1 < np; ++k) shade_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col);
+        for (int k = 1; k + 1 < np; ++k)
+            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided);
     }
 }
 
-static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world)
+static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 {
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
@@ -1246,7 +1265,8 @@ static void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world)
         V3 nrm = vnorm(m4_dir(world, q.n));
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
-        for (int k = 1; k + 1 < np; ++k) raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col);
+        for (int k = 1; k + 1 < np; ++k)
+            raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided);
     }
 }
 
@@ -1254,8 +1274,8 @@ static void draw_scene(Frame *f, Cam *cam, Node *n)
 {
     if (!n) return;
     if (n->visible && n->has_mesh) {
-        if (f->deferred) draw_mesh_deferred(f, cam, &n->mesh, n->world);
-        else draw_mesh(f, cam, &n->mesh, n->world);
+        if (f->deferred) draw_mesh_deferred(f, cam, &n->mesh, n->world, n->two_sided);
+        else draw_mesh(f, cam, &n->mesh, n->world, n->two_sided);
     }
     for (Node *c = n->child; c; c = c->sibling) draw_scene(f, cam, c);
 }
@@ -1592,6 +1612,38 @@ static void test_all(void)
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
     }
 
+    /* --- two-sided geometry (regression gate for backface culling) --- */
+    {
+        int w = 120, h = 120;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *card = node_new("card", v3(0, 0, -3));
+            card->has_mesh = 1;
+            card->two_sided = 1;
+            mesh_push(&card->mesh, quad_make(v3(-1, -1, 0), v3(1, -1, 0), v3(1, 1, 0), v3(-1, 1, 0),
+                                             v3(0, 0, -1), 220, 120, 60));   /* normal points away */
+            node_add(s.root, card);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+            int covered = 0;
+            for (int i = 0; i < w * h; ++i) covered += f.zb[i] < 1e30f;
+            CHECK(covered > 500, "cull: two-sided card draws from its back face -> %d px", covered);
+
+            /* the same card with the flag OFF must vanish: the cull still works */
+            card->two_sided = 0;
+            render_scene_mt(&f, &cam, &s, 1, 1);
+            int covered2 = 0;
+            for (int i = 0; i < w * h; ++i) covered2 += f.zb[i] < 1e30f;
+            CHECK(covered2 == 0, "cull: one-sided card still culls its back face -> %d px", covered2);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
     /* --- shadow map --- */
     {
         int w = 200, h = 200;
@@ -1854,6 +1906,12 @@ static int frame_alloc(Frame *f, int w, int h, int deferred)
     f->y0 = 0;
     f->y1 = h;
     size_t n = (size_t)w * h;
+    size_t bytes = n * (3 + 4 + (deferred ? 3 + 12 + 12 : 0));
+    if (bytes > (size_t)512 * 1024 * 1024) {      /* 4K deferred is 269 MB; be explicit past 512 MB */
+        fprintf(stderr, "frame_alloc: %dx%d %s needs %.0f MB, over the 512 MB ceiling\n",
+                w, h, deferred ? "deferred" : "forward", (double)bytes / 1048576.0);
+        return 0;
+    }
     f->rgb = (uint8_t *)malloc(n * 3);
     f->zb = (float *)malloc(n * sizeof(float));
     f->nbuf = NULL;
@@ -1908,6 +1966,9 @@ static void *band_worker(void *arg)
 
 static void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
 {
+    /* the fog table's lazy init is not thread-safe by itself: two workers could interleave a write with
+       a read of the same 257 floats. Warm it once, here, before any thread exists. */
+    exp_lut_init();
     if (nthreads < 1) nthreads = 1;
     if (nthreads > 64) nthreads = 64;
 
