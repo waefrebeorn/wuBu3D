@@ -153,12 +153,14 @@ without the fix is not recorded here.
 ### Step 0013 — publisher and scheduled runner could interleave
 - **Claim:** the cron job and an interactive session both run `wuBu3D-publish.sh`; two concurrent
   `git add -A && commit && push` in one worktree corrupt the index or reject the push.
-- **Evidence:** the script had no lock and no pull; a scheduled run pushing during a manual run is a
-  race by construction, not a hypothetical.
+- **Evidence:** the script already fetched and rebased (`git rebase -q FETCH_HEAD`, line 51), so the
+  divergence case was covered — but it had **no lock**, so two runs could stage and commit in one
+  worktree at the same time. Correcting this entry: my first draft claimed there was no pull either,
+  which the file disproved when the patch refused to apply twice.
 - **Negative control:** `flock -n` returns immediately when the lock is held — a second invocation
   prints `publish: another run holds the lock` instead of proceeding.
-- **Smallest real increment:** `flock` around the whole publish, plus `git pull --rebase --autostash`
-  before staging so a push from the other process replays cleanly.
+- **Smallest real increment:** `flock -n` around the whole publish. The rebase half already existed
+  and was left alone.
 - **Gate:** publish prints `pushed ... / verified: remote main == ...` under the lock.
 - **STATUS: CLOSED**
 
