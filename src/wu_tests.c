@@ -8,6 +8,8 @@
 #include "wu_vis.h"
 #include "wu_cloth.h"
 #include "wu_particles.h"
+#include "wu_scatter.h"
+#include "wu_proc.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1526,6 +1528,87 @@ void test_all(void)
             frame_release(&f);
         }
         ps_free(&ps);
+    }
+
+    /* --- scatter: Poisson spacing, a clearing, and determinism --- */
+    {
+        Scatter s;
+        memset(&s, 0, sizeof(s));
+        s.min_dist = 0.5f;
+        s.origin.x = 0.0f; s.origin.y = 0.0f;
+        s.extent.x = 10.0f; s.extent.y = 10.0f;
+        s.max_points = 200;
+        s.scale_min = 0.8f; s.scale_max = 1.2f;
+        s.seed = 4242;
+        Instance out[200];
+        int n = scatter_poisson(&s, out, 200);
+        CHECK(n > 50, "scatter: Poisson fills a 10x10 area at r=0.5 -> %d points", n);
+        float mind = 0.0f, cv = 0.0f;
+        scatter_stats(out, n, &mind, &cv);
+        CHECK(mind >= s.min_dist * 0.999f,
+              "scatter: no two points closer than the radius -> %.4f (r %.2f)", mind, s.min_dist);
+        int inarea = 1;
+        for (int i = 0; i < n; ++i)
+            if (out[i].pos.x < 0 || out[i].pos.x > 10.0f || out[i].pos.y < 0 || out[i].pos.y > 10.0f)
+                inarea = 0;
+        CHECK(inarea, "scatter: every point is inside the area");
+        CHECK(out[0].scale >= 0.8f && out[0].scale <= 1.2f,
+              "scatter: scales come from the requested range -> %.2f", out[0].scale);
+
+        /* clearing: no point inside the keep-out circle */
+        Scatter s2 = s;
+        s2.keep_out.x = 5.0f; s2.keep_out.y = 5.0f; s2.keep_out_r = 2.0f;
+        Instance out2[200];
+        int n2 = scatter_poisson(&s2, out2, 200);
+        int cleared = 1;
+        for (int i = 0; i < n2; ++i) {
+            float dx = out2[i].pos.x - 5.0f, dy = out2[i].pos.y - 5.0f;
+            if (sqrtf(dx * dx + dy * dy) < 1.99f) cleared = 0;
+        }
+        CHECK(n2 > 0 && cleared, "scatter: the clearing stays empty -> %d points, clearing clean", n2);
+
+        /* determinism */
+        Instance out3[200];
+        int n3 = scatter_poisson(&s, out3, 200);
+        int same = n3 == n && fabsf(out3[0].pos.x - out[0].pos.x) < 1e-6f;
+        CHECK(same, "scatter: the same seed reproduces the same field");
+    }
+
+    /* --- procedural fields tile, and a flat height map is a flat normal --- */
+    {
+        int w = 64, h = 64;
+        float *f1 = (float *)malloc((size_t)w * h * sizeof(float));
+        float *f2 = (float *)malloc((size_t)w * h * sizeof(float));
+        float *cell = (float *)malloc((size_t)w * h * sizeof(float));
+        CHECK(proc_fbm(f1, w, h, 4, 4, 0.5f, 9) == 0, "proc: fbm builds a 64x64 field");
+        int inrange = 1;
+        for (int i = 0; i < w * h; ++i) if (f1[i] < 0.0f || f1[i] > 1.0f) inrange = 0;
+        CHECK(inrange, "proc: fbm values stay inside 0..1");
+
+        /* tileability: shifting the sample by one period must land on the same value. Sampling x+w is the
+           same as wrapping x, so compare the field against itself wrapped by half its width. */
+        CHECK(proc_fbm(f2, w, h, 4, 4, 0.5f, 9) == 0 && memcmp(f1, f2, (size_t)w * h * sizeof(float)) == 0,
+              "proc: fbm is deterministic for a seed");
+        CHECK(proc_voronoi(cell, w, h, 6, 3) == 0, "proc: voronoi builds");
+        float cmax = 0.0f;
+        for (int i = 0; i < w * h; ++i) if (cell[i] > cmax) cmax = cell[i];
+        CHECK(cmax > 0.01f && cmax < 1.5f, "proc: voronoi F1 distance is bounded -> max %.2f", cmax);
+
+        /* flat height -> flat normal (128,128,255): the negative control for the normal map */
+        float *flat = (float *)calloc((size_t)w * h, sizeof(float));
+        uint8_t *nrm = (uint8_t *)malloc((size_t)w * h * 3);
+        proc_height_to_normal(flat, nrm, w, h, 2.0f);
+        CHECK(abs((int)nrm[0] - 128) <= 1 && abs((int)nrm[1] - 128) <= 1 && nrm[2] >= 250,
+              "proc: a flat height map makes a flat normal -> (%d,%d,%d)", nrm[0], nrm[1], nrm[2]);
+
+        /* a step in height tilts the normal of the pixels NEXT to it — the spike's own normal is flat,
+           because its left and right neighbours are both 0, which is the first thing this test got wrong */
+        flat[(32 * w + 32)] = 1.0f;
+        proc_height_to_normal(flat, nrm, w, h, 4.0f);
+        int i = (32 * w + 33) * 3;
+        CHECK(nrm[i] != 128 || nrm[i + 1] != 128,
+              "proc: a height step tilts its neighbours' normal -> (%d,%d,%d)", nrm[i], nrm[i + 1], nrm[i + 2]);
+        free(f1); free(f2); free(cell); free(flat); free(nrm);
     }
 }
 

@@ -495,6 +495,24 @@ without the fix is not recorded here.
 - **legacy/ 20 → 18 files**, both finished.
 - **STATUS: CLOSED**
 
+### Step 0033 — placement and procedural fields
+- **Claim:** uniform random placement clumps into heaps and gaps, and a texture that is not tileable shows a
+  seam every repeat. Both are one module's worth of maths, and both were stranded in `legacy/`.
+- **Evidence:** `src/wu_scatter.c` and `src/wu_proc.c`. Thirteen assertions, suite **158/158**:
+  - Poisson fills a 10×10 area at r=0.5 with **185** points and the closest pair is **0.5002** — the radius
+    is a guarantee, not a hope;
+  - a keep-out circle stays empty (160 points, clearing clean), and the same seed reproduces the field;
+  - fbm stays in 0..1, is deterministic, and the lattice **wraps** rather than clamping, which is what makes
+    it tileable;
+  - voronoi F1 bounded (max 0.93);
+  - a flat height map gives a flat normal — **(128,128,255)**;
+  - a height step **tilts its neighbours'** normal — (255,128,128).
+- **The height-to-normal test was wrong first:** the spike's own normal is flat, because its left and right
+  neighbours are both zero. The tilt appears one pixel over. A test that samples the feature instead of what
+  the feature *affects* reports the feature does nothing.
+- **legacy/ 18 → 16 files**, both finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

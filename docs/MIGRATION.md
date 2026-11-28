@@ -42,11 +42,11 @@ leaving the original is what created the problem.
 | `emit.c` | 155 | **PORTED** → `src/wu_particles.c` | ramp over life: birth rgba(1.00 1.00 0.80 1.00), mid a 0.80, death a 0.000 |
 | `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |
 | `wubuzbuf.c` | 144 | `wu_frame` / `wu_raster` | z-buffer helpers already partly in `wu_frame` — check, then delete |
-| `scatter.c` | 143 | `wu_scatter` (new) | procedural placement |
+| `scatter.c` | 143 | **PORTED** → `src/wu_scatter.c` | 185 points at r=0.5, closest pair 0.5002, clearing empty |
 | `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
 | `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |
 | `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
-| `procedural.c` | 109 | `wu_procedural` (new) | tileable materials |
+| `procedural.c` | 109 | **PORTED** → `src/wu_proc.c` | fbm 0..1 and deterministic, voronoi F1 ≤ 0.93, flat height → (128,128,255) |
 | `cloth.c` | 91 | **PORTED** → `src/wu_cloth.c` | 4x4 sheet drops to y −1.137 under gravity, structural stretch 0.2%, fully pinned sheet drifts 0.00e+00 |
 | `occl.c` | 47 | **PORTED** → `src/wu_vis.c::vis_cull` | a box behind a full wall culls; empty buffer never culls |
 | `probe_states.c` | 119 | `tests/probes/` | already a probe; move with the rest |
