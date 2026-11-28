@@ -38,7 +38,7 @@ leaving the original is what created the problem.
 | `exr.c` | 206 | **PORTED** → `src/wu_exr.c` | HALF round trip worst 2.36e-04, Z pass 0.00e+00, ffprobe reads it as `8x4 gbrpf16le` |
 | `wubuobj.c` | 182 | **PORTED** → `src/wu_mesh.c::mesh_load_obj/save_obj` | round trip keeps the count and the corners (0.00e+00); a 4-gon stays one quad |
 | `navmesh.c` | 179 | **PORTED** → `src/wu_nav.c` | 20-cell diagonal route, wall detour 22 cells, inflation closes a 1-cell gap and keeps a 3-cell one |
-| `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
+| `shadow.c` | 157 | **PORTED** → `wu_shadow` (`shadow_build` covers `look_at` + `wubu_shadowmap`, `shadow_sample` covers `wubu_shadow_test`, `shadow_planar` covers `wubu_shadow_floor`) | floor 66 → 10 under the silhouette, away pixel unchanged, empty mesh draws 0 |
 | `emit.c` | 155 | **PORTED** → `src/wu_particles.c` | ramp over life: birth rgba(1.00 1.00 0.80 1.00), mid a 0.80, death a 0.000 |
 | `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |
 | `wubuzbuf.c` | 144 | **DUPLICATE + one dropped function** — `wb_clear` is `frame_clear`, `wb_draw_tris` is `shade_tri`. `wb_decal_cyl` (cylindrical decal projection) needs a texture pipeline the engine does not have; dropped rather than ported as dead code, recoverable from git history. |

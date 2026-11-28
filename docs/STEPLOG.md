@@ -653,6 +653,26 @@ without the fix is not recorded here.
 - **legacy/ 9 → 8 files.**
 - **STATUS: CLOSED**
 
+### Step 0042 — planar shadows, and three wrong samples before a right one
+- **Claim:** the engine had a shadow map but no cheap contact shadow, and the blocky look needs both: a real
+  map is soft and expensive, a projected silhouette is hard-edged and nearly free.
+- **Evidence:** `wu_shadow::shadow_planar` projects every vertex along the light onto `y = plane_y`, lifts
+  the result a hair toward the light, and draws it unlit and two-sided. Suite **199/199**:
+  - the floor under the silhouette goes **66 → 10**;
+  - a pixel away from it is unchanged (**10 → 10**);
+  - **negative control** — an empty mesh draws **0** quads.
+- **Three bad samples, each a wrong assumption about someone else's API:**
+  1. `cam_project` was handed a WORLD point; it takes VIEW space, so the sample landed outside the frame
+     and read as "the shadow went nowhere" (−1). Fixed with `cam_view` first.
+  2. "A pixel away is untouched" was compared against the background colour, but the floor fills the frame —
+     there is no background to compare against. Now the pixel is compared with itself before and after.
+  3. `shadow_planar` returned −1 for an empty mesh, which failed the negative control for the right reason:
+     nothing to project is not an error. It returns 0, and −1 is reserved for a null argument.
+- **A light parallel to the plane casts nothing on it** — guarded at |light.y| < 1e-4 rather than dividing by
+  a number that is about to be zero.
+- **legacy/ 8 → 7 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

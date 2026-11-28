@@ -1,6 +1,7 @@
 /* wu_shadow implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shadow.h"
+#include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
 
 
@@ -96,3 +97,30 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
     return written;
 }
 
+int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float plane_y, float darkness)
+{
+    if (!f || !cam || !m) return -1;
+    if (!m->q || m->n < 1) return 0;      /* nothing to project is not an error */
+    float ly = light_dir.y;
+    if (fabsf(ly) < 1e-4f) return 0;                 /* a light parallel to the plane casts no shadow on it */
+    float d = clampf(darkness, 0.0f, 1.0f);
+    uint8_t col[3] = {(uint8_t)(22.0f * (1.0f - d) + 8.0f * d),
+                      (uint8_t)(24.0f * (1.0f - d) + 9.0f * d),
+                      (uint8_t)(30.0f * (1.0f - d) + 12.0f * d)};
+    int drawn = 0;
+    for (int i = 0; i < m->n; ++i) {
+        V3 p[4];
+        for (int k = 0; k < 4; ++k) {
+            V3 w = m4_point(xf, m->q[i].v[k]);
+            float t = (plane_y - w.y) / ly;
+            p[k] = v3(w.x + light_dir.x * t, plane_y, w.z + light_dir.z * t);
+            /* lift toward the light a hair so the silhouette wins the depth test against its own floor */
+            p[k].y += 1e-3f;
+        }
+        /* unlit, two-sided: a shadow has no shading of its own */
+        shade_tri_x(f, cam, p[0], p[1], p[2], v3(0, 1, 0), col, 255, 1, 1);
+        shade_tri_x(f, cam, p[0], p[2], p[3], v3(0, 1, 0), col, 255, 1, 1);
+        drawn++;
+    }
+    return drawn;
+}

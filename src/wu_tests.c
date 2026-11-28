@@ -1986,5 +1986,68 @@ void test_all(void)
         CHECK(at_fk && at_ik && fabsf(len - 1.0f) < 1e-4f && out[0] > 0.01f && out[1] > 0.01f,
               "rig: FK/IK blend hits both ends and stays a unit quaternion -> |q| %.4f", len);
     }
+
+    /* --- planar shadow: something lands on the floor, and it lands where the light says --- */
+    {
+        int w = 128, h = 96;
+        Frame f;
+        if (frame_alloc(&f, w, h, 0)) {
+            Cam cam = cam_make(v3(0, 2.2f, 3.4f), v3(0, 0.2f, 0), 52.0f, w, h);
+
+            /* the floor is geometry, not a background: a wide quad at y = 0 */
+            Mesh floor_mesh;
+            mesh_init(&floor_mesh);
+            mesh_push(&floor_mesh, quad_make(v3(-6, 0, -6), v3(6, 0, -6), v3(6, 0, 6), v3(-6, 0, 6),
+                                             v3(0, 1, 0), 200, 200, 200));
+            /* a box sitting above the floor, offset in +x, so a tilted light throws its shadow to -x */
+            Mesh box_mesh;
+            mesh_init(&box_mesh);
+            mk_box(&box_mesh, v3(0.6f, 0.55f, 0), v3(0.45f, 0.55f, 0.45f), 120, 120, 120);
+
+            V3 light = vnorm(v3(0.8f, -1.0f, 0.0f));    /* the box's shadow falls toward -x */
+
+            /* baseline: floor only, no shadow pass */
+            frame_clear(&f, 10, 11, 14);
+            for (int i = 0; i < floor_mesh.n; ++i) {
+                Quad q = floor_mesh.q[i];
+                shade_tri_x(&f, &cam, q.v[0], q.v[1], q.v[2], q.n, q.col, 255, 1, 0);
+                shade_tri_x(&f, &cam, q.v[0], q.v[2], q.v[3], q.n, q.col, 255, 1, 0);
+            }
+            /* find the pixel under the box's shadow: project the box centre onto the plane, then to screen */
+            V3 centre = v3(0.6f, 0.55f, 0);
+            float t = (0.0f - centre.y) / light.y;
+            V3 hit = v3(centre.x + light.x * t, 0.0f, centre.z + light.z * t);
+            /* cam_project expects VIEW space, not world: passing the world point put the sample outside
+               the frame, which read as "the shadow landed nowhere" */
+            float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+            cam_project(&cam, cam_view(&cam, hit), &sx, &sy, &sz);
+            int px = (int)sx, py = (int)sy;
+            int base = (py >= 0 && py < h && px >= 0 && px < w) ? f.rgb[(py * w + px) * 3] : -1;
+            int fx = 4, fy = 6, away_before = f.rgb[(fy * w + fx) * 3];
+
+            /* now the shadow */
+            int nq = shadow_planar(&f, &cam, &box_mesh, m4_identity(), light, 0.0f, 0.85f);
+            int dark = (py >= 0 && py < h && px >= 0 && px < w) ? f.rgb[(py * w + px) * 3] : -1;
+
+            CHECK(nq == box_mesh.n && base > 0 && dark >= 0 && dark < base * 0.6f,
+                  "shadow: the projected silhouette darkens the floor where the light points -> %d -> %d",
+                  base, dark);
+
+            /* a pixel far from the shadow is untouched — measured against itself, because the floor fills
+               the frame and there is no background to compare with */
+            int away = f.rgb[(fy * w + fx) * 3];
+            CHECK(abs(away - away_before) <= 2, "shadow: a pixel away from the silhouette is left alone -> %d -> %d",
+                  away_before, away);
+
+            /* negative control: an empty mesh draws nothing */
+            Mesh empty;
+            mesh_init(&empty);
+            int zero = shadow_planar(&f, &cam, &empty, m4_identity(), light, 0.0f, 0.85f);
+            CHECK(zero == 0, "shadow: nothing is drawn for an empty mesh -> %d", zero);
+
+            mesh_free(&floor_mesh); mesh_free(&box_mesh); mesh_free(&empty);
+            frame_release(&f);
+        }
+    }
 }
 
