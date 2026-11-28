@@ -1,10 +1,11 @@
 /* wu_ramp — see wu_ramp.h for why the ramp is not a quantiser. */
 #include "wu_ramp.h"
 
-static float clampf(float v, float lo, float hi)
-{
-    return v < lo ? lo : (v > hi ? hi : v);
-}
+/* clampf was defined here as well as in wu_math.h — the same three-way compare, twice in the tree. Found the moment
+   dupcheck started scanning headers: a duplicated `static inline` is invisible if you only look at translation units.
+   The local copy was NOT redundant the way it looked: this file did not include wu_math.h at all, so removing it
+   without adding the include produced `implicit declaration of function 'clampf'`. */
+#include "wu_math.h"
 
 void ramp_identity(ToneRamp *r)
 {

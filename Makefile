@@ -71,4 +71,15 @@ pedantic:
 	if [ $$fail -ne 0 ]; then echo "pedantic: FAIL"; exit 1; fi; \
 	echo "pedantic: clean — $(words $(SRC)) translation units, 0 warnings"
 
-.PHONY: run example clean regenerate pedantic
+# Every header must compile alone: a header that only works after something else was included makes every consumer
+# carry an invisible include order. The negative control (a header using V3 with no wu_math.h) proves the check fails.
+.PHONY: headers
+headers:
+	@python3 tools/header_check.py
+
+# The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
+.PHONY: check
+check: pedantic headers
+	@python3 tools/dupcheck.py | tail -2
+
+.PHONY: run example clean regenerate pedantic headers check

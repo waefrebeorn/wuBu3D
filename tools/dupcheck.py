@@ -62,10 +62,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--threshold", type=float, default=0.85)
     ap.add_argument("--min-tokens", type=int, default=8)
+    ap.add_argument("--allow", default=os.path.join(HERE, "dupcheck.allow"),
+                    help="pairs listed here are documented and do not fail the gate")
     args = ap.parse_args()
 
     funcs = {}
-    for path in sorted(glob.glob(os.path.join(SRC, "wu_*.c"))):
+    # .c AND .h: a duplicated `static inline` in a header is exactly as much double coding as one in a translation
+    # unit, and the first version of this tool could not see it — a control appended to wu_num.h passed the gate.
+    units = sorted(glob.glob(os.path.join(SRC, "wu_*.c")) + glob.glob(os.path.join(SRC, "wu_*.h")))
+    for path in units:
         text = open(path, encoding="utf-8", errors="replace").read()
         for name, sig, body in split_functions(text):
             norm = normalise(body)
@@ -78,7 +83,7 @@ def main():
             })
 
     bad = 0
-    print(f"dupcheck: {len(funcs)} functions in {len(glob.glob(os.path.join(SRC, 'wu_*.c')))} translation units")
+    print(f"dupcheck: {len(funcs)} functions in {len(units)} files (.c and .h)")
 
     for name, defs in sorted(funcs.items()):
         if len(defs) > 1:
@@ -86,6 +91,20 @@ def main():
             kind = "IDENTICAL BODY" if len(hashes) == 1 else "SAME NAME"
             print(f"  {kind}: {name} -> {[(d['file'], d['size']) for d in defs]}")
             bad += 1
+
+    # EXACT, across names: the same body under two different names. The same-name pass above cannot see this, and the
+    # Jaccard pass misses it when the body is short — the control that appended two identical three-token functions to
+    # a header passed the gate for exactly that reason.
+    by_body = {}
+    for name, defs in funcs.items():
+        for d in defs:
+            by_body.setdefault(d["hash"], []).append((name, d["file"], d["size"]))
+    same_body = {h: v for h, v in by_body.items() if len({x[0] for x in v}) > 1}
+    for h, v in sorted(same_body.items(), key=lambda kv: -kv[1][0][2]):
+        print(f"  IDENTICAL BODY, different names: {v}")
+        bad += 1
+    if not same_body:
+        print("  identical bodies under different names: none")
 
     pairs = []
     for a, b in itertools.combinations(sorted(funcs), 2):
@@ -97,6 +116,19 @@ def main():
                 j = len(ta & tb) / len(ta | tb)
                 if j >= args.threshold:
                     pairs.append((j, a, da["file"], b, db["file"], len(ta), len(tb)))
+
+    allowed = set()
+    if args.allow and os.path.exists(args.allow):
+        for ln in open(args.allow):
+            ln = ln.split("#")[0].split()
+            if len(ln) == 2:
+                allowed.add((ln[0], ln[1]))
+                allowed.add((ln[1], ln[0]))
+
+    undocumented = [p for p in pairs if (p[1], p[3]) not in allowed]
+    if len(undocumented) != len(pairs):
+        print(f"  documented API variants: {len(pairs) - len(undocumented)} (see {os.path.basename(args.allow)})")
+    pairs = undocumented
 
     if pairs:
         print(f"  near-duplicates at Jaccard >= {args.threshold:g}: {len(pairs)}")

@@ -377,13 +377,9 @@ int skin_autorig(const Mesh *m, Skeleton *out)
 
 /* ---------------------------------------------------------------- rig-side twist fixes */
 
-static void qmul4(const float a[4], const float b[4], float o[4])
-{
-    o[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
-    o[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
-    o[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
-    o[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
-}
+/* qmul4 was this exact quaternion multiply, character for character, differing only in declaring `const float a[4]`
+   instead of `const float *a`. Two names, one body, 267 bytes each — the same shape my own Jaccard pass reported at
+   1.00 and I waved through as an "API variant" without opening it. It is not a variant: it is the same function. */
 
 static void qnorm4(float q[4])
 {
@@ -403,7 +399,7 @@ void skin_swing_twist(const float q[4], const float axis[3], float swing[4], flo
     qnorm4(twist);
     /* swing = q * twist^-1 */
     float ti[4] = {-twist[0], -twist[1], -twist[2], twist[3]};
-    qmul4(q, ti, swing);
+    q_mul(q, ti, swing);
     qnorm4(swing);
     if (twist_deg) {
         float deg = 2.0f * atan2f(fabsf(proj), twist[3]) * (180.0f / PI);

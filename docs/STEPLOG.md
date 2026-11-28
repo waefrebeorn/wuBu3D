@@ -1874,6 +1874,32 @@ void wu_test_y4m_7_a(void)
   suite output is **byte-identical** to the baseline taken before the y4m split, so the C11 work changed no behaviour.
 - **Suite: 388/388, 0 pedantic warnings.**
 
+### Step 0097 — self-contained headers, and two checker defects found by trying to break them
+- **`tools/header_check.py`** compiles a translation unit whose entire content is `#include "wu_x.h"`, for every header.
+  **All 54 compile alone** — the module discipline held. The check matters because the failure is silent: a header that
+  only works after `wu_math.h` looks fine in every real build and gives the next person `unknown type name 'V3'` with
+  no clue.
+- **Three failed attempts to prove the gate could fail, all instructive:**
+  1. The control header was named `zz_negctl.h` — the checker's glob is `wu_*.h`, so it was never seen. **A control
+     that is invisible tests nothing.**
+  2. The second control appended two identical functions to a header and **passed**, because `dupcheck` only scanned
+     `wu_*.c`. A duplicated `static inline` in a header was completely invisible.
+  3. After teaching it to scan headers, the control *still* passed: the exact-duplicate pass only compared definitions
+     with the **same name**, and the Jaccard pass skips bodies under 8 tokens. Two three-token functions with the same
+     body satisfied neither.
+- **Fixed properly:** `dupcheck` now scans `.c` and `.h`, and has a third pass — **identical bodies under different
+  names**, hashed across the whole tree. The control now fails the gate (2 findings with it, 0 without).
+- **That third pass immediately found real duplication the earlier passes had missed:**
+  `clampf` in `wu_math.h` *and* `wu_ramp.c` (and removing the copy revealed the file never included `wu_math.h` at
+  all — the first fix traded duplication for an implicit declaration), and **`q_mul` / `qmul4`** in `wu_skin.c`, 267
+  character-identical bytes differing only in `const float a[4]` versus `const float *a`.
+- **And a correction to my own earlier judgement:** the Jaccard pass reported `q_mul`/`qmul4` at **1.00** in step 0089
+  and I dismissed it as an API variant without opening it. A 1.00 score is the one case where you do not need to look
+  it up — it is the same function.
+- **Gates:** `make check` runs pedantic (0 warnings), headers (54/54 alone) and dupcheck (PASS); suite **388/388**;
+  raster hash **`4b769e2962d17153`, 282,478 px** unchanged. Documented API variants live in `tools/dupcheck.allow`,
+  each with its reason on the line, so the gate fails on anything new.
+
 ---
 
 ## Standing gates
