@@ -1744,6 +1744,29 @@ without the fix is not recorded here.
 - `tools/grad16.c` exits **3** when a frame shows no material gain, so the claim cannot rot silently.
 - **Suite: 388/388.**
 
+### Step 0091 — splitting the file that had grown past the rule I set
+- **`src/wu_tests_y4m_7.c` had reached 902 lines** — the largest hand-written translation unit in the engine, and more
+  than twice the 527-line ceiling established when the monolith was first divided. It grew one appended gate at a time
+  (shutter, 16-bit) with nobody checking the file it was growing into. That is exactly the failure mode the rule exists
+  to prevent, so it gets fixed before anything else lands there.
+- **13 top-level blocks, cut at block boundaries only, in original order**, three files:
+  `wu_tests_y4m_7_a.c` (blocks 1–4, **359** lines), `_b.c` (5–10, **377**), `_c.c` (11–13, **180**). The original name
+  survives as a **12-line sequencer** calling the three in order, so the call site and the contract do not move.
+- **Packing is by line budget, not by count.** The first attempt split 13 blocks seven/six and produced a 587-line
+  `_a` — still over the ceiling, because block sizes run from 40 to 116 lines. Greedy contiguous packing under a
+  400-line budget is what actually lands all three under the limit.
+- **Two splitter defects, both caught before the commit:** the preamble included the old function signature, emitting
+  `void wu_test_y4m_7(void)
+void wu_test_y4m_7_a(void)
+{` and a build error at line 10; and the run had to be
+  rebuilt from a clean `build/` before any diff meant anything — the first "388 passed" came from the previous binary,
+  which is precisely the trap that makes a structural change look verified when it is not.
+- **The gate is the output, not the pass count:** `diff` on the full 391-line suite output before and after the split
+  is **empty**. A pass count can survive a reordering, a dropped block that another block re-asserts, or a lost
+  message; byte-identical print order cannot.
+- **Suite: 388/388.** Largest hand-written file in `src/` is now **`wu_tests_pcf_1.c` at 463 lines**; nothing exceeds
+  the ceiling.
+
 ---
 
 ## Standing gates
