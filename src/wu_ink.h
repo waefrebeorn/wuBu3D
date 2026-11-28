@@ -14,6 +14,12 @@
 
 
 float ink_weight_at(const Frame *, float );
+/* One ink pixel: the value `v` after the line is laid on it, given `strength` (0..1) attenuated by
+   `weight` (the depth curve's 0..1 result). Darkening is a multiply, which cannot register on a pixel
+   that has almost no value left. Where that multiply would leave less than f->ink_min_contrast*weight
+   of contrast, the line is lifted by that much instead, so a black object inside a shadow still shows
+   an edge. With ink_min_contrast 0 this is exactly the old `v * (1 - strength*weight)`. */
+float ink_apply(const Frame *, float , float , float );
 int ink_pass(Frame *, float , float , float);
 
 /* The other half of the outline: an INVERTED HULL.

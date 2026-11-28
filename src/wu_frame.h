@@ -27,10 +27,26 @@ typedef struct Frame {
     ShadowMap shadow;
     float fogd, fogh;
     V3 fogc;
+    /* World-space radius of the shadow-casting light, in metres. 0 = a point light: the shadow edge is one texel wide
+       and the existing PCF path runs unchanged. Anything larger enables the blocker search in shadow_at_taps(), which
+       is what actually produces a penumbra — a light with no size cannot have a soft edge. */
+    float shadow_radius;
     /* Ink line weight by view depth: full strength at ink_near, attenuated to ink_far_scale at ink_far
        and held there. A close-up and a wide shot must not carry the same line; a line that fades to
        nothing reads as a hole in the object, so the curve has a floor instead of a zero. */
     float ink_near, ink_far, ink_far_scale;
+    /* Minimum contrast the ink line keeps against the surface it sits on, in 8-bit levels, at full
+       depth weight. A multiplier can only remove what a pixel has: on a surface the shade pass already
+       pushed to near black (a shadowed black object) it removes almost nothing and the line vanishes
+       exactly where the drawing needs it most. Past this floor the ink stops subtracting and reflects
+       instead — a dark line on a dark surface becomes a lifted one — so the line is always legible.
+       0 disables it, which is the old pure-multiply behaviour. */
+    float ink_min_contrast;
+    /* One byte per pixel: 1 where the ink pass drew. The pass already makes this decision; publishing
+       it lets a test (or a compositor) measure the line it actually painted instead of re-deriving
+       the rule, which is how a detection change silently moves the pixels a test believes it is
+       looking at. NULL is fine — the pass only fills it when it exists. */
+    uint8_t *inkm;
     /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */
     uint8_t *alb;
     float *gnrm;

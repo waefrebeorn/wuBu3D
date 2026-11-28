@@ -18,10 +18,6 @@ Rules:
 
 ## OPEN
 
-### 4. Shadow-aware ink
-Ink on a shadowed surface should stay visible (a black line on a black shadow disappears). Gate: ink
-pixels inside the shadow footprint remain above a minimum contrast against their own surface.
-
 ### 5. Incremental edge functions in the raster inner loop
 Three barycentrics per pixel become two adds. The raster is ~4.9 ms of a ~9.2 ms frame.
 Gate: same image (max channel diff 0 vs current), raster ms measurably lower, reported both ways.
@@ -37,6 +33,46 @@ Cartoon gradients band at 8 bits after fog. Gate: round-trip a frame through the
 ---
 
 ## DONE
+
+### 4. Shadow-aware ink — DONE
+Ink was a pure multiply, `v * (1 - s)`, and a multiply can only remove the value a pixel has. On a
+surface the shade pass has already pushed to black there is nothing to remove, so the line wrote the
+same number back and vanished — exactly where a drawing needs the edge most. `ink_apply(f, v, strength,
+weight)` now darkens while the subtraction supplies `ink_min_contrast * weight` levels, and reflects
+instead when the surface is darker than that floor itself: the same contrast, above the surface. The
+floor is scaled by the depth weight so distance may thin a line but blackness may not erase it, and it
+only engages below the floor, so a faint line on a bright surface (a far line, a low strength) is left
+alone rather than turned into a highlight. `Frame.ink_min_contrast` is 14 levels, set in `frame_alloc`;
+0 is the old multiply exactly, which is what the hand-built frames and the negative control use.
+`Frame.inkm` (one byte per pixel, calloc'd, freed in `frame_release`) publishes the pixels the pass
+decided to draw, so the test measures the line the engine actually painted instead of re-deriving the
+detection rule.
+Gate output (black cube on a shadowed floor, 320x320, 9-tap PCF, ink px read through `f->inkm`):
+```
+PASS  ink shadow: a lit pixel still just darkens -> 50.0 (want 50.0)
+PASS  ink shadow: a black pixel is lifted by the floor -> 14.0 (want 14.0)
+PASS  ink shadow: 60 is dark enough to subtract, not to lift -> 15.0 (want 15.0)
+PASS  ink shadow: a far line is thinned by weight, not lifted -> 50.1 (want 50.1)
+PASS  ink shadow: floor 0 is the old multiply -> 10.0 (want 10.0)
+PASS  ink shadow: no pixel above 64 is ever brightened by the line -> 0
+PASS  ink shadow: the pass publishes what it drew -> 35766 texels, 509 px, mask 509
+PASS  ink shadow: the line crosses the shadow and a black face -> 282 px in footprint, 223 on black
+PASS  ink shadow: every shadowed ink px keeps its contrast -> min 13.0 levels (floor 8)
+PASS  ink shadow: the shadowed line is not merely legible, it reads -> mean 14.0 levels
+PASS  ink shadow: no shadowed ink px falls under 8, none is invisible -> 0 under, 0 invisible
+PASS  ink shadow: the lift never brightens a lit surface -> 0 px
+PASS  ink shadow: floor 0 draws the same line, only quieter -> 509 px, 282 in footprint
+PASS  ink shadow: without the floor the black face's line is invisible -> min 0.0, 223 under 8, 223 unseen
+```
+382 passed, 0 failed (368 before this item). Negative control: collapse `ink_apply` to `return
+v * (1 - s)` — the old code — and 4 of the 14 fail: lift 0.0 instead of 14.0, min contrast 0.0, mean
+3.7 levels, 223 of 282 shadowed ink px under 8 and literally unchanged, and the binary exits 1.
+A sphere does not reproduce the defect: its 18-degree segments never trip the normal test and its
+silhouette carries the rim lift, so its darkest ink pixel still removed 4-5 levels. A cube's 90-degree
+edges put the line in the middle of a face, where albedo 0 stays 0 and the multiply removed nothing —
+which is why the gate uses a cube. Item 3's numbers are bit-identical after this change (near 0.755,
+far 0.241, 14.0 levels; outline 481 px, rim 19 vs centre 167) and the demo still inks 2,826 px, because
+the floor only engages on surfaces darker than the floor itself.
 
 ### 3. Ink line weight by depth — DONE
 `ink_pass` multiplied every line by one global strength, so a rim two metres from the lens and a rim

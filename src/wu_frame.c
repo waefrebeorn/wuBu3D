@@ -33,8 +33,9 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->ink_near = 2.5f;            /* inside the close-up range the line carries its full weight */
     f->ink_far = 35.0f;            /* a wide shot's back wall */
     f->ink_far_scale = 0.22f;      /* distance thins the line; it never erases it */
+    f->ink_min_contrast = 14.0f;   /* levels the line keeps at full weight, even on a black surface */
     size_t n = (size_t)w * h;
-    size_t bytes = n * (3 + 4 + (deferred ? 3 + 12 + 12 + 12 : 0));   /* emissive is 3 floats per pixel */
+    size_t bytes = n * (3 + 4 + 1 + (deferred ? 3 + 12 + 12 + 12 : 0));   /* emissive is 3 floats per pixel */
     if (bytes > (size_t)512 * 1024 * 1024) {      /* 4K deferred is 269 MB; be explicit past 512 MB */
         fprintf(stderr, "frame_alloc: %dx%d %s needs %.0f MB, over the 512 MB ceiling\n",
                 w, h, deferred ? "deferred" : "forward", (double)bytes / 1048576.0);
@@ -47,13 +48,15 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->gnrm = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
     f->gwp = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
     f->emis = deferred ? (float *)calloc(n * 3, sizeof(float)) : NULL;   /* calloc: "nothing glows" is the default */
-    if (!f->rgb || !f->zb || (deferred && (!f->alb || !f->gnrm || !f->gwp || !f->emis))) return 0;
+    f->inkm = (uint8_t *)calloc(n, 1);                                   /* "no ink" is the default */
+    if (!f->rgb || !f->zb || !f->inkm || (deferred && (!f->alb || !f->gnrm || !f->gwp || !f->emis))) return 0;
     frame_clear(f, 26, 30, 40);
     return 1;
 }
 void frame_release(Frame *f)
 {
     free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp); free(f->emis);
+    free(f->inkm);
     /* smap is allocated by shadow_build, not frame_alloc, so it survived every release: LeakSanitizer
        reported exactly 262,144 bytes = 256x256x4, one shadow map per run. */
     free(f->shadow.smap);

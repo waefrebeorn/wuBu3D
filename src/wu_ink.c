@@ -109,6 +109,24 @@ float ink_weight_at(const Frame *f, float z)
     return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
 }
 
+float ink_apply(const Frame *f, float v, float strength, float weight)
+{
+    float s = strength * weight;
+    if (!(s > 0.0f)) return v;                        /* no line here: the value is the surface */
+    if (s > 1.0f) s = 1.0f;
+    float lit = v * (1.0f - s);
+    float c = f->ink_min_contrast * weight;
+    /* Normal case: subtraction already supplies the floor, or the surface is brighter than the floor
+       itself — where a faint line is a deliberate choice (a far line, a low strength), not a line lost
+       to blackness, and overriding it would undo the depth curve. Only when the surface is darker than
+       the contrast asked for is subtraction incapable of reaching it at all. */
+    if (!(c > 0.0f) || v - lit >= c || v >= c) return lit;
+    /* Too dark to take the line by subtraction. Reflect it: the same contrast, above the surface.
+       The floor is scaled by the depth weight, so distance may thin a line but blackness may not
+       erase it — a white line on black is how ink is done when there is no black left to spend. */
+    return v + c > 255.0f ? 255.0f : v + c;
+}
+
 int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
 {
     if (!f->alb || !f->gnrm) return 0;
@@ -133,10 +151,10 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
             }
             continue;
         write: {
-            float s = strength * ink_weight_at(f, z);     /* the same line, weighted by how far it is */
-            f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3]     * (1.0f - s));
-            f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * (1.0f - s));
-            f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * (1.0f - s));
+            float w = ink_weight_at(f, z);                /* the same line, weighted by how far it is */
+            for (int k = 0; k < 3; ++k)
+                f->rgb[i * 3 + k] = (uint8_t)ink_apply(f, (float)f->rgb[i * 3 + k], strength, w);
+            if (f->inkm) f->inkm[i] = 1;
         }
         }
     }
