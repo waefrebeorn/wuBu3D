@@ -1616,6 +1616,26 @@ without the fix is not recorded here.
   model change, not a parameter.
 - **Suite: 367/367.** `STATUS: CLOSED for per-shot exposure; OPEN for light size.**
 
+### Step 0086 — a light with a size: PCSS-lite penumbra, and the bias that had to scale with it
+- **The named defect** from the previous step — acne on a front face and a stair-stepped edge — is one missing thing:
+  the light has no size, so it casts no penumbra and there is nothing to trade sharpness for cleanliness.
+- **`Frame.shadow_radius`** (world metres, 0 = point light). Non-zero enables a blocker search in `shadow_at_taps()`:
+  find the nearest blocker in a 5×5 search, then widen the tap spacing by `(gap / z_blocker) · radius` projected
+  through the light's frustum, clamped to 6 texels. **Radius 0 skips the search entirely** and the old path runs
+  bit-identically — the suite stayed green before any new test.
+- **Gate (367 → 368):** walk a line of floor points across the shadow edge and count the partly-lit samples.
+  Point light **8**, near blocker (0.8 m up) **20**, far blocker (2.6 m up) **59** — a penumbra exists and it widens
+  with the blocker's distance, which is the definition of a soft shadow rather than a blur.
+- **The bug the render found that the gate could not:** with a radius set, the box faces became a **screen-door
+  dither**. Widening the filter widens the depth error across the taps, and a bias sized for one texel fails six
+  texels away — so the surface shadowed itself. Fixed by scaling the bias with the filter width
+  (`bias_eff = bias · spacing_used`, only when a radius is set). A soft shadow and a fixed bias are incompatible;
+  the second must follow the first.
+- **Also this step: 4 GB reclaimed.** `out/` held 1.8 GB of `.bin` depth/normal buffers and 1.35 GB of `.ppm`
+  frames from earlier experiments — all regenerable — plus 1.4 GB of scratch and package caches. Kept every final
+  MP4, the reference material and every toolchain. **19 G → 15 G used, 8.4 G free.**
+- **Suite: 368/368.** `STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

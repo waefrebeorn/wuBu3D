@@ -768,4 +768,55 @@ void wu_test_y4m_7(void)
               "%.2f at %.0f m", (double)la, (double)lb, (double)sd, (double)dd);
         rig_free(ra); rig_free(rb); film_free(lf2); film_free(lf3);
     }
+
+    {
+        /* ---- a light with a size has a penumbra, and it widens with the blocker's distance ----
+           The two defects left in the props shot — acne and a hard stair-stepped edge — are both "the light has no
+           size". PCSS-lite: find the nearest blocker, widen the tap spacing by (gap / zblocker) · radius. The gate
+           walks a line of floor points across the shadow edge and counts the samples that are PARTLY lit: with a
+           point light (radius 0) the edge is binary, with a radius it is a ramp, and a blocker twice as far from the
+           floor gives a wider ramp than one hugging it. */
+        float soft_near = 0.0f, soft_far = 0.0f, soft_point = 0.0f;
+        for (int which = 0; which < 3; ++which) {
+            Frame pf;
+            frame_alloc(&pf, 32, 24, 1);
+            pf.lights[0] = v3(0.0f, 8.0f, 4.0f);
+            pf.lint[0] = 60.0f;
+            pf.shadow.pcf = 3;
+            pf.shadow.pcf_texels = 1.0f;
+            pf.shadow_radius = (which == 0) ? 0.0f : 0.55f;
+            /* 0.8 m and 2.6 m above the floor, both well clear of it: at 0.25 m with a 0.25 m half-height the box sat
+               ON the floor, the sampled line ran underneath it, and every sample was fully shadowed — no edge, so no
+               penumbra to measure, and the first version of this test reported 0 for the near case. */
+            float by = (which == 1) ? 0.8f : 2.6f;
+            Scene ss;
+            ss.root = node_new("root", v3(0, 0, 0));
+            ss.count = 0;
+            Node *blk = node_new("blk", v3(0.0f, by, -0.47f));
+            if (blk) {
+                blk->has_mesh = 1;
+                mesh_init(&blk->mesh);
+                mk_box(&blk->mesh, v3(0, 0, 0), v3(0.6f, 0.3f, 0.6f), 10, 10, 10);
+                node_add(ss.root, blk);
+            }
+            scene_update(&ss);
+            shadow_build(&pf, &ss, pf.lights[0], v3(0.0f, 1.0f, -1.5f), 192, 70.0f, 0.02f);
+            node_free(ss.root);
+            int partial = 0;
+            for (int i = 0; i <= 120; ++i) {
+                float t = (float)i / 120.0f;
+                V3 pt = v3(-2.0f + 4.0f * t, 0.0f, -1.5f);   /* a line across the floor, through the shadow */
+                float s = shadow_at_taps(&pf, pt, 3, 1.0f);
+                if (s > 0.05f && s < 0.95f) partial++;
+            }
+            if (which == 0) soft_point = (float)partial;
+            else if (which == 1) soft_near = (float)partial;
+            else soft_far = (float)partial;
+            frame_release(&pf);
+        }
+        CHECK(soft_far > soft_near && soft_near > soft_point && soft_far > soft_point + 2.0f,
+              "shadow: a light with a radius has a penumbra that widens with the blocker's distance -> point light "
+              "%0.f partly-lit samples, near blocker %.0f, far blocker %.0f",
+              (double)soft_point, (double)soft_near, (double)soft_far);
+    }
 }

@@ -55,16 +55,41 @@ float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
         if (ix < 0 || iy < 0 || ix >= f->shadow.ssize || iy >= f->shadow.ssize) return 1.0f;
         return (f->shadow.smap[iy * f->shadow.ssize + ix] + f->shadow.bias > z) ? 1.0f : 0.0f;
     }
+    /* PCSS-lite: a light with a radius casts a penumbra whose width grows with the blocker's distance from the
+       receiver. Find the nearest blocker in a small search, then widen the tap spacing to match. With radius 0 the
+       old single-spacing path runs and every earlier render is bit-identical — the search is skipped entirely. */
+    float spacing_used = spacing;
+    if (f->shadow_radius > 0.0f) {
+        float zmin = z;
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                int ix = (int)su + dx, iy = (int)sv + dy;
+                if (ix < 0 || iy < 0 || ix >= f->shadow.ssize || iy >= f->shadow.ssize) continue;
+                float d = f->shadow.smap[iy * f->shadow.ssize + ix];
+                if (d < zmin) zmin = d;                 /* nearest blocker along the receiver's ray */
+            }
+        float gap = z - zmin;
+        if (gap > 0.0f) {
+            /* width in texels = (gap / zmin) · radius, projected through the light's frustum */
+            float w = (gap / (zmin > 0.05f ? zmin : 0.05f)) * f->shadow_radius / (z * f->shadow.tan) * f->shadow.ssize;
+            spacing_used = w < 1.0f ? 1.0f : (w > 6.0f ? 6.0f : w);
+        }
+    }
     /* the receiver depth is the same for every tap; only the stored depth changes */
     int lit = 0, n = 0;
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx) {
-            int ix = (int)(su + (float)dx * spacing);
-            int iy = (int)(sv + (float)dy * spacing);
+            int ix = (int)(su + (float)dx * spacing_used);
+            int iy = (int)(sv + (float)dy * spacing_used);
             n++;
             /* off the map is lit, matching the single tap's edge behaviour */
             if (ix < 0 || iy < 0 || ix >= f->shadow.ssize || iy >= f->shadow.ssize) { lit++; continue; }
-            if (f->shadow.smap[iy * f->shadow.ssize + ix] + f->shadow.bias > z) lit++;
+            /* the bias must scale with the FILTER WIDTH: a tap six texels away sits over a different piece of surface,
+               so a constant bias sized for one texel fails there and the surface shadows itself — which is what turned
+               the box faces into a screen-door dither the moment the radius widened the taps. spacing 1 (the old path,
+               and radius 0) leaves the bias exactly as it was. */
+            float bias_eff = f->shadow_radius > 0.0f ? f->shadow.bias * spacing_used : f->shadow.bias;
+            if (f->shadow.smap[iy * f->shadow.ssize + ix] + bias_eff > z) lit++;
         }
     return (float)lit / (float)n;
 }
