@@ -88,13 +88,20 @@ read the sign. That makes **legible in-world signage a first-class requirement**
 | 265-shot timeline | `wu_cut` (`cut_new/add/…`) | exists |
 | yellow caption preset | `text_face_draw(..., col, out_col, thick)` | exists — pass `#ecfa59` and black |
 | fixed 73% anchor | `text_face_draw` takes `y_frac` | exists |
-| in-world signage on a quad | `text_face_draw` into a texture + `wu_raster` | **needs a text-to-texture path**; today text is drawn into the final frame, not onto a surface |
+| in-world signage on a quad | `text_face_to_buffer` → a tile, then a quad | **tile half done** (step 0061); the sampler half is still missing — see below |
 | phone-screen UI inset | a separate render into a sub-rect | possible with a second `Frame`, no code path yet |
 | flat, low-AO lighting | `wu_shade` with AO off and no DOF/bloom in `wu_post` | parameters, not code |
 
 The gap this film exposes is **text on surfaces**: every one of its story beats is a sign, a poster or a phone
-screen, and the engine can currently draw text only as a 2D overlay on the finished frame. A text-to-texture path
-(render glyphs into an `alb` buffer, then map it onto a quad) is the missing link between `wu_text` and `wu_mesh`.
+screen, and the engine used to be able to draw text only as a 2D overlay on the finished frame.
+
+Half of that was built in step 0061: `text_face_to_buffer` renders a caption into a caller's RGB tile, through the
+**same blitter** as the frame path — a gate asserts the two outputs are byte-identical over 38,577 ink pixels, so
+they cannot drift. `tools/sign_sheet.c` writes a `GRADE PAYOUTS` tile and it reads correctly.
+
+What is still missing is the other half: **texture sampling in the shading path**. `wu_shade` is flat-colour per
+quad, so a tile cannot yet be mapped onto a surface in perspective. That is the same work as research item #97
+(2.5D matte cards), and until it exists a sign can be built but not hung on a wall.
 
 ## Reproducing
 

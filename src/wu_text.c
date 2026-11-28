@@ -231,7 +231,7 @@ static float anton_cov(const unsigned char *a, float sx, float sy)
     return v * (1.0f / 255.0f);
 }
 
-static int anton_ink(Frame *f, const char *s, int x0, int y_base, float scale,
+static int anton_ink(TextTarget *t, const char *s, int x0, int y_base, float scale,
                      const uint8_t col[3], int ox, int oy)
 {
     const unsigned char *a = anton_atlas();
@@ -252,15 +252,15 @@ static int anton_ink(Frame *f, const char *s, int x0, int y_base, float scale,
             int py0 = y_base + oy + (int)((float)wu_anton_by[g] * scale);
             for (int yy = 0; yy < dh; ++yy) {
                 int fy = py0 + yy;
-                if (fy < 0 || fy >= f->h) continue;
+                if (fy < 0 || fy >= t->h) continue;
                 float sy = (float)wu_anton_y[g] + ((float)yy + 0.5f) / scale;
                 for (int xx = 0; xx < dw; ++xx) {
                     int fx2 = px0 + xx;
-                    if (fx2 < 0 || fx2 >= f->w) continue;
+                    if (fx2 < 0 || fx2 >= t->w) continue;
                     float sx = (float)wu_anton_x[g] + ((float)xx + 0.5f) / scale;
                     float cov = anton_cov(a, sx, sy);
                     if (cov <= 0.004f) continue;
-                    uint8_t *p = f->rgb + ((size_t)fy * f->w + fx2) * 3;
+                    uint8_t *p = t->px + ((size_t)fy * t->w + fx2) * 3;
                     for (int k = 0; k < 3; ++k)
                         p[k] = (uint8_t)((float)p[k] * (1.0f - cov) + (float)col[k] * cov + 0.5f);
                     ink++;
@@ -285,24 +285,40 @@ int text_face_width(const char *s, float px)
     return w;
 }
 
-int text_face_draw(Frame *f, const char *s, float y_frac, float px,
+int text_face_blit(TextTarget *t, const char *s, float y_frac, float px,
                    const uint8_t col[3], const uint8_t out_col[3], int thick)
 {
-    if (!f || !f->rgb || !s || px <= 0.0f) return 0;
+    if (!t || !t->px || !s || px <= 0.0f) return 0;
     float scale = px * (1.0f / (float)WU_ANTON_PX);
     int wid = text_face_width(s, px);
-    int x0 = (f->w - wid) / 2;
-    int y = (int)(y_frac * (float)f->h);
+    int x0 = (t->w - wid) / 2;
+    int y = (int)(y_frac * (float)t->h);
     int ink = 0;
     if (thick > 0 && out_col) {
         for (int dy = -thick; dy <= thick; ++dy)
             for (int dx = -thick; dx <= thick; ++dx) {
                 if (!dx && !dy) continue;
                 if (dx * dx + dy * dy > thick * thick + 1) continue;
-                ink += anton_ink(f, s, x0, y, scale, out_col, dx, dy);
+                ink += anton_ink(t, s, x0, y, scale, out_col, dx, dy);
             }
     }
-    return ink + anton_ink(f, s, x0, y, scale, col, 0, 0);
+    return ink + anton_ink(t, s, x0, y, scale, col, 0, 0);
+}
+
+int text_face_draw(Frame *f, const char *s, float y_frac, float px,
+                   const uint8_t col[3], const uint8_t out_col[3], int thick)
+{
+    if (!f || !f->rgb) return 0;
+    TextTarget t = { f->rgb, f->w, f->h };      /* a frame is just a target with a depth buffer bolted on */
+    return text_face_blit(&t, s, y_frac, px, col, out_col, thick);
+}
+
+int text_face_to_buffer(uint8_t *rgb, int w, int h, const char *s, float y_frac, float px,
+                        const uint8_t col[3], const uint8_t out_col[3], int thick)
+{
+    if (!rgb || w <= 0 || h <= 0) return 0;
+    TextTarget t = { rgb, w, h };
+    return text_face_blit(&t, s, y_frac, px, col, out_col, thick);
 }
 
 int text_face_fit(Frame *f, const char *s, float y_frac, float max_frac_h, float max_frac_w,

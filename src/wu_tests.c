@@ -2997,5 +2997,45 @@ void test_all(void)
             frame_release(&hf);
         }
     }
+
+    {
+        /* ---- text on a surface: ONE blitter, two targets ---- */
+        Frame tf;
+        static uint8_t tile[160 * 96 * 3];
+        if (frame_alloc(&tf, 160, 96, 1)) {
+            const uint8_t col[3] = { 236, 250, 89 }, out[3] = { 12, 10, 8 };
+            frame_clear(&tf, 18, 24, 30);
+            for (int i = 0; i < 160 * 96 * 3; i += 3) {
+                tile[i] = 18; tile[i + 1] = 24; tile[i + 2] = 30;
+            }
+            int ink_f = text_face_draw(&tf, "GRADE PAYOUTS", 0.30f, 22.0f, col, out, 2);
+            int ink_b = text_face_to_buffer(tile, 160, 96, "GRADE PAYOUTS", 0.30f, 22.0f, col, out, 2);
+            int identical = (memcmp(tf.rgb, tile, 160 * 96 * 3) == 0);
+            CHECK(ink_f == ink_b && ink_f > 400 && identical,
+                  "text: the frame and the texture tile come out byte-identical -> %d/%d ink, %d",
+                  ink_f, ink_b, identical);
+
+            /* the tile is a usable SIGN: the line is centred, so its ink is balanced about the middle */
+            int left = 160, right = -1;
+            for (int y = 0; y < 96; ++y)
+                for (int x = 0; x < 160; ++x) {
+                    int i = (y * 160 + x) * 3;
+                    if (tile[i] != 18 || tile[i + 1] != 24 || tile[i + 2] != 30) {
+                        if (x < left) left = x;
+                        if (x > right) right = x;
+                    }
+                }
+            int lgap = left, rgap = 159 - right;
+            CHECK(right > left && abs(lgap - rgap) <= 2,
+                  "text: a sign tile is centred, not left-aligned -> %d px left, %d px right", lgap, rgap);
+
+            /* clipping: a caption part-way off the top edge keeps its ink out of the target, and the count drops */
+            int ink_clip = text_face_to_buffer(tile, 160, 96, "GRADE PAYOUTS", -0.10f, 22.0f, col, out, 2);
+            CHECK(ink_clip > 0 && ink_clip < ink_b,
+                  "text: a tile clips at its own edge instead of writing past it -> %d of %d px kept",
+                  ink_clip, ink_b);
+            frame_release(&tf);
+        }
+    }
 }
 

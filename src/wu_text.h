@@ -30,8 +30,25 @@ int draw_caption_o(Frame *f, const char *s, float y_frac, float px, const uint8_
    tight tracking, heavy dark outline, and a bitmap cell font cannot match that silhouette at any size.
 
    px is the CAP HEIGHT in pixels (the atlas was baked at 64px, so scale = px / 64). Returns the ink count. */
+/* Where the glyphs land. A frame is one of these; so is a texture tile. The blitter below takes this and
+   nothing else, which is the whole point: the frame path and the texture path cannot drift, because there is
+   only one of them. `px` is 3 bytes per pixel, tightly packed. */
+typedef struct { uint8_t *px; int w, h; } TextTarget;
+
+/* The one blitter. Draws `s` centred on `t`, cap height `px`, fill `col`, outline `out_col` `thick` px round,
+   with the cap top at `y_frac` of the target's height. Returns ink pixels. */
+int  text_face_blit(TextTarget *t, const char *s, float y_frac, float px,
+                    const uint8_t col[3], const uint8_t out_col[3], int thick);
+
 int  text_face_draw(Frame *f, const char *s, float y_frac, float px,
                     const uint8_t col[3], const uint8_t out_col[3], int thick);
+
+/* The same caption into a caller's RGB buffer — a texture tile for in-world signage. Signs are how the reference
+   films actually tell their stories (docs/STYLE_JUSTBLOX.md measures a pay table, a phone screen and a school
+   name all delivered as legible surfaces), and a caption drawn onto the finished frame cannot be put on a wall in
+   perspective. Fill the tile with the board colour first; this blends on top, it does not clear. */
+int  text_face_to_buffer(uint8_t *rgb, int w, int h, const char *s, float y_frac, float px,
+                         const uint8_t col[3], const uint8_t out_col[3], int thick);
 /* width of `s` in pixels at that same scale, for centring and for fitting a caption to a narrow frame */
 int  text_face_width(const char *s, float px);
 

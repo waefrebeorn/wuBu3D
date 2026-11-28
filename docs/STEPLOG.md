@@ -1061,6 +1061,28 @@ without the fix is not recorded here.
   `docs/STYLE_JUSTBLOX.md` with the two-account comparison table.
 - **STATUS: CLOSED.**
 
+### Step 0061 — text on a surface: one blitter, two targets
+- **The problem the films name.** Both new references deliver plot on surfaces — a `GRADE PAYOUTS` pay table, a
+  `MAPLE MIDDLE` sign, a `GRADE PAY` phone screen. `wu_text` could draw a caption onto a finished frame and nowhere
+  else, so no sign could exist.
+- **The change, and the reuse argument.** `anton_ink` only ever touched `rgb`, `w` and `h`, so the fix is a target
+  descriptor, not a second blitter: `typedef struct { uint8_t *px; int w, h; } TextTarget`, with `text_face_blit`
+  taking it, `text_face_draw` building one from the `Frame`, and `text_face_to_buffer` building one from a caller's
+  tile. **There is now exactly one glyph blitter in the engine.** Duplicating it would have been the easier patch and
+  the one that guarantees the frame caption and the in-world sign drift apart the first time either is touched.
+- **The gate that proves it, and it is the point of the step:** the same string drawn into a `Frame` and into a plain
+  RGB buffer must be **byte-identical** — `memcmp` over 160×96×3, **38,577 ink px both ways, identical**. A second
+  gate checks a tile is a *sign*: ink balanced about the centre (14 px left, 14 px right), and a third checks clipping
+  is at the tile's own edge (32,112 of 38,577 px kept when part of the line is off the top) rather than writing past
+  the buffer.
+- **Visual evidence:** `tools/sign_sheet.c` writes a 480×200 board — near-black field, 1 px grey frame, `GRADE
+  PAYOUTS` at cap 52, `F $1,000` and `A+ $0` beneath, `#ecfa59` fill (the yellow measured off @justblox12's captions)
+  with a 2–3 px black outline. It reads as a sign with no clipping and no missing glyphs.
+- **Suite 315 → 318, 0 warnings.**
+- **Not done, and named:** mapping that tile onto a quad needs **texture sampling in `wu_shade`**, which is flat
+  colour per quad today. Same body of work as research item #97. A sign can now be built but not yet hung on a wall.
+- **STATUS: CLOSED** (tile half).
+
 ---
 
 ## Standing gates
