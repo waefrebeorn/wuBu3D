@@ -24,6 +24,7 @@ module reaching into another module's internals.
 | `wu_text` | `FONT5X7`, `glyph_index`, `text_width`, `draw_text3d`, `draw_caption`, `node_face` | type and face decals |
 | `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading presets |
 | `wu_lut` | `Lut3D`, `lut_alloc/free/identity/from_curve/apply/apply_frame/write_cube/read_cube` | 3D LUT grading: trilinear lattice, `.cube` round trip |
+| `wu_particles` | `Emitter`, `ParticleSystem`, `ps_init/step/alive/color/splat`, `FxStop` | emitters, colour ramp over life, depth-tested splat |
 | `wu_cloth` | `Cloth`, `cloth_init/free/pin/step/to_mesh` | verlet cloth: structural, shear and bend links, pinned points |
 | `wu_vis` | `VisTri`, `vis_raster`, `vis_box_visible`, `vis_cull`, `OitBuffer`, `oit_*` | visibility buffer, occlusion culling, weighted OIT |
 | `wu_skin` | `skin_bone_matrix`, `skin_lbs`, `skin_dqs`, `skin_normalize`, `skin_weights_by_distance` | linear-blend and dual-quaternion skinning, plus distance auto-weights |

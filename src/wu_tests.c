@@ -7,6 +7,7 @@
 #include "wu_skin.h"
 #include "wu_vis.h"
 #include "wu_cloth.h"
+#include "wu_particles.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1443,6 +1444,88 @@ void test_all(void)
         CHECK(vlen(vsub(frozen.p[4].x, f0)) < 1e-9f,
               "cloth: a fully pinned sheet does not move -> drift %.2e", vlen(vsub(frozen.p[4].x, f0)));
         cloth_free(&frozen);
+    }
+
+    /* --- particles: the ramp across life, emission by rate, and a splat that respects depth --- */
+    {
+        FxStop fire[3] = {{1.0f, 1.0f, 0.8f, 1.0f}, {1.0f, 0.6f, 0.1f, 0.8f}, {0.3f, 0.05f, 0.0f, 0.0f}};
+        float hot[4], mid[4], cold[4];
+        Emitter e;
+        memset(&e, 0, sizeof(e));
+        e.rate = 200.0f;
+        e.life_min = 0.5f; e.life_max = 0.5f;
+        e.speed_min = 0.5f; e.speed_max = 0.5f;
+        e.spread = 0.4f;
+        e.size_min = 0.1f; e.size_max = 0.1f;
+        e.dir = v3(0, 1, 0);
+
+        ParticleSystem ps;
+        CHECK(ps_init(&ps, 256, e, fire, 3, 12345) == 0, "particles: system initialises");
+        /* colour is sampled from age/life: birth is white-hot, death has no alpha */
+        ps.p[0].age = 0.0f; ps.p[0].life = 1.0f;
+        ps.p[1].age = 0.5f; ps.p[1].life = 1.0f;
+        ps.p[2].age = 1.0f; ps.p[2].life = 1.0f;
+        ps_color(&ps, 0, hot); ps_color(&ps, 1, mid); ps_color(&ps, 2, cold);
+        CHECK(hot[3] > 0.95f && hot[0] > 0.95f && hot[1] > 0.95f,
+              "particles: birth is white-hot -> rgba(%.2f %.2f %.2f %.2f)", hot[0], hot[1], hot[2], hot[3]);
+        CHECK(mid[1] < hot[1] && mid[3] > cold[3] && mid[3] < hot[3],
+              "particles: mid-life is warmer-dim than birth -> g %.2f a %.2f", mid[1], mid[3]);
+        CHECK(cold[3] < 0.05f, "particles: death has no alpha -> %.3f", cold[3]);
+
+        /* emission by rate: 200/s over 0.25 s is ~50 particles, and the pool is capped */
+        ps.alive = 0;
+        memset(ps.p, 0, sizeof(Particle) * (size_t)ps.cap);
+        for (int s = 0; s < 5; ++s) ps_step(&ps, 0.05f);
+        int al = ps_alive(&ps);
+        CHECK(al >= 40 && al <= 60, "particles: 200/s for 0.25 s emits ~50 -> %d", al);
+
+        /* lifetime end: step past life_max in one go and nothing is alive */
+        for (int s = 0; s < 20; ++s) ps_step(&ps, 0.05f);
+        e.rate = 0.0f;
+        ps.e = e;
+        for (int s = 0; s < 40; ++s) ps_step(&ps, 0.05f);
+        CHECK(ps_alive(&ps) == 0, "particles: everything dies after life_max -> %d alive", ps_alive(&ps));
+
+        /* determinism: same seed, same first particle */
+        ParticleSystem p1, p2;
+        ps_init(&p1, 64, e, fire, 3, 777);
+        ps_init(&p2, 64, e, fire, 3, 777);
+        p1.e.rate = p2.e.rate = 50.0f;
+        for (int s = 0; s < 3; ++s) { ps_step(&p1, 0.05f); ps_step(&p2, 0.05f); }
+        int same = 1;
+        for (int i = 0; i < p1.cap; ++i)
+            if (vlen(vsub(p1.p[i].pos, p2.p[i].pos)) > 1e-6f) same = 0;
+        CHECK(same, "particles: the same seed produces the same system");
+        ps_free(&p1); ps_free(&p2);
+
+        /* splat: a particle in front of the camera paints, one behind the near plane does not, and a
+           particle behind existing geometry is depth-culled */
+        Frame f;
+        if (frame_alloc(&f, 64, 64, 0)) {
+            frame_clear(&f, 0, 0, 0);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, 64, 64);
+            ParticleSystem sp;
+            Emitter se;
+            memset(&se, 0, sizeof(se));
+            se.size_min = se.size_max = 60.0f;      /* large, so the disc is unmissable */
+            ps_init(&sp, 4, se, fire, 3, 1);
+            memset(sp.p, 0, sizeof(Particle) * (size_t)sp.cap);
+            sp.p[0].pos = v3(0, 0, -3); sp.p[0].size = 60.0f; sp.p[0].age = 0; sp.p[0].life = 1;
+            sp.p[1].pos = v3(0, 0, 1);  sp.p[1].size = 60.0f; sp.p[1].age = 0; sp.p[1].life = 1;  /* behind camera */
+            int painted = ps_splat(&f, &cam, &sp);
+            CHECK(painted > 200 && f.rgb[(32 * 64 + 32) * 3] > 100,
+                  "particles: a particle in front of the camera paints -> %d px, centre %d",
+                  painted, f.rgb[(32 * 64 + 32) * 3]);
+
+            /* now put an opaque surface in front of it: the same particle must be culled */
+            frame_clear(&f, 0, 0, 0);
+            for (int i = 0; i < 64 * 64; ++i) f.zb[i] = 1.0f;   /* a wall 1 unit away */
+            int hidden = ps_splat(&f, &cam, &sp);
+            CHECK(hidden == 0, "particles: a particle behind opaque geometry is depth-culled -> %d px", hidden);
+            ps_free(&sp);
+            frame_release(&f);
+        }
+        ps_free(&ps);
     }
 }
 

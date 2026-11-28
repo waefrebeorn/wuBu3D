@@ -1,0 +1,66 @@
+/* wu_particles — emitters, colour ramps over life, and a depth-tested splat.
+
+Ingested from legacy/emit.c and legacy/particles.c, which split one idea in two: a system that only moves
+points is a physics demo, and what makes fire read as fire is that the COLOUR changes across each particle's
+life — white-hot at birth, yellow, orange, a dark red edge, gone. Smoke is the same machinery with the
+opposite ramp. Neither is a texture; both are a ramp sampled by age.
+
+One module, because the ramp and the pool are never useful apart: `ps_init` takes the emitter and the ramp
+together, and `ps_color` is what the splat draws with.
+
+Particles are plain values (9 floats of state in a struct), stepped at a fixed dt, seeded so a re-render
+reproduces the frame — the same rule the rest of the engine follows.
+*/
+#ifndef WU_WU_PARTICLES_H
+#define WU_WU_PARTICLES_H
+
+#include <math.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "wu_math.h"
+#include "wu_camera.h"
+#include "wu_frame.h"
+
+typedef struct { float r, g, b, a; } FxStop;
+
+typedef struct {
+    float rate;         /* particles per second */
+    float life_min, life_max;
+    float speed_min, speed_max;
+    float spread;       /* radians of cone around the emit direction */
+    float size_min, size_max;
+    float gravity, drag;
+    V3 wind, origin;
+    V3 dir;             /* emit direction; normalised by ps_init */
+    float up_bias;
+} Emitter;
+
+typedef struct {
+    V3 pos, vel;
+    float age, life, size;
+} Particle;
+
+typedef struct {
+    Particle *p;
+    int n, alive, cap;
+    Emitter e;
+    const FxStop *ramp;
+    int nstops;
+    float spawn_acc;
+    uint32_t seed;
+} ParticleSystem;
+
+int  ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed);
+void ps_free(ParticleSystem *ps);
+/* Spawns by rate, integrates, kills the expired. Returns the alive count. */
+int  ps_step(ParticleSystem *ps, float dt);
+int  ps_alive(const ParticleSystem *ps);
+/* The ramp sampled at this particle's age: the whole point of the module. */
+void ps_color(const ParticleSystem *ps, int i, float out[4]);
+/* Draw every particle as a depth-tested disc with its ramp colour. Returns pixels painted. */
+int  ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps);
+
+#endif /* WU_WU_PARTICLES_H */

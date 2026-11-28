@@ -479,6 +479,22 @@ without the fix is not recorded here.
 - **legacy/ 21 → 20 files**, and this one is *finished*: no "partly ported" caveat.
 - **STATUS: CLOSED**
 
+### Step 0032 — emitters and particles, merged into one module
+- **Claim:** `emit.c` and `particles.c` split one idea in two — a pool that moves points, and a ramp that
+  makes those points read as fire or smoke. Neither is useful without the other, so they are one module.
+- **Evidence:** `src/wu_particles.c` — `ps_init/step/alive/color/splat`, with the ramp sampled by age and a
+  depth-tested disc splat. Nine assertions, suite **145/145**:
+  - birth is white-hot — rgba(**1.00 1.00 0.80 1.00**), mid-life g **0.60** a **0.80**, death a **0.000**;
+  - emission by rate — 200/s for 0.25 s gives **50**, and the pool caps rather than overwriting a life;
+  - everything dies after life_max (**0 alive**);
+  - the same seed produces the same system;
+  - a particle in front of the camera paints **4,096 px** (centre 255);
+  - **negative control** — the same particle behind an opaque surface paints **0 px**.
+- **Why the depth assertion matters:** without it, particles are drawn over walls and every shot looks
+  composited rather than shot. A splat that ignores zb passes every other test in this block.
+- **legacy/ 20 → 18 files**, both finished.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

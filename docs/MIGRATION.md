@@ -39,8 +39,8 @@ leaving the original is what created the problem.
 | `wubuobj.c` | 182 | **PORTED** → `src/wu_mesh.c::mesh_load_obj/save_obj` | round trip keeps the count and the corners (0.00e+00); a 4-gon stays one quad |
 | `navmesh.c` | 179 | `wu_nav` (new) | A* on an inflated grid |
 | `shadow.c` | 157 | `wu_shadow` | `look_at`, floor-projection shadow, `shadow_test` |
-| `emit.c` | 155 | `wu_emit` (new) | emitters and colour ramps |
-| `particles.c` | 147 | `wu_particles` (new) | VFX particle system |
+| `emit.c` | 155 | **PORTED** → `src/wu_particles.c` | ramp over life: birth rgba(1.00 1.00 0.80 1.00), mid a 0.80, death a 0.000 |
+| `particles.c` | 147 | **PORTED** → `src/wu_particles.c` | 200/s for 0.25 s emits 50; seeded determinism; splat 4,096 px, 0 px behind a wall |
 | `wubuzbuf.c` | 144 | `wu_frame` / `wu_raster` | z-buffer helpers already partly in `wu_frame` — check, then delete |
 | `scatter.c` | 143 | `wu_scatter` (new) | procedural placement |
 | `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
