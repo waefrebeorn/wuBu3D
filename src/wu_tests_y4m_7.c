@@ -254,4 +254,68 @@ void wu_test_y4m_7(void)
         CHECK(worst <= 0.9f * 1.02f && g < 0.6f,
               "dsp: a 2.0 sine is held at %.3f (threshold 0.90) with gain %.2f", (double)worst, (double)g);
     }
+
+    {
+        /* ---- the room: delay and reverb, SLERMed from big-mac's wb_delay / wb_reverb ---- */
+        const float SR = 48000.0f;
+
+        /* an impulse into a 100 ms delay with feedback 0.5 at full wet must come back 1.0, 0.5, 0.25 at 4800,
+           9600 and 14400 samples. With damping at zero the series is exact, which is the point of damping off. */
+        WuDelay *dl = delay_new(SR, 1.0f);
+        delay_set(dl, 0.100f, 0.5f, 1.0f);
+        float e1 = 0.0f, e2 = 0.0f, e3 = 0.0f;
+        for (int i = 0; i < 20000; ++i) {
+            float y = delay_next(dl, i == 0 ? 1.0f : 0.0f);
+            if (i == 4800) e1 = y;
+            if (i == 9600) e2 = y;
+            if (i == 14400) e3 = y;
+        }
+        CHECK(delay_samples(dl) == 4800 && fabsf(e1 - 1.0f) < 1e-6f && fabsf(e2 - 0.5f) < 1e-6f &&
+              fabsf(e3 - 0.25f) < 1e-6f,
+              "space: a 100 ms delay echoes 1.000/0.500/0.250 at 4800/9600/14400 -> %.3f/%.3f/%.3f",
+              (double)e1, (double)e2, (double)e3);
+
+        /* mix 0 must be a bypass, bit for bit — a delay inserted but dry cannot colour the signal at all */
+        delay_set(dl, 0.100f, 0.5f, 0.0f);
+        int bitwise = 1;
+        for (int i = 0; i < 1000; ++i) {
+            float x = (float)sin((double)i * 0.01) * 0.5f;
+            if (delay_next(dl, x) != x) bitwise = 0;
+        }
+        CHECK(bitwise, "space: a fully dry delay returns the input bit for bit -> %d", bitwise);
+        delay_free(dl);
+
+        /* the reverb must do what its decay parameter says: measure the impulse response and compare with the
+           network's own reported RT60, rather than trusting the formula that produced the gain */
+        WuVerb *vb = verb_new(SR, 4);
+        verb_set(vb, 1.5f, 0.2f, 1.0f);
+        float rt_reported = verb_rt60(vb);
+        const int N = (int)(SR * 3.0f);
+        float *env = (float *)calloc((size_t)(N / 2400 + 2), sizeof(float));
+        float pl = 0.0f, pr = 0.0f, tail_max = 0.0f, diff = 0.0f;
+        int win = 0;
+        for (int i = 0; i < N; ++i) {
+            float l = i == 0 ? 1.0f : 0.0f, r = l;
+            verb_frame(vb, &l, &r);
+            env[win] += l * l + r * r;
+            if (i % 2400 == 2399) win++;
+            if (i > N - 4800) { if (fabsf(l) > tail_max) tail_max = fabsf(l); }
+            diff += fabsf(l - r);
+            pl = l; pr = r;
+        }
+        (void)pl; (void)pr;
+        /* find the first 50 ms window at least 60 dB below the peak window */
+        float peak_e = 0.0f;
+        for (int i = 0; i <= win; ++i) if (env[i] > peak_e) peak_e = env[i];
+        int t60_win = -1;
+        for (int i = 0; i <= win; ++i) if (env[i] < peak_e * 1e-6f) { t60_win = i; break; }
+        float rt_measured = t60_win < 0 ? -1.0f : (float)t60_win * 0.05f;
+        CHECK(rt_measured > rt_reported * 0.5f && rt_measured < rt_reported * 2.0f && tail_max < 1e-4f,
+              "space: reverb RT60 reports %.2f s and measures %.2f s, and the tail is silent (<1e-4) by 3 s",
+              (double)rt_reported, (double)rt_measured);
+        CHECK(diff > 1.0f, "space: the reverb is stereo, not a mono tail copied to both channels -> diff %.2f",
+              (double)diff);
+        free(env);
+        verb_free(vb);
+    }
 }

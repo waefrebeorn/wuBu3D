@@ -1255,6 +1255,29 @@ without the fix is not recorded here.
   sampler, and 32-bit-float WAV/AIFF.
 - **STATUS: CLOSED.**
 
+### Step 0069 — `wu_space` + `tools/sfx_sheet.c`: the engine designs and places its own sound
+- **New module `src/wu_space.{c,h}`** — the two buffered units, kept apart from `wu_dsp` because they own memory
+  proportional to their delay time while everything in `wu_dsp` is an allocation-free value:
+  - `WuDelay` — stereo-capable circular delay, integer-sample time, feedback with an optional lowpass **in the feedback
+    path only**, so the first echo is the input unchanged and later ones darken.
+  - `WuVerb` — a **4- or 8-line FDN**: four to eight mutually-prime delay lines fed back through a Householder matrix
+    (`y[i] = x[i] - (2/n)·Σx`), per-line damping, two allpass diffusers at the input, stereo output from alternating
+    lines. big-mac's `wb_reverb.c` is four independent combs into two allpasses; this is what "feedback delay network"
+    actually means, and the difference is audible as density rather than four pitches ringing.
+- **Gates (348 → 352):** a 100 ms delay at feedback 0.5 with damping off echoes **1.000 / 0.500 / 0.250** at
+  4800/9600/14400 samples, exactly; a fully dry delay returns the input **bit for bit**; the reverb **reports an RT60
+  of 1.50 s and measures 1.35 s** from its own impulse response and is silent by 3 s; and it is **stereo, not a mono
+  tail copied to both channels** (L−R energy 59.6).
+- **The demo, `tools/sfx_sheet.c`:** a thud (a 90→50 Hz sine that drops in pitch as it decays), a whoosh (noise through
+  a bandpass swept 300→4000 Hz with an ADSR), a tick (square through a highpass, 6 ms) and a second falling whoosh,
+  then a 105 ms slap at 30% and an 8-line 1.1 s hall at 22%, then the limiter. **`renders/sfx_whoosh.wav`**,
+  48 kHz mono, 2.500000 s, mean **−22.6 dB**, peak **−1.3 dB**.
+- **Checked by measuring the file, not by ear:** 50 ms RMS windows put the thud at **0.25 s** (rms 0.409, the loudest
+  event), the whoosh across **0.50–1.60 s**, the tick at **1.70 s** and the second whoosh **1.80–2.20 s**, with the
+  level **0.0000** before 0.20 s and after 2.40 s — the events land where the code puts them, which is the part a
+  listening test cannot tell you and an assertion can.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
