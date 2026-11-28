@@ -11,6 +11,7 @@
 
 
 
+float ink_weight_at(const Frame *, float );
 int ink_pass(Frame *, float , float , float);
 
 #endif /* WU_WU_INK_H */

@@ -29,6 +29,9 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->y1 = h;
     f->shadow.pcf = 1;             /* hard edges unless a caller asks for the filter */
     f->shadow.pcf_texels = 1.0f;
+    f->ink_near = 2.5f;            /* inside the close-up range the line carries its full weight */
+    f->ink_far = 35.0f;            /* a wide shot's back wall */
+    f->ink_far_scale = 0.22f;      /* distance thins the line; it never erases it */
     size_t n = (size_t)w * h;
     size_t bytes = n * (3 + 4 + (deferred ? 3 + 12 + 12 : 0));
     if (bytes > (size_t)512 * 1024 * 1024) {      /* 4K deferred is 269 MB; be explicit past 512 MB */

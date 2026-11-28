@@ -897,6 +897,33 @@ without the fix is not recorded here.
   rather than ported.
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0054 — Anton baked into C, and the caption rule measured off three films
+- **Source:** three Stellan shorts downloaded to `refs/` (145.6 s, 156.8 s, 124.4 s, all 1080x1920 60fps).
+  Analysis in `docs/STYLE_STELLAN.md`, every number reproducible.
+- **Typography:** the caption face is one condensed heavy grotesque; Anton is indistinguishable at these
+  weights. `tools/bake_font.py` bakes it to `src/wu_font_anton.h` — 95 glyphs, 512x392 atlas, **55,917 bytes**
+  of RLE coverage, expanded once at first draw. No font parser, no runtime file, no stb_truetype.
+- **The measured rule:** cap height is **3.3%–8.2%** of frame height, and it SHRINKS as the line gets longer
+  (one word 8.1/8.2%, two words 4.5/3.5%). That is fit-to-width, not a fixed size, so `text_face_fit` picks
+  `px = min(max_cap, max_width / width_at_max_cap)`. Anchor measured at **35–78% down, median 65%**.
+- **Evidence:** suite **294/294**:
+  - width scales linearly (**218** at 40px, **442** at 80px, within per-glyph rounding);
+  - a caption lays **4,983 px** of ink, of which **1,812 white** inside **1,074 black** outline;
+  - whitespace and the empty string lay **0**;
+  - the outline is additive (**1,443 → 3,369** touched pixels at the same size — measured before the fix that
+    made the return value include the outline passes);
+  - a long line shrinks to the budget: **14.4px → 7.7px**, **66px** wide against a 64px budget.
+- **Two bugs found by the tests, both mine:**
+  1. The RLE encoder emitted a stray value byte after every literal-run count, so the decoder ate it as the
+     first literal and **every byte after the first literal run was garbage**. Atlas decoded to zero ink.
+  2. I used the glyph's ATLAS ROW as its pen bearing, which drew every glyph **256 px below the frame**.
+     Atlas position and bearing are different numbers and now live in different arrays (`x/y` vs `bx/by`).
+- **Visual check, not just a count:** `tools/font_sheet.c` renders a five-line specimen to a PPM and the face
+  reads correctly — condensed, heavy, even outline, correct tracking, descenders intact. A pixel count can be
+  satisfied by the wrong glyphs; looking at it cannot.
+- **STATUS: CLOSED** (typography). The style bible's open item is the film itself: shot list, cut assembly and
+  audio, which is deliberately not a `legacy/` port.
+
 ---
 
 ## Standing gates

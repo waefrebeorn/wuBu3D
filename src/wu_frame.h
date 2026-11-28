@@ -22,6 +22,10 @@ typedef struct {
     ShadowMap shadow;
     float fogd, fogh;
     V3 fogc;
+    /* Ink line weight by view depth: full strength at ink_near, attenuated to ink_far_scale at ink_far
+       and held there. A close-up and a wide shot must not carry the same line; a line that fades to
+       nothing reads as a hole in the object, so the curve has a floor instead of a zero. */
+    float ink_near, ink_far, ink_far_scale;
     /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */
     uint8_t *alb;
     float *gnrm;

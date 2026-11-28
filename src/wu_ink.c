@@ -10,6 +10,25 @@
    and normal, so the ink is a detection problem, not a modelling one: a pixel is ink when a neighbour
    differs in depth (silhouette against the background or a hard step), or in normal (a crease), or is
    part of the background edge where an object ends. Runs once, after shading, over the whole image. */
+/* One global strength made a close-up and a wide shot carry the same line: a rim two metres from the
+   lens and a rim thirty metres out were both multiplied by 0.70. In a frame, distance thins the line
+   the same way it lifts the surface toward the fog — the ink's own contrast is what aerial perspective
+   eats. Weight is a smoothstep from 1 at ink_near to ink_far_scale at ink_far, and it holds that floor
+   past ink_far: a silhouette that fades to nothing reads as a hole in the object, not as depth.
+   Fading toward the fog colour is what attenuating the darkening does — at weight 0 the pixel keeps its
+   shaded value, and the shade pass has already pushed that toward f->fogc. */
+float ink_weight_at(const Frame *f, float z)
+{
+    if (!(f->ink_far > f->ink_near) || !(f->ink_far_scale < 1.0f)) return 1.0f;
+    if (!(z > f->ink_near)) return 1.0f;              /* also catches NaN: an unknown depth inks as near */
+    float floor_w = f->ink_far_scale > 0.0f ? f->ink_far_scale : 0.0f;
+    if (z >= f->ink_far) return floor_w;
+    float t = (z - f->ink_near) / (f->ink_far - f->ink_near);
+    t = t * t * (3.0f - 2.0f * t);                    /* smoothstep: no visible kink where the fade starts */
+    float w = 1.0f - t * (1.0f - floor_w);
+    return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
+}
+
 int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
 {
     if (!f->alb || !f->gnrm) return 0;
@@ -33,10 +52,12 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
                 if (d < normal_cos) { painted++; goto write; }
             }
             continue;
-        write:
-            f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3]     * (1.0f - strength));
-            f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * (1.0f - strength));
-            f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * (1.0f - strength));
+        write: {
+            float s = strength * ink_weight_at(f, z);     /* the same line, weighted by how far it is */
+            f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3]     * (1.0f - s));
+            f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * (1.0f - s));
+            f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * (1.0f - s));
+        }
         }
     }
     return painted;

@@ -716,6 +716,81 @@ void test_all(void)
         }
     }
 
+    /* --- ink line weight by depth --- */
+    {
+        int w = 240, h = 240;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            /* The same angular size at 7.5x the distance: a close-up and a wide shot in one image, so a
+               difference between their lines can only come from the per-pixel depth, not a pass flag. */
+            Node *nearb = node_new("near", v3(-0.9f, 0, -4.0f));
+            nearb->has_mesh = 1;
+            mk_sphere(&nearb->mesh, v3(0, 0, 0), 0.8f, 24, 16, 220, 120, 90);
+            node_add(s.root, nearb);
+            Node *farb = node_new("far", v3(6.75f, 0, -30.0f));
+            farb->has_mesh = 1;
+            mk_sphere(&farb->mesh, v3(0, 0, 0), 6.0f, 24, 16, 220, 120, 90);
+            node_add(s.root, farb);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            uint8_t *before = (uint8_t *)malloc((size_t)w * h * 3);
+            memcpy(before, f.rgb, (size_t)w * h * 3);
+            int painted = ink_pass(&f, 0.02f, 0.86f, 0.75f);
+
+            /* the curve itself: full weight at the near plane, the floor at the far one, monotone between */
+            float w2 = ink_weight_at(&f, 2.0f), w4 = ink_weight_at(&f, 4.0f),
+                  w10 = ink_weight_at(&f, 10.0f), w20 = ink_weight_at(&f, 20.0f),
+                  w30 = ink_weight_at(&f, 30.0f), w35 = ink_weight_at(&f, f.ink_far),
+                  w60 = ink_weight_at(&f, 60.0f);
+            CHECK(w2 == 1.0f, "ink depth: weight is full at the near plane -> %.3f", w2);
+            CHECK(fabsf(w35 - f.ink_far_scale) < 1e-4f && fabsf(w60 - f.ink_far_scale) < 1e-4f,
+                  "ink depth: the curve holds its floor past the far plane -> %.3f / %.3f (floor %.3f)",
+                  w35, w60, f.ink_far_scale);
+            CHECK(w4 > w10 && w10 > w20 && w20 > w30 && w30 > w35,
+                  "ink depth: weight falls monotonically -> %.3f %.3f %.3f %.3f %.3f",
+                  w4, w10, w20, w30, w35);
+
+            /* per-pixel: a painted pixel's relative darkening IS its weight (after = before*(1-s)), so the
+               fraction is measurable without knowing the surface's shade. Two depth groups, one image. */
+            double rel[2] = {0, 0}, drop[2] = {0, 0};
+            int np[2] = {0, 0};
+            for (int i = 0; i < w * h; ++i) {
+                if (f.zb[i] >= 1e30f) continue;
+                int g = f.zb[i] < 12.0f ? 0 : (f.zb[i] > 20.0f ? 1 : -1);
+                if (g < 0) continue;
+                int r0 = before[i * 3], g0 = before[i * 3 + 1], b0 = before[i * 3 + 2];
+                int r1 = f.rgb[i * 3], g1 = f.rgb[i * 3 + 1], b1 = f.rgb[i * 3 + 2];
+                if (r0 == r1 && g0 == g1 && b0 == b1) continue;      /* not an ink pixel */
+                double l0 = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
+                double l1 = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1;
+                if (l0 < 4.0) continue;                              /* a black pixel has no contrast to lose */
+                rel[g] += 1.0 - l1 / l0;
+                drop[g] += l0 - l1;
+                np[g]++;
+            }
+            double mn = np[0] ? rel[0] / np[0] : 0.0, mf = np[1] ? rel[1] / np[1] : 0.0;
+            double an = np[0] ? drop[0] / np[0] : 0.0, af = np[1] ? drop[1] / np[1] : 0.0;
+            CHECK(painted > 100 && np[0] > 40 && np[1] > 40,
+                  "ink depth: both lines are drawn -> %d px painted, %d near, %d far", painted, np[0], np[1]);
+            CHECK(an > 10.0, "ink depth: the near line darkens its surface -> %.1f levels", an);
+            CHECK(mn > 0.5, "ink depth: the near line carries its full weight -> mean %.3f", mn);
+            CHECK(mf > 0.08 && mf < mn * 0.7,
+                  "ink depth: the far line is lighter but still visible -> %.3f vs %.3f near (%.0f%% of it)",
+                  mf, mn, mn > 0 ? 100.0 * mf / mn : 0.0);
+            CHECK(af > 4.0, "ink depth: the far line still darkens its surface -> %.1f levels", af);
+
+            free(before);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
     /* --- depth precision at distance --- */
     {
         int w = 96, h = 96;
@@ -2609,6 +2684,65 @@ void test_all(void)
                         CHECK(inside == 1 && outside == 0 && straddle == 1 && just_out == 0,
                               "frustum: inside kept, outside dropped, straddling kept -> %d/%d/%d/%d",
                               inside, outside, straddle, just_out);
+                    }
+
+                    /* --- the baked display face (Anton) --- */
+                    {
+                        const uint8_t white[3] = {255, 255, 255};
+                        const uint8_t black[3] = {0, 0, 0};
+                        Frame tx;
+                        if (frame_alloc(&tx, 320, 180, 0)) {
+                            int w40 = text_face_width("the spare key", 40.0f);
+                            int w80 = text_face_width("the spare key", 80.0f);
+                            /* width is linear in px: a 2x caption is 2x wide, within rounding */
+                            /* per-glyph advance rounding means the sum is within ~2%, not exactly 2x */
+                            CHECK(w40 > 0 && abs(w80 - 2 * w40) <= w40 / 20,
+                                  "text: the display face scales linearly -> %d at 40px, %d at 80px", w40, w80);
+
+                            frame_clear(&tx, 26, 30, 40);           /* the renderer's own background */
+                            int ink = text_face_draw(&tx, "the spare key", 0.5f, 40.0f, white, black, 3);
+                            CHECK(ink > 500, "text: a caption lays down ink -> %d px", ink);
+                            /* and it is actually legible: some pixel in the middle band is near-white */
+                            int bright = 0, dark = 0;
+                            for (int y = 60; y < 120; ++y)
+                                for (int x = 0; x < 320; ++x) {
+                                    uint8_t *p = tx.rgb + ((size_t)y * 320 + x) * 3;
+                                    if (p[0] > 200) bright++;
+                                    if (p[0] == 0 && p[1] == 0 && p[2] == 0) dark++;
+                                }
+                            CHECK(bright > 200 && dark > 100,
+                                  "text: the caption is white glyphs inside a dark outline -> %d white, %d black",
+                                  bright, dark);
+
+                            /* negative controls: a space inks nothing, and an empty string is a no-op */
+                            frame_clear(&tx, 26, 30, 40);
+                            int sp = text_face_draw(&tx, "   ", 0.5f, 40.0f, white, black, 3);
+                            int none = text_face_draw(&tx, "", 0.5f, 40.0f, white, black, 3);
+                            CHECK(sp == 0 && none == 0,
+                                  "text: whitespace and the empty string lay down no ink -> %d / %d", sp, none);
+
+                            /* the outline is additive, not a replacement: same glyphs, more coverage */
+                            frame_clear(&tx, 26, 30, 40);
+                            int plain = text_face_draw(&tx, "key", 0.5f, 40.0f, white, NULL, 0);
+                            int outlined = text_face_draw(&tx, "key", 0.5f, 40.0f, white, black, 3);
+                            CHECK(outlined > plain, "text: the outline adds coverage -> %d vs %d", outlined, plain);
+
+                            /* fit-to-width: a short word takes the full cap height, a long line shrinks to the
+                               width budget — the rule measured off three films (8.1% for one word, 3.5% for a
+                               two-word line) */
+                            frame_clear(&tx, 26, 30, 40);
+                            float px_short = 0, px_long = 0;
+                            /* a 0.2 width budget on a 320px frame is 64px: the long line must shrink to it,
+                               the short word must not care */
+                            text_face_fit(&tx, "key", 0.6f, 0.08f, 0.2f, white, black, 3, &px_short);
+                            text_face_fit(&tx, "it was under the mat", 0.6f, 0.08f, 0.2f, white, black, 3, &px_long);
+                            int w_long = text_face_width("it was under the mat", px_long);
+                            CHECK(fabsf(px_short - 0.08f * 180.0f) < 0.01f && px_long < px_short &&
+                                  (float)w_long <= 0.2f * 320.0f + 2.0f,
+                                  "text: a long line shrinks to fit the width budget -> %.1fpx vs %.1fpx, %dpx wide",
+                                  px_short, px_long, w_long);
+                            frame_release(&tx);
+                        }
                     }
                 }                                   /* end screen-space block */
                 frame_release(&prev); frame_release(&out);
