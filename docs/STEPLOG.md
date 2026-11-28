@@ -924,6 +924,30 @@ without the fix is not recorded here.
 - **STATUS: CLOSED** (typography). The style bible's open item is the film itself: shot list, cut assembly and
   audio, which is deliberately not a `legacy/` port.
 
+### Step 0055 — `wu_cut`: the engine can now hold a shot list
+- **Gap:** every module answered "what does this frame look like". None answered "which frame is this", which is
+  the first question a film asks. The three reference shorts are 124-157 s of 3-5 second shots and the engine
+  could not assemble two of them.
+- **What it does:** `cut_new/add/free` owns a timeline of `{duration, hold}`; `cut_index_at` is a binary search
+  over half-open `[start, start+dur)`; `cut_frame` quantises time to a hold (on ones/twos/threes);
+  `cut_changed` is the renderer's skip test. `cut_set_duration` re-lays the timeline forward from the edit.
+- **Evidence:** suite **301/301**:
+  - three 1 s shots total **3.000**; a cut belongs to the shot that STARTS on it (**0/0/1/2/-1** at
+    0.0/0.999/1.0/2.5/3.0);
+  - on twos, 0.00 and 0.02 share frame **0** and 0.09 is frame **2**;
+  - a 24 fps second on twos costs **12** renders, not 24 — two thirds saved on threes;
+  - ten half-second shots total exactly **5.0000** with no drift; out-of-range is **-1**, not shot 0;
+  - shortening shot 0 to 0.25 pulls the next local time to **0.05** and the total to **4.750**.
+- **Two bugs, both in my own arithmetic:**
+  1. `if (f == 0) return 1` counted "first frame of the shot" as an update on EVERY tick while the quantiser sat
+     on frame 0 — on twos that reported **17** renders where 12 were correct.
+  2. `(int)(local * fps)` at an exact frame boundary computes `0.0833333 * 24 = 1.9999999` and truncates to 1,
+     so the frame index wobbled between neighbours and fired spurious updates. Fixed with a **1e-4 frame**
+     epsilon in the quantiser — small enough to never move a real sample, large enough to beat float error.
+- **Why a test caught what reading could not:** the first version *looked* right and passed every boundary case;
+  only counting renders over a real second exposed it.
+- **STATUS: CLOSED** for the timeline. Still absent for an actual film: shot content binding, audio, and encode.
+
 ---
 
 ## Standing gates
