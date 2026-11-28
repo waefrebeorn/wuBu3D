@@ -318,4 +318,104 @@ void wu_test_y4m_7(void)
         free(env);
         verb_free(vb);
     }
+
+    {
+        /* ---- the shot record: a film as data, not as a for-loop ---- */
+        FilmShot s;
+        memset(&s, 0, sizeof s);
+        s.set = WU_SET_STAGE; s.cam[2] = 8.0f; s.look[2] = 0.0f; s.fov_deg = 50.0f;
+
+        WuFilm *fl = film_new(16, 24.0f);
+        s.set = WU_SET_STAGE; s.cue = WU_CUE_NONE;  s.cue_gain = 0.0f;
+        int i0 = film_add(fl, 1.0f, 1, &s);
+        s.set = WU_SET_SIGN;  s.cue = WU_CUE_THUD;  s.cue_gain = 1.0f;
+        int i1 = film_add(fl, 1.0f, 1, &s);
+        s.set = WU_SET_BOXES; s.cue = WU_CUE_TICK;  s.cue_gain = 0.6f;
+        int i2 = film_add(fl, 0.5f, 1, &s);
+
+        /* the schedule agrees with the cut, including at the boundary: t == 1.0 belongs to shot 1, not shot 0 */
+        FilmFrame a = film_at(fl, 0.0f), b = film_at(fl, 1.0f), c = film_at(fl, 2.4999f), d = film_at(fl, 2.5f);
+        CHECK(i0 == 0 && i1 == 1 && i2 == 2 && film_count(fl) == 3 && fabsf(film_duration(fl) - 2.5f) < 1e-6f &&
+              a.shot == 0 && a.frame == 0 && b.shot == 1 && b.frame == 0 && c.shot == 2 && d.shot == -1,
+              "film: three shots of 1.0/1.0/0.5 s schedule to 2.5 s; t=1.0 is shot 1 frame 0, t=2.5 is nothing "
+              "-> %d/%d %d/%d %d/%d", a.shot, a.frame, b.shot, b.frame, c.shot, d.shot);
+
+        /* a shot on twos: the frame number advances by two and half the samples are not a new update */
+        WuFilm *tw = film_new(4, 24.0f);
+        FilmShot t2 = s;
+        t2.cue = WU_CUE_NONE;
+        film_add(tw, 1.0f, 2, &t2);
+        int changes = 0, dupes = 0, mono = 1;
+        int prev_frame = -1;
+        for (int k = 0; k < 24; ++k) {
+            FilmFrame fr = film_at(tw, (float)k / 24.0f);
+            if (fr.changed) changes++;
+            else dupes++;
+            if (prev_frame >= 0 && fr.frame != prev_frame && fr.frame != prev_frame + 2) mono = 0;
+            prev_frame = fr.frame;
+        }
+        CHECK(changes == 12 && dupes == 12 && mono,
+              "film: a shot on twos updates 12 of 24 frames and the frame number steps by 2 -> %d/%d", changes, dupes);
+        film_free(tw);
+
+        /* the soundtrack is built from the same record: silence before a cue's shot starts, sound after, exactly */
+        int ok = film_cues_to_wav(fl, 48000.0f, "/tmp/wu_film_a.wav");
+        int ok2 = film_cues_to_wav(fl, 48000.0f, "/tmp/wu_film_b.wav");
+        int16_t *pcm = NULL;
+        int got = 0;
+        if (ok) {
+            FILE *fp = fopen("/tmp/wu_film_a.wav", "rb");
+            if (fp) {
+                fseek(fp, 0, SEEK_END);
+                long sz = ftell(fp);
+                fseek(fp, 0, SEEK_SET);
+                pcm = (int16_t *)malloc((size_t)sz);
+                got = (int)fread(pcm, 1, (size_t)sz, fp) == sz;
+                fclose(fp);
+                if (!got) { free(pcm); pcm = NULL; }
+            }
+        }
+        /* find the WAV data offset (44 bytes for the header we write) and measure energy around 1.0 s */
+        int before = 0, after = 0;
+        if (pcm) {
+            int data_at = 44 / 2;                       /* 16-bit samples */
+            for (int k = 0; k < 2400; ++k) {            /* 50 ms before the cut */
+                int idx = data_at + (48000 - 2400 + k) * 2;
+                if (abs(pcm[idx]) > 40) before++;
+            }
+            for (int k = 0; k < 2400; ++k) {            /* 50 ms after the cut */
+                int idx = data_at + (48000 + k) * 2;
+                if (abs(pcm[idx]) > 40) after++;
+            }
+        }
+        CHECK(pcm && before == 0 && after > 200,
+              "film: the thud's cue is silent before its shot and present after it -> %d loud samples before, "
+              "%d after the 1.0 s boundary", before, after);
+        free(pcm);
+
+        /* two renders of the same record are the same file, byte for byte: the soundtrack is data, not a take */
+        int same = 0;
+        if (ok && ok2) {
+            FILE *fa = fopen("/tmp/wu_film_a.wav", "rb"), *fb = fopen("/tmp/wu_film_b.wav", "rb");
+            if (fa && fb) {
+                int ca, cb; long n_same = 0; same = 1;
+                while ((ca = fgetc(fa)) != EOF) {
+                    cb = fgetc(fb);
+                    if (cb == EOF || ca != cb) { same = 0; break; }
+                    n_same++;
+                }
+                if (same && n_same < 1000) same = 0;
+            }
+            if (fa) fclose(fa);
+            if (fb) fclose(fb);
+        }
+        CHECK(same, "film: two renders of one record are byte-identical -> %d", same);
+
+        /* the record round-trips: what was added is what comes back */
+        FilmShot back;
+        int have = film_shot(fl, 1, &back);
+        CHECK(have && back.set == WU_SET_SIGN && back.cue == WU_CUE_THUD && fabsf(back.fov_deg - 50.0f) < 1e-6f,
+              "film: the shot record round-trips its set, cue and lens -> %d set %d cue %d", have, back.set, back.cue);
+        film_free(fl);
+    }
 }

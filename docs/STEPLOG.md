@@ -1278,6 +1278,39 @@ without the fix is not recorded here.
   listening test cannot tell you and an assertion can.
 - **STATUS: CLOSED.**
 
+### Step 0070 — `wu_film` + `tools/film_cut.c`: a film assembled from its record
+- **New module `src/wu_film.{c,h}`** — the half the engine was missing. `wu_cut` owned *when*; nothing owned *what*.
+  A `FilmShot` names a set, a camera and a sound cue; `WuFilm` holds the ordered list over its own `WuCut`;
+  `film_at(t)` returns `(shot, frame, changed, local)`. It **calls into `wu_cut` for the schedule** rather than
+  reimplementing the half-open interval, because two modules that both classify a cut at 1.0 s is the double-coding
+  this tree keeps trying to prevent. Sound cues are synthesised from the same record by `film_cues_to_wav()`, so
+  picture and sound cannot drift when a duration changes — there is one set of durations.
+- **Gates (352 → 357):** 1.0/1.0/0.5 s shots schedule to 2.5 s with **t=1.0 belonging to shot 1 frame 0** and
+  t=2.5 belonging to nothing; a shot on twos updates **12 of 24** frames with frame numbers stepping by 2; the
+  soundtrack is **silent before** a cue's shot (0 loud samples) and **present after it** (2391); two renders of one
+  record are **byte-identical**; the record round-trips set/cue/lens.
+- **`tools/film_cut.c`** renders three shots from the record: an establishing room, the SIGN set on twos, and the
+  props. **`renders/film_cut.mp4`** — h264 384×288 24/1 + aac 48 kHz stereo, **4.000000 s**, and
+  `renders/film_cut.wav` alongside it.
+- **Four defects found by rendering and looking — none of which any assertion would have caught:**
+  1. **No light rig existed.** `shade_pixel` starts at ambient **0.22** and adds `Σ ndl·inten/(1+d²)` over
+     `f->lights[]`/`f->lint[]` — and nothing in the tree had ever set those arrays. Every earlier probe either skipped
+     shading or fed albedo in as if it were light, so the gap never showed. First lit render: flat and black.
+  2. **A quad crossing the eye plane is dropped whole.** The floor was a fixed quad starting at z=5 with a camera at
+     z=4.6; `wu_tex` rejects any triangle that crosses the eye plane, so shot 3 lost most of its floor and read as a
+     box hanging under a sliver. The floor is now built in front of each shot's camera.
+  3. **`m4` is row-major with translation in m[3]/m[7]/m[11].** I wrote m[12..14], which is the bottom row of a
+     projective matrix — the boxes floated under the floor.
+  4. **`mk_box` appends** to the mesh it is given, so an uninitialised `Mesh` on the stack meant appending to garbage.
+     It survived under ASan's stack layout and segfaulted at `-O2`; the crash only appeared in the optimised build.
+  5. **Double gamma.** `shade_pass` writes display-referred sRGB; feeding that to `post_process` applied ACES and then
+     encoded sRGB again, and a clear colour of 34/255 came out at 89 — a grey wash. The path is now decode → add
+     emission in linear → tonemap/bloom → encode once.
+- **Known-imperfect, and next:** the two boxes render almost black although their albedo is light, which says
+  `draw_mesh` is not filling the deferred G-buffer (`gnrm`/`gwp`) that `shade_pass` reads. The props are in the shot
+  and in the right place; they are not lit. That is the next gate: *a lit box must not be black*.
+- **STATUS: CLOSED for the record; OPEN on meshes-in-deferred.**
+
 ---
 
 ## Standing gates

@@ -1,0 +1,85 @@
+/* wu_film — the shot record: what a shot contains, from where, and what it sounds like.
+
+`wu_cut` answers "which frame is this"; nothing answered "what is in it". Every film so far was a hand-written loop in
+a probe program — `for (i = 0; i < 48; ++i) { draw a box; }` — which means the edit existed only as C control flow and
+could not be inspected, re-ordered, or driven by data. This module is the missing half: a `FilmShot` names a set, a
+camera and a sound cue, a `WuFilm` holds an ordered list of them over its own `WuCut`, and `film_at()` turns a wall
+clock into "(shot, frame, did the frame change)".
+
+The separation is the point:
+  * **wu_cut owns time** — durations, boundaries, on-twos quantisation. Unchanged, and still the only thing that knows
+    how boundaries work.
+  * **wu_film owns content** — which set, which camera, which cue. It calls into `wu_cut` for the schedule rather than
+    reimplementing the half-open interval, because two modules that both know how a cut at 1.0 s is classified is
+    exactly the double-coding this tree keeps trying to avoid.
+  * **The renderer owns pixels.** Nothing here draws. `film_at()` is what a renderer calls in its frame loop.
+
+Sound is part of the record, not an afterthought: each shot carries a cue id, and `film_cues_to_wav()` synthesises the
+whole soundtrack from the same list that drives the picture — so the picture and the sound cannot drift apart when a
+shot's duration changes, because there is only one set of durations.
+
+Sets are an enum of scenes the renderer knows how to build, not a scene graph: a film is a list of shots, and a shot
+names one of a handful of stages. When the stages need to be dynamic, that is a different module.
+*/
+#ifndef WU_WU_FILM_H
+#define WU_WU_FILM_H
+
+typedef struct WuFilm WuFilm;
+
+/* The stages a shot can be set in. Adding one is a line here and a case in the renderer, which is the cost of keeping
+   the record small enough to read. */
+enum {
+    WU_SET_STAGE = 0,     /* a floor and a back wall, empty */
+    WU_SET_SIGN,          /* a wall with a sign on it */
+    WU_SET_BOXES,         /* a floor with two boxes */
+    WU_SET_COUNT
+};
+
+/* Sound cues, synthesised on demand — no sample library. */
+enum {
+    WU_CUE_NONE = 0,
+    WU_CUE_THUD,
+    WU_CUE_WHOOSH,
+    WU_CUE_TICK,
+    WU_CUE_HALL          /* a rising swell, for a held shot */
+};
+
+typedef struct {
+    int   set;            /* WU_SET_* */
+    float cam[3];         /* eye position */
+    float look[3];        /* look-at point */
+    float fov_deg;
+    int   cue;            /* WU_CUE_* */
+    float cue_gain;       /* 0..1 */
+} FilmShot;
+
+typedef struct {
+    int   shot;           /* live shot index, or -1 outside the film */
+    int   frame;          /* quantised frame within the shot */
+    int   changed;        /* 1 when this frame is a new update (on-twos/threes: often 0) */
+    float local;          /* seconds into the live shot */
+} FilmFrame;
+
+WuFilm *film_new(int cap, float fps);
+void    film_free(WuFilm *f);
+
+/* Append a shot of dur_s seconds. Returns its index, or -1 when full or when dur_s <= 0. */
+int     film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot);
+int     film_count(const WuFilm *f);
+float   film_duration(const WuFilm *f);
+int     film_fps(const WuFilm *f);
+/* Read back a shot: 1 on success, 0 when i is out of range. */
+int     film_shot(const WuFilm *f, int i, FilmShot *out);
+
+/* The schedule. t == a shot's start belongs to that shot; t == the total belongs to nothing (shot -1). */
+FilmFrame film_at(const WuFilm *f, float t);
+
+/* Duration of the cue at shot i (seconds), and how many seconds until the next cue fires after t (0 when one fires
+   at t). A scheduler uses the second to sleep instead of polling every frame. */
+float   film_cue_duration(const WuFilm *f, int i);
+
+/* Synthesise the soundtrack from the record: every shot's cue, placed at the shot's own start time, through a short
+   room and a limiter, written as a 48 kHz stereo WAV. Returns 1 on success. */
+int     film_cues_to_wav(const WuFilm *f, float sr, const char *path);
+
+#endif /* WU_WU_FILM_H */

@@ -1,0 +1,195 @@
+/* wu_film — see wu_film.h. */
+#include "wu_film.h"
+#include "wu_cut.h"
+#include "wu_dsp.h"
+#include "wu_space.h"
+#include "wu_audio.h"
+#include <stdlib.h>
+#include <string.h>
+
+struct WuFilm {
+    WuCut    *cut;
+    FilmShot *shots;
+    float     fps;
+    int       cap, n;
+};
+
+WuFilm *film_new(int cap, float fps)
+{
+    if (cap < 1 || !(fps > 0.0f)) return NULL;
+    WuFilm *f = calloc(1, sizeof(*f));
+    if (!f) return NULL;
+    f->cut = cut_new(cap);
+    f->shots = calloc((size_t)cap, sizeof(FilmShot));
+    if (!f->cut || !f->shots) { cut_free(f->cut); free(f->shots); free(f); return NULL; }
+    f->fps = fps;
+    f->cap = cap;
+    return f;
+}
+
+void film_free(WuFilm *f)
+{
+    if (!f) return;
+    cut_free(f->cut);
+    free(f->shots);
+    free(f);
+}
+
+int film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot)
+{
+    if (!f || !shot) return -1;
+    if (f->n >= f->cap) return -1;
+    /* the cut is the authority on time: if it refuses the duration, the film refuses the shot, so the two lists can
+       never disagree about how many shots exist */
+    int idx = cut_add(f->cut, dur_s, hold);
+    if (idx < 0) return -1;
+    f->shots[f->n] = *shot;
+    return f->n++;
+}
+
+int   film_count(const WuFilm *f) { return f ? f->n : 0; }
+float film_duration(const WuFilm *f) { return f ? cut_total(f->cut) : 0.0f; }
+int   film_fps(const WuFilm *f) { return f ? (int)(f->fps + 0.5f) : 0; }
+
+int film_shot(const WuFilm *f, int i, FilmShot *out)
+{
+    if (!f || !out || i < 0 || i >= f->n) return 0;
+    *out = f->shots[i];
+    return 1;
+}
+
+FilmFrame film_at(const WuFilm *f, float t)
+{
+    FilmFrame r = { -1, 0, 0, 0.0f };
+    if (!f) return r;
+    int i = cut_index_at(f->cut, t);
+    if (i < 0) return r;
+    r.shot = i;
+    r.frame = cut_frame(f->cut, t, f->fps);
+    r.changed = cut_changed(f->cut, t, f->fps);
+    r.local = cut_local_at(f->cut, t);
+    return r;
+}
+
+float film_cue_duration(const WuFilm *f, int i)
+{
+    if (!f || i < 0 || i >= f->n) return 0.0f;
+    switch (f->shots[i].cue) {
+    case WU_CUE_THUD:   return 0.35f;
+    case WU_CUE_WHOOSH: return 1.20f;
+    case WU_CUE_TICK:   return 0.03f;
+    case WU_CUE_HALL:   return 2.00f;
+    default:            return 0.0f;
+    }
+}
+
+/* ---------------------------------------------------------------- cue synthesis
+
+The film's palette is fixed: four cues, no parameters. That is deliberate — a shot record should be readable, and a
+cue that takes twelve parameters is a patch, not a cue. `tools/sfx_sheet.c` remains the parameterised demo (a swept
+whoosh with a chosen frequency range); when the film needs those, the generator moves into wu_dsp with arguments and
+both callers share it. Until then, two small renderers beat one over-general one. */
+
+static void cue_render(int cue, float gain, int at, float *l, float *r, int n, float sr)
+{
+    if (cue == WU_CUE_NONE || gain <= 0.0f) return;
+    Osc o; Adsr e; Biquad flt;
+    int len = 0;
+    switch (cue) {
+    case WU_CUE_THUD:   len = (int)(0.35f * sr); break;
+    case WU_CUE_WHOOSH: len = (int)(1.20f * sr); break;
+    case WU_CUE_TICK:   len = (int)(0.03f * sr); break;
+    case WU_CUE_HALL:   len = (int)(2.00f * sr); break;
+    default: return;
+    }
+    adsr_init(&e, sr);
+    biquad_init(&flt, sr);
+    switch (cue) {
+    case WU_CUE_THUD:
+        osc_init(&o, sr, 90.0f, 3u);
+        adsr_set(&e, 0.004f, 0.18f, 0.0f, 0.10f);
+        break;
+    case WU_CUE_WHOOSH:
+        osc_init(&o, sr, 0.0f, 0xC0FFEEu);
+        adsr_set(&e, 0.42f, 0.30f, 0.45f, 0.48f);
+        biquad_set(&flt, WU_FILT_BP, 300.0f, 1.6f);
+        break;
+    case WU_CUE_TICK:
+        osc_init(&o, sr, 2200.0f, 7u);
+        adsr_set(&e, 0.001f, 0.004f, 0.0f, 0.006f);
+        biquad_set(&flt, WU_FILT_HP, 1200.0f, 0.9f);
+        break;
+    default:      /* hall: a rising swell, for a shot that is held long enough to need one */
+        osc_init(&o, sr, 0.0f, 0xBEEFu);
+        adsr_set(&e, 1.10f, 0.40f, 0.55f, 0.50f);
+        biquad_set(&flt, WU_FILT_BP, 200.0f, 2.2f);
+        break;
+    }
+    adsr_on(&e);
+    for (int i = 0; i < len; ++i) {
+        int idx = at + i;
+        if (idx < 0 || idx >= n) continue;
+        float v;
+        if (cue == WU_CUE_THUD) {
+            float tt = (float)i / (float)len;
+            o.freq = 90.0f - 40.0f * tt;
+            v = osc_next(&o, WU_WAVE_SINE);
+        } else if (cue == WU_CUE_WHOOSH || cue == WU_CUE_HALL) {
+            if ((i & 255) == 0) {
+                float tt = (float)i / (float)len;
+                float f = cue == WU_CUE_WHOOSH ? 300.0f * powf(4000.0f / 300.0f, tt * tt)
+                                               : 200.0f * powf(2000.0f / 200.0f, tt);
+                biquad_set(&flt, WU_FILT_BP, f, cue == WU_CUE_WHOOSH ? 1.6f : 2.2f);
+            }
+            v = biquad_next(&flt, osc_noise(&o));
+        } else {
+            v = biquad_next(&flt, osc_next(&o, WU_WAVE_SQUARE));
+        }
+        float s = v * adsr_next(&e) * gain;
+        l[idx] += s;
+        r[idx] += s;
+    }
+}
+
+int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
+{
+    if (!f || !path || !(sr > 0.0f)) return 0;
+    int n = (int)(film_duration(f) * sr) + 1;
+    if (n < 2) return 0;
+    float *l = calloc((size_t)n, sizeof(float));
+    float *r = calloc((size_t)n, sizeof(float));
+    if (!l || !r) { free(l); free(r); return 0; }
+
+    /* each cue goes at its shot's own start, taken from the cut — not from a second copy of the durations */
+    float t = 0.0f;
+    for (int i = 0; i < f->n; ++i) {
+        int at = (int)(t * sr + 0.5f);
+        cue_render(f->shots[i].cue, f->shots[i].cue_gain, at, l, r, n, sr);
+        t += cut_duration(f->cut, i);
+    }
+
+    WuDelay *dl = delay_new(sr, 1.0f);
+    WuVerb  *vb = verb_new(sr, 8);
+    Limiter lim;
+    if (dl) { delay_set(dl, 0.105f, 0.26f, 0.28f); delay_set_damp(dl, 0.45f); }
+    if (vb) verb_set(vb, 1.10f, 0.35f, 0.20f);
+    limiter_init(&lim, sr, 0.92f);
+    for (int i = 0; i < n; ++i) {
+        float a = l[i], b = r[i];
+        if (dl) { a = delay_next(dl, a); b = delay_next(dl, b); }
+        if (vb) verb_frame(vb, &a, &b);
+        l[i] = limiter_next(&lim, a);
+        r[i] = limiter_next(&lim, b);
+    }
+    delay_free(dl); verb_free(vb);
+
+    int16_t *pcm = calloc((size_t)n * 2, sizeof(int16_t));
+    if (!pcm) { free(l); free(r); return 0; }
+    for (int i = 0; i < n; ++i) {
+        pcm[i * 2]     = audio_to_i16(l[i]);
+        pcm[i * 2 + 1] = audio_to_i16(r[i]);
+    }
+    int ok = wav_save(path, pcm, n, 2, (int)sr);
+    free(pcm); free(l); free(r);
+    return ok;
+}
