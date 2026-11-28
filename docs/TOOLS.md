@@ -46,6 +46,12 @@ Four cores are shared, and the same build has reported **111 ms** and **30 ms** 
   narrow field; the same shot at 4:3 is equally empty. Compare both before concluding anything about framing.
 - **A hash alone is not an image.** `raster_ref` prints the covered pixel count beside the hash for exactly this
   reason, and `ramp_sheet`/`sign_sheet` exist to be looked at.
+- **A module appearing in `usage_audit`'s "tests only" list is not an unconsumed module.** The listing is per *function*
+  grouped by owner, so `wu_shade` shows up because a handful of its functions are only exercised by gates — while
+  `shade_pixel` runs on every pixel of every frame. Counting distinct module names in that listing produced "44 modules
+  with no production consumer" against a previously computed **24**; the 44 was a parsing artifact and nearly went into
+  `UNUSED.md`. Per-function bucket counts (`production` 137 / tests-only 168 / never 46) are what the tool reports;
+  module-level claims need their own computation.
 - **One render per output path.** Two `film_cut` runs pointed at the same `.y4m` interleave their frames into one file:
   ffmpeg then reports `Invalid data found when processing input`, the frame count looks wrong, and the file keeps
   **growing** after the job that "finished". The symptom points at the writer; the cause is two writers. Give every
