@@ -24,6 +24,7 @@ module reaching into another module's internals.
 | `wu_text` | `FONT5X7`, `glyph_index`, `text_width`, `draw_text3d`, `draw_caption`, `node_face` | type and face decals |
 | `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading presets |
 | `wu_lut` | `Lut3D`, `lut_alloc/free/identity/from_curve/apply/apply_frame/write_cube/read_cube` | 3D LUT grading: trilinear lattice, `.cube` round trip |
+| `wu_skin` | `skin_bone_matrix`, `skin_lbs`, `skin_dqs`, `skin_normalize`, `skin_weights_by_distance` | linear-blend and dual-quaternion skinning, plus distance auto-weights |
 | `wu_blur` | `blur_rgb8`, `blur_rgb_f32`, `*_inplace` | one separable box blur, template-instantiated for the two pixel types |
 | `wu_post` | `PostParams`, `post_process`, `post_frame`, `post_aces` | tonemap, bloom, vignette/CA/grain — the comp, in a fixed order |
 | `wu_dof` | `DofParams`, `dof_pass`, `dof_coc`, `dof_level_radius` | shallow focus: 3 blurred levels composited by circle of confusion |

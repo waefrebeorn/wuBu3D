@@ -374,6 +374,28 @@ without the fix is not recorded here.
   Both were found by asserting the effect exists (0.077 > 0.01), not by reading the code.
 - **STATUS: CLOSED** — `legacy/fx.c` deleted.
 
+### Step 0026 — skinning, and the test that separates the two blends
+- **Claim:** the engine could pose a skeleton and had no way to move geometry with it. Every vertex sat
+  where the mesh put it; `legacy/wubuskin.c` and `legacy/rig.c` held the bridge and neither was reachable.
+- **Evidence:** `src/wu_skin.c` — `skin_bone_matrix` (rest segment mapped onto posed segment),
+  `skin_lbs`, `skin_dqs`, `skin_normalize`, `skin_weights_by_distance`. Seven assertions, suite **107/107**:
+  - a bone translated +1 moves its vertex +1 (1.0000);
+  - a rotation-free pose is a pure translation — (0.5,0.5,0) → (1.5,0.5);
+  - 50/50 between two translations lands exactly halfway — (1.0000, 2.0000);
+  - **candy-wrapper** — two bones twisting 90 deg opposite ways: LBS collapses the point to **0.000**,
+    DQS holds it at **1.000**. This is the test the whole module exists for; a port that shipped LBS alone
+    would pass every other assertion and still fall apart on the first twisted joint;
+  - one bone, both blends agree — (2.5000,0.5000) vs (2.5000,0.5000), so DQS is not doing something
+    exotic to the simple case;
+  - distance weights favour the nearest bone (1.000/0.000) and the row normalises;
+  - unnormalised weights (3.0, 1.0) are fixed to (0.750, 0.250).
+- **Negative control:** the candy-wrapper assertion fails if the quaternion sign correction is dropped —
+  blending q and -q without flipping takes the long way round and the point swings instead of holding.
+- **Honest scope:** `wubuskin.c` and `rig.c` are NOT deleted — heat-diffusion weights, triangle-adjacency
+  skinning, weight smoothing, FABRIK and the auto-rigger are still only in `legacy/`. Marked **partly
+  ported** rather than claiming the port is done.
+- **STATUS: PARTLY CLOSED**
+
 ---
 
 ## Standing gates

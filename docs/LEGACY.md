@@ -14,11 +14,11 @@ for the engine. `src/` now contains exactly the engine's 19 modules plus `wuapi.
 | `wubu3d_tmp.c` | 619 | **retired** — scratch merge of an earlier pass, superseded by the module tree |
 | `render2.c` | 559 | **port queue** — batch of engine improvements; check each gap against `wu_shade`/`wu_raster` before porting |
 | `sim3.c` | 529 | **port queue** — motion, geometry, baking |
-| `rig.c` | 387 | **port queue** — auto-skinning + IK; engine has `ik2` (two-bone) only |
+| `rig.c` | 387 | **PARTLY PORTED** — its distance-weight idea became `skin_weights_by_distance`. Still here: `wubu_skin` (triangle-adjacency weights), `skin_topk`, `smooth_weights`, `fabrik` (n-bone chain), `autorig` (15-joint skeleton). |
 | `render3.c` | 376 | **port queue** — antialiasing, lens, surfaces |
 | `shade.c` | 371 | **covered** — `wu_shade` (shading, shadow lookup, deferred pass) |
 | `wubumesh.c` | 365 | **port queue** — mesh tools (the engine's `mk_*` are primitives, not tools) |
-| `wubuskin.c` | 330 | **port queue** — skinning |
+| `wubuskin.c` | 330 | **PARTLY PORTED** — `wb_bone_matrix`, `wb_lbs` and the dual-quaternion path are now `src/wu_skin.c`. Still here: `wb_heat` (heat-diffusion weights). |
 | `visbuf.c` | 252 | **port queue** — visibility-buffer rasterisation, shade only what is visible |
 | `wubudenoise.c` | 236 | **port queue** — denoiser |
 | `fx.c` | 222 | **PORTED** → `src/wu_post.c` (tonemap, bloom, lens, linearise/encode, rays, subframe accumulation) + the shared `src/wu_blur.c`. Its `rays` marched under 2 px per shot because the step divided by frame size; fixed in the port. File deleted here per the rule. |

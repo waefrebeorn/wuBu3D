@@ -1,0 +1,45 @@
+/* wu_skin — linear blend and dual-quaternion skinning.
+
+The engine could pose a skeleton (`ik2`, clips) but had no way to move geometry with it: every vertex sat
+where the mesh put it. Skinning is the bridge, and it is the largest capability gap the retired
+`legacy/wubuskin.c` and `legacy/rig.c` held.
+
+Two blends, because they fail differently:
+
+    skin_lbs  linear blend — cheap, and collapses a joint under a 180 degree twist ("candy wrapper")
+    skin_dqs  dual quaternion — same cost order, keeps the twist rigid
+
+Weights are `n * bones`, row-major, and this module does NOT assume they are normalised: `skin_normalize`
+exists because every real asset ships weights that sum to 0.999 or 1.0001 somewhere, and a blend that
+silently gains or loses volume is worse than one that costs a pass.
+
+Matrices are the engine's row-major 4x4 with translation in m[3], m[7], m[11] — the same layout
+`skin_bone_matrix` writes and `m4_point` reads.
+*/
+#ifndef WU_WU_SKIN_H
+#define WU_WU_SKIN_H
+
+#include <math.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "wu_math.h"
+
+/* Rest bone (ra->rb) mapped onto its posed position (pa->pb): a rigid transform, no twist. */
+void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16]);
+
+void skin_normalize(float *W, int n, int bones);
+
+void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
+void skin_dqs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
+
+/* Weights from distance to each bone segment, with a falloff power; normalised afterwards. The cheap
+   stand-in for heat diffusion, and what an auto-rigger uses before any smoothing pass. */
+int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                             float falloff, float *W);
+
+float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest);
+
+#endif /* WU_WU_SKIN_H */

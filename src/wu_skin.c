@@ -1,0 +1,217 @@
+/* wu_skin implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_skin.h"
+
+float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest)
+{
+    V3 ab = vsub(b, a);
+    float len2 = vdot(ab, ab);
+    float t = len2 > 1e-12f ? vdot(vsub(p, a), ab) / len2 : 0.0f;
+    t = clampf(t, 0.0f, 1.0f);
+    V3 q = vadd(a, vmul(ab, t));
+    if (nearest) *nearest = q;
+    return vlen(vsub(p, q));
+}
+
+void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16])
+{
+    V3 u = vsub(rb, ra), v = vsub(pb, pa);
+    float lu = vlen(u), lv = vlen(v);
+    if (lu < 1e-9f || lv < 1e-9f) {
+        for (int i = 0; i < 16; ++i) m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
+        return;
+    }
+    u = vmul(u, 1.0f / lu);
+    v = vmul(v, 1.0f / lv);
+    float c = vdot(u, v);
+    V3 axis = vcross(u, v);
+    float s = vlen(axis);
+    float R[9];
+    if (s < 1e-9f) {
+        float sign = c > 0.0f ? 1.0f : -1.0f;      /* parallel or exactly reversed */
+        R[0] = sign; R[1] = 0; R[2] = 0;
+        R[3] = 0; R[4] = sign; R[5] = 0;
+        R[6] = 0; R[7] = 0; R[8] = sign;
+    } else {
+        axis = vmul(axis, 1.0f / s);
+        float th = atan2f(s, c), ct = cosf(th), st = sinf(th), vt = 1.0f - ct;
+        float x = axis.x, y = axis.y, z = axis.z;
+        R[0] = ct + x * x * vt;     R[1] = x * y * vt - z * st; R[2] = x * z * vt + y * st;
+        R[3] = y * x * vt + z * st; R[4] = ct + y * y * vt;     R[5] = y * z * vt - x * st;
+        R[6] = z * x * vt - y * st; R[7] = z * y * vt + x * st; R[8] = ct + z * z * vt;
+    }
+    for (int i = 0; i < 16; ++i) m[i] = 0.0f;
+    m[15] = 1.0f;
+    m[0] = R[0]; m[1] = R[1]; m[2] = R[2];
+    m[4] = R[3]; m[5] = R[4]; m[6] = R[5];
+    m[8] = R[6]; m[9] = R[7]; m[10] = R[8];
+    /* translation that puts the rest midpoint's rotation at the posed position */
+    m[3] = pa.x - (R[0] * ra.x + R[1] * ra.y + R[2] * ra.z);
+    m[7] = pa.y - (R[3] * ra.x + R[4] * ra.y + R[5] * ra.z);
+    m[11] = pa.z - (R[6] * ra.x + R[7] * ra.y + R[8] * ra.z);
+}
+
+void skin_normalize(float *W, int n, int bones)
+{
+    if (!W || n < 1 || bones < 1) return;
+    for (int i = 0; i < n; ++i) {
+        float *w = W + (size_t)i * bones, sum = 0.0f;
+        for (int k = 0; k < bones; ++k) sum += w[k] > 0.0f ? w[k] : 0.0f;
+        if (sum > 1e-8f)
+            for (int k = 0; k < bones; ++k) w[k] = (w[k] > 0.0f ? w[k] : 0.0f) / sum;
+        else
+            w[0] = 1.0f;                        /* an unweighted vertex rides the root */
+    }
+}
+
+void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out)
+{
+    if (!pos || !W || !mats || !out) return;
+    for (int i = 0; i < n; ++i) {
+        const float *p = pos + (size_t)i * 3;
+        const float *w = W + (size_t)i * bones;
+        float ax = 0.0f, ay = 0.0f, az = 0.0f;
+        for (int k = 0; k < bones; ++k) {
+            float wk = w[k];
+            if (wk <= 1e-7f) continue;
+            const float *m = mats + (size_t)k * 16;
+            ax += wk * (m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3]);
+            ay += wk * (m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7]);
+            az += wk * (m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]);
+        }
+        out[i * 3] = ax;
+        out[i * 3 + 1] = ay;
+        out[i * 3 + 2] = az;
+    }
+}
+
+/* ---------------------------------------------------------------- dual quaternions */
+
+typedef struct { float r[4], d[4]; } DQ;      /* r = rotation, d = dual part */
+
+static void q_mul(const float *a, const float *b, float *o)
+{
+    o[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+    o[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+    o[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+    o[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+}
+
+/* rotation matrix (row-major 4x4) -> unit quaternion, via the largest diagonal term */
+static int mat_to_quat(const float *m, float q[4])
+{
+    float tr = m[0] + m[5] + m[10];
+    if (tr > 0.0f) {
+        float s = sqrtf(tr + 1.0f) * 2.0f;
+        q[3] = 0.25f * s;
+        q[0] = (m[6] - m[9]) / s;
+        q[1] = (m[8] - m[2]) / s;
+        q[2] = (m[1] - m[4]) / s;
+    } else if (m[0] > m[5] && m[0] > m[10]) {
+        float s = sqrtf(1.0f + m[0] - m[5] - m[10]) * 2.0f;
+        q[3] = (m[6] - m[9]) / s;
+        q[0] = 0.25f * s;
+        q[1] = (m[1] + m[4]) / s;
+        q[2] = (m[2] + m[8]) / s;
+    } else if (m[5] > m[10]) {
+        float s = sqrtf(1.0f + m[5] - m[0] - m[10]) * 2.0f;
+        q[3] = (m[8] - m[2]) / s;
+        q[0] = (m[1] + m[4]) / s;
+        q[1] = 0.25f * s;
+        q[2] = (m[6] + m[9]) / s;
+    } else {
+        float s = sqrtf(1.0f + m[10] - m[0] - m[5]) * 2.0f;
+        q[3] = (m[1] - m[4]) / s;
+        q[0] = (m[2] + m[8]) / s;
+        q[1] = (m[6] + m[9]) / s;
+        q[2] = 0.25f * s;
+    }
+    float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    if (n < 1e-9f) return 0;
+    for (int i = 0; i < 4; ++i) q[i] /= n;
+    return 1;
+}
+
+static void mat_to_dq(const float *m, DQ *dq)
+{
+    if (!mat_to_quat(m, dq->r)) {
+        dq->r[0] = dq->r[1] = dq->r[2] = 0.0f;
+        dq->r[3] = 1.0f;
+    }
+    float t[4] = {m[3], m[7], m[11], 0.0f};
+    q_mul(t, dq->r, dq->d);
+    for (int i = 0; i < 4; ++i) dq->d[i] *= 0.5f;
+}
+
+/* rigidly transform a point by a dual quaternion: p' = p + 2*(d x r^-1_xyz ... ) — the standard form */
+static void dq_apply(const DQ *dq, const float *p, float *out)
+{
+    float q[4] = {dq->r[0], dq->r[1], dq->r[2], dq->r[3]};
+    /* rotate */
+    float pv[4] = {p[0], p[1], p[2], 0.0f};
+    float qc[4] = {-q[0], -q[1], -q[2], q[3]};
+    float tmp[4], rot[4];
+    q_mul(q, pv, tmp);
+    q_mul(tmp, qc, rot);
+    /* translate: 2 * (d * conj(r)) */
+    float tr[4];
+    q_mul(dq->d, qc, tr);
+    out[0] = rot[0] + 2.0f * tr[0];
+    out[1] = rot[1] + 2.0f * tr[1];
+    out[2] = rot[2] + 2.0f * tr[2];
+}
+
+void skin_dqs(const float *pos, const float *W, int n, int bones, const float *mats, float *out)
+{
+    if (!pos || !W || !mats || !out) return;
+    DQ *dqs = (DQ *)malloc((size_t)bones * sizeof(DQ));
+    if (!dqs) return;
+    for (int k = 0; k < bones; ++k) mat_to_dq(mats + (size_t)k * 16, &dqs[k]);
+
+    for (int i = 0; i < n; ++i) {
+        const float *p = pos + (size_t)i * 3;
+        const float *w = W + (size_t)i * bones;
+        DQ acc;
+        float sum = 0.0f;
+        int first = -1;
+        int have = 0;
+        for (int k = 0; k < bones; ++k) {
+            if (w[k] <= 1e-7f) continue;
+            if (first < 0) first = k;
+            /* antipodal quaternions are the same rotation: flip so the blend does not go the long way */
+            float sign = (dqs[k].r[0] * dqs[first].r[0] + dqs[k].r[1] * dqs[first].r[1] +
+                          dqs[k].r[2] * dqs[first].r[2] + dqs[k].r[3] * dqs[first].r[3]) < 0.0f
+                         ? -1.0f : 1.0f;
+            float wk = w[k] * sign;
+            if (!have) { for (int c = 0; c < 4; ++c) { acc.r[c] = dqs[k].r[c] * wk; acc.d[c] = dqs[k].d[c] * wk; } have = 1; }
+            else for (int c = 0; c < 4; ++c) { acc.r[c] += dqs[k].r[c] * wk; acc.d[c] += dqs[k].d[c] * wk; }
+            sum += sign * w[k];
+        }
+        if (!have) { out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2]; continue; }
+        float len = sqrtf(acc.r[0] * acc.r[0] + acc.r[1] * acc.r[1] + acc.r[2] * acc.r[2] +
+                          acc.r[3] * acc.r[3]);
+        if (len < 1e-9f) { out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2]; continue; }
+        for (int c = 0; c < 4; ++c) { acc.r[c] /= len; acc.d[c] /= len; }
+        (void)sum;
+        dq_apply(&acc, p, out + (size_t)i * 3);
+    }
+    free(dqs);
+}
+
+int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                             float falloff, float *W)
+{
+    if (!a || !b || !pos || !W || bones < 1 || n < 1) return -1;
+    float power = falloff > 0.1f ? falloff : 0.1f;
+    for (int i = 0; i < n; ++i) {
+        V3 p = v3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        float *w = W + (size_t)i * bones;
+        for (int k = 0; k < bones; ++k) {
+            float d = skin_seg_distance(p, a[k], b[k], NULL);
+            /* inverse power of distance: the nearest bone dominates, joints share smoothly */
+            w[k] = 1.0f / (powf(d + 1e-3f, power) + 1e-6f);
+        }
+        skin_normalize(W + (size_t)i * bones, 1, bones);
+    }
+    return 0;
+}
