@@ -22,6 +22,7 @@
 #include "wu_ramp.h"
 #include "wu_tex.h"
 #include "wu_glow.h"
+#include "wu_sheet.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -3192,6 +3193,58 @@ void test_all(void)
                   "glow: a texel-wise emitter lights only its bright texels (%.2f vs %.2f), writes no depth, no albedo",
                   (double)hotv, (double)coldv);
             frame_release(&gf);
+        }
+    }
+
+    {
+        /* ---- the exposure sheet: per-layer holds, which is what limited animation actually is ---- */
+        WuSheet *sh = sheet_new(3);
+        if (sh) {
+            sheet_set(sh, 0, 1, 0);      /* body on ones */
+            sheet_set(sh, 1, 2, 0);      /* hair on twos */
+            sheet_set(sh, 2, 3, 0);      /* effects on threes */
+            int d0 = sheet_drawings(sh, 0, 1.0f, 24.0f);
+            int d1 = sheet_drawings(sh, 1, 1.0f, 24.0f);
+            int d2 = sheet_drawings(sh, 2, 1.0f, 24.0f);
+            int all = sheet_drawings_all(sh, 1.0f, 24.0f);
+            CHECK(d0 == 24 && d1 == 12 && d2 == 8 && all == 44,
+                  "sheet: one 24 fps second of ones+twos+threes costs 24/12/8 = 44 drawings, not 3x24=72 -> %d/%d/%d",
+                  d0, d1, d2);
+
+            /* three seconds on threes is exactly a third of the frames, and the sum stays proportional */
+            CHECK(sheet_drawings(sh, 2, 3.0f, 24.0f) == 24 && sheet_drawings_all(sh, 3.0f, 24.0f) == 132,
+                  "sheet: three seconds on threes is 24 drawings, and the shot totals 132 -> %d / %d",
+                  sheet_drawings(sh, 2, 3.0f, 24.0f), sheet_drawings_all(sh, 3.0f, 24.0f));
+
+            /* the skip test, as a bitmask: which layers changed since the previous frame */
+            unsigned f0 = sheet_dirty(sh, 0), f1 = sheet_dirty(sh, 1);
+            unsigned f2 = sheet_dirty(sh, 2), f3 = sheet_dirty(sh, 3), f4 = sheet_dirty(sh, 4);
+            CHECK(f0 == 7u && f1 == 1u && f2 == 3u && f3 == 5u && f4 == 3u,
+                  "sheet: dirty layers are 111/001/011/101/011 over the first five frames -> %u/%u/%u/%u/%u",
+                  f0, f1, f2, f3, f4);
+
+            /* an offset delays a layer: it holds drawing 0 until its start frame, then advances on its own hold */
+            WuSheet *late = sheet_new(1);
+            if (late) {
+                sheet_set(late, 0, 2, 5);
+                int c4 = sheet_cell(late, 0, 4), c5 = sheet_cell(late, 0, 5);
+                int c6 = sheet_cell(late, 0, 6), c7 = sheet_cell(late, 0, 7);
+                CHECK(c4 == 0 && c5 == 0 && c6 == 0 && c7 == 1,
+                      "sheet: a layer offset by 5 holds drawing 0 until frame 5, then advances on twos -> %d/%d/%d/%d",
+                      c4, c5, c6, c7);
+                /* drawing count must follow the changes, not a division: the offset makes drawing 0 one frame short */
+                CHECK(sheet_drawings(late, 0, 1.0f, 24.0f) == 10,
+                      "sheet: a late layer's drawing count is counted, not divided -> %d",
+                      sheet_drawings(late, 0, 1.0f, 24.0f));
+                sheet_free(late);
+            }
+
+            /* refusals, so a bad sheet fails where it is written rather than at render time */
+            int bad_layer = sheet_set(sh, 3, 1, 0), bad_hold = sheet_set(sh, 0, 0, 0);
+            CHECK(bad_layer == 0 && bad_hold == 0 && sheet_new(0) == NULL && sheet_layers(sh) == 3,
+                  "sheet: an out-of-range layer, a zero hold and an empty sheet are all refused -> %d/%d/%d",
+                  bad_layer, bad_hold, sheet_new(0) == NULL);
+            sheet_free(sh);
         }
     }
 }

@@ -150,10 +150,12 @@ that the set is a tabletop.
 | blocky avatars | `wu_mesh` boxes + `wu_skin` autorig | exists |
 | miniature feel | 35–50 mm equivalent, `dof band` ≈ 15–25% of `focus_z` | a shot-list parameter, not code |
 
-The one thing the engine cannot do yet is **an actual film**: the pieces render, but there is no shot list, no
-cut assembly and no audio track. That is the next body of work, and it is deliberately not a `legacy/` port.
-`wu_cut` now covers the timeline half of it (shots, half-open boundaries, on-twos/threes holds); shot content
-binding, audio and encode are still open.
+Assembling **an actual film** is now half-built. `wu_cut` owns the timeline (shots, half-open boundaries at the
+exact cut, on-twos/threes holds) and `wu_sheet` owns the exposure sheet (per-layer holds and offsets, plus the
+per-layer dirty bitmask a renderer uses to skip held drawings — a 24 fps second of ones+twos+threes costs 44
+drawings, not 72). What is still missing is the part that makes it a *film* rather than a sequence of stills:
+**audio** (no audio path at all) and **encode** (no muxer; frames go out as PPM), plus binding shot content to the
+timeline.
 
 ## Reproducing the numbers
 

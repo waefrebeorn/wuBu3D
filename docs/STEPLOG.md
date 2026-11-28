@@ -1140,6 +1140,26 @@ without the fix is not recorded here.
   ACES → bloom) and the digits read hot with the field dark; the halo lands on the wall behind.
 - **STATUS: CLOSED.**
 
+### Step 0064 — `wu_sheet`: the exposure sheet, per layer
+- **New module `src/wu_sheet.{c,h}`** (opaque struct, `calloc` once, no includes beyond `stdint`): `sheet_new/set/hold`,
+  `sheet_cell`, `sheet_dirty`, `sheet_drawings`, `sheet_drawings_all`. `wu_cut` owns one hold for the whole film;
+  this owns a hold *per layer*, which is what limited animation actually is — a body on threes with hair and effects
+  on ones, and the contrast between them is what reads as hand-made.
+- **Gates (suite 327 → 333):**
+  - one 24 fps second of ones+twos+threes costs **24 / 12 / 8 = 44 drawings, not 72** — the number the module exists
+    for;
+  - three seconds on threes is **24 drawings** and the shot totals **132** (72 + 36 + 24), so the saving scales;
+  - `sheet_dirty` as a bitmask over the first five frames: **111 / 001 / 011 / 101 / 011** — frame 1 only the
+    body moves, frame 2 body and hair, frame 3 body and effects. This is the per-layer skip test a renderer needs;
+  - an offset delays a layer (drawing 0 held until its start frame, then advancing on its own hold);
+  - **the drawing count is counted, not divided.** A layer offset by 5 on twos shows **10** drawings in a second, not
+    12: the first drawing is short because it starts mid-hold, and `frames/hold` would be quietly wrong by one.
+  - refusals: an out-of-range layer, a zero hold and an empty sheet are refused where they are written.
+- **Relation to `wu_cut`, stated rather than assumed:** the quantisation rule is the same one (floor by hold, same
+  half-open convention) applied to an integer frame instead of a float time, and the same `1e-4f` epsilon converts
+  seconds to frames. Adjacent modules by design; both tested at their boundary.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
