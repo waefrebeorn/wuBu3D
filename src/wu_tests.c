@@ -2952,5 +2952,50 @@ void test_all(void)
               "brdf: charlie sheen sees the light (%.4f vs %.4f, %.0f%% apart) and is reciprocal (%.4f), "
               "where the old sheen is a constant %.4f for both", c1, c2, rel * 100.0f, c1_swapped, old_sheen);
     }
+
+    {
+        /* ---- inverted hull: the outline is DRAWN, not detected ---- */
+        Frame hf;
+        if (frame_alloc(&hf, 128, 128, 1)) {
+            Mesh box;
+            mesh_init(&box);
+            mk_box(&box, v3(0, 0, 0), v3(1, 1, 1), 200, 200, 200);
+
+            /* Negative control first: a hull of zero width must paint exactly nothing. */
+            Cam c0 = cam_make(v3(0, 0, 6), v3(0, 0, 0), 50.0f, 128, 128);
+            frame_clear(&hf, 60, 60, 60);
+            draw_mesh_deferred(&hf, &c0, &box, m4_identity(), 0);
+            int px0 = ink_hull(&hf, &c0, &box, 0.0f, v3(0.05f, 0.05f, 0.06f));
+            CHECK(px0 == 0, "ink: a hull of zero width paints nothing -> %d", px0);
+
+            /* The claim: the line is a constant number of DEVICE PIXELS, so the same 3 px width gives the same
+               3 px ring on a box at z=6 and at z=12. A world-space extrusion would halve the far ring. */
+            int run[2] = { 0, 0 }, total[2] = { 0, 0 }, interior_ink[2] = { 0, 0 };
+            for (int cfg = 0; cfg < 2; ++cfg) {
+                Cam c2 = cam_make(v3(0, 0, cfg ? 12.0f : 6.0f), v3(0, 0, 0), 50.0f, 128, 128);
+                frame_clear(&hf, 60, 60, 60);
+                draw_mesh_deferred(&hf, &c2, &box, m4_identity(), 0);
+                total[cfg] = ink_hull(&hf, &c2, &box, 3.0f, v3(0.05f, 0.05f, 0.06f));
+                int row = 64, x = 0, started = 0;
+                for (; x < 128; ++x) {
+                    int i = row * 128 + x;
+                    int is_ink = hf.alb[i * 3] < 20 && hf.alb[i * 3 + 1] < 20;
+                    if (is_ink) { started = 1; run[cfg]++; }
+                    else if (started) break;
+                }
+                int mid = (64 * 128) + 64;
+                interior_ink[cfg] = (hf.alb[mid * 3] < 20) ? 1 : 0;
+            }
+            CHECK(run[0] >= 2 && run[0] <= 4 && run[1] >= 2 && run[1] <= 4 &&
+                  run[0] == run[1] && interior_ink[0] == 0 && interior_ink[1] == 0,
+                  "ink: the hull line is the same 3 px at z=6 and z=12 -> %d and %d px, interior %d/%d",
+                  run[0], run[1], interior_ink[0], interior_ink[1]);
+            CHECK(total[0] > 150 && total[0] < 1200 && total[1] > 80 && total[1] < total[0],
+                  "ink: the hull paints a ring whose area falls with distance (perimeter shrinks) -> %d then %d px",
+                  total[0], total[1]);
+            mesh_free(&box);
+            frame_release(&hf);
+        }
+    }
 }
 

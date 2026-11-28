@@ -1020,6 +1020,47 @@ without the fix is not recorded here.
   by evaluating the model first (0.148 / 0.067), and asserts those values to 5e-4 rather than just "different".
 - **STATUS: CLOSED.**
 
+### Step 0059 — inverted hull, and the box normal bug it uncovered
+- **`wu_ink` gained `ink_hull(Frame*, Cam*, const Mesh*, float width_px, V3 colour)`** — the other half of the
+  outline. `ink_pass` detects edges in depth and normal; a detection pass cannot find an object's edge against a
+  background of the same value, so the hull *draws* it: back faces only, every vertex pushed along its normal by
+  `width_px * z / f` world units (the world size of one device pixel at that depth), depth-tested against the object
+  so only the fringe survives.
+- **Gates (suite 312 → 315):** zero width paints **exactly 0** px; the same 3 px width gives a **3 px** ring at
+  z = 6 **and** at z = 12 with the interior untouched; the ring's area falls **614 → 94 px** as distance doubles
+  (perimeter shrinks, width does not).
+- **The test found a real bug in `mk_box`.** The first run reported a **27 px** ring where 3 was asked for. Cause:
+  `mk_box`'s normal array was ordered `{(0,-1,0),(0,1,0),(0,0,-1),(0,0,1),…}` while its face array is
+  `{z-, z+, y-, y+, x-, x+}` — **four of six quads carried a normal belonging to another plane.** Culling by
+  `dot(n, eye−c)` and shading by `dot(n, l)` have both been wrong on those four faces for every box in every render;
+  nothing failed loudly because a box's wrong faces are usually the ones turned away. `tools/probe_box.c` proves it
+  without a renderer: dot of each normal with its own centroid direction, `2 of 6` before, **`6 of 6`** after.
+- **Why this counts as more than a bug fix:** it is the first defect found by *building the thing the measurement
+  said was missing* rather than by looking at an image. The hull pass is sensitive to exactly the quantity a
+  renderer takes for granted (an outward normal), which is why the 27 px number was worth chasing instead of
+  loosening the tolerance to ±25.
+- **STATUS: CLOSED.**
+
+### Step 0060 — two more reference films, measured; one is a different format
+- **`I Lost So Much Aura It Overflowed` (@Stellan628605, 361 likes).** First film of the four that is not 9:16:
+  **1080×1440**, full-bleed (**0** dark rows and **0** dark columns across nine full-res frames), 104.0 s, 60 fps.
+  Pacing goes the *other* way: **15 cuts → 16 shots, mean 6.50 s, median 4.20 s, max 28.88 s** against 2.17 s and
+  3.03 s means on the 9:16 films. Captions turn **yellow** (`#f2f651`/`#eff44a`), cap **5.9%** and **6.5%** of 1440,
+  anchored at **74%** and **75%**. Palette warms up (mean frame brightness **126–180** of 255 where the older films
+  put 8.6–13.7% of pixels in near-black), with the accent carried by a **diegetic emissive LED board** —
+  `#be4727` field at **3.7% of every frame**, digits bloomed to `#fc8782`, board spanning **77% of frame width** in
+  the upper third. `wu_shade` has **no emissive term at all** (`albedo * light`, and `Quad` has no emissive channel),
+  so the fourth film's signature prop is the clearest capability gap measured so far.
+- **`Worst grade = more money` (@justblox12, 1,677 likes).** A different class: **576×1024, 30 fps, 480 s,
+  683 kbps**, **265 shots, mean 1.81 s, median 1.77 s, 62% under 2 s, none over 4.97 s**. Captions at a fixed
+  **73%** anchor in all three sampled frames, cap **2.6–3.4%** of 1024, fill `#ecfa59`/`#e9f84e`/`#ecff4d` — within
+  5% of the same yellow as the other account, which makes the caption grammar a **genre convention rather than an
+  individual style**. Its story is carried by in-world type (a `GRADE PAYOUTS` pay table, a `GRADE PAY` phone screen,
+  a `MAPLE MIDDLE` sign), which the engine cannot do: `wu_text` draws into the finished frame, never onto a surface.
+- **Docs:** `docs/STYLE_STELLAN.md` (fourth film section, edit table, capability rows) and new
+  `docs/STYLE_JUSTBLOX.md` with the two-account comparison table.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

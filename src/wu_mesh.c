@@ -334,7 +334,14 @@ void mk_box(Mesh *m, V3 c, V3 half, uint8_t r, uint8_t g, uint8_t b)
     }
     static const int f[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
                                 {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-    static const V3 nn[6] = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    /* The normal array is indexed by the SAME face list as `f` above, so the order has to match it exactly:
+       f[0]/f[1] are the z = -1 and z = +1 faces, f[2]/f[3] are y = -1/+1, f[4]/f[5] are x = -1/+1.
+       This array used to read {(0,-1,0),(0,1,0),(0,0,-1),(0,0,1),...}, which put the y normals on the z faces and
+       the z normals on the y faces: four of six quads carried a normal belonging to another plane. Culling by
+       `dot(n, eye-c)` and shading by `dot(n, l)` were both wrong on those four faces, and nothing failed loudly
+       because a box's wrong faces are usually the ones turned away from the camera. Found by tools/probe_box.c
+       after an inverted-hull test painted a 27 px ring around a 3 px request. */
+    static const V3 nn[6] = {{0, 0, -1}, {0, 0, 1}, {0, -1, 0}, {0, 1, 0}, {-1, 0, 0}, {1, 0, 0}};
     for (int i = 0; i < 6; ++i)
         mesh_push(m, quad_make(p[f[i][0]], p[f[i][1]], p[f[i][2]], p[f[i][3]], nn[i], r, g, b));
 }
