@@ -1572,6 +1572,28 @@ without the fix is not recorded here.
   colour*, and nothing more.
 - **Suite: 365/365.** `STATUS: CLOSED.**
 
+### Step 0084 — shadows through the engine's map, and the honest reason you cannot see them yet
+- **First attempt was wrong and the render said so.** `shadow_planar` projects *every face* of a box along the light,
+   and the overlapping sheared quads each darken the floor — the room went near-black. A shadow is not "the mesh
+   again, darker". Removed.
+- **The right path was already in the engine:** `shadow_build()` renders depth from the key, `shade_pixel` already
+  consults it through `shadow_at()`, and the tool had simply never built a map. It now builds one per frame from a
+  two-node scene (the boxes owned by their nodes — the first version made both nodes *borrow* one mesh and
+  `node_free()` freed the same arrays twice, a double free that only appeared at teardown).
+- **Acne, found at bias 0.015:** the boxes came out in a green stipple, which reads as a texture and is therefore easy
+  to mistake for one. `bias 0.06` and **2×2 PCF** clear it without widening the shadow.
+- **Gate (365 → 366), two-sided and measured through `shade_pixel` at two world points:** a floor point under the box
+  goes **163.5 → 67.4**, a point three metres away is **unchanged at 151.2**, map built **244 texels**. The first
+  version of this test failed with the shadow code correct — I had put the blocker at z = −1.5 when the ray from the
+  light to that point crosses y = 1.5 at z ≈ −0.47.
+- **And the part that matters: you still cannot see the shadows in the film.** The props shot's floor measures
+  **24.7/255** after tonemapping, so a shadow is present, arithmetically correct, and visually invisible. Brightening
+  the floor to make it read blew out the establishing shot, which sees the same floor at a grazing angle near the key.
+  **One albedo cannot serve two shots with different exposure.** The fix is per-shot lighting in the record — a rig
+  field on `FilmShot` — and that is a recorded gap, not another slider. A number proves the feature; only the record
+  can prove the picture.
+- **Suite: 366/366.** `STATUS: CLOSED for the pass; OPEN for per-shot lighting.**
+
 ---
 
 ## Standing gates
