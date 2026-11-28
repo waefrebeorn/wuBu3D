@@ -103,6 +103,7 @@ void wu_test_brdf_5(void);
 void wu_test_ramp_6(void);
 void wu_test_y4m_7(void);
 void wu_test_ink_shadow_8(void);
+void wu_test_out_9(void);
 
 void test_all(void)
 {
@@ -121,4 +122,5 @@ void test_all(void)
     wu_test_ramp_6();
     wu_test_y4m_7();
     wu_test_ink_shadow_8();
+    wu_test_out_9();
 }

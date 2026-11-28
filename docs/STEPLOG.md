@@ -1718,6 +1718,32 @@ without the fix is not recorded here.
   question, never a verdict.
 - **`tools/dupcheck.py` exits 1 when it finds anything**, so it can gate a commit.
 
+### Step 0090 — 16-bit output, and the render that had nothing to put in it
+- **The queue item** was "16-bit output; cartoon gradients band at 8 bits after fog; gate: read back 756 unique levels
+  or more on a gradient ramp". The writer was the easy half.
+- **`src/wu_iout.{c,h}`:** `ppm16_write` / `ppm16_read` / `ppm16_levels`, P6 with maxval 65535, big-endian samples,
+  clamping and NaN-safe.
+- **First build shipped a defect the gate could not see.** `ppm16_write` applied `post_srgb_encode` to its input.
+  The ramp gate passed — 1024 levels — because a ramp has 1024 distinct inputs whatever curve you put them through.
+  Then `tools/grad16.c` rendered the bench frame and reported **11 levels at 8 bits and 5 at 16** — fewer, which is
+  impossible unless the two are not the same data. Cause: `shade_pixel` returns sRGB-**encoded** values in 0..255
+  (`to8` is only a clamp), so encoding again is a second transfer function applied to already-encoded numbers.
+  The writer now takes display-referred 0..1 and applies nothing, and the domain is stated in the header.
+- **The real gap was upstream.** With the curve fixed the tool still read the wrong buffer, because `shade_pass`
+  computes `o[3]` in float and immediately writes `to8(o[0])` — the radiance is gone by the time anything could keep
+  it. **`Frame.hdr`** (optional, NULL by default, display-referred 0..1) now holds the value `to8` is about to
+  truncate. Three lines in the shade loop, one field, one `free`.
+- **Measured on the bench frame, 540×960, fog 0.02/0.08:** **65 unique red levels at 8 bits, 11,710 at 16 (×180).**
+  Sixty-five is the whole frame — that is what the banding was.
+- **Suite 382 → 388:** the 1024-step ramp round-trips to 1024 levels against 237 at 8 bits, the same data at 8 bits
+  cannot reach the threshold, and **the reader refuses an 8-bit PPM** rather than shifting its bytes. The last one is
+  the negative control: a reader that cannot reject the wrong format is not checking the format.
+- **Scope, stated honestly:** `hdr` holds what the shade pass wrote. Unlit geometry and the ink pass run after
+  shading and touch `rgb` only, so a 16-bit frame of a scene with unlit objects would be missing them in the 16-bit
+  plane. Nothing in the film uses 16-bit yet.
+- `tools/grad16.c` exits **3** when a frame shows no material gain, so the claim cannot rot silently.
+- **Suite: 388/388.**
+
 ---
 
 ## Standing gates

@@ -23,13 +23,18 @@ Rules:
 Bands already parallelise; binning triangles per tile would cut the per-band iteration over every
 triangle. Gate: identical image, and a scene with 400+ primitives shows a lower total ms.
 
-### 7. 16-bit output (PPM P6 → PNM maxval 65535) or float EXR
-Cartoon gradients band at 8 bits after fog. Gate: round-trip a frame through the writer and read back
-756 unique levels or more on a gradient ramp.
-
 ---
 
 ## DONE
+
+### 7. 16-bit output (PPM P6 → PNM maxval 65535) — DONE
+`src/wu_iout.{c,h}`: `ppm16_write/read/levels`, maxval 65535, big-endian. Gate passes with room: a 1024-step
+ramp round-trips to **1024 levels** against **237** at 8 bits, and the reader **refuses an 8-bit file** instead of
+shifting its bytes. The part that mattered was not the writer: `shade_pass` computed radiance in float and threw it
+away in `to8`, so a "16-bit" file would have carried 8-bit data — found by rendering, not by the ramp gate. With
+`Frame.hdr` keeping what `to8` truncates, the bench frame reports **65 unique red levels at 8 bits and 11,710 at
+16 bits (×180)**. `tools/grad16.c` is the tool gate and exits 3 when a frame shows no gain.
+
 
 ### 5. Incremental edge functions in the raster inner loop — DONE, but not incrementally
 **The form the queue asked for fails the queue's own gate.** Incremental accumulation (w0 += dw0dx per pixel,

@@ -152,6 +152,11 @@ void shade_pass(Frame *f, Cam *cam)
         uint8_t col[3] = {f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2]};
         float o[3];
         shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
+        if (f->hdr) {                       /* the value to8 is about to truncate, kept at full precision */
+            f->hdr[i * 3] = o[0] / 255.0f;
+            f->hdr[i * 3 + 1] = o[1] / 255.0f;
+            f->hdr[i * 3 + 2] = o[2] / 255.0f;
+        }
         f->rgb[i * 3] = to8(o[0]);
         f->rgb[i * 3 + 1] = to8(o[1]);
         f->rgb[i * 3 + 2] = to8(o[2]);

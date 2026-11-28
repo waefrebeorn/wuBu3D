@@ -47,6 +47,11 @@ typedef struct Frame {
        the rule, which is how a detection change silently moves the pixels a test believes it is
        looking at. NULL is fine — the pass only fills it when it exists. */
     uint8_t *inkm;
+    /* Optional high-precision output. `shade_pass` computes radiance in float and then throws it away in `to8`;
+       when this buffer exists it keeps the value instead, display-referred (sRGB-encoded, 0..1) so it is exactly the
+       number eight bits truncated. NULL means nobody asked, and nothing else in the pipeline changes. Note it holds
+       only what the shade pass wrote: unlit and ink draws afterwards touch `rgb` alone. */
+    float *hdr;
     /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */
     uint8_t *alb;
     float *gnrm;
