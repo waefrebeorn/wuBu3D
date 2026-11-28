@@ -13,6 +13,7 @@
 #include "wu_nav.h"
 #include "wu_exr.h"
 #include "wu_denoise.h"
+#include "wu_grab.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2048,6 +2049,45 @@ void test_all(void)
             mesh_free(&floor_mesh); mesh_free(&box_mesh); mesh_free(&empty);
             frame_release(&f);
         }
+    }
+
+    /* --- grab: the grip offset, and the two placement queries props fail at --- */
+    {
+        /* hand * grip must reproduce the authored pose exactly: that IS the definition of the grip */
+        M4 hand = m4_trs(v3(1.2f, 0.4f, -0.6f), 0.7f, 1.0f);
+        M4 want = m4_trs(v3(0.3f, 1.1f, 0.2f), 1.9f, 1.0f);
+        M4 grip;
+        int rc = grab_grip(hand, want, &grip);
+        V3 probe = v3(0.25f, -0.5f, 0.75f);
+        V3 through = m4_point(m4_mul(hand, grip), probe);
+        V3 direct = m4_point(want, probe);
+        float err = vlen(vsub(through, direct));
+        CHECK(rc == 0 && err < 1e-4f,
+              "grab: hand * grip reproduces the authored pose -> error %.2e", err);
+
+        /* a singular hand has no grip, and saying so beats returning garbage */
+        M4 flat = m4_trs(v3(0, 0, 0), 0.0f, 0.0f);
+        M4 bad;
+        CHECK(grab_grip(flat, want, &bad) != 0, "grab: a zero-scaled hand is refused, not inverted");
+
+        /* resting on a surface: lowest point lands exactly on it */
+        V3 pts[4] = {v3(0, 0.55f, 0), v3(1, 1.5f, 0), v3(1, 0.7f, 1), v3(0, 1.1f, 1)};
+        float dy = grab_place_on(pts, 4, 0.25f);
+        float lowest = 1e9f;
+        for (int i = 0; i < 4; ++i) if (pts[i].y + dy < lowest) lowest = pts[i].y + dy;
+        CHECK(fabsf(lowest - 0.25f) < 1e-5f, "grab: placement rests the lowest point on the surface -> %.4f", lowest);
+
+        /* grid snap moves an off-grid point and leaves an on-grid point alone (negative control) */
+        V3 s1 = grab_snap3(v3(1.27f, 0.0f, -0.74f), 0.5f);
+        V3 s2 = grab_snap3(v3(1.5f, 0.0f, -0.5f), 0.5f);
+        CHECK(fabsf(s1.x - 1.5f) < 1e-5f && fabsf(s1.z + 0.5f) < 1e-5f &&
+              fabsf(s2.x - 1.5f) < 1e-5f && fabsf(s2.z + 0.5f) < 1e-5f,
+              "grab: grid snap rounds off-grid and preserves on-grid -> (%.2f, %.2f)", s1.x, s1.z);
+
+        /* the reach target sits standoff units back along the approach */
+        V3 tgt = grab_target(v3(0, 1, 0), v3(0, 0, 2), 0.6f);
+        CHECK(fabsf(vlen(vsub(tgt, v3(0, 1, 0))) - 0.6f) < 1e-5f,
+              "grab: the reach target is standoff units from the object -> %.4f", vlen(vsub(tgt, v3(0, 1, 0))));
     }
 }
 

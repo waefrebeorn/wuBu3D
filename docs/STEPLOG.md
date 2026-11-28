@@ -673,6 +673,25 @@ without the fix is not recorded here.
 - **legacy/ 8 → 7 files.**
 - **STATUS: CLOSED**
 
+### Step 0043 — grab: one transform and two queries, and the matrix layout nobody documents
+- **Claim:** "hold this in the hand" is `grip = inverse(hand) * want`, and every grip-editor plugin is a UI
+  over those two lines. Placement is a support query; the reach is a target, not a pose.
+- **Evidence:** new module `src/wu_grab.c` (5 functions, no renderer, no scene graph — testable without a
+  single pixel). Suite **204/204**:
+  - `hand * grip` reproduces the authored pose to **1.19e-07**;
+  - a zero-scaled hand is **refused**, not inverted;
+  - placement rests the lowest point exactly on the surface (**0.2500**);
+  - grid snap rounds 1.27 → 1.50 and leaves an already-snapped point alone (**negative control**);
+  - the reach target sits exactly `standoff` (0.6000) from the object.
+- **The bug: `M4` is row-major here.** I wrote the inverse against the column-major convention (translation
+  in `m[12..14]`) that most libraries use. This engine puts it in `m[3]`, `m[7]`, `m[11]`. The round trip
+  missed by **1.40 units** — large enough to be obvious, which is the only reason it was cheap: a subtly wrong
+  inverse would have produced a grip that looked right in one pose and drifted in another.
+- **Why the round trip is the assertion:** a grip that reproduces `want` from `hand` is correct by
+  definition; checking that the matrix "looks like an inverse" would only test my own convention twice.
+- **legacy/ 7 → 6 files.**
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates
