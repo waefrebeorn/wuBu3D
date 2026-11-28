@@ -2098,11 +2098,80 @@ void wu_test_y4m_7_a(void)
 
 ---
 
+### Step 0106 — item 11: the rim loses its division, and the number the item was written around turns out to be the box
+- **Item 11 opened on "a 149 ns/px floor with every light off"**, measured with `shadebench` in wall time. Re-running the
+  same build today gave **24 ns/px** for the same configuration and **181 / 312** for the film's rig on back-to-back
+  runs. A busy loop on this machine measures **cpu/wall 0.20** — the container is throttled to a fifth of a core — so
+  wall-clock min-of-N samples the throttle window. The floor was the neighbours. `shadebench` now reports **process CPU
+  time**, which counts only the cycles it was given.
+- **`tools/shadeab.c`** (new) is the shader's `tilebench --decompose`: ten variants — the loop, two dot products, a
+  sqrt, the old rim, the new rim, the engine shader at 0 / 2 lights / 2 lights + fog, plus a counters-on copy —
+  **interleaved inside one process**, min of 15 **CPU** ms. Interleaving and CPU time are both required: separately,
+  the same variant measured 87 ms and 154 ms (exactly one lost quota period) within one run.
+- **The change, candidate 1 exactly.** `ev = vd*(1/sqrtf(vv))` then `|dot(nrm,ev)|` became
+  `|dot(nrm,vd) * rim_rsqrt(vv)|`: one `_mm_rsqrt_ss` plus a Newton step, three multiplies fewer, no division, and no
+  `V3` kept alive across the shader. `WU_RIM_DIVFREE` is one macro that both compiles the rim and answers
+  `shade_rim_divfree()` — before, those were two separate `#if defined(__SSE__)` blocks, and the negative control
+  (forcing the old pair) still had the function reporting "div-free". A question about which code is compiled must be
+  answered by the same condition that compiles it.
+- **The Newton step is not decoration:** the raw estimate's worst relative error is **2.53e-04**, enough to move
+  8-bit levels; one step gives **1.88e-07**. Image: the bench scene still hashes **`3bca065d8f6c2fb0`** and the 540×960
+  demo PPM is **byte-identical, 1,555,215 B**.
+- **Measured:** shadeold **33.3–34.3 ns/px** → shade2 **31.1–31.6 ns/px** (0.92–0.95×), min of 15 CPU ms, one process.
+  The isolated division costs **7.7–7.9 → 6.9–7.2 ns/px**; the shader gains more than the rim does because the old
+  form also carried a live `V3` through the rest of the function.
+- **Two instruments had to be fixed before any of those numbers meant anything.** The first A/B copy of the old shader
+  was inlined into the benchmark's own loop while the engine's external function pays a call — the baseline measured
+  0.5 ns/px faster on a call it never made. The baseline is now `tools/shade_old.c`, the pre-change module frozen as
+  its own TU with `_old`-suffixed symbols, built by `make shadeab`. And a public `shade_rsqrt()` cost the shader
+  0.5 ns/px by going out of line; the maths is a `static inline` core with the public name as its wrapper.
+- **Negative control fails 4 of the 12 new checks** via `WU_RIM_DIVFREE 0`: 4096 divisions, 4096 sqrtfs, 0 rsqrts,
+  divfree 0 — 396 passed, 4 failed.
+- **Also corrected in passing:** `shadebench --radius=0.35` measures **31.2 ns/px against 31.4** for radius 0, not
+  "double". The bench frame has no shadow map, so the soft-shadow path was never in that measurement; the PCSS
+  claim item 11 carried was the same wall-clock noise. The next item (12) is the largest real term left: **fog, ~24
+  ns/px, 43 % of a fogged pixel**, from two out-of-line `fast_exp_neg` calls.
+- **Suite: 400/400** (388 + 12). Host 17/17, `./wu3d_host examples/hello.lua` 17/17.
+
+### Step 0106 — the last monolith's missing pieces, and a number I had been repeating that was stale
+- **`legacy/` was audited instead of assumed dead.** Two files, 1,088 lines, not built. Name-matching against `src/`
+  proves nothing (`wubu_*` vs `wu_*`), so the check was by **concept**: fresnel, ggx, mblur, catmull, bezier had no
+  counterpart; emissive, bloom, coc, dof, boids, atlas, capsule, collide, decal, frustum, dither, grain, ease, contrast
+  all did. **Three real gaps: Fresnel, GGX, and Catmull-Rom/bezier.**
+- **Fresnel and GGX reimplemented in `wu_brdf`** — read from the legacy file, written fresh against the module's own
+  conventions (clamped cosine, `clampf`, the `PI` already in the header), not copied. Catmull-Rom is still open.
+- **The gates caught three of my own errors before they shipped, which is the only reason to write them.**
+  - `alpha = roughness^2` was squared **once** instead of twice, so the peak was 1/(π·roughness²) instead of
+    1/(π·roughness⁴) — 1.27 where 5.09 was correct.
+  - **The integral gate did not catch it.** `∫ D cos dω` is 1 for *any* alpha, because the distribution is normalised
+    whatever the convention. Normalisation and convention are two different errors and need two different gates: the
+    integral proves the constant, and `D(1) == 1/(π·roughness⁴)` at two roughnesses proves the mapping.
+  - The Fresnel monotonicity gate swept cosine **upward** while asserting that F rises, and used `prev = 2.0` as a
+    sentinel — above every possible value, so the first comparison could never succeed. The gate was wrong, not the
+    function, twice.
+- **Nine new assertions**, all passing: F(1)=F0 exactly, F(0)=1 exactly, F monotone in cosine; the GGX integral is
+  **1.0000** at roughness 0.2 / 0.5 / 1.0; the peak is **5.09** and **81.49** at roughness 0.5 and 0.25 (analytic
+  1/(π·roughness⁴)); the peak falls as roughness rises (198.94 → 2.46 → 0.32).
+- **And then the number I had been quoting turned out to be stale.** The suite is **409**, not 388. `wu_tests_shade_10.c`
+  — twelve checks on the rim path's `rsqrt`+Newton approximation — was in the tree, in the binary and in my own last
+  push, while I kept reporting 388 from a run that predated it. The code was right; my count was a claim I had not
+  re-measured.
+- **`tools/test_census.py`** exists so that cannot recur silently: it builds the call graph across every `wu_tests*.c`,
+  starts from the calls in `test_all()`, and fails if any defined test is unreachable. **15 defined, 15 reachable.** Its
+  negative control — a file defining `wu_test_orphan` that nothing calls — reports `NOT RUN` and exits non-zero. The
+  first version of the tool was itself one level too shallow: it flagged the three y4m split parts as unrun when they are
+  reached through their sequencer, so the tool reported its own bug as a finding and was fixed to follow calls
+  transitively.
+- **Gates:** suite **409/409**, raster hash unchanged, `make check` is now **seven** — pedantic, headers, **test_census**,
+  lua_gate, wet_gate, flags_gate, dupcheck.
+
+---
+
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 66/66 |
+| engine suite | `./wu3d` | 400/400 |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |

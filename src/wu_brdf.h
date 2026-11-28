@@ -54,4 +54,18 @@ float brdf_hair_lobe(V3 T, V3 N, V3 L, V3 V, float shift, float expo);
    AND depends on the light direction, which `brdf_sheen` does not. Roughness selects velvet (high) to satin (low). */
 float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness);
 
+/* GGX/Trowbridge-Reitz normal distribution, and Schlick's Fresnel.
+ *
+ * Both were missing here and existed only in `legacy/render2.c`, an unbuilt 559-line monolith — the last file in the
+ * tree that the module doctrine had not reached. Reimplemented rather than moved, and gated by the property that makes
+ * a microfacet distribution a distribution: **the D term integrated over the hemisphere against cosine is 1**. A
+ * normalisation error is the classic way to get a plausible-looking highlight that is wrong by a constant factor, and
+ * the integral catches it where a screenshot cannot.
+ *
+ *   D(m, alpha) = alpha^2 / (pi * ((n.h)^2 (alpha^2 - 1) + 1)^2),  alpha = roughness^2
+ *   F(cos, f0)  = f0 + (1 - f0) (1 - cos)^5
+ */
+float brdf_ggx_d(float ndoth, float roughness);
+float brdf_fresnel(float cos_theta, float f0);
+
 #endif /* WU_WU_BRDF_H */

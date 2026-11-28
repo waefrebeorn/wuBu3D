@@ -18,46 +18,81 @@ Rules:
 
 ## OPEN
 
-### 11. Per-pixel shading dominates the frame — the cause is shader arithmetic, not the G-buffer
-Measured with `tools/tilebench.c --decompose` (400 nodes, 540×960, 1 thread, **interleaved inside one process**, min of
-5 — sequential runs drifted 94 → 32 ms on the same build):
+### 12. Fog costs ~24 ns/px — more than the lights, and both exponentials are out-of-line calls
+Measured with `tools/shadeab.c` (518,400 px, min of 15 **CPU** ms, interleaved in one process):
 
-- raster + shade + fog: **89.96 ms**
-- raster + shade, no fog: **82.69 ms** → fog costs **7.26 ms**
-- raster only: **12.21 ms** → **shading costs 77.75 ms (86 %)**
+- 2 lights, no fog: **31.1–31.6 ns/px**
+- 2 lights + the film's fog (density 0.02, height falloff 0.08): **55.0–56.1 ns/px**
+- so fog is **~24 ns/px, 43 % of a fogged pixel** — the largest single term left in the shader, larger than both
+  lights together (~5–6 ns/px for the pair).
 
-The first hypothesis here was cache misses in the deferred G-buffer (albedo 3 B, normal 12 B, world position 12 B,
-depth 4 B per pixel, ~15 MB touched per pass). **`tools/shadebench.c` refutes it:** calling `shade_pixel` directly with
-no G-buffer and no rasteriser costs **174 ns/px** — the entire shading cost reproduces itself in isolation, so the
-buffer layout is not where the time goes.
+`shade_pixel` calls `fast_exp_neg` twice per fogged pixel. That function is in the same TU but has external linkage,
+so each call is a real call, and each begins with a load of `g_exp_lut_ready` plus a branch. Two calls, two checks,
+two dependent table loads: ~24 ns/px is about 72 cycles, which is the shape of a call-and-load chain rather than of a
+lerp. The first thing to try is a static-inline core with `fast_exp_neg` as the wrapper — the same trick that made the
+rim's helper pay off (a public function cost the shader 0.5 ns/px more than the inline core did), and it changes no
+arithmetic, so the gate can demand a bit-identical image rather than a 1-ulp one.
 
-Further decomposition of the shader itself (`shadebench`, radius 0, min of 5):
+Gate: bench-scene hash still `3bca065d8f6c2fb0`, demo PPM byte-identical, and `shadeab`'s `shade2fog` lower than
+`shade2 + (today's fog delta)` by min-of-15 CPU ms with both variants in one process.
 
-- 2 lights + fog: **177 ns/px**
-- 2 lights, no fog: **155 ns/px**
-- 1 light, no fog: **156 ns/px**
-- **0 lights, no fog: 149 ns/px**
-
-So there is a **149 ns/px floor that has nothing to do with lights or fog**, and lights cost about 3 ns each. The
-unconditional remainder is `shadow_at` plus the rim term — and `shadow_at_taps` returns immediately when
-`shadow.smap` is NULL, which it is in that bench, so the remainder is the rim term's `sqrtf`/normalise plus the call
-overhead on a shared core running at roughly one effective CPU. With a 0.35 m light radius the soft-shadow path costs
-**298 ns/px**, i.e. the blocker search roughly doubles the shader — that one is real and worth knowing before any scene
-turns soft shadows on.
-
-Gate, unchanged: identical image hash, and a lower min-of-N ms for the same scene and resolution.
-
-Next candidates, in order of expected value and risk:
-1. Cut one `sqrtf` out of the rim term (the view vector is shared by every pixel on a planar surface at the same depth
-   bucket) — arithmetic, testable, cheap.
-2. SIMD the shader four pixels at a time. This is the only change that can plausibly halve 78 ms, and it is a large
-   change to the hottest function in the engine.
-3. Nothing about the G-buffer: that hypothesis is dead, with the number that killed it.
+Also worth knowing before it is "optimised": `tools/shadebench.c --radius=0.35` costs **31.2 ns/px against 31.4** for
+radius 0 — the soft-shadow path is not in that measurement at all, because the bench frame has no shadow map, so
+`shadow_at` returns on its first line either way. The "soft shadows roughly double the shader (298 vs 177 ns/px)" that
+item 11 used to carry was wall-clock noise on a throttled box; deleted, not softened.
 
 
 ---
 
 ## DONE
+
+### 11. Per-pixel shading: the rim's normalise, and a premise that was contention — DONE
+The item was written around a "149 ns/px floor with every light off". That number was **the box, not the shader**:
+the container is throttled to a fifth of a core (a busy loop measures **cpu/wall 0.20**), so wall-clock min-of-N
+reports the throttle window. The same build of `shadebench` reported 174, then 149, then 24 ns/px. Measured in
+**process CPU time** the shader is 22–26 ns/px with no lights and 31 ns/px with the film's rig — a fifth of what the
+item assumed, and no 149 ns floor exists.
+
+What was implemented, exactly candidate 1: the rim needed `|n·v|` with `v` normalised and paid a `sqrtss`, a `divss`
+and three multiplies to scale a vector it used once. It is now `dot(n,v) * rsqrt(|v|²)`: one `_mm_rsqrt_ss` and a
+Newton step, no division, no vector.
+
+- The step is load-bearing: the raw estimate's worst relative error is **2.53e-04**, coarse enough to move 8-bit
+  levels by itself; after one Newton step it is **1.88e-07** over the suite's 65,536 samples (and a 400,000-pair probe
+  found the largest rim disagreement 2.98e-07, one ulp, with no quantised level moving).
+- Image: **identical**, by two independent instruments — the 518,400-px bench scene still hashes
+  **`3bca065d8f6c2fb0`** (the number step 0092 stored), and the 540×960 demo PPM is **byte-identical (1,555,215 B)**.
+- Speed, `tools/shadeab.c`, two real modules interleaved in one process, min of 15 CPU ms, 518,400 px:
+  **shadeold 33.3–34.3 ns/px → shade2 31.1–31.6 ns/px (−1.7…−2.9 ns/px, 0.92–0.95×)**. The isolated rim variant
+  measures the division itself at **7.7–7.9 → 6.9–7.2 ns/px**; the whole shader gains more than the rim does because
+  the old form also kept a three-float `ev` alive across the rest of the shader.
+- Gate, printed by `./wu3d` (12 new checks, 388 → 400):
+```
+PASS  shade rim: this build's rim path is div-free -> 1 (want 1)
+PASS  shade rim: rsqrt+Newton matches 1/sqrtf to <=1 ulp -> worst rel 1.88e-07 (want < 2e-7)
+PASS  shade rim: the last-bit differences never move an 8-bit level -> 0 of 65536
+PASS  shade rim: the values are not bit-identical to divss -> 27209 of 65536 differ in the last bit
+PASS  shade rim: without the Newton step the estimate is off by 2.53e-04, so the step is load-bearing
+PASS  shade rim: a surface facing the camera gets no rim -> 0.000 (want 0)
+PASS  shade rim: a grazing surface gets 0.18*255 -> 45.900 (want 45.900)
+PASS  shade rim: the lift does not depend on which way the surface grazes -> 45.900 == 45.900
+PASS  shade rim: 4096 pixels issue no division in the rim -> 0
+PASS  shade rim: 4096 pixels issue no sqrtf in the rim -> 0
+PASS  shade rim: 4096 pixels issue exactly one rsqrt each -> 4096 (want 4096)
+PASS  shade rim: with counting off the shipped path increments nothing -> 0
+```
+- Negative control: the same suite built with `WU_RIM_DIVFREE 0` (the old pair, the engine's own fallback branch)
+  fails **4** of the 12 — divfree 0, 4096 divisions, 4096 sqrtfs, 0 rsqrts — 396 passed, 4 failed. The control also
+  caught a real lie: `shade_rim_divfree()` used to answer from its own `#if defined(__SSE__)` while the rim was
+  compiled by a different one, so forcing the old path still reported "div-free". Both now read one macro.
+- Two measurement defects found and fixed while doing this, both of which had made the numbers meaningless:
+  `shadebench`/candidate timing used `CLOCK_MONOTONIC` (now process CPU time, with the argument in the source), and
+  the first A/B copy of the old shader was **inlined into the benchmark's own loop** while the engine's function
+  cannot be — the reference measured 0.5 ns/px faster on the strength of a call it was not making. The baseline is now
+  a frozen module (`tools/shade_old.c`) built as its own TU and linked beside the engine's.
+- **Suite: 400/400.** `wu3d_host` 17/0 and `./wu3d_host examples/hello.lua` 17/0 from a clean build.
+
+
 
 ### 6. Tile-based binning for the threaded path — REFUTED WITH NUMBERS, not implemented
 The item assumed the per-band iteration over every triangle was a real cost. Measured on a 400-node grid scene

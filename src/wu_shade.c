@@ -113,11 +113,11 @@ float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->
 
    `1.0f / sqrtf(x)` is two serialising instructions — sqrtss then divss — and shade_pixel used to pay both for a
    vector it immediately threw away. `_mm_rsqrt_ss` is one instruction that is accurate to ~12 bits; that is not
-   enough on its own: the 1.2e-4 relative error moves the rim by up to 1.5e-3, which is 0.07 of an 8-bit level before
-   the rim's 255*0.18 scale, and about 3 % of channel values would round to a different level. One Newton step takes
-   the relative error to 1.3e-7 — the same as divss. A probe over 400,000 view/normal pairs found the largest rim
-   disagreement 2.98e-07 (one float ulp) and not one 8-bit level moved; the suite gates the same thing over 65,536
-   samples. So: estimate, one step, no division.
+   enough on its own: the raw estimate's worst relative error over the suite's samples is 2.53e-04, which is coarse
+   enough to move an 8-bit level on its own. One Newton step takes the worst error to 1.88e-07 — divss territory. A
+   probe over 400,000 view/normal pairs put the largest rim disagreement at 2.98e-07 (one float ulp) with not one
+   quantised level moving, and the suite gates the same property over 65,536 samples. So: estimate, one step, no
+   division.
 
    This is NOT the "bit-trick rsqrt with two Newton steps" the old comment measured as slower than a pipelined sqrtss
    (lighting 8.83 -> 12.73 ms). That was an integer-bit hack refining through extra multiplies per step; this is one

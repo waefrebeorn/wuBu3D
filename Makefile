@@ -71,6 +71,12 @@ lua_gate: film_lua
 	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
+# test_census: every test file on disk must be reachable from test_all(). A test that is compiled and never called
+# contributes nothing while the reported total still reads like it does.
+.PHONY: test_census
+test_census:
+	@python3 tools/test_census.py
+
 # flags_gate: every film flag must change the output, and the EXR export must not. Fails on a flag that parses and does
 # nothing — proven by breaking one and watching it fail.
 .PHONY: flags_gate
@@ -135,7 +141,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers lua_gate wet_gate flags_gate
+check: pedantic headers test_census lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

@@ -4,7 +4,11 @@ Every entry here answers a question the engine cannot answer about itself. They 
 prints a number that can be argued with or exits non-zero when the claim fails. The older `demo_*.py` and `verify_*.py`
 files are verification scripts from earlier phases; the list below is what the current work stands on.
 
-Run them from the repository root. Every C tool links the engine directly:
+Run them from the repository root. Every C tool links the engine directly. **Measure in process CPU time, not wall
+time**: this container is throttled to a fifth of a core (a busy loop measures cpu/wall 0.20), so a wall-clock
+min-of-N reports the throttle window — that is what turned a 24 ns/px shader into the "149 ns/px floor" item 11 was
+written around. `shadeab` and `shadebench` use `CLOCK_PROCESS_CPUTIME_ID` for exactly this reason; `tilebench` still
+reports wall time, and its numbers should be read with that in mind.
 
 ```sh
 SRC=$(ls src/wu_*.c | grep -v -e wu_main.c -e wu_tests)
@@ -15,7 +19,8 @@ gcc -O2 -std=c11 -Wall -Wextra -Isrc -o /tmp/<tool> tools/<tool>.c $SRC -lm
 |---|---|---|
 | `raster_ref.c` | did an inner-loop change alter the image? | FNV hash of the pixels + covered count; **`4b769e2962d17153`, 282,478 px** is the baseline |
 | `tilebench.c` | is the frame raster or shader? does threading help? | `--decompose` interleaves three configurations in one process and reports raster / +shade / +fog |
-| `shadebench.c` | is the per-pixel cost the shader or the G-buffer? | `shade_pixel` alone in ns/px, with `--lights=` and `--fog=` to subtract parts |
+| `shadebench.c` | is the per-pixel cost the shader or the G-buffer? | `shade_pixel` alone in **CPU** ns/px, with `--lights=` and `--fog=` to subtract parts |
+| `shadeab.c` | which part of the shader costs what, and did a change to it actually help? | ten variants (dot / sqrt / old rim / new rim / engine at 0-2 lights ± fog) interleaved in one process, min-of-N **CPU** ms, plus the quantised output hash of each so "identical image" is printed; links `tools/shade_old.c`, the pre-item-11 shader frozen as its own TU, as the baseline to beat. `make shadeab` |
 | `grad16.c` | does 16-bit output carry more levels on a *rendered* frame? | unique red levels at 8 vs 16 bits; exits **3** when there is no gain |
 | `min_includes.py` | which `#include` lines are unnecessary? | removes one line at a time and re-validates with `gcc -fsyntax-only -Werror=implicit-function-declaration`; greedy to a fixpoint |
 | `dupcheck.py` | is any function written twice? | Jaccard pairs + exact duplicates; exits **1** on any finding |

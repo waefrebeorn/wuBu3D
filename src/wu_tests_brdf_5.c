@@ -447,3 +447,63 @@ void wu_test_brdf_5(void)
         }
     }
 }
+
+/* --- GGX and Fresnel: reimplemented from legacy/render2.c, gated by the property that makes a microfacet distribution
+   a distribution rather than a shape that looks right in a screenshot. */
+void wu_test_ggx_10(void)
+{
+    /* Fresnel: exactly F0 head-on, exactly 1 at grazing, and monotone in between. */
+    CHECK(fabsf(brdf_fresnel(1.0f, 0.04f) - 0.04f) < 1e-6f,
+          "brdf: Fresnel at normal incidence is F0 -> %.5f", (double)brdf_fresnel(1.0f, 0.04f));
+    CHECK(fabsf(brdf_fresnel(0.0f, 0.04f) - 1.0f) < 1e-6f,
+          "brdf: Fresnel at grazing is 1 -> %.5f", (double)brdf_fresnel(0.0f, 0.04f));
+    {
+        /* F rises as the cosine FALLS: sweeping cos from 1 down to 0, not the other way. The first version swept upward
+           and asserted monotone-increase, which is backwards — the gate was wrong, not the function. */
+        float prev = -1.0f; int mono = 1;   /* a sentinel BELOW every value: 2.0 made the first comparison always fail */
+        for (int i = 20; i >= 0; --i) {
+            float f = brdf_fresnel((float)i / 20.0f, 0.04f);
+            if (f < prev - 1e-7f) mono = 0;     /* as cos decreases, F must not fall */
+            prev = f;
+        }
+        CHECK0(mono, "brdf: Fresnel rises monotonically from F0 to 1");
+    }
+
+    /* The gate that matters: \int D(h) (n.h) dw = 1 over the hemisphere. A normalisation error gives a highlight that
+       looks plausible and is wrong by a constant — this is the only cheap way to see it. */
+    {
+        const float PI_F = 3.14159265f;
+        for (int r = 0; r < 3; ++r) {
+            const float rough = r == 0 ? 0.2f : (r == 1 ? 0.5f : 1.0f);
+            const int N = 4000;
+            double sum = 0.0;
+            for (int i = 0; i < N; ++i) {
+                float th = (0.5f + (float)i) * (0.5f * PI_F) / (float)N;   /* midpoint rule, 0..pi/2 */
+                float c = cosf(th), s = sinf(th);
+                sum += (double)brdf_ggx_d(c, rough) * c * 2.0 * PI_F * s * (0.5 * PI_F / N);
+            }
+            CHECK(fabs(sum - 1.0) < 0.02,
+                  "brdf: GGX D integrates to 1 over the hemisphere at roughness %.1f -> %.4f", (double)rough, sum);
+        }
+    }
+
+    /* Analytic value at the peak: D(1) = 1/(pi a2) with a2 = roughness^4. */
+    {
+        const float PI_F = 3.14159265f;
+        for (int r = 0; r < 2; ++r) {
+            const float rough = r == 0 ? 0.5f : 0.25f;
+            float a = rough * rough, a2 = a * a;            /* alpha^2 == roughness^4 */
+            float want = 1.0f / (PI_F * a2);
+            float got = brdf_ggx_d(1.0f, rough);
+            CHECK(fabsf(got - want) < 1e-2f * want,
+                  "brdf: GGX peak at roughness %.2f is 1/(pi*roughness^4) = %.2f -> %.2f",
+                  (double)rough, (double)want, (double)got);
+        }
+    }
+
+    /* A rougher surface is a lower, wider peak — the ordering a highlight must have. */
+    CHECK(brdf_ggx_d(1.0f, 0.2f) > brdf_ggx_d(1.0f, 0.6f) &&
+          brdf_ggx_d(1.0f, 0.6f) > brdf_ggx_d(1.0f, 1.0f),
+          "brdf: the GGX peak falls as roughness rises -> %.2f > %.2f > %.2f",
+          (double)brdf_ggx_d(1.0f, 0.2f), (double)brdf_ggx_d(1.0f, 0.6f), (double)brdf_ggx_d(1.0f, 1.0f));
+}

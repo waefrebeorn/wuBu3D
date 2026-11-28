@@ -8,7 +8,7 @@ scripting hosts that exist (Lua, and a .WET applet) drive the same C core rather
 The claim is small enough to check in a minute:
 
 ```bash
-make wu3d && ./wu3d          # 388 assertions, 0 failed, no warnings with -Wall -Wextra
+make wu3d && ./wu3d          # 409 assertions, 0 failed, no warnings with -Wall -Wextra
 make check                   # every gate below, including two that render and compare bytes
 ```
 
@@ -51,7 +51,7 @@ Every number below is asserted in the suite or printed by the program that produ
 
 | what | number |
 |---|---|
-| assertions | **388 passing, 0 failing**, no warnings under `-Wall -Wextra` |
+| assertions | **409 passing, 0 failing**, no warnings under `-Wall -Wextra` |
 | modules / public functions | **64 translation units, 54 headers, 344 public functions** — largest hand-written file **477 lines**, and no function written twice (Jaccard ≥ 0.85: none) |
 | C11 only | `make pedantic` — **0 warnings** across 63 units under `-std=c11 -pedantic` |
 | no god headers | every one of the 54 headers compiles alone; a unit including only `wu_main.h` pulls **16** project headers, not 50 |
@@ -119,7 +119,7 @@ renders/    the films and exported frames that are in the repository, for inspec
 
 Cost, measured rather than hoped: a full `make check` from cold took **400 s on one loaded core** here (the two
 byte-comparison gates render six films between them), and the `pedantic` rebuild dominates. Run the suite alone
-(`./wu3d`, 388 assertions) for a fast loop.
+(`./wu3d`, 400 assertions) for a fast loop.
 
 Two of these exist because of a defect that no unit test could see: a finished component sitting unwired (a 3D LUT the
 film never called, an EXR export pasted into the render loop that was not running) and a second description of the same
