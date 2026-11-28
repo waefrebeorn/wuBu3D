@@ -52,16 +52,26 @@ lua_gate: film_lua
 	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
+# wet_gate: the applet must read the same record the renderer renders. It used to build a fourth copy of the film in C;
+# the gate points it at a modified script and requires its numbers to move, which a rebuilt record cannot do.
+.PHONY: wet_gate
+wet_gate: wet
+	@sed 's/dur = 1.6/dur = 1.2/' examples/film.lua > /tmp/wet_alt.lua
+	@a=$$(./wu3d_wet wet/film.wet 2>/dev/null | grep -c '3 shots, 4.00 s'); \
+	 b=$$(./wu3d_wet wet/film.wet /tmp/wet_alt.lua 2>/dev/null | grep -c '3 shots, 3.60 s'); \
+	 if [ "$$a" = "1" ] && [ "$$b" = "1" ]; then echo "wet_gate: PASS (applet tracks examples/film.lua: 4.00 s default, 3.60 s modified)"; \
+	 else echo "wet_gate: FAIL (default=$$a modified=$$b)"; false; fi
+
 # .WET applet host: the editor applet over the film record (see wet/wubu3d_wet.c)
 .PHONY: wet
 wet: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	sh scripts/fetch_wet.sh third_party
-	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Ithird_party/WET -Ithird_party/WET/hosted -I$(WUA)/src -Isrc \
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Ithird_party/WET -Ithird_party/WET/hosted -I$(WUA)/src -Iwua -Isrc \
 	      -o wu3d_wet wet/wet_host.c wet/wubu3d_wet.c third_party/WET/wet_widget.c third_party/WET/wet_layout.c \
 	      third_party/WET/wet_render.c third_party/WET/wet_controls.c third_party/WET/wet_app.c \
 	      third_party/WET/wet_input.c third_party/WET/wet_backend_vbe.c third_party/WET/hosted/vbe_shim.c \
-	      third_party/WET/wet_lua.c $(HOST_OBJS) $(WUA)/src/*.o -lm
+	      third_party/WET/wet_lua.c wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 run: wu3d
 	./wu3d
@@ -100,7 +110,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers lua_gate
+check: pedantic headers lua_gate wet_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

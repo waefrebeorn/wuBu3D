@@ -12,6 +12,7 @@ labels came from wu_cut rather than from the script.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdlib.h>
 
 int  wubu3d_wet_register(WetApp *app);
 void wubu3d_wet_shutdown(void);
@@ -41,6 +42,13 @@ int main(int argc, char **argv)
     if (!app) { printf("wet: no app\n"); return 1; }
     WetLua *wl = wet_lua_new(app, err, sizeof err);
     if (!wl) { printf("wet: no lua: %s\n", err); wet_app_free(app); return 1; }
+
+    /* the .WET binding's only non-applet entry point: which script holds the edit */
+    extern void wubu3d_wet_set_script(const char *path);
+    {
+        const char *script = argc > 2 ? argv[2] : getenv("WU_FILM_SCRIPT");
+        if (script) wubu3d_wet_set_script(script);
+    }
 
     if (!wubu3d_wet_register(app)) { printf("wet: engine binding failed\n"); return 1; }
 

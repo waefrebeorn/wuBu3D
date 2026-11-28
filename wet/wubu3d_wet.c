@@ -19,38 +19,35 @@ renderer about one.
 #include "wet_lua.h"
 #include "wb_lv.h"
 #include "wu_film.h"
+#include "wua_engine.h"   /* Wu, wu_run_file, film_bound: the applet loads the same script the renderer does */
 
 #include <stdio.h>
 #include <string.h>
 
 static WuFilm *g_film;
+static const char *g_script = "examples/film.lua";   /* argv[2] or $WU_FILM_SCRIPT override it */
 
-/* The record the applet is editing. Built here rather than in Lua so the numbers are the engine's: when the applet
-   says "1.60 s" it is reading the cut, not a literal somebody typed twice. */
-static int build_record(void)
+/* The record the applet is editing — loaded from the SCRIPT, not rebuilt here.
+ *
+ * This function used to build the film with three `film_add` calls of its own: a fourth description of the same edit,
+ * after the C renderer's and the Lua script's. It agreed with them by hand. The moment one duration changes in the
+ * script, an applet that rebuilds the record shows the old one — and an editor that disagrees with the film about how
+ * long a shot is has no reason to exist. `wu3d.summary()` is only worth reading if it reads what will be rendered.
+ *
+ * The path is `argv[2]` when given, else $WU_FILM_SCRIPT, else examples/film.lua, so a gate can point it at an
+ * alternate edit and prove the applet is really reading the file. */
+static int build_record(const char *script)
 {
     if (g_film) return 1;
-    g_film = film_new(16, 24.0f);
-    if (!g_film) return 0;
-    FilmShot s;
-    memset(&s, 0, sizeof s);
-    s.fov_deg = 58.0f;
-
-    s.set = WU_SET_STAGE; s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
-    s.cam[0] = 0.0f; s.cam[1] = 0.9f; s.cam[2] = 6.2f;
-    s.look[0] = 0.0f; s.look[1] = 0.7f; s.look[2] = -2.0f;
-    film_add(g_film, 1.6f, 1, &s);
-
-    s.set = WU_SET_SIGN; s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
-    s.cam[0] = -1.2f; s.cam[1] = 1.1f; s.cam[2] = 3.4f;
-    s.look[0] = -0.4f; s.look[1] = 1.0f; s.look[2] = -3.0f;
-    film_add(g_film, 1.2f, 2, &s);
-
-    s.set = WU_SET_BOXES; s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.70f;
-    s.cam[0] = 0.9f; s.cam[1] = 1.5f; s.cam[2] = 4.2f;
-    s.look[0] = 0.0f; s.look[1] = 0.55f; s.look[2] = -2.0f;
-    film_add(g_film, 1.2f, 1, &s);
-    return 1;
+    Wu *vm = wu_new(64, 64);
+    char err[256] = {0};
+    if (!vm) return 0;
+    if (!wu_run_file(vm, script, err, sizeof err)) {
+        fprintf(stderr, "wet: cannot load the film script %s: %s\n", script, err[0] ? err : "failed");
+        return 0;
+    }
+    g_film = film_bound();
+    return g_film != NULL;
 }
 
 static double arg_num(const wb_lv_value *a, int n, int i, double def)
@@ -65,7 +62,7 @@ static wb_lv_value l_summary(wb_lv *L, wb_lv_value *a, int n, void *ud)
 {
     static char buf[160];   /* called once per applet, so a single buffer is safe here */
     (void)L; (void)a; (void)n; (void)ud;
-    if (!build_record()) return wb_lv_str("no record");
+    if (!build_record(g_script)) return wb_lv_str("no record");
     snprintf(buf, sizeof buf, "%d shots, %.2f s, %d fps",
              film_count(g_film), (double)film_duration(g_film), film_fps(g_film));
     return wb_lv_str(buf);
@@ -82,7 +79,7 @@ static wb_lv_value l_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
     char *line = ring[ri++ & 7];
     int i = (int)arg_num(a, n, 0, -1);
     (void)L; (void)ud;
-    if (!build_record() || i < 0 || i >= film_count(g_film)) return wb_lv_nil();
+    if (!build_record(g_script) || i < 0 || i >= film_count(g_film)) return wb_lv_nil();
     FilmShot s;
     if (!film_shot(g_film, i, &s)) return wb_lv_nil();
     snprintf(line, 160, "shot %d   %.2f s   on %d   cue %d",
@@ -95,7 +92,7 @@ static wb_lv_value l_audio(wb_lv *L, wb_lv_value *a, int n, void *ud)
     static char msg[200];
     const char *path = (n > 0 && a[0].t == WB_LV_STR) ? a[0].as.s : NULL;
     (void)L; (void)ud;
-    if (!build_record() || !path) return wb_lv_str("no path");
+    if (!build_record(g_script) || !path) return wb_lv_str("no path");
     int ok = film_cues_to_wav(g_film, 48000.0f, path);
     snprintf(msg, sizeof msg, ok ? "soundtrack written: %s" : "soundtrack FAILED: %s", path);
     return wb_lv_str(msg);
@@ -125,6 +122,13 @@ int wubu3d_wet_register(WetApp *app)
     tv.as.tab = t;
     wb_lv_set_global(L, "wu3d", tv);
     return 1;
+}
+
+/* The host picks the edit: argv[2], else $WU_FILM_SCRIPT, else examples/film.lua. Exposed so the gate can point the
+   applet at a modified script and prove its numbers move with the file. */
+void wubu3d_wet_set_script(const char *path)
+{
+    if (path && *path) g_script = path;
 }
 
 void wubu3d_wet_shutdown(void)

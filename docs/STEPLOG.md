@@ -2052,6 +2052,24 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **388/388**, raster hash **`4b769e2962d17153`** unchanged, `make check` = pedantic (0 warnings) +
   headers (54/54) + **lua_gate** + dupcheck (0 findings), and the host's own 17 checks pass.
 
+### Step 0104 — the third description of the film, and the applet that agreed with it by hand
+- **`wet/film.wet` runs**: `./wu3d_wet wet/film.wet` reads the applet tree back and prints the shot record —
+  **3 shots, 4.00 s, 24 fps, on 1/2/1, cues 4/1/2**. The third leg of "from C, Lua (Wua) and a `.wet` applet" works.
+- **But `build_record()` in `wet/wubu3d_wet.c` built the film itself**, with three `film_add` calls — a **fourth**
+  description of the same edit, after the C renderer's and the script's, kept in agreement by hand. An editor that
+  reports a duration the renderer does not use has no reason to exist, so the applet now **loads the script**: 
+  `wu_run_file` → `film_bound()`, the same path `film_cut --lua` takes.
+- **The path is a parameter** — `argv[2]`, then `$WU_FILM_SCRIPT`, then `examples/film.lua` — precisely so a gate can
+  point it somewhere else and prove it is reading the file rather than a table compiled into the binary.
+- **`wet_gate`** renders the applet against the real script and against a copy with one duration changed, and requires
+  **4.00 s** and **3.60 s** respectively. A rebuilt record cannot pass that: it would print 4.00 s twice.
+- **Two build repairs on the way:** the `wet` target never linked `wua/wua_engine.c`/`wua_bind.c` (so `wu_new`,
+  `wu_run_file` and `film_bound` were undefined once the applet started using them), and its include path lacked `-Iwua`.
+  It also linked `HOST_OBJS`; it now links `SHIP_OBJS`, so the applet does not carry the test harness either.
+- **Gates:** suite **388/388**, raster hash unchanged, and `make check` is now **five** gates —
+  pedantic (0 warnings / 63 TUs), headers (54/54), **lua_gate** (C record == Lua record, 31,851,111 bytes),
+  **wet_gate** (applet tracks the script), dupcheck (0 findings).
+
 ---
 
 ## Standing gates
