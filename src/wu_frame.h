@@ -11,7 +11,9 @@
 #include "wu_shadow_map.h"
 
 
-typedef struct {
+/* the tag is named so other headers can forward-declare `struct Frame` instead of including this one — the reason
+   wu_light.h does not drag the whole frame contract into every caller that only wants a rig */
+typedef struct Frame {
     uint8_t *rgb;
     float *zb;
     float *nbuf;

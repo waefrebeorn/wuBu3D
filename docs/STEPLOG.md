@@ -1541,6 +1541,37 @@ without the fix is not recorded here.
   is only removed from the tip.
 - **STATUS: CLOSED.**
 
+### Step 0083 — `wu_light`: a rig with colour and presets that survive distance
+- **The gap:** since the beginning, every caller filled `f->lights[]` / `f->lint[]` by hand. The first hand-written rig
+  came out black (the arrays were never set anywhere in the tree), and the second cost three render iterations: the
+  shader divides by `(1 + d²)`, so a key that reads at 4 m is invisible at 10 m, and intensity had to be re-tuned per
+  camera. That is unit conversion by trial, not art direction.
+- **New module `src/wu_light.{c,h}`:** `WuRig` (position, intensity, colour; opaque, allocation once), `rig_apply()`
+  clamped to the shader's eight lights and **clearing the rest** (a frame reused between shots must not keep the last
+  shot's rig), `rig_lit_value()` so a caller can ask what a rig produces without rendering, and
+  `rig_three_point()` — key up-left at `strength`, fill right at a third, rim behind — with the `(1 + d²)` falloff
+  **pre-multiplied**, so `strength` means the same thing at 2 m and at 20 m.
+- **Per-channel lighting.** `Frame` gained `V3 lcol[8]`, `frame_alloc` sets every one **white** (explicitly — zeroed
+  would have turned every scene black the first time someone set a light without a colour), and `shade_pixel`
+  accumulates three channels instead of one. With white lights the change is bit-identical: the suite stayed green
+  before a single new test was added.
+- **Gates (362 → 365):**
+  - a 10-light rig applies **8** and never writes past the array (`lint[7]` = 4.0, the 8th light, intact);
+  - the same three-point rig at **4 m and 12 m lights to 1.477 and 1.477** — within 1 %; fill is **0.33** of key;
+  - a red key on a white surface gives **R 229 vs G 80** — colour reaches the shader, and it is not a grey.
+- **Two preset corrections that only rendering could find:**
+  1. **Rim at 1.5× the key is a portrait setting.** Placed above and behind the subject, it is also above every
+     horizontal surface, and a floor lit by a 1.5× light came out near-white twice while every test passed. Now **0.6×**.
+  2. **A key at 7 m blows out the near floor.** The preset normalises exposure at the *subject*, but the floor runs
+     toward the light and inverse-square wins. Moved to **14 m** — which is why film sets use big lights far away
+     rather than small ones close.
+- **`tools/film_cut.c` now uses the preset** instead of six hand-tuned numbers, deleting the comments that recorded
+  every failed attempt.
+- **Honest state of the look:** the room reads (lit floor, wall behind, warm key and cool fill) but it is flat — there
+  is no light size, no soft shadow from the rig, and no specular. The rig answers *which lights, how bright, what
+  colour*, and nothing more.
+- **Suite: 365/365.** `STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

@@ -37,8 +37,9 @@ int    rig_count(const WuRig *r);
 int    rig_apply(const WuRig *r, Frame *f);
 
 /* A three-point rig around `subject` at `dist` metres.
-   `strength` is the lit value wanted on a white surface facing the key — 1.0 is "correctly exposed", 0.4 is a moody
-   interior. The falloff is pre-multiplied, so the same strength holds at any distance.
+   `strength` is the KEY light's own contribution on a white surface facing it. The total on that surface is about
+   1.48 × strength once ambient (0.22), fill and rim are counted — measured, not assumed: a strength of 1.0 reads
+   1.477. The falloff is pre-multiplied, so the same strength holds at any distance.
    Key from front-left and above, fill from front-right and low at a third of the key, rim from behind at 1.5×. */
 void   rig_three_point(WuRig *r, V3 subject, float dist, float strength,
                        V3 key_col, V3 fill_col, V3 rim_col);

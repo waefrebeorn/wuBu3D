@@ -99,5 +99,9 @@ void rig_three_point(WuRig *r, V3 subject, float dist, float strength,
     float kcos = vdot(kd, v3(0.0f, 0.0f, 1.0f)) > 0.2f ? vdot(kd, v3(0.0f, 0.0f, 1.0f)) : 0.2f;
     rig_add(r, vadd(subject, vmul(kd, dist)), strength * scale / kcos, key_col);
     rig_add(r, vadd(subject, vmul(fd, dist)), strength * scale / 3.0f / kcos, fill_col);
-    rig_add(r, vadd(subject, vmul(rd, dist)), strength * scale * 1.5f / kcos, rim_col);
+    /* rim at 0.6× the key, not 1.5×. A 1.5× rim is a PORTRAIT setting: it is placed above and behind the subject, so
+       it also happens to be above every horizontal surface, and a floor lit by a 1.5× light 14 m away came out near
+       white in the first render. The rim's job is to separate the subject from the background, and it does that at less
+       than key strength. */
+    rig_add(r, vadd(subject, vmul(rd, dist)), strength * scale * 0.6f / kcos, rim_col);
 }

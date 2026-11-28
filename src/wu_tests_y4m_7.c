@@ -662,8 +662,6 @@ void wu_test_y4m_7(void)
            cost three render iterations when the rig was hand-written, made structural. */
         rig_three_point(rig, subject, 4.0f, 1.0f, white, white, white);
         float lit4 = rig_lit_value(rig, subject, facing);
-        float fill_ratio = rig_count(rig) >= 2 ? (double)rig->n : 0;   /* unused, kept for the compiler */
-        (void)fill_ratio;
         rig_apply(rig, &lf);
         float fill_over_key = lf.lint[1] / (lf.lint[0] > 0.0f ? lf.lint[0] : 1.0f);
         rig_three_point(rig, subject, 12.0f, 1.0f, white, white, white);
