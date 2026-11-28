@@ -92,7 +92,7 @@ wua/        the Lua host, split into engine / bindings / tests / main
 wet/        the .WET applet host: an editor over the film record
 examples/   film.lua — the edit as a script
 docs/       STEPLOG, DEFECTS, STYLE_STELLAN, RESEARCH_100, ENGINE_INVENTORY, MIGRATION
-renders/    film_cut.mp4 (picture + sound), sfx_whoosh.wav
+renders/    NOT in the repository — the tools write here on your machine
 ```
 
 `make wu3d` builds the suite. `make host` builds the Lua host (fetches Wua). `make wet` builds the applet host

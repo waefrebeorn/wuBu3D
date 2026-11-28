@@ -1525,6 +1525,22 @@ without the fix is not recorded here.
   download and check, which is the part that is in my control.
 - **STATUS: CLOSED.**
 
+### Step 0082 — correction: videos and build output do not belong in the repository
+- **What I did wrong:** attached `film_cut.mp4` (150,844 B) and `sfx_whoosh.wav` (240,044 B) to the v0.1.0 release, and
+  left `renders/` in the tree. A video is not source, and a release page is not a video host. **User: "videos do not go
+  on github wtf."** Correct, and the fix is not a discussion.
+- **Deleted:** both release assets (HTTP 204 each; release now lists **0 assets**).
+- **Cleaned out of the tree: 74 tracked files** — `build/` (37 object files and dependency files), the `wu3d`,
+  `wu3d_host` and `wu3d_wet` binaries, `renders/film_cut.mp4` + `.wav`, and `THE_LAMP.mp4` (1.9 MB, the largest file in
+  the repo and a leftover from the previous project). Tracked media/build files: **0**. Tree: 309 files.
+- **`.gitignore` added** for `build/`, `*.o`, `*.d`, the three binaries, `bin/`, all render outputs (`*.mp4`, `*.wav`,
+  `*.y4m`, `*.ppm`), and the fetched runtimes (`third_party/Wua`, `third_party/WET`) — so this cannot silently come
+  back on the next `git add -A`.
+- **Renders stay local.** `renders/` remains on the machine that made them; the README says so, and the film still goes
+  over chat when it needs to be shown. `THE_LAMP.mp4` is recoverable from history (`git show 8b8389e:THE_LAMP.mp4`); it
+  is only removed from the tip.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
