@@ -18,9 +18,6 @@ Rules:
 
 ## OPEN
 
-### 5. Incremental edge functions in the raster inner loop
-Three barycentrics per pixel become two adds. The raster is ~4.9 ms of a ~9.2 ms frame.
-Gate: same image (max channel diff 0 vs current), raster ms measurably lower, reported both ways.
 
 ### 6. Tile-based binning for the threaded path
 Bands already parallelise; binning triangles per tile would cut the per-band iteration over every
@@ -33,6 +30,28 @@ Cartoon gradients band at 8 bits after fog. Gate: round-trip a frame through the
 ---
 
 ## DONE
+
+### 5. Incremental edge functions in the raster inner loop — DONE, but not incrementally
+**The form the queue asked for fails the queue's own gate.** Incremental accumulation (w0 += dw0dx per pixel,
+re-seeded each row) compiles, keeps coverage identical at 282,478 px, and passes all 382 tests — and moves the image
+hash from `4b769e29` to `ca499b66`. Accumulated float error along a row is not the original expression, and "max
+channel diff 0 vs current" rules it out. A first attempt also dropped 14 % of coverage because `continue` skipped the
+increment; that one was my bug, not the technique's.
+
+**What shipped instead: row-invariant terms hoisted.** `(cy - py)`, `(by - py)` and `(ay - py)` do not change across a
+row, so they are computed once per row rather than once per pixel — four subtractions per pixel become none, and it is
+**bit-exact**, because the same values are multiplied in the same order and round identically.
+
+Gate, both halves:
+- image: hash **4b769e2962d17153 before and after**, coverage **282,478 px**, forward == deferred, deterministic across
+  two runs;
+- time (min of 6, interleaved with the old build to survive a loaded box): **forward 29.82 → 29.03 ms**,
+  **deferred 21.77 → 21.52 ms**. Small — ~2 % — because the loop is dominated by shading and memory, not by two
+  subtractions per pixel. The queue's estimate that the raster is ~4.9 ms of a 9.2 ms frame is not what this scene
+  shows at 540x960.
+**Tool:** `tools/raster_ref.c` — renders the bench scene, prints an FNV hash plus coverage, and `--time N` reports the
+minimum of N renders for both paths.
+
 
 ### 4. Shadow-aware ink — DONE
 Ink was a pure multiply, `v * (1 - s)`, and a multiply can only remove the value a pixel has. On a

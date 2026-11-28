@@ -36,11 +36,22 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
     if (y0 > y1) return;
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    /* INCREMENTAL EDGES: w0 and w1 are affine in (px, py), so the step along a row is a constant — two adds per pixel
+       instead of two multiplies, two subtracts and a multiply by inv. Each row is SEEDED with the original expression
+       at x0, so the first pixel of every row is bit-identical to the old code; only the drift accumulated along a row
+       (a few ULP over at most a few hundred pixels) can differ, and the image hash says whether it did. */
+    /* ROW-INVARIANT TERMS HOISTED. (cy - py), (by - py) and (ay - py) do not change across a row, so they are computed
+       once per row instead of once per pixel: four subtractions per pixel become none. Unlike incremental
+       accumulation this is BIT-EXACT — the same values are multiplied in the same order, so the product rounds
+       identically. The incremental version was tried first and changed the image (hash 4b769e29 -> ca499b66, with
+       coverage intact); a gate that demands max channel diff 0 rules it out, and the queue's gate is the right one. */
     for (int y = y0; y <= y1; ++y) {
+        const float py = (float)y + 0.5f;
+        const float kc = cy - py, kb = by - py, ka = ay - py;
         for (int x = x0; x <= x1; ++x) {
-            float px = (float)x + 0.5f, py = (float)y + 0.5f;
-            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
-            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            const float px = (float)x + 0.5f;
+            float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
+            float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
             float w2 = 1.0f - w0 - w1;
             if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;
@@ -113,11 +124,19 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
     if (x0 > x1 || y0 > y1) return;                    /* outside this band, but on screen */
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    /* incremental edges — see shade_tri_x for why the row is seeded rather than accumulated from the first row */
+    /* ROW-INVARIANT TERMS HOISTED. (cy - py), (by - py) and (ay - py) do not change across a row, so they are computed
+       once per row instead of once per pixel: four subtractions per pixel become none. Unlike incremental
+       accumulation this is BIT-EXACT — the same values are multiplied in the same order, so the product rounds
+       identically. The incremental version was tried first and changed the image (hash 4b769e29 -> ca499b66, with
+       coverage intact); a gate that demands max channel diff 0 rules it out, and the queue's gate is the right one. */
     for (int y = y0; y <= y1; ++y) {
+        const float py = (float)y + 0.5f;
+        const float kc = cy - py, kb = by - py, ka = ay - py;
         for (int x = x0; x <= x1; ++x) {
-            float px = (float)x + 0.5f, py = (float)y + 0.5f;
-            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
-            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            const float px = (float)x + 0.5f;
+            float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
+            float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
             float w2 = 1.0f - w0 - w1;
             if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;

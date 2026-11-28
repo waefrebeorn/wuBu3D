@@ -1636,6 +1636,26 @@ without the fix is not recorded here.
   MP4, the reference material and every toolchain. **19 G → 15 G used, 8.4 G free.**
 - **Suite: 368/368.** `STATUS: CLOSED.**
 
+### Step 0087 — workqueue item 5: hoisted row terms, because the incremental form fails its own gate
+- **The queue asked for incremental edge functions** ("three barycentrics per pixel become two adds") with the gate
+  *same image, max channel diff 0*. **Those two requirements are incompatible**: accumulating `w0 += dw0dx` along a row
+  is not the original expression, and the image hash moved `4b769e29 → ca499b66` at identical coverage (282,478 px) and
+  382/382 tests. The first attempt also lost **14 % of coverage** — my bug: `continue` skipped the increment, so every
+  rejected pixel desynchronised the row. Capturing-then-bumping fixed the coverage and left the hash different, which
+  is the honest answer: the technique is fine, the gate is right, they do not meet.
+- **Shipped instead: row-invariant terms hoisted.** `(cy - py)`, `(by - py)`, `(ay - py)` are constant across a row;
+  computing them once per row removes **four subtractions per pixel** and is **bit-exact** — identical operands in
+  identical order, so identical rounding.
+- **Gate, both halves:** image hash **4b769e2962d17153 before and after**, 282,478 px covered, forward == deferred,
+  stable across runs. Time (min of 6, interleaved with the old binary because the box is shared): **forward
+  29.82 → 29.03 ms**, **deferred 21.77 → 21.52 ms** — about **2 %**. Small, and the reason is worth writing down: the
+  loop is dominated by shading and memory, not by two subtractions per pixel. The queue's estimate of "raster ≈ 4.9 ms
+  of a 9.2 ms frame" is not what this scene measures at 540×960, and a benchmark that reports a mean on a loaded box
+  measured the same build at 22 ms and 111 ms ten minutes apart — hence min-of-N.
+- **New tool `tools/raster_ref.c`:** FNV hash + coverage for the bench scene, and `--time N` for min-of-N timing of
+  both paths. `docs/WORKQUEUE.md` item 5 moved to DONE with these numbers attached.
+- **Suite: 382/382.** `STATUS: CLOSED (as a hoist, not an incremental step).`
+
 ---
 
 ## Standing gates
