@@ -2232,6 +2232,26 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **421/421** (4 new), raster hash **`4b769e2962d17153`** unchanged, `flags_gate` now requires
   **five** picture-changing flags (boil, grade, blur, spline, dust) plus the side-effect-free export.
 
+### Step 0110 — "shadows are diamonds" was not the shadows, it was the floor's near edge
+- **Reported from the picture, not the suite.** The lit region on the floor was a parallelogram — a diamond — and the
+  obvious suspect is the shadow map.
+- **Ruled out by experiment, in this order:** render with `shadow_build` disabled (`if (0)`) — the diamond **survived**,
+  so it was not the shadow map. Render with the floor quad disabled — the diamond **vanished**, so it was the floor.
+- **Then measured instead of guessed.** `--exr=80` plus a pixel probe over the exported passes showed `z = inf`,
+  `n = (0,0,0)` from y≈180 downward: **there was no geometry there at all.** The dark foreground was clear colour, and
+  the "diamond" was the floor's own near edge.
+- **Cause:** the floor was one quad beginning **0.6 m in front of the eye** (`fz0 = cam[2] - 0.6f`). The camera sees
+  floor from ~0.2 m in front of its feet, so the bottom of every shot was empty. A single quad cannot be extended: the
+  comment above that code says why — `wu_tex` rejects any triangle crossing the eye plane, which is what once collapsed
+  shot 3's floor to a sliver.
+- **Fix:** the floor is a strip of quads at **geometrically spaced depths** — 8 cm, 16, 32, … 40 m — so it reaches the
+  bottom pixels while no corner ever sits behind the eye. Ten draw calls instead of one.
+- **Verified by looking**: frame 80 is now a room — floor continuous to the bottom of frame, wall, two boxes, shadows
+  falling to the left of them as soft dark patches.
+- **The instrument paid for itself immediately.** `--exr` and the pixel probe were built two steps ago to prove an
+  export was honest; the first thing they did in anger was find a missing floor by reporting `z = inf`.
+- **Gates:** suite **421/421**, `lua_gate` PASS (C record == Lua record), `flags_gate` PASS with five connected flags.
+
 ---
 
 ## Standing gates

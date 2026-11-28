@@ -46,3 +46,7 @@ Four cores are shared, and the same build has reported **111 ms** and **30 ms** 
   narrow field; the same shot at 4:3 is equally empty. Compare both before concluding anything about framing.
 - **A hash alone is not an image.** `raster_ref` prints the covered pixel count beside the hash for exactly this
   reason, and `ramp_sheet`/`sign_sheet` exist to be looked at.
+- **One render per output path.** Two `film_cut` runs pointed at the same `.y4m` interleave their frames into one file:
+  ffmpeg then reports `Invalid data found when processing input`, the frame count looks wrong, and the file keeps
+  **growing** after the job that "finished". The symptom points at the writer; the cause is two writers. Give every
+  concurrent render its own path — and when a y4m will not demux, check `wc -c` twice before reading any code.
