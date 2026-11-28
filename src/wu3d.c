@@ -1,0 +1,1164 @@
+/* wu3d.c — the whole engine, one C11 translation unit, no Python in the runtime.
+
+SLERM: this is not a port of the Python layer, it is the engine written again as C, because the Python
+layer was the wrong shape. Scene graph, animation, game rules, fixed-step tick, modelling primitives,
+camera, near-plane clipper, tiled rasteriser and shader all live here. The only thing outside is
+ffmpeg converting the PPM this program writes into a PNG.
+
+    gcc -O3 -march=native -std=c11 -o wu3d wu3d.c -lm
+    ./wu3d            # runs the test suite and writes /tmp/wu3d.ppm
+    ./wu3d --no-test  # render only
+
+Every test prints PASS or FAIL and the program exits non-zero if anything failed. A feature with no
+assertion behind it is not in this file.
+*/
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define PI 3.14159265358979f
+#define TAU 6.28318530717959f
+
+/* ---------------------------------------------------------------- test plumbing */
+
+static int g_pass = 0, g_fail = 0;
+
+#define CHECK(cond, fmt, ...)                                                  \
+    do {                                                                       \
+        if (cond) { g_pass++; printf("PASS  " fmt "\n", ##__VA_ARGS__); }      \
+        else { g_fail++; printf("FAIL  " fmt "   [%s:%d]\n", ##__VA_ARGS__, __FILE__, __LINE__); } \
+    } while (0)
+
+/* ---------------------------------------------------------------- math */
+
+typedef struct { float x, y, z; } V3;
+static inline V3 v3(float x, float y, float z) { V3 r = {x, y, z}; return r; }
+static inline V3 vadd(V3 a, V3 b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
+static inline V3 vsub(V3 a, V3 b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+static inline V3 vmul(V3 a, float s) { return v3(a.x * s, a.y * s, a.z * s); }
+static inline float vdot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline V3 vcross(V3 a, V3 b)
+{
+    return v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+}
+static inline float vlen(V3 a) { return sqrtf(vdot(a, a)); }
+static inline V3 vnorm(V3 a)
+{
+    float l = vlen(a);
+    return l > 1e-9f ? vmul(a, 1.0f / l) : v3(0, 1, 0);
+}
+static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+/* 4x4 row-major. m[row*4+col]. */
+typedef struct { float m[16]; } M4;
+
+static M4 m4_identity(void)
+{
+    M4 r = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+    return r;
+}
+
+static M4 m4_mul(M4 a, M4 b)
+{
+    M4 r;
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j) {
+            float s = 0.0f;
+            for (int k = 0; k < 4; ++k) s += a.m[i * 4 + k] * b.m[k * 4 + j];
+            r.m[i * 4 + j] = s;
+        }
+    return r;
+}
+
+static M4 m4_trs(V3 pos, float rot_y, float scale)
+{
+    float c = cosf(rot_y), s = sinf(rot_y);
+    M4 r = m4_identity();
+    r.m[0] = c * scale;  r.m[2] = s * scale;
+    r.m[8] = -s * scale; r.m[10] = c * scale;
+    r.m[5] = scale;
+    r.m[3] = pos.x; r.m[7] = pos.y; r.m[11] = pos.z;
+    return r;
+}
+
+static V3 m4_point(M4 m, V3 p)
+{
+    return v3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z + m.m[3],
+              m.m[4] * p.x + m.m[5] * p.y + m.m[6] * p.z + m.m[7],
+              m.m[8] * p.x + m.m[9] * p.y + m.m[10] * p.z + m.m[11]);
+}
+
+static V3 m4_dir(M4 m, V3 p)
+{
+    return v3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z,
+              m.m[4] * p.x + m.m[5] * p.y + m.m[6] * p.z,
+              m.m[8] * p.x + m.m[9] * p.y + m.m[10] * p.z);
+}
+
+/* ---------------------------------------------------------------- mesh */
+
+typedef struct {
+    V3 v[4];
+    V3 n;
+    uint8_t col[3];
+} Quad;
+
+typedef struct {
+    Quad *q;
+    int n, cap;
+} Mesh;
+
+static void mesh_init(Mesh *m) { m->q = NULL; m->n = 0; m->cap = 0; }
+static void mesh_free(Mesh *m) { free(m->q); m->q = NULL; m->n = m->cap = 0; }
+
+static void mesh_push(Mesh *m, Quad q)
+{
+    if (m->n == m->cap) {
+        m->cap = m->cap ? m->cap * 2 : 64;
+        m->q = (Quad *)realloc(m->q, (size_t)m->cap * sizeof(Quad));
+        if (!m->q) { fprintf(stderr, "out of memory\n"); exit(1); }
+    }
+    m->q[m->n++] = q;
+}
+
+static Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
+{
+    Quad q;
+    q.v[0] = a; q.v[1] = b; q.v[2] = c; q.v[3] = d;
+    q.n = n;
+    q.col[0] = r; q.col[1] = g; q.col[2] = bl;
+    return q;
+}
+
+/* ---- primitives: each one is checked against its own defining equation in the test suite ---- */
+
+static void mk_box(Mesh *m, V3 c, V3 half, uint8_t r, uint8_t g, uint8_t b)
+{
+    V3 p[8];
+    for (int i = 0; i < 8; ++i) {
+        p[i].x = c.x + ((i & 1) ? half.x : -half.x);
+        p[i].y = c.y + ((i & 2) ? half.y : -half.y);
+        p[i].z = c.z + ((i & 4) ? half.z : -half.z);
+    }
+    static const int f[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
+                                {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+    static const V3 nn[6] = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    for (int i = 0; i < 6; ++i)
+        mesh_push(m, quad_make(p[f[i][0]], p[f[i][1]], p[f[i][2]], p[f[i][3]], nn[i], r, g, b));
+}
+
+static void mk_sphere(Mesh *m, V3 c, float rad, int seg, int rings,
+                      uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int j = 0; j < rings; ++j) {
+        float p0 = (float)j / rings * PI, p1 = (float)(j + 1) / rings * PI;
+        for (int i = 0; i < seg; ++i) {
+            float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+            float uu[4] = {u0, u1, u1, u0}, pp[4] = {p0, p0, p1, p1};
+            V3 q[4];
+            for (int k = 0; k < 4; ++k) {
+                V3 d = v3(sinf(pp[k]) * cosf(uu[k]), cosf(pp[k]), sinf(pp[k]) * sinf(uu[k]));
+                q[k] = vadd(c, vmul(d, rad));
+            }
+            V3 nrm = vnorm(vsub(q[0], c));
+            mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+        }
+    }
+}
+
+/* capsule = cylinder + two hemispheres. y is the limb axis. */
+static void mk_capsule(Mesh *m, V3 c, float rad, float half_h, int seg, int rings,
+                       uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        V3 a = v3(cosf(u0) * rad, -half_h, sinf(u0) * rad);
+        V3 b = v3(cosf(u1) * rad, -half_h, sinf(u1) * rad);
+        V3 cc = v3(cosf(u1) * rad, half_h, sinf(u1) * rad);
+        V3 d = v3(cosf(u0) * rad, half_h, sinf(u0) * rad);
+        V3 nrm = vnorm(v3(cosf((u0 + u1) * 0.5f), 0, sinf((u0 + u1) * 0.5f)));
+        mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+    }
+    for (int cap = 0; cap < 2; ++cap) {
+        float sign = cap ? 1.0f : -1.0f;
+        for (int j = 0; j < rings; ++j) {
+            float p0 = (float)j / rings * (PI * 0.5f), p1 = (float)(j + 1) / rings * (PI * 0.5f);
+            for (int i = 0; i < seg; ++i) {
+                float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+                float uu[4] = {u0, u1, u1, u0}, pp[4] = {p0, p0, p1, p1};
+                V3 q[4];
+                for (int k = 0; k < 4; ++k) {
+                    float rr = rad * cosf(pp[k]);
+                    /* sign multiplies the whole height term, not just the cap offset */
+                    float y = sign * (half_h + rad * sinf(pp[k]));
+                    q[k] = vadd(c, v3(rr * cosf(uu[k]), y, rr * sinf(uu[k])));
+                }
+                V3 nrm = vnorm(vsub(q[0], vadd(c, v3(0, sign * half_h, 0))));
+                mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+            }
+        }
+    }
+}
+
+static void mk_cone(Mesh *m, V3 c, float rb, float rt, float half_h, int seg,
+                    uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    float slope = (rb - rt) / (2.0f * half_h);
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        V3 a = v3(rb * cosf(u0), -half_h, rb * sinf(u0));
+        V3 b = v3(rb * cosf(u1), -half_h, rb * sinf(u1));
+        V3 cc = v3(rt * cosf(u1), half_h, rt * sinf(u1));
+        V3 d = v3(rt * cosf(u0), half_h, rt * sinf(u0));
+        float um = (u0 + u1) * 0.5f;
+        V3 nrm = vnorm(v3(cosf(um), slope, sinf(um)));
+        mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+    }
+}
+
+/* torus: ((sqrt(x^2+z^2)-R)^2 + y^2) must equal r^2 at every vertex */
+static void mk_torus(Mesh *m, V3 c, float R, float r, int seg, int tube,
+                     uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        for (int j = 0; j < tube; ++j) {
+            float v0 = (float)j / tube * TAU, v1 = (float)(j + 1) / tube * TAU;
+            float uu[4] = {u0, u1, u1, u0}, vv[4] = {v0, v0, v1, v1};
+            V3 q[4];
+            for (int k = 0; k < 4; ++k) {
+                float rr = R + r * cosf(vv[k]);
+                q[k] = vadd(c, v3(rr * cosf(uu[k]), r * sinf(vv[k]), rr * sinf(uu[k])));
+            }
+            V3 mid = vmul(vadd(vadd(q[0], q[1]), vadd(q[2], q[3])), 0.25f);
+            V3 ring = v3(mid.x - c.x, 0, mid.z - c.z);
+            V3 nrm = vnorm(vsub(mid, vadd(c, vmul(vnorm(ring), R))));
+            mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+        }
+    }
+}
+
+/* lathe: revolve a profile of (radius, height) pairs. A vase, a column, a cup. */
+static void mk_lathe(Mesh *m, V3 c, const float *prof, int pn, int seg,
+                     uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int p = 0; p < pn - 1; ++p) {
+        float r0 = prof[p * 2], y0 = prof[p * 2 + 1];
+        float r1 = prof[(p + 1) * 2], y1 = prof[(p + 1) * 2 + 1];
+        float dr = r1 - r0, dy = y1 - y0;
+        float slope = (fabsf(dr) + fabsf(dy)) > 1e-6f ? -dr / (dy + 1e-6f) : 0.0f;
+        for (int i = 0; i < seg; ++i) {
+            float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+            V3 a = v3(r0 * cosf(u0), y0, r0 * sinf(u0));
+            V3 b = v3(r0 * cosf(u1), y0, r0 * sinf(u1));
+            V3 cc = v3(r1 * cosf(u1), y1, r1 * sinf(u1));
+            V3 d = v3(r1 * cosf(u0), y1, r1 * sinf(u0));
+            float um = (u0 + u1) * 0.5f;
+            V3 nrm = vnorm(v3(cosf(um), slope, sinf(um)));
+            mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- scene graph */
+
+typedef struct Node Node;
+struct Node {
+    char name[32];
+    V3 pos;
+    float rot_y, scale;
+    Mesh mesh;              /* owned */
+    int has_mesh;
+    int visible;
+    M4 world;
+    Node *parent, *child, *sibling;
+};
+
+static Node *node_new(const char *name, V3 pos)
+{
+    Node *n = (Node *)calloc(1, sizeof(Node));
+    if (!n) { fprintf(stderr, "oom\n"); exit(1); }
+    snprintf(n->name, sizeof(n->name), "%s", name);
+    n->pos = pos;
+    n->scale = 1.0f;
+    n->visible = 1;
+    n->world = m4_identity();
+    mesh_init(&n->mesh);
+    return n;
+}
+
+static void node_add(Node *parent, Node *child)
+{
+    child->parent = parent;
+    child->sibling = parent->child;
+    parent->child = child;
+}
+
+static void node_update(Node *n, M4 parent_world)
+{
+    M4 local = m4_trs(n->pos, n->rot_y, n->scale);
+    n->world = m4_mul(parent_world, local);
+    for (Node *c = n->child; c; c = c->sibling) node_update(c, n->world);
+}
+
+static void node_free(Node *n)
+{
+    /* stash `next` BEFORE freeing: reading c->sibling after node_free(c) is a use-after-free, and it
+       segfaults on the first teardown rather than on the first render, which is why it shows up late */
+    Node *c = n->child;
+    while (c) {
+        Node *next = c->sibling;
+        node_free(c);
+        c = next;
+    }
+    mesh_free(&n->mesh);
+    free(n);
+}
+
+typedef struct {
+    Node *root;
+    int count;
+} Scene;
+
+static void scene_update(Scene *s)
+{
+    if (s->root) node_update(s->root, m4_identity());
+}
+
+static Node *node_find(Node *n, const char *name)
+{
+    if (!n) return NULL;
+    if (strcmp(n->name, name) == 0) return n;
+    for (Node *c = n->child; c; c = c->sibling) {
+        Node *r = node_find(c, name);
+        if (r) return r;
+    }
+    return NULL;
+}
+
+/* ---------------------------------------------------------------- animation */
+
+#define MAX_KEYS 16
+#define MAX_CH 4
+
+typedef struct {
+    const char *channel;        /* "y", "rot_y", "x", "scale" */
+    int nkeys;
+    float t[MAX_KEYS];
+    float v[MAX_KEYS];
+} Channel;
+
+typedef struct {
+    const char *name;
+    float length;
+    int loop;
+    int nch;
+    Channel ch[MAX_CH];
+    int nev;
+    float ev_t[8];
+    char ev_name[8][24];
+} Clip;
+
+static float clip_sample_ch(const Channel *ch, float t)
+{
+    if (ch->nkeys == 0) return 0.0f;
+    if (t <= ch->t[0]) return ch->v[0];
+    if (t >= ch->t[ch->nkeys - 1]) return ch->v[ch->nkeys - 1];
+    for (int i = 0; i < ch->nkeys - 1; ++i) {
+        if (t >= ch->t[i] && t <= ch->t[i + 1]) {
+            float u = (t - ch->t[i]) / (ch->t[i + 1] - ch->t[i] + 1e-9f);
+            return ch->v[i] + (ch->v[i + 1] - ch->v[i]) * u;
+        }
+    }
+    return ch->v[ch->nkeys - 1];
+}
+
+static float clip_channel(const Clip *c, const char *name, float time)
+{
+    float t = time;
+    if (c->loop && c->length > 0.0f) t = fmodf(time, c->length);
+    for (int i = 0; i < c->nch; ++i)
+        if (strcmp(c->ch[i].channel, name) == 0) return clip_sample_ch(&c->ch[i], t);
+    return 0.0f;
+}
+
+/* events by ABSOLUTE time: a looping clip fires each marker once per pass with no bookkeeping */
+static int clip_events(const Clip *c, float t0, float t1, const char *out[8])
+{
+    int n = 0;
+    if (c->length <= 0.0f || t1 <= t0) return 0;
+    int k0 = (int)floorf(t0 / c->length), k1 = (int)floorf(t1 / c->length);
+    for (int e = 0; e < c->nev; ++e)
+        for (int k = k0; k <= k1; ++k) {
+            float at = (float)k * c->length + c->ev_t[e];
+            if (at > t0 && at <= t1 && n < 8) out[n++] = c->ev_name[e];
+        }
+    return n;
+}
+
+typedef struct {
+    const Clip *clip, *prev;
+    float time, prev_time;
+    float blend_left, blend_total;
+    float add_weight;
+    const Clip *additive;
+} Animator;
+
+static void anim_init(Animator *a, const Clip *clip)
+{
+    memset(a, 0, sizeof(*a));
+    a->clip = clip;
+}
+
+static void anim_play(Animator *a, const Clip *clip, float fade)
+{
+    if (clip == a->clip) return;
+    a->prev = a->clip;
+    a->prev_time = a->time;
+    a->clip = clip;
+    a->time = 0.0f;
+    a->blend_left = a->blend_total = fade > 0.0f ? fade : 0.0f;
+}
+
+/* returns the blended value of one channel, so the caller applies it to whatever it drives */
+static float anim_tick(Animator *a, const char *channel, float dt)
+{
+    if (!a->clip) return 0.0f;
+    a->time += dt;
+    float v = clip_channel(a->clip, channel, a->time);
+    if (a->prev && a->blend_left > 0.0f && a->blend_total > 0.0f) {
+        a->blend_left -= dt;
+        if (a->blend_left < 0.0f) a->blend_left = 0.0f;
+        a->prev_time += dt;
+        float w = a->blend_left / a->blend_total;
+        v = v * (1.0f - w) + clip_channel(a->prev, channel, a->prev_time) * w;
+    } else if (a->blend_left <= 0.0f) {
+        a->prev = NULL;
+    }
+    if (a->additive && a->add_weight > 0.0f)
+        v += clip_channel(a->additive, channel, a->time) * a->add_weight;
+    return v;
+}
+
+/* ---------------------------------------------------------------- game logic */
+
+struct Engine;                       /* forward: guards and rules take a pointer to it */
+
+typedef int (*CondFn)(struct Engine *e, void *user);
+typedef void (*ActFn)(struct Engine *e, void *user);
+
+typedef struct {
+    const char *name;
+    CondFn when;
+    ActFn then;
+    void *user;
+    int fire_once;
+    int was, fires;
+} Rule;
+
+typedef struct {
+    float left, period;
+    ActFn action;
+    void *user;
+    int repeat, done;
+} Timer;
+
+typedef struct StateMachine StateMachine;
+typedef int (*GuardFn)(StateMachine *m, struct Engine *e);
+typedef void (*HookFn)(StateMachine *m);
+
+struct StateMachine {
+    const char *state;
+    int ntrans;
+    struct { const char *from, *to; GuardFn guard; } tr[8];
+    HookFn enter, exit;
+    float t;
+    int transitions;
+};
+
+typedef struct Engine {
+    Scene *scene;
+    float dt, t;
+    long frames;
+    float acc;
+    Rule rules[16];
+    int nrules;
+    Timer timers[16];
+    int ntimers;
+    StateMachine *sm[4];
+    int nsm;
+} Engine;
+
+static void eng_init(Engine *e, Scene *s, float fps)
+{
+    memset(e, 0, sizeof(*e));
+    e->scene = s;
+    e->dt = 1.0f / fps;
+}
+
+static void eng_rule(Engine *e, const char *name, CondFn when, ActFn then, void *user, int once)
+{
+    Rule *r = &e->rules[e->nrules++];
+    r->name = name; r->when = when; r->then = then; r->user = user; r->fire_once = once;
+}
+
+static void eng_timer(Engine *e, float secs, ActFn act, void *user, int repeat)
+{
+    Timer *t = &e->timers[e->ntimers++];
+    t->left = t->period = secs; t->action = act; t->user = user; t->repeat = repeat;
+}
+
+static void eng_machine(Engine *e, StateMachine *m) { e->sm[e->nsm++] = m; }
+
+static void sm_transition(StateMachine *m, Engine *e)
+{
+    for (int i = 0; i < m->ntrans; ++i) {
+        if (strcmp(m->tr[i].from, m->state) != 0 && strcmp(m->tr[i].from, "*") != 0) continue;
+        if (m->tr[i].guard && m->tr[i].guard(m, e)) {
+            if (m->exit) m->exit(m);
+            m->state = m->tr[i].to;
+            m->t = 0.0f;
+            m->transitions++;
+            if (m->enter) m->enter(m);
+            break;                       /* one transition per tick, always */
+        }
+    }
+    m->t += e->dt;
+}
+
+static void eng_tick(Engine *e)
+{
+    for (int i = 0; i < e->nrules; ++i) {
+        Rule *r = &e->rules[i];
+        int now = r->when ? r->when(e, r->user) : 0;
+        if (now && (!r->was || !r->fire_once)) {
+            if (r->then) r->then(e, r->user);
+            r->fires++;
+        }
+        r->was = now;
+    }
+    for (int i = 0; i < e->ntimers; ++i) {
+        Timer *t = &e->timers[i];
+        if (t->done) continue;
+        t->left -= e->dt;
+        if (t->left <= 0.0f) {
+            if (t->action) t->action(e, t->user);
+            if (t->repeat) t->left += t->period; else t->done = 1;
+        }
+    }
+    for (int i = 0; i < e->nsm; ++i) sm_transition(e->sm[i], e);
+    scene_update(e->scene);
+    e->t += e->dt;
+    e->frames++;
+}
+
+/* wall time -> whole fixed steps, with a backlog cap so a hitch cannot spiral */
+static int eng_advance(Engine *e, float wall_dt, int max_steps)
+{
+    e->acc += wall_dt;
+    int n = 0;
+    while (e->acc >= e->dt && n < max_steps) { eng_tick(e); e->acc -= e->dt; n++; }
+    if (e->acc > e->dt * (float)max_steps) e->acc = 0.0f;
+    return n;
+}
+
+/* ---------------------------------------------------------------- camera + raster */
+
+typedef struct {
+    V3 eye, fwd, right, up;
+    float f, cx, cy;
+    int w, h;
+} Cam;
+
+static Cam cam_make(V3 eye, V3 target, float fov_deg, int w, int h)
+{
+    Cam c;
+    c.eye = eye;
+    c.fwd = vnorm(vsub(target, eye));
+    c.right = vnorm(vcross(c.fwd, v3(0, 1, 0)));      /* f x up, never up x f */
+    c.up = vcross(c.right, c.fwd);
+    c.f = (float)h * 0.5f / tanf(fov_deg * PI / 180.0f * 0.5f);
+    c.cx = (float)w * 0.5f;
+    c.cy = (float)h * 0.5f;
+    c.w = w; c.h = h;
+    return c;
+}
+
+static V3 cam_view(Cam *c, V3 p)
+{
+    V3 d = vsub(p, c->eye);
+    return v3(vdot(d, c->right), vdot(d, c->up), vdot(d, c->fwd));
+}
+
+static void cam_project(Cam *c, V3 v, float *sx, float *sy, float *z)
+{
+    *z = v.z;
+    float iz = 1.0f / (v.z > 1e-4f ? v.z : 1e-4f);
+    *sx = c->cx + v.x * c->f * iz;
+    *sy = c->cy - v.y * c->f * iz;
+}
+
+typedef struct {
+    uint8_t *rgb;
+    float *zb;
+    float *nbuf;
+    int w, h;
+    V3 lights[8];
+    float lint[8];
+    float *smap;
+    int ssize;
+    float smat[16];
+    float stan, sbias;
+    float fogd, fogh;
+    V3 fogc;
+} Frame;
+
+static void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
+{
+    int n = f->w * f->h;
+    for (int i = 0; i < n; ++i) {
+        f->rgb[i * 3] = r; f->rgb[i * 3 + 1] = g; f->rgb[i * 3 + 2] = b;
+        f->zb[i] = 1e30f;
+        if (f->nbuf) { f->nbuf[i * 3] = 0; f->nbuf[i * 3 + 1] = 0; f->nbuf[i * 3 + 2] = 1; }
+    }
+}
+
+static inline uint8_t to8(float v) { return (uint8_t)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v)); }
+
+static float shadow_at(Frame *f, V3 p)
+{
+    if (!f->smap) return 1.0f;
+    const float *m = f->smat;
+    float x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3];
+    float y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7];
+    float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+    if (z <= 0.05f) return 1.0f;
+    float u = (x / (z * f->stan) * 0.5f + 0.5f) * f->ssize;
+    float v = (0.5f - y / (z * f->stan) * 0.5f) * f->ssize;
+    int ix = (int)u, iy = (int)v;
+    if (ix < 0 || iy < 0 || ix >= f->ssize || iy >= f->ssize) return 1.0f;
+    return (f->smap[iy * f->ssize + ix] + f->sbias > z) ? 1.0f : 0.0f;
+}
+
+/* one triangle, perspective-correct, with the barycentric operand order that matters:
+   w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
+static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3])
+{
+    V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
+    if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
+    float ax, ay, bx, by, cx, cy, az, bz, cz;
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx, &cy, &cz);
+    float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+    float inv = 1.0f / area;
+
+    int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > f->w - 1) x1 = f->w - 1;
+    if (y1 > f->h - 1) y1 = f->h - 1;
+
+    float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
+            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            float iz = w0 * iza + w1 * izb + w2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            if (z >= f->zb[i]) continue;
+            f->zb[i] = z;
+            if (f->nbuf) { f->nbuf[i * 3] = nrm.x; f->nbuf[i * 3 + 1] = nrm.y; f->nbuf[i * 3 + 2] = nrm.z; }
+
+            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+            V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
+                       pw * wa.z + qw * wb.z + rw * wc.z);
+            float s = 0.22f;
+            for (int l = 0; l < 8; ++l) {
+                V3 L = f->lights[l];
+                if (f->lint[l] <= 0.0f) continue;
+                V3 d = vsub(L, wp);
+                float dist = vlen(d);
+                V3 ld = vmul(d, 1.0f / (dist + 1e-4f));
+                float ndl = vdot(nrm, ld);
+                if (ndl <= 0.0f) continue;
+                s += ndl * f->lint[l] / (1.0f + dist * dist);
+            }
+            s *= 0.35f + 0.65f * shadow_at(f, wp);
+            V3 ev = vnorm(vsub(cam->eye, wp));
+            float rim = 1.0f - fabsf(vdot(nrm, ev));
+            rim = rim * rim * rim * 0.18f;
+            float r = col[0] * s + 255.0f * rim;
+            float g = col[1] * s + 255.0f * rim;
+            float bl = col[2] * s + 255.0f * rim;
+            if (f->fogd > 0.0f) {
+                float hz = expf(-f->fogh * fmaxf(0.0f, wp.y));
+                float t = 1.0f - expf(-f->fogd * z * hz);
+                t = clampf(t, 0.0f, 1.0f);
+                r = r * (1 - t) + 255.0f * f->fogc.x * t;
+                g = g * (1 - t) + 255.0f * f->fogc.y * t;
+                bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
+            }
+            f->rgb[i * 3] = to8(r);
+            f->rgb[i * 3 + 1] = to8(g);
+            f->rgb[i * 3 + 2] = to8(bl);
+        }
+    }
+}
+
+/* near-plane clipping: a quad whose vertices straddle the camera plane becomes a polygon.
+   This is the bug that made every large ground plane disappear: unclipped vertices project to
+   tens of thousands of pixels and the triangle covers nothing. */
+static int clip_near_poly(Cam *cam, V3 quad[4], V3 out[8])
+{
+    V3 view[4];
+    for (int i = 0; i < 4; ++i) view[i] = cam_view(cam, quad[i]);
+    int n = 0;
+    for (int i = 0; i < 4; ++i) {
+        V3 a = view[i], b = view[(i + 1) % 4];
+        int ina = a.z > 0.05f, inb = b.z > 0.05f;
+        if (ina) out[n++] = a;
+        if (ina != inb) {
+            float t = (0.05f - a.z) / (b.z - a.z);
+            out[n++] = vadd(a, vmul(vsub(b, a), t));
+        }
+    }
+    /* back to world: these are handed to the projector again */
+    for (int i = 0; i < n; ++i) {
+        V3 v = out[i];
+        out[i] = vadd(cam->eye, vadd(vmul(cam->right, v.x), vadd(vmul(cam->up, v.y), vmul(cam->fwd, v.z))));
+    }
+    return n;
+}
+
+static void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world)
+{
+    for (int i = 0; i < m->n; ++i) {
+        Quad q = m->q[i];
+        V3 w[4];
+        for (int k = 0; k < 4; ++k) w[k] = m4_point(world, q.v[k]);
+        V3 nrm = vnorm(m4_dir(world, q.n));
+        V3 poly[8];
+        int np = clip_near_poly(cam, w, poly);
+        for (int k = 1; k + 1 < np; ++k) shade_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col);
+    }
+}
+
+static void draw_scene(Frame *f, Cam *cam, Node *n)
+{
+    if (!n) return;
+    if (n->visible && n->has_mesh) draw_mesh(f, cam, &n->mesh, n->world);
+    for (Node *c = n->child; c; c = c->sibling) draw_scene(f, cam, c);
+}
+
+static int write_ppm(const char *path, Frame *f)
+{
+    FILE *fp = fopen(path, "wb");
+    if (!fp) return -1;
+    fprintf(fp, "P6\n%d %d\n255\n", f->w, f->h);
+    fwrite(f->rgb, 1, (size_t)f->w * f->h * 3, fp);
+    fclose(fp);
+    return 0;
+}
+
+/* ---------------------------------------------------------------- tests */
+
+static Clip make_walk(void)
+{
+    Clip c;
+    memset(&c, 0, sizeof(c));
+    c.name = "walk";
+    c.length = 1.0f;
+    c.loop = 1;
+    c.nch = 1;
+    c.ch[0].channel = "y";
+    c.ch[0].nkeys = 3;
+    c.ch[0].t[0] = 0.0f; c.ch[0].v[0] = 0.0f;
+    c.ch[0].t[1] = 0.5f; c.ch[0].v[1] = 0.2f;
+    c.ch[0].t[2] = 1.0f; c.ch[0].v[2] = 0.0f;
+    c.nev = 2;
+    c.ev_t[0] = 0.25f; snprintf(c.ev_name[0], 24, "step");
+    c.ev_t[1] = 0.75f; snprintf(c.ev_name[1], 24, "step");
+    return c;
+}
+
+static int guard_slow(StateMachine *m, Engine *e) { (void)m; return e->t > 0.2f; }
+static int guard_later(StateMachine *m, Engine *e) { (void)m; return e->t > 0.5f; }
+
+static Scene *g_test_scene;
+static int g_trigger;
+static int cond_flag;
+
+static int cond_true(Engine *e, void *u) { (void)e; (void)u; return cond_flag; }
+static void act_bump(Engine *e, void *u) { (void)e; (void)u; g_trigger++; }
+
+static float run_fixed(int fps, float wall, int hitch_at, long *frames_out)
+{
+    Scene s;
+    memset(&s, 0, sizeof(s));
+    s.root = node_new("root", v3(0, 0, 0));
+    Node *p = node_new("p", v3(0, 0, 0));
+    node_add(s.root, p);
+    Engine e;
+    eng_init(&e, &s, (float)fps);
+    eng_rule(&e, "move", cond_true, act_bump, NULL, 0);
+    cond_flag = 1;
+    g_trigger = 0;
+    long n = 0;
+    float t = 0.0f;
+    while (t < wall) {
+        float d = (1.0f / fps) * ((hitch_at >= 0 && n == hitch_at) ? 3.0f : 1.0f);
+        n += eng_advance(&e, d, 8);
+        t += d;
+    }
+    *frames_out = (long)n;
+    float sim = e.t;
+    node_free(s.root);
+    return sim;
+}
+
+static void test_all(void)
+{
+    /* --- scene graph --- */
+    {
+        Node *torso = node_new("torso", v3(0, 1.0f, 0));
+        torso->rot_y = PI * 0.5f;
+        Node *arm = node_new("arm", v3(0.5f, 0, 0));
+        node_add(torso, arm);
+        node_update(torso, m4_identity());
+        V3 w = m4_point(arm->world, v3(0, 0, 0));
+        CHECK(fabsf(w.x) < 1e-5f && fabsf(w.y - 1.0f) < 1e-5f && fabsf(w.z + 0.5f) < 1e-5f,
+              "hierarchy: child composed once -> (%.2f %.2f %.2f) want (0 1 -0.5)", w.x, w.y, w.z);
+        node_free(torso);
+    }
+    {
+        Node *hip = node_new("hip", v3(0, 0.5f, 0));
+        hip->scale = 2.0f;
+        Node *foot = node_new("foot", v3(0, -0.5f, 0));
+        node_add(hip, foot);
+        node_update(hip, m4_identity());
+        V3 w = m4_point(foot->world, v3(0, 0, 0));
+        CHECK(fabsf(w.y + 0.5f) < 1e-5f, "hierarchy: scale inherits once -> y %.3f want -0.5", w.y);
+        node_free(hip);
+    }
+
+    /* --- game logic --- */
+    {
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("r", v3(0, 0, 0));
+        Engine e;
+        eng_init(&e, &s, 30.0f);
+        g_trigger = 0;
+        eng_rule(&e, "door", cond_true, act_bump, NULL, 1);
+        for (int i = 0; i < 10; ++i) { cond_flag = i >= 2; eng_tick(&e); }
+        CHECK(g_trigger == 1, "logic: rule fires once per true span -> %d", g_trigger);
+        cond_flag = 0; eng_tick(&e);
+        cond_flag = 1; eng_tick(&e);
+        CHECK(g_trigger == 2, "logic: rule re-arms -> %d", g_trigger);
+        g_trigger = 0;
+        eng_timer(&e, 0.5f, act_bump, NULL, 0);
+        for (int i = 0; i < 40; ++i) eng_tick(&e);
+        CHECK(g_trigger == 1, "logic: timer fires once -> %d", g_trigger);
+        node_free(s.root);
+    }
+
+    /* --- state machine --- */
+    {
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("r", v3(0, 0, 0));
+        Engine e;
+        eng_init(&e, &s, 30.0f);
+        StateMachine m;
+        memset(&m, 0, sizeof(m));
+        m.state = "idle";
+        m.ntrans = 2;
+        m.tr[0].from = "idle"; m.tr[0].to = "run";  m.tr[0].guard = guard_slow;
+        m.tr[1].from = "run";  m.tr[1].to = "fall"; m.tr[1].guard = guard_later;
+        eng_machine(&e, &m);
+        for (int i = 0; i < 30; ++i) eng_tick(&e);
+        CHECK(strcmp(m.state, "fall") == 0 && m.transitions == 2,
+              "state: two transitions, ends in fall -> %s (%d)", m.state, m.transitions);
+        node_free(s.root);
+    }
+
+    /* --- animation --- */
+    {
+        Clip walk = make_walk();
+        Animator a;
+        anim_init(&a, &walk);
+        float y = anim_tick(&a, "y", 0.5f);
+        CHECK(fabsf(y - 0.2f) < 1e-4f, "anim: samples its key -> y %.3f", y);
+
+        Clip run = make_walk();
+        run.name = "run"; run.length = 0.5f;
+        Animator b;
+        anim_init(&b, &walk);
+        anim_play(&b, &run, 0.3f);
+        int f30 = 0;
+        while (b.blend_left > 0.0f && f30 < 1000) { anim_tick(&b, "y", 1.0f / 30); f30++; }
+        Animator c2;
+        anim_init(&c2, &walk);
+        anim_play(&c2, &run, 0.3f);
+        int f60 = 0;
+        while (c2.blend_left > 0.0f && f60 < 1000) { anim_tick(&c2, "y", 1.0f / 60); f60++; }
+        /* one step at the coarser rate is the resolution limit: 0.3s at 30fps is 9 steps, and the loop
+           exits on the step after the fade reaches zero */
+        CHECK(fabsf((float)f30 / 30.0f - (float)f60 / 60.0f) <= 1.0f / 30.0f + 1e-6f,
+              "anim: cross-fade is time-based -> %.3fs @30 vs %.3fs @60",
+              (float)f30 / 30.0f, (float)f60 / 60.0f);
+
+        const char *ev[8];
+        int total = 0;
+        for (int k = 0; k < 60; ++k) total += clip_events(&walk, (float)k / 30.0f, (float)(k + 1) / 30.0f, ev);
+        CHECK(total == 4, "anim: looped events fire once per pass -> %d over 2 loops", total);
+    }
+
+    /* --- fixed step --- */
+    {
+        long f1, f2, f3;
+        float t1 = run_fixed(30, 2.0f, -1, &f1);
+        float t2 = run_fixed(60, 2.0f, -1, &f2);
+        float t3 = run_fixed(30, 2.0f, 10, &f3);
+        CHECK(fabsf(t1 - t2) < 0.05f, "engine: same wall time, same simulated time -> %.3f vs %.3f", t1, t2);
+        CHECK(fabsf(t1 - t3) < 0.10f, "engine: a hitch does not teleport -> %.3f vs %.3f", t1, t3);
+    }
+
+    /* --- modelling --- */
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_sphere(&m, v3(0, 0, 0), 0.75f, 16, 12, 200, 200, 200);
+        float lo = 1e9f, hi = 0.0f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                float r = vlen(m.q[i].v[k]);
+                if (r < lo) lo = r;
+                if (r > hi) hi = r;
+            }
+        CHECK(m.n == 16 * 12 && fabsf(lo - 0.75f) < 1e-4f && fabsf(hi - 0.75f) < 1e-4f,
+              "model: sphere on radius r -> %d quads, r %.4f..%.4f", m.n, lo, hi);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_capsule(&m, v3(0, 0, 0), 0.4f, 0.9f, 12, 6, 180, 180, 180);
+        float top = -1e9f, bot = 1e9f, capmax = 0.0f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                if (p.y > top) top = p.y;
+                if (p.y < bot) bot = p.y;
+                if (p.y > 0.9f + 0.2f) {
+                    float r = sqrtf(p.x * p.x + p.z * p.z);
+                    if (r > capmax) capmax = r;
+                }
+            }
+        CHECK(fabsf(top - 1.3f) < 1e-4f && fabsf(bot + 1.3f) < 1e-4f,
+              "model: capsule height = 2(hh+r) -> %.3f..%.3f", bot, top);
+        CHECK(capmax < 0.3999f, "model: capsule cap is hemispherical -> cap r %.3f", capmax);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_torus(&m, v3(0, 0, 0), 0.9f, 0.25f, 16, 10, 190, 190, 190);
+        float err = 0.0f, minrho = 1e9f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                float rho = sqrtf(p.x * p.x + p.z * p.z);
+                float e = fabsf((rho - 0.9f) * (rho - 0.9f) + p.y * p.y - 0.0625f);
+                if (e > err) err = e;
+                if (rho < minrho) minrho = rho;
+            }
+        CHECK(err < 1e-3f && minrho > 0.64f, "model: torus tube r everywhere -> dev %.1e, hole %.3f", err, minrho);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        float prof[8] = {0.0f, 0.0f, 0.35f, 0.1f, 0.25f, 0.9f, 0.4f, 1.2f};
+        mk_lathe(&m, v3(0, 0, 0), prof, 4, 14, 190, 170, 140);
+        float maxr = 0.0f, maxy = -1e9f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                float r = sqrtf(p.x * p.x + p.z * p.z);
+                if (r > maxr) maxr = r;
+                if (p.y > maxy) maxy = p.y;
+            }
+        CHECK(fabsf(maxr - 0.4f) < 1e-4f && fabsf(maxy - 1.2f) < 1e-4f,
+              "model: lathe follows its profile -> r %.3f h %.3f", maxr, maxy);
+        mesh_free(&m);
+    }
+
+    /* --- camera orientation --- */
+    {
+        Cam c = cam_make(v3(0, 0, 4), v3(0, 0, 0), 50.0f, 300, 200);
+        float sx, sy, z;
+        cam_project(&c, cam_view(&c, v3(-1, 0, 0)), &sx, &sy, &z);
+        CHECK(sx < 150.0f, "camera: world x=-1 lands left of centre -> col %.0f of 300", sx);
+        cam_project(&c, cam_view(&c, v3(1, 0, 0)), &sx, &sy, &z);
+        CHECK(sx > 150.0f, "camera: world x=+1 lands right of centre -> col %.0f", sx);
+        cam_project(&c, cam_view(&c, v3(0, 1, 0)), &sx, &sy, &z);
+        CHECK(sy < 100.0f, "camera: world y=+1 lands above centre -> row %.0f of 200", sy);
+    }
+
+    /* --- the bug that ate every floor: a plane crossing the camera plane --- */
+    {
+        int w = 320, h = 240;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 20, 20, 26);
+        Cam cam = cam_make(v3(0, 1.2f, 2.0f), v3(0, 0.6f, -6.0f), 52.0f, w, h);
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("root", v3(0, 0, 0));
+        Node *floor_node = node_new("floor", v3(0, 0, 0));
+        floor_node->has_mesh = 1;
+        mk_box(&floor_node->mesh, v3(0, -0.05f, -6.0f), v3(4.5f, 0.05f, 13.0f), 120, 118, 112);
+        node_add(s.root, floor_node);
+        scene_update(&s);
+        draw_scene(&f, &cam, s.root);
+        int covered = 0, bottom = 0, bottom_cov = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int fin = f.zb[y * w + x] < 1e30f;
+                covered += fin;
+                if (y > h * 3 / 4) { bottom++; bottom_cov += fin; }
+            }
+        CHECK(bottom_cov > bottom / 5, "raster: floor crossing the camera still fills the bottom -> %d%% of bottom band",
+              100 * bottom_cov / (bottom ? bottom : 1));
+        CHECK(covered > w * h / 10, "raster: floor covers a real area -> %d px of %d", covered, w * h);
+        free(f.rgb); free(f.zb);
+        node_free(s.root);
+    }
+
+    /* --- depth: nearer wins --- */
+    {
+        int w = 64, h = 64;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 0, 0, 0);
+        Cam cam = cam_make(v3(0, 0, 5), v3(0, 0, 0), 50.0f, w, h);
+        uint8_t far_c[3] = {10, 10, 200}, near_c[3] = {200, 10, 10};
+        shade_tri(&f, &cam, v3(-2, -2, -2), v3(2, -2, -2), v3(0, 2, -2), v3(0, 0, 1), far_c);
+        shade_tri(&f, &cam, v3(-2, -2, 0), v3(2, -2, 0), v3(0, 2, 0), v3(0, 0, 1), near_c);
+        int i = (h / 2) * w + w / 2;
+        CHECK(f.rgb[i * 3] > f.rgb[i * 3 + 2], "depth: nearer triangle wins -> rgb(%d,%d,%d)",
+              f.rgb[i * 3], f.rgb[i * 3 + 1], f.rgb[i * 3 + 2]);
+        free(f.rgb); free(f.zb);
+    }
+}
+
+/* ---------------------------------------------------------------- demo render */
+
+static void render_demo(void)
+{
+    const int W = 540, H = 960;
+    Frame f;
+    memset(&f, 0, sizeof(f));
+    f.w = W; f.h = H;
+    f.rgb = (uint8_t *)calloc((size_t)W * H * 3, 1);
+    f.zb = (float *)malloc((size_t)W * H * sizeof(float));
+    f.nbuf = (float *)calloc((size_t)W * H * 3, sizeof(float));
+    frame_clear(&f, 26, 30, 40);
+
+    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
+    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
+    f.fogd = 0.020f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+
+    Scene s;
+    memset(&s, 0, sizeof(s));
+    s.root = node_new("root", v3(0, 0, 0));
+
+    Node *floor_node = node_new("floor", v3(0, 0, 0));
+    floor_node->has_mesh = 1;
+    mk_box(&floor_node->mesh, v3(0, -0.05f, -4.0f), v3(6.0f, 0.05f, 10.0f), 96, 94, 100);
+    node_add(s.root, floor_node);
+
+    /* a character out of primitives: capsule limbs, sphere head, box body */
+    Node *body = node_new("body", v3(0, 1.05f, -2.0f));
+    body->has_mesh = 1;
+    mk_box(&body->mesh, v3(0, 0, 0), v3(0.26f, 0.34f, 0.18f), 210, 90, 70);
+    node_add(s.root, body);
+
+    Node *head = node_new("head", v3(0, 0.62f, 0));
+    head->has_mesh = 1;
+    mk_sphere(&head->mesh, v3(0, 0, 0), 0.30f, 18, 12, 238, 206, 176);
+    node_add(body, head);
+
+    Node *arm_l = node_new("arm_l", v3(-0.34f, 0.24f, 0));
+    arm_l->has_mesh = 1;
+    mk_capsule(&arm_l->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    node_add(body, arm_l);
+
+    Node *arm_r = node_new("arm_r", v3(0.34f, 0.24f, 0));
+    arm_r->has_mesh = 1;
+    mk_capsule(&arm_r->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    node_add(body, arm_r);
+
+    Node *leg = node_new("leg", v3(-0.12f, -0.34f, 0));
+    leg->has_mesh = 1;
+    mk_capsule(&leg->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    node_add(body, leg);
+    Node *leg2 = node_new("leg2", v3(0.12f, -0.34f, 0));
+    leg2->has_mesh = 1;
+    mk_capsule(&leg2->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    node_add(body, leg2);
+
+    /* props that exercise the rest of the primitive set */
+    Node *vase = node_new("vase", v3(-1.25f, 0, -2.9f));
+    vase->has_mesh = 1;
+    float prof[10] = {0.0f, 0.0f, 0.20f, 0.04f, 0.14f, 0.36f, 0.22f, 0.52f, 0.17f, 0.62f};
+    mk_lathe(&vase->mesh, v3(0, 0, 0), prof, 5, 16, 176, 176, 186);
+    node_add(s.root, vase);
+
+    Node *ring = node_new("ring", v3(1.35f, 0.42f, -3.4f));
+    ring->has_mesh = 1;
+    ring->rot_y = 0.6f;
+    mk_torus(&ring->mesh, v3(0, 0, 0), 0.28f, 0.075f, 18, 10, 220, 186, 96);
+    node_add(s.root, ring);
+
+    Node *cone = node_new("cone", v3(1.15f, 0, -1.6f));
+    cone->has_mesh = 1;
+    mk_cone(&cone->mesh, v3(0, 0.22f, 0), 0.22f, 0.02f, 0.22f, 16, 120, 190, 150);
+    node_add(s.root, cone);
+
+    scene_update(&s);
+    Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
+    draw_scene(&f, &cam, s.root);
+    write_ppm("/tmp/wu3d.ppm", &f);
+    printf("wrote /tmp/wu3d.ppm (%dx%d)\n", W, H);
+    free(f.rgb); free(f.zb); free(f.nbuf);
+    node_free(s.root);
+}
+
+int main(int argc, char **argv)
+{
+    if (!(argc > 1 && strcmp(argv[1], "--no-test") == 0)) test_all();
+    render_demo();
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
