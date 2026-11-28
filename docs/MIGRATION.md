@@ -25,7 +25,7 @@ leaving the original is what created the problem.
 
 | file | lines | destination | what actually needs ingesting |
 |---|---|---|---|
-| `wuburaster.c` | 741 | `wu_raster` + `wu_vis` | `oit_weight`, `is_ground_tri`, `shadow_vis`, `build_coarse` |
+| `wuburaster.c` | 741 | `wu_raster` | **partly ingested** — its OIT weighting became `wu_vis::oit_add`; the rest is the older rasteriser |
 | `render2.c` | 559 | `wu_shade` / `wu_raster` | per-feature check against what already exists; port only the gaps |
 | `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
 | `rig.c` | 387 | `wu_skin` | triangle-adjacency skinning (`wubu_skin`), `skin_topk`, `smooth_weights`, `fabrik`, `autorig` |
@@ -33,7 +33,7 @@ leaving the original is what created the problem.
 | `shade.c` | 371 | `wu_shade` | normal mapping (`wubu_nmap`), alpha cut (`wubu_alpha_cut`), fog, G-buffer writer |
 | `wubumesh.c` | 365 | `wu_mesh` | mesh tools: subdivide, transform, merge — `mk_*` are primitives, not tools |
 | `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
-| `visbuf.c` | 252 | `wu_vis` (new) | visibility-buffer rasterisation, shade only what is visible |
+| `visbuf.c` | 252 | **PORTED** → `src/wu_vis.c::vis_raster` | id+depth per pixel, nearest triangle wins (id 3, z 2.00) |
 | `wubudenoise.c` | 236 | `wu_post` or `wu_vis` | denoiser for the G-buffer |
 | `exr.c` | 206 | `wu_exr` (new) | OpenEXR output with passes; today the engine writes PPM only |
 | `wubuobj.c` | 182 | `wu_mesh` | OBJ read/write |
@@ -44,11 +44,11 @@ leaving the original is what created the problem.
 | `wubuzbuf.c` | 144 | `wu_frame` / `wu_raster` | z-buffer helpers already partly in `wu_frame` — check, then delete |
 | `scatter.c` | 143 | `wu_scatter` (new) | procedural placement |
 | `wuburig.c` | 138 | `wu_skin` | rig building on top of the skin module |
-| `oit.c` | 125 | `wu_vis` (new) | weighted blended OIT |
+| `oit.c` | 125 | **PORTED** → `src/wu_vis.c::oit_*` | two half-alpha fragments blend to rgb(121,0,115) |
 | `grab.c` | 123 | `wu_logic` | object interaction: rest-on-surface, reach, hold |
 | `procedural.c` | 109 | `wu_procedural` (new) | tileable materials |
 | `cloth.c` | 91 | `wu_cloth` (new) | verlet cloth with distance + bend constraints |
-| `occl.c` | 47 | `wu_vis` (new) | software occlusion culling against the previous depth buffer |
+| `occl.c` | 47 | **PORTED** → `src/wu_vis.c::vis_cull` | a box behind a full wall culls; empty buffer never culls |
 | `probe_states.c` | 119 | `tests/probes/` | already a probe; move with the rest |
 
 ## Order of work

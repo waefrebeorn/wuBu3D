@@ -5,6 +5,7 @@
 #include "wu_lut.h"
 #include "wu_post.h"
 #include "wu_skin.h"
+#include "wu_vis.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1236,6 +1237,76 @@ void test_all(void)
               nA.x, nA.y, nA.z, nB.x, nB.y, nB.z);
         mesh_free(&m);
         mesh_free(&n2);
+    }
+
+    /* --- visibility: id buffer, occlusion, order-independent transparency --- */
+    {
+        int w = 64, h = 64;
+        int32_t *ids = (int32_t *)malloc((size_t)w * h * sizeof(int32_t));
+        float *zb = (float *)malloc((size_t)w * h * sizeof(float));
+
+        VisTri two[2] = {
+            /* a far triangle covering the middle, id 7 */
+            {10, 10, 9.0f, 54, 10, 9.0f, 32, 54, 9.0f, 7},
+            /* a nearer, smaller one on top of it, id 3 */
+            {26, 26, 2.0f, 38, 26, 2.0f, 32, 38, 2.0f, 3},
+        };
+        int covered = vis_raster(two, 2, w, h, ids, zb);
+        int centre = 32 * w + 32;
+        CHECK(covered > 0 && ids[centre] == 3 && fabsf(zb[centre] - 2.0f) < 0.2f,
+              "vis: the nearer triangle wins the id buffer -> id %d z %.2f (%d px covered)",
+              ids[centre], zb[centre], covered);
+        int corner = 2 * w + 2;
+        CHECK(ids[corner] == -1 && zb[corner] >= WU_VIS_FAR - 1.0f,
+              "vis: untouched pixels stay empty -> id %d", ids[corner]);
+
+        /* occlusion: a wall filling the screen at z=1 hides a box whose near plane is 5 */
+        float *wall = (float *)malloc((size_t)w * h * sizeof(float));
+        for (int i = 0; i < w * h; ++i) wall[i] = 1.0f;
+        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 0,
+              "vis: a box behind a full wall is culled");
+        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 0.5f) == 1,
+              "vis: a box in front of the wall survives (negative control)");
+        for (int i = 0; i < w * h; ++i) wall[i] = WU_VIS_FAR;
+        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 1,
+              "vis: an empty depth buffer never culls (negative control)");
+        float boxes[8] = {10,10,40,40, 0,0,8,8};
+        float nz[2] = {5.0f, 5.0f};
+        uint8_t vis[2];
+        int nvis = vis_cull(wall, w, h, boxes, nz, 2, vis);
+        CHECK(nvis == 2 && vis[0] && vis[1], "vis: cull keeps both boxes against an empty buffer -> %d", nvis);
+
+        /* OIT: two half-alpha fragments resolve to a blend, not to whichever came last */
+        OitBuffer oit;
+        CHECK(oit_init(&oit, w, h) == 0, "vis: oit buffer initialises");
+        Frame f;
+        if (frame_alloc(&f, w, h, 0)) {
+            frame_clear(&f, 0, 0, 0);
+            oit_clear(&oit);
+            oit_add(&oit, 20, 20, v3(255, 0, 0), 0.5f, 1.0f, 0.05f);
+            oit_add(&oit, 20, 20, v3(0, 0, 255), 0.5f, 2.0f, 0.05f);
+            oit_resolve(&oit, &f);
+            int i = (20 * w + 20) * 3;
+            CHECK(f.rgb[i] > 40 && f.rgb[i + 2] > 40,
+                  "vis: two fragments resolve to a blend -> rgb(%d,%d,%d)", f.rgb[i], f.rgb[i + 1], f.rgb[i + 2]);
+
+            /* one opaque fragment leans the composite toward its colour */
+            frame_clear(&f, 0, 0, 0);
+            oit_clear(&oit);
+            oit_add(&oit, 30, 30, v3(0, 255, 0), 1.0f, 1.0f, 0.05f);
+            oit_resolve(&oit, &f);
+            int j = (30 * w + 30) * 3;
+            CHECK(f.rgb[j + 1] > 100 && f.rgb[j] == 0,
+                  "vis: an opaque fragment dominates -> rgb(%d,%d,%d)", f.rgb[j], f.rgb[j + 1], f.rgb[j + 2]);
+
+            /* and a pixel with no fragments is untouched */
+            int k = (5 * w + 5) * 3;
+            CHECK(f.rgb[k] == 0 && f.rgb[k + 1] == 0 && f.rgb[k + 2] == 0,
+                  "vis: pixels without fragments are untouched");
+            frame_release(&f);
+        }
+        oit_free(&oit);
+        free(ids); free(zb); free(wall);
     }
 }
 

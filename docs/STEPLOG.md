@@ -414,6 +414,23 @@ without the fix is not recorded here.
   wrong order still produces a unit vector, so a length-only test would pass a flipped surface.
 - **STATUS: IN PROGRESS** — 25 files remain, each with a named destination.
 
+### Step 0028 — three files into one module: wu_vis
+- **Claim:** `visbuf.c`, `oit.c` and `occl.c` answer one question — what is in front, what can be skipped,
+  how transparency composes — and all three read or write a W*H depth buffer.
+- **Evidence:** `src/wu_vis.c` — `vis_raster` (id + depth per pixel), `vis_box_visible`/`vis_cull`, and
+  `oit_init/add/resolve`. Ten assertions, suite **119/119**:
+  - the nearer triangle owns the id buffer — id **3** at z **2.00**, 1,040 px covered; untouched pixels stay
+    id −1;
+  - a box behind a full wall is culled, a box in front survives, and an **empty** depth buffer never culls;
+  - two half-alpha fragments resolve to a blend — rgb(**121,0,115**) — instead of whichever arrived last;
+  - one opaque fragment dominates (rgb(0,242,0)); a pixel with no fragments is untouched.
+- **Negative control:** the two occlusion controls point opposite ways on purpose. A culler that returns 0
+  for everything passes "box behind wall" and fails "empty buffer never culls"; one that returns 1 for
+  everything passes both and destroys the frame. Both are needed for the test to mean anything.
+- **legacy/ 25 → 22 files.** `wuburaster.c` stays: its OIT weighting is in `wu_vis` now, but the file is the
+  older rasteriser and has not been fully ingested.
+- **STATUS: CLOSED for the three files.**
+
 ---
 
 ## Standing gates
