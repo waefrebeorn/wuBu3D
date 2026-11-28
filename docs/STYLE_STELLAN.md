@@ -52,7 +52,21 @@ third, but not pinned to the bottom edge, because the caption follows the subjec
 
 ## Editing
 
-36 shots in 145 s ≈ **4 s per shot**, and the shot list is built from three moves:
+**Corrected by measurement.** My first pass sampled one frame every 4 s and concluded "36 shots, ~4 s each".
+That sampled a contact sheet, not the cut list — sampling at 4 s cannot see any cut shorter than 4 s, so it
+reports its own interval back at you. ffmpeg scene detection (`select='gt(scene,0.6)'`) on the full films:
+
+| film | duration | cuts | shots | mean shot | median | shortest |
+|---|---|---|---|---|---|---|
+| The Spare Key | 145.6 s | 66 | 67 | **2.17 s** | 1.40 s | 0.02 s |
+| You Get Your Powers | 124.4 s | 40 | 41 | **3.03 s** | 2.07 s | 0.15 s |
+
+The cutting is roughly **twice as fast** as the sampled estimate. The shortest entries are not shots at all:
+0.02 s is one frame at 60 fps, which is an **impact frame**, not a cut — the film flashes rather than cuts.
+Threshold choice matters (0.45 gives 116 and 74 cuts, 0.75 gives 32 and 12), and scene detection counts fast
+motion as a cut, so treat these as an upper bound on shots and a lower bound on pacing.
+
+The shot list is built from three moves:
 
 1. **Macro inserts** of tiny props — a key on a mat, gum on concrete, a doormat filling the frame. The camera
    is at ground level and the background is a smear.
@@ -75,6 +89,8 @@ that the set is a tabletop.
 
 The one thing the engine cannot do yet is **an actual film**: the pieces render, but there is no shot list, no
 cut assembly and no audio track. That is the next body of work, and it is deliberately not a `legacy/` port.
+`wu_cut` now covers the timeline half of it (shots, half-open boundaries, on-twos/threes holds); shot content
+binding, audio and encode are still open.
 
 ## Reproducing the numbers
 
