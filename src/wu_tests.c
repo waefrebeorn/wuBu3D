@@ -1,0 +1,858 @@
+/* wu_tests implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_tests.h"
+#include <stdio.h>
+#include <string.h>
+
+int g_pass = 0, g_fail = 0;
+
+/* ---------------------------------------------------------------- tests */
+
+Clip make_walk(void)
+{
+    Clip c;
+    memset(&c, 0, sizeof(c));
+    c.name = "walk";
+    c.length = 1.0f;
+    c.loop = 1;
+    c.nch = 1;
+    c.ch[0].channel = "y";
+    c.ch[0].nkeys = 3;
+    c.ch[0].t[0] = 0.0f; c.ch[0].v[0] = 0.0f;
+    c.ch[0].t[1] = 0.5f; c.ch[0].v[1] = 0.2f;
+    c.ch[0].t[2] = 1.0f; c.ch[0].v[2] = 0.0f;
+    c.nev = 2;
+    c.ev_t[0] = 0.25f; snprintf(c.ev_name[0], 24, "step");
+    c.ev_t[1] = 0.75f; snprintf(c.ev_name[1], 24, "step");
+    return c;
+}
+
+int guard_slow(StateMachine *m, Engine *e) { (void)m; return e->t > 0.2f; }
+int guard_later(StateMachine *m, Engine *e) { (void)m; return e->t > 0.5f; }
+
+int g_trigger;
+int cond_flag;
+
+int cond_true(Engine *e, void *u) { (void)e; (void)u; return cond_flag; }
+void act_bump(Engine *e, void *u) { (void)e; (void)u; g_trigger++; }
+
+float run_fixed(int fps, float wall, int hitch_at, long *frames_out)
+{
+    Scene s;
+    memset(&s, 0, sizeof(s));
+    s.root = node_new("root", v3(0, 0, 0));
+    Node *p = node_new("p", v3(0, 0, 0));
+    node_add(s.root, p);
+    Engine e;
+    eng_init(&e, &s, (float)fps);
+    eng_rule(&e, "move", cond_true, act_bump, NULL, 0);
+    cond_flag = 1;
+    g_trigger = 0;
+    long n = 0;
+    float t = 0.0f;
+    while (t < wall) {
+        float d = (1.0f / fps) * ((hitch_at >= 0 && n == hitch_at) ? 3.0f : 1.0f);
+        n += eng_advance(&e, d, 8);
+        t += d;
+    }
+    *frames_out = (long)n;
+    float sim = e.t;
+    node_free(s.root);
+    return sim;
+}
+
+/* declared here because the render driver lives further down the file and the tests use it */
+int frame_alloc(Frame *f, int w, int h, int deferred);
+void frame_release(Frame *f);
+void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade);
+
+void test_all(void)
+{
+    /* FIRST, before any fog is drawn: the table must come up on its own. This is the negative control
+       for the defect the probe found (pre-fix it printed 0.000000). */
+    CHECK(fabsf(fast_exp_neg(1.0f) - 0.367879f) < 1e-3f,
+          "fog: exp table initialises on first use -> %.6f (want 0.367879)", fast_exp_neg(1.0f));
+
+    /* --- scene graph --- */
+    {
+        Node *torso = node_new("torso", v3(0, 1.0f, 0));
+        torso->rot_y = PI * 0.5f;
+        Node *arm = node_new("arm", v3(0.5f, 0, 0));
+        node_add(torso, arm);
+        node_update(torso, m4_identity());
+        V3 w = m4_point(arm->world, v3(0, 0, 0));
+        CHECK(fabsf(w.x) < 1e-5f && fabsf(w.y - 1.0f) < 1e-5f && fabsf(w.z + 0.5f) < 1e-5f,
+              "hierarchy: child composed once -> (%.2f %.2f %.2f) want (0 1 -0.5)", w.x, w.y, w.z);
+        node_free(torso);
+    }
+    {
+        Node *hip = node_new("hip", v3(0, 0.5f, 0));
+        hip->scale = 2.0f;
+        Node *foot = node_new("foot", v3(0, -0.5f, 0));
+        node_add(hip, foot);
+        node_update(hip, m4_identity());
+        V3 w = m4_point(foot->world, v3(0, 0, 0));
+        CHECK(fabsf(w.y + 0.5f) < 1e-5f, "hierarchy: scale inherits once -> y %.3f want -0.5", w.y);
+        node_free(hip);
+    }
+
+    /* detaching must repair the append tail, or the next root append lands inside the moved subtree */
+    {
+        Node *root = node_new("r", v3(0, 0, 0));
+        Node *a = node_new("a", v3(0, 0, 0));
+        Node *b = node_new("b", v3(0, 0, 0));
+        Node *c = node_new("c", v3(0, 0, 0));
+        Node *d = node_new("d", v3(0, 0, 0));
+        node_add(root, a); node_add(root, b); node_add(root, c);
+        node_detach(c);                        /* the tail leaves */
+        node_add(a, c);
+        node_add(root, d);                     /* must land after b, at the ROOT, not inside a */
+        CHECK(root->child == a && a->sibling == b && b->sibling == d && d->sibling == NULL,
+              "hierarchy: detaching the tail keeps appends at the root -> %s after %s",
+              b->sibling ? b->sibling->name : "nil", root->child->name);
+        CHECK(node_child_count(root) == 3 && node_child_count(a) == 1,
+              "hierarchy: detach moves exactly one child -> root %d, a %d",
+              node_child_count(root), node_child_count(a));
+        /* and the middle case must not clobber the tail either */
+        node_detach(b);
+        node_add(root, b);
+        CHECK(root->child == a && a->sibling == d && d->sibling == b && b->sibling == NULL,
+              "hierarchy: detaching a middle child keeps the tail -> %d children",
+              node_child_count(root));
+        node_free(root);
+    }
+
+    /* --- game logic --- */
+    {
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("r", v3(0, 0, 0));
+        Engine e;
+        eng_init(&e, &s, 30.0f);
+        g_trigger = 0;
+        eng_rule(&e, "door", cond_true, act_bump, NULL, 1);
+        for (int i = 0; i < 10; ++i) { cond_flag = i >= 2; eng_tick(&e); }
+        CHECK(g_trigger == 1, "logic: rule fires once per true span -> %d", g_trigger);
+        cond_flag = 0; eng_tick(&e);
+        cond_flag = 1; eng_tick(&e);
+        CHECK(g_trigger == 2, "logic: rule re-arms -> %d", g_trigger);
+        g_trigger = 0;
+        eng_timer(&e, 0.5f, act_bump, NULL, 0);
+        for (int i = 0; i < 40; ++i) eng_tick(&e);
+        CHECK(g_trigger == 1, "logic: timer fires once -> %d", g_trigger);
+        node_free(s.root);
+    }
+
+    /* --- state machine --- */
+    {
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("r", v3(0, 0, 0));
+        Engine e;
+        eng_init(&e, &s, 30.0f);
+        StateMachine m;
+        memset(&m, 0, sizeof(m));
+        m.state = "idle";
+        m.ntrans = 2;
+        m.tr[0].from = "idle"; m.tr[0].to = "run";  m.tr[0].guard = guard_slow;
+        m.tr[1].from = "run";  m.tr[1].to = "fall"; m.tr[1].guard = guard_later;
+        eng_machine(&e, &m);
+        for (int i = 0; i < 30; ++i) eng_tick(&e);
+        CHECK(strcmp(m.state, "fall") == 0 && m.transitions == 2,
+              "state: two transitions, ends in fall -> %s (%d)", m.state, m.transitions);
+        node_free(s.root);
+    }
+
+    /* --- animation --- */
+    {
+        Clip walk = make_walk();
+        Animator a;
+        anim_init(&a, &walk);
+        float y = anim_tick(&a, "y", 0.5f);
+        CHECK(fabsf(y - 0.2f) < 1e-4f, "anim: samples its key -> y %.3f", y);
+
+        Clip run = make_walk();
+        run.name = "run"; run.length = 0.5f;
+        Animator b;
+        anim_init(&b, &walk);
+        anim_play(&b, &run, 0.3f);
+        int f30 = 0;
+        while (b.blend_left > 0.0f && f30 < 1000) { anim_tick(&b, "y", 1.0f / 30); f30++; }
+        Animator c2;
+        anim_init(&c2, &walk);
+        anim_play(&c2, &run, 0.3f);
+        int f60 = 0;
+        while (c2.blend_left > 0.0f && f60 < 1000) { anim_tick(&c2, "y", 1.0f / 60); f60++; }
+        /* one step at the coarser rate is the resolution limit: 0.3s at 30fps is 9 steps, and the loop
+           exits on the step after the fade reaches zero */
+        CHECK(fabsf((float)f30 / 30.0f - (float)f60 / 60.0f) <= 1.0f / 30.0f + 1e-6f,
+              "anim: cross-fade is time-based -> %.3fs @30 vs %.3fs @60",
+              (float)f30 / 30.0f, (float)f60 / 60.0f);
+
+        const char *ev[8];
+        int total = 0;
+        for (int k = 0; k < 60; ++k) total += clip_events(&walk, (float)k / 30.0f, (float)(k + 1) / 30.0f, ev);
+        CHECK(total == 4, "anim: looped events fire once per pass -> %d over 2 loops", total);
+    }
+
+    /* --- fixed step --- */
+    {
+        long f1, f2, f3;
+        float t1 = run_fixed(30, 2.0f, -1, &f1);
+        float t2 = run_fixed(60, 2.0f, -1, &f2);
+        float t3 = run_fixed(30, 2.0f, 10, &f3);
+        CHECK(fabsf(t1 - t2) < 0.05f, "engine: same wall time, same simulated time -> %.3f vs %.3f", t1, t2);
+        CHECK(fabsf(t1 - t3) < 0.10f, "engine: a hitch does not teleport -> %.3f vs %.3f", t1, t3);
+    }
+
+    /* --- modelling --- */
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_sphere(&m, v3(0, 0, 0), 0.75f, 16, 12, 200, 200, 200);
+        float lo = 1e9f, hi = 0.0f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                float r = vlen(m.q[i].v[k]);
+                if (r < lo) lo = r;
+                if (r > hi) hi = r;
+            }
+        CHECK(m.n == 16 * 12 && fabsf(lo - 0.75f) < 1e-4f && fabsf(hi - 0.75f) < 1e-4f,
+              "model: sphere on radius r -> %d quads, r %.4f..%.4f", m.n, lo, hi);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_capsule(&m, v3(0, 0, 0), 0.4f, 0.9f, 12, 6, 180, 180, 180);
+        float top = -1e9f, bot = 1e9f, capmax = 0.0f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                if (p.y > top) top = p.y;
+                if (p.y < bot) bot = p.y;
+                if (p.y > 0.9f + 0.2f) {
+                    float r = sqrtf(p.x * p.x + p.z * p.z);
+                    if (r > capmax) capmax = r;
+                }
+            }
+        CHECK(fabsf(top - 1.3f) < 1e-4f && fabsf(bot + 1.3f) < 1e-4f,
+              "model: capsule height = 2(hh+r) -> %.3f..%.3f", bot, top);
+        CHECK(capmax < 0.3999f, "model: capsule cap is hemispherical -> cap r %.3f", capmax);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        mk_torus(&m, v3(0, 0, 0), 0.9f, 0.25f, 16, 10, 190, 190, 190);
+        float err = 0.0f, minrho = 1e9f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                float rho = sqrtf(p.x * p.x + p.z * p.z);
+                float e = fabsf((rho - 0.9f) * (rho - 0.9f) + p.y * p.y - 0.0625f);
+                if (e > err) err = e;
+                if (rho < minrho) minrho = rho;
+            }
+        CHECK(err < 1e-3f && minrho > 0.64f, "model: torus tube r everywhere -> dev %.1e, hole %.3f", err, minrho);
+        mesh_free(&m);
+    }
+    {
+        Mesh m;
+        mesh_init(&m);
+        float prof[8] = {0.0f, 0.0f, 0.35f, 0.1f, 0.25f, 0.9f, 0.4f, 1.2f};
+        mk_lathe(&m, v3(0, 0, 0), prof, 4, 14, 190, 170, 140);
+        float maxr = 0.0f, maxy = -1e9f;
+        for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < 4; ++k) {
+                V3 p = m.q[i].v[k];
+                float r = sqrtf(p.x * p.x + p.z * p.z);
+                if (r > maxr) maxr = r;
+                if (p.y > maxy) maxy = p.y;
+            }
+        CHECK(fabsf(maxr - 0.4f) < 1e-4f && fabsf(maxy - 1.2f) < 1e-4f,
+              "model: lathe follows its profile -> r %.3f h %.3f", maxr, maxy);
+        mesh_free(&m);
+    }
+
+    /* --- cartoon animation --- */
+    {
+        int kinds[7] = {EASE_LINEAR, EASE_IN, EASE_OUT, EASE_INOUT, EASE_BACK, EASE_ELASTIC, EASE_BOUNCE};
+        int ends_ok = 1;
+        for (int i = 0; i < 7; ++i) {
+            if (fabsf(ease(0.0f, kinds[i])) > 1e-5f || fabsf(ease(1.0f, kinds[i]) - 1.0f) > 1e-5f) ends_ok = 0;
+        }
+        CHECK(ends_ok, "ease: all 7 curves hit 0 and 1 exactly");
+
+        /* EASE_IN must lag linear, EASE_OUT must lead it, in the middle of the move */
+        CHECK(ease(0.4f, EASE_IN) < 0.4f && ease(0.4f, EASE_OUT) > 0.4f,
+              "ease: in lags and out leads -> %.2f / %.2f", ease(0.4f, EASE_IN), ease(0.4f, EASE_OUT));
+        float peak = 0.0f;
+        for (int i = 0; i <= 100; ++i) { float v = ease((float)i / 100.0f, EASE_BACK); if (v > peak) peak = v; }
+        CHECK(peak > 1.02f, "ease: back overshoots for anticipation -> peak %.3f", peak);
+        CHECK(fabsf(ease(0.5f, EASE_INOUT) - 0.5f) < 0.02f, "ease: inout is symmetric at the midpoint -> %.3f",
+              ease(0.5f, EASE_INOUT));
+
+        /* on twos at 24 fps: 12 poses per second, each held for 2 frames */
+        float h0 = hold_time(0.0f, 24.0f, 2), h1 = hold_time(1.0f / 24.0f, 24.0f, 2),
+              h2 = hold_time(2.0f / 24.0f, 24.0f, 2), h3 = hold_time(3.0f / 24.0f, 24.0f, 2);
+        CHECK(h0 == 0.0f && h1 == 0.0f && fabsf(h2 - 2.0f / 24.0f) < 1e-6f && fabsf(h3 - 2.0f / 24.0f) < 1e-6f,
+              "on twos: poses hold for 2 frames -> %.4f %.4f %.4f %.4f", h0, h1, h2, h3);
+        {
+            int changes = 0;
+            float prev = hold_time(0.0f, 24.0f, 2);
+            for (int f = 0; f < 24; ++f) {
+                float v = hold_time((float)f / 24.0f, 24.0f, 2);
+                if (v != prev) changes++;
+                prev = v;
+            }
+            CHECK(changes == 11, "on twos: 12 distinct poses in a second -> %d changes", changes);
+        }
+
+        /* squash and stretch must preserve volume at every speed */
+        float worst = 0.0f;
+        for (int i = 0; i <= 40; ++i) {
+            Squash q = squash_stretch((float)i * 0.1f, 0.35f);
+            float vol = q.sx * q.sx * q.sy;
+            if (fabsf(vol - 1.0f) > worst) worst = fabsf(vol - 1.0f);
+        }
+        CHECK(worst < 1e-5f, "squash: volume preserved across 0..4 speed -> worst dev %.1e", worst);
+        Squash fast = squash_stretch(2.0f, 0.35f);
+        CHECK(fast.sy > 1.0f && fast.sx < 1.0f, "squash: fast motion stretches and narrows -> sy %.2f sx %.2f",
+              fast.sy, fast.sx);
+
+        /* follow-through: the spring must overshoot, then settle — a dead spring is a bug */
+        Spring sp = {0.0f, 0.0f, 1.0f, 120.0f, 9.0f};
+        float peak_x = 0.0f;
+        for (int i = 0; i < 240; ++i) { spring_step(&sp, 1.0f / 60.0f); if (sp.x > peak_x) peak_x = sp.x; }
+        CHECK(peak_x > 1.03f, "spring: overshoots its target -> peak %.3f", peak_x);
+        CHECK(fabsf(sp.x - 1.0f) < 0.02f, "spring: settles within 2%% -> %.4f", sp.x);
+
+        /* two-bone IK: a reachable target is hit, an unreachable one clamps to full extension */
+        V2f root = {0.0f, 0.0f}, tgt = {1.0f, 0.6f}, elbow;
+        V2f end = ik2(root, tgt, 0.8f, 0.7f, 1, &elbow);
+        CHECK(fabsf(end.x - tgt.x) < 1e-4f && fabsf(end.y - tgt.y) < 1e-4f,
+              "ik: reaches a reachable target -> (%.3f %.3f)", end.x, end.y);
+        CHECK(fabsf(sqrtf(elbow.x * elbow.x + elbow.y * elbow.y) - 0.8f) < 1e-4f,
+              "ik: elbow sits exactly one bone-length from the root -> %.4f",
+              sqrtf(elbow.x * elbow.x + elbow.y * elbow.y));
+        V2f far = {5.0f, 0.0f};
+        V2f end2 = ik2(root, far, 0.8f, 0.7f, 1, &elbow);
+        CHECK(fabsf(sqrtf(end2.x * end2.x + end2.y * end2.y) - 1.5f) < 1e-4f,
+              "ik: unreachable target clamps to l1+l2 -> %.4f", sqrtf(end2.x * end2.x + end2.y * end2.y));
+
+        /* line boil: deterministic, different per frame, bounded by the amplitude */
+        V3 b1 = boil_offset(7, 42, 0.01f), b2 = boil_offset(7, 42, 0.01f), b3 = boil_offset(8, 42, 0.01f);
+        CHECK(b1.x == b2.x && b1.y == b2.y, "boil: same frame and seed reproduce exactly");
+        CHECK(b1.x != b3.x || b1.y != b3.y, "boil: consecutive frames differ -> (%.4f %.4f) vs (%.4f %.4f)",
+              b1.x, b1.y, b3.x, b3.y);
+        int bounded = 1;
+        for (uint32_t f = 0; f < 200; ++f) {
+            V3 b = boil_offset(f, 7, 0.02f);
+            if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
+        }
+        CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- face decals, captions, grading --- */
+    {
+        int w = 200, h = 200;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(0, 2, 3); f.lint[0] = 1.0f;      /* deliberately dim: decals must not care */
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *head = node_new("head", v3(0, 0, -3));
+            head->has_mesh = 1;
+            mk_sphere(&head->mesh, v3(0, 0, 0), 0.5f, 20, 14, 230, 200, 170);
+            node_add(s.root, head);
+            node_face(head, 0.5f, 0.35f, 0.30f);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            /* the eyes are dark pixels inside the lit head: count them */
+            int dark = 0;
+            for (int i = 0; i < w * h; ++i)
+                if (f.zb[i] < 1e30f && f.rgb[i * 3] < 60 && f.rgb[i * 3 + 1] < 60) dark++;
+            CHECK(dark > 40, "face: eye decals paint dark pixels -> %d", dark);
+            CHECK(head->child && head->child->sibling && head->child->sibling->sibling,
+                  "face: three decal nodes parented to the head");
+
+            /* parenting: moving the head must move the face with it */
+            head->pos = v3(0.6f, 0.2f, -3);
+            scene_update(&s);
+            Node *eye = node_find(s.root, head->child->name);
+            CHECK(eye && fabsf(eye->world.m[3] - head->world.m[3]) < 1.0f,
+                  "face: decals follow the head -> eye x %.2f vs head x %.2f",
+                  eye ? eye->world.m[3] : -9.0f, head->world.m[3]);
+
+            uint8_t white[3] = {250, 250, 250};
+            int ink = draw_caption(&f, "HE SAID NO", 0.08f, 3.0f, white);
+            CHECK(ink > 200, "caption: screen-space type paints -> %d px", ink);
+
+            /* grading: identity must be a no-op, night must darken and cool the frame */
+            int i_mid = (h / 2) * w + (w / 2);
+            uint8_t before[3] = {f.rgb[i_mid * 3], f.rgb[i_mid * 3 + 1], f.rgb[i_mid * 3 + 2]};
+            grade_pass(&f, GRADE_DAY);
+            CHECK(f.rgb[i_mid * 3] == before[0] && f.rgb[i_mid * 3 + 1] == before[1],
+                  "grade: DAY is identity -> %d/%d", f.rgb[i_mid * 3], before[0]);
+            grade_pass(&f, GRADE_NIGHT);
+            int r2 = f.rgb[i_mid * 3], b2 = f.rgb[i_mid * 3 + 2];
+            CHECK(r2 < before[0] && b2 >= before[2] * 0.5f && (float)b2 / (float)(r2 + 1) >
+                  (float)before[2] / (float)(before[0] + 1),
+                  "grade: NIGHT darkens and cools -> r %d->%d, blue/red %.2f -> %.2f",
+                  before[0], r2, (float)before[2] / (float)(before[0] + 1), (float)b2 / (float)(r2 + 1));
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
+    /* --- text in world --- */
+    {
+        int w = 240, h = 120;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(0, 2, 4); f.lint[0] = 40.0f;
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            uint8_t white[3] = {255, 255, 255};
+            /* 0.02 units per font pixel is sub-pixel at 3 units: 108 quads drew 37 px. Sign text needs
+               to be sized for the distance it will be read from. */
+            int q = draw_text3d(&f, &cam, "MILK", v3(0, 0, -3), 0.06f, white, 1);
+            int lit = 0;
+            for (int i = 0; i < w * h; ++i) lit += f.zb[i] < 1e30f;
+            CHECK(q > 100 && lit > 100, "text: MILK draws -> %d quads, %d lit px", q, lit);
+
+            /* a space must contribute no ink at all — the classic font bug is a missing glyph that
+               renders as a box, which is only visible when a string has a gap in it */
+            Frame g;
+            if (frame_alloc(&g, w, h, 1)) {
+                g.lights[0] = v3(0, 2, 4); g.lint[0] = 40.0f;
+                int q2 = draw_text3d(&g, &cam, "    ", v3(0, 0, -3), 0.06f, white, 1);
+                int lit2 = 0;
+                for (int i = 0; i < w * h; ++i) lit2 += g.zb[i] < 1e30f;
+                CHECK(q2 == 0 && lit2 == 0, "text: spaces draw nothing -> %d quads, %d px", q2, lit2);
+                frame_release(&g);
+            }
+            /* width must scale with the string, so a sign can be centred */
+            /* 4 chars vs 8: "MILK MILK" is nine, which is why the first version was not 2x */
+            float w4 = text_width("MILK", 0.06f), w8 = text_width("MILKMILK", 0.06f);
+            CHECK(fabsf(w8 - 2.0f * w4) < 1e-5f, "text: width is linear in length -> %.3f vs %.3f", w4, w8);
+            frame_release(&f);
+        }
+    }
+
+    /* --- two-sided geometry (regression gate for backface culling) --- */
+    {
+        int w = 120, h = 120;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *card = node_new("card", v3(0, 0, -3));
+            card->has_mesh = 1;
+            card->two_sided = 1;
+            mesh_push(&card->mesh, quad_make(v3(-1, -1, 0), v3(1, -1, 0), v3(1, 1, 0), v3(-1, 1, 0),
+                                             v3(0, 0, -1), 220, 120, 60));   /* normal points away */
+            node_add(s.root, card);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+            int covered = 0;
+            for (int i = 0; i < w * h; ++i) covered += f.zb[i] < 1e30f;
+            CHECK(covered > 500, "cull: two-sided card draws from its back face -> %d px", covered);
+
+            /* the same card with the flag OFF must vanish: the cull still works */
+            card->two_sided = 0;
+            render_scene_mt(&f, &cam, &s, 1, 1);
+            int covered2 = 0;
+            for (int i = 0; i < w * h; ++i) covered2 += f.zb[i] < 1e30f;
+            CHECK(covered2 == 0, "cull: one-sided card still culls its back face -> %d px", covered2);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
+    /* --- shadow map --- */
+    {
+        int w = 200, h = 200;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *floor_n = node_new("floor", v3(0, 0, 0));
+            floor_n->has_mesh = 1;
+            mk_box(&floor_n->mesh, v3(0, -0.05f, 0), v3(2.5f, 0.05f, 2.5f), 190, 190, 190);
+            node_add(s.root, floor_n);
+            Node *ball = node_new("ball", v3(0, 0.65f, 0));
+            ball->has_mesh = 1;
+            mk_sphere(&ball->mesh, v3(0, 0, 0), 0.55f, 20, 14, 200, 80, 60);
+            node_add(s.root, ball);
+            scene_update(&s);
+
+            /* light straight overhead, so the shadow lands under the ball */
+            V3 light = v3(0.0f, 4.0f, 0.6f);
+            int written = shadow_build(&f, &s, light, v3(0, 0, 0), 256, 80.0f, 0.02f);
+            CHECK(written > 1000, "shadow: depth map built -> %d texels", written);
+
+            f.lights[0] = light; f.lint[0] = 18.0f;
+            Cam cam = cam_make(v3(0.0f, 2.2f, 3.4f), v3(0, 0.3f, 0), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            /* sample: under the ball (shadowed) vs open floor a metre away (lit). Both points must
+               actually project inside the frame — the first version picked a corner behind the
+               camera and read pixel 0. */
+            float sx, sy, z, lx, ly, lz;
+            cam_project(&cam, cam_view(&cam, v3(0.0f, 0.02f, 0.15f)), &sx, &sy, &z);
+            cam_project(&cam, cam_view(&cam, v3(1.05f, 0.02f, 0.55f)), &lx, &ly, &lz);
+            int si = (int)sy * w + (int)sx;
+            int li = (int)ly * w + (int)lx;
+            int shadow_px = 0;
+            for (int i = 0; i < w * h; ++i) if (f.zb[i] < 1e30f && f.rgb[i * 3] < 60) shadow_px++;
+            CHECK(sx >= 0 && sx < w && sy >= 0 && sy < h && lx >= 0 && lx < w && ly >= 0 && ly < h,
+                  "shadow: sample points are on screen -> (%.0f,%.0f) and (%.0f,%.0f)", sx, sy, lx, ly);
+            float sum_sh = 0.0f, sum_lit = 0.0f;
+            int near_sh = 0, near_lit = 0;
+            for (int dy = -3; dy <= 3; ++dy)
+                for (int dx = -3; dx <= 3; ++dx) {
+                    int a = si + dy * w + dx, b = li + dy * w + dx;
+                    if (a >= 0 && a < w * h) { sum_sh += f.rgb[a * 3]; near_sh++; }
+                    if (b >= 0 && b < w * h) { sum_lit += f.rgb[b * 3]; near_lit++; }
+                }
+            float msh = near_sh ? sum_sh / near_sh : 0.0f, mlit = near_lit ? sum_lit / near_lit : 0.0f;
+            CHECK(mlit > msh * 1.4f, "shadow: floor under the ball is darker -> %.0f shadowed vs %.0f lit",
+                  msh, mlit);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
+    /* --- PCF on the shadow lookup --- */
+    /* One tap is a hard threshold, so the shadow silhouette is a stair-step: adjacent pixels flip
+       1.0 -> 0.0. 3x3 PCF averages the same depth test over the neighbouring texels, which turns that
+       flip into a three-level ramp. Everything below is measured on the shadow term at every visible
+       pixel, promoted from the G-buffer world position, so it is the number the shade pass consumes. */
+    {
+        int w = 240, h = 240;
+        Frame a, b;
+        if (frame_alloc(&a, w, h, 1) && frame_alloc(&b, w, h, 1)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *floor_n = node_new("floor", v3(0, 0, 0));
+            floor_n->has_mesh = 1;
+            mk_box(&floor_n->mesh, v3(0, -0.05f, 0), v3(2.5f, 0.05f, 2.5f), 190, 190, 190);
+            node_add(s.root, floor_n);
+            Node *ball = node_new("ball", v3(0, 0.65f, 0));
+            ball->has_mesh = 1;
+            mk_sphere(&ball->mesh, v3(0, 0, 0), 0.55f, 20, 14, 200, 80, 60);
+            node_add(s.root, ball);
+            scene_update(&s);
+
+            V3 light = v3(0.0f, 4.0f, 0.6f);
+            int w1 = shadow_build(&a, &s, light, v3(0, 0, 0), 256, 80.0f, 0.02f);
+            int w2 = shadow_build(&b, &s, light, v3(0, 0, 0), 256, 80.0f, 0.02f);
+            a.lights[0] = light; a.lint[0] = 18.0f;
+            b.lights[0] = light; b.lint[0] = 18.0f;
+            Cam cam = cam_make(v3(0.0f, 2.2f, 3.4f), v3(0, 0.3f, 0), 50.0f, w, h);
+            a.pcf = 1;
+            b.pcf = 9;
+            render_scene_mt(&a, &cam, &s, 1, 1);
+            render_scene_mt(&b, &cam, &s, 1, 1);
+
+            size_t n = (size_t)w * h;
+            float *s1 = (float *)malloc(n * sizeof(float));
+            float *s9 = (float *)malloc(n * sizeof(float));
+            unsigned char *ism = (unsigned char *)calloc(n, 1);
+            for (size_t i = 0; i < n; ++i) {
+                int cov = a.zb[i] < 1e30f;
+                V3 wp = v3(a.gwp[i * 3], a.gwp[i * 3 + 1], a.gwp[i * 3 + 2]);
+                s1[i] = cov ? shadow_at_taps(&a, wp, 1, 1.0f) : 1.0f;
+                s9[i] = cov ? shadow_at_taps(&b, wp, 9, 1.0f) : 1.0f;
+            }
+
+            int drawn = 0;
+            for (size_t i = 0; i < n; ++i) drawn += a.zb[i] < 1e30f;
+            CHECK(w1 > 1000 && w2 == w1 && drawn > w * h / 4,
+                  "pcf: scene renders against a shadow map -> %d texels, %d px", w1, drawn);
+
+            /* a hard edge is an adjacent pair that flips by more than half the range */
+            int e1 = 0, e9 = 0, pen1 = 0, pen9 = 0, moved = 0;
+            for (int y = 1; y < h - 1; ++y)
+                for (int x = 1; x < w - 1; ++x) {
+                    size_t i = (size_t)y * w + x;
+                    if (a.zb[i] >= 1e30f) continue;
+                    int h1 = 0, h9 = 0;
+                    size_t nb[2] = {i + 1, i + (size_t)w};
+                    for (int k = 0; k < 2; ++k) {
+                        if (a.zb[nb[k]] >= 1e30f) continue;
+                        if (fabsf(s1[i] - s1[nb[k]]) > 0.5f) h1 = 1;
+                        if (fabsf(s9[i] - s9[nb[k]]) > 0.5f) h9 = 1;
+                    }
+                    e1 += h1; e9 += h9;
+                    pen1 += s1[i] > 0.02f && s1[i] < 0.98f;
+                    pen9 += s9[i] > 0.02f && s9[i] < 0.98f;
+                    moved += fabsf(s1[i] - s9[i]) > 0.02f;
+                }
+            CHECK(e1 > 40, "pcf: one tap leaves a stair-stepped silhouette -> %d hard edge px", e1);
+            CHECK(e9 * 4 < e1, "pcf: 9 taps cut the hard edge px -> %d -> %d (%.0f%% fewer)",
+                  e1, e9, 100.0f * (1.0f - (float)e9 / (float)e1));
+            CHECK(pen1 == 0 && pen9 > 40,
+                  "pcf: partial shadow px exist only with taps -> %d -> %d", pen1, pen9);
+            CHECK(moved > 30, "pcf: the filter moves px on the silhouette only -> %d px changed", moved);
+
+            /* Interior: a pixel whose 1-tap term is constant within 3 px cannot be touched by a 3x3
+               kernel, so the shadowed AREA there must not move. This is what stops a too-wide filter
+               from eating the core of the shadow or leaking light into it. */
+            int core = 0, core_sh1 = 0, core_sh9 = 0;
+            for (int y = 3; y < h - 3; ++y)
+                for (int x = 3; x < w - 3; ++x) {
+                    size_t i = (size_t)y * w + x;
+                    if (a.zb[i] >= 1e30f) continue;
+                    int flat = 1;
+                    for (int dy = -3; dy <= 3 && flat; ++dy)
+                        for (int dx = -3; dx <= 3 && flat; ++dx)
+                            if (fabsf(s1[i] - s1[(size_t)(y + dy) * w + (size_t)(x + dx)]) > 0.02f) flat = 0;
+                    if (!flat) continue;
+                    ism[i] = 1;
+                    core++;
+                    core_sh1 += s1[i] < 0.5f;
+                    core_sh9 += s9[i] < 0.5f;
+                }
+            float area_err = core_sh1 ? 100.0f * fabsf((float)core_sh9 - (float)core_sh1) / (float)core_sh1
+                                      : 100.0f;
+            CHECK(core_sh1 > 200 && area_err < 2.0f,
+                  "pcf: interior shadow area holds within 2%% -> %d vs %d px of %d (%.2f%% off)",
+                  core_sh1, core_sh9, core, area_err);
+
+            /* And the shade pass actually consumes it: the pixels that change are the penumbra, and
+               the interior of the image is bit-identical because the same float went in. */
+            int img_px = 0, img_max = 0, core_same = 0, core_same_max = 0, core_tap = 0;
+            for (size_t i = 0; i < n; ++i) {
+                int d = 0;
+                for (int k = 0; k < 3; ++k) {
+                    int dv = abs((int)a.rgb[i * 3 + k] - (int)b.rgb[i * 3 + k]);
+                    if (dv > d) d = dv;
+                }
+                if (d) img_px++;
+                if (d > img_max) img_max = d;
+                if (!ism[i]) continue;
+                /* an interior pixel whose term the filter left alone must shade bit-identically; a
+                   pixel the filter did touch is reported, not hidden — those sit on the map's own
+                   texel grid, where a tap can see a texel no screen neighbour sampled */
+                if (s1[i] == s9[i]) { core_same++; if (d > core_same_max) core_same_max = d; }
+                else core_tap++;
+            }
+            CHECK(img_px > 30 && img_max >= 8,
+                  "pcf: the shade pass uses it -> %d px differ, max channel diff %d", img_px, img_max);
+            CHECK(core_same > 300 && core_same_max == 0,
+                  "pcf: interior px with an unchanged term shade identically -> %d px, max diff %d, %d touched",
+                  core_same, core_same_max, core_tap);
+
+            free(s1); free(s9); free(ism);
+            frame_release(&a);
+            frame_release(&b);
+            node_free(s.root);
+        }
+    }
+
+    /* --- ink pass --- */
+    {
+        int w = 240, h = 240;
+        Frame f;
+        if (frame_alloc(&f, w, h, 1)) {
+            f.lights[0] = v3(2.0f, 3.0f, 3.0f); f.lint[0] = 30.0f;
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *ball = node_new("ball", v3(0, 0, -4));
+            ball->has_mesh = 1;
+            mk_sphere(&ball->mesh, v3(0, 0, 0), 1.0f, 24, 16, 220, 120, 90);
+            node_add(s.root, ball);
+            scene_update(&s);
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+            render_scene_mt(&f, &cam, &s, 1, 1);
+
+            int covered = 0;
+            for (int i = 0; i < w * h; ++i) covered += f.zb[i] < 1e30f;
+            int painted = ink_pass(&f, 0.02f, 0.86f, 0.75f);
+            CHECK(painted > 100, "ink: draws an outline around the sphere -> %d px", painted);
+            CHECK(painted < covered / 3, "ink: outline is a rim, not a fill -> %d of %d covered px",
+                  painted, covered);
+            /* the middle of the ball must be untouched: the outline lives on the silhouette */
+            int mid = (h / 2) * w + (w / 2);
+            CHECK(f.rgb[mid * 3] > 40, "ink: interior keeps its colour -> r %d", f.rgb[mid * 3]);
+            /* and the silhouette must actually be darker than the interior */
+            int rim_i = -1;
+            for (int x = 0; x < w; ++x) {
+                int i = (h / 2) * w + x;
+                if (f.zb[i] < 1e30f && rim_i < 0) { rim_i = i; break; }
+            }
+            CHECK(rim_i >= 0 && f.rgb[rim_i * 3] < f.rgb[mid * 3],
+                  "ink: edge pixel is darker than the centre -> %d vs %d",
+                  rim_i >= 0 ? f.rgb[rim_i * 3] : -1, f.rgb[mid * 3]);
+            frame_release(&f);
+            node_free(s.root);
+        }
+    }
+
+    /* --- depth precision at distance --- */
+    {
+        int w = 96, h = 96;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 0, 0, 0);
+        Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+        uint8_t near_c[3] = {220, 40, 40}, far_c[3] = {40, 40, 220};
+        /* two coplanar-facing quads 0.02 apart at 40 units, then the same at 200 units */
+        int fails = 0;
+        float dists[2] = {40.0f, 200.0f};
+        for (int k = 0; k < 2; ++k) {
+            float zf = dists[k], zn = dists[k] - 0.02f;
+            frame_clear(&f, 0, 0, 0);
+            shade_tri(&f, &cam, v3(-9, -9, -zf), v3(9, -9, -zf), v3(0, 9, -zf), v3(0, 0, 1), far_c);
+            shade_tri(&f, &cam, v3(-9, -9, -zn), v3(9, -9, -zn), v3(0, 9, -zn), v3(0, 0, 1), near_c);
+            int i = (h / 2) * w + w / 2;
+            if (!(f.rgb[i * 3] > f.rgb[i * 3 + 2])) fails++;
+        }
+        CHECK(fails == 0, "depth: 0.02 separation resolves at 40 and 200 units -> %d failures", fails);
+        /* storing 1/z would lose this; storing z keeps world-space separation uniform */
+        free(f.rgb); free(f.zb);
+    }
+
+    /* --- deep hierarchy: find() must not recurse forever --- */
+    {
+        Node *root = node_new("root", v3(0, 0, 0));
+        Node *cur = root;
+        for (int i = 0; i < 400; ++i) {
+            char nm[24];
+            snprintf(nm, sizeof(nm), "d%d", i);
+            Node *c = node_new(nm, v3(0, 0.01f, 0));
+            node_add(cur, c);
+            cur = c;
+        }
+        Node *found = node_find(root, "d399");
+        CHECK(found != NULL, "hierarchy: find works 400 levels deep");
+        node_update(root, m4_identity());
+        CHECK(found && fabsf(found->world.m[7] - 4.0f) < 1e-3f,
+              "hierarchy: 400 accumulated transforms stay accurate -> y %.4f want 4.0", found ? found->world.m[7] : -1.0f);
+        node_free(root);
+    }
+
+    /* --- degenerate camera: straight down --- */
+    {
+        Cam e = cam_make(v3(0, 5, 0), v3(0, 0, 0), 50.0f, 300, 200);
+        float sx1, sy1, z1, sx2, sy2, z2;
+        cam_project(&e, cam_view(&e, v3(1, 0, 0)), &sx1, &sy1, &z1);
+        cam_project(&e, cam_view(&e, v3(0, 0, 1)), &sx2, &sy2, &z2);
+        CHECK(fabsf(sx1 - sx2) > 1.0f || fabsf(sy1 - sy2) > 1.0f,
+              "camera: looking straight down keeps a 2D basis -> (%.0f,%.0f) vs (%.0f,%.0f)", sx1, sy1, sx2, sy2);
+        CHECK(fabsf(vdot(e.right, e.fwd)) < 1e-4f && fabsf(vdot(e.up, e.fwd)) < 1e-4f &&
+              fabsf(vdot(e.right, e.up)) < 1e-4f && fabsf(vlen(e.right) - 1.0f) < 1e-4f,
+              "camera: degenerate case still orthonormal -> dots %.1e %.1e %.1e",
+              vdot(e.right, e.fwd), vdot(e.up, e.fwd), vdot(e.right, e.up));
+    }
+
+    /* --- .WET-style measure/arrange --- */
+    {
+        Node *panel = node_new("panel", v3(0, 0, 0));
+        Node *a = node_new("a", v3(0, 0, 0));
+        Node *b = node_new("b", v3(0, 0, 0));
+        Node *c3 = node_new("c", v3(0, 0, 0));
+        a->scale = 0.5f; b->scale = 0.5f; c3->scale = 0.5f;
+        node_add(panel, a); node_add(panel, b); node_add(panel, c3);
+        Panel p;
+        memset(&p, 0, sizeof(p));
+        p.gap = 0.1f; p.axis = 1; p.align = 0;
+        Desired d = measure(panel, p);
+        CHECK(fabsf(d.h - 1.7f) < 1e-5f, "layout: measure sums children and gaps -> h %.3f want 1.70", d.h);
+        float org[3] = {0, 0, 0};
+        arrange(panel, p, org);
+        float ya = a->pos.y, yb = b->pos.y, yc = c3->pos.y;
+        CHECK(fabsf(ya - 0.25f) < 1e-5f && fabsf(yb - 0.85f) < 1e-5f && fabsf(yc - 1.45f) < 1e-5f,
+              "layout: arrange stacks at 0.25/0.85/1.45 -> %.2f/%.2f/%.2f", ya, yb, yc);
+        /* centring the same stack in a 3.0 tall panel must shift it by (3.0-1.7)/2 and keep the gaps */
+        p.extent = 3.0f; p.align = 1;
+        arrange(panel, p, org);
+        CHECK(fabsf(a->pos.y - 0.90f) < 1e-5f && fabsf(b->pos.y - b->pos.y) < 1e-6f &&
+              fabsf((b->pos.y - a->pos.y) - 0.6f) < 1e-5f,
+              "layout: align=centre shifts the stack, gaps preserved -> a %.2f, step %.2f",
+              a->pos.y, b->pos.y - a->pos.y);
+        CHECK(fabsf(measure(panel, p).h - 1.7f) < 1e-5f, "layout: measure ignores the extent it is given");
+        node_free(panel);
+    }
+
+    /* --- camera orientation --- */
+    {
+        Cam c = cam_make(v3(0, 0, 4), v3(0, 0, 0), 50.0f, 300, 200);
+        float sx, sy, z;
+        cam_project(&c, cam_view(&c, v3(-1, 0, 0)), &sx, &sy, &z);
+        CHECK(sx < 150.0f, "camera: world x=-1 lands left of centre -> col %.0f of 300", sx);
+        cam_project(&c, cam_view(&c, v3(1, 0, 0)), &sx, &sy, &z);
+        CHECK(sx > 150.0f, "camera: world x=+1 lands right of centre -> col %.0f", sx);
+        cam_project(&c, cam_view(&c, v3(0, 1, 0)), &sx, &sy, &z);
+        CHECK(sy < 100.0f, "camera: world y=+1 lands above centre -> row %.0f of 200", sy);
+    }
+
+    /* --- the bug that ate every floor: a plane crossing the camera plane --- */
+    {
+        int w = 320, h = 240;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 20, 20, 26);
+        Cam cam = cam_make(v3(0, 1.2f, 2.0f), v3(0, 0.6f, -6.0f), 52.0f, w, h);
+        Scene s;
+        memset(&s, 0, sizeof(s));
+        s.root = node_new("root", v3(0, 0, 0));
+        Node *floor_node = node_new("floor", v3(0, 0, 0));
+        floor_node->has_mesh = 1;
+        mk_box(&floor_node->mesh, v3(0, -0.05f, -6.0f), v3(4.5f, 0.05f, 13.0f), 120, 118, 112);
+        node_add(s.root, floor_node);
+        scene_update(&s);
+        draw_scene(&f, &cam, s.root);
+        int covered = 0, bottom = 0, bottom_cov = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int fin = f.zb[y * w + x] < 1e30f;
+                covered += fin;
+                if (y > h * 3 / 4) { bottom++; bottom_cov += fin; }
+            }
+        CHECK(bottom_cov > bottom / 5, "raster: floor crossing the camera still fills the bottom -> %d%% of bottom band",
+              100 * bottom_cov / (bottom ? bottom : 1));
+        CHECK(covered > w * h / 10, "raster: floor covers a real area -> %d px of %d", covered, w * h);
+        free(f.rgb); free(f.zb);
+        node_free(s.root);
+    }
+
+    /* --- depth: nearer wins --- */
+    {
+        int w = 64, h = 64;
+        Frame f;
+        memset(&f, 0, sizeof(f));
+        f.w = w; f.h = h;
+        f.rgb = (uint8_t *)malloc((size_t)w * h * 3);
+        f.zb = (float *)malloc((size_t)w * h * sizeof(float));
+        f.nbuf = NULL;
+        frame_clear(&f, 0, 0, 0);
+        Cam cam = cam_make(v3(0, 0, 5), v3(0, 0, 0), 50.0f, w, h);
+        uint8_t far_c[3] = {10, 10, 200}, near_c[3] = {200, 10, 10};
+        shade_tri(&f, &cam, v3(-2, -2, -2), v3(2, -2, -2), v3(0, 2, -2), v3(0, 0, 1), far_c);
+        shade_tri(&f, &cam, v3(-2, -2, 0), v3(2, -2, 0), v3(0, 2, 0), v3(0, 0, 1), near_c);
+        int i = (h / 2) * w + w / 2;
+        CHECK(f.rgb[i * 3] > f.rgb[i * 3 + 2], "depth: nearer triangle wins -> rgb(%d,%d,%d)",
+              f.rgb[i * 3], f.rgb[i * 3 + 1], f.rgb[i * 3 + 2]);
+        free(f.rgb); free(f.zb);
+    }
+}
+

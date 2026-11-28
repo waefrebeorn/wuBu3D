@@ -16,7 +16,17 @@ P/Invoke declaration binds to:
 */
 
 #define WU3D_NO_MAIN
-#include "wu3d.c"
+#include "wu_math.h"
+#include "wu_mesh.h"
+#include "wu_scene.h"
+#include "wu_layout.h"
+#include "wu_camera.h"
+#include "wu_frame.h"
+#include "wu_shade.h"
+#include "wu_raster.h"
+#include "wu_text.h"
+#include "wu_grade.h"
+#include "wu_render.h"
 
 #include "wb_lv.h"
 

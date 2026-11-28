@@ -1,0 +1,120 @@
+/* wu_main implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_main.h"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <pthread.h>
+
+
+/* ---------------------------------------------------------------- demo render */
+
+void render_demo(void)
+{
+    const int W = 540, H = 960;
+    Frame f;
+    if (!frame_alloc(&f, W, H, 1)) return;      /* deferred: the ink pass needs normals and depth */
+    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
+    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
+    f.fogd = 0.020f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+
+    Scene s;
+    memset(&s, 0, sizeof(s));
+    s.root = node_new("root", v3(0, 0, 0));
+
+    Node *floor_node = node_new("floor", v3(0, 0, 0));
+    floor_node->has_mesh = 1;
+    mk_box(&floor_node->mesh, v3(0, -0.05f, -4.0f), v3(6.0f, 0.05f, 10.0f), 96, 94, 100);
+    node_add(s.root, floor_node);
+
+    /* a character out of primitives: capsule limbs, sphere head, box body */
+    Node *body = node_new("body", v3(0, 1.05f, -2.0f));
+    body->has_mesh = 1;
+    mk_box(&body->mesh, v3(0, 0, 0), v3(0.26f, 0.34f, 0.18f), 210, 90, 70);
+    node_add(s.root, body);
+
+    Node *head = node_new("head", v3(0, 0.62f, 0));
+    node_face(head, 0.30f, 0.36f, 0.32f);      /* eyes and mouth travel with the head */
+    head->has_mesh = 1;
+    mk_sphere(&head->mesh, v3(0, 0, 0), 0.30f, 18, 12, 238, 206, 176);
+    node_add(body, head);
+
+    Node *arm_l = node_new("arm_l", v3(-0.34f, 0.24f, 0));
+    arm_l->has_mesh = 1;
+    mk_capsule(&arm_l->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    node_add(body, arm_l);
+
+    Node *arm_r = node_new("arm_r", v3(0.34f, 0.24f, 0));
+    arm_r->has_mesh = 1;
+    mk_capsule(&arm_r->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    node_add(body, arm_r);
+
+    Node *leg = node_new("leg", v3(-0.12f, -0.34f, 0));
+    leg->has_mesh = 1;
+    mk_capsule(&leg->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    node_add(body, leg);
+    Node *leg2 = node_new("leg2", v3(0.12f, -0.34f, 0));
+    leg2->has_mesh = 1;
+    mk_capsule(&leg2->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    node_add(body, leg2);
+
+    /* props that exercise the rest of the primitive set */
+    Node *vase = node_new("vase", v3(-1.25f, 0, -2.9f));
+    vase->has_mesh = 1;
+    float prof[10] = {0.0f, 0.0f, 0.20f, 0.04f, 0.14f, 0.36f, 0.22f, 0.52f, 0.17f, 0.62f};
+    mk_lathe(&vase->mesh, v3(0, 0, 0), prof, 5, 16, 176, 176, 186);
+    node_add(s.root, vase);
+
+    Node *ring = node_new("ring", v3(1.35f, 0.42f, -3.4f));
+    ring->has_mesh = 1;
+    ring->rot_y = 0.6f;
+    mk_torus(&ring->mesh, v3(0, 0, 0), 0.28f, 0.075f, 18, 10, 220, 186, 96);
+    node_add(s.root, ring);
+
+    Node *cone = node_new("cone", v3(1.15f, 0, -1.6f));
+    cone->has_mesh = 1;
+    mk_cone(&cone->mesh, v3(0, 0.22f, 0), 0.22f, 0.02f, 0.22f, 16, 120, 190, 150);
+    node_add(s.root, cone);
+
+    scene_update(&s);
+    Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
+    render_scene_mt(&f, &cam, &s, 4, 1);
+
+    /* ink runs BEFORE the type: every glyph edge is a silhouette against the background, so the outline
+       pass was darkening the sign it was supposed to frame (7023 ink px, and the text read olive). */
+    int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
+
+    /* a shop sign, in world, the way these films tell their story */
+    /* mood first, then type: a grade applied after the sign turned cream vinyl into dark blue and
+       made it unreadable in the rain. Everything painted runs after the grade. */
+    grade_pass(&f, GRADE_NIGHT);
+    uint8_t sign_col[3] = {252, 246, 226};
+    draw_text3d(&f, &cam, "DRINK MORE MILK", v3(0.0f, 2.42f, -4.6f), 0.030f, sign_col, 0);
+    uint8_t cap_col[3] = {255, 255, 255};
+    draw_caption(&f, "FORTY YEARS", 0.045f, 4.0f, cap_col);
+    write_ppm("/tmp/wu3d.ppm", &f);
+    printf("wrote /tmp/wu3d.ppm (%dx%d, %d ink px)\n", W, H, inked);
+    frame_release(&f);
+    node_free(s.root);
+}
+
+#ifndef WU3D_NO_MAIN
+int main(int argc, char **argv)
+{
+    int bench_frames = 0;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--bench") == 0) bench_frames = (i + 1 < argc) ? atoi(argv[i + 1]) : 10;
+    int threads = 4;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
+    if (bench_frames > 0) {
+        run_bench(bench_frames, threads);
+        printf("\n%d passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
+    if (!(argc > 1 && strcmp(argv[1], "--no-test") == 0)) test_all();
+    render_demo();
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+#endif  /* WU3D_NO_MAIN */

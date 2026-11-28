@@ -1,0 +1,41 @@
+/* wu_render — module of the wu3d engine (ranges [(1478, 1529), (1530, 1539), (2428, 2441), (2442, 2663)] of the former single TU). */
+#ifndef WU_WU_RENDER_H
+#define WU_WU_RENDER_H
+
+#include <math.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include "wu_math.h"
+#include "wu_mesh.h"
+#include "wu_scene.h"
+#include "wu_camera.h"
+#include "wu_frame.h"
+#include "wu_shade.h"
+#include "wu_raster.h"
+#include "wu_shadow.h"
+#include "wu_ink.h"
+#include "wu_check.h"
+
+
+typedef struct {
+    Frame f;               /* shallow copy: pointers shared, band/counters private */
+    Cam cam;
+    Scene *scene;
+    int deferred;
+    int shade;             /* 0 = raster only, used to split raster cost from lighting cost */
+} BandJob;
+
+void draw_mesh(Frame *, Cam *, Mesh *, M4 , int , int);
+void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided);
+void draw_unlit_pass(Frame *, Cam *, Node *);
+void draw_scene(Frame *, Cam *, Node *);
+int write_ppm(const char *, Frame *);
+void render_scene(Frame *, Cam *, Scene *);
+void * band_worker(void *);
+void render_scene_mt(Frame *, Cam *, Scene *, int , int);
+double now_ms(void);
+Scene * bench_scene(void);
+void run_bench(int , int);
+
+#endif /* WU_WU_RENDER_H */

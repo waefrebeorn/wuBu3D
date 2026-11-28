@@ -1,7 +1,7 @@
 /* probe_cam.c — step 2 attack: a camera looking straight down has fwd parallel to up, so
    cross(fwd, up) is the zero vector and the basis silently collapses. Print the basis it produces. */
 #define WU3D_NO_MAIN
-#include "wu3d.c"
+#include "wu_camera.h"
 
 int main(void)
 {

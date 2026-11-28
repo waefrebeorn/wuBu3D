@@ -1,0 +1,165 @@
+/* wu_mesh implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_mesh.h"
+#include <stdio.h>
+#include <string.h>
+
+
+/* ---------------------------------------------------------------- mesh */
+
+
+
+
+
+void mesh_init(Mesh *m) { m->q = NULL; m->n = 0; m->cap = 0; }
+void mesh_free(Mesh *m) { free(m->q); m->q = NULL; m->n = m->cap = 0; }
+
+void mesh_push(Mesh *m, Quad q)
+{
+    if (m->n == m->cap) {
+        m->cap = m->cap ? m->cap * 2 : 64;
+        m->q = (Quad *)realloc(m->q, (size_t)m->cap * sizeof(Quad));
+        if (!m->q) { fprintf(stderr, "out of memory\n"); exit(1); }
+    }
+    m->q[m->n++] = q;
+}
+
+Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
+{
+    Quad q;
+    q.v[0] = a; q.v[1] = b; q.v[2] = c; q.v[3] = d;
+    q.n = n;
+    q.col[0] = r; q.col[1] = g; q.col[2] = bl;
+    return q;
+}
+
+/* ---- primitives: each one is checked against its own defining equation in the test suite ---- */
+
+void mk_box(Mesh *m, V3 c, V3 half, uint8_t r, uint8_t g, uint8_t b)
+{
+    V3 p[8];
+    for (int i = 0; i < 8; ++i) {
+        p[i].x = c.x + ((i & 1) ? half.x : -half.x);
+        p[i].y = c.y + ((i & 2) ? half.y : -half.y);
+        p[i].z = c.z + ((i & 4) ? half.z : -half.z);
+    }
+    static const int f[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
+                                {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+    static const V3 nn[6] = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    for (int i = 0; i < 6; ++i)
+        mesh_push(m, quad_make(p[f[i][0]], p[f[i][1]], p[f[i][2]], p[f[i][3]], nn[i], r, g, b));
+}
+
+void mk_sphere(Mesh *m, V3 c, float rad, int seg, int rings,
+                      uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int j = 0; j < rings; ++j) {
+        float p0 = (float)j / rings * PI, p1 = (float)(j + 1) / rings * PI;
+        for (int i = 0; i < seg; ++i) {
+            float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+            float uu[4] = {u0, u1, u1, u0}, pp[4] = {p0, p0, p1, p1};
+            V3 q[4];
+            for (int k = 0; k < 4; ++k) {
+                V3 d = v3(sinf(pp[k]) * cosf(uu[k]), cosf(pp[k]), sinf(pp[k]) * sinf(uu[k]));
+                q[k] = vadd(c, vmul(d, rad));
+            }
+            V3 nrm = vnorm(vsub(q[0], c));
+            mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+        }
+    }
+}
+
+/* capsule = cylinder + two hemispheres. y is the limb axis. */
+void mk_capsule(Mesh *m, V3 c, float rad, float half_h, int seg, int rings,
+                       uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        V3 a = v3(cosf(u0) * rad, -half_h, sinf(u0) * rad);
+        V3 b = v3(cosf(u1) * rad, -half_h, sinf(u1) * rad);
+        V3 cc = v3(cosf(u1) * rad, half_h, sinf(u1) * rad);
+        V3 d = v3(cosf(u0) * rad, half_h, sinf(u0) * rad);
+        V3 nrm = vnorm(v3(cosf((u0 + u1) * 0.5f), 0, sinf((u0 + u1) * 0.5f)));
+        mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+    }
+    for (int cap = 0; cap < 2; ++cap) {
+        float sign = cap ? 1.0f : -1.0f;
+        for (int j = 0; j < rings; ++j) {
+            float p0 = (float)j / rings * (PI * 0.5f), p1 = (float)(j + 1) / rings * (PI * 0.5f);
+            for (int i = 0; i < seg; ++i) {
+                float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+                float uu[4] = {u0, u1, u1, u0}, pp[4] = {p0, p0, p1, p1};
+                V3 q[4];
+                for (int k = 0; k < 4; ++k) {
+                    float rr = rad * cosf(pp[k]);
+                    /* sign multiplies the whole height term, not just the cap offset */
+                    float y = sign * (half_h + rad * sinf(pp[k]));
+                    q[k] = vadd(c, v3(rr * cosf(uu[k]), y, rr * sinf(uu[k])));
+                }
+                V3 nrm = vnorm(vsub(q[0], vadd(c, v3(0, sign * half_h, 0))));
+                mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+            }
+        }
+    }
+}
+
+void mk_cone(Mesh *m, V3 c, float rb, float rt, float half_h, int seg,
+                    uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    float slope = (rb - rt) / (2.0f * half_h);
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        V3 a = v3(rb * cosf(u0), -half_h, rb * sinf(u0));
+        V3 b = v3(rb * cosf(u1), -half_h, rb * sinf(u1));
+        V3 cc = v3(rt * cosf(u1), half_h, rt * sinf(u1));
+        V3 d = v3(rt * cosf(u0), half_h, rt * sinf(u0));
+        float um = (u0 + u1) * 0.5f;
+        V3 nrm = vnorm(v3(cosf(um), slope, sinf(um)));
+        mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+    }
+}
+
+/* torus: ((sqrt(x^2+z^2)-R)^2 + y^2) must equal r^2 at every vertex */
+void mk_torus(Mesh *m, V3 c, float R, float r, int seg, int tube,
+                     uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int i = 0; i < seg; ++i) {
+        float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+        for (int j = 0; j < tube; ++j) {
+            float v0 = (float)j / tube * TAU, v1 = (float)(j + 1) / tube * TAU;
+            float uu[4] = {u0, u1, u1, u0}, vv[4] = {v0, v0, v1, v1};
+            V3 q[4];
+            for (int k = 0; k < 4; ++k) {
+                float rr = R + r * cosf(vv[k]);
+                q[k] = vadd(c, v3(rr * cosf(uu[k]), r * sinf(vv[k]), rr * sinf(uu[k])));
+            }
+            V3 mid = vmul(vadd(vadd(q[0], q[1]), vadd(q[2], q[3])), 0.25f);
+            V3 ring = v3(mid.x - c.x, 0, mid.z - c.z);
+            V3 nrm = vnorm(vsub(mid, vadd(c, vmul(vnorm(ring), R))));
+            mesh_push(m, quad_make(q[0], q[1], q[2], q[3], nrm, cr, cg, cb));
+        }
+    }
+}
+
+/* lathe: revolve a profile of (radius, height) pairs. A vase, a column, a cup. */
+void mk_lathe(Mesh *m, V3 c, const float *prof, int pn, int seg,
+                     uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    for (int p = 0; p < pn - 1; ++p) {
+        float r0 = prof[p * 2], y0 = prof[p * 2 + 1];
+        float r1 = prof[(p + 1) * 2], y1 = prof[(p + 1) * 2 + 1];
+        float dr = r1 - r0, dy = y1 - y0;
+        float slope = (fabsf(dr) + fabsf(dy)) > 1e-6f ? -dr / (dy + 1e-6f) : 0.0f;
+        for (int i = 0; i < seg; ++i) {
+            float u0 = (float)i / seg * TAU, u1 = (float)(i + 1) / seg * TAU;
+            V3 a = v3(r0 * cosf(u0), y0, r0 * sinf(u0));
+            V3 b = v3(r0 * cosf(u1), y0, r0 * sinf(u1));
+            V3 cc = v3(r1 * cosf(u1), y1, r1 * sinf(u1));
+            V3 d = v3(r1 * cosf(u0), y1, r1 * sinf(u0));
+            float um = (u0 + u1) * 0.5f;
+            V3 nrm = vnorm(v3(cosf(um), slope, sinf(um)));
+            mesh_push(m, quad_make(vadd(c, a), vadd(c, b), vadd(c, cc), vadd(c, d), nrm, cr, cg, cb));
+        }
+    }
+}
+

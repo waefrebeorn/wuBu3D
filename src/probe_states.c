@@ -9,7 +9,7 @@
    D. deferred G-buffer memory at production resolutions
 */
 #define WU3D_NO_MAIN
-#include "wu3d.c"
+#include "wu_logic.h"
 
 static int count_covered(Frame *f)
 {

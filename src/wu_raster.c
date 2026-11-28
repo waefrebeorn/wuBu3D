@@ -1,0 +1,137 @@
+/* wu_raster implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_raster.h"
+#include <stdio.h>
+#include <string.h>
+
+
+void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+                        int two_sided, int flat)
+{
+    V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
+    if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
+    float ax, ay, bx, by, cx, cy, az, bz, cz;
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx, &cy, &cz);
+    float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+
+    /* same backface rule as the deferred path: culling only one of two pipelines makes them
+       disagree at silhouettes, which is exactly what the A/B check caught (101 levels on 425 px).
+       A two-sided card has no back face to cull — that was a regression the probe caught: a card
+       facing away rendered 0 px after culling went in. */
+    V3 centroid_f = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
+    if (!two_sided && vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
+    float inv = 1.0f / area;
+
+    int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    if (x0 < 0) x0 = 0;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
+    if (x1 > f->w - 1) x1 = f->w - 1;
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (y0 > y1) return;
+
+    float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
+            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            float iz = w0 * iza + w1 * izb + w2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            if (z >= f->zb[i]) continue;
+            f->zb[i] = z;
+            if (f->nbuf) { f->nbuf[i * 3] = nrm.x; f->nbuf[i * 3 + 1] = nrm.y; f->nbuf[i * 3 + 2] = nrm.z; }
+
+            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+            V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
+                       pw * wa.z + qw * wb.z + rw * wc.z);
+            if (flat) {                     /* signs and captions: no lighting term at all */
+                f->rgb[i * 3] = col[0];
+                f->rgb[i * 3 + 1] = col[1];
+                f->rgb[i * 3 + 2] = col[2];
+                continue;
+            }
+            float o[3];
+            shade_pixel(f, cam, wp, nrm, col, z, o);
+            f->rgb[i * 3] = to8(o[0]);
+            f->rgb[i * 3 + 1] = to8(o[1]);
+            f->rgb[i * 3 + 2] = to8(o[2]);
+        }
+    }
+}
+
+void shade_tri(Frame *f, Cam *cam, V3 a, V3 b, V3 c, V3 nrm, const uint8_t col[3])
+{
+    shade_tri_x(f, cam, a, b, c, nrm, col, 0, 0);
+}
+
+/* the same rasteriser, writing a G-buffer instead of shaded colour. Deferring the shading is the
+   whole point: the scene overdraws ~3.4x, so forward mode evaluates the lighting 3.4 times per visible
+   pixel and this evaluates it once. */
+void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+                       int two_sided)
+{
+    V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
+    if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
+    float ax, ay, bx, by, cx, cy, az, bz, cz;
+    cam_project(cam, va, &ax, &ay, &az);
+    cam_project(cam, vb, &bx, &by, &bz);
+    cam_project(cam, vc, &cx, &cy, &cz);
+    float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (fabsf(area) < 1e-7f) return;
+
+    /* backface rejection before touching a pixel: the primitives are closed and outward-facing */
+    V3 centroid = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
+    /* every band iterates every triangle, so a per-band increment counts each cull once per thread.
+       Only the band that owns row 0 counts; the triangle is still culled by all of them. */
+    if (!two_sided && vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) {
+        if (band_y0(f) == 0) f->tris_culled++;
+        return;
+    }
+
+    float inv = 1.0f / area;
+    int gx0 = (int)floorf(fminf(ax, fminf(bx, cx))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int gy0 = (int)floorf(fminf(ay, fminf(by, cy))), gy1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    /* cull against the IMAGE, not the band: counting a band rejection as a cull made the metric
+       multiply by the thread count (27,919 "culls" at 4 threads for 5,799 real ones). A counter that
+       changes meaning with the thread count is worse than no counter. */
+    if (gx1 < 0 || gy1 < 0 || gx0 > f->w - 1 || gy0 > f->h - 1) { if (band_y0(f) == 0) f->tris_culled++; return; }
+    int x0 = gx0 < 0 ? 0 : gx0, x1 = gx1 > f->w - 1 ? f->w - 1 : gx1;
+    int y0 = gy0 < 0 ? 0 : gy0, y1 = gy1 > f->h - 1 ? f->h - 1 : gy1;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (x0 > x1 || y0 > y1) return;                    /* outside this band, but on screen */
+
+    float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
+            float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            float iz = w0 * iza + w1 * izb + w2 * izc;
+            if (iz <= 0.0f) continue;
+            float z = 1.0f / iz;
+            int i = y * f->w + x;
+            if (z >= f->zb[i]) continue;
+            f->zb[i] = z;
+            f->fragments++;
+            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+            f->alb[i * 3] = col[0]; f->alb[i * 3 + 1] = col[1]; f->alb[i * 3 + 2] = col[2];
+            f->gnrm[i * 3] = nrm.x; f->gnrm[i * 3 + 1] = nrm.y; f->gnrm[i * 3 + 2] = nrm.z;
+            f->gwp[i * 3] = pw * wa.x + qw * wb.x + rw * wc.x;
+            f->gwp[i * 3 + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
+            f->gwp[i * 3 + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
+        }
+    }
+}
+
+/* one lighting evaluation per covered pixel — this is the pass deferred shading buys */

@@ -1,0 +1,56 @@
+/* wu_frame implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_frame.h"
+#include <stdio.h>
+#include <string.h>
+
+
+
+
+void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
+{
+    int n = f->w * f->h;
+    for (int i = 0; i < n; ++i) {
+        f->rgb[i * 3] = r; f->rgb[i * 3 + 1] = g; f->rgb[i * 3 + 2] = b;
+        f->zb[i] = 1e30f;
+        if (f->nbuf) { f->nbuf[i * 3] = 0; f->nbuf[i * 3 + 1] = 0; f->nbuf[i * 3 + 2] = 1; }
+    }
+}
+
+int band_y0(const Frame *f) { return f->y0 > 0 ? f->y0 : 0; }
+int band_y1(const Frame *f) { return f->y1 > 0 ? f->y1 : f->h; }
+
+int frame_alloc(Frame *f, int w, int h, int deferred)
+{
+    memset(f, 0, sizeof(*f));
+    f->w = w; f->h = h;
+    f->deferred = deferred;
+    f->y0 = 0;
+    f->y1 = h;
+    f->pcf = 1;             /* hard edges unless a caller asks for the filter */
+    f->pcf_texels = 1.0f;
+    size_t n = (size_t)w * h;
+    size_t bytes = n * (3 + 4 + (deferred ? 3 + 12 + 12 : 0));
+    if (bytes > (size_t)512 * 1024 * 1024) {      /* 4K deferred is 269 MB; be explicit past 512 MB */
+        fprintf(stderr, "frame_alloc: %dx%d %s needs %.0f MB, over the 512 MB ceiling\n",
+                w, h, deferred ? "deferred" : "forward", (double)bytes / 1048576.0);
+        return 0;
+    }
+    f->rgb = (uint8_t *)malloc(n * 3);
+    f->zb = (float *)malloc(n * sizeof(float));
+    f->nbuf = NULL;
+    f->alb = deferred ? (uint8_t *)malloc(n * 3) : NULL;
+    f->gnrm = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
+    f->gwp = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
+    if (!f->rgb || !f->zb || (deferred && (!f->alb || !f->gnrm || !f->gwp))) return 0;
+    frame_clear(f, 26, 30, 40);
+    return 1;
+}
+void frame_release(Frame *f)
+{
+    free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp);
+    /* smap is allocated by shadow_build, not frame_alloc, so it survived every release: LeakSanitizer
+       reported exactly 262,144 bytes = 256x256x4, one shadow map per run. */
+    free(f->smap);
+    memset(f, 0, sizeof(*f));
+}

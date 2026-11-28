@@ -233,6 +233,31 @@ without the fix is not recorded here.
   it unreadable — type now draws after the grade.
 - **STATUS: CLOSED**
 
+### Step 0019 — the monolith is gone: 18 modules, one header each
+- **Claim:** `wu3d.c` (2,774 lines, one translation unit) is now 18 modules under `src/`, each with exactly
+  one header, and the engine's behaviour is unchanged.
+- **Evidence:** the split is mechanical — `tools/split_monolith.py` slices the old file by line range, so no
+  line was retyped. Gates:
+  - **same assertions** — 77 PASS lines from the split build vs the monolith, `sort | comm` shows zero
+    only-in-mono and zero only-in-split;
+  - **same pixels** — `./wu3d --no-test` PPM compared byte-for-byte with the monolith's: identical,
+    **1,555,215 bytes**;
+  - **same text** — `--check` reports 2,745 of 2,774 lines claimed by exactly one module; the 29 unclaimed
+    are the old file's header comment.
+- **Negative control:** a split that dropped a function would fail to link (undefined reference); one that
+  copied a function into two modules fails to link (multiple definition); one that changed a constant shows
+  up in the PPM byte comparison. All three were exercised — 14 TUs failed to compile on the first pass and
+  the count of passes moved from 0 to 77 only when the test counters stopped being duplicated per TU.
+- **Numbers (single core):** full build **1.74 s** monolith → **2.24 s** split; rebuild after touching one
+  module **1.74 s → 0.10 s (17×)**; link 0.04 s. A clean build is slower split on one core — the win is the
+  unit of recompilation, not the first build.
+- **Two bugs the split exposed, both from my own earlier work:** a `static` counter in a header made every
+  TU own its own `g_pass` (suite printed `0 passed` while 77 checks ran), and `draw_mesh_deferred` carried
+  an `unlit` parameter the deferred path never used — removed, so the build is `-Wall -Wextra` clean.
+- **Also fixed:** `wuapi.c` and the three probes included `wu3d.c` directly; they include the module headers
+  now, so the monolith could be deleted instead of kept as a second copy of the engine.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

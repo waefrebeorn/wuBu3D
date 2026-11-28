@@ -1,0 +1,135 @@
+/* wu_shade implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_shade.h"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+
+/* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
+   it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
+   use this one function the A/B check still demands a bit-identical image. */
+float g_exp_lut[257];
+int g_exp_lut_ready;
+
+void exp_lut_init(void)
+{
+    if (g_exp_lut_ready) return;
+    for (int i = 0; i <= 256; ++i) g_exp_lut[i] = expf(-(float)i / 32.0f);
+    g_exp_lut_ready = 1;
+}
+
+float fast_exp_neg(float t)
+{
+    /* lazy: wu3d's main() initialised this table, but the host has a different main(), so a scene
+       rendered through wuapi.c saw an all-zero table and turned every fog term into opaque black.
+       A table that only one entry point initialises is a bug with a delay on it. */
+    if (!g_exp_lut_ready) exp_lut_init();
+    if (t <= 0.0f) return 1.0f;
+    if (t >= 8.0f) return g_exp_lut[256];
+    float f = t * 32.0f;
+    int i = (int)f;
+    float u = f - (float)i;
+    return g_exp_lut[i] + (g_exp_lut[i + 1] - g_exp_lut[i]) * u;
+}
+
+/* a zero-initialised Frame means "the whole image": y1 == 0 is not an empty band, it is an unset one.
+   Without this every test that builds a Frame by hand silently renders nothing — which is exactly what
+   the raster tests did when the bands went in. */
+/* Shadow lookup. One tap is a hard threshold: the nearest texel either passes the depth test or
+   fails it, so the silhouette is a stair-stepped binary boundary. 3x3 PCF averages that same test
+   over the neighbouring texels, which turns the step into a three-level ramp: the shadow keeps its
+   footprint, only the pixels on the silhouette change. taps <= 1 is the old single tap, bit for bit;
+   spacing is the tap pitch in texels, 1.0 = the immediate neighbours. */
+float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
+{
+    if (!f->smap) return 1.0f;
+    const float *m = f->smat;
+    float x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3];
+    float y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7];
+    float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+    if (z <= 0.05f) return 1.0f;
+    float su = (x / (z * f->stan) * 0.5f + 0.5f) * f->ssize;
+    float sv = (0.5f - y / (z * f->stan) * 0.5f) * f->ssize;
+    if (taps <= 1) {
+        int ix = (int)su, iy = (int)sv;
+        if (ix < 0 || iy < 0 || ix >= f->ssize || iy >= f->ssize) return 1.0f;
+        return (f->smap[iy * f->ssize + ix] + f->sbias > z) ? 1.0f : 0.0f;
+    }
+    /* the receiver depth is the same for every tap; only the stored depth changes */
+    int lit = 0, n = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            int ix = (int)(su + (float)dx * spacing);
+            int iy = (int)(sv + (float)dy * spacing);
+            n++;
+            /* off the map is lit, matching the single tap's edge behaviour */
+            if (ix < 0 || iy < 0 || ix >= f->ssize || iy >= f->ssize) { lit++; continue; }
+            if (f->smap[iy * f->ssize + ix] + f->sbias > z) lit++;
+        }
+    return (float)lit / (float)n;
+}
+
+float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->pcf, f->pcf_texels); }
+
+/* the lighting model, once, for a surface point. Forward mode calls it per fragment (so overdraw pays
+   for it several times); deferred calls it once per visible pixel. Keeping it one function is what makes
+   "deferred equals forward" a checkable claim instead of two shaders that drift. */
+void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float z,
+                               float o[3])
+{
+    float s = 0.22f;
+    for (int l = 0; l < 8; ++l) {
+        float inten = f->lint[l];
+        if (inten <= 0.0f) continue;
+        V3 d = vsub(f->lights[l], wp);
+        float d2 = vdot(d, d);
+        float dist = sqrtf(d2);
+        float ndl = vdot(nrm, d) / (dist + 1e-6f);
+        if (ndl <= 0.0f) continue;
+        s += ndl * inten / (1.0f + d2);
+    }
+    s *= 0.35f + 0.65f * shadow_at(f, wp);
+    V3 vd = vsub(cam->eye, wp);
+    /* measured: the bit-trick rsqrt with two Newton steps is SLOWER than a pipelined sqrtss on this CPU
+       (lighting 8.83 -> 12.73 ms), so the reciprocal stays hardware. Leave the note, not the code. */
+    V3 ev = vmul(vd, 1.0f / sqrtf(vdot(vd, vd) + 1e-9f));
+    float rim = 1.0f - fabsf(vdot(nrm, ev));
+    rim = rim * rim * rim * 0.18f;
+    float r = col[0] * s + 255.0f * rim;
+    float g = col[1] * s + 255.0f * rim;
+    float bl = col[2] * s + 255.0f * rim;
+    if (f->fogd > 0.0f) {
+        float hz = fast_exp_neg(f->fogh * fmaxf(0.0f, wp.y));
+        float t = clampf(1.0f - fast_exp_neg(f->fogd * z * hz), 0.0f, 1.0f);
+        r = r * (1 - t) + 255.0f * f->fogc.x * t;
+        g = g * (1 - t) + 255.0f * f->fogc.y * t;
+        bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
+    }
+    o[0] = r; o[1] = g; o[2] = bl;
+}
+
+/* one triangle, perspective-correct, with the barycentric operand order that matters:
+   w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
+void shade_pass(Frame *f, Cam *cam)
+{
+    int start = band_y0(f) * f->w, end = band_y1(f) * f->w;
+    for (int i = start; i < end; ++i) {
+        if (f->zb[i] >= 1e30f) continue;
+        V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
+        V3 nr = v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]);
+        uint8_t col[3] = {f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2]};
+        float o[3];
+        shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
+        f->rgb[i * 3] = to8(o[0]);
+        f->rgb[i * 3 + 1] = to8(o[1]);
+        f->rgb[i * 3 + 2] = to8(o[2]);
+    }
+}
+
+
+/* ---------------------------------------------------------------- text in world */
+
+/* A 5x7 bitmap font for A-Z, 0-9, space and a few marks. Stellan's films are built out of readable
+   type INSIDE the scene — billboards, price signs, shop fronts — and world-embedded text is also the
+   cheapest way to tell a story with no voice-over. Each glyph is 7 rows of 5 bits, high bit leftmost. */

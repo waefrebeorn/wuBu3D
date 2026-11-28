@@ -3,7 +3,8 @@
    so it may be rendering with a zeroed table. This probe includes the engine and calls the function
    with no main() of the engine's run first — the negative control for that claim. */
 #define WU3D_NO_MAIN
-#include "wu3d.c"
+#include "wu_frame.h"
+#include "wu_shade.h"
 
 int main(void)
 {
