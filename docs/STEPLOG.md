@@ -971,6 +971,33 @@ without the fix is not recorded here.
   instruction, and named as such at the end of the doc so the count is not mistaken for completeness.
 - **STATUS: CLOSED.**
 
+### Step 0057 — `wu_ramp`: bands that are a colour decision, and an edge that is not a stair
+- **New module:** `src/wu_ramp.{c,h}` — `ToneRamp` (8 bands, per-band RGB tint, softness), `ramp_wrap` (half-lambert,
+  `k=0` keeps the terminator at N·L=0, `k=1` at 180°), `ramp_band_at` (half-open `[at, next)`, the same rule as
+  `wu_cut`), `ramp_edge` (analytic coverage from the tone's screen-space derivative) and `ramp_shade`.
+- **Why a new module and not `wu_particles`' ramp:** same shape, different question. `FxStop` is indexed by age and
+  returns premultiplied RGBA; this is indexed by a light term and returns a multiplier on albedo plus the edge rule.
+  Sharing the sampler would put band-edge logic in particles or a particle header in shading.
+- **Gates (7 new, suite 301 → 308, 0 warnings):**
+  - identity ramp returns the albedo **bit for bit** at 21 tones — the pass-through control;
+  - with banding on, the shadow tone comes back `0.440/0.312/0.312` and its g/b ratio moves **1.300 → 1.000**, i.e.
+    the band shifts *hue*, which a scalar multiply cannot do;
+  - boundaries `0.30/0.42/0.74/1.0/−3.0` → bands `0/1/2/2/0`, half-open and clamped;
+  - the AA gate that fails without the fix: one tone `t = at + 0.01` yields coverage **1.00** at `dw = 0` and
+    **0.70** at `dw = 0.05`, and exactly **0.50** at the threshold;
+  - `ramp_wrap` −1/0/+1 → 0.000/0.500/1.000, and k=2 gives 0.333, monotone over 11 samples;
+  - 8 bands fit; a 9th and a backward start are refused rather than silently reordered.
+- **Visual evidence:** `tools/ramp_sheet.c` renders the boundary twice — hard vs derivative-widened — at **1 sample
+  per pixel**. Mixed-tone pixels: **hard 0, softened 358**. At a shallow angle the hard edge steps in ~8 px runs and
+  the widened edge is a clean line (vision-checked at 4×).
+- **The instrument was wrong first, twice.** The initial probe supersampled the *tone* 4×4, which anti-aliases by
+  averaging before quantising — precisely the treatment the module exists to compensate for — so both panels looked
+  identical; and the first angle was 45°, where the stair step is one pixel and reads as a clean line anyway. Fixed
+  both: 1 spp, and the angle chosen from where aliasing actually lives (~7°), not from what looked tidy.
+- **Self-containment proved, not asserted:** the probe links `tools/ramp_sheet.c + src/wu_ramp.c` and nothing else —
+  no `Frame`, no camera, no renderer — and builds with `-Wall -Wextra` clean.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

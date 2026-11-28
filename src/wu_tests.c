@@ -19,6 +19,7 @@
 #include "wu_aa.h"
 #include "wu_depth.h"
 #include "wu_cut.h"
+#include "wu_ramp.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2808,6 +2809,82 @@ void test_all(void)
             }
             frame_release(&f);
         }
+    }
+
+    {
+        /* ---- the tone ramp: a band is a colour decision, and the identity is a pass-through ---- */
+        float alb[3] = { 0.80f, 0.52f, 0.40f };      /* warm skin, so the hue shift is measurable */
+        float o[3];
+
+        ToneRamp id;
+        ramp_identity(&id);
+        int same = 1, steps = 0;
+        for (int s = 0; s <= 20; ++s) {
+            float t = (float)s / 20.0f;
+            ramp_shade(&id, t, 0.0f, alb, o);
+            steps++;
+            if (o[0] != alb[0] || o[1] != alb[1] || o[2] != alb[2]) same = 0;
+        }
+        CHECK(same && steps == 21,
+              "ramp: identity passes the albedo through bitwise at 21 tones -> %d/%d", same, steps);
+
+        /* With banding on, the same tone must NOT come back unchanged: that is the control the identity lacks. */
+        ToneRamp r;
+        ramp_identity(&r);
+        r.n = 0;
+        ramp_add(&r, 0.00f, 0.55f, 0.60f, 0.78f);    /* cool shadow */
+        ramp_add(&r, 0.42f, 0.90f, 0.78f, 0.66f);    /* mid */
+        ramp_add(&r, 0.74f, 1.12f, 1.02f, 0.86f);    /* warm light */
+        ramp_shade(&r, 0.10f, 0.0f, alb, o);
+        float alb_ratio = alb[1] / alb[2];           /* green over blue */
+        float sh_ratio = o[1] / o[2];
+        CHECK(r.n == 3 && fabsf(o[0] - 0.44f) < 1e-5f && fabsf(o[1] - 0.312f) < 1e-5f,
+              "ramp: the shadow band is a tinted multiply, not a dim -> %.3f %.3f %.3f", o[0], o[1], o[2]);
+        CHECK(fabsf(alb_ratio - 1.3f) < 1e-4f && fabsf(sh_ratio - 1.0f) < 1e-4f,
+              "ramp: the shadow band shifts hue (g/b %.3f -> %.3f), which a scalar multiply cannot do",
+              (double)alb_ratio, (double)sh_ratio);
+
+        /* Half-open boundaries, the same rule wu_cut uses: a tone exactly on a boundary belongs to the band
+           starting there, so no tone can ever fall between bands. */
+        int b30 = ramp_band_at(&r, 0.30f), b42 = ramp_band_at(&r, 0.42f), b74 = ramp_band_at(&r, 0.74f);
+        int b1 = ramp_band_at(&r, 1.0f), bneg = ramp_band_at(&r, -3.0f);
+        CHECK(b30 == 0 && b42 == 1 && b74 == 2 && b1 == 2 && bneg == 0,
+              "ramp: bands are half-open [at, next) and clamp -> %d/%d/%d/%d/%d", b30, b42, b74, b1, bneg);
+
+        /* The anti-aliasing gate: the SAME tone gives a hard 1.0 on a flat surface and 0.7 when the tone's
+           screen-space derivative is known. If width were ignored these two would be equal. */
+        float hard = ramp_edge(0.43f, 0.42f, 0.0f, 0.0f);
+        float soft = ramp_edge(0.43f, 0.42f, 0.0f, 0.05f);
+        float mid_half = ramp_edge(0.42f, 0.42f, 0.0f, 0.05f);
+        CHECK(fabsf(hard - 1.0f) < 1e-6f && fabsf(soft - 0.7f) < 1e-6f && fabsf(mid_half - 0.5f) < 1e-6f,
+              "ramp: a band edge is 1 px soft from the tone derivative, not from geometry -> hard %.2f, soft %.2f, at-threshold %.2f",
+              hard, soft, mid_half);
+
+        /* Half-lambert: one formula, k=0 keeps the terminator at N.L=0 and k=1 moves it to 180 degrees. */
+        float w0 = ramp_wrap(-1.0f, 0.0f), w1 = ramp_wrap(0.0f, 1.0f), w2 = ramp_wrap(1.0f, 1.0f);
+        float w3 = ramp_wrap(-1.0f, 2.0f);
+        int mono = 1;
+        float prev = -1.0f;
+        for (int s = 0; s <= 10; ++s) {
+            float v = ramp_wrap(-1.0f + 0.2f * (float)s, 1.0f);
+            if (v < prev) mono = 0;
+            prev = v;
+        }
+        CHECK(fabsf(w0) < 1e-6f && fabsf(w1 - 0.5f) < 1e-6f && fabsf(w2 - 1.0f) < 1e-6f &&
+              fabsf(w3 - 0.333333f) < 1e-4f && mono,
+              "ramp: wrap k=0/1/2 -> %.3f %.3f %.3f %.3f, monotone %d", w0, w1, w2, (double)w3, mono);
+
+        /* Capacity and ordering are refusals, not silent reordering. */
+        ToneRamp full;
+        ramp_identity(&full);
+        full.n = 0;
+        int added = 0;
+        for (int k = 0; k < 8; ++k) added += ramp_add(&full, 0.1f * (float)k, 1.0f, 1.0f, 1.0f);
+        int ninth = ramp_add(&full, 0.85f, 1.0f, 1.0f, 1.0f);
+        int backward = ramp_add(&full, 0.05f, 1.0f, 1.0f, 1.0f);
+        CHECK(added == 8 && ninth == 0 && backward == 0 && full.n == 8,
+              "ramp: 8 bands fit, a 9th and a backward start are refused -> %d/%d/%d/%d",
+              added, ninth, backward, full.n);
     }
 }
 
