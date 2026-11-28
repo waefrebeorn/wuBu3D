@@ -28,7 +28,25 @@ refused at 16:30:11.
 
 **Rollback:** `hermes config set platforms.relay.enabled true`, then restart.
 
-## 1. Relay hashes the sender; the allowlist must contain the hash — **FIXED (moot once relay is off)**
+## 1. RETRACTED — the relay does not hash the sender; `h:` is a LOG REDACTION
+
+An earlier version of this page claimed `h:3dcd2e55ee` was the relay's identity for the owner and that
+`TELEGRAM_ALLOWED_USERS` was therefore mismatched. That was wrong. `gateway/platforms/helpers.py::
+hash_for_log()` redacts identifiers in INFO logs with a per-install salted HMAC:
+
+```
+hash_for_log('641099789')            -> h:3dcd2e55ee
+hash_for_log('641099789') == logged  -> True
+```
+
+One identity, redacted in the log. The allowlist never mismatched, and the extra `h:3dcd2e55ee` entry that
+was added to fix the "mismatch" has been removed.
+
+**The real refusal** was `capture_provenance` (`gateway/session_ingress_context.py:209`): a relay-delivered
+event must carry the relay's live callback proof, and `/goal`'s synthetic continuation event keeps
+`delivered_via_upstream_relay = True` while carrying no proof — so the continuation was refused while the
+`/goal` command itself had already stored the goal (`active, 0/666` at 16:30:07, refusal at 16:30:11).
+Turning the relay off makes that flag False everywhere and the check cannot fire.
 
 `TELEGRAM_ALLOWED_USERS` held only the numeric id (`641099789`). Every inbound message through the relay
 arrives as a hashed principal:
