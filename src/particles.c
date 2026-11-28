@@ -61,6 +61,50 @@ int wubu_psys_alive(const float *p, int n)
     return a;
 }
 
+/* alpha "over" sprites: s = [sx, sy, depth, radius, r, g, b, a]. Additive blending cannot make smoke:
+   adding grey to a dark background only ever brightens, so smoke drawn additively is a white blob.
+   Smoke needs to occlude, which means it has to blend over what is behind it. */
+int wubu_splat_alpha(uint8_t *rgb, float *zb, int w, int h, const float *s, int n, float edge)
+{
+    int drawn = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *q = s + i * 8;
+        float cx = q[0], cy = q[1], z = q[2], rad = q[3];
+        float a0 = q[7];
+        if (rad <= 0.25f || z <= 0.0f || a0 <= 0.002f) continue;
+        int x0 = (int)(cx - rad), x1 = (int)(cx + rad) + 1;
+        int y0 = (int)(cy - rad), y1 = (int)(cy + rad) + 1;
+        if (x1 < 0 || y1 < 0 || x0 >= w || y0 >= h) continue;
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > w - 1) x1 = w - 1;
+        if (y1 > h - 1) y1 = h - 1;
+        float inv = 1.0f / rad;
+        for (int y = y0; y <= y1; ++y) {
+            float dy = (y + 0.5f - cy) * inv;
+            for (int x = x0; x <= x1; ++x) {
+                float dx = (x + 0.5f - cx) * inv;
+                float d2 = dx * dx + dy * dy;
+                if (d2 > 1.0f) continue;
+                int idx = y * w + x;
+                if (z > zb[idx] + 0.02f) continue;
+                /* the falloff exponent is per-effect, not a constant: an a^6 edge is right for smoke
+                   (soft, occluding) and makes dust invisible long before its centre */
+                float a = (1.0f - d2);
+                if (edge > 0.01f) a = powf(a, edge);
+                a *= a0;
+                int o = idx * 3;
+                for (int c = 0; c < 3; ++c) {
+                    float v = rgb[o + c] * (1.0f - a) + q[4 + c] * 255.0f * a;
+                    rgb[o + c] = (uint8_t)(v > 255.0f ? 255.0f : v);
+                }
+                drawn++;
+            }
+        }
+    }
+    return drawn;
+}
+
 /* sprites: s = [sx, sy, depth, radius, r, g, b] per particle, already projected by the caller.
  * Additive, depth-tested, with a smooth falloff so a puff has a soft edge instead of a hard disc. */
 int wubu_splat(uint8_t *rgb, float *zb, int w, int h, const float *s, int n)
