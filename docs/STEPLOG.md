@@ -1767,6 +1767,26 @@ void wu_test_y4m_7_a(void)
 - **Suite: 388/388.** Largest hand-written file in `src/` is now **`wu_tests_pcf_1.c` at 463 lines**; nothing exceeds
   the ceiling.
 
+### Step 0092 — the queue item that measurement killed
+- **Item 6 asked for tile-based binning** on the premise that "bands already parallelise; binning triangles per tile
+  would cut the per-band iteration over every triangle". The premise is a guess about where time goes, so it was
+  measured before being built.
+- **`tools/tilebench.c`** (new): builds an N-node grid scene, renders deferred at a settable resolution, prints the
+  hash, the covered count and **min-of-N** time for one and four threads. 400 nodes, hash **`3bca065d8f6c2fb0`**,
+  518,400 px covered.
+- **The decomposition:** **1.01 ms at 54×96** (5,184 px) versus **94.44 ms at 540×960** (518,400 px). Traversing all
+  400 nodes, transforming and projecting every triangle, costs about **one millisecond**. The frame is ~93 ms of
+  pixel work.
+- **Therefore binning can save at most ~1 %** and adds an index build to every frame. The item's gate ("a scene with
+  400+ primitives shows a lower total ms") would be satisfied only by noise — the same build measured **82.00 ms** and
+  **132.42 ms** on separate four-thread runs.
+- **Closed without code.** A queue is a list of hypotheses, not a list of orders; spending a day implementing a
+  binning index to shave a millisecond out of ninety-four is how a project gets slower and more complex at once.
+- **What the measurement did open:** per-pixel cost is **73 ns/px at 180×320** and **182 ns/px at 540×960** — 2.5×
+  worse per pixel at full resolution, which is the signature of cache misses in the G-buffer rather than arithmetic.
+  That is a real target and it is now item 8, with its own numbers.
+- **Suite: 388/388.**
+
 ---
 
 ## Standing gates

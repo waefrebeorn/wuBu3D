@@ -18,14 +18,29 @@ Rules:
 
 ## OPEN
 
+### 11. Per-pixel shading is memory-bound, not arithmetic-bound
+Measured with `tools/tilebench.c` at 400 nodes: **73 ns/px at 180×320** and **182 ns/px at 540×960** — the same
+shader, 2.5× the cost per pixel at full resolution, which is the signature of cache misses. The deferred G-buffer
+keeps albedo (3 bytes), normal (12 bytes), world position (12 bytes) and depth (4 bytes) per pixel and reads all of
+them in `shade_pass`, so a 540×960 frame touches ~15 MB per pass on a box with a shared, small cache.
+Gate: identical image hash, and the same scene rendered at the same resolution measures a lower min-of-N ms.
+Candidate fixes, cheapest first: store the normal as 3 signed bytes or octahedral-encoded 2 bytes instead of 12;
+store depth in the same structure as world position so one cache line serves both; shade in tiles that fit in L2
+instead of scanning full rows.
 
-### 6. Tile-based binning for the threaded path
-Bands already parallelise; binning triangles per tile would cut the per-band iteration over every
-triangle. Gate: identical image, and a scene with 400+ primitives shows a lower total ms.
 
 ---
 
 ## DONE
+
+### 6. Tile-based binning for the threaded path — REFUTED WITH NUMBERS, not implemented
+The item assumed the per-band iteration over every triangle was a real cost. Measured on a 400-node grid scene
+(`tools/tilebench.c`, min-of-3, 540x960): **1.01 ms at 54x96** (5,184 px) against **94.44 ms at 540x960** (518,400 px).
+Traversing and setting up all 400 nodes costs about **1 ms**; the other ~93 ms is rasterising and shading pixels.
+Binning could therefore save at most ~1 % while adding an index build, and the item's own gate — "400+ primitives
+shows a lower total ms" — would pass only as noise. Four threads measured **82.00 ms** and **132.42 ms** on separate
+runs of the same build, so the box cannot even resolve a 1 ms difference. Closed without code.
+
 
 ### 7. 16-bit output (PPM P6 → PNM maxval 65535) — DONE
 `src/wu_iout.{c,h}`: `ppm16_write/read/levels`, maxval 65535, big-endian. Gate passes with room: a 1024-step
