@@ -198,6 +198,96 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
     free(dqs);
 }
 
+/* ---------------------------------------------------------------- weight field cleanup */
+
+int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
+{
+    if (!m || !off || !adj || m->n < 1) return -1;
+    int n = m->n * 4;
+    int *deg = (int *)calloc((size_t)n, sizeof(int));
+    if (!deg) return -2;
+    /* count: two corner slots are neighbours when they sit within a hair of each other */
+    for (int i = 0; i < n; ++i) {
+        V3 pi = m->q[i / 4].v[i % 4];
+        for (int j = 0; j < n; ++j) {
+            if (i == j) continue;
+            V3 pj = m->q[j / 4].v[j % 4];
+            V3 d = vsub(pi, pj);
+            if (vdot(d, d) < 1e-10f) deg[i]++;
+        }
+    }
+    int *o = (int *)malloc((size_t)(n + 1) * sizeof(int));
+    if (!o) { free(deg); return -2; }
+    o[0] = 0;
+    for (int i = 0; i < n; ++i) o[i + 1] = o[i] + deg[i];
+    int *a = (int *)malloc((size_t)(o[n] ? o[n] : 1) * sizeof(int));
+    if (!a) { free(deg); free(o); return -2; }
+    int *fill = (int *)calloc((size_t)n, sizeof(int));
+    if (!fill) { free(deg); free(o); free(a); return -2; }
+    for (int i = 0; i < n; ++i) {
+        V3 pi = m->q[i / 4].v[i % 4];
+        for (int j = 0; j < n; ++j) {
+            if (i == j) continue;
+            V3 d = vsub(pi, m->q[j / 4].v[j % 4]);
+            if (vdot(d, d) < 1e-10f) a[o[i] + fill[i]++] = j;
+        }
+    }
+    free(deg); free(fill);
+    *off = o;
+    *adj = a;
+    return 0;
+}
+
+int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int iters, float lambda)
+{
+    if (!W || !off || !adj || n < 1 || bones < 1) return -1;
+    float lam = clampf(lambda, 0.0f, 1.0f);
+    float *tmp = (float *)malloc((size_t)n * bones * sizeof(float));
+    if (!tmp) return -2;
+    for (int it = 0; it < iters; ++it) {
+        memcpy(tmp, W, (size_t)n * bones * sizeof(float));
+        for (int v = 0; v < n; ++v) {
+            int s = off[v], e = off[v + 1];
+            if (e <= s) continue;                       /* no neighbours: leave it alone */
+            float inv = 1.0f / (float)(e - s);
+            for (int b = 0; b < bones; ++b) {
+                float acc = 0.0f;
+                for (int i = s; i < e; ++i) acc += tmp[(size_t)adj[i] * bones + b];
+                acc *= inv;
+                W[(size_t)v * bones + b] =
+                        (1.0f - lam) * tmp[(size_t)v * bones + b] + lam * acc;
+            }
+            float sum = 0.0f;
+            for (int b = 0; b < bones; ++b) sum += W[(size_t)v * bones + b];
+            if (sum > 1e-8f)
+                for (int b = 0; b < bones; ++b) W[(size_t)v * bones + b] /= sum;
+        }
+    }
+    free(tmp);
+    return 0;
+}
+
+int skin_topk(float *W, int n, int bones, int k)
+{
+    if (!W || n < 1 || bones < 1) return -1;
+    if (k < 1) k = 1;
+    if (k > bones) k = bones;
+    for (int v = 0; v < n; ++v) {
+        float *w = W + (size_t)v * bones;
+        for (int i = 0; i < bones; ++i)                 /* selection sort: bones is small */
+            for (int j = i + 1; j < bones; ++j)
+                if (w[j] > w[i]) { float t = w[i]; w[i] = w[j]; w[j] = t; }
+        for (int b = k; b < bones; ++b) w[b] = 0.0f;
+        float sum = 0.0f;
+        for (int b = 0; b < bones; ++b) sum += w[b];
+        if (sum > 1e-8f)
+            for (int b = 0; b < bones; ++b) w[b] /= sum;
+        else
+            w[0] = 1.0f;
+    }
+    return 0;
+}
+
 int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
                              float falloff, float *W)
 {

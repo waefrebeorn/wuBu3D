@@ -28,7 +28,7 @@ leaving the original is what created the problem.
 | `wuburaster.c` | 741 | `wu_raster` | **partly ingested** — its OIT weighting became `wu_vis::oit_add`; the rest is the older rasteriser |
 | `render2.c` | 559 | `wu_shade` / `wu_raster` | per-feature check against what already exists; port only the gaps |
 | `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
-| `rig.c` | 387 | `wu_skin` | triangle-adjacency skinning (`wubu_skin`), `skin_topk`, `smooth_weights`, `fabrik`, `autorig` |
+| `rig.c` | 387 | **PARTLY PORTED** → `wu_skin` (`skin_adjacency_quads`, `skin_smooth`, `skin_topk`, `fabrik` in `wu_ik`). Still here: `wubu_skin` (per-triangle distance weights), `autorig` (15-joint skeleton) |
 | `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
 | `shade.c` | 371 | `wu_shade` | normal mapping (`wubu_nmap`), alpha cut (`wubu_alpha_cut`), fog, G-buffer writer |
 | `wubumesh.c` | 365 | **PARTLY PORTED** → `wu_mesh` (`mesh_transform`, `mesh_bounds`). Still here: grid weld, corner normals, QEM simplify |

@@ -26,6 +26,7 @@ Matrices are the engine's row-major 4x4 with translation in m[3], m[7], m[11] â€
 #include <string.h>
 
 #include "wu_math.h"
+#include "wu_mesh.h"   /* adjacency is built over quad corners */
 
 /* Rest bone (ra->rb) mapped onto its posed position (pa->pb): a rigid transform, no twist. */
 void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16]);
@@ -41,5 +42,19 @@ int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *p
                              float falloff, float *W);
 
 float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest);
+
+/* --- weight field cleanup, ingested from legacy/rig.c --------------------------------------------- */
+
+/* Neighbour lists over quad-corner slots (vertex i = quad*4 + corner): corners at the same position are
+   neighbours, which is what makes a seam smooth across two quads. Caller frees both arrays. */
+int skin_adjacency_quads(const Mesh *m, int **off, int **adj);
+
+/* Laplacian smoothing of the weight field: each vertex moves `lambda` toward the mean of its neighbours,
+   then the row is renormalised so a weight cannot drift off 1.0 over iterations. */
+int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int iters, float lambda);
+
+/* Keep the `k` largest weights per vertex, zero the rest, renormalise â€” the pass that makes a skin cheap
+   enough for a vertex shader without changing where the surface goes. */
+int skin_topk(float *W, int n, int bones, int k);
 
 #endif /* WU_WU_SKIN_H */

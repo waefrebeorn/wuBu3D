@@ -445,6 +445,24 @@ without the fix is not recorded here.
   engine has one primitive; a 4-gon must stay one quad. Fixed before the count assertion could go green.
 - **STATUS: PARTLY CLOSED** — `wubumesh.c` keeps grid weld, corner normals and QEM simplification.
 
+### Step 0030 — the weight field gets the cleanup pass a real rig needs
+- **Claim:** importing `rig.c`'s smoothing and top-k is what turns "weights exist" into "weights are usable":
+  a seam where two quads disagree about a bone is the classic hard crease, and a row with eight non-zero
+  bones is too expensive to ship.
+- **Evidence:** `wu_skin` gained `skin_adjacency_quads` (CSR over quad-corner slots, neighbours by position),
+  `skin_smooth` (Laplacian, renormalised each iteration) and `skin_topk` (keep k, renorm). Five assertions,
+  suite **130/130**:
+  - adjacency links the shared seam — **4 edges** across two quads;
+  - smoothing bleeds a lone weight across the seam — bone 1 goes **1.000 → 0.500**;
+  - the row stays normalised (1.00000);
+  - **negative control** — a uniform field is a fixed point (0.5000 / 0.5000);
+  - top-2 of (0.5, 0.3, 0.15, 0.05) → (**0.625, 0.375**, 0, 0).
+- **The first version of the smoothing test was wrong, not the code:** it put the lone weight on a *free*
+  corner with no neighbours, and smoothing correctly left it at 1.000. A corner only smooths if something
+  shares its position — which is the whole point of adjacency, and a good reminder that a failing assertion
+  usually describes the author's model, not the program.
+- **STATUS: PARTLY CLOSED** — `rig.c` keeps `wubu_skin` (per-triangle distances) and `autorig`.
+
 ---
 
 ## Standing gates

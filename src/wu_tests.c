@@ -1353,5 +1353,48 @@ void test_all(void)
               "mesh: transform moves the whole mesh -> x %.2f..%.2f", lo.x, hi.x);
         mesh_free(&src); mesh_free(&back); mesh_free(&tri);
     }
+
+    /* --- weight field cleanup: smoothing across a seam, and the top-k pass a vertex shader needs --- */
+    {
+        /* two quads sharing an edge; corner slots are 0..7 */
+        Mesh m;
+        mesh_init(&m);
+        mesh_push(&m, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,1), 1,1,1));
+        mesh_push(&m, quad_make(v3(1,0,0), v3(2,0,0), v3(2,1,0), v3(1,1,0), v3(0,0,1), 1,1,1));
+        int *off = NULL, *adj = NULL;
+        int rc = skin_adjacency_quads(&m, &off, &adj);
+        CHECK(rc == 0 && off[8] > 0, "skin: quad adjacency links the shared seam -> %d edges", off ? off[8] : -1);
+
+        /* corner 1 of quad 0 (1,0,0) and corner 0 of quad 1 (1,0,0) are the same point */
+        int nv = 8, bones = 2;
+        float *W = (float *)calloc((size_t)nv * bones, sizeof(float));
+        for (int i = 0; i < nv; ++i) W[i * 2] = 1.0f;      /* everything on bone 0 */
+        /* corner slot 1 is (1,0,0) on quad 0; slot 4 is the same point on quad 1 — that pair is the seam,
+           so it is the one place a lone weight has neighbours to bleed into (a free corner has none and
+           smoothing must leave it alone, which is why the first version of this test failed at 1.000). */
+        W[1 * 2] = 0.0f; W[1 * 2 + 1] = 1.0f;              /* one seam corner on bone 1 */
+        skin_smooth(W, nv, bones, off, adj, 6, 0.5f);
+        CHECK(W[1 * 2 + 1] < 0.95f && W[1 * 2 + 1] > 0.05f,
+              "skin: smoothing bleeds a lone weight across the seam -> bone1 %.3f", W[1 * 2 + 1]);
+        float sum = W[1 * 2] + W[1 * 2 + 1];
+        CHECK(fabsf(sum - 1.0f) < 1e-5f, "skin: smoothing keeps the row normalised -> %.5f", sum);
+
+        /* negative control: a uniform field is a fixed point of smoothing */
+        for (int i = 0; i < nv * bones; ++i) W[i] = 0.5f;
+        skin_smooth(W, nv, bones, off, adj, 6, 0.5f);
+        CHECK(fabsf(W[0] - 0.5f) < 1e-6f && fabsf(W[7] - 0.5f) < 1e-6f,
+              "skin: a uniform weight field stays uniform -> %.4f / %.4f", W[0], W[7]);
+
+        /* top-k: keep the two strongest of four, renormalise */
+        float row[4] = {0.5f, 0.3f, 0.15f, 0.05f};
+        skin_topk(row, 1, 4, 2);
+        CHECK(fabsf(row[0] - 0.625f) < 1e-5f && fabsf(row[1] - 0.375f) < 1e-5f &&
+              row[2] == 0.0f && row[3] == 0.0f,
+              "skin: top-2 keeps the strongest and renormalises -> (%.3f, %.3f, %.0f, %.0f)",
+              row[0], row[1], row[2], row[3]);
+
+        free(off); free(adj); free(W);
+        mesh_free(&m);
+    }
 }
 
