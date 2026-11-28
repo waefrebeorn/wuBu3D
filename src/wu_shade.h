@@ -15,6 +15,10 @@ void exp_lut_init(void);
 float fast_exp_neg(float);
 float shadow_at_taps(Frame *, V3 , int , float);
 float shadow_at(Frame *, V3);
+/* Receiver offset along its own normal, in shadow texels. See shadow_at_n(). */
+#define SHADOW_NORMAL_OFFSET 1.5f
+float shadow_at_n(Frame *, V3 , V3);
+float shadow_at_n_taps(Frame *, V3 , V3 , int , float);
 void shade_pixel(Frame *, Cam *, V3 , V3 , const uint8_t col[3], float , float o[3]);
 
 /* The rim's reciprocal length: 1/sqrtf without the division. Accurate to 1 ulp after its Newton step, so the

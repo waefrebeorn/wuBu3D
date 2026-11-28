@@ -62,8 +62,13 @@ void wu_test_pcf_1(void)
             for (size_t i = 0; i < n; ++i) {
                 int cov = a.zb[i] < 1e30f;
                 V3 wp = v3(a.gwp[i * 3], a.gwp[i * 3 + 1], a.gwp[i * 3 + 2]);
-                s1[i] = cov ? shadow_at_taps(&a, wp, 1, 1.0f) : 1.0f;
-                s9[i] = cov ? shadow_at_taps(&b, wp, 9, 1.0f) : 1.0f;
+                /* capture with the sampler the SHADER runs, including the receiver's normal offset. Capturing with
+                   the un-offset shadow_at_taps made this invariant compare two different functions: a pixel whose
+                   1-tap and 9-tap terms agreed could still shade differently, because the offset had moved both
+                   samples into different texels than the capture predicted. */
+                V3 nn = v3(a.gnrm[i * 3], a.gnrm[i * 3 + 1], a.gnrm[i * 3 + 2]);
+                s1[i] = cov ? shadow_at_n_taps(&a, wp, nn, 1, 1.0f) : 1.0f;
+                s9[i] = cov ? shadow_at_n_taps(&b, wp, nn, 9, 1.0f) : 1.0f;
             }
 
             int drawn = 0;

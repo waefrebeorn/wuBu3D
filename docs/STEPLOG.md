@@ -2280,6 +2280,32 @@ void wu_test_y4m_7_a(void)
 - **Still open, and written down rather than smoothed over:** the ceiling is **unlit** (black lid) because there is no
   bounce light — a bright floor in a room would light it. And the wall is a flat card, not a room corner.
 
+### Step 0112 — the spots were acne, and the wall was a card
+- **Reported from a 4x crop of a box face**: a regular lattice of dark spots. Not a shadow. Rendering the same crop with
+  `shadow_build` disabled showed a perfectly clean face — so the shadow map was shading a lit surface.
+- **Cause: acne.** `f->shadow.bias` is measured along the LIGHT's axis, so it is the right size only for a surface facing
+  the light. On a face near edge-on to the key, depth changes across one shadow texel by `texel_world · tan(angle)`, and
+  no constant covers that — each texel shadowed itself. The shader's own comment already described the symptom
+  ("screen-door dither") without fixing it at the source.
+- **Fix: a normal-offset bias.** `shadow_at_n()` pushes the receiver `1.5 · texel_world` along its own normal before
+  sampling, so the sample lands on the surface whose depth was stored. `shadow_at()` stays as a zero-offset wrapper, so
+  every earlier caller keeps its exact result; `shadow_at_n_taps()` carries one offset implementation.
+- **A gate caught the change, correctly.** *"interior px with an unchanged term shade identically"* failed with 832 pixels
+  off by up to 13 — because the test captured the term with the OLD sampler while the shader had moved to the new one,
+  i.e. it was comparing two different functions. The capture was pointed at the shader's own sampler; the assertion was
+  not loosened.
+- **The acne was hiding a second fault.** With the lattice gone the dust read as bright **plus signs**: a mote covering
+  0.03 of a pixel was painted at full strength and FXAA smeared each one into a cross. `ps_splat` now weights a sprite
+  by its coverage (`rad²` below one pixel), so a sub-pixel mote is faint rather than hard.
+- **The wall was a card.** One tilted quad whose bottom edge stopped under the floor and whose ends stopped in mid-air —
+  the set read as a stage flat with void behind it. Replaced by a **room**: four walls, floor and lid, fixed in world
+  space (x ±6, z −6…+3.6, y 0…3.0), so the shots move the camera through a room instead of past a billboard.
+- **A bounce light** in the rig's free fourth slot (dim, warm, 0.35 m up, floor-tinted) is the one-bounce approximation
+  that a point key cannot give: without it the ceiling measured a mean of 15/255 and read as a black lid.
+- **Gates:** `pedantic` clean **65 TUs**, header_check 54/54, size_gate PASS (28 lines under), lua_gate PASS, wet_gate
+  PASS, `flags_gate` PASS with **six** connected flags and a new baseline `283d292b242843e00aacefa790403c8e`,
+  dupcheck 0, suite **430/430**.
+
 ---
 
 ## Standing gates

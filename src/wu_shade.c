@@ -107,6 +107,29 @@ float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
     return (float)lit / (float)n;
 }
 
+/* Normal-offset bias.
+   A depth bias is measured along the LIGHT's axis, so it is only the right size for a surface perpendicular to that axis.
+   On a face that is nearly edge-on to the light, the depth across one shadow texel changes by `texel_world · tan(angle)`,
+   which no constant can cover — the face shadows itself in a lattice of dark spots, one per texel, which is exactly what
+   the box faces showed and what reads at a glance as dirt or a texture.
+   Pushing the RECEIVER along its own normal by about one texel removes the ambiguity instead of out-bidding it: the
+   sample then lands on the surface the depth actually stored. The old `shadow_at` stays as a zero-offset wrapper so every
+   caller and test written before this keeps its exact result. */
+float shadow_at_n_taps(Frame *f, V3 p, V3 n, int taps, float spacing)
+{
+    if (f->shadow.smap && f->shadow.ssize > 0) {
+        const float *m = f->shadow.mat;
+        float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+        if (z > 0.05f) {
+            float texel_world = 2.0f * z * f->shadow.tan / (float)f->shadow.ssize;
+            p = vadd(p, vmul(n, texel_world * SHADOW_NORMAL_OFFSET));
+        }
+    }
+    return shadow_at_taps(f, p, taps, spacing);
+}
+
+float shadow_at_n(Frame *f, V3 p, V3 n) { return shadow_at_n_taps(f, p, n, f->shadow.pcf, f->shadow.pcf_texels); }
+
 float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->shadow.pcf_texels); }
 
 /* ---------------------------------------------------------------- the rim's reciprocal length
@@ -175,7 +198,9 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         sg += k * f->lcol[l].y;
         sb += k * f->lcol[l].z;
     }
-    float sh = 0.35f + 0.65f * shadow_at(f, wp);
+    /* the normal-offset sampler: this is the one place the surface normal is known, and without it a face near edge-on to
+       the key shadows itself in a lattice of one dark spot per shadow texel */
+    float sh = 0.35f + 0.65f * shadow_at_n(f, wp, nrm);
     sr *= sh; sg *= sh; sb *= sh;
     V3 vd = vsub(cam->eye, wp);
     /* The rim needs |n.v| with v normalised, and nothing else needs the vector. Forming `ev` costs a sqrtss

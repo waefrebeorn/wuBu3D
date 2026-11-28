@@ -134,8 +134,13 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
         if (vp.z <= 0.05f) continue;                       /* behind the near plane */
         float sx, sy, sz;
         cam_project(cam, vp, &sx, &sy, &sz);
-        float rad = q->size * cam->f / vp.z * 0.5f;
-        if (rad < 0.5f) rad = 0.5f;
+        float rad_raw = q->size * cam->f / vp.z * 0.5f;
+        /* A mote smaller than a pixel still has to carry only the light it scatters: paint it at full strength and it is
+           a hard white pixel that the AA pass then smears into a plus sign — which is what the dust looked like at 4x
+           zoom once the acne was gone. Coverage scales the sprite's weight, not its size. */
+        float cov = rad_raw < 1.0f ? rad_raw * rad_raw : 1.0f;
+        if (cov <= 0.0f) continue;
+        float rad = rad_raw < 0.5f ? 0.5f : rad_raw;
         int x0 = (int)(sx - rad), x1 = (int)(sx + rad);
         int y0 = (int)(sy - rad), y1 = (int)(sy + rad);
         if (x1 < 0 || y1 < 0 || x0 >= f->w || y0 >= f->h) continue;
@@ -151,6 +156,7 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
                 if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
                 float lit = ps->light_scale > 0.0f ? ps_lit(f, q->pos) * ps->light_scale : 1.0f;
                 if (lit > 1.0f) lit = 1.0f;
+                lit *= cov;
                 for (int c = 0; c < 3; ++c) {
                     float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * 255.0f * lit;
                     float dst = (float)f->rgb[idx * 3 + c];
