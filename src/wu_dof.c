@@ -1,6 +1,7 @@
 /* wu_dof implementation: separable running-sum blur at three radii, composited by CoC. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_dof.h"
+#include "wu_blur.h"
 
 #include <string.h>
 
@@ -29,61 +30,6 @@ float dof_coc(const Frame *f, int x, int y, DofParams p)
     return clamp01(fabsf(z - p.focus_z) / band);
 }
 
-/* one separable box blur of `src` into `dst`, radius r, both w*h*3. Horizontal then vertical. */
-static void box_blur(const uint8_t *src, uint8_t *dst, int w, int h, int r)
-{
-    if (r < 1) { memcpy(dst, src, (size_t)w * h * 3); return; }
-    uint8_t *tmp = malloc((size_t)w * h * 3);
-    if (!tmp) { memcpy(dst, src, (size_t)w * h * 3); return; }
-    int span = 2 * r + 1;
-
-    /* horizontal */
-    for (int y = 0; y < h; ++y) {
-        const uint8_t *row = src + (size_t)y * w * 3;
-        uint8_t *out = tmp + (size_t)y * w * 3;
-        int sr = 0, sg = 0, sb = 0;
-        for (int k = -r; k <= r; ++k) {
-            int xx = k < 0 ? 0 : (k >= w ? w - 1 : k);
-            sr += row[xx * 3]; sg += row[xx * 3 + 1]; sb += row[xx * 3 + 2];
-        }
-        for (int x = 0; x < w; ++x) {
-            out[x * 3] = (uint8_t)(sr / span);
-            out[x * 3 + 1] = (uint8_t)(sg / span);
-            out[x * 3 + 2] = (uint8_t)(sb / span);
-            int add = x + r + 1, sub = x - r;
-            add = add >= w ? w - 1 : add;
-            sub = sub < 0 ? 0 : sub;
-            sr += row[add * 3] - row[sub * 3];
-            sg += row[add * 3 + 1] - row[sub * 3 + 1];
-            sb += row[add * 3 + 2] - row[sub * 3 + 2];
-        }
-    }
-    /* vertical */
-    for (int x = 0; x < w; ++x) {
-        int sr = 0, sg = 0, sb = 0;
-        for (int k = -r; k <= r; ++k) {
-            int yy = k < 0 ? 0 : (k >= h ? h - 1 : k);
-            const uint8_t *p = tmp + ((size_t)yy * w + x) * 3;
-            sr += p[0]; sg += p[1]; sb += p[2];
-        }
-        for (int y = 0; y < h; ++y) {
-            uint8_t *out = dst + ((size_t)y * w + x) * 3;
-            out[0] = (uint8_t)(sr / span);
-            out[1] = (uint8_t)(sg / span);
-            out[2] = (uint8_t)(sb / span);
-            int add = y + r + 1, sub = y - r;
-            add = add >= h ? h - 1 : add;
-            sub = sub < 0 ? 0 : sub;
-            const uint8_t *pa = tmp + ((size_t)add * w + x) * 3;
-            const uint8_t *ps = tmp + ((size_t)sub * w + x) * 3;
-            sr += pa[0] - ps[0];
-            sg += pa[1] - ps[1];
-            sb += pa[2] - ps[2];
-        }
-    }
-    free(tmp);
-}
-
 int dof_pass(Frame *f, DofParams p)
 {
     if (!f->rgb || !f->zb || f->w <= 0 || f->h <= 0) return 0;
@@ -97,7 +43,7 @@ int dof_pass(Frame *f, DofParams p)
             for (int k = 0; k < i; ++k) free(lvl[k]);
             return 0;
         }
-        box_blur(f->rgb, lvl[i], w, h, dof_level_radius(p, i));
+        blur_rgb8(f->rgb, lvl[i], w, h, dof_level_radius(p, i));
     }
 
     uint8_t *out = malloc((size_t)n);

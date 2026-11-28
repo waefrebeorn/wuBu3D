@@ -3,6 +3,7 @@
 #include "wu_tests.h"
 #include "wu_dof.h"
 #include "wu_lut.h"
+#include "wu_post.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1037,6 +1038,77 @@ void test_all(void)
             lut_free(&sw2);
             frame_release(&fr);
         }
+    }
+
+    /* --- post stack: the tonemap's shoulder, bloom that spills and does not invent light below its
+       threshold, and a grain that is deterministic per seed --- */
+    {
+        /* ACES fit: monotonic, and 1.0 does not clip flat at 1.0 */
+        CHECK(post_aces(0.18f) > 0.15f && post_aces(0.18f) < 0.35f,
+              "post: mid grey maps into the shoulder -> 0.18 -> %.3f", post_aces(0.18f));
+        CHECK(post_aces(4.0f) > 0.95f && post_aces(4.0f) <= 1.0f,
+              "post: a 4.0 highlight is compressed, not clipped -> %.3f", post_aces(4.0f));
+        CHECK(post_aces(0.5f) < post_aces(1.0f) && post_aces(1.0f) < post_aces(2.0f),
+              "post: tonemap is monotonic -> %.3f < %.3f < %.3f",
+              post_aces(0.5f), post_aces(1.0f), post_aces(2.0f));
+
+        int w = 96, h = 96, n = w * h;
+        float *img = (float *)calloc((size_t)n * 3, sizeof(float));
+        /* a single bright square in a black field */
+        for (int y = 40; y < 56; ++y)
+            for (int x = 40; x < 56; ++x)
+                for (int c = 0; c < 3; ++c) img[(y * w + x) * 3 + c] = 1.0f;
+        int mid = (48 * w + 48) * 3;
+        int halo = (48 * w + 62) * 3;            /* 6 px outside the square: inside two blurred radii */
+        float mid_before = img[mid], halo_before = img[halo];
+
+        PostParams p;
+        post_defaults(&p);
+        p.tonemap = 0;                            /* isolate bloom */
+        p.bloom_threshold = 0.5f;
+        p.bloom_strength = 1.0f;
+        p.bloom_radius = 6;
+        post_process(img, w, h, p);
+        CHECK(img[mid] >= mid_before - 1e-6f && img[halo] > halo_before + 0.01f,
+              "post: bloom spills past the highlight -> inside %.3f, halo %.3f (was %.3f)",
+              img[mid], img[halo], halo_before);
+
+        /* negative control: nothing above the threshold means bloom adds exactly nothing */
+        float *dark = (float *)calloc((size_t)n * 3, sizeof(float));
+        for (int i = 0; i < n * 3; ++i) dark[i] = 0.30f;
+        PostParams pd = p;
+        pd.bloom_threshold = 0.9f;
+        post_process(dark, w, h, pd);
+        int same = 1;
+        for (int i = 0; i < n * 3; ++i) if (fabsf(dark[i] - 0.30f) > 1e-5f) same = 0;
+        CHECK(same, "post: a frame under the bloom threshold is untouched");
+
+        /* vignette darkens the corner and leaves the centre alone */
+        float *vig = (float *)calloc((size_t)n * 3, sizeof(float));
+        for (int i = 0; i < n * 3; ++i) vig[i] = 0.8f;
+        PostParams pv;
+        post_defaults(&pv);
+        pv.tonemap = 0; pv.vignette = 0.6f;
+        post_process(vig, w, h, pv);
+        CHECK(vig[mid] > 0.75f && vig[0] < 0.6f,
+              "post: vignette keeps the centre (%.3f) and darkens the corner (%.3f)", vig[mid], vig[0]);
+
+        /* grain is deterministic for a seed and different for another */
+        float *g1 = (float *)calloc((size_t)n * 3, sizeof(float));
+        float *g2 = (float *)calloc((size_t)n * 3, sizeof(float));
+        for (int i = 0; i < n * 3; ++i) { g1[i] = 0.5f; g2[i] = 0.5f; }
+        PostParams pg;
+        post_defaults(&pg);
+        pg.tonemap = 0; pg.grain = 0.2f; pg.seed = 7;
+        post_process(g1, w, h, pg);
+        post_process(g2, w, h, pg);
+        int identical = memcmp(g1, g2, (size_t)n * 3 * sizeof(float)) == 0;
+        PostParams pg2 = pg; pg2.seed = 8;
+        post_process(g2, w, h, pg2);
+        CHECK(identical && memcmp(g1, g2, (size_t)n * 3 * sizeof(float)) != 0,
+              "post: grain is seeded -> same seed identical, new seed differs");
+
+        free(img); free(dark); free(vig); free(g1); free(g2);
     }
 }
 

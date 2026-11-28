@@ -333,6 +333,31 @@ without the fix is not recorded here.
   `Scene`); the fix is to anchor include edits on the surrounding lines, never on a lone include.
 - **STATUS: CLOSED** — `legacy/lut.c` deleted.
 
+### Step 0024 — the post stack, and the blur stops existing twice
+- **Claim:** the engine had no glare, no vignette and no grain — the three things a comp adds in its last
+  ten minutes — and the legacy `fx.c` had them alongside a *second* copy of `box_blur`, next to the one
+  `wu_dof` had just grown.
+- **Evidence:** `src/wu_blur.c` writes the separable box blur once as a macro template and instantiates it
+  for `uint8_t` and `float`; `wu_dof` now calls it, and the demo frame is **byte-identical** across that
+  refactor (1,555,215-byte PPM compared before and after). `src/wu_post.c` adds tonemap (ACES fit), bloom
+  (threshold → two shared-blur passes → additive), vignette, chromatic aberration and seeded grain.
+  Seven assertions, suite **97/97**:
+  - mid grey 0.18 → **0.267**, a 4.0 highlight → **0.973** (compressed, not clipped), monotonic
+    (0.616 < 0.804 < 0.915);
+  - bloom spills: 6 px outside the highlight the halo goes 0.000 → **0.053** while the highlight itself
+    rises to 1.363;
+  - **negative control:** a frame whose maximum sits under the threshold comes back byte-for-byte
+    unchanged — bloom cannot invent light;
+  - vignette keeps the centre (0.800) and takes the corner to 0.320;
+  - grain is seeded: same seed byte-identical, a new seed differs.
+- **Order fixed in code, not in a comment:** linearise → exposure → tonemap → bloom → lens. Blooming after
+  the tonemap keeps the threshold in display units, so a threshold does not move when exposure does.
+- **Metric lesson:** the first bloom assertion sampled 14 px out and read exactly 0.000 — two 6-px box
+  passes reach 12. The test was wrong, not the bloom; sampling just outside the blur radius is measuring
+  the absence of the algorithm.
+- **STATUS: PARTLY CLOSED** — `fx.c` keeps `rays` and `mblur_acc`; the file is not deleted until they are
+  ported.
+
 ---
 
 ## Standing gates

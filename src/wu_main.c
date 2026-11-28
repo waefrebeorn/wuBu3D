@@ -3,6 +3,7 @@
 #include "wu_main.h"
 #include "wu_dof.h"
 #include "wu_lut.h"
+#include "wu_post.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -87,6 +88,21 @@ void render_demo(void)
     int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
 
     /* a shop sign, in world, the way these films tell their story */
+    /* The post stack runs on the graded image: bloom picks the sign's highlights off the wall, a light
+       vignette holds the eye in the middle, and grain keeps the flat areas from looking like plastic. */
+    {
+        PostParams post;
+        post_defaults(&post);
+        post.tonemap = 0;            /* already display-referred after the grade: no second curve */
+        post.bloom_threshold = 0.55f;
+        post.bloom_strength = 0.55f;
+        post.bloom_radius = 6;
+        post.vignette = 0.35f;
+        post.grain = 0.02f;
+        post.seed = 11;
+        post_frame(&f, post);
+    }
+
     /* mood first, then type: a grade applied after the sign turned cream vinyl into dark blue and
        made it unreadable in the rain. Everything painted runs after the grade. */
     grade_pass(&f, GRADE_NIGHT);

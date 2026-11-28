@@ -1,0 +1,132 @@
+/* wu_post implementation. */
+#define _POSIX_C_SOURCE 200809L
+#include "wu_post.h"
+
+#include "wu_blur.h"
+
+float post_aces(float x)
+{
+    const float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
+    float v = (x * (a * x + b)) / (x * (c * x + d) + e);
+    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
+
+void post_linearise(const uint8_t *in, float *out, int n)
+{
+    if (!in || !out) return;
+    for (int i = 0; i < n * 3; ++i) {
+        float v = (float)in[i] * (1.0f / 255.0f);
+        out[i] = powf(v, 2.2f);                 /* the engine writes display-referred bytes */
+    }
+}
+
+void post_encode(const float *in, uint8_t *out, int n)
+{
+    if (!in || !out) return;
+    for (int i = 0; i < n * 3; ++i) {
+        float v = in[i] < 0.0f ? 0.0f : (in[i] > 1.0f ? 1.0f : in[i]);
+        out[i] = (uint8_t)(powf(v, 1.0f / 2.2f) * 255.0f + 0.5f);
+    }
+}
+
+void post_defaults(PostParams *p)
+{
+    if (!p) return;
+    p->exposure = 1.0f;
+    p->tonemap = 1;
+    p->bloom_threshold = 0.0f;
+    p->bloom_strength = 0.0f;
+    p->bloom_radius = 8;
+    p->vignette = 0.0f;
+    p->ca = 0.0f;
+    p->grain = 0.0f;
+    p->seed = 1;
+}
+
+static void bloom(float *rgb, int w, int h, float threshold, float strength, int radius)
+{
+    if (strength <= 0.0f || radius < 1) return;
+    int n = w * h * 3;
+    float *hot = (float *)malloc((size_t)n * sizeof(float));
+    if (!hot) return;
+    for (int i = 0; i < n; ++i) {
+        float v = rgb[i] - threshold;
+        hot[i] = v > 0.0f ? v : 0.0f;
+    }
+    /* two passes of the shared blur: a Gaussian to within quantisation, and the same edge behaviour as
+       the depth-of-field pass by construction */
+    blur_rgb_f32_inplace(hot, w, h, radius, 2);
+    for (int i = 0; i < n; ++i) rgb[i] += hot[i] * strength;
+    free(hot);
+}
+
+/* vignette, chromatic aberration, grain. CA is a per-channel radial scale: at the edge red samples a
+   little further out than blue, which is what a real lens does and what sells the frame as photographed. */
+static void lens(float *rgb, int w, int h, float vignette, float ca, float grain, int seed)
+{
+    float cx = (float)w * 0.5f, cy = (float)h * 0.5f;
+    float inv_r = 1.0f / sqrtf(cx * cx + cy * cy);
+    float *copy = NULL;
+    if (ca > 0.0f) {
+        copy = (float *)malloc((size_t)w * h * 3 * sizeof(float));
+        if (copy) memcpy(copy, rgb, (size_t)w * h * 3 * sizeof(float));
+    }
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int i = (y * w + x) * 3;
+            float dx = (float)x - cx, dy = (float)y - cy;
+            float rn = sqrtf(dx * dx + dy * dy) * inv_r;          /* 0 centre, 1 corner */
+            if (copy) {
+                for (int c = 0; c < 3; ++c) {
+                    float k = 1.0f + ca * (c == 0 ? 0.0035f : (c == 2 ? -0.0035f : 0.0f)) * (rn * rn);
+                    int sx = (int)(cx + dx * k), sy = (int)(cy + dy * k);
+                    if (sx < 0) sx = 0;
+                    if (sy < 0) sy = 0;
+                    if (sx >= w) sx = w - 1;
+                    if (sy >= h) sy = h - 1;
+                    rgb[i + c] = copy[(sy * w + sx) * 3 + c];
+                }
+            }
+            if (vignette > 0.0f) {
+                float v = 1.0f - vignette * rn * rn;
+                rgb[i] *= v; rgb[i + 1] *= v; rgb[i + 2] *= v;
+            }
+            if (grain > 0.0f) {
+                /* deterministic per pixel and seed: the same frame must grain the same way twice */
+                uint32_t hsh = (uint32_t)(x * 73856093u) ^ (uint32_t)(y * 19349663u) ^ (uint32_t)seed;
+                hsh ^= hsh >> 13; hsh *= 1274126177u; hsh ^= hsh >> 16;
+                float g = ((float)(hsh & 0xffff) / 65535.0f - 0.5f) * grain;
+                rgb[i] += g; rgb[i + 1] += g; rgb[i + 2] += g;
+            }
+        }
+    }
+    free(copy);
+}
+
+void post_process(float *rgb, int w, int h, PostParams p)
+{
+    if (!rgb || w <= 0 || h <= 0) return;
+    int n = w * h * 3;
+    float ex = p.exposure > 0.0f ? p.exposure : 1.0f;
+    if (ex != 1.0f)
+        for (int i = 0; i < n; ++i) rgb[i] *= ex;
+    for (int i = 0; i < n; ++i)
+        rgb[i] = p.tonemap ? post_aces(rgb[i]) : (rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]));
+    bloom(rgb, w, h, p.bloom_threshold, p.bloom_strength, p.bloom_radius);
+    lens(rgb, w, h, p.vignette, p.ca, p.grain, p.seed);
+    for (int i = 0; i < n; ++i)
+        if (rgb[i] < 0.0f) rgb[i] = 0.0f;
+}
+
+int post_frame(Frame *f, PostParams p)
+{
+    if (!f || !f->rgb || f->w <= 0 || f->h <= 0) return -1;
+    int n = f->w * f->h;
+    float *buf = (float *)malloc((size_t)n * 3 * sizeof(float));
+    if (!buf) return -2;
+    post_linearise(f->rgb, buf, n);
+    post_process(buf, f->w, f->h, p);
+    post_encode(buf, f->rgb, n);
+    free(buf);
+    return 0;
+}
