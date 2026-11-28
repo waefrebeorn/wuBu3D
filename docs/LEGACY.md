@@ -21,7 +21,7 @@ for the engine. `src/` now contains exactly the engine's 19 modules plus `wuapi.
 | `wubuskin.c` | 330 | **port queue** — skinning |
 | `visbuf.c` | 252 | **port queue** — visibility-buffer rasterisation, shade only what is visible |
 | `wubudenoise.c` | 236 | **port queue** — denoiser |
-| `fx.c` | 222 | **PARTLY PORTED** — tonemap, bloom, lens (vignette/CA/grain) and linearise/encode are now `src/wu_post.c`, and its private `box_blur` was replaced by the shared `src/wu_blur.c`. Still here: `rays` (god rays) and `mblur_acc` (subframe accumulation). File stays until those two are ported. |
+| `fx.c` | 222 | **PORTED** → `src/wu_post.c` (tonemap, bloom, lens, linearise/encode, rays, subframe accumulation) + the shared `src/wu_blur.c`. Its `rays` marched under 2 px per shot because the step divided by frame size; fixed in the port. File deleted here per the rule. |
 | `exr.c` | 206 | **port queue** — OpenEXR output with passes |
 | `model3.c` | 203 | **covered** — `wu_mesh` primitives (`mk_sphere/capsule/cone/torus/lathe`) |
 | `wubuobj.c` | 182 | **port queue** — OBJ IO |

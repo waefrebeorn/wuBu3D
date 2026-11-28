@@ -358,6 +358,22 @@ without the fix is not recorded here.
 - **STATUS: PARTLY CLOSED** — `fx.c` keeps `rays` and `mblur_acc`; the file is not deleted until they are
   ported.
 
+### Step 0025 — god rays and subframe accumulation, so fx.c can be deleted
+- **Claim:** two capabilities were still stranded in `legacy/fx.c`, which is why the previous step had to
+  mark the port "partly" done rather than claim it.
+- **Evidence:** `post_rays` and `post_accum` are in `src/wu_post.c`, three new assertions, suite **100/100**:
+  - rays carry light away from the source (0.077 at 8 px from the blob, 0.000 before the fix);
+  - **negative control** — a frame entirely under the threshold comes back untouched;
+  - four subframes of 1..4 accumulate to the mean **2.5**, from a buffer pre-filled with 99 (index 0 resets,
+    so a reused accumulator cannot leak the previous shot).
+- **Two bugs fixed in the port, both of the "looks like it works, produces nothing" kind:**
+  1. the march step divided by the frame *size*, so 24 samples travelled under 2 px and every shaft was
+     invisible — the divisor is the sample count, which spans the distance to the light;
+  2. the source image was sampled on the red channel alone, so a warm light tinted every shaft red. It is
+     sampled on luminance now.
+  Both were found by asserting the effect exists (0.077 > 0.01), not by reading the code.
+- **STATUS: CLOSED** — `legacy/fx.c` deleted.
+
 ---
 
 ## Standing gates

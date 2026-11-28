@@ -39,6 +39,16 @@ void post_defaults(PostParams *p);
 void post_process(float *rgb, int w, int h, PostParams p);
 int  post_frame(Frame *f, PostParams p);      /* 8-bit in, 8-bit out */
 
+/* Radial god-rays from a light position (lx, ly in 0..1 frame space): the volumetric stand-in that costs
+   nothing. Samples march toward the light with geometric decay, on LUMINANCE — the legacy version sampled
+   the red channel only, which tinted every shaft red when the light was warm. */
+void  post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, float strength,
+                int samples, float decay);
+
+/* Subframe accumulation: index 0 RESETS the buffer, so a reused accumulator can never leak the previous
+   shot into the next one. */
+void  post_accum(float *acc, const float *frame, int n, int index, int total);
+
 float post_aces(float x);                     /* exposed for the tests: the fit, not a black box */
 void  post_linearise(const uint8_t *in, float *out, int n);
 void  post_encode(const float *in, uint8_t *out, int n);

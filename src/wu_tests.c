@@ -1110,5 +1110,39 @@ void test_all(void)
 
         free(img); free(dark); free(vig); free(g1); free(g2);
     }
+
+    /* --- god rays and subframe accumulation: the last two pieces of legacy/fx.c --- */
+    {
+        int w = 96, h = 96, n = w * h;
+        float *r1 = (float *)calloc((size_t)n * 3, sizeof(float));
+        /* one small bright blob at the light position, black elsewhere */
+        for (int y = 44; y < 52; ++y)
+            for (int x = 44; x < 52; ++x)
+                for (int c = 0; c < 3; ++c) r1[(y * w + x) * 3 + c] = 1.0f;
+        int near_light = (48 * w + 40) * 3;      /* 8 px left of the blob, on the same row */
+        post_rays(r1, w, h, 0.5f, 0.5f, 0.5f, 1.0f, 24, 0.94f);
+        CHECK(r1[near_light] > 0.01f, "post: rays carry light away from the source -> %.3f", r1[near_light]);
+
+        /* negative control: a frame entirely under the threshold gets no shafts at all */
+        float *r2 = (float *)calloc((size_t)n * 3, sizeof(float));
+        for (int i = 0; i < n * 3; ++i) r2[i] = 0.2f;
+        post_rays(r2, w, h, 0.5f, 0.5f, 0.5f, 1.0f, 24, 0.94f);
+        int untouched = 1;
+        for (int i = 0; i < n * 3; ++i) if (fabsf(r2[i] - 0.2f) > 1e-6f) untouched = 0;
+        CHECK(untouched, "post: rays add nothing when nothing is above the threshold");
+
+        /* accumulation: four different subframes must average exactly, and index 0 must reset */
+        float *acc = (float *)malloc((size_t)12 * sizeof(float));
+        for (int i = 0; i < 12; ++i) acc[i] = 99.0f;   /* dirty buffer on purpose */
+        float sub[4][12];
+        for (int k = 0; k < 4; ++k)
+            for (int i = 0; i < 12; ++i) sub[k][i] = (float)(k + 1);
+        for (int k = 0; k < 4; ++k) post_accum(acc, sub[k], 12, k, 4);
+        CHECK(fabsf(acc[0] - 2.5f) < 1e-6f && fabsf(acc[11] - 2.5f) < 1e-6f,
+              "post: 4 subframes of 1..4 accumulate to the mean 2.5 -> %.4f (no 99 leaked)",
+              acc[0]);
+        free(acc);
+        free(r1); free(r2);
+    }
 }
 

@@ -29,6 +29,49 @@ void post_encode(const float *in, uint8_t *out, int n)
     }
 }
 
+void post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, float strength,
+               int samples, float decay)
+{
+    if (!rgb || strength <= 0.0f || samples < 2 || w <= 0 || h <= 0) return;
+    float *hot = (float *)malloc((size_t)(w * h) * sizeof(float));
+    if (!hot) return;
+    for (int i = 0; i < w * h; ++i) {
+        float l = 0.2126f * rgb[i * 3] + 0.7152f * rgb[i * 3 + 1] + 0.0722f * rgb[i * 3 + 2];
+        float v = l - threshold;
+        hot[i] = v > 0.0f ? v : 0.0f;
+    }
+    float cx = lx * (float)(w - 1), cy = ly * (float)(h - 1);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            /* The step must span the distance to the light over `samples` taps. The legacy version divided
+               by the frame SIZE, so 24 samples marched under 2 px and every shaft was invisible — the
+               function looked like it worked and produced nothing. */
+            float dx = (cx - (float)x) / (float)samples, dy = (cy - (float)y) / (float)samples;
+            float ex = (float)x, ey = (float)y, acc = 0.0f, k = 1.0f;
+            for (int s = 0; s < samples; ++s) {
+                int sx = (int)ex, sy = (int)ey;
+                if (sx >= 0 && sx < w && sy >= 0 && sy < h) acc += hot[sy * w + sx] * k;
+                ex += dx; ey += dy;
+                k *= decay;
+            }
+            acc = acc / (float)samples * strength;
+            int i = (y * w + x) * 3;
+            rgb[i] += acc; rgb[i + 1] += acc; rgb[i + 2] += acc;
+        }
+    }
+    free(hot);
+}
+
+void post_accum(float *acc, const float *frame, int n, int index, int total)
+{
+    if (!acc || !frame || n < 1 || total < 1) return;
+    float wgt = 1.0f / (float)total;
+    if (index == 0)
+        for (int i = 0; i < n; ++i) acc[i] = frame[i] * wgt;
+    else
+        for (int i = 0; i < n; ++i) acc[i] += frame[i] * wgt;
+}
+
 void post_defaults(PostParams *p)
 {
     if (!p) return;
