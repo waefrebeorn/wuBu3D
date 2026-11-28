@@ -2171,6 +2171,27 @@ void wu_test_y4m_7_a(void)
 - **Gates:** suite **409/409**, raster hash unchanged, `make check` is now **seven** — pedantic, headers, **test_census**,
   lua_gate, wet_gate, flags_gate, dupcheck.
 
+### Step 0107 — the last two legacy gaps: curves, and a consumer for them
+- **Catmull-Rom and Bezier** were the pair of capabilities `src/` genuinely lacked (the audit in step 0106 left them
+  open). Both now live in `wu_math` as inline functions, in scalar **and** `V3` forms — a camera path is three at once,
+  and making every caller splat component-wise is how a vector type stops earning its keep.
+- **`t` is clamped**, matching `clampf` and `hold_time`: extrapolating past a segment is asking for a different segment.
+- **Eight gates**, and the reason for each: passes through `p1` at t=0 and `p2` at t=1 exactly (a keyframe must be a
+  position, or the curve is useless for keyframes); collinear equally spaced points interpolate **linearly** (worst
+  error `0.00e+00` — the one case with an answer known by hand); **C1 across a keyframe** (velocity 1.0002 out, 0.9990
+  in — this is the property that stops a camera move jerking); the clamp agrees with the endpoint exactly; Bezier ends at
+  its first and last control points; symmetric handles give the midpoint; and `catmull_rom3` matches the scalar form.
+- **Then it got a consumer, because a primitive with no consumer is the defect this stretch keeps finding.** `film_cut
+  --spline` puts the camera on a Catmull-Rom through the neighbouring shots' cameras — `p1` is this shot's camera, so
+  the path passes through every keyframe, with clamped ends because there is no shot −1 to interpolate towards.
+- **Default film unchanged:** `24610a52…` with and without the new code, `b704a200…` with `--spline`. `flags_gate` now
+  requires it to differ, and it does.
+- **Looked at it, not just hashed it:** frame 20 (establishing) and frame 60 (the sign) both still read — floor, wall,
+  plate legible, camera inside the room rather than through a wall. A spline through camera positions is exactly the
+  kind of feature that produces a valid hash and an unusable shot.
+- **Gates:** suite **417/417** (8 new), `test_census` 16 defined / 16 reachable, `flags_gate` PASS with four
+  picture-changing flags plus the side-effect-free export.
+
 ---
 
 ## Standing gates

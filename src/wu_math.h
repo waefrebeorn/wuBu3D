@@ -79,4 +79,45 @@ static inline V3 m4_dir(M4 m, V3 p)
 
 static inline uint8_t to8(float v) { return (uint8_t)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v)); }
 
+/* Catmull-Rom and cubic Bezier, the last two things `src/` did not have that `legacy/render2.c` did. Read there,
+   rewritten here as inline functions in the module that already owns vectors — a camera path is three of these at once,
+   which is why the V3 forms exist rather than making every caller splat component-wise.
+ *
+ * `t` is clamped to [0,1] here, matching `clampf` and `hold_time`: a caller that extrapolates a path past its segment is
+ * asking for a different segment, not for a longer one.
+ *
+ * Catmull-Rom is chosen over Bezier for paths because it **passes through** its control points (p1 at t=0, p2 at t=1),
+ * so a keyframe IS a position and nobody has to invent handles. The price is that it is C1, not C0 — continuous
+ * velocity across segments, which is what stops a camera move from jerking at a keyframe.
+ */
+static inline float catmull_rom(float p0, float p1, float p2, float p3, float t)
+{
+    t = clampf(t, 0.0f, 1.0f);
+    float t2 = t * t, t3 = t2 * t;
+    return 0.5f * ((2.0f * p1) + (-p0 + p2) * t +
+                   (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
+                   (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
+}
+
+static inline V3 catmull_rom3(V3 p0, V3 p1, V3 p2, V3 p3, float t)
+{
+    return v3(catmull_rom(p0.x, p1.x, p2.x, p3.x, t),
+              catmull_rom(p0.y, p1.y, p2.y, p3.y, t),
+              catmull_rom(p0.z, p1.z, p2.z, p3.z, t));
+}
+
+static inline float bezier3(float p0, float p1, float p2, float p3, float t)
+{
+    t = clampf(t, 0.0f, 1.0f);
+    float u = 1.0f - t;
+    return u * u * u * p0 + 3.0f * u * u * t * p1 + 3.0f * u * t * t * p2 + t * t * t * p3;
+}
+
+static inline V3 bezier3v(V3 a, V3 b, V3 c, V3 d, float t)
+{
+    return v3(bezier3(a.x, b.x, c.x, d.x, t),
+              bezier3(a.y, b.y, c.y, d.y, t),
+              bezier3(a.z, b.z, c.z, d.z, t));
+}
+
 #endif /* WU_WU_MATH_H */
