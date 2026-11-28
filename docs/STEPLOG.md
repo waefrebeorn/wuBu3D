@@ -2258,6 +2258,28 @@ void wu_test_y4m_7_a(void)
   dust motes visible against that void read as *stars* — a ceiling or a backdrop would fix the reading, and dimming the
   motes would only hide it.
 
+### Step 0111 — dust was a light source; three separate faults, each measured
+- **`--key=<gain>`** added and gated: the near floor measured a mean of **233/255 with 42% of pixels above 240**. A
+  distance sweep refuted my own explanation in the previous step's comment — key "distance" 14 m → 30 m moved that floor
+  from **205 to 197**, because `rig_three_point` puts the light at y=0.9 and the near floor is roughly that far away
+  however far the *parameter* says. **Gain** is the lever: 0.78 took the floor to **199** with **1%** above 240.
+- **A ceiling**, because without one the region above the 2.8 m wall is clear colour and the dust in front of it read as
+  **stars**. Same geometric strip as the floor, mirrored, normal down.
+- **Dust was unlit.** `ps_splat` painted a fixed ramp colour, so a mote 10 m from the key was exactly as bright as one
+  beside it — the definition of a light source, not a scatterer. Added `ps_lit()`: the frame's own `lights[]`/`lint[]`,
+  so a mote is lit by the very light that lights the floor under it.
+- **The first lit version changed nothing**, because `lint` is pre-multiplied by the rig to normalise the falloff at the
+  *subject* — using its magnitude clamped every mote to full brightness (313 bright pixels vs 337 unlit). Relative
+  distance is what the eye needs: `1/(1+(d/2.5 m)²)`.
+- **Lowering the ramp made them black specks**, which is worse: alpha-over lets a sprite *subtract* the floor. Scattering
+  adds light and never removes it, so `ParticleSystem.additive` now exists — a mote over the bright floor barely changes
+  it, the same mote against the dark ceiling is the only light there. Rendered and looked: motes are faint specks in the
+  dark and invisible over the floor, which is what dust is.
+- **Gates:** suite **430/430**, including the pair that proves the blend: *alpha-over CAN darken the pixel → min 13* and
+  *additive never darkens → the sprite only ever adds light*. `flags_gate` now requires **six** picture-changing flags.
+- **Still open, and written down rather than smoothed over:** the ceiling is **unlit** (black lid) because there is no
+  bounce light — a bright floor in a room would light it. And the wall is a flat card, not a room corner.
+
 ---
 
 ## Standing gates

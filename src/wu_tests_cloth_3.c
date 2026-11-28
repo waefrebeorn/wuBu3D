@@ -94,6 +94,61 @@ void wu_test_cloth_3(void)
         for (int s = 0; s < 40; ++s) ps_step(&ps, 0.05f);
         CHECK(ps_alive(&ps) == 0, "particles: everything dies after life_max -> %d alive", ps_alive(&ps));
 
+        /* ADDITIVE vs alpha-over: scattering adds light, so a sprite can never darken what is behind it. This is the
+           property that turned a lowered dust ramp into black specks on a lit floor. */
+        {
+            Frame af;
+            memset(&af, 0, sizeof af);
+            CHECK0(frame_alloc(&af, 32, 32, 0) == 1, "particles: blend-mode frame allocates");
+            Cam ac = cam_make(v3(0, 0, 0), v3(0, 0, -1), 60.0f, 32, 32);
+            Emitter ae;
+            memset(&ae, 0, sizeof ae);
+            ae.rate = 60.0f; ae.life_min = ae.life_max = 10.0f;   /* rate*dt must exceed 1 or nothing spawns */
+            ae.size_min = ae.size_max = 0.5f; ae.dir = v3(0, 0, -1);
+            ae.origin = v3(0, 0, -2.0f);
+            /* opaque at EVERY stop: a ramp that starts at alpha 0 paints nothing at t=0.1, and a test that paints nothing
+               passes "alpha-over never darkens" for the wrong reason. */
+            static const FxStop dark_ramp[] = { {0.05f, 0.05f, 0.05f, 0.90f}, {0.05f, 0.05f, 0.05f, 0.90f},
+                                                {0.05f, 0.05f, 0.05f, 0.90f}, {0.05f, 0.05f, 0.05f, 0.90f} };
+            ParticleSystem ap;
+            CHECK0(ps_init(&ap, 4, ae, dark_ramp, 4, 7) == 0, "particles: dark sprite system initialises");
+            ps_step(&ap, 0.1f);
+            /* a flat mid-grey behind, then the same dark sprite both ways */
+            for (int i = 0; i < af.w * af.h * 3; ++i) af.rgb[i] = 128;
+            for (int i = 0; i < af.w * af.h; ++i) af.zb[i] = 1e30f;
+            ap.additive = 0; ps_splat(&af, &ac, &ap);
+            int over_min = 255;
+            for (int i = 0; i < af.w * af.h * 3; ++i) if (af.rgb[i] < over_min) over_min = af.rgb[i];
+            CHECK(over_min < 128, "particles: alpha-over CAN darken the pixel -> min %d", over_min);
+            for (int i = 0; i < af.w * af.h * 3; ++i) af.rgb[i] = 128;
+            ap.additive = 1; ps_splat(&af, &ac, &ap);
+            int add_min = 255;
+            for (int i = 0; i < af.w * af.h * 3; ++i) if (af.rgb[i] < add_min) add_min = af.rgb[i];
+            CHECK0(add_min >= 128, "particles: additive never darkens -> the sprite only ever adds light");
+            ps_free(&ap);
+            frame_release(&af);
+        }
+
+        /* a particle is lit by the frame's own lights — the property whose absence made unlit dust read as stars */
+        {
+            Frame lf;
+            memset(&lf, 0, sizeof lf);
+            CHECK0(frame_alloc(&lf, 8, 8, 0) == 1, "particles: a frame to light them with");
+            {
+                lf.lights[0] = v3(0.0f, 1.0f, 0.0f);
+                lf.lint[0] = 1.0f;
+                float near_l = ps_lit(&lf, v3(0.0f, 1.0f, 0.0f));
+                float far_l = ps_lit(&lf, v3(0.0f, 1.0f, -30.0f));
+                CHECK(near_l > 0.9f, "particles: a mote at the light is lit -> %.3f", near_l);
+                CHECK(far_l < 0.01f, "particles: a mote 30 m away is dark -> %.3f", far_l);
+                CHECK(far_l < near_l, "particles: light falls off with distance -> %.3f < %.3f", far_l, near_l);
+                lf.lint[0] = 0.0f;
+                CHECK0(ps_lit(&lf, v3(0.0f, 1.0f, 0.0f)) == 0.0f,
+                       "particles: no light, no illumination -> dust cannot glow in the dark");
+                frame_release(&lf);
+            }
+        }
+
         /* spawn volume: zero half-extents must keep every particle at the origin (the fire/smoke contract), and a
            non-zero box must scatter them inside it — this is the property the film's dust pass needs, and the one whose
            absence rendered 1200 motes as a single white ball. */

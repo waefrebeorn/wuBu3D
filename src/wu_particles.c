@@ -102,6 +102,24 @@ void ps_color(const ParticleSystem *ps, int i, float out[4])
 
 /* A disc, depth tested against the frame: particles behind a wall must not bleed through it. Alpha is the
    ramp's, so a spark fades instead of vanishing between two frames. */
+float ps_lit(const Frame *f, V3 p)
+{
+    if (!f) return 0.0f;
+    float acc = 0.0f;
+    for (int L = 0; L < 8; ++L) {
+        if (f->lint[L] <= 0.0f) continue;        /* an unused slot, not a dim light */
+        V3 d = vsub(f->lights[L], p);
+        float d2 = vdot(d, d);
+        /* DISTANCE, not magnitude. `lint` is pre-multiplied by the rig so that the 1/(1+d^2) falloff normalises at the
+           SUBJECT, which makes it huge — using its value here clamped every mote in the room to full brightness and the
+           first lit-dust render looked identical to the unlit one. What the eye needs is relative distance: a mote
+           within PS_LIGHT_REF of a light is fully lit, one three times further is a fifth of that. */
+        float r = d2 / (PS_LIGHT_REF * PS_LIGHT_REF);
+        acc += 1.0f / (1.0f + r);
+    }
+    return acc > 1.0f ? 1.0f : acc;
+}
+
 int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
 {
     if (!f || !f->rgb || !f->zb || !cam || !ps) return 0;
@@ -131,11 +149,14 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
                 if (dx * dx + dy * dy > rad * rad) continue;
                 int idx = y * f->w + x;
                 if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
+                float lit = ps->light_scale > 0.0f ? ps_lit(f, q->pos) * ps->light_scale : 1.0f;
+                if (lit > 1.0f) lit = 1.0f;
                 for (int c = 0; c < 3; ++c) {
-                    float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * 255.0f;
+                    float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * 255.0f * lit;
                     float dst = (float)f->rgb[idx * 3 + c];
-                    f->rgb[idx * 3 + c] = (uint8_t)(clampf(dst * (1.0f - col[3]) + src * col[3],
-                                                           0.0f, 255.0f) + 0.5f);
+                    float out = ps->additive ? dst + src * col[3]                       /* scattering adds */
+                                             : dst * (1.0f - col[3]) + src * col[3];    /* smoke occludes */
+                    f->rgb[idx * 3 + c] = (uint8_t)(clampf(out, 0.0f, 255.0f) + 0.5f);
                 }
                 painted++;
             }

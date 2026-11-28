@@ -56,6 +56,12 @@ typedef struct {
     int nstops;
     float spawn_acc;
     uint32_t seed;
+    float light_scale;   /* see ps_lit(): 0 keeps the legacy unlit sprite, >0 lights it from the frame */
+#define PS_LIGHT_REF 2.5f   /* metres at which a mote counts as fully lit; falloff is 1/(1+(d/ref)^2) */
+    /* Scattering ADDS light to the pixel; it does not replace it. Alpha-over is right for fire and smoke, which really do
+       occlude, but for dust it is what turned a lowered ramp into black specks on a lit floor — the sprite subtracted
+       the floor. 0 = alpha-over (legacy), 1 = additive. */
+    int additive;
 } ParticleSystem;
 
 int  ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed);
@@ -66,6 +72,9 @@ int  ps_alive(const ParticleSystem *ps);
 /* The ramp sampled at this particle's age: the whole point of the module. */
 void ps_color(const ParticleSystem *ps, int i, float out[4]);
 /* Draw every particle as a depth-tested disc with its ramp colour. Returns pixels painted. */
-int  ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps);
+int ps_splat(Frame *, Cam *, const ParticleSystem *);
+/* 0..1 illumination at a world point from the frame's own lights — the same positions and pre-multiplied strengths the
+   geometry shader uses, so a mote lit by the key is lit by exactly the light that lights the floor under it. */
+float ps_lit(const Frame *, V3);
 
 #endif /* WU_WU_PARTICLES_H */
