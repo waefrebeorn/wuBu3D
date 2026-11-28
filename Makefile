@@ -31,6 +31,17 @@ host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -o wu3d_host wua/wua_engine.c wua/wua_bind.c \
 	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WUA)/src/*.o -lm
 
+# .WET applet host: the editor applet over the film record (see wet/wubu3d_wet.c)
+.PHONY: wet
+wet: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	sh scripts/fetch_wet.sh third_party
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -Ithird_party/WET -Ithird_party/WET/hosted -I$(WUA)/src -Isrc \
+	      -o wu3d_wet wet/wet_host.c wet/wubu3d_wet.c third_party/WET/wet_widget.c third_party/WET/wet_layout.c \
+	      third_party/WET/wet_render.c third_party/WET/wet_controls.c third_party/WET/wet_app.c \
+	      third_party/WET/wet_input.c third_party/WET/wet_backend_vbe.c third_party/WET/hosted/vbe_shim.c \
+	      third_party/WET/wet_lua.c $(HOST_OBJS) $(WUA)/src/*.o -lm
+
 run: wu3d
 	./wu3d
 

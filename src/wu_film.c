@@ -57,6 +57,12 @@ float film_duration_of(const WuFilm *f, int i)
     return cut_duration(f->cut, i);
 }
 
+int film_hold_of(const WuFilm *f, int i)
+{
+    if (!f || i < 0 || i >= f->n) return 1;
+    return cut_hold(f->cut, i);
+}
+
 int film_shot(const WuFilm *f, int i, FilmShot *out)
 {
     if (!f || !out || i < 0 || i >= f->n) return 0;

@@ -31,6 +31,9 @@ int    cut_add(WuCut *c, float dur_s, int hold);
 int    cut_count(const WuCut *c);
 float  cut_total(const WuCut *c);
 float  cut_duration(const WuCut *c, int i);
+/* The hold of shot i (1 = on ones, 2 = on twos, 3 = on threes); 1 when i is out of range. An editor needs to read
+   back what it wrote, and "how many frames does this shot actually spend" is the question an editor asks most. */
+int    cut_hold(const WuCut *c, int i);
 
 /* Which shot is live at t seconds: index, or -1 past the end / before the start. t == a shot's start belongs
    to that shot; t == the total length belongs to nothing. */

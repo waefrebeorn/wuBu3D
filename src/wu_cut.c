@@ -47,7 +47,13 @@ int cut_add(WuCut *c, float dur_s, int hold)
 int cut_count(const WuCut *c) { return c ? c->n : 0; }
 float cut_total(const WuCut *c) { return c ? c->total : 0.0f; }
 
-float cut_duration(const WuCut *c, int i)
+int    cut_hold(const WuCut *c, int i)
+{
+    if (!c || i < 0 || i >= c->n) return 1;
+    return c->s[i].hold;
+}
+
+float  cut_duration(const WuCut *c, int i)
 {
     if (!c || i < 0 || i >= c->n) return 0.0f;
     return c->s[i].dur;

@@ -1,0 +1,23 @@
+-- film.wet — the editor applet. Every number on screen comes from the engine's shot record:
+-- wu3d.summary() and wu3d.shot(i) read the same WuCut the renderer uses, so the applet cannot
+-- disagree with the film about how long a shot is.
+wet.applet {
+  title  = "wuBu3D - the edit",
+  width  = 460,
+  height = 260,
+
+  content = wet.stack {
+    spacing = 6,
+    children = {
+      wet.label  { id = "head", text = wu3d.summary() },
+      wet.label  { id = "s0",   text = wu3d.shot(0) },
+      wet.label  { id = "s1",   text = wu3d.shot(1) },
+      wet.label  { id = "s2",   text = wu3d.shot(2) },
+      wet.label  { id = "note", text = "hold 2 = on twos: the renderer draws this shot 12 frames of 24" },
+      wet.button { id = "go",   text = "Bounce soundtrack",
+                   onclick = function(self)
+                     wet.messagebox(wu3d.audio("/tmp/wet_film.wav"))
+                   end },
+    },
+  },
+}

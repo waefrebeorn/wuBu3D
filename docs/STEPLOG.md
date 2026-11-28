@@ -1479,6 +1479,31 @@ without the fix is not recorded here.
 - **Nothing in `src/` or `wua/` is now over 530 lines**, and `wuapi.c` no longer exists at the repo root.
 - **STATUS: CLOSED.**
 
+### Step 0080 — `.WET` in the repo: an applet that edits the film record
+- **WET builds here.** `make` in the checkout links `test_wet`; its self-test reports **76 checks, 0 failed**. Its Lua
+  half wanted `externals/wua`, and the fix is to link the sibling `Wua` rather than clone a second copy — **one VM in
+  the tree**, because two copies of a Lua in one link is how errors that look like ghosts happen.
+- **New in `wet/`:**
+  - `wubu3d_wet.c` — the bridge, deliberately **three functions wide**: `wu3d.summary()`, `wu3d.shot(i)`,
+    `wu3d.audio(path)`. Everything numeric comes from `wu_film`/`wu_cut`, so the applet cannot disagree with the
+    renderer about a duration — the anti-double-coding rule applied at an API boundary instead of inside a file.
+  - `film.wet` — the applet: header, one label per shot, a note about holds, and a button that re-bounces the
+    soundtrack from the same record.
+  - `wet_host.c` — builds the applet headless, then reads every label back through the framework.
+- **Verified:** `make wet` then `./wu3d_wet wet/film.wet` prints
+  `head 3 shots, 4.00 s, 24 fps` / `s0 shot 0 1.60 s on 1 cue 4` / `s1 shot 1 1.20 s on 2 cue 1` /
+  `s2 shot 2 1.20 s on 1 cue 2` — the shot on twos reads `on 2`, which is the record, not the script.
+- **Two defects found by running it, both the "silent fallback" class again:**
+  1. **`wb_lv_str` keeps a pointer, it does not copy.** Returning one `static char line[160]` from every call left all
+     three applet labels pointing at the same bytes, so every shot read as the last one — "shot 2" three times, with
+     the widget tree built perfectly and no error anywhere. Fixed with a rotating ring of buffers, with the reason at
+     the call site.
+  2. **`make wet` said "up to date" and built nothing**, because a *directory* named `wet/` shadowed the target name.
+     `.PHONY: wet`.
+- **Also new:** `scripts/fetch_wet.sh` (clones WET, links Wua), the `wet:` Makefile target, and `film_hold_of()` /
+  `cut_hold()` so an editor can read back the hold it wrote.
+- **STATUS: CLOSED — the standing order "WUA for Lua in repo, .WET for .NET in repo" is met for both.**
+
 ---
 
 ## Standing gates
