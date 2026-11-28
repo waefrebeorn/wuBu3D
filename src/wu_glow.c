@@ -14,7 +14,10 @@ void glow_clear(Frame *f)
    pixel is on the edge shared with the other half of the quad. Without it both triangles claim the diagonal, the
    emission there is added twice (a visible brighter seam across a glowing board) and the pixel count exceeds the
    number of pixels. One triangle keeps the edge, the other yields it. */
-static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float e[3][3], int excl, int *pixels)
+/* `const float e[3][3]` takes a `const float (*)[3]`, and passing a `float (*)[3]` to it adds const at the second
+   level — disallowed before C23 (gcc says so under -pedantic: "invalid use of pointers to arrays with different
+   qualifiers"). A flat nine-float parameter has no second level to disagree about. */
+static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float *e, int excl, int *pixels)
 {
     float ax, ay, az, bx, by, bz, cx2, cy2, cz;
     V3 va = cam_view(cam, w[0]), vb = cam_view(cam, w[1]), vc = cam_view(cam, w[2]);
@@ -52,7 +55,7 @@ static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float e[3][3], int
             /* depth-TESTED (a board behind a wall must not glow through it) but the tolerance lets the board's
                own surface pass, since the geometry pass has already written this exact z. */
             if (z > f->zb[i] + 1e-3f) continue;
-            for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += b0 * e[0][k] + b1 * e[1][k] + b2 * e[2][k];
+            for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += b0 * e[k] + b1 * e[3 + k] + b2 * e[6 + k];
             (*pixels)++;
         }
     }
@@ -65,8 +68,8 @@ int glow_quad(Frame *f, Cam *cam, const V3 c[4], V3 n, V3 colour, float gain, in
     V3 cen = vmul(vadd(vadd(c[0], c[1]), vadd(c[2], c[3])), 0.25f);
     if (!two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) return 0;
     V3 em = vmul(colour, gain);
-    float e[3][3];
-    for (int i = 0; i < 3; ++i) { e[i][0] = em.x; e[i][1] = em.y; e[i][2] = em.z; }
+    float e[9];
+    for (int i = 0; i < 3; ++i) { e[i * 3] = em.x; e[i * 3 + 1] = em.y; e[i * 3 + 2] = em.z; }
     static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     int pixels = 0;
     for (int k = 0; k < 2; ++k) {

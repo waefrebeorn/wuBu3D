@@ -40,7 +40,7 @@ void wu_test_ink_shadow_8(void)
     {
         int w = 320, h = 320;
         Frame f;
-        if (!frame_alloc(&f, w, h, 1)) { CHECK(0, "ink shadow: frame_alloc failed"); return; }
+        if (!frame_alloc(&f, w, h, 1)) { CHECK0(0, "ink shadow: frame_alloc failed"); return; }
         f.lights[0] = v3(0.0f, 4.0f, 0.6f);
         f.lint[0] = 18.0f;
         Scene s;

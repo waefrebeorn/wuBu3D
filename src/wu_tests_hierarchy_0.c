@@ -199,7 +199,7 @@ void wu_test_hierarchy_0(void)
         for (int i = 0; i < 7; ++i) {
             if (fabsf(ease(0.0f, kinds[i])) > 1e-5f || fabsf(ease(1.0f, kinds[i]) - 1.0f) > 1e-5f) ends_ok = 0;
         }
-        CHECK(ends_ok, "ease: all 7 curves hit 0 and 1 exactly");
+        CHECK0(ends_ok, "ease: all 7 curves hit 0 and 1 exactly");
 
         /* EASE_IN must lag linear, EASE_OUT must lead it, in the middle of the move */
         CHECK(ease(0.4f, EASE_IN) < 0.4f && ease(0.4f, EASE_OUT) > 0.4f,
@@ -260,7 +260,7 @@ void wu_test_hierarchy_0(void)
 
         /* line boil: deterministic, different per frame, bounded by the amplitude */
         V3 b1 = boil_offset(7, 42, 0.01f), b2 = boil_offset(7, 42, 0.01f), b3 = boil_offset(8, 42, 0.01f);
-        CHECK(b1.x == b2.x && b1.y == b2.y, "boil: same frame and seed reproduce exactly");
+        CHECK0(b1.x == b2.x && b1.y == b2.y, "boil: same frame and seed reproduce exactly");
         CHECK(b1.x != b3.x || b1.y != b3.y, "boil: consecutive frames differ -> (%.4f %.4f) vs (%.4f %.4f)",
               b1.x, b1.y, b3.x, b3.y);
         int bounded = 1;
@@ -268,7 +268,7 @@ void wu_test_hierarchy_0(void)
             V3 b = boil_offset(f, 7, 0.02f);
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
-        CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+        CHECK0(bounded, "boil: stays inside its amplitude over 200 frames");
     }
     {
         int w = 200, h = 200;
@@ -292,7 +292,7 @@ void wu_test_hierarchy_0(void)
             for (int i = 0; i < w * h; ++i)
                 if (f.zb[i] < 1e30f && f.rgb[i * 3] < 60 && f.rgb[i * 3 + 1] < 60) dark++;
             CHECK(dark > 40, "face: eye decals paint dark pixels -> %d", dark);
-            CHECK(head->child && head->child->sibling && head->child->sibling->sibling,
+            CHECK0(head->child && head->child->sibling && head->child->sibling->sibling,
                   "face: three decal nodes parented to the head");
 
             /* parenting: moving the head must move the face with it */

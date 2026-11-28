@@ -9,7 +9,7 @@ void wu_test_caption_2(void)
         int w = 200, h = 120;
         Frame f;
         memset(&f, 0, sizeof(f));
-        if (!frame_alloc(&f, w, h, 0)) { CHECK(0, "caption: frame_alloc failed"); return; }
+        if (!frame_alloc(&f, w, h, 0)) { CHECK0(0, "caption: frame_alloc failed"); return; }
         frame_clear(&f, 200, 200, 200);            /* a blown-out classroom plate */
         uint8_t white[3] = {255, 255, 255}, dark[3] = {20, 18, 16};
         int plain = draw_caption(&f, "TEST", 0.35f, 3.0f, white);
@@ -25,7 +25,7 @@ void wu_test_caption_2(void)
     }
     {
         Lut3D id;
-        CHECK(lut_alloc(&id, 17) == 0 && lut_identity(&id) == 0, "lut: identity built at size 17");
+        CHECK0(lut_alloc(&id, 17) == 0 && lut_identity(&id) == 0, "lut: identity built at size 17");
 
         float px[3] = {0.31f, 0.62f, 0.87f};
         float before[3] = {px[0], px[1], px[2]};
@@ -139,7 +139,7 @@ void wu_test_caption_2(void)
         post_process(dark, w, h, pd);
         int same = 1;
         for (int i = 0; i < n * 3; ++i) if (fabsf(dark[i] - 0.30f) > 1e-5f) same = 0;
-        CHECK(same, "post: a frame under the bloom threshold is untouched");
+        CHECK0(same, "post: a frame under the bloom threshold is untouched");
 
         /* vignette darkens the corner and leaves the centre alone */
         float *vig = (float *)calloc((size_t)n * 3, sizeof(float));
@@ -163,7 +163,7 @@ void wu_test_caption_2(void)
         int identical = memcmp(g1, g2, (size_t)n * 3 * sizeof(float)) == 0;
         PostParams pg2 = pg; pg2.seed = 8;
         post_process(g2, w, h, pg2);
-        CHECK(identical && memcmp(g1, g2, (size_t)n * 3 * sizeof(float)) != 0,
+        CHECK0(identical && memcmp(g1, g2, (size_t)n * 3 * sizeof(float)) != 0,
               "post: grain is seeded -> same seed identical, new seed differs");
 
         free(img); free(dark); free(vig); free(g1); free(g2);
@@ -185,7 +185,7 @@ void wu_test_caption_2(void)
         post_rays(r2, w, h, 0.5f, 0.5f, 0.5f, 1.0f, 24, 0.94f);
         int untouched = 1;
         for (int i = 0; i < n * 3; ++i) if (fabsf(r2[i] - 0.2f) > 1e-6f) untouched = 0;
-        CHECK(untouched, "post: rays add nothing when nothing is above the threshold");
+        CHECK0(untouched, "post: rays add nothing when nothing is above the threshold");
 
         /* accumulation: four different subframes must average exactly, and index 0 must reset */
         float *acc = (float *)malloc((size_t)12 * sizeof(float));
@@ -311,12 +311,12 @@ void wu_test_caption_2(void)
         /* occlusion: a wall filling the screen at z=1 hides a box whose near plane is 5 */
         float *wall = (float *)malloc((size_t)w * h * sizeof(float));
         for (int i = 0; i < w * h; ++i) wall[i] = 1.0f;
-        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 0,
+        CHECK0(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 0,
               "vis: a box behind a full wall is culled");
-        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 0.5f) == 1,
+        CHECK0(vis_box_visible(wall, w, h, 10, 10, 40, 40, 0.5f) == 1,
               "vis: a box in front of the wall survives (negative control)");
         for (int i = 0; i < w * h; ++i) wall[i] = WU_VIS_FAR;
-        CHECK(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 1,
+        CHECK0(vis_box_visible(wall, w, h, 10, 10, 40, 40, 5.0f) == 1,
               "vis: an empty depth buffer never culls (negative control)");
         float boxes[8] = {10,10,40,40, 0,0,8,8};
         float nz[2] = {5.0f, 5.0f};
@@ -326,7 +326,7 @@ void wu_test_caption_2(void)
 
         /* OIT: two half-alpha fragments resolve to a blend, not to whichever came last */
         OitBuffer oit;
-        CHECK(oit_init(&oit, w, h) == 0, "vis: oit buffer initialises");
+        CHECK0(oit_init(&oit, w, h) == 0, "vis: oit buffer initialises");
         Frame f;
         if (frame_alloc(&f, w, h, 0)) {
             frame_clear(&f, 0, 0, 0);
@@ -349,7 +349,7 @@ void wu_test_caption_2(void)
 
             /* and a pixel with no fragments is untouched */
             int k = (5 * w + 5) * 3;
-            CHECK(f.rgb[k] == 0 && f.rgb[k + 1] == 0 && f.rgb[k + 2] == 0,
+            CHECK0(f.rgb[k] == 0 && f.rgb[k + 1] == 0 && f.rgb[k + 2] == 0,
                   "vis: pixels without fragments are untouched");
             frame_release(&f);
         }
@@ -387,7 +387,7 @@ void wu_test_caption_2(void)
         /* one triangle -> one degenerate quad; one 4-gon -> one real quad. Fanning the 4-gon would
            make it two, and a round trip would silently double the mesh every time it was saved. */
         CHECK(tri.n == 2, "mesh: a triangle and a 4-gon load as 2 quads -> %d", tri.n);
-        CHECK(vlen(vsub(tri.q[0].v[3], tri.q[0].v[2])) < 1e-9f,
+        CHECK0(vlen(vsub(tri.q[0].v[3], tri.q[0].v[2])) < 1e-9f,
               "mesh: a loaded triangle is a degenerate quad (v3 == v2)");
         V3 lo, hi;
         mesh_bounds(&src, &lo, &hi);

@@ -7,7 +7,12 @@ void wu_test_cloth_3(void)
 {
     {
         Cloth c;
-        CHECK(cloth_init(&c, 4, 4, 0.5f) == 0, "cloth: 4x4 grid initialises (%d links)", c.nlinks);
+        /* The initialiser was INSIDE the condition and produced the value printed by the message. That only ever
+           worked because the old macro evaluated the condition first: function arguments have unspecified evaluation
+           order, so `c.nlinks` could be read before `cloth_init` wrote it — and once the report became a function call,
+           it was, printing "0 links" for a grid that has 58. Hoisted, so the order is the program's, not the compiler's. */
+        int rc = cloth_init(&c, 4, 4, 0.5f);
+        CHECK(rc == 0, "cloth: 4x4 grid initialises (%d links)", c.nlinks);
         V3 top0 = c.p[0].x, top3 = c.p[3].x;
         for (int x = 0; x < 4; ++x) cloth_pin(&c, x, 1);          /* pin the top row */
 
@@ -29,7 +34,7 @@ void wu_test_cloth_3(void)
         CHECK(worst < 0.10f, "cloth: structural links keep their length -> worst stretch %.1f%%", worst * 100.0f);
 
         /* pinned points never moved */
-        CHECK(vlen(vsub(c.p[0].x, top0)) < 1e-6f && vlen(vsub(c.p[3].x, top3)) < 1e-6f,
+        CHECK0(vlen(vsub(c.p[0].x, top0)) < 1e-6f && vlen(vsub(c.p[3].x, top3)) < 1e-6f,
               "cloth: pinned corners are exactly where they were");
 
         /* render: (w-1)*(h-1) quads */
@@ -63,7 +68,7 @@ void wu_test_cloth_3(void)
         e.dir = v3(0, 1, 0);
 
         ParticleSystem ps;
-        CHECK(ps_init(&ps, 256, e, fire, 3, 12345) == 0, "particles: system initialises");
+        CHECK0(ps_init(&ps, 256, e, fire, 3, 12345) == 0, "particles: system initialises");
         /* colour is sampled from age/life: birth is white-hot, death has no alpha */
         ps.p[0].age = 0.0f; ps.p[0].life = 1.0f;
         ps.p[1].age = 0.5f; ps.p[1].life = 1.0f;
@@ -98,7 +103,7 @@ void wu_test_cloth_3(void)
         int same = 1;
         for (int i = 0; i < p1.cap; ++i)
             if (vlen(vsub(p1.p[i].pos, p2.p[i].pos)) > 1e-6f) same = 0;
-        CHECK(same, "particles: the same seed produces the same system");
+        CHECK0(same, "particles: the same seed produces the same system");
         ps_free(&p1); ps_free(&p2);
 
         /* splat: a particle in front of the camera paints, one behind the near plane does not, and a
@@ -150,7 +155,7 @@ void wu_test_cloth_3(void)
         for (int i = 0; i < n; ++i)
             if (out[i].pos.x < 0 || out[i].pos.x > 10.0f || out[i].pos.y < 0 || out[i].pos.y > 10.0f)
                 inarea = 0;
-        CHECK(inarea, "scatter: every point is inside the area");
+        CHECK0(inarea, "scatter: every point is inside the area");
         CHECK(out[0].scale >= 0.8f && out[0].scale <= 1.2f,
               "scatter: scales come from the requested range -> %.2f", out[0].scale);
 
@@ -170,23 +175,23 @@ void wu_test_cloth_3(void)
         Instance out3[200];
         int n3 = scatter_poisson(&s, out3, 200);
         int same = n3 == n && fabsf(out3[0].pos.x - out[0].pos.x) < 1e-6f;
-        CHECK(same, "scatter: the same seed reproduces the same field");
+        CHECK0(same, "scatter: the same seed reproduces the same field");
     }
     {
         int w = 64, h = 64;
         float *f1 = (float *)malloc((size_t)w * h * sizeof(float));
         float *f2 = (float *)malloc((size_t)w * h * sizeof(float));
         float *cell = (float *)malloc((size_t)w * h * sizeof(float));
-        CHECK(proc_fbm(f1, w, h, 4, 4, 0.5f, 9) == 0, "proc: fbm builds a 64x64 field");
+        CHECK0(proc_fbm(f1, w, h, 4, 4, 0.5f, 9) == 0, "proc: fbm builds a 64x64 field");
         int inrange = 1;
         for (int i = 0; i < w * h; ++i) if (f1[i] < 0.0f || f1[i] > 1.0f) inrange = 0;
-        CHECK(inrange, "proc: fbm values stay inside 0..1");
+        CHECK0(inrange, "proc: fbm values stay inside 0..1");
 
         /* tileability: shifting the sample by one period must land on the same value. Sampling x+w is the
            same as wrapping x, so compare the field against itself wrapped by half its width. */
-        CHECK(proc_fbm(f2, w, h, 4, 4, 0.5f, 9) == 0 && memcmp(f1, f2, (size_t)w * h * sizeof(float)) == 0,
+        CHECK0(proc_fbm(f2, w, h, 4, 4, 0.5f, 9) == 0 && memcmp(f1, f2, (size_t)w * h * sizeof(float)) == 0,
               "proc: fbm is deterministic for a seed");
-        CHECK(proc_voronoi(cell, w, h, 6, 3) == 0, "proc: voronoi builds");
+        CHECK0(proc_voronoi(cell, w, h, 6, 3) == 0, "proc: voronoi builds");
         float cmax = 0.0f;
         for (int i = 0; i < w * h; ++i) if (cell[i] > cmax) cmax = cell[i];
         CHECK(cmax > 0.01f && cmax < 1.5f, "proc: voronoi F1 distance is bounded -> max %.2f", cmax);
@@ -267,9 +272,9 @@ void wu_test_cloth_3(void)
         for (int i = 0; i < m; ++i) { pts[i * 2] = (float)(path[i] % w); pts[i * 2 + 1] = (float)(path[i] / w); }
         int sm = nav_smooth(grid, w, h, pts, m, 0.0f);
         CHECK(sm <= m && sm >= 2, "nav: smoothing drops waypoints -> %d of %d", sm, m);
-        CHECK(nav_clear_line(grid, w, h, 2, 2, 2, 2, 0.0f) == 1,
+        CHECK0(nav_clear_line(grid, w, h, 2, 2, 2, 2, 0.0f) == 1,
               "nav: a zero-length line is clear");
-        CHECK(nav_clear_line(grid, w, h, 2, 2, 21, 12, 0.0f) == 0,
+        CHECK0(nav_clear_line(grid, w, h, 2, 2, 21, 12, 0.0f) == 0,
               "nav: a line through the wall is not clear (negative control)");
 
         free(grid); free(narrow); free(inflated); free(costly);

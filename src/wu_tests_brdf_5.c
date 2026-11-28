@@ -89,7 +89,7 @@ void wu_test_brdf_5(void)
             uint8_t before[48 * 32 * 3];
             memcpy(before, f.rgb, sizeof(before));
             aa_fxaa(&f, 1.0f);
-            CHECK(memcmp(before, f.rgb, sizeof(before)) == 0,
+            CHECK0(memcmp(before, f.rgb, sizeof(before)) == 0,
                   "aa: a flat image is untouched by fxaa (control)");
 
             /* TAA: identical frames with no motion reproduce the current frame */
@@ -172,7 +172,7 @@ void wu_test_brdf_5(void)
                     CHECK(fabsf(post_soft_particle(4.5f, 5.0f, 1.0f) - 0.5f) < 1e-5f,
                           "post: half a fade away is half covered -> %.3f",
                           post_soft_particle(4.5f, 5.0f, 1.0f));
-                    CHECK(post_soft_particle(1.0f, 5.0f, 1.0f) == 1.0f &&
+                    CHECK0(post_soft_particle(1.0f, 5.0f, 1.0f) == 1.0f &&
                           post_soft_particle(6.0f, 5.0f, 1.0f) == 0.0f,
                           "post: beyond the fade is opaque, behind the scene is gone (controls)");
 
@@ -191,7 +191,7 @@ void wu_test_brdf_5(void)
                         float d_far = depth_resolution(1000.0f, 0.1f, 1000.0f, 24);
                         CHECK(d_far > 0.25f && d_far < 0.35f,
                               "depth: a 24-bit buffer steps ~0.3 units at 1000 with n=0.1 -> %.4f", d_far);
-                        CHECK(depth_resolution(100.0f, 0.1f, 1000.0f, 16) > d1 * 200.0f,
+                        CHECK0(depth_resolution(100.0f, 0.1f, 1000.0f, 16) > d1 * 200.0f,
                               "depth: 16 bits is ~256x coarser than 24");
 
                         /* cube faces: opposite directions must land on opposite faces, uv in range */
@@ -273,7 +273,7 @@ void wu_test_brdf_5(void)
                         CHECK(c1 == c2 && c1 >= 0.0f && c1 <= 1.0f,
                               "post: the caustic is deterministic and bounded -> %.4f", c1);
                         /* and it actually varies with the sample point, not just with time */
-                        CHECK(fabsf(post_caustic(0.3f, 0.7f, 1.5f) - post_caustic(0.31f, 0.7f, 1.5f)) > 1e-4f,
+                        CHECK0(fabsf(post_caustic(0.3f, 0.7f, 1.5f) - post_caustic(0.31f, 0.7f, 1.5f)) > 1e-4f,
                               "post: the caustic varies across the surface");
                     }
 
@@ -288,7 +288,7 @@ void wu_test_brdf_5(void)
                             float x = (float)i / 20.0f;
                             if (fabsf(post_srgb_decode(post_srgb_encode(x)) - x) > 1e-4f) rt_ok = 0.0f;
                         }
-                        CHECK(post_srgb_encode(0.0f) == 0.0f && fabsf(post_srgb_encode(1.0f) - 1.0f) < 1e-6f &&
+                        CHECK0(post_srgb_encode(0.0f) == 0.0f && fabsf(post_srgb_encode(1.0f) - 1.0f) < 1e-6f &&
                               rt_ok,
                               "colour: encode and decode are exact inverses over [0,1]");
                         /* the linear toe below 0.0031308 is linear: a pure power curve would crush it */
@@ -313,7 +313,7 @@ void wu_test_brdf_5(void)
                                             planes[p * 4 + 2] * planes[p * 4 + 2]);
                             if (fabsf(l - 1.0f) > 1e-5f) unit_ok = 0;
                         }
-                        CHECK(prc == 0 && unit_ok, "frustum: six planes, each of unit length");
+                        CHECK0(prc == 0 && unit_ok, "frustum: six planes, each of unit length");
 
                         int inside = cam_frustum_aabb(planes, v3(-0.5f, -0.5f, -0.5f), v3(0.5f, 0.5f, 0.5f));
                         int outside = cam_frustum_aabb(planes, v3(5, 5, 5), v3(6, 6, 6));

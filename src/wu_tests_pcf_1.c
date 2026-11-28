@@ -3,6 +3,28 @@
    output is unchanged by the split. */
 #include "wu_tests.h"
 
+/* Sharpness = sum of SQUARED horizontal gradient over a +-5 px window: wide enough to hold the stripe edge, narrow
+   enough never to reach the card's silhouette (background at infinity is always blurred, which is what made an
+   earlier +-20 window report a 50% loss on a pixel that never changed).
+   Total variation is useless here: a box blur spreads a step but conserves total variation (measured 3034 of 3075,
+   a 1% "collapse"), while the squared gradient drops with the peak — which is what focus actually is.
+   This was a `({ ... })` statement-expression macro, a GNU extension. A static function is C11, is not expanded at
+   every call site, and can be stepped through in a debugger. */
+static float tv_at(const Frame *f, int w, int h, int cx, int cy)
+{
+    float tv = 0.0f;
+    for (int yy = cy - 5; yy <= cy + 5; ++yy) {
+        if (yy < 0 || yy >= h) continue;
+        for (int xx = cx - 5; xx < cx + 5; ++xx) {
+            if (xx < 0 || xx + 1 >= w) continue;
+            int p0 = (yy * w + xx) * 3, p1 = p0 + 3;
+            float dd = (float)f->rgb[p0] - (float)f->rgb[p1];
+            tv += dd * dd;
+        }
+    }
+    return tv;
+}
+
 void wu_test_pcf_1(void)
 {
     {
@@ -276,7 +298,7 @@ void wu_test_pcf_1(void)
             cur = c;
         }
         Node *found = node_find(root, "d399");
-        CHECK(found != NULL, "hierarchy: find works 400 levels deep");
+        CHECK0(found != NULL, "hierarchy: find works 400 levels deep");
         node_update(root, m4_identity());
         CHECK(found && fabsf(found->world.m[7] - 4.0f) < 1e-3f,
               "hierarchy: 400 accumulated transforms stay accurate -> y %.4f want 4.0", found ? found->world.m[7] : -1.0f);
@@ -318,7 +340,7 @@ void wu_test_pcf_1(void)
               fabsf((b->pos.y - a->pos.y) - 0.6f) < 1e-5f,
               "layout: align=centre shifts the stack, gaps preserved -> a %.2f, step %.2f",
               a->pos.y, b->pos.y - a->pos.y);
-        CHECK(fabsf(measure(panel, p).h - 1.7f) < 1e-5f, "layout: measure ignores the extent it is given");
+        CHECK0(fabsf(measure(panel, p).h - 1.7f) < 1e-5f, "layout: measure ignores the extent it is given");
         node_free(panel);
     }
     {
@@ -386,7 +408,7 @@ void wu_test_pcf_1(void)
         Frame f;
         memset(&f, 0, sizeof(f));
         /* forward frame: the dof pass blurs the colour buffer, so it must exist */
-        if (!frame_alloc(&f, w, h, 0)) { CHECK(0, "dof: frame_alloc failed"); return; }
+        if (!frame_alloc(&f, w, h, 0)) { CHECK0(0, "dof: frame_alloc failed"); return; }
         frame_clear(&f, 0, 0, 0);
         Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
 
@@ -429,21 +451,13 @@ void wu_test_pcf_1(void)
         /* Sharpness = sum of SQUARED horizontal gradient. Total variation is useless here: a box blur
            spreads a step but conserves its total variation (measured 3034 of 3075, a 1% "collapse"),
            while the squared gradient drops with the peak, which is what focus actually is. */
-        #define TV_AT(CX, CY) ({ float tv = 0; \
-            for (int yy = (CY) - 5; yy <= (CY) + 5; ++yy) { \
-                if (yy < 0 || yy >= h) continue; \
-                for (int xx = (CX) - 5; xx < (CX) + 5; ++xx) { \
-                    if (xx < 0 || xx + 1 >= w) continue; \
-                    int p0 = (yy * w + xx) * 3, p1 = p0 + 3; \
-                    { float dd = (float)f.rgb[p0] - (float)f.rgb[p1]; tv += dd * dd; } \
-                } } tv; })
-        float near_before = TV_AT((int)sx_near, (int)sy_near);
-        float far_before  = TV_AT((int)sx_far, (int)sy_far);
+        float near_before = tv_at(&f, w, h, (int)sx_near, (int)sy_near);
+        float far_before  = tv_at(&f, w, h, (int)sx_far, (int)sy_far);
 
         DofParams dp = {6.0f, 2.5f, 8.0f, 3};
-        CHECK(dof_pass(&f, dp) == 1, "dof: pass runs on a 240x240 frame");
-        float near_after = TV_AT((int)sx_near, (int)sy_near);
-        float far_after  = TV_AT((int)sx_far, (int)sy_far);
+        CHECK0(dof_pass(&f, dp) == 1, "dof: pass runs on a 240x240 frame");
+        float near_after = tv_at(&f, w, h, (int)sx_near, (int)sy_near);
+        float far_after  = tv_at(&f, w, h, (int)sx_far, (int)sy_far);
 
         CHECK(far_after > far_before * 0.80f, "dof: focal plane keeps its edges -> %.0f of %.0f",
               far_after, far_before);

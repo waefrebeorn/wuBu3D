@@ -30,7 +30,7 @@ void wu_test_mesh_4(void)
                 V3 p = sphere.q[i].v[k];
                 if (!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z)) finite = 0;
             }
-        CHECK(finite, "mesh: every simplified corner is finite");
+        CHECK0(finite, "mesh: every simplified corner is finite");
 
         /* a cube has flat faces and axis-aligned corners: simplifying it must not move its bounds */
         Mesh cube;
@@ -79,7 +79,7 @@ void wu_test_mesh_4(void)
         pinned[15] = 1;
         int dr = skin_weights_diffuse(W, nv, bones, off, adj, pinned, 12, 0.5f);
 
-        CHECK(rc == 0 && dr == 0, "skin: diffusion runs on quad adjacency");
+        CHECK0(rc == 0 && dr == 0, "skin: diffusion runs on quad adjacency");
         CHECK(W[0] == 1.0f && W[1] == 0.0f,
               "skin: a pinned seed does not move -> (%.3f, %.3f)", W[0], W[1]);
 
@@ -92,7 +92,7 @@ void wu_test_mesh_4(void)
         int normalised = 1;
         for (int v = 0; v < nv; ++v)
             if (fabsf(W[v * 2] + W[v * 2 + 1] - 1.0f) > 1e-4f) normalised = 0;
-        CHECK(normalised, "skin: every row still sums to 1 after diffusion");
+        CHECK0(normalised, "skin: every row still sums to 1 after diffusion");
 
         free(off); free(adj); free(W); free(pinned);
         mesh_free(&m);
@@ -218,7 +218,7 @@ void wu_test_mesh_4(void)
         /* a singular hand has no grip, and saying so beats returning garbage */
         M4 flat = m4_trs(v3(0, 0, 0), 0.0f, 0.0f);
         M4 bad;
-        CHECK(grab_grip(flat, want, &bad) != 0, "grab: a zero-scaled hand is refused, not inverted");
+        CHECK0(grab_grip(flat, want, &bad) != 0, "grab: a zero-scaled hand is refused, not inverted");
 
         /* resting on a surface: lowest point lands exactly on it */
         V3 pts[4] = {v3(0, 0.55f, 0), v3(1, 1.5f, 0), v3(1, 0.7f, 1), v3(0, 1.1f, 1)};
@@ -257,7 +257,7 @@ void wu_test_mesh_4(void)
               "oit: the clamps hold at both ends -> floor %.4f, ceiling %.1f", floor_w, ceil_w);
 
         /* negative control: a transparent fragment contributes nothing at any depth */
-        CHECK(oit_weight(0.0f, 1.0f, 0.2f) == 0.0f && oit_weight(0.0f, 1e5f, 0.2f) == 0.0f,
+        CHECK0(oit_weight(0.0f, 1.0f, 0.2f) == 0.0f && oit_weight(0.0f, 1e5f, 0.2f) == 0.0f,
               "oit: alpha 0 contributes nothing at any depth");
     }
     {
@@ -291,7 +291,7 @@ void wu_test_mesh_4(void)
               sk.j[9].pos.x, sk.j[12].pos.x, 0.175f * h);
 
         /* the parent table is the rig, not a detail: a broken parent chain breaks every pose */
-        CHECK(sk.j[0].parent == -1 && sk.j[1].parent == 0 && sk.j[2].parent == 1 &&
+        CHECK0(sk.j[0].parent == -1 && sk.j[1].parent == 0 && sk.j[2].parent == 1 &&
               sk.j[4].parent == 3 && sk.j[9].parent == 0 && sk.j[12].parent == 0,
               "rig: the 15-joint parent chain is intact");
 
@@ -368,7 +368,7 @@ void wu_test_mesh_4(void)
         /* the point of the wrap: light survives past the terminator */
         float past = shade_wrap(-0.3f, 0.5f);
         CHECK(past > 0.05f, "shade: wrap carries light past the terminator -> %.4f at ndl -0.3", past);
-        CHECK(shade_wrap(-0.3f, 0.0f) == 0.0f, "shade: without wrap that same angle is black (control)");
+        CHECK0(shade_wrap(-0.3f, 0.0f) == 0.0f, "shade: without wrap that same angle is black (control)");
 
         /* back-lit tint only exists behind the surface */
         V3 tint = v3(1.0f, 0.62f, 0.52f);
@@ -380,14 +380,14 @@ void wu_test_mesh_4(void)
               vlen(front), back.x);
 
         /* fog: none at zero depth, saturating far away, and density 0 is the identity */
-        CHECK(shade_fog_amount(0.0f, 0.1f, 0.0f, 0.0f) == 0.0f,
+        CHECK0(shade_fog_amount(0.0f, 0.1f, 0.0f, 0.0f) == 0.0f,
               "shade: no fog at zero depth");
         CHECK(shade_fog_amount(1e4f, 0.1f, 0.0f, 0.0f) > 0.999f,
               "shade: fog saturates far away -> %.4f", shade_fog_amount(1e4f, 0.1f, 0.0f, 0.0f));
         float near_a = shade_fog_amount(10.0f, 0.1f, 0.0f, 0.0f);
         float far_a = shade_fog_amount(30.0f, 0.1f, 0.0f, 0.0f);
         CHECK(far_a > near_a, "shade: fog grows with depth -> %.3f at 10, %.3f at 30", near_a, far_a);
-        CHECK(shade_fog_amount(30.0f, 0.0f, 0.0f, 0.0f) == 0.0f,
+        CHECK0(shade_fog_amount(30.0f, 0.0f, 0.0f, 0.0f) == 0.0f,
               "shade: density 0 is the identity (control)");
 
         /* height falloff thins the fog as you climb, which is the whole reason it exists */
@@ -413,7 +413,7 @@ void wu_test_mesh_4(void)
               post_auto_exposure(1.0f, 0.18f, 0.05f, 8.0f));
 
         /* sharpen: amount 0 is the identity, and a soft edge becomes a hard one */
-        CHECK(post_sharpen_px(0.42f, 0.30f, 0.0f) == 0.42f,
+        CHECK0(post_sharpen_px(0.42f, 0.30f, 0.0f) == 0.42f,
               "post: sharpen 0 leaves the pixel untouched (control)");
         float soft = 0.30f - 0.42f;                     /* a blurred edge is a soft gradient */
         float sharpened = post_sharpen_px(0.42f, 0.30f, 1.0f);

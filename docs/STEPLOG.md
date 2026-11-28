@@ -1848,6 +1848,32 @@ void wu_test_y4m_7_a(void)
   not use is 26 undeclared couplings — is the one that stands, and it is the only one claimed from here on.
 - **Suite: 388/388.**
 
+### Step 0096 — "C11 only", checked: 52 violations to zero, and a latent bug the fix exposed
+- **`make pedantic`** syntax-checks every translation unit under `-std=c11 -pedantic` and fails on any warning. The
+  first run reported **52**: 47 × *"ISO C99 requires at least one argument for the `...` in a variadic macro"*, 4 ×
+  *"ISO C forbids braced-groups within expressions"*, and 1 × *"invalid use of pointers to arrays with different
+  qualifiers in ISO C before C23"*.
+- **The statement expression** was `TV_AT(CX, CY)` in `wu_tests_pcf_1.c`: a `({ ... })` macro computing a squared
+  gradient over a ±5 px window, expanded at four call sites. Replaced with a `static float tv_at(const Frame *, int,
+  int, int, int)` — C11, debuggable, and not re-expanded.
+- **The qualifier warning** was `glow_tri(..., const float e[3][3], ...)`: that parameter is `const float (*)[3]`, and
+  passing a `float (*)[3]` to it adds const at the second level, which ISO C forbids before C23. Flattened to
+  `const float *e` with `e[k]`, `e[3+k]`, `e[6+k]`; there is no second level left to disagree about.
+- **The 47 macro warnings** were `CHECK(cond, "message")` with no variadic argument, plus the `##__VA_ARGS__` comma
+  elision that made it work. Both are GNU extensions. The report is now **`check_report()` in `src/wu_check.c`**
+  taking a `va_list`, with two macros: `CHECK(cond, fmt, ...)` for interpolated messages and `CHECK0(cond, msg)`
+  which prints `"%s"`. 48 two-argument call sites moved to `CHECK0` — all of them contain no `%`, so the printed text
+  is unchanged.
+- **The refactor found a real defect, which is the point of doing it.** One test went from
+  **"(58 links)" to "(0 links)"**: `CHECK(cloth_init(&c, 4, 4, 0.5f) == 0, "... (%d links)", c.nlinks)` — the
+  initialiser sat inside the condition and produced the value printed by the message. That only ever worked because
+  the old macro tested the condition *before* calling printf; once both became arguments of one function call, the
+  unspecified evaluation order showed itself and `c.nlinks` was read first. Hoisted to its own statement. A test that
+  depends on argument evaluation order is not testing the engine, it is testing the compiler.
+- **Gate:** `make pedantic` → *clean — 63 translation units, 0 warnings*; suite **388/388**; and the full 391-line
+  suite output is **byte-identical** to the baseline taken before the y4m split, so the C11 work changed no behaviour.
+- **Suite: 388/388, 0 pedantic warnings.**
+
 ---
 
 ## Standing gates
