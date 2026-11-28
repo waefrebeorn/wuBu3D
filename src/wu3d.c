@@ -785,8 +785,18 @@ static Cam cam_make(V3 eye, V3 target, float fov_deg, int w, int h)
     Cam c;
     c.eye = eye;
     c.fwd = vnorm(vsub(target, eye));
-    c.right = vnorm(vcross(c.fwd, v3(0, 1, 0)));      /* f x up, never up x f */
-    c.up = vcross(c.right, c.fwd);
+    /* f x up, never up x f. But when fwd is PARALLEL to the world up — a camera pointed straight down
+       or straight up — that cross product is the zero vector, its normalise falls back to (0,1,0), and
+       the basis silently collapses: every point projected to the same pixel column. Fall back to a
+       different reference axis instead of to a constant. */
+    V3 ref = v3(0, 1, 0);
+    V3 r = vcross(c.fwd, ref);
+    if (vlen(r) < 1e-4f) {
+        ref = v3(0, 0, 1);
+        r = vcross(c.fwd, ref);
+    }
+    c.right = vnorm(r);
+    c.up = vnorm(vcross(c.right, c.fwd));
     c.f = (float)h * 0.5f / tanf(fov_deg * PI / 180.0f * 0.5f);
     c.cx = (float)w * 0.5f;
     c.cy = (float)h * 0.5f;
@@ -860,6 +870,10 @@ static void exp_lut_init(void)
 
 static inline float fast_exp_neg(float t)
 {
+    /* lazy: wu3d's main() initialised this table, but the host has a different main(), so a scene
+       rendered through wuapi.c saw an all-zero table and turned every fog term into opaque black.
+       A table that only one entry point initialises is a bug with a delay on it. */
+    if (!g_exp_lut_ready) exp_lut_init();
     if (t <= 0.0f) return 1.0f;
     if (t >= 8.0f) return g_exp_lut[256];
     float f = t * 32.0f;
@@ -997,16 +1011,22 @@ static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const ui
 
     /* backface rejection before touching a pixel: the primitives are closed and outward-facing */
     V3 centroid = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
-    if (vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) { f->tris_culled++; return; }
+    /* every band iterates every triangle, so a per-band increment counts each cull once per thread.
+       Only the band that owns row 0 counts; the triangle is still culled by all of them. */
+    if (vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) { if (band_y0(f) == 0) f->tris_culled++; return; }
 
     float inv = 1.0f / area;
-    int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
-    int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
-    if (x0 < 0) x0 = 0;
+    int gx0 = (int)floorf(fminf(ax, fminf(bx, cx))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+    int gy0 = (int)floorf(fminf(ay, fminf(by, cy))), gy1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+    /* cull against the IMAGE, not the band: counting a band rejection as a cull made the metric
+       multiply by the thread count (27,919 "culls" at 4 threads for 5,799 real ones). A counter that
+       changes meaning with the thread count is worse than no counter. */
+    if (gx1 < 0 || gy1 < 0 || gx0 > f->w - 1 || gy0 > f->h - 1) { if (band_y0(f) == 0) f->tris_culled++; return; }
+    int x0 = gx0 < 0 ? 0 : gx0, x1 = gx1 > f->w - 1 ? f->w - 1 : gx1;
+    int y0 = gy0 < 0 ? 0 : gy0, y1 = gy1 > f->h - 1 ? f->h - 1 : gy1;
     if (y0 < band_y0(f)) y0 = band_y0(f);
-    if (x1 > f->w - 1) x1 = f->w - 1;
     if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
-    if (x0 > x1 || y0 > y1) { f->tris_culled++; return; }        /* fully off screen or out of band */
+    if (x0 > x1 || y0 > y1) return;                    /* outside this band, but on screen */
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     for (int y = y0; y <= y1; ++y) {
@@ -1178,6 +1198,11 @@ static float run_fixed(int fps, float wall, int hitch_at, long *frames_out)
 
 static void test_all(void)
 {
+    /* FIRST, before any fog is drawn: the table must come up on its own. This is the negative control
+       for the defect the probe found (pre-fix it printed 0.000000). */
+    CHECK(fabsf(fast_exp_neg(1.0f) - 0.367879f) < 1e-3f,
+          "fog: exp table initialises on first use -> %.6f (want 0.367879)", fast_exp_neg(1.0f));
+
     /* --- scene graph --- */
     {
         Node *torso = node_new("torso", v3(0, 1.0f, 0));
@@ -1431,6 +1456,20 @@ static void test_all(void)
             if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
         }
         CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
+    /* --- degenerate camera: straight down --- */
+    {
+        Cam e = cam_make(v3(0, 5, 0), v3(0, 0, 0), 50.0f, 300, 200);
+        float sx1, sy1, z1, sx2, sy2, z2;
+        cam_project(&e, cam_view(&e, v3(1, 0, 0)), &sx1, &sy1, &z1);
+        cam_project(&e, cam_view(&e, v3(0, 0, 1)), &sx2, &sy2, &z2);
+        CHECK(fabsf(sx1 - sx2) > 1.0f || fabsf(sy1 - sy2) > 1.0f,
+              "camera: looking straight down keeps a 2D basis -> (%.0f,%.0f) vs (%.0f,%.0f)", sx1, sy1, sx2, sy2);
+        CHECK(fabsf(vdot(e.right, e.fwd)) < 1e-4f && fabsf(vdot(e.up, e.fwd)) < 1e-4f &&
+              fabsf(vdot(e.right, e.up)) < 1e-4f && fabsf(vlen(e.right) - 1.0f) < 1e-4f,
+              "camera: degenerate case still orthonormal -> dots %.1e %.1e %.1e",
+              vdot(e.right, e.fwd), vdot(e.up, e.fwd), vdot(e.right, e.up));
     }
 
     /* --- .WET-style measure/arrange --- */
@@ -1756,6 +1795,23 @@ static void run_bench(int frames, int threads)
     printf("  scaling   %.2fx at 2 threads, %.2fx at 4 threads\n",
            scale_t[1] / scale_t[2], scale_t[1] / scale_t[4]);
     CHECK(mt_diff == 0, "4 threads equal 1 thread, bit for bit -> max diff %d", mt_diff);
+    {
+        Frame a, b;
+        long c1 = 0, c4 = 0;
+        if (frame_alloc(&a, W, H, 1)) {
+            a.lights[0] = v3(2.2f, 4.0f, 2.4f); a.lint[0] = 26.0f;
+            render_scene_mt(&a, &cam, s, 1, 0);
+            c1 = a.tris_culled;
+            frame_release(&a);
+        }
+        if (frame_alloc(&b, W, H, 1)) {
+            b.lights[0] = v3(2.2f, 4.0f, 2.4f); b.lint[0] = 26.0f;
+            render_scene_mt(&b, &cam, s, 4, 0);
+            c4 = b.tris_culled;
+            frame_release(&b);
+        }
+        CHECK(c1 == c4, "metric: cull count is thread-count independent -> %ld vs %ld", c1, c4);
+    }
     CHECK(scale_t[4] < scale_t[1], "4 threads are faster than 1 -> %.2f vs %.2f ms", scale_t[4], scale_t[1]);
     free(ref_mt);
 
@@ -1865,7 +1921,6 @@ int main(int argc, char **argv)
         printf("\n%d passed, %d failed\n", g_pass, g_fail);
         return g_fail ? 1 : 0;
     }
-    exp_lut_init();
     if (!(argc > 1 && strcmp(argv[1], "--no-test") == 0)) test_all();
     render_demo();
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
