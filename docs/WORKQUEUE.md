@@ -18,33 +18,77 @@ Rules:
 
 ## OPEN
 
-### 12. Fog costs ~25 ns/px — more than the lights, and both exponentials are out-of-line calls
-Measured with `tools/shadeab.c` (518,400 px, min of 15 **CPU** ms, interleaved in one process):
+### 13. The shader body is 25.6 ns/px with every light off — over half of a fogged pixel
+Printed by `tools/shadeab.c` today (518,400 px, min of 15 CPU ms, interleaved): `shade0` (0 lights, no fog) **25.6
+ns/px**, `div` (the rim's arithmetic alone) **7.7**, `shade2` (2 lights) **34.1**, `shade2fog` **48.5**. So after item 12
+the fog is **14.4–16.1 ns/px**, the light loop about **8.5**, and the rest — **~18 ns/px** — is `shadow_at_n` plus the
+per-pixel prologue/epilogue and the albedo/rim/mix arithmetic.
 
-- 2 lights, no fog: **30.2–31.6 ns/px**
-- 2 lights + the film's fog (density 0.02, height falloff 0.08): **55.0–56.1 ns/px**
-- so fog is **~25 ns/px (43–45 % of a fogged pixel)** — the largest single term left in the shader, larger than both
-  lights together (~5–6 ns/px for the pair).
+The premise to measure before building anything: `shadow_at_n()` is an **external call** per pixel (disassembly:
+`R_X86_64_PLT32 shadow_at_taps`), taken whether or not the frame has a shadow map; in the bench scene it does, so the
+call is real work. The candidate is a one-line early-out at the top of `shade_pixel` (`if (!f->shadow.smap)`), or the
+normal-offset sampler inlined. Both change no arithmetic on the path they do not take, so the gate can be the image
+hash, but the item 12 lesson applies twice over: **measure the call's cost first** (`tools/shadeab.c` has no shadow-map
+variant yet — `tilebench --decompose` with `--shadow=0` is the existing lever), and do not trust a comparison across
+two different benchmark binaries.
 
-`shade_pixel` calls `fast_exp_neg` twice per fogged pixel. That function is in the same TU but has external linkage,
-so each call is a real call, and each begins with a load of `g_exp_lut_ready` plus a branch. Two calls, two checks,
-two dependent table loads: ~25 ns/px is about 72 cycles, which is the shape of a call-and-load chain rather than of a
-lerp. The first thing to try is a static-inline core with `fast_exp_neg` as the wrapper — the same trick that made the
-rim's helper pay off (a public function cost the shader 0.5 ns/px more than the inline core did), and it changes no
-arithmetic, so the gate can demand a bit-identical image rather than a 1-ulp one.
-
-Gate: bench-scene hash still `3bca065d8f6c2fb0`, demo PPM byte-identical, and `shadeab`'s `shade2fog` lower than
-`shade2 + (today's fog delta)` by min-of-15 CPU ms with both variants in one process.
-
-Also worth knowing before it is "optimised": `tools/shadebench.c --radius=0.35` costs **31.2 ns/px against 31.4** for
-radius 0 — the soft-shadow path is not in that measurement at all, because the bench frame has no shadow map, so
-`shadow_at` returns on its first line either way. The "soft shadows roughly double the shader (298 vs 177 ns/px)" that
-item 11 used to carry was wall-clock noise on a throttled box; deleted, not softened.
-
-
----
+Gate: a `shade0` variant with and without the shadow-map early-out, same process, min-of-15 CPU ms, and the 400-node
+bench hash still `3bca065d8f6c2fb0` with shadow=1.
 
 ## DONE
+
+### 12. Fog: the premise named the wrong call, and the fix was layout, not math — DONE
+The item read "both exponentials are out-of-line calls, ~72 cycles of call-and-load chain". The disassembly says
+otherwise: `fast_exp_neg` was **already inlined** into `shade_pixel`; the three calls inside it were
+`shadow_at_taps`, `expf` and **`fmaxf`**. The `expf` is reachable only from the inlined lazy initialiser, and the
+`fmaxf` is a **libm PLT call per pixel** for `fmaxf(0.0f, wp.y)`.
+
+Measured before touching anything, `tools/fogab.c` (new; nine variants of the fog block interleaved in one process,
+518,400 px, min of 15 **CPU** ms): the libm `fmaxf` costs **2.9 ns/px** against the identical branchless select, the
+public entry costs **1.5–1.6 ns/px** per call more than the inline core, and the ready-flag check costs **0.1**
+(noise — which is why the lazy init was kept rather than trading a table-init guarantee for nothing).
+
+What was implemented:
+- `exp_neg_core()` — the table lerp as a `static inline`, so a fogged pixel is not asked twice whether the table
+  exists; `fast_exp_neg()` keeps the lazy init and becomes its wrapper (the public entry still cannot read a zero
+  table — that bug is in this file's history).
+- one ready check per fogged pixel, and `wp.y > 0.0f ? wp.y : 0.0f` for `fmaxf(0.0f, wp.y)` — the same value for
+  every input including NaN, and a `maxss` instead of a PLT call.
+- **`exp_lut_init()` is now `__attribute__((noinline, cold))`.** This turned out to be the larger half: inlined, a
+  257-iteration `expf` loop sat inside `shade_pixel`'s body. Taking it out is worth **4 ns/px** on a fogged pixel
+  (52.9 → 49.6 at the time) and costs nothing, because it runs once per process.
+
+Gate, printed:
+```
+new   shade0 13.33  shade2 17.25  shade2fog 24.84      (ms, 518,400 px)
+pub   shade0 13.59  shade2 16.91  shade2fog 28.46      (same tool source, published fa0e8d0)
+new   shade0 13.56  shade2 17.07  shade2fog 24.78
+pub   shade0 13.82  shade2 16.50  shade2fog 28.88
+new   shade0 13.68  shade2 17.40  shade2fog 24.95
+pub   shade0 13.57  shade2 16.64  shade2fog 28.23
+```
+- **Fogged pixel: 54.5–55.7 → 47.8–48.1 ns/px (−6.8 ns/px, −13 %)**; the fog term itself, `shade2fog − shade2`,
+  went **22.8 → 14.7 ns/px (−36 %)**, so fog is no longer the largest term (the shader body is).
+- Unfogged pixels pay **+0.9 ns/px** (16.50–16.91 ms → 17.07–17.40 ms, i.e. 32.2 → 33.3 ns/px) for the fog block's
+  register pressure. Stated rather than hidden: the film fogs every shot, and the fogged case wins 6.8.
+- `shadeab`'s own gate: `shade2fog 48.5 ns/px`, fog term `+14.4`, and `-7.2 ns/px vs the frozen module` with both
+  fogged variants in one process.
+- Image — three instruments, all identical: the 400-node bench scene still hashes **`3bca065d8f6c2fb0`** (518,400 px,
+  `./tilebench`), the 540×960 demo PPM is **byte-identical (1,555,215 B,
+  sha256 21281729195435f998d4cdab8dd85f9abb9bb35991cc567248bace15c2da0b2c)** to the build of published `fa0e8d0`,
+  and a `WU_FOG_INLINE=0` build of the same tree renders the same bytes.
+- Suite **437/437** (430 + 7 new; the fog checks print `8192` core entries, `4096` ready checks, `0` public calls,
+  `0 differ` core-vs-public over 4096 inputs, table fog at depth 50 `0.602717` vs expf `0.602721`). Negative control
+  `make fogctl` (same sources, `WU_FOG_INLINE=0`) fails **exactly 3** of them — 434 passed, 3 failed — and reports the
+  before numbers `8192` ready checks and `8192` public calls. `wu3d_host` 17/0 and `hello.lua` 17/0.
+- **Two instrument defects fixed before any number was trusted.** (1) `shadeab`'s output hash accumulated across
+  repetitions, so one build printed `19bf1e…` for `--reps=15` and a different value for `--reps=21`: the column could
+  not be a gate, and the fogged hash stored by item 11 (`636bcf…`) is not comparable with today's (`2cb7ded0b1787c51`).
+  The hash is now reset per pass. (2) A first 3-way comparison said the unfogged pixel regressed 5 %; it was
+  comparing a 12-variant `shadeab` against the published 10-variant one. Relinking the **published tool source**
+  against both engines gives the +0.9 ns/px above. Same lesson as item 11, new shape: an A/B must differ in one thing.
+- The frozen module's fogged image differs in **3 of 1,555,200** quantised channels — its rim is the pre-item-11 one,
+  and the fog mix amplifies that last bit; the engine's own before/after is byte-identical by the instruments above.
 
 ### 11. Per-pixel shading: the rim's normalise, and a premise that was contention — DONE
 The item was written around a "149 ns/px floor with every light off". That number was **the box, not the shader**:

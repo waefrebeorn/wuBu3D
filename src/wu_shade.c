@@ -34,7 +34,7 @@ int g_exp_lut_ready;
 /* noinline + cold: this runs once per process, and inlined into shade_pixel it put a 257-iteration expf loop
    inside the shader's hot body (the disassembly of the shipped build showed a PLT call to expf inside shade_pixel,
    reachable only from that cold path). The hot path should hold a load, a test and — once — a call to elsewhere. */
-__attribute__((noinline)) void exp_lut_init(void)
+__attribute__((noinline, cold)) void exp_lut_init(void)
 {
     if (g_exp_lut_ready) return;
     for (int i = 0; i <= 256; ++i) g_exp_lut[i] = expf(-(float)i / 32.0f);

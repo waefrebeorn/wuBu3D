@@ -2339,13 +2339,49 @@ void wu_test_y4m_7_a(void)
   the `lin` accumulation buffer with them. The compiler reported both as undeclared at their use sites, which is the
   argument for extracting by anchor plus a build, rather than by line numbers and a hope.
 
+### Step 0115 — retraction: the EXR exporter was never broken
+- The previous step recorded "EXR export writes an empty image", based on `/tmp/wu_rgb.exr` at **537 B**. It is wrong.
+  `--exr=80` writes `renders/film_frame080.exr`, **1,550,980 B**, `rc 0`, **110,586 / 110,592 px covered**. The small file
+  is a **test fixture**: `wu_tests_cloth_3.c:388` writes `/tmp/wu_rgb.exr` at its own tiny size and reads it back to check
+  the round trip. Two different files, one name-shaped assumption.
+- The entry is **retracted in `docs/DEFECTS.md` rather than deleted**, because a fabricated defect costs the next session a
+  day and a deleted one costs nobody anything to repeat.
+- `cache/scratch/pxprobe.c` was always fine; it was pointed at the fixture.
+
+---
+
+### Step 0116 — fog: the premise indicted a call that was already inlined
+- **Item 12 said** "both exponentials are out-of-line calls, ~72 cycles of call-and-load chain". It is not what the
+  compiler emitted: `objdump -dr build/wu_shade.o` shows `shade_pixel` calling `shadow_at_taps`, `expf` and **`fmaxf`**.
+  `fast_exp_neg` was **already inlined**; the `expf` is only reachable from the inlined lazy initialiser, and the
+  `fmaxf(0.0f, wp.y)` is a **libm PLT call per pixel** for a max against zero.
+- **`tools/fogab.c` (new)** decomposes the fog block into nine variants interleaved in one process (min of 15 CPU ms,
+  518,400 px): libm `fmaxf` **2.9 ns/px** over the identical select, the public entry **1.5–1.6 ns/px** per call over
+  the inline core, the ready-flag check **0.1** (noise).
+- **The change:** `exp_neg_core()` as a `static inline`, `fast_exp_neg()` its lazy-init wrapper; one ready check per
+  fogged pixel; the select instead of `fmaxf`; and `exp_lut_init()` marked **`noinline, cold`** — the larger half,
+  because inlined it put a 257-iteration `expf` loop inside the shader's body (**−4 ns/px** on a fogged pixel).
+- **Measured, same tool source linked against both engines, 3 interleaved rounds:** fogged pixel **54.5–55.7 →
+  47.8–48.1 ns/px (−6.8 ns/px, −13 %)**; the fog term `shade2fog − shade2` **22.8 → 14.7 ns/px (−36 %)**. Unfogged
+  pixels are **+0.9 ns/px** slower (fog-block register pressure) — reported, not buried; the film fogs every shot.
+- **Image, three instruments:** bench scene `3bca065d8f6c2fb0` (518,400 px), demo PPM byte-identical
+  (`1,555,215 B`, sha256 `2128172919…0a2b2c`) to published `fa0e8d0`, and a `WU_FOG_INLINE=0` build of the same tree
+  renders the same bytes.
+- **Suite 430 → 437**; negative control `make fogctl` fails **exactly 3** of the 7 new checks (434/3).
+- **Instrument defect fixed:** `shadeab`'s output hash accumulated across repetitions, so it printed one "image
+  hash" for `--reps=15` and another for `--reps=21`; the stored fogged hash from item 11 (`636bcf…`) is therefore not
+  comparable, and item 12's gate quotes the stack of timing numbers instead. A second trap: comparing a 12-variant
+  `shadeab` against the published 10-variant one made the unfogged pixel look 5 % slower; relinked against the same
+  tool source the cost is +0.9 ns/px. An A/B must differ in one thing.
+
 ---
 
 ## Standing gates
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 400/400 |
+| engine suite | `./wu3d` | 437/437 |
+| fog negative control | `make fogctl && ./wu3d_fog0` | 434 passed, 3 failed (the 3 fog checks, by design) |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |

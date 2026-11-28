@@ -22,6 +22,8 @@ tell a 5 % difference from a neighbour's compile.
   7 shade2  engine shade_pixel, 2 lights, no fog                  the shader as it now ships
   8 shade2f engine shade_pixel, 2 lights + fog                    the film's rig as rendered
   9 shade2c the same with g_shade_count = 1                       what the op counters cost
+ 10 shade2g the fogged variant with g_shade_count = 1              what the fog gate's counters cost
+ 11 shadeofog the FROZEN shader with the same fog, same pixels      the fog term's before/after in one process
 
 Variants 6 and 7 are the gate: same pixels, same frame, one process, alternating, and a hash of the quantised output
 from each so "identical image" is a printed fact rather than a promise.
@@ -76,9 +78,11 @@ extern void shade_pixel_old(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col
 
 typedef struct { V3 wp, nr; float z; } Px;
 
-static const char *NAME[10] = { "floor", "dot", "sqrt", "div", "rsqrt",
-                                "shade0", "shadeold", "shade2", "shade2fog", "shade2c" };
-enum { V_FLOOR, V_DOT, V_SQRT, V_DIV, V_RSQRT, V_SHADE0, V_REF, V_SHADE2, V_SHADE2FOG, V_SHADE2C, V_N };
+static const char *NAME[12] = { "floor", "dot", "sqrt", "div", "rsqrt",
+                                "shade0", "shadeold", "shade2", "shade2fog", "shade2c", "shade2fogc",
+                                "shadeofog" };
+enum { V_FLOOR, V_DOT, V_SQRT, V_DIV, V_RSQRT, V_SHADE0, V_REF, V_SHADE2, V_SHADE2FOG, V_SHADE2C,
+       V_SHADE2FOGC, V_REFFOG, V_N };
 
 int main(int argc, char **argv)
 {
@@ -108,7 +112,8 @@ int main(int argc, char **argv)
     uint8_t col[3] = { 190, 150, 110 };
 
     Px *px = (Px *)malloc((size_t)n * sizeof(Px));
-    if (!px) return 1;
+    uint8_t *ref = (uint8_t *)malloc((size_t)n * 3);   /* the shipped fogged image, quantised, for the diff count */
+    if (!px || !ref) return 1;
     for (int i = 0; i < n; ++i) {
         float t = (float)i / (float)n;
         px[i].wp = v3(0.2f * t, 0.4f + 0.6f * t, -1.0f - 6.0f * t);
@@ -120,6 +125,7 @@ int main(int argc, char **argv)
     double best[V_N], sink[V_N];
     unsigned long long hash[V_N];
     int qdiff[V_N];                  /* quantised channels that differ from the frozen shader */
+    long ndiff = 0;                  /* channels where the frozen module's fogged image differs from the shipped one */
     for (int v = 0; v < V_N; ++v) { best[v] = 1e18; sink[v] = 0.0; hash[v] = 1469598103934665603ULL; qdiff[v] = 0; }
 
     g_shade_count = 0;
@@ -127,7 +133,12 @@ int main(int argc, char **argv)
         for (int v = 0; v < V_N; ++v) {
             float acc = 0.0f;
             double a = now_ms();
-            g_shade_count = (v == V_SHADE2C);
+            g_shade_count = (v == V_SHADE2C || v == V_SHADE2FOGC);
+            /* the hash is a property of the IMAGE. It used to accumulate across every repetition, so one build
+               printed a different "image hash" for --reps=15 and --reps=21 and the column could not be a gate.
+               Reset here, so what it holds is the last pass's bytes, once. */
+            hash[v] = 1469598103934665603ULL;
+            if (v == V_REFFOG) ndiff = 0;   /* per pass, or the count reads 3x-reps and looks like drift */
             for (int i = 0; i < n; ++i) {
                 V3 wp = px[i].wp, nr = px[i].nr;
                 float o[3];
@@ -161,8 +172,9 @@ int main(int argc, char **argv)
                     break;
                 }
                 default: {
-                    Frame *f = v == V_SHADE0 ? &dark : (v == V_SHADE2FOG ? &fog_on : &fog_off);
-                    if (v == V_REF) shade_pixel_old(f, &cam, wp, nr, col, px[i].z, o);
+                    Frame *f = v == V_SHADE0 ? &dark
+                              : (v == V_SHADE2FOG || v == V_SHADE2FOGC || v == V_REFFOG) ? &fog_on : &fog_off;
+                    if (v == V_REF || v == V_REFFOG) shade_pixel_old(f, &cam, wp, nr, col, px[i].z, o);
                     else            shade_pixel(f, &cam, wp, nr, col, px[i].z, o);
                     acc += o[0] + o[1] + o[2];
                     break;
@@ -172,6 +184,12 @@ int main(int argc, char **argv)
                     hash[v] = (hash[v] ^ q8(o[0])) * 1099511628211ULL;
                     hash[v] = (hash[v] ^ q8(o[1])) * 1099511628211ULL;
                     hash[v] = (hash[v] ^ q8(o[2])) * 1099511628211ULL;
+                }
+                if (v == V_SHADE2FOG) { ref[i * 3] = q8(o[0]); ref[i * 3 + 1] = q8(o[1]); ref[i * 3 + 2] = q8(o[2]); }
+                if (v == V_REFFOG) {
+                    ndiff += q8(o[0]) != ref[i * 3];
+                    ndiff += q8(o[1]) != ref[i * 3 + 1];
+                    ndiff += q8(o[2]) != ref[i * 3 + 2];
                 }
             }
             double b = now_ms();
@@ -196,6 +214,15 @@ int main(int argc, char **argv)
     printf("shadeab: gate speed: shade2 %+.1f ns/px vs shadeold (%.2fx), shade0 body %+.1f vs div\n",
            (best[V_SHADE2] - best[V_REF]) * 1e6 / (double)n, best[V_SHADE2] / best[V_REF],
            (best[V_SHADE0] - best[V_DIV]) * 1e6 / (double)n);
+    printf("shadeab: fog: shade2fog - shade2 = %+.1f ns/px (item 12's term); the counters cost %+.1f of it\n",
+           (best[V_SHADE2FOG] - best[V_SHADE2]) * 1e6 / (double)n,
+           (best[V_SHADE2FOGC] - best[V_SHADE2FOG]) * 1e6 / (double)n);
+    printf("shadeab: gate fog: the new fog path is %+.1f ns/px vs the frozen one, %s (%llx vs %llx)\n",
+           (best[V_SHADE2FOG] - best[V_REFFOG]) * 1e6 / (double)n,
+           hash[V_SHADE2FOG] == hash[V_REFFOG] ? "identical image" : "different image",
+           hash[V_SHADE2FOG], hash[V_REFFOG]);
+    printf("shadeab: gate fog: the frozen module's fogged image differs in %ld of %ld channels (its rim is pre-item-11)\n",
+           ndiff, (long)n * 3);
     printf("shadeab: rim: div costs %+.1f ns/px over sqrt, the rsqrt form %+.1f vs div; counters cost %+.1f\n",
            (best[V_DIV] - best[V_SQRT]) * 1e6 / (double)n,
            (best[V_RSQRT] - best[V_DIV]) * 1e6 / (double)n,

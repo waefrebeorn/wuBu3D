@@ -1,9 +1,12 @@
 # Defects
 
-## EXR export writes an empty image (open)
-`--exr=NN` produces `/tmp/wu_rgb.exr` at **537 B** and `/tmp/wu_rgbz.exr` at **619 B** — headers with no scanlines. Probe
-reads from them are meaningless, and any measurement taken this way is a fabrication. Until fixed, sample the rendered
-PNG/y4m instead; `cache/scratch/pxprobe.c` is correct and will be again the moment export lands. found by looking — and the gates that now catch them
+## RETRACTED: "EXR export writes an empty image"
+This entry was wrong and is recorded as wrong rather than deleted, because I wrote it by reading a filename instead of
+running the exporter. `--exr=80` writes `renders/film_frame080.exr` at **1,550,980 B** with `rc 0` and **110,586 of
+110,592 px covered**. The 537-byte `/tmp/wu_rgb.exr` I based the claim on is a *test fixture* written by
+`wu_tests_cloth_3.c:388` with its own tiny dimensions — a correct file for what it is.
+The lesson is not "check the EXR code", it is: **a path in /tmp that I did not write this session belongs to whoever did**,
+and naming it as evidence is how a non-bug turns into a task. found by looking — and the gates that now catch them
 
 Every defect on this page passed the test suite at the time it was shipped. None of them was a typo; each was a
 **silent fallback** — code that did something reasonable-looking when the real thing was missing — or an

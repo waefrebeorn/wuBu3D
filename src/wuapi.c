@@ -18,6 +18,8 @@ P/Invoke declaration binds to:
 #define WU3D_NO_MAIN
 /* the split into modules dropped the transitive <stdio.h> that the monolith got from its one include
    block; wu_run_file opens the script and wu_run_src writes an error string, so it is needed here */
+#include "wuapi.h"
+
 #include <stdio.h>
 #include "wu_math.h"
 #include "wu_mesh.h"
@@ -38,7 +40,9 @@ P/Invoke declaration binds to:
 
 /* ---------------------------------------------------------------- context */
 
-typedef struct {
+/* The struct is DEFINED here and only declared in wuapi.h, so `Wu` stays opaque across the ABI: a .NET caller gets an
+   IntPtr and cannot depend on the field order, which is the whole reason the surface is int/float/char* and nothing else. */
+struct Wu {
     Scene scene;
     int w, h;
     int lights;
@@ -46,9 +50,9 @@ typedef struct {
     float lint[MAX_LIGHTS];
     float fogd, fogh;
     V3 fogc;
-} Wu;
+};
 
-static Wu *wu_new(int w, int h)
+Wu *wu_new(int w, int h)
 {
     Wu *e = (Wu *)calloc(1, sizeof(Wu));
     if (!e) return NULL;
@@ -58,30 +62,35 @@ static Wu *wu_new(int w, int h)
     return e;
 }
 
-static void wu_free(Wu *e)
+void wu_free(Wu *e)
 {
     if (!e) return;
     node_free(e->scene.root);
     free(e);
 }
 
-static Node *wu_node(Wu *e, const char *name) { return node_find(e->scene.root, name); }
+Node *wu_node(Wu *e, const char *name) { return e ? node_find(e->scene.root, name) : NULL; }
 
-static void wu_add_light(Wu *e, float x, float y, float z, float intensity)
+/* Commit the scene graph: a host that has just moved things needs the world matrices, and it should not have to reach
+   into the context to ask. This exists because the test that used to live in this file wrote `scene_update(&e->scene)`,
+   which is how a test ends up depending on a struct layout it is supposed to be checking the behaviour of. */
+void wu_update(Wu *e) { if (e) scene_update(&e->scene); }
+
+void wu_add_light(Wu *e, float x, float y, float z, float intensity)
 {
     if (e->lights >= MAX_LIGHTS) return;
     e->lpos[e->lights] = v3(x, y, z);
     e->lint[e->lights++] = intensity;
 }
 
-static void wu_set_fog(Wu *e, float d, float h, float r, float g, float b)
+void wu_set_fog(Wu *e, float d, float h, float r, float g, float b)
 {
     e->fogd = d; e->fogh = h; e->fogc = v3(r, g, b);
 }
 
 static uint8_t chan(int v) { return (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v)); }
 
-static int wu_prim(Wu *e, const char *kind, const char *name, float x, float y, float z,
+int wu_prim(Wu *e, const char *kind, const char *name, float x, float y, float z,
                    float a, float b, float c, int r, int g, int bl)
 {
     if (!e || !kind || !name) return 0;
@@ -104,7 +113,7 @@ static int wu_prim(Wu *e, const char *kind, const char *name, float x, float y, 
     return 1;
 }
 
-static int wu_set_parent(Wu *e, const char *child, const char *parent)
+int wu_set_parent(Wu *e, const char *child, const char *parent)
 {
     Node *c = wu_node(e, child), *p = wu_node(e, parent);
     if (!c || !p) return 0;
@@ -113,7 +122,7 @@ static int wu_set_parent(Wu *e, const char *child, const char *parent)
     return 1;
 }
 
-static int wu_set_pos(Wu *e, const char *n, float x, float y, float z)
+int wu_set_pos(Wu *e, const char *n, float x, float y, float z)
 {
     Node *t = wu_node(e, n);
     if (!t) return 0;
@@ -121,7 +130,7 @@ static int wu_set_pos(Wu *e, const char *n, float x, float y, float z)
     return 1;
 }
 
-static int wu_set_rot(Wu *e, const char *n, float a)
+int wu_set_rot(Wu *e, const char *n, float a)
 {
     Node *t = wu_node(e, n);
     if (!t) return 0;
@@ -129,7 +138,7 @@ static int wu_set_rot(Wu *e, const char *n, float a)
     return 1;
 }
 
-static int wu_set_scale(Wu *e, const char *n, float s)
+int wu_set_scale(Wu *e, const char *n, float s)
 {
     Node *t = wu_node(e, n);
     if (!t) return 0;
@@ -137,7 +146,7 @@ static int wu_set_scale(Wu *e, const char *n, float s)
     return 1;
 }
 
-static int wu_set_visible(Wu *e, const char *n, int v)
+int wu_set_visible(Wu *e, const char *n, int v)
 {
     Node *t = wu_node(e, n);
     if (!t) return 0;
@@ -145,7 +154,7 @@ static int wu_set_visible(Wu *e, const char *n, int v)
     return 1;
 }
 
-static int wu_render_ppm(Wu *e, const char *path, float ex, float ey, float ez,
+int wu_render_ppm(Wu *e, const char *path, float ex, float ey, float ez,
                          float tx, float ty, float tz, float fov)
 {
     if (!e || !path) return -1;
@@ -392,7 +401,7 @@ static wb_lv *make_state(Wu *e)
     return L;
 }
 
-static int wu_run_src(Wu *e, const char *src, char *err, size_t errlen)
+int wu_run_src(Wu *e, const char *src, char *err, size_t errlen)
 {
     wb_lv *L = make_state(e);
     if (!L) { if (err) snprintf(err, errlen, "no state"); return 0; }
@@ -404,7 +413,7 @@ static int wu_run_src(Wu *e, const char *src, char *err, size_t errlen)
     return ok;
 }
 
-static int wu_run_file(Wu *e, const char *path, char *err, size_t errlen)
+int wu_run_file(Wu *e, const char *path, char *err, size_t errlen)
 {
     FILE *fp = fopen(path, "rb");
     if (!fp) { if (err) snprintf(err, errlen, "cannot open %s", path); return 0; }
@@ -419,114 +428,4 @@ static int wu_run_file(Wu *e, const char *path, char *err, size_t errlen)
     int ok = wu_run_src(e, buf, err, errlen);
     free(buf);
     return ok;
-}
-
-/* ---------------------------------------------------------------- tests */
-
-static void test_wua(void)
-{
-    Wu *e = wu_new(64, 64);
-    CHECK(e != NULL, "host: engine context created");
-
-    char err[512] = {0};
-    const char *src =
-        "wu.light(2.0, 4.0, 2.5, 20.0)\n"
-        "wu.fog(0.01, 0.05, 0.4, 0.45, 0.55)\n"
-        "wu.prim('box', 'body', 0, 1.0, -2.0, 0.3, 0.35, 0.2, 210, 90, 70)\n"
-        "wu.prim('sphere', 'head', 0, 1.0, -2.0, 0.3, 18, 12, 238, 206, 176)\n"
-        "wu.parent('head', 'body')\n"
-        "wu.pos('head', 0, 0.62, 0.8)\n"
-        "wu.prim('capsule', 'leg', -0.12, 0.66, -2.0, 0.095, 0.30, 12, 70, 84, 120)\n"
-        "wu.rot('body', 0.5)\n"
-        "wu.hide('leg', false)\n"
-        /* count() counts ROOT children: body, head and leg collapse to body + leg once head is
-           parented, so the honest expectation is 2 — the first version asserted 3 and the assert
-           fired, which is exactly what an assert is for */
-        "local n = wu.count()\n"
-        "assert(n == 2, 'root children: ' .. n)\n";
-
-    int ok = wu_run_src(e, src, err, sizeof(err));
-    CHECK(ok, "wua: script runs on slerm-Lua -> %s", ok ? "ok" : err);
-    scene_update(&e->scene);
-    Node *body = wu_node(e, "body");
-    Node *head = wu_node(e, "head");
-    CHECK(body && head, "wua: nodes exist after script");
-    CHECK(body && fabsf(body->rot_y - 0.5f) < 1e-6f, "wua: rotation applied -> %.3f",
-          body ? body->rot_y : -1.0f);
-    CHECK(head && fabsf(head->world.m[3]) > 0.2f, "wua: parenting composes -> head x %.3f",
-          head ? head->world.m[3] : 0.0f);
-    CHECK(e->lights == 1 && e->fogd > 0.0f,
-          "wua: light and fog reached the renderer -> %d lights, fog %.3f", e->lights, e->fogd);
-
-    int covered = wu_render_ppm(e, "/tmp/wu3d_wua.ppm", 0.1f, 1.4f, 1.6f, 0.0f, 1.0f, -2.0f, 46.0f);
-    CHECK(covered > 200, "wua: frame renders from the scripted scene -> %d px", covered);
-
-    char err2[512] = {0};
-    int bad = wu_run_src(e, "this is not lua", err2, sizeof(err2));
-    CHECK(!bad && err2[0] != 0, "wua: syntax error reported, host survives -> %s", err2[0] ? err2 : "none");
-
-    char err3[512] = {0};
-    int bad2 = wu_run_src(e, "error('deliberate')", err3, sizeof(err3));
-    CHECK(!bad2 && strstr(err3, "deliberate") != NULL, "wua: runtime error surfaces -> %s", err3);
-
-    /* the .WET pass, driven from script: three 0.5-tall children, gap 0.1, centred in 3.0 */
-    char errL[512] = {0};
-    /* a panel only arranges ITS children, so p2 and p3 must be parented to p1 first — measuring an
-       empty node returns zeros, which is correct and was the first version's mistake */
-    int okL = wu_run_src(e,
-        "wu.prim('box','p1',0,0,0,0.5,0.5,0.5,10,10,10)\n"
-        "wu.prim('box','p2',0,0,0,0.5,0.5,0.5,10,10,10)\n"
-        "wu.prim('box','p3',0,0,0,0.5,0.5,0.5,10,10,10)\n"
-        "wu.parent('p2','p1')\n"
-        "wu.parent('p3','p1')\n"
-        "wu.scale('p2',0.5)\n"
-        "wu.scale('p3',0.5)\n"
-        "assert(wu.layout('p1', 1, 0.1, 3.0, 1), 'layout failed')\n", errL, sizeof(errL));
-    CHECK(okL, "wua: layout() callable from script -> %s", okL ? "ok" : errL);
-    /* span 0.5+0.1+0.5 = 1.1, centred in 3.0 starts at 0.95, so centres land at 1.20 and 1.80 */
-    CHECK(okL && fabsf(wu_node(e, "p2")->pos.y - 1.20f) < 1e-4f &&
-          fabsf(wu_node(e, "p3")->pos.y - 1.80f) < 1e-4f,
-          "wua: layout centred the stack -> %.2f / %.2f want 1.20 / 1.80",
-          okL ? wu_node(e, "p2")->pos.y : -1.0f, okL ? wu_node(e, "p3")->pos.y : -1.0f);
-
-    char err4[512] = {0};
-    int good_after = wu_run_src(e, "wu.prim('box','b2',0,0,0,0.1,0.1,0.1,9,9,9)", err4, sizeof(err4));
-    CHECK(good_after, "wua: clean state after two failures -> %s", good_after ? "ok" : err4);
-
-    wu_free(e);
-}
-
-static void test_abi(void)
-{
-    Wu *e = wu_new(32, 32);
-    CHECK(wu_prim(e, "box", "a", 0, 1, 0, 0.5f, 0.5f, 0.5f, 200, 200, 200) == 1, "abi: prim returns 1");
-    CHECK(wu_prim(e, "nonsense", "b", 0, 0, 0, 1, 1, 1, 0, 0, 0) == 0, "abi: unknown kind returns 0");
-    CHECK(wu_set_pos(e, "a", 1.5f, 0.0f, 0.0f) == 1, "abi: set_pos returns 1");
-    scene_update(&e->scene);
-    Node *n = wu_node(e, "a");
-    CHECK(n && fabsf(n->world.m[3] - 1.5f) < 1e-6f, "abi: read back -> %.3f", n ? n->world.m[3] : 0.0f);
-    CHECK(wu_set_pos(e, "missing", 0, 0, 0) == 0, "abi: missing node returns 0");
-    wu_free(e);
-}
-
-int main(int argc, char **argv)
-{
-    printf("wu3d host — C11 engine + Wua %s\n", wb_lv_version());
-    test_wua();
-    test_abi();
-    if (argc > 1) {
-        Wu *e = wu_new(540, 960);
-        char err[512] = {0};
-        if (!wu_run_file(e, argv[1], err, sizeof(err))) {
-            fprintf(stderr, "script error: %s\n", err);
-            wu_free(e);
-            return 1;
-        }
-        const char *out = argc > 2 ? argv[2] : "/tmp/wu3d_wua.ppm";
-        int cov = wu_render_ppm(e, out, 0.15f, 1.35f, 2.6f, 0.0f, 0.95f, -2.4f, 46.0f);
-        printf("script %s -> %s (%d px)\n", argv[1], out, cov);
-        wu_free(e);
-    }
-    printf("\n%d passed, %d failed\n", g_pass, g_fail);
-    return g_fail ? 1 : 0;
 }
