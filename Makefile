@@ -3,7 +3,7 @@ CFLAGS ?= -O3 -march=native -std=c11 -Wall -Wextra
 WUA ?= third_party/Wua
 
 wu3d: wu3d.c
-	$(CC) $(CFLAGS) -o wu3d wu3d.c -lm
+	$(CC) $(CFLAGS) -o wu3d wu3d.c -lm -lpthread
 
 host: wuapi.c wu3d.c
 	sh scripts/fetch_wua.sh third_party

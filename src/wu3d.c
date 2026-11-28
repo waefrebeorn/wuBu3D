@@ -18,6 +18,7 @@ assertion behind it is not in this file.
 
 #include <math.h>
 #include <stdint.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -531,6 +532,124 @@ static float anim_tick(Animator *a, const char *channel, float dt)
     return v;
 }
 
+/* ---------------------------------------------------------------- cartoon animation */
+
+/* Easing. Every cartoon engine needs anticipation and settle, and a linear lerp between poses is the
+   single most common reason student animation reads as stiff. Each curve is checked for the two
+   properties that define it: f(0)=0, f(1)=1, plus whatever makes it distinct. */
+typedef enum {
+    EASE_LINEAR = 0, EASE_IN, EASE_OUT, EASE_INOUT, EASE_BACK, EASE_ELASTIC, EASE_BOUNCE
+} EaseKind;
+
+static float ease(float t, int kind)
+{
+    if (t <= 0.0f) return 0.0f;
+    if (t >= 1.0f) return 1.0f;
+    switch (kind) {
+    case EASE_IN: return t * t * t;
+    case EASE_OUT: { float u = 1.0f - t; return 1.0f - u * u * u; }
+    case EASE_INOUT:
+        return t < 0.5f ? 4.0f * t * t * t : 1.0f - powf(-2.0f * t + 2.0f, 3.0f) * 0.5f;
+    case EASE_BACK: {
+        const float c1 = 1.70158f, c3 = c1 + 1.0f;
+        float u = t - 1.0f;
+        return 1.0f + c3 * u * u * u + c1 * u * u;
+    }
+    case EASE_ELASTIC: {
+        const float c4 = TAU / 3.0f;
+        return powf(2.0f, -10.0f * t) * sinf((t * 10.0f - 0.75f) * c4) + 1.0f;
+    }
+    case EASE_BOUNCE: {
+        const float n1 = 7.5625f, d1 = 2.75f;
+        float x = t;
+        if (x < 1.0f / d1) return n1 * x * x;
+        if (x < 2.0f / d1) { x -= 1.5f / d1; return n1 * x * x + 0.75f; }
+        if (x < 2.5f / d1) { x -= 2.25f / d1; return n1 * x * x + 0.9375f; }
+        x -= 2.625f / d1;
+        return n1 * x * x + 0.984375f;
+    }
+    default: return t;
+    }
+}
+
+/* Animation on twos, threes, or any hold: cartoons do not move every frame. Quantising the clock is
+   the whole difference between "3D render" and "hand-animated", and it belongs in the engine because
+   every clip, rig and effect must agree on the same pose. */
+static float hold_time(float t, float fps, int hold)
+{
+    if (hold <= 1) return t;
+    float frame = t * fps;
+    float q = floorf(frame / (float)hold) * (float)hold;
+    return q / fps;
+}
+
+/* Squash and stretch, volume preserving: stretch along the motion axis, narrow across it by 1/sqrt.
+   Volume is sx*sx*sy, so the invariant is exact rather than eyeballed. */
+typedef struct { float sx, sy; } Squash;
+
+static Squash squash_stretch(float speed, float k)
+{
+    float sy = 1.0f + k * fabsf(speed);
+    if (sy < 0.05f) sy = 0.05f;
+    Squash s;
+    s.sy = sy;
+    s.sx = 1.0f / sqrtf(sy);        /* sx*sx*sy == 1 */
+    return s;
+}
+
+/* Follow-through: a damped spring is what makes hair, ears, tails and cloth trails arrive late.
+   Overdamped reads dead, critically damped reads mechanical, so this is deliberately underdamped. */
+typedef struct { float x, v, target, stiff, damp; } Spring;
+
+static void spring_step(Spring *s, float dt)
+{
+    float a = -s->stiff * (s->x - s->target) - s->damp * s->v;
+    s->v += a * dt;
+    s->x += s->v * dt;
+}
+
+/* two-bone IK in the plane: the limb reaches the target when it can, and points at it when it cannot
+   (a cartoon limb that stretches to infinity when the target runs away is a bug, not a style). */
+typedef struct { float x, y; } V2f;
+
+static V2f ik2(V2f root, V2f target, float l1, float l2, int bend, V2f *elbow_out)
+{
+    float dx = target.x - root.x, dy = target.y - root.y;
+    float d = sqrtf(dx * dx + dy * dy);
+    float dmax = l1 + l2, dmin = fabsf(l1 - l2);
+    if (d < 1e-6f) d = 1e-6f;
+    float dcl = d < dmin ? dmin : (d > dmax ? dmax : d);
+    /* law of cosines for the shoulder angle */
+    float cosA = (l1 * l1 + dcl * dcl - l2 * l2) / (2.0f * l1 * dcl);
+    cosA = clampf(cosA, -1.0f, 1.0f);
+    float ang = atan2f(dy, dx) + (float)bend * acosf(cosA);
+    V2f elbow = {root.x + l1 * cosf(ang), root.y + l1 * sinf(ang)};
+    if (elbow_out) *elbow_out = elbow;
+    /* the end effector is placed along the (possibly clamped) direction */
+    float ux = dx / d, uy = dy / d;
+    V2f end = {root.x + ux * dcl, root.y + uy * dcl};
+    return end;
+}
+
+/* Line boil: hand-inked drawings wobble because no two are traced identically. Deterministic per
+   (frame, seed) so a re-render reproduces the film exactly. */
+static uint32_t hash_u32(uint32_t x)
+{
+    x ^= x >> 16; x *= 0x7feb352du;
+    x ^= x >> 15; x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+static V3 boil_offset(uint32_t frame, uint32_t seed, float amp)
+{
+    uint32_t a = hash_u32(frame * 1973u + seed), b = hash_u32(a), c = hash_u32(b);
+    float fx = (float)(a & 0xffff) / 65535.0f * 2.0f - 1.0f;
+    float fy = (float)(b & 0xffff) / 65535.0f * 2.0f - 1.0f;
+    float fr = (float)(c & 0xffff) / 65535.0f * 2.0f - 1.0f;
+    return v3(fx * amp, fy * amp, fr * amp * 0.15f);
+}
+
 /* ---------------------------------------------------------------- game logic */
 
 struct Engine;                       /* forward: guards and rules take a pointer to it */
@@ -709,6 +828,9 @@ typedef struct {
     int deferred;
     long fragments;      /* fragments that passed the depth test, for overdraw reporting */
     long tris_drawn, tris_culled;
+    /* row band [y0,y1). Threads share the pixel buffers but never touch each other's rows, which is
+       why the parallel image is bit-identical to the serial one instead of merely similar. */
+    int y0, y1;
 } Frame;
 
 static void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
@@ -745,6 +867,12 @@ static inline float fast_exp_neg(float t)
     float u = f - (float)i;
     return g_exp_lut[i] + (g_exp_lut[i + 1] - g_exp_lut[i]) * u;
 }
+
+/* a zero-initialised Frame means "the whole image": y1 == 0 is not an empty band, it is an unset one.
+   Without this every test that builds a Frame by hand silently renders nothing — which is exactly what
+   the raster tests did when the bands went in. */
+static inline int band_y0(const Frame *f) { return f->y0 > 0 ? f->y0 : 0; }
+static inline int band_y1(const Frame *f) { return f->y1 > 0 ? f->y1 : f->h; }
 
 static inline float shadow_at(Frame *f, V3 p)
 {
@@ -820,9 +948,10 @@ static void shade_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uin
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
     int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
     if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
     if (x1 > f->w - 1) x1 = f->w - 1;
-    if (y1 > f->h - 1) y1 = f->h - 1;
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (y0 > y1) return;
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     for (int y = y0; y <= y1; ++y) {
@@ -874,10 +1003,10 @@ static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const ui
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
     int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
     if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
+    if (y0 < band_y0(f)) y0 = band_y0(f);
     if (x1 > f->w - 1) x1 = f->w - 1;
-    if (y1 > f->h - 1) y1 = f->h - 1;
-    if (x0 > x1 || y0 > y1) { f->tris_culled++; return; }        /* fully off screen */
+    if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+    if (x0 > x1 || y0 > y1) { f->tris_culled++; return; }        /* fully off screen or out of band */
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     for (int y = y0; y <= y1; ++y) {
@@ -907,8 +1036,8 @@ static void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const ui
 /* one lighting evaluation per covered pixel — this is the pass deferred shading buys */
 static void shade_pass(Frame *f, Cam *cam)
 {
-    int n = f->w * f->h;
-    for (int i = 0; i < n; ++i) {
+    int start = band_y0(f) * f->w, end = band_y1(f) * f->w;
+    for (int i = start; i < end; ++i) {
         if (f->zb[i] >= 1e30f) continue;
         V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
         V3 nr = v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]);
@@ -1225,6 +1354,85 @@ static void test_all(void)
         mesh_free(&m);
     }
 
+    /* --- cartoon animation --- */
+    {
+        int kinds[7] = {EASE_LINEAR, EASE_IN, EASE_OUT, EASE_INOUT, EASE_BACK, EASE_ELASTIC, EASE_BOUNCE};
+        int ends_ok = 1;
+        for (int i = 0; i < 7; ++i) {
+            if (fabsf(ease(0.0f, kinds[i])) > 1e-5f || fabsf(ease(1.0f, kinds[i]) - 1.0f) > 1e-5f) ends_ok = 0;
+        }
+        CHECK(ends_ok, "ease: all 7 curves hit 0 and 1 exactly");
+
+        /* EASE_IN must lag linear, EASE_OUT must lead it, in the middle of the move */
+        CHECK(ease(0.4f, EASE_IN) < 0.4f && ease(0.4f, EASE_OUT) > 0.4f,
+              "ease: in lags and out leads -> %.2f / %.2f", ease(0.4f, EASE_IN), ease(0.4f, EASE_OUT));
+        float peak = 0.0f;
+        for (int i = 0; i <= 100; ++i) { float v = ease((float)i / 100.0f, EASE_BACK); if (v > peak) peak = v; }
+        CHECK(peak > 1.02f, "ease: back overshoots for anticipation -> peak %.3f", peak);
+        CHECK(fabsf(ease(0.5f, EASE_INOUT) - 0.5f) < 0.02f, "ease: inout is symmetric at the midpoint -> %.3f",
+              ease(0.5f, EASE_INOUT));
+
+        /* on twos at 24 fps: 12 poses per second, each held for 2 frames */
+        float h0 = hold_time(0.0f, 24.0f, 2), h1 = hold_time(1.0f / 24.0f, 24.0f, 2),
+              h2 = hold_time(2.0f / 24.0f, 24.0f, 2), h3 = hold_time(3.0f / 24.0f, 24.0f, 2);
+        CHECK(h0 == 0.0f && h1 == 0.0f && fabsf(h2 - 2.0f / 24.0f) < 1e-6f && fabsf(h3 - 2.0f / 24.0f) < 1e-6f,
+              "on twos: poses hold for 2 frames -> %.4f %.4f %.4f %.4f", h0, h1, h2, h3);
+        {
+            int changes = 0;
+            float prev = hold_time(0.0f, 24.0f, 2);
+            for (int f = 0; f < 24; ++f) {
+                float v = hold_time((float)f / 24.0f, 24.0f, 2);
+                if (v != prev) changes++;
+                prev = v;
+            }
+            CHECK(changes == 11, "on twos: 12 distinct poses in a second -> %d changes", changes);
+        }
+
+        /* squash and stretch must preserve volume at every speed */
+        float worst = 0.0f;
+        for (int i = 0; i <= 40; ++i) {
+            Squash q = squash_stretch((float)i * 0.1f, 0.35f);
+            float vol = q.sx * q.sx * q.sy;
+            if (fabsf(vol - 1.0f) > worst) worst = fabsf(vol - 1.0f);
+        }
+        CHECK(worst < 1e-5f, "squash: volume preserved across 0..4 speed -> worst dev %.1e", worst);
+        Squash fast = squash_stretch(2.0f, 0.35f);
+        CHECK(fast.sy > 1.0f && fast.sx < 1.0f, "squash: fast motion stretches and narrows -> sy %.2f sx %.2f",
+              fast.sy, fast.sx);
+
+        /* follow-through: the spring must overshoot, then settle — a dead spring is a bug */
+        Spring sp = {0.0f, 0.0f, 1.0f, 120.0f, 9.0f};
+        float peak_x = 0.0f;
+        for (int i = 0; i < 240; ++i) { spring_step(&sp, 1.0f / 60.0f); if (sp.x > peak_x) peak_x = sp.x; }
+        CHECK(peak_x > 1.03f, "spring: overshoots its target -> peak %.3f", peak_x);
+        CHECK(fabsf(sp.x - 1.0f) < 0.02f, "spring: settles within 2%% -> %.4f", sp.x);
+
+        /* two-bone IK: a reachable target is hit, an unreachable one clamps to full extension */
+        V2f root = {0.0f, 0.0f}, tgt = {1.0f, 0.6f}, elbow;
+        V2f end = ik2(root, tgt, 0.8f, 0.7f, 1, &elbow);
+        CHECK(fabsf(end.x - tgt.x) < 1e-4f && fabsf(end.y - tgt.y) < 1e-4f,
+              "ik: reaches a reachable target -> (%.3f %.3f)", end.x, end.y);
+        CHECK(fabsf(sqrtf(elbow.x * elbow.x + elbow.y * elbow.y) - 0.8f) < 1e-4f,
+              "ik: elbow sits exactly one bone-length from the root -> %.4f",
+              sqrtf(elbow.x * elbow.x + elbow.y * elbow.y));
+        V2f far = {5.0f, 0.0f};
+        V2f end2 = ik2(root, far, 0.8f, 0.7f, 1, &elbow);
+        CHECK(fabsf(sqrtf(end2.x * end2.x + end2.y * end2.y) - 1.5f) < 1e-4f,
+              "ik: unreachable target clamps to l1+l2 -> %.4f", sqrtf(end2.x * end2.x + end2.y * end2.y));
+
+        /* line boil: deterministic, different per frame, bounded by the amplitude */
+        V3 b1 = boil_offset(7, 42, 0.01f), b2 = boil_offset(7, 42, 0.01f), b3 = boil_offset(8, 42, 0.01f);
+        CHECK(b1.x == b2.x && b1.y == b2.y, "boil: same frame and seed reproduce exactly");
+        CHECK(b1.x != b3.x || b1.y != b3.y, "boil: consecutive frames differ -> (%.4f %.4f) vs (%.4f %.4f)",
+              b1.x, b1.y, b3.x, b3.y);
+        int bounded = 1;
+        for (uint32_t f = 0; f < 200; ++f) {
+            V3 b = boil_offset(f, 7, 0.02f);
+            if (fabsf(b.x) > 0.0201f || fabsf(b.y) > 0.0201f) bounded = 0;
+        }
+        CHECK(bounded, "boil: stays inside its amplitude over 200 frames");
+    }
+
     /* --- .WET-style measure/arrange --- */
     {
         Node *panel = node_new("panel", v3(0, 0, 0));
@@ -1328,6 +1536,8 @@ static int frame_alloc(Frame *f, int w, int h, int deferred)
     memset(f, 0, sizeof(*f));
     f->w = w; f->h = h;
     f->deferred = deferred;
+    f->y0 = 0;
+    f->y1 = h;
     size_t n = (size_t)w * h;
     f->rgb = (uint8_t *)malloc(n * 3);
     f->zb = (float *)malloc(n * sizeof(float));
@@ -1358,6 +1568,69 @@ static void render_scene(Frame *f, Cam *cam, Scene *s)
     }
     draw_scene(f, cam, s->root);
     if (f->deferred) shade_pass(f, cam);
+}
+
+/* ---- multithreaded render: row bands, one per thread ------------------------------------------
+   Each thread gets a shallow copy of the Frame (same pixel buffers, its own band and counters), so no
+   lock is ever needed: a thread only writes rows it owns. Bands are contiguous rather than interleaved
+   so each thread walks memory in order. */
+
+typedef struct {
+    Frame f;               /* shallow copy: pointers shared, band/counters private */
+    Cam cam;
+    Scene *scene;
+    int deferred;
+    int shade;             /* 0 = raster only, used to split raster cost from lighting cost */
+} BandJob;
+
+static void *band_worker(void *arg)
+{
+    BandJob *j = (BandJob *)arg;
+    draw_scene(&j->f, &j->cam, j->scene->root);
+    if (j->deferred && j->shade) shade_pass(&j->f, &j->cam);
+    return NULL;
+}
+
+static void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
+{
+    if (nthreads < 1) nthreads = 1;
+    if (nthreads > 64) nthreads = 64;
+
+    if (f->deferred) {
+        memset(f->alb, 0, (size_t)f->w * f->h * 3);
+        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = 1e30f;
+    } else {
+        frame_clear(f, 26, 30, 40);
+    }
+    f->fragments = 0; f->tris_culled = 0;
+
+    if (nthreads == 1) {
+        f->y0 = 0; f->y1 = f->h;
+        draw_scene(f, cam, s->root);
+        if (f->deferred && shade) shade_pass(f, cam);
+        return;
+    }
+
+    pthread_t th[64];
+    BandJob jobs[64];
+    int rows = f->h / nthreads;
+    for (int i = 0; i < nthreads; ++i) {
+        jobs[i].f = *f;
+        jobs[i].f.y0 = i * rows;
+        jobs[i].f.y1 = (i == nthreads - 1) ? f->h : (i + 1) * rows;
+        jobs[i].f.fragments = 0;
+        jobs[i].f.tris_culled = 0;
+        jobs[i].cam = *cam;
+        jobs[i].scene = s;
+        jobs[i].deferred = f->deferred;
+        jobs[i].shade = shade;
+        pthread_create(&th[i], NULL, band_worker, &jobs[i]);
+    }
+    for (int i = 0; i < nthreads; ++i) {
+        pthread_join(th[i], NULL);
+        f->fragments += jobs[i].f.fragments;
+        f->tris_culled += jobs[i].f.tris_culled;
+    }
 }
 
 static double now_ms(void)
@@ -1396,7 +1669,7 @@ static Scene *bench_scene(void)
     return s;
 }
 
-static void run_bench(int frames)
+static void run_bench(int frames, int threads)
 {
     const int W = 540, H = 960;
     Scene *s = bench_scene();
@@ -1410,7 +1683,7 @@ static void run_bench(int frames)
     f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
     f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
     double t0 = now_ms();
-    for (int i = 0; i < frames; ++i) render_scene(&f, &cam, s);
+    for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, threads, 1);
     t_fwd = (now_ms() - t0) / frames;
     write_ppm("/tmp/bench_fwd.ppm", &f);
     int covered_fwd = 0;
@@ -1426,7 +1699,7 @@ static void run_bench(int frames)
     f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
     f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
     t0 = now_ms();
-    for (int i = 0; i < frames; ++i) render_scene(&f, &cam, s);
+    for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, threads, 1);
     t_def = (now_ms() - t0) / frames;
     write_ppm("/tmp/bench_def.ppm", &f);
     frag = f.fragments;
@@ -1447,11 +1720,7 @@ static void run_bench(int frames)
             g.lights[0] = v3(2.2f, 4.0f, 2.4f); g.lint[0] = 26.0f;
             g.fogd = 0.02f; g.fogh = 0.08f; g.fogc = v3(0.42f, 0.48f, 0.58f);
             double r0 = now_ms();
-            for (int i = 0; i < frames; ++i) {
-                memset(g.alb, 0, (size_t)W * H * 3);
-                for (int k = 0; k < W * H; ++k) g.zb[k] = 1e30f;
-                draw_scene(&g, &cam, s->root);
-            }
+            for (int i = 0; i < frames; ++i) render_scene_mt(&g, &cam, s, threads, 0);
             t_raster = (now_ms() - r0) / frames;
             frame_release(&g);
         }
@@ -1466,6 +1735,29 @@ static void run_bench(int frames)
     printf("  image     max channel diff %d, %ld of %d bytes differ\n", maxdiff, differing, W * H * 3);
     printf("  culled    %ld triangles (backface / offscreen)\n", f.tris_culled);
     printf("  split     raster %.2f ms + lighting %.2f ms\n", t_raster, t_def - t_raster);
+
+    /* thread scaling, and the harder claim: N threads must produce the SAME image as 1 */
+    printf("  threads   ");
+    double scale_t[9] = {0};
+    uint8_t *ref_mt = (uint8_t *)malloc((size_t)W * H * 3);
+    for (int t = 1; t <= 4; t *= 2) {
+        double r0 = now_ms();
+        for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, t, 1);
+        scale_t[t] = (now_ms() - r0) / frames;
+        if (t == 1) memcpy(ref_mt, f.rgb, (size_t)W * H * 3);
+        printf("%d=%.2fms  ", t, scale_t[t]);
+    }
+    printf("\n");
+    int mt_diff = 0;
+    for (int i = 0; i < W * H * 3; ++i) {
+        int d = abs((int)ref_mt[i] - (int)f.rgb[i]);
+        if (d > mt_diff) mt_diff = d;
+    }
+    printf("  scaling   %.2fx at 2 threads, %.2fx at 4 threads\n",
+           scale_t[1] / scale_t[2], scale_t[1] / scale_t[4]);
+    CHECK(mt_diff == 0, "4 threads equal 1 thread, bit for bit -> max diff %d", mt_diff);
+    CHECK(scale_t[4] < scale_t[1], "4 threads are faster than 1 -> %.2f vs %.2f ms", scale_t[4], scale_t[1]);
+    free(ref_mt);
 
     CHECK(maxdiff <= 1, "deferred equals forward -> max diff %d", maxdiff);
     CHECK(t_def < t_fwd, "deferred is faster -> %.2f vs %.2f ms", t_def, t_fwd);
@@ -1565,8 +1857,11 @@ int main(int argc, char **argv)
     int bench_frames = 0;
     for (int i = 1; i < argc; ++i)
         if (strcmp(argv[i], "--bench") == 0) bench_frames = (i + 1 < argc) ? atoi(argv[i + 1]) : 10;
+    int threads = 4;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
     if (bench_frames > 0) {
-        run_bench(bench_frames);
+        run_bench(bench_frames, threads);
         printf("\n%d passed, %d failed\n", g_pass, g_fail);
         return g_fail ? 1 : 0;
     }
