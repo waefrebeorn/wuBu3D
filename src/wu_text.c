@@ -131,7 +131,8 @@ int draw_text3d(Frame *f, Cam *cam, const char *s, V3 pos, float px, const uint8
 
 /* A caption is type that belongs to the FRAME, not the world: fixed screen position, no depth test,
    drawn last. These films put every line of dialogue here. */
-int draw_caption(Frame *f, const char *s, float y_frac, float px, const uint8_t col[3])
+static int caption_ink(Frame *f, const char *s, float y_frac, float px, const uint8_t col[3],
+                       int ox, int oy)
 {
     if (!f->rgb) return 0;
     float pen = (float)f->w * 0.5f - text_width(s, px) * 0.5f;
@@ -143,7 +144,7 @@ int draw_caption(Frame *f, const char *s, float y_frac, float px, const uint8_t 
             uint8_t bits = FONT5X7[gi][row];
             for (int cx = 0; cx < 5; ++cx) {
                 if (!(bits & (0x10 >> cx))) continue;
-                int x0 = (int)(pen + (float)cx * px), y0 = (int)(base + (float)row * px);
+                int x0 = (int)(pen + (float)cx * px) + ox, y0 = (int)(base + (float)row * px) + oy;
                 int x1 = x0 + (int)px, y1 = y0 + (int)px;
                 for (int y = y0; y < y1; ++y)
                     for (int x = x0; x < x1; ++x) {
@@ -158,6 +159,31 @@ int draw_caption(Frame *f, const char *s, float y_frac, float px, const uint8_t 
         }
         pen += 6.0f * px;
     }
+    return ink;
+}
+
+int draw_caption(Frame *f, const char *s, float y_frac, float px, const uint8_t col[3])
+{
+    return caption_ink(f, s, y_frac, px, col, 0, 0);
+}
+
+/* Every line of dialogue in both reference films is white type with a heavy dark edge — that edge is
+   what keeps it legible over a blown-out classroom or a brick wall. Drawn as eight offset copies of the
+   mask, then the fill, which is cheaper than measuring stroke distance per pixel. */
+int draw_caption_o(Frame *f, const char *s, float y_frac, float px, const uint8_t col[3],
+                   const uint8_t out_col[3], int thick)
+{
+    if (!f->rgb) return 0;
+    if (thick < 1) return draw_caption(f, s, y_frac, px, col);
+    int ink = 0;
+    for (int dy = -thick; dy <= thick; ++dy) {
+        for (int dx = -thick; dx <= thick; ++dx) {
+            if (!dx && !dy) continue;
+            if (dx * dx + dy * dy > thick * thick + 1) continue;   /* round corners, not a square */
+            caption_ink(f, s, y_frac, px, out_col, dx, dy);
+        }
+    }
+    ink = caption_ink(f, s, y_frac, px, col, 0, 0);
     return ink;
 }
 

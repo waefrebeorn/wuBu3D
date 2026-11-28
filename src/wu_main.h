@@ -14,6 +14,7 @@
 #include "wu_text.h"
 #include "wu_grade.h"
 #include "wu_render.h"
+#include "wu_dof.h"
 #include "wu_shadow.h"
 #include "wu_ink.h"
 #include "wu_check.h"

@@ -258,6 +258,25 @@ without the fix is not recorded here.
   now, so the monolith could be deleted instead of kept as a second copy of the engine.
 - **STATUS: CLOSED**
 
+### Step 0020 — shallow focus, the shot both reference films are built on
+- **Claim:** neither Stellan's crayon film nor justblox's scream short cuts between shots — the camera
+  pushes in and the background slides out of focus. The engine had no circle of confusion at all, so it
+  could not make that shot.
+- **Evidence:** `src/wu_dof.c` — three fixed-radius separable box blurs (radius 1 / 3 / 8) composited by
+  |z - focus| / band, with the depth buffer choosing the level per pixel. Gates in the suite:
+  - **focal plane untouched** — 33,275 of 33,275 edge energy at the focal stripe, byte-exact;
+  - **near card collapses** — 1,606 of 57,024 (**97%** loss) at 4 units in front of focus;
+  - **CoC model** — 0.00 at the focal plane, 1.00 up close.
+- **Negative control:** total variation is conserved by a box blur, so the first metric reported a
+  "1% collapse" on an image that had plainly blurred (3,034 of 3,075). Switching to squared gradient
+  exposed the real bug below.
+- **Bug the metric found:** a CoC of 0.01 blended 1.6% of the radius-3 buffer and moved edge pixels by
+  **19 levels** — a shimmer on a surface that is supposed to be in focus. Fixed with a sub-pixel rule:
+  a blur narrower than 0.75 px is not a blur. Focal energy went 16,283 -> 33,275 of 33,275.
+- **Also:** outlined captions (`draw_caption_o`, 8 offset glyph passes) — 495 fill px unchanged, 771 dark
+  px of ring, which is what keeps white type legible over a blown-out classroom.
+- **STATUS: CLOSED**
+
 ---
 
 ## Standing gates

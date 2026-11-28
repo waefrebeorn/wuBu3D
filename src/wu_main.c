@@ -1,6 +1,7 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_main.h"
+#include "wu_dof.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -90,8 +91,13 @@ void render_demo(void)
     grade_pass(&f, GRADE_NIGHT);
     uint8_t sign_col[3] = {252, 246, 226};
     draw_text3d(&f, &cam, "DRINK MORE MILK", v3(0.0f, 2.42f, -4.6f), 0.030f, sign_col, 0);
-    uint8_t cap_col[3] = {255, 255, 255};
-    draw_caption(&f, "FORTY YEARS", 0.045f, 4.0f, cap_col);
+    /* Shallow focus on the character: the wall behind and the ground in front fall away, which is the
+       whole look of both reference films. Applied before the caption so the type stays crisp. */
+    DofParams shot = {4.6f, 2.2f, 7.0f, 3};
+    dof_pass(&f, shot);
+
+    uint8_t cap_col[3] = {255, 255, 255}, cap_out[3] = {12, 10, 14};
+    draw_caption_o(&f, "FORTY YEARS", 0.045f, 4.0f, cap_col, cap_out, 2);
     write_ppm("/tmp/wu3d.ppm", &f);
     printf("wrote /tmp/wu3d.ppm (%dx%d, %d ink px)\n", W, H, inked);
     frame_release(&f);
