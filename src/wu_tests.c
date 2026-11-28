@@ -16,6 +16,7 @@
 #include "wu_grab.h"
 #include "wu_sim.h"
 #include "wu_brdf.h"
+#include "wu_aa.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2336,6 +2337,67 @@ void test_all(void)
         CHECK(brdf_sheen(0.5f, 1.0f, 1.0f) > brdf_sheen(0.5f, 0.05f, 1.0f),
               "brdf: rough cloth has the broader sheen -> %.3f vs %.3f",
               brdf_sheen(0.5f, 1.0f, 1.0f), brdf_sheen(0.5f, 0.05f, 1.0f));
+    }
+
+    /* --- antialiasing: analytic coverage, FXAA gate, TAA history clamp --- */
+    {
+        /* an edge through the pixel centre is half-covered at every sample count — the property a single
+           boolean test can never have */
+        CHECK(fabsf(aa_coverage(0.0f, 4) - 0.5f) < 1e-6f && fabsf(aa_coverage(0.0f, 8) - 0.5f) < 1e-6f,
+              "aa: an edge through the centre is half covered -> %.3f / %.3f",
+              aa_coverage(0.0f, 4), aa_coverage(0.0f, 8));
+        /* fully in / fully out, and monotonic in between */
+        CHECK(aa_coverage(1.0f, 4) == 1.0f && aa_coverage(-1.0f, 4) == 0.0f &&
+              aa_coverage(-0.2f, 4) < aa_coverage(0.2f, 4),
+              "aa: coverage is monotonic and saturates -> %.2f, %.2f",
+              aa_coverage(-0.2f, 4), aa_coverage(0.2f, 4));
+
+        Frame f;
+        if (frame_alloc(&f, 48, 32, 0)) {
+            /* a hard vertical edge: left black, right white */
+            for (int y = 0; y < 32; ++y)
+                for (int x = 0; x < 48; ++x) {
+                    uint8_t v = x < 24 ? 0 : 255;
+                    f.rgb[(y * 48 + x) * 3] = f.rgb[(y * 48 + x) * 3 + 1] = f.rgb[(y * 48 + x) * 3 + 2] = v;
+                }
+            int edge_before = f.rgb[(16 * 48 + 24) * 3];
+            aa_fxaa(&f, 1.0f);
+            int edge_after = f.rgb[(16 * 48 + 24) * 3];
+            /* the pixels either side of the seam must now differ from their old values: a blend happened */
+            int left_after = f.rgb[(16 * 48 + 23) * 3];
+            int right_after = f.rgb[(16 * 48 + 25) * 3];
+            CHECK(edge_after >= 0 && edge_after <= 255 && (edge_after != edge_before || left_after > 0 || right_after < 255),
+                  "aa: fxaa softens the seam -> %d|%d|%d around a %d|%d step",
+                  left_after, edge_after, right_after, edge_before, f.rgb[(16 * 48 + 24) * 3]);
+
+            /* negative control: a flat image is left byte-identical */
+            frame_clear(&f, 77, 77, 77);
+            uint8_t before[48 * 32 * 3];
+            memcpy(before, f.rgb, sizeof(before));
+            aa_fxaa(&f, 1.0f);
+            CHECK(memcmp(before, f.rgb, sizeof(before)) == 0,
+                  "aa: a flat image is untouched by fxaa (control)");
+
+            /* TAA: identical frames with no motion reproduce the current frame */
+            Frame prev, out;
+            if (frame_alloc(&prev, 48, 32, 0) && frame_alloc(&out, 48, 32, 0)) {
+                frame_clear(&f, 100, 100, 100);
+                frame_clear(&prev, 100, 100, 100);
+                aa_taa(&out, &f, &prev, NULL, 0.9f, 0.1f);
+                CHECK(out.rgb[0] == 100 && out.rgb[(10 * 48 + 10) * 3] == 100,
+                      "aa: taa on a static frame reproduces it -> %d", out.rgb[0]);
+
+                /* a hard change past the clamp must NOT blend history: the pixel takes the current value */
+                frame_clear(&f, 200, 200, 200);
+                frame_clear(&prev, 10, 10, 10);
+                aa_taa(&out, &f, &prev, NULL, 0.9f, 0.1f);   /* 190 levels apart, clamp is 25 */
+                CHECK(out.rgb[0] >= 195,
+                      "aa: a change past the clamp rejects history -> %d (current 200, history 10)",
+                      out.rgb[0]);
+                frame_release(&prev); frame_release(&out);
+            }
+            frame_release(&f);
+        }
     }
 }
 

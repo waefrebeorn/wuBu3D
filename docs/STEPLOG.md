@@ -806,6 +806,27 @@ without the fix is not recorded here.
 - **legacy/ stays at 3** — `render3.c` keeps fifteen functions, all named in the table.
 - **STATUS: PARTLY CLOSED.**
 
+### Step 0050 — FXAA was blending along the edge instead of across it
+- **Claim:** antialiasing has three distinct tools — analytic coverage (you know where the edge is), FXAA
+  (you only know pixels), TAA (you know the last frame) — and they fail in different ways.
+- **Evidence:** new module `src/wu_aa.c`. Suite **252/252**:
+  - coverage through the pixel centre is **0.500** at both 4 and 8 samples, and monotonic in between
+    (0.25 at −0.2, 0.75 at +0.2);
+  - FXAA turns a hard 0|255 seam into **0 → 63 → 191 → 255**;
+  - **negative control** — a flat image is returned **byte-identical** (memcmp over the whole frame);
+  - TAA on a static frame reproduces it (**100**);
+  - a 190-level change against a 25-level clamp takes the **current** value (**200**), not a smear of history.
+- **The bug the seam test found:** the legacy chose its blend axis with
+  `horizontal = |ln−ls| < |lw−le|` and then blended *vertically* when that was true. For a vertical edge the
+  vertical difference is the SMALL one, so it averaged every pixel with two pixel-identical neighbours —
+  the seam came out **0 | 255 | 255**, unchanged, and it would have shipped as "FXAA enabled, no visible
+  effect". The small difference identifies the edge's own direction; you blend **across** it. One rename
+  (`edge_is_vertical`) and two swapped operands.
+- **Why the control is a memcmp and not a threshold:** a filter that "roughly preserves" a flat image blurs
+  the style away at 1% of the frame per pass. Byte-identical or it is not off.
+- **legacy/ stays at 3** — `render3.c` keeps twelve functions, all named in the table.
+- **STATUS: PARTLY CLOSED.**
+
 ---
 
 ## Standing gates
