@@ -12,10 +12,10 @@
 #include "wu_camera.h"
 #include "wu_frame.h"
 #include "wu_shade.h"
-#include "wu_raster.h"
-#include "wu_shadow.h"
-#include "wu_ink.h"
-#include "wu_check.h"
+/* wu_raster.h, wu_shadow.h, wu_ink.h and wu_check.h named nothing this header uses: ShadowMap reaches consumers
+   through Frame (by value), which is why the shadow include looked necessary and was not. A unit that needs one of
+   these includes it itself — the header that names a type is the header that includes it. Verified by a clean build of
+   the whole tree, not by the static tool, which also wanted to remove wu_math.h and wu_scene.h and was wrong. */
 
 
 typedef struct {

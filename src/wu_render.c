@@ -1,6 +1,8 @@
 /* wu_render implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_render.h"
+#include "wu_raster.h"    /* raster_tri — this unit rasterises, its header does not */
+#include "wu_check.h"     /* CHECK in run_bench; the test harness reaches this unit through its .c, not its header */
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>

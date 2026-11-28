@@ -1917,6 +1917,10 @@ void wu_test_y4m_7_a(void)
   - `tools/header_includes.py` reported 34 more includes as removable, and **the build rejected them twice** — first
     `Node` (from `typedef struct Node Node;`, a form the extractor could not parse), then `Frame` in `wu_main.c`, which
     had been getting it through the harness. The tool is now report-only; the compiler is the arbiter.
+- **`wu_render.h` lost four more includes** (`wu_raster.h`, `wu_shadow.h`, `wu_ink.h`, `wu_check.h`) — and this one needed
+  the same correction: `wu_render.c` genuinely uses `raster_tri` and `CHECK`, so those two moved into the **.c**, where
+  the code that calls them lives. The header now pulls **8** project headers instead of 12. `ShadowMap` was the
+  instructive one: it looked necessary because `Frame` contains one by value, but `wu_frame.h` already supplies it.
 - **Gates:** clean build from scratch, suite **388/388**, raster hash **`4b769e2962d17153`, 282,478 px**,
   `make check` green (0 pedantic warnings, 54/54 headers self-contained, dupcheck PASS).
 
