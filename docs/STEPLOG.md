@@ -2251,6 +2251,12 @@ void wu_test_y4m_7_a(void)
 - **The instrument paid for itself immediately.** `--exr` and the pixel probe were built two steps ago to prove an
   export was honest; the first thing they did in anger was find a missing floor by reporting `z = inf`.
 - **Gates:** suite **421/421**, `lua_gate` PASS (C record == Lua record), `flags_gate` PASS with five connected flags.
+- **Rendered at 768×576** (96 frames, 4.000 s, blur + LUT grade + 1600 dust motes, 220,818 B) and looked at it: the floor
+  is continuous and the boxes are grounded with their shadows reading as shadows. Two cosmetic faults remain and are
+  **not** fixed here, because both are set dressing rather than defects: the floor blows out toward the camera (a key
+  light close enough to be inverse-square bright at the near edge), and above the 2.8 m wall there is nothing, so the
+  dust motes visible against that void read as *stars* — a ceiling or a backdrop would fix the reading, and dimming the
+  motes would only hide it.
 
 ---
 
