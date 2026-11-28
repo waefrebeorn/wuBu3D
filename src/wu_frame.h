@@ -27,6 +27,9 @@ typedef struct {
     float *gnrm;
     float *gwp;
     int deferred;
+    /* Alpha test: a fragment is discarded when its quad's alpha is below this. 0 disables cutting, which
+       is the default — a renderer that silently drops geometry at alpha 0 is worse than one that draws it. */
+    int alpha_ref;
     long fragments;      /* fragments that passed the depth test, for overdraw reporting */
     long tris_drawn, tris_culled;
     /* row band [y0,y1). Threads share the pixel buffers but never touch each other's rows, which is

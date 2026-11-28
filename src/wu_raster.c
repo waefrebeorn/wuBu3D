@@ -4,7 +4,7 @@
 #include <string.h>
 
 
-void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3], int alpha,
                         int two_sided, int flat)
 {
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
@@ -22,6 +22,9 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
        facing away rendered 0 px after culling went in. */
     V3 centroid_f = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
     if (!two_sided && vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
+    /* alpha test: foliage, hair cards and chain-link are "a quad with holes". Without the discard every
+       one of them renders as a sheet of paper. alpha_ref 0 disables it. */
+    if (f->alpha_ref > 0 && alpha < f->alpha_ref) return;
     float inv = 1.0f / area;
 
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
@@ -68,13 +71,13 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
 
 void shade_tri(Frame *f, Cam *cam, V3 a, V3 b, V3 c, V3 nrm, const uint8_t col[3])
 {
-    shade_tri_x(f, cam, a, b, c, nrm, col, 0, 0);
+    shade_tri_x(f, cam, a, b, c, nrm, col, 255, 0, 0);
 }
 
 /* the same rasteriser, writing a G-buffer instead of shaded colour. Deferring the shading is the
    whole point: the scene overdraws ~3.4x, so forward mode evaluates the lighting 3.4 times per visible
    pixel and this evaluates it once. */
-void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3],
+void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3], int alpha,
                        int two_sided)
 {
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
@@ -90,6 +93,7 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
     V3 centroid = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
     /* every band iterates every triangle, so a per-band increment counts each cull once per thread.
        Only the band that owns row 0 counts; the triangle is still culled by all of them. */
+    if (f->alpha_ref > 0 && alpha < f->alpha_ref) return;
     if (!two_sided && vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) {
         if (band_y0(f) == 0) f->tris_culled++;
         return;

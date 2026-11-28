@@ -12,8 +12,10 @@
 
 
 
-void shade_tri_x(Frame *, Cam *, V3 , V3 , V3 , V3 , const uint8_t col[3], int , int);
+/* (frame, cam, a, b, c, normal, colour, alpha, two_sided, unlit) */
+void shade_tri_x(Frame *, Cam *, V3 , V3 , V3 , V3 , const uint8_t col[3], int , int , int);
 void shade_tri(Frame *, Cam *, V3 , V3 , V3 , V3 , const uint8_t col[3]);
-void raster_tri(Frame *, Cam *, V3 , V3 , V3 , V3 , const uint8_t col[3], int);
+/* (frame, cam, a, b, c, normal, colour, alpha, two_sided) */
+void raster_tri(Frame *, Cam *, V3 , V3 , V3 , V3 , const uint8_t col[3], int , int);
 
 #endif /* WU_WU_RASTER_H */

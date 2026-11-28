@@ -16,7 +16,7 @@ void draw_mesh(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
         for (int k = 1; k + 1 < np; ++k)
-            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided, unlit);
+            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided, unlit);
     }
 }
 
@@ -30,7 +30,7 @@ void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
         for (int k = 1; k + 1 < np; ++k)
-            raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, two_sided);
+            raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided);
     }
 }
 

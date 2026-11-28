@@ -1796,5 +1796,53 @@ void test_all(void)
             frame_release(&f);
         }
     }
+
+    /* --- alpha test: foliage and hair cards are a quad with holes, and the hole must actually cut --- */
+    {
+        int w = 64, h = 64;
+        Frame f;
+        if (frame_alloc(&f, w, h, 0)) {
+            Scene s;
+            memset(&s, 0, sizeof(s));
+            s.root = node_new("r", v3(0, 0, 0));
+            Node *card = node_new("card", v3(0, 0, -3));
+            card->has_mesh = card->two_sided = 1;
+            Quad q = quad_make(v3(-1, -1, 0), v3(1, -1, 0), v3(1, 1, 0), v3(-1, 1, 0), v3(0, 0, 1), 220, 200, 40);
+            q.alpha = 40;                                    /* a mostly-transparent edge texel */
+            mesh_push(&card->mesh, q);
+            node_add(s.root, card);
+            scene_update(&s);
+            f.lights[0] = v3(0, 0, 2); f.lint[0] = 1.0f;
+            Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
+
+            /* render_scene_mt clears to its own background (26,30,40) before drawing, so "did anything
+               land" has to be measured above that, not above black */
+            f.alpha_ref = 128;
+            render_scene_mt(&f, &cam, &s, 2, 0);
+            int cut_px = 0;
+            for (int i = 0; i < w * h; ++i) if (f.rgb[i * 3] > 45) cut_px++;
+            CHECK(cut_px == 0, "alpha: a fragment under the reference is discarded -> %d px", cut_px);
+
+            /* the same quad, opaque enough to survive */
+            card->mesh.q[0].alpha = 200;
+            frame_clear(&f, 0, 0, 0);
+            render_scene_mt(&f, &cam, &s, 2, 0);
+            int keep_px = 0;
+            for (int i = 0; i < w * h; ++i) if (f.rgb[i * 3] > 45) keep_px++;
+            CHECK(keep_px > 500, "alpha: a fragment above the reference is drawn -> %d px", keep_px);
+
+            /* negative control: with the test off, alpha 40 geometry still draws */
+            card->mesh.q[0].alpha = 40;
+            f.alpha_ref = 0;
+            frame_clear(&f, 0, 0, 0);
+            render_scene_mt(&f, &cam, &s, 2, 0);
+            int off_px = 0;
+            for (int i = 0; i < w * h; ++i) if (f.rgb[i * 3] > 45) off_px++;
+            CHECK(off_px > 500, "alpha: alpha_ref 0 disables the test -> %d px", off_px);
+
+            node_free(s.root);
+            frame_release(&f);
+        }
+    }
 }
 

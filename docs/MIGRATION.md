@@ -30,7 +30,7 @@ leaving the original is what created the problem.
 | `sim3.c` | 529 | `wu_anim` + `wu_logic` | motion/baking helpers, if they are not already covered by the fixed-step tick |
 | `rig.c` | 387 | **PARTLY PORTED** → `wu_skin` (`skin_adjacency_quads`, `skin_smooth`, `skin_topk`, `fabrik` in `wu_ik`). Still here: `wubu_skin` (per-triangle distance weights), `autorig` (15-joint skeleton) |
 | `render3.c` | 376 | `wu_raster` + `wu_post` | antialiasing, lens and surface models not already in `wu_shade` |
-| `shade.c` | 371 | `wu_shade` | normal mapping (`wubu_nmap`), alpha cut (`wubu_alpha_cut`), fog, G-buffer writer |
+| `shade.c` | 371 | **PARTLY PORTED** → alpha test (`Quad.alpha` + `Frame.alpha_ref`) and the G-buffer writer are in `wu_shade`/`wu_raster`. Still here: `wubu_nmap`, `wubu_sss`, `wubu_cull`, `wubu_fog` |
 | `wubumesh.c` | 365 | **PARTLY PORTED** → `wu_mesh` (`mesh_transform`, `mesh_bounds`). Still here: grid weld, corner normals, QEM simplify |
 | `wubuskin.c` | 330 | `wu_skin` | heat-diffusion weights (`wb_heat`) |
 | `visbuf.c` | 252 | **PORTED** → `src/wu_vis.c::vis_raster` | id+depth per pixel, nearest triangle wins (id 3, z 2.00) |

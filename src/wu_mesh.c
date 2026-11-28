@@ -108,6 +108,7 @@ int mesh_load_obj(Mesh *m, const char *path)
                 q.v[2] = verts[idx[2]]; q.v[3] = verts[idx[3]];
                 q.n = v3(0, 0, 1);
                 q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
+                q.alpha = 255;
                 mesh_push(m, q);
             } else {
                 for (int k = 1; k + 1 < n; ++k) {
@@ -117,6 +118,7 @@ int mesh_load_obj(Mesh *m, const char *path)
                     q.v[0] = verts[a]; q.v[1] = verts[b]; q.v[2] = verts[c]; q.v[3] = verts[c];
                     q.n = v3(0, 0, 1);
                     q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
+                    q.alpha = 255;
                     mesh_push(m, q);
                 }
             }
@@ -179,6 +181,7 @@ Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
     q.v[0] = a; q.v[1] = b; q.v[2] = c; q.v[3] = d;
     q.n = n;
     q.col[0] = r; q.col[1] = g; q.col[2] = bl;
+    q.alpha = 255;
     return q;
 }
 

@@ -566,6 +566,23 @@ without the fix is not recorded here.
 - **legacy/ 14 → 13 files**, finished.
 - **STATUS: CLOSED**
 
+### Step 0037 — the alpha test, so a card with holes is not a sheet of paper
+- **Claim:** foliage, hair cards and a chain-link fence are all "a quad with holes". Without a discard every
+  one of them renders solid — which is why the engine could draw a cape but not a leaf.
+- **Evidence:** `Quad` gained `alpha` (255 opaque, set by every constructor), `Frame` gained `alpha_ref`
+  (0 = off), and both raster paths test it: forward in `shade_tri_x`, deferred in `raster_tri`. Three
+  assertions, suite **181/181**:
+  - alpha 40 against ref 128 draws **0 px**;
+  - the same quad at alpha 200 draws **2,116 px**;
+  - **negative control** — `alpha_ref` 0 draws the alpha-40 quad too (**2,116 px**), so the test cannot be
+    passing because geometry failed to render.
+- **Two wrong measurements before the right one:** first the threshold was 20, which the renderer's own
+  background (26,30,40) already exceeded, so the "cut" case counted 4,096 px as drawn. Then 100, which the
+  *shaded* card (220 red × 0.32 light) did not reach, so nothing counted at all. 45 is above the background
+  and below the lit card. A threshold is a claim about the image, and both wrong values were claims about a
+  frame that does not exist.
+- **STATUS: PARTLY CLOSED** — `shade.c` keeps normal mapping, subsurface, cull and fog.
+
 ---
 
 ## Standing gates

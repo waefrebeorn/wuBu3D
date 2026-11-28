@@ -13,6 +13,7 @@ typedef struct {
     V3 v[4];
     V3 n;
     uint8_t col[3];
+    uint8_t alpha;      /* 255 opaque; the frame's alpha_ref decides whether a fragment survives */
 } Quad;
 typedef struct {
     Quad *q;
