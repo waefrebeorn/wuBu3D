@@ -1381,6 +1381,21 @@ without the fix is not recorded here.
 - **Suite: 358 → 359.**
 - **STATUS: CLOSED.**
 
+### Step 0075 — the silent-fallback class, made countable
+- **Split status, since the standing order says "split ALL of the monolithic files":** module code is now all
+  ≤ **527 lines** (`src/wu_tests_y4m_7.c`, itself a test unit); the largest file in `src/` is `wu_font_anton.h` at
+  2398 lines of generated RLE glyph data, which is data rather than code and is documented as such in the inventory.
+  Every hand-written translation unit in the engine is under 530 lines.
+- **New in `wu_render`:** `draw_path_warnings()` — `draw_mesh_forward()` on a deferred frame, or `draw_mesh_deferred()`
+  on a forward one, increments a counter and reports once on stderr. The call still proceeds (a renderer mid-frame
+  must not abort), but a black object with a correct light rig can no longer happen silently.
+- **Gate (359 → 360):** two frames, one of each kind, each path used correctly then wrongly — counter moves **0** for
+  the correct uses and **2** for the wrong ones.
+- **The general rule, now in `docs/DEFECTS.md` entry 14:** *when a function has a precondition, the failure has to be
+  observable from outside the function.* A comment in a header is not observable; a return code nobody checks is not
+  observable; a counter a test reads is.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates

@@ -445,6 +445,9 @@ void wu_test_y4m_7(void)
             if (f.zb[i] < 1e30f) { s1 += f.rgb[i * 3] + f.rgb[i * 3 + 1] + f.rgb[i * 3 + 2]; n1++; }
         float def_mean = n1 ? (float)s1 / (float)(n1 * 3) : 0.0f;
 
+        /* a FORWARD frame for the forward pass: drawing forward on a deferred frame is exactly the misuse the guard
+           now reports, and this test is about the maths agreeing, not about surviving the wrong path */
+        f.deferred = 0;
         frame_clear(&f, 0, 0, 0);
         draw_mesh_forward(&f, &cam, &b, m4_identity(), 0, 0);
         long s2 = 0; int n2 = 0;
@@ -523,5 +526,29 @@ void wu_test_y4m_7(void)
               "byte-identically twice -> %d", (double)mean, (double)(cover * 100.0f), identical);
         frame_release(&fa);
         frame_release(&fb);
+
+        /* ---- and the misuse is now countable, not silent ----
+           Two frames, one deferred and one forward. Each path is used correctly, then wrongly, and the counter must
+           move ONLY for the two wrong uses. This is the gate for "a defect must be visible": the black-box bug was
+           invisible for three render iterations because the renderer never said anything. */
+        Frame df, ff;
+        int ok_d = frame_alloc(&df, 24, 18, 1);
+        int ok_ff = frame_alloc(&ff, 24, 18, 0);
+        Mesh bb;
+        mesh_init(&bb);
+        mk_box(&bb, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 180, 180, 180);
+        Cam c2 = cam_make(v3(0, 0.8f, 3.0f), v3(0, 0.2f, 0), 55.0f, 24, 18);
+        int w0 = draw_path_warnings();
+        if (ok_d) draw_mesh_deferred(&df, &c2, &bb, m4_identity(), 0);   /* right */
+        if (ok_ff) draw_mesh_forward(&ff, &c2, &bb, m4_identity(), 0, 0); /* right */
+        int w_clean = draw_path_warnings();
+        if (ok_d) draw_mesh_forward(&df, &c2, &bb, m4_identity(), 0, 0);  /* WRONG */
+        if (ok_ff) draw_mesh_deferred(&ff, &c2, &bb, m4_identity(), 0);   /* WRONG */
+        int w_dirty = draw_path_warnings();
+        CHECK(w_clean == w0 && w_dirty == w0 + 2,
+              "frame: drawing a mesh on the wrong path for its frame is counted, not silent -> %d clean, %d after "
+              "two misuses", w_clean - w0, w_dirty - w0);
+        frame_release(&df);
+        frame_release(&ff);
     }
 }

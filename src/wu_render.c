@@ -6,8 +6,24 @@
 #include <pthread.h>
 
 
+static int g_draw_path_warnings;
+
+int draw_path_warnings(void) { return g_draw_path_warnings; }
+
+/* The misuse this catches: forward shading writes rgb, and shade_pass later rewrites every covered pixel from the
+   G-buffer — which the forward path never filled. The picture is black, nothing throws, and the cause is one line
+   away in a file the author was not reading. A counted, reported warning is the cheapest thing that turns a silent
+   failure into a visible one without aborting a half-built frame. */
+static void warn_path(const char *fn, const char *why)
+{
+    if (g_draw_path_warnings++ == 0)
+        fprintf(stderr, "wu_render: %s called with %s — %s\n", fn,
+                why, "the frame will render wrong; see docs/DEFECTS.md entry 7");
+}
+
 void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
 {
+    if (f->deferred) warn_path("draw_mesh_forward", "a deferred frame");
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
         V3 w[4];
@@ -22,6 +38,7 @@ void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int
 
 void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 {
+    if (!f->deferred) warn_path("draw_mesh_deferred", "a forward frame");
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
         V3 w[4];

@@ -117,6 +117,25 @@ same held frame twice gave two different pictures.
 the proof is that **hold and `--no-hold` renders are byte-identical files** (same md5, 96 frames), while costing
 8636 ms vs 9841 ms.
 
+## 14. The forward/deferred misuse was silent — now it is counted
+
+**Symptom:** defect 7, three render iterations, a black object with a correct light rig and correct geometry.
+**Cause:** the wrong entry point was a legal call. Nothing threw, nothing printed, and the frame looked *plausible* —
+a dark scene with props that could have been silhouettes.
+
+**Fixed twice.** First by naming (`draw_mesh_forward` vs `draw_mesh_deferred`) and a two-sided test. Then, because a
+name is a hint and hints get ignored at 3 a.m., by making the misuse **countable**:
+
+- `draw_mesh_forward()` on a frame with `f->deferred` set, or `draw_mesh_deferred()` on a frame without it, increments
+  `draw_path_warnings()` and prints once to stderr naming the function and the reason. The call still proceeds — a
+  renderer mid-frame should not abort — but it can no longer happen in silence.
+- **Gate:** two frames, one of each kind; each path used correctly then wrongly. Counter moves **0** for the correct
+  uses and **2** for the wrong ones.
+
+This is the general answer to the class: **when a function has a precondition, the failure has to be observable from
+outside the function.** A comment in the header is not observable. A return code nobody checks is not observable.
+A counter that a test reads is.
+
 ---
 
 ## The systemic fix
