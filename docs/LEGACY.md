@@ -36,7 +36,7 @@ for the engine. `src/` now contains exactly the engine's 19 modules plus `wuapi.
 | `oit.c` | 125 | **port queue** — weighted blended OIT |
 | `grab.c` | 123 | **port queue** — object interaction |
 | `probe_states.c` | 119 | **keep as tool** — adversarial state probe; the engine suite absorbed its role |
-| `lut.c` | 114 | **port queue** — 3D LUT grading (engine has `wu_grade` presets only) |
+| `lut.c` | 114 | **PORTED** → `src/wu_lut.c` (trilinear lattice, `.cube` read/write, 7 assertions). File deleted here per the rule. |
 | `procedural.c` | 109 | **port queue** — tileable materials |
 | `cloth.c` | 91 | **port queue** — verlet cloth |
 | `occl.c` | 47 | **port queue** — software occlusion culling |

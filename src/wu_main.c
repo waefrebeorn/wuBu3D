@@ -1,6 +1,8 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_main.h"
+#include "wu_dof.h"
+#include "wu_lut.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -88,6 +90,15 @@ void render_demo(void)
     /* mood first, then type: a grade applied after the sign turned cream vinyl into dark blue and
        made it unreadable in the rain. Everything painted runs after the grade. */
     grade_pass(&f, GRADE_NIGHT);
+
+    /* The grade is a preset; the look is a lattice. Built here rather than shipped as data so the whole
+       path (curve -> lattice -> trilinear sample -> 8-bit) is exercised by the demo, not just the tests. */
+    Lut3D look;
+    if (lut_alloc(&look, 9) == 0) {
+        lut_from_curve(&look, 0.18f, 0.01f, 1.05f);
+        lut_apply_frame(&look, &f, 0.55f);
+        lut_free(&look);
+    }
     uint8_t sign_col[3] = {252, 246, 226};
     draw_text3d(&f, &cam, "DRINK MORE MILK", v3(0.0f, 2.42f, -4.6f), 0.030f, sign_col, 0);
     /* Shallow focus on the character: the wall behind and the ground in front fall away, which is the

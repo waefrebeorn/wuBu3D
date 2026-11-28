@@ -312,6 +312,27 @@ without the fix is not recorded here.
   has not been ported.
 - **STATUS: CLOSED**
 
+### Step 0023 — lut.c ported into the module tree, and the file deleted
+- **Claim:** `wu_grade` had four hand-written presets; the reference films are graded with a lattice. The
+  rule written down in Step 0022 says a legacy file leaves `legacy/` only by being rewritten into a module
+  and deleted there — so this is the procedure's first run.
+- **Evidence:** `src/wu_lut.c` — one trilinear sampler, two entry points (`lut_apply` on float RGB,
+  `lut_apply_frame` on the 8-bit `Frame`, converting at the edge), plus `lut_from_curve` and `.cube`
+  read/write. Seven new assertions, suite **90/90**:
+  - identity is a no-op — (0.3100 0.6200 0.8700) unchanged;
+  - **axis order** — a lattice that swaps red and blue turns (0.8,0.5,0.2) into (0.200,0.500,0.800);
+  - strength 0.5 lands halfway (r 0.500);
+  - a curve LUT is exact at its own lattice point (0.5414 vs 0.5414, input 0.500);
+  - `.cube` round trip preserves the swap (0.500 0.250 0.750);
+  - frame path swaps in 8-bit: (204,51,128) → (128,51,204).
+- **Negative control:** the axis-order test is the one that matters. With `idx = (r*size+g)*size+b` the
+  swap would come back unchanged and the LUT would ship looking like a channel mix-up — the failure mode
+  the original file's own header warned about.
+- **Tooling hazard met twice:** `patch`'s fuzzy matching replaced `#include "wu_main.h"` when asked for
+  `#include "wu_dof.h"` after the include pruner had removed the latter. The build caught it (unknown type
+  `Scene`); the fix is to anchor include edits on the surrounding lines, never on a lone include.
+- **STATUS: CLOSED** — `legacy/lut.c` deleted.
+
 ---
 
 ## Standing gates

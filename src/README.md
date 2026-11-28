@@ -22,7 +22,8 @@ module reaching into another module's internals.
 | `wu_shadow` | `shadow_raster_tri`, `shadow_draw`, `shadow_build` | light-space depth pass |
 | `wu_ink` | `ink_pass` | outline pass |
 | `wu_text` | `FONT5X7`, `glyph_index`, `text_width`, `draw_text3d`, `draw_caption`, `node_face` | type and face decals |
-| `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading |
+| `wu_grade` | `Grade`, `GRADE_DAY/NIGHT/SUNSET/HORROR`, `grade_pass` | colour grading presets |
+| `wu_lut` | `Lut3D`, `lut_alloc/free/identity/from_curve/apply/apply_frame/write_cube/read_cube` | 3D LUT grading: trilinear lattice, `.cube` round trip |
 | `wu_dof` | `DofParams`, `dof_pass`, `dof_coc`, `dof_level_radius` | shallow focus: 3 blurred levels composited by circle of confusion |
 | `wu_render` | `draw_mesh`, `draw_scene`, `draw_unlit_pass`, `render_scene_mt`, `write_ppm` | frame assembly, row-band threading |
 | `wu_tests` | `test_all`, every assertion | the gate |

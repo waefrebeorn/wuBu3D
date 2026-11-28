@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_tests.h"
 #include "wu_dof.h"
+#include "wu_lut.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -956,6 +957,86 @@ void test_all(void)
         CHECK(dark_px > plain, "caption: outline paints a dark ring -> %d dark px for %d ink px",
               dark_px, plain);
         frame_release(&f);
+    }
+
+    /* --- 3D LUT: identity is a no-op, the red axis really is the fastest-varying one, strength is a
+       real blend, and a look survives a round trip through .cube --- */
+    {
+        Lut3D id;
+        CHECK(lut_alloc(&id, 17) == 0 && lut_identity(&id) == 0, "lut: identity built at size 17");
+
+        float px[3] = {0.31f, 0.62f, 0.87f};
+        float before[3] = {px[0], px[1], px[2]};
+        lut_apply(&id, px, 1, 1.0f);
+        CHECK(fabsf(px[0] - before[0]) < 2e-3f && fabsf(px[1] - before[1]) < 2e-3f &&
+              fabsf(px[2] - before[2]) < 2e-3f,
+              "lut: identity leaves a pixel alone -> (%.4f %.4f %.4f)", px[0], px[1], px[2]);
+
+        /* axis order: a lattice that SWAPS red and blue must actually swap them. If the index were
+           (r*size+g)*size+b this test would report them unchanged, which is the whole point. */
+        Lut3D sw;
+        lut_alloc(&sw, 17);
+        for (int b = 0; b < 17; ++b)
+            for (int g = 0; g < 17; ++g)
+                for (int r = 0; r < 17; ++r) {
+                    int i = ((b * 17 + g) * 17 + r) * 3;
+                    sw.tab[i] = b / 16.0f;
+                    sw.tab[i + 1] = g / 16.0f;
+                    sw.tab[i + 2] = r / 16.0f;
+                }
+        float q[3] = {0.8f, 0.5f, 0.2f};
+        lut_apply(&sw, q, 1, 1.0f);
+        CHECK(fabsf(q[0] - 0.2f) < 3e-3f && fabsf(q[2] - 0.8f) < 3e-3f,
+              "lut: red varies fastest -> (0.8,0.5,0.2) becomes (%.3f,%.3f,%.3f)", q[0], q[1], q[2]);
+
+        /* strength blends, it does not switch */
+        float h[3] = {0.8f, 0.5f, 0.2f};
+        lut_apply(&sw, h, 1, 0.5f);
+        CHECK(fabsf(h[0] - 0.5f) < 5e-3f, "lut: strength 0.5 is halfway -> r %.3f (want 0.500)", h[0]);
+
+        /* a curve LUT must reproduce its own lattice exactly at the lattice points */
+        Lut3D cu;
+        lut_alloc(&cu, 9);
+        lut_from_curve(&cu, 0.35f, 0.02f, 1.1f);
+        float lattice[3] = {4.0f / 8.0f, 4.0f / 8.0f, 4.0f / 8.0f}, lat_in = lattice[0];
+        float expect = cu.tab[((4 * 9 + 4) * 9 + 4) * 3];
+        lut_apply(&cu, lattice, 1, 1.0f);
+        CHECK(fabsf(lattice[0] - expect) < 2e-3f,
+              "lut: curve LUT is exact at a lattice point -> %.4f vs %.4f (in %.3f)",
+              lattice[0], expect, lat_in);
+
+        /* round trip through the format every grading app reads */
+        int wr = lut_write_cube(&sw, "/tmp/wu_lut_rt.cube");
+        Lut3D rt;
+        int rd = wr == 0 ? lut_read_cube(&rt, "/tmp/wu_lut_rt.cube") : -1;
+        float rtpx[3] = {0.75f, 0.25f, 0.5f};
+        if (rd == 0) lut_apply(&rt, rtpx, 1, 1.0f);
+        CHECK(wr == 0 && rd == 0 && fabsf(rtpx[0] - 0.5f) < 4e-3f && fabsf(rtpx[2] - 0.75f) < 4e-3f,
+              "lut: .cube round trip preserves the swap -> (%.3f %.3f %.3f)", rtpx[0], rtpx[1], rtpx[2]);
+        if (rd == 0) lut_free(&rt);
+        lut_free(&cu);
+        lut_free(&sw);
+        lut_free(&id);
+
+        /* and on a real frame: the engine's 8-bit path */
+        Frame fr;
+        if (frame_alloc(&fr, 32, 32, 0)) {
+            frame_clear(&fr, 204, 51, 128);       /* r 0.8, g 0.2, b 0.5 */
+            Lut3D sw2;
+            lut_alloc(&sw2, 17);
+            for (int b = 0; b < 17; ++b)
+                for (int g = 0; g < 17; ++g)
+                    for (int r = 0; r < 17; ++r) {
+                        int i = ((b * 17 + g) * 17 + r) * 3;
+                        sw2.tab[i] = b / 16.0f; sw2.tab[i + 1] = g / 16.0f; sw2.tab[i + 2] = r / 16.0f;
+                    }
+            int rc = lut_apply_frame(&sw2, &fr, 1.0f);
+            CHECK(rc == 0 && abs((int)fr.rgb[0] - 128) <= 2 && abs((int)fr.rgb[2] - 204) <= 2,
+                  "lut: frame path swaps r/b in 8-bit -> (%d,%d,%d) from (204,51,128)",
+                  fr.rgb[0], fr.rgb[1], fr.rgb[2]);
+            lut_free(&sw2);
+            frame_release(&fr);
+        }
     }
 }
 
