@@ -1332,6 +1332,26 @@ without the fix is not recorded here.
   is on twos).
 - **STATUS: CLOSED.**
 
+### Step 0072 — the hold actually skips work, and the saving is the held frames' render cost exactly
+- **Before this:** `cut_changed()` was computed every frame, counted, and **ignored** — a shot on twos re-rendered
+  every frame and threw away the one thing limited animation exists to save.
+- **Now:** a frame that is not a new update, and is in the same shot as the previous frame, is written straight out
+  of the frame buffer. The shot check is not paranoia: `cut_changed` is scoped to the live shot, so trusting it alone
+  across a boundary would hold the outgoing shot's image through the incoming shot's first frame.
+- **Measured, with render and write separated** (they are different costs and conflating them hides the result):
+  - hold on: **82 drawn, 14 held**, total **6367 ms** = render **5667** + write 700; **69.11 ms** per drawn frame
+  - hold off (`--no-hold`): **96 drawn**, total **6957 ms** = render **6638** + write 319; **69.14 ms** per frame
+  - render saving **971 ms** against **14 × 69.4 = 972 ms** — the saving is the held frames' render cost, to within
+    rounding, which is what "a held frame costs nothing to render" should mean numerically.
+- **The write cost is NOT saved**, and the tool says so: y4m has no opcode for "same as last", so a held frame is
+  still a full picture written to the stream. Claiming the whole 14.6% would be arithmetic dressed up as a win; the
+  real figure is 971/6957 = **14.0%** of wall time, which happens to be close but for a different reason.
+- **Verified in the artefact, not the counter:** with hold, frames 39/40 and 41/42 of the stream are **byte-identical
+  images** (same md5); with `--no-hold` the same pairs differ, because the camera drifts and the grain is seeded per
+  frame. The hold is therefore visible in the output and changes it deliberately, which is precisely what on-twos
+  means.
+- **STATUS: CLOSED.**
+
 ---
 
 ## Standing gates
