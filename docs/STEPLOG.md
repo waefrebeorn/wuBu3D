@@ -1787,6 +1787,28 @@ void wu_test_y4m_7_a(void)
   That is a real target and it is now item 8, with its own numbers.
 - **Suite: 388/388.**
 
+### Step 0093 — the frame is 86 % shader, and the hypothesis that said otherwise is dead
+- **Item 11 blamed the deferred G-buffer** for the 2.5× per-pixel cost rise between 180×320 and 540×960. That was an
+  inference from a curve, not a measurement, so it got measured.
+- **`tools/tilebench.c --decompose`** renders the same 400-node scene under three configurations **interleaved inside
+  one process** (min of 5). Interleaving is not fussiness: sequential runs of the same build reported **94.44 ms** and
+  **32.04 ms** minutes apart, so any comparison across processes measures the box.
+  - raster + shade + fog **89.96 ms**; no fog **82.69 ms** (**fog 7.26 ms**); raster only **12.21 ms**
+  - therefore **shading is 77.75 ms — 86 % of the frame**, and rasterising is 13 %
+- **`tools/shadebench.c` kills the cache theory:** calling `shade_pixel` directly, with no G-buffer and no rasteriser,
+  costs **174 ns/px**, which is the whole shading cost reproduced in isolation. The buffers are not the problem.
+- **And the cost is not the lights either:** 2 lights **155 ns/px**, 1 light **156**, **0 lights 149** — a 149 ns/px
+  floor with the light loop doing nothing, fog off, and `shadow.smap` NULL so `shadow_at` returns on its first line.
+  What remains is the rim term's normalise plus call overhead on a core with roughly one effective CPU.
+- **One real and actionable number came out of it:** the soft-shadow blocker search costs **298 ns/px** against
+  **177** for the same shader with a point light — it roughly doubles the shader. Worth knowing before any scene turns
+  a light radius on.
+- **Item 11 rewritten rather than closed**: the gate stays ("identical hash, lower min-of-N ms"), the dead hypothesis
+  is replaced by the measured one, and the candidates are re-ordered — trim a `sqrtf` from the rim term first, SIMD
+  the shader second, and nothing at all about the G-buffer.
+- **Suite: 388/388.** Two new tools (`tilebench`, `shadebench`) and `tools/pxhash.h`; no engine code changed, because
+  nothing measured so far justifies changing it.
+
 ---
 
 ## Standing gates

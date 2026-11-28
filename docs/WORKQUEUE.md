@@ -18,15 +18,41 @@ Rules:
 
 ## OPEN
 
-### 11. Per-pixel shading is memory-bound, not arithmetic-bound
-Measured with `tools/tilebench.c` at 400 nodes: **73 ns/px at 180×320** and **182 ns/px at 540×960** — the same
-shader, 2.5× the cost per pixel at full resolution, which is the signature of cache misses. The deferred G-buffer
-keeps albedo (3 bytes), normal (12 bytes), world position (12 bytes) and depth (4 bytes) per pixel and reads all of
-them in `shade_pass`, so a 540×960 frame touches ~15 MB per pass on a box with a shared, small cache.
-Gate: identical image hash, and the same scene rendered at the same resolution measures a lower min-of-N ms.
-Candidate fixes, cheapest first: store the normal as 3 signed bytes or octahedral-encoded 2 bytes instead of 12;
-store depth in the same structure as world position so one cache line serves both; shade in tiles that fit in L2
-instead of scanning full rows.
+### 11. Per-pixel shading dominates the frame — the cause is shader arithmetic, not the G-buffer
+Measured with `tools/tilebench.c --decompose` (400 nodes, 540×960, 1 thread, **interleaved inside one process**, min of
+5 — sequential runs drifted 94 → 32 ms on the same build):
+
+- raster + shade + fog: **89.96 ms**
+- raster + shade, no fog: **82.69 ms** → fog costs **7.26 ms**
+- raster only: **12.21 ms** → **shading costs 77.75 ms (86 %)**
+
+The first hypothesis here was cache misses in the deferred G-buffer (albedo 3 B, normal 12 B, world position 12 B,
+depth 4 B per pixel, ~15 MB touched per pass). **`tools/shadebench.c` refutes it:** calling `shade_pixel` directly with
+no G-buffer and no rasteriser costs **174 ns/px** — the entire shading cost reproduces itself in isolation, so the
+buffer layout is not where the time goes.
+
+Further decomposition of the shader itself (`shadebench`, radius 0, min of 5):
+
+- 2 lights + fog: **177 ns/px**
+- 2 lights, no fog: **155 ns/px**
+- 1 light, no fog: **156 ns/px**
+- **0 lights, no fog: 149 ns/px**
+
+So there is a **149 ns/px floor that has nothing to do with lights or fog**, and lights cost about 3 ns each. The
+unconditional remainder is `shadow_at` plus the rim term — and `shadow_at_taps` returns immediately when
+`shadow.smap` is NULL, which it is in that bench, so the remainder is the rim term's `sqrtf`/normalise plus the call
+overhead on a shared core running at roughly one effective CPU. With a 0.35 m light radius the soft-shadow path costs
+**298 ns/px**, i.e. the blocker search roughly doubles the shader — that one is real and worth knowing before any scene
+turns soft shadows on.
+
+Gate, unchanged: identical image hash, and a lower min-of-N ms for the same scene and resolution.
+
+Next candidates, in order of expected value and risk:
+1. Cut one `sqrtf` out of the rim term (the view vector is shared by every pixel on a planar surface at the same depth
+   bucket) — arithmetic, testable, cheap.
+2. SIMD the shader four pixels at a time. This is the only change that can plausibly halve 78 ms, and it is a large
+   change to the hottest function in the engine.
+3. Nothing about the G-buffer: that hypothesis is dead, with the number that killed it.
 
 
 ---
