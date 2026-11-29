@@ -558,8 +558,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             scene_update(&sh);
             f->shadow.pcf = 2;
             f->shadow.pcf_texels = 1.0f;
-            f->shadow_radius = 0.35f;
-            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.2f, 0.0f), 512, 14.0f, 0.020f);
+            f->shadow_radius = 0.0f;   /* hard shadow: a PCF radius on this map turns flat box faces into a screen-door checkerboard */
+            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.2f, 0.0f), 1024, 14.0f, 0.090f);
             node_free(sh.root);
         } else if (sh.root) {
             node_free(sh.root);

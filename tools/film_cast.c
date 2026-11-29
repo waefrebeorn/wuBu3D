@@ -54,8 +54,8 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
     /* Sits ON the head build_body makes: top face at 4 studs + 2 head halves = 1.96, hair mass centred just under it.
        The old hard-coded 1.52 was the head centre of a model that no longer exists, so the hair rendered as an orange
        block THROUGH the middle of the face — the "nose" the close-up showed was a hair cube. */
-    const float st = 0.34f * u, hw = 0.34f * u, hh = 0.30f * u;
-    const float top = o.y + 4 * st + 2 * hh;
+    const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u;
+    const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     static const float off[12][3] = {
         {  0.00f, -0.02f,  0.00f }, { -0.10f, -0.03f,  0.04f }, {  0.10f, -0.03f,  0.04f },
         { -0.10f, -0.03f, -0.04f }, {  0.10f, -0.03f, -0.04f }, {  0.00f, -0.03f, -0.10f },
@@ -77,8 +77,8 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
 {
     /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep, top at 5.8 studs.
        Hard-coding a different head here puts the eyes inside the skull. */
-    const float st = 0.34f * u, hw = 0.34f * u, hh = 0.30f * u, hdp = 0.17f * u;
-    const float cy = o.y + 4 * st + hh;
+    const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
+    const float cy = o.y + 4 * st + hh - 0.01f * u;
     const float fz = o.z + hdp;
     const unsigned char ink[3] = { 30, 26, 28 };
     const unsigned char white_ink[3] = { 238, 234, 228 };
@@ -126,27 +126,33 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
         float lx = o.x + (float)s2 * hd;
         /* 3% apart, so the centre seam reads without drawing a line: two identical flush boxes merge into one column */
         int k = s2 < 0 ? 100 : 96;
-        mk_box(m, v3(lx, o.y + st, o.z), v3(hd, st, hd),      /* HALF extents: mk_box takes halves */
+        /* 1 cm taller than the leg it replaces: the leg top face and the torso bottom face were COPLANAR and the
+           same width, so they z-fought along the whole hip line and read as a bar drawn across the character.
+           Interpenetrate rather than abut. */
+        mk_box(m, v3(lx, o.y + st + 0.01f * u, o.z), v3(hd, st + 0.01f * u, hd),
                (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                (uint8_t)(look->pants[2] * k / 100));
     }
     /* torso: 2 wide, 2 tall, 1 deep */
-    mk_box(m, v3(o.x, o.y + hy, o.z), v3(2 * hd, st, hd),
+    mk_box(m, v3(o.x, o.y + hy, o.z), v3(2 * hd + 0.008f * u, st, hd + 0.006f * u),
            look->shirt[0], look->shirt[1], look->shirt[2]);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ax = o.x + (float)s2 * 3.0f * hd;      /* torso edge at 2*hd, arm centre one half-stud further */
-        mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd), look->skin[0], look->skin[1], look->skin[2]);
-        /* short sleeve: the top third of the arm, in the shirt colour, flush to the arm's own cross-section */
-        mk_box(m, v3(ax, o.y + hy + st * 0.66f, o.z), v3(hd * 1.001f, st * 0.34f, hd * 1.001f),
-               look->shirt[0], look->shirt[1], look->shirt[2]);
+        /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
+           coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
+           one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
+        mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd),
+               (uint8_t)(look->shirt[0] * 96 / 100), (uint8_t)(look->shirt[1] * 96 / 100),
+               (uint8_t)(look->shirt[2] * 96 / 100));
     }
     /* head: 2 studs wide, 1.8 tall, 1 deep — the platform's blocky head is as wide as the torso, and a 1-stud head on
        a 4-stud shoulder span reads as a slab with a pea on it. */
-    const float hw = 0.34f * u, hh = 0.30f * u, hdp = 0.17f * u;
-    const float hcy = o.y + 4 * st + hh;   /* torso top is 4 studs up, then half a head */
+    const float hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
+    /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
+    const float hcy = o.y + 4 * st + hh - 0.01f * u;
     mk_box(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp),
            look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style == 1) build_hair(m, o, u, look->hair);

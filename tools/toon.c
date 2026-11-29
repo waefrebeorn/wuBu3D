@@ -445,7 +445,11 @@ int main(int argc, char **argv)
 #ifdef TOON_HAS_BUS
         film_set_bus(sh->bus_mode);
 #endif
-        film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, cast_mesh(A->c), pa, sh->night);
+        /* The character is NOT put in the shadow map. He is inside his own map, at 512 or 1024 texels, and the result is a
+           blocky self-shadow crawling over his face and shirt — the "all of the shadows look weird" complaint. In this
+           style a character reads better flat-lit with a clean contact shadow on the ground than self-shadowed at
+           shadow-map resolution. NULL here means: cast no shadow, receive none. */
+        film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
 
         float envA = (sh->talker == 1) ? env : 0.0f;
         float envB = (sh->talker == 2) ? env : 0.0f;
@@ -485,8 +489,11 @@ int main(int argc, char **argv)
            planar pass was a second shadow drawn on top of the first — and at the shallow angles these lenses use
            its projection clipped, leaving a spiked black shape lying across the pavement by the character's hand. */
         V3 ld = vnorm(v3(0.0f, -1.0f, -0.45f));
-        int outdoor_set = (sh->set == WU_SET_CITY || sh->set == WU_SET_RAIL || sh->set == WU_SET_WORKSHOP);
-        if (outdoor_set) goto skip_contact_shadow;
+        /* The planar contact shadow is back ON for the street sets. It was disabled when the cast also sat in the
+            shadow map — two shadows over each other, the planar one clipping into spikes. The cast is out of the map
+            now (its self-shadow was the blocky mess), so this is the only shadow he has and it is the thing that
+            stops him floating. */
+        int outdoor_set = 0; (void)outdoor_set;
         /* Only an actor the lens can see gets a shadow. A close-up on one of them still had the other's
            silhouette lying across the bottom of the frame, which reads as a hole in the floor. */
         {
@@ -494,11 +501,11 @@ int main(int argc, char **argv)
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.0f, 0.52f);
+                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.030f, 0.52f);
             V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
             cam_project(&c, vb_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.0f, 0.52f);
+                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.030f, 0.52f);
         }
 
         if (sh->fx == 1 && (k % 3) == 0) glitch(&f, (unsigned)(k / 3));
