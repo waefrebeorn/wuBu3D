@@ -18,7 +18,121 @@ Rules:
 
 ## OPEN
 
-None. Item 19 was the last open decision on this queue; it is closed below.
+### 22. The lane outgrew the gate again — `tools/film_street.c` is 610 lines against a 600-line limit — OPEN
+
+`49a7222` (film 9's bus, film 10's 1934 crossing and the ballast lift) added ~50 lines inline inside
+`film_street_draw`, and `size_gate` fails at HEAD because of it: **610 lines, limit 600**. `make size_gate` is the first
+gate in `make check`, so the published tree is red there before any other gate runs.
+
+**Not fixed in this run, on purpose.** That file is being edited by a live session that is rendering films 9 and 10 from
+it right now (the bus's colours and the beacon's position are its subject); moving its newest code out from under it
+would be a collision, not a fix. The next run should take it the way item 19 took the last one: move the school bus, the
+crossing and its beacons into their own translation unit behind `tools/film_sets_priv.h`, keep `film_street.c` for the
+set's ground/road/rail bodies.
+
+The proof is now cheap, which is item 20's real contribution: `street_gate` builds the split's inverse at gate time and
+compares frames, so a move is verified by the tree itself — whatever leaves `film_street.c`, the nine reference frames
+must stay byte-identical to the unsplit build, and the size line must read ≤ 600 on both files.
+
+## DONE
+
+### 21. The shot could not ask for focus, so every film was sharp from the floor to the wall — DONE
+
+`src/wu_dof.c` has had a correct pass since the PCF split: three fixed radii composited by a circle of confusion read
+from the depth buffer, and `wu_test_dof_26` measures it on two striped cards — the focal plane keeps its edges, a card
+four metres in front keeps **3%** of its squared-gradient energy. No film could ask for it. `film_opts.c` had no `--dof`
+and no shot record had a focus field, so every frame this tree renders was sharp from the floor to the back wall, which
+is the one look both reference shorts never use. `docs/GAPS.md` had listed it as **unwired** since item 12.
+
+**What was built:**
+
+- **`FilmShot.dof`** (`FilmDof`, `src/wu_film.h`): `on`, `focus_z`, `band`, `max_radius`, `levels`. Zero is OFF and off
+  is a byte no-op — the pass is not called at all, which is why no baseline hash moved. `film_dof_ready()` (a `static
+  inline` in the header) is the record's own answer to "is this a whole focus pull"; a band of zero is REFUSED, not
+  repaired, because the pass divides by a 1e-4 floor and would blur the entire frame.
+- **`film_light_dof()`** (`tools/film_light.c`, beside `film_light_sky`) is the one conversion from record to
+  `DofParams`, and clamps exactly one number (`levels`, 1..3) — no caller should have to know the pass's ceiling.
+- **`film_finish` runs the pass FIRST**, ahead of dust, FXAA, the grade/LUT and the caption. Depth of field is what the
+  lens did: anti-aliasing a defocused shoulder is a double edge, and type laid on a finished picture must stay crisp.
+- **`--dof=<m>[:<band>]`** is the one-number route, band defaulting to `0.6 x focus`. Two numbers because a focus pull
+  has two — where the plane is, and how fast the frame falls off behind it — and a gate that compares two planes has to
+  hold the falloff fixed.
+- **The Lua record carries the same five keys** (`dof`, `dof_focus`, `dof_band`, `dof_radius`, `dof_levels`), so a
+  script and a command line can describe the same lens; `examples/film.lua` is untouched, so `lua_gate` stayed at
+  **51,094,467 B**.
+- **A tally per shot**, printed once: `focus: 2.00 m, band 0.80 m, radius 8 px, 3 levels; 110592 of 110592 px defocused
+  (100.0%), mean CoC 1.00, peak 1.00`. `dof_pass_stats()` is the pass reporting what it did; `dof_pass()` is the same
+  call with no tally.
+- **`wu_test_focus_34`** (+16 checks, suite 570 -> 586): the record refuses to be half a pull, and on a real frame the
+  focal plane is a FIXED POINT — **0 of 121 px** in the in-focus window moved while the card 4 m in front kept 3% of its
+  edges. That is the property that makes the field safe to add to a renderer whose every hash predates it.
+
+**Gate (`make dof_gate`, shipped vs `-DWU_FILM_NO_DOF`):**
+```
+  on:  film_cut: shot 3 focus: 2.00 m, band 0.80 m, radius 8 px, 3 levels; 110592 of 110592 px defocused (100.0%), mean CoC 1.00, peak 1.00
+  on:  film_cut: shot 0 focus: 2.00 m, band 400.00 m, radius 8 px, 3 levels; 0 of 110592 px defocused (0.0%), mean CoC 0.00, peak 0.00
+  noop: a 400 m band left frame 30 byte-identical (0ffaa2d2fa125f0695f60236e33a536b)
+  near: near=px:88229,max:57,top:5.64,bottom:3.59,ratio:1.6
+  plane: near=px:6742,max:29,top:0.40,bottom:0.27,ratio:1.5
+  record: the Lua script's dof keys and --dof=2:0.8 rendered the same frame (2d85bf806f1029c8c14f5e6849c08d1b)
+  control: frame 30 (2 settings) 0ffaa2d2fa125f0695f60236e33a536b, frame 130 (3 settings) 108bf89f96fccdbf1cdae49bc3cd65d9 — the flag is inert with the pass
+           compiled out, so every difference above is the pass's and not the parser's
+dof_gate: PASS (per-shot focus reaches the picture; a 400 m band is a byte no-op; focus 2 m and 12 m differ;
+            the Lua record and the flag render the same lens; the compiled-out control is inert)
+```
+The no-op frame is an INTERIOR on purpose: `dof_coc` returns 1 where the depth buffer is at the far plane, because the
+sky is at infinity and always out of focus. A frame with sky in it can never print "0 of N px", and picking one and
+calling that a bug would be measuring the sky. `docs/FOCUS.md` states the model, the two knobs and these numbers.
+
+Without the item the gate fails at two lines — `--dof` is not parsed (the flag is inert), and the control prints a focus
+line it never ran. Verified by running `make dof_gate ./film_lua_nodof ./film_lua_nodof`.
+
+---
+
+### 20. The published tree's own gate was red: street_gate held hashes from before the city fog was retuned — DONE
+
+Found on the way in, before any code was written: a clean clone of `b6a1481` fails `make check` at **street_gate**. The
+four city frames carry `0.018` fog in item 19's stored baseline and `0.009` in the tree — a deliberate retune in
+`b6a1481`, in a file the gate does not watch — so the gate reported "the split changed the picture" on four frames that
+the split had never touched, and the commit that shipped the retune still read like a green tree. A gate that has to be
+re-baselined by hand after every legitimate change is a gate that gets re-baselined without being read.
+
+**The fix is to stop storing the baseline.** `street_gate` now builds the split's own inverse at gate time —
+`build/unsplit/film_sets_unsplit.c` is `film_street.c`'s bodies followed by `film_sets.c`'s, as they were before the
+move, one translation unit, generated by a Makefile rule — and compares the shipped build against the unsplit build of
+the same sources. There is nothing to re-baseline: the comparison is the tree against itself, at every run, including
+runs after someone else changes a fog. Item 19's nine stored hashes are gone.
+
+**Gate (`make street_gate`):**
+```
+  files:   film_sets.c 384 lines, film_street.c 610 lines (limit 600)
+  ERROR: film_street.c is 610 lines — the lane was not split
+  symbols: film_sets.o defines 0 lane entry points, film_street.o defines 10 (of 10)
+  frame:   why_rail_lamp0 (./why frame 60) 77ffc22c5da62647b972dde3a5457716  identical to the unsplit build
+  frame:   why_rail_incident (./why frame 450) c85f5773e37e3ec2f696e4b3238e16aa  identical to the unsplit build
+  frame:   why_rail_twotrains (./why frame 680) 5435478f39039765ca5c08c8a6bceba7  identical to the unsplit build
+  frame:   why_rail_lamp2 (./why frame 1200) 5700168ded98825aed7c94f6f162d3e7  identical to the unsplit build
+  frame:   why_city_wide (./why frame 900) 24356e0b19c88d151c0c5bdc993b58b4  identical to the unsplit build
+  frame:   why_city_close (./why frame 1550) 68122e9d00f22be6f03e28d9c877cdb5  identical to the unsplit build
+  frame:   film2_city_car (./film2 frame 250) b76b9fa84bf548e74f6872e61fce6b2d  identical to the unsplit build
+  frame:   film2_city_wide (./film2 frame 1100) 847e6e2806b1333bd484505e7738de69  identical to the unsplit build
+  frame:   toon_workshop (./toon frame 720) 93e0b063ec0de3aa34fb206e20d9f019  identical to the unsplit build
+  control: -DWU_NO_STREET_LANE frame 1100 differs in 1073067 bytes
+street_gate: FAIL
+```
+**The one failing line is NOT this item's claim, and it is not a re-baselined hash.** It is the size check: `49a7222`
+(film 9's bus, film 10's crossing) added ~50 lines to `film_street.c` forty minutes before this commit, taking it to
+**610** against the 600-line limit. The ten symbol checks, the nine frame comparisons against the unsplit build and the
+compiled-out control all pass — which is what this item changed — and the overage is **item 22** in OPEN, with the file
+named and the split described. Recorded here rather than smoothed over: a DONE item whose gate is red on a line that
+belongs to someone else's change is still a red gate, and the next reader deserves both facts.
+
+**The gate can still fail on the picture**, and on exactly the right line: swapping `film2_unsplit` for the
+`-DWU_NO_STREET_LANE` build
+makes it fail on `film2 frame 250` (`b76b9fa8… != 3700322a…`) and `film2 frame 1100` (`847e6e28… != 1d0b401c…`) and on
+nothing else — the seven rail and workshop frames stay identical, because the lane is not in them.
+
+---
 
 ## DONE
 

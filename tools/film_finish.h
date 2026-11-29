@@ -2,6 +2,10 @@
 
 There is a real order here and every step of it cost a render to learn:
 
+  focus    First, ahead of every step that looks at a neighbour. Depth of field is not post — it is what the lens did —
+           so it lands before FXAA hunts for edges (a defocused edge is a wide soft ramp, and sharpening its shoulder is
+           the double-edge the step exists to avoid) and long before the caption, which is type laid on a finished
+           picture and must stay crisp. Compiled out by -DWU_FILM_NO_DOF in the control `make dof_gate` builds.
   dust     Scene, not post. Splatted BEFORE anti-aliasing so the discs get the same edge treatment as geometry, and stepped
            once per DRAWN frame so a ten-sub-sample blur does not advance the particle system ten times.
   aa       One FXAA pass at 0.12.
@@ -24,6 +28,8 @@ look at it. It is one function now, with one precondition: the Frame must alread
 #include "../src/wu_particles.h"
 #include "../src/wu_lut.h"
 #include "../src/wu_camera.h"
+#include "../src/wu_dof.h"
+#include "film_light.h"
 
 typedef struct {
     const WuFilm *fl;
@@ -37,6 +43,8 @@ typedef struct {
     const unsigned char *tgt;   /* the reference mean to match, already resolved by the caller */
     Lut3D *lut;
     float grade;
+    const FilmShot *shot;       /* the frame's shot: its focus drives the pass; NULL = nothing to focus with */
+    DofStats *dof_st;           /* out: what the pass did, printed once per shot by the caller; NULL = do not report */
 } FilmFinishReq;
 
 /* Finishes `f` in place. Returns the number of dust pixels splatted (0 when there is no dust). */

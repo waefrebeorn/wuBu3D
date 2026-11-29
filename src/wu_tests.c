@@ -80,6 +80,7 @@ void wu_test_ao_30(void);
 void wu_test_sky_31(void);
 void wu_test_sky_32(void);
 void wu_test_rig_33(void);
+void wu_test_focus_34(void);
 void wu_test_caption_2(void);
 void wu_test_cloth_3(void);
 void wu_test_mesh_4(void);
@@ -125,6 +126,7 @@ void test_all(void)
     wu_test_sky_31();         /* item 16: the sky gradient and the sun disc, against their closed forms */
     wu_test_sky_32();         /* item 17: the film record's backdrop, field by field against the pass's Sky */
     wu_test_rig_33();         /* item 18: the auto-rig's joints are inside the body it rigged */
+    wu_test_focus_34();       /* item 21: the shot's focus is a whole record or it is refused, and its plane is a fixed point */
     wu_test_caption_2();
     wu_test_cloth_3();
     /* the seven units that came out of cloth_3, in the order their blocks appeared inside it */

@@ -48,6 +48,15 @@ typedef struct {
     float rough;
     float grade;              /* --grade=<x>: 0 = no LUT, >0 = run every frame through a look built at startup */
     float boil;               /* --boil=<m>: per-frame hand-drawn camera jitter, in metres */
+    /* --dof=<m>[:<band>]: focus the whole render at that distance. The record's own `dof` field is the per-shot route
+       (a shot list knows what it is looking at); this is the route a gate or a quick look needs. 0 = off, which is every
+       previous command line, so the default is a byte no-op.
+       Two numbers, because a focus pull has two: WHERE the plane is and HOW FAST the frame falls off behind it. The band
+       defaults to 0.6 x focus, which is roughly what a fast lens does (a 0.6 m band at 1 m, a 3.6 m band at 6 m) — but
+       a gate that compares two focal planes has to hold the falloff FIXED while the plane moves, or the two pictures
+       differ in two ways at once and the comparison proves nothing. Hence <band>. 8 px is the widest rung of the pass's
+       ladder and 3 levels is all it has. */
+    float dof_focus, dof_band;
 } FilmOpts;
 
 /* Reads argv[3..] for flags and argv[1..2] for paths. Leaves defaults in place for anything absent. */

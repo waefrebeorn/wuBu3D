@@ -36,6 +36,8 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->rough = 0.35f;
     o->grade = 0.0f;
     o->boil = 0.0f;
+    o->dof_focus = 0.0f;
+    o->dof_band = 0.0f;
 
     /* argv[0] is the program, argv[1] and argv[2] are the output paths, so flags start at 3. */
     for (int i = 3; i < argc; ++i) {
@@ -65,6 +67,12 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strncmp(a, "--lua=", 6))      o->lua = a + 6;
         else if (!strncmp(a, "--grade=", 8))    o->grade = (float)atof(a + 8);
         else if (!strncmp(a, "--boil=", 7))     o->boil = (float)atof(a + 7);
+        else if (!strncmp(a, "--dof=", 6)) {
+            const char *v = a + 6;
+            o->dof_focus = (float)atof(v);
+            const char *colon = strchr(v, ':');          /* --dof=<focus>[:<band>]: 0 band = derive from the focus */
+            o->dof_band = colon ? (float)atof(colon + 1) : 0.0f;
+        }
         else if (!strncmp(a, "--dust=", 7))     o->dust_cap = atoi(a + 7);
         else if (!strncmp(a, "--key=", 6))      o->key_gain = (float)atof(a + 6);
         else if (!strncmp(a, "--bounce-y=", 11)) o->bounce_y = (float)atof(a + 11);

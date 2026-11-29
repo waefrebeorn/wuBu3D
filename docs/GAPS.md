@@ -3,8 +3,8 @@
 Not a wish list. Every row is checked against the tree and the evidence column says where the answer came from. The
 reference format is defined in `docs/REF_SHORTS.md`: five films, 107–162 s, 9:16, 30–60 fps, 35–60 shots each.
 
-**The headline: the engine is not short of modules, it is short of a cast.** `wu_skin`, `wu_anim`, `wu_ik`, `wu_cloth`,
-`wu_scatter` and `wu_dof` all exist, and all have zero production callers — `docs/dead_modules.baseline` lists them with
+**The headline: the engine is not short of modules, it is short of a cast.** `wu_skin`, `wu_anim`, `wu_ik`, `wu_cloth` and
+`wu_scatter` all exist, and all (except the rig, below) have zero production callers — `docs/dead_modules.baseline` lists them with
 reasons, and the reasons are "no characters", "no scatter pass", "no skeleton to pose". The references are character-driven
 to a film; ours is furniture in a room.
 
@@ -18,7 +18,7 @@ to a film; ours is furniture in a room.
 | A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | all three now have production callers: `tools/film_cast.c` rigs and skins the body, `tools/film_gait.c` keys the walk as a `wu_anim` `Clip` and places each ankle with `ik2` — the planted foot moves **0.0 mm** over a stance against **347.4 mm** for the knee-locked control, and `wu_tests_rig_33` holds the rig to "every joint inside the body" after ten of fifteen were found at the world origin | **closed for one character** — there is no cast of *several*, and the walk is the only clip |
 | Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | baseline: **"no scatter pass"**; the tower film puts 100s of instances in frame | **dormant** |
 | Secondary motion (hair, cloth, hanging signs) | `wu_cloth` (5 API) | `grep cloth_ tools/*.c` → **no callers** | **dormant** |
-| Depth of field / rack focus | `wu_dof` | module exists; **no caller in `tools/`**, and no `--dof` among the 15 flags in `film_opts.c` | **unwired** |
+| Depth of field / rack focus | `wu_dof` (3 API) | **wired (item 21)**: `FilmShot.dof` (`src/wu_film.h`) carries the plane, `film_light_dof()` is the one conversion, `film_finish` runs the pass FIRST (before FXAA, before the caption), and `--dof=<m>[:<band>]` is the one-number route. `make dof_gate` fails on a build with the pass compiled out: a 400 m band is a byte no-op on frame 30 (**0 of 110,592 px**), focus 2 m and 12 m differ (**88,229 px / 6,742 px**), and the control renders one hash for every setting | **done** |
 | Order-independent transparency | `wu_vis` (9 API) | baseline reason: only additive dust, which needs no sorting | dormant, not needed yet |
 
 ## B. Capability that does not exist at all
@@ -61,7 +61,10 @@ to a film; ours is furniture in a room.
    which is the shot the backdrop was for.
 4. **Shot count** — 20–30 shots over 30–45 s on the record we already have, so the cut rhythm matches.
 5. **HUD** — a second overlay path beside captions.
-6. **Crowds (`wu_scatter`) and DOF** — once there is geometry worth instancing and focusing on.
+6. ~~**DOF**~~ **Done** (item 21, on the character item 18 built). The pass was correct and uncalled; the record's
+   `dof` field is the caller, `film_finish` runs it before anti-aliasing and the caption, and the gate proves the plane
+   is a parameter (2 m vs 12 m) and not a switch. **Crowds (`wu_scatter`) remain** — still the only dormant module the
+   format is short of, and it needs geometry worth instancing before it is worth wiring.
 7. **Narration** — last, and honestly not a C11 renderer feature; it is an asset-pipeline step.
 
 ## Carried findings from the Python era (still true)

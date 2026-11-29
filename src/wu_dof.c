@@ -32,6 +32,17 @@ float dof_coc(const Frame *f, int x, int y, DofParams p)
 
 int dof_pass(Frame *f, DofParams p)
 {
+    return dof_pass_stats(f, p, NULL);
+}
+
+int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
+{
+    if (st) {
+        st->px = 0;
+        st->coc_mean = 0.0f;
+        st->coc_max = 0.0f;
+        st->px_frame = (f && f->w > 0 && f->h > 0) ? (long)f->w * (long)f->h : 0;
+    }
     if (!f->rgb || !f->zb || f->w <= 0 || f->h <= 0) return 0;
     int w = f->w, h = f->h, n = w * h * 3;
     int levels = p.levels < 1 ? 1 : (p.levels > WU_DOF_LEVELS ? WU_DOF_LEVELS : p.levels);
@@ -71,6 +82,13 @@ int dof_pass(Frame *f, DofParams p)
                 out[i * 3 + 2] = f->rgb[i * 3 + 2];
                 continue;
             }
+            /* counted only where the pass rewrote the pixel, which is what makes the printed fraction mean what it says:
+               the early-outs above are the pixels the lens left alone. */
+            if (st) {
+                st->px++;
+                st->coc_mean += coc;
+                if (coc > st->coc_max) st->coc_max = coc;
+            }
             /* place the CoC on the level ladder and lerp the two neighbours */
             float t = coc * (float)(levels - 1);
             int li = (int)t;
@@ -86,6 +104,7 @@ int dof_pass(Frame *f, DofParams p)
     }
 
     memcpy(f->rgb, out, (size_t)n);
+    if (st && st->px > 0) st->coc_mean /= (float)st->px;
     free(out);
     for (int i = 0; i < levels; ++i) free(lvl[i]);
     return 1;

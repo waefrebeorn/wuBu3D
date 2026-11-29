@@ -201,7 +201,7 @@ tilebench: $(OBJS)
 # film_lua: the renderer with the edit loadable from a Wua script. Same engine objects, plus the VM, plus the film
 # bindings — so `--lua=examples/film.lua` renders the picture from the record the host already renders the sound from.
 .PHONY: film_lua
-film_lua: $(OBJS)
+film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
@@ -214,7 +214,7 @@ film_sky_gate: film_lua film_lua_nosky
 	@sh tools/film_sky_gate.sh ./film_lua ./film_lua_nosky
 
 .PHONY: film_lua_nosky
-film_lua_nosky: $(OBJS)
+film_lua_nosky: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
@@ -233,14 +233,46 @@ build/gait_gate: $(OBJS) tools/gait_gate.c tools/film_cast.c tools/film_gait.c
 build/gait_gate_noik: $(OBJS) tools/gait_gate.c tools/film_cast.c tools/film_gait.c
 	$(CC) $(CFLAGS) -Isrc -Itools -Dg_pass=gg_pass -Dg_fail=gg_fail -DWU_GAIT_NO_IK -o $@ tools/gait_gate.c tools/film_cast.c tools/film_gait.c $(SHIP_OBJS) -lm -lpthread
 
-# street_gate: item 19's gate. The street/rail/workshop lane moved out of film_sets.c into its own translation unit
-# because the file had grown to 914 lines against the 600-line size gate, and that lane had never been published. The
-# gate checks the file sizes and the symbol ownership, renders reference frames of all three sets and compares them
-# byte for byte with frames captured from the UNSPLIT build, and builds the same host once more with the lane call
-# compiled out (-DWU_NO_STREET_LANE) to prove the comparison is of a picture that contains the lane.
+# street_gate: items 19 + 20. The lane left film_sets.c, and nothing moved.
+#
+# Item 19's version compared nine frames against hashes captured once, from the unsplit build of that day. That works
+# exactly until someone retunes a set: b6a1481 moved the city's fog from 0.018 to 0.009 — a deliberate art change, in a
+# different file — and the four city hashes went red on a tree that rendered correctly, so the published message that
+# said "make check EXIT=0" was describing a run that had not happened. A gate that has to be re-baselined by hand after
+# every legitimate change is a gate that gets re-baselined without being read.
+#
+# So the baseline is now BUILT, not stored: the gate concatenates the two translation units back into one — the split's
+# own inverse — and requires the shipped build and the unsplit build of the same sources to render the reference frames
+# byte for byte. Nothing to re-baseline, and the claim is stronger than the stored hashes ever were: it compares the
+# tree with itself, at every run, including runs after someone else has changed a fog.
 .PHONY: street_gate
-street_gate: why film2 toon build/film_sets.o build/film_street.o build/film2_nostreet
+street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_nostreet build/film_sets.o build/film_street.o
 	@sh tools/street_gate.sh
+
+# the split's inverse, generated at gate time: film_street.c's bodies followed by film_sets.c's, one TU. It compiles
+# because the two files share only through film_sets_priv.h (guarded) and define no common static; if a future edit gives
+# them one, this build fails loudly here rather than the gate quietly testing nothing.
+build/unsplit/film_sets_unsplit.c: tools/film_street.c tools/film_sets.c tools/film_sets_priv.h
+	@mkdir -p build/unsplit
+	cat tools/film_street.c tools/film_sets.c > $@
+
+build/unsplit/film_sets_unsplit.o: build/unsplit/film_sets_unsplit.c
+	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
+
+why_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -o $@ tools/toon.c build/unsplit/film_sets_unsplit.o \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_gait.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
+film2_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"film2_script.h"' -o $@ tools/toon.c build/unsplit/film_sets_unsplit.o \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_gait.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
+toon_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o
+	$(CC) $(CFLAGS) -Isrc -Itools -o $@ tools/toon.c build/unsplit/film_sets_unsplit.o \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_gait.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 build/film_sets.o: tools/film_sets.c tools/film_sets_priv.h
 	@mkdir -p $(OBJ)
@@ -254,6 +286,19 @@ build/film2_nostreet: $(OBJS) tools/toon.c tools/film_sets.c tools/film_street.c
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -DWU_NO_STREET_LANE -o $@ tools/toon.c tools/film_sets.c tools/film_street.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
+
+# dof_gate: item 21's gate. The focus field has to reach the pixels, and the control — the same sources with the pass
+# compiled out (-DWU_FILM_NO_DOF) — has to render the same bytes for every focus setting, which is what makes the
+# difference the pass's.
+.PHONY: dof_gate
+dof_gate: film_lua film_lua_nodof
+	@sh tools/dof_gate.sh ./film_lua ./film_lua_nodof
+
+.PHONY: film_lua_nodof
+film_lua_nodof: $(OBJS) wua/wua_engine.c wua/wua_bind.c
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_DOF -o film_lua_nodof tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
 # 1080x1920, and a vertical film is not a crop of a wide one — the composition changes. 540x960 is the iteration size.
@@ -499,7 +544,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate dof_gate wet_gate flags_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

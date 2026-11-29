@@ -37,7 +37,19 @@ typedef struct {
     int   levels;       /* 1..3; fewer levels is cheaper and steppier */
 } DofParams;
 
+/* What the pass did, for the caller that prints it. A pass that only answers yes or no is a pass whose numbers nobody
+   reads; the film host prints one line per shot (how many pixels the lens touched, mean and peak circle of confusion),
+   the same way it prints the backdrop's fill count. */
+typedef struct {
+    long  px;          /* pixels the pass actually rewrote (CoC wide enough to clear the early-out) */
+    long  px_frame;    /* w*h: the denominator for that fraction, so no caller recomputes it and gets it wrong */
+    float coc_mean;    /* mean CoC over the rewritten pixels, 0 when none */
+    float coc_max;     /* widest CoC in the frame, rewritten or not */
+} DofStats;
+
 int  dof_pass(Frame *f, DofParams p);
+/* The same pass, and it fills `st` when given (NULL is allowed: `dof_pass` is this with no stats). */
+int  dof_pass_stats(Frame *f, DofParams p, DofStats *st);
 float dof_coc(const Frame *f, int x, int y, DofParams p);
 int  dof_level_radius(DofParams p, int level);
 

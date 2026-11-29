@@ -229,6 +229,14 @@ static wb_lv_value l_film_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
     if (t_present(L, t, "sky_sun_z")) s.sky.sun[2] = t_num(L, t, "sky_sun_z", 0.0f);
     if (t_present(L, t, "sky_radius")) s.sky.sun_radius = t_num(L, t, "sky_radius", 0.0f) * (3.14159265f / 180.0f);
     if (t_present(L, t, "sky_soft")) s.sky.sun_soft = t_num(L, t, "sky_soft", 0.0f) * (3.14159265f / 180.0f);
+    /* FOCUS, on the same rule as the backdrop: absent keys mean the shot is sharp, which is what every script written
+       before the field existed says, and `dof = 1` is the opt-in. Metres, as in the record and on the command line —
+       depth is the one quantity here that a script author already thinks in metres, so no unit is converted. */
+    if (t_present(L, t, "dof")) s.dof.on = (int)t_num(L, t, "dof", 0);
+    if (t_present(L, t, "dof_focus")) s.dof.focus_z = t_num(L, t, "dof_focus", 0.0f);
+    if (t_present(L, t, "dof_band")) s.dof.band = t_num(L, t, "dof_band", 0.0f);
+    if (t_present(L, t, "dof_radius")) s.dof.max_radius = t_num(L, t, "dof_radius", 0.0f);
+    if (t_present(L, t, "dof_levels")) s.dof.levels = (int)t_num(L, t, "dof_levels", 0);
     int idx = film_add(g_film, t_num(L, t, "dur", 1.0f), (int)t_num(L, t, "hold", 1), &s);
     return wb_lv_bool(idx >= 0);
 }

@@ -163,3 +163,19 @@ int film_light_sky(const FilmShot *shot, Sky *out)
     if (!shot || !out) return 0;
     return sky_from_film(&shot->sky, out);
 }
+
+int film_light_dof(const FilmShot *shot, DofParams *out)
+{
+    if (!shot || !out) return 0;
+    const FilmDof *d = &shot->dof;
+    /* A partial record is refused rather than repaired, and the record is asked with its own predicate so the answer
+       cannot differ between here and the suite. The one number that IS clamped is `levels`, because 0..3 all name a
+       real ladder and no caller should have to know the pass's ceiling. */
+    if (!film_dof_ready(d)) return 0;
+    int levels = d->levels < 1 ? 1 : (d->levels > WU_DOF_LEVELS ? WU_DOF_LEVELS : d->levels);
+    out->focus_z = d->focus_z;
+    out->band = d->band;
+    out->max_radius = d->max_radius;
+    out->levels = levels;
+    return 1;
+}

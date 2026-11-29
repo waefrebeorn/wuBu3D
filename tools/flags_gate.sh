@@ -42,6 +42,7 @@ run key   --key=0.60
 run bounce --bounce=0.0
 run spec   --spec=2.0 --rough=0.25
 run exp    --exp=0.7
+run dof    --dof=1.2:1.0
 run exr   --exr=60
 
 md5() { md5sum "$1" | cut -d' ' -f1; }
@@ -62,6 +63,7 @@ differs key
 differs bounce
 differs spec
 differs exp
+differs dof
 if [ -f renders/film_frame060.exr ] && [ -s renders/film_frame060.exr ]; then
     echo "  exr: wrote renders/film_frame060.exr ($(wc -c <renders/film_frame060.exr) bytes)"
 else
@@ -70,4 +72,4 @@ fi
 # the export is a side effect: the film it exports must be the film it would have written anyway
 if [ "$(md5 "$OUT/exr.y4m")" = "$B" ]; then echo "  exr: picture unchanged by the export (as required)"; else echo "  ERROR exr: exporting changed the render"; fail=1; fi
 
-if [ "$fail" = "0" ]; then echo "flags_gate: PASS (boil, grade, blur, spline, dust, key, bounce, spec, exp connected; export side-effect free)"; else echo "flags_gate: FAIL"; exit 1; fi
+if [ "$fail" = "0" ]; then echo "flags_gate: PASS (boil, grade, blur, spline, dust, key, bounce, spec, exp, dof connected; export side-effect free)"; else echo "flags_gate: FAIL"; exit 1; fi

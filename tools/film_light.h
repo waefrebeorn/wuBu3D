@@ -17,6 +17,7 @@
 #include "../src/wu_camera.h"
 #include "../src/wu_light.h"
 #include "../src/wu_film.h"
+#include "../src/wu_dof.h"
 #include "../src/wu_sky.h"      /* Sky: the backdrop a shot's record carries, converted here */
 
 /* Everything the interior rig needs, as data rather than eight positional arguments. The per-shot values come from the
@@ -50,5 +51,12 @@ void film_light_after(Frame *f, const Cam *cam, int set, int night);
    timeline's — and putting it here is what keeps `FilmShot` a record of numbers rather than a dependency on the
    raster. */
 int film_light_sky(const FilmShot *shot, Sky *out);
+
+/* The shot's focus, in the form `dof_pass` wants. Returns 0 when the shot has none — the field is off, or one of its
+   numbers is missing — so the render path branches on the answer instead of running a pass with a band of zero (which
+   would divide by zero in the CoC and blur the whole frame, the most expensive possible no-op).
+   It lives here beside film_light_sky for the same reason: what a shot LOOKS like is film_light's question, and keeping
+   the conversion here is what lets `FilmShot` stay a record of numbers rather than a dependency on the raster. */
+int film_light_dof(const FilmShot *shot, DofParams *out);
 
 #endif

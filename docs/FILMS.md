@@ -18,6 +18,17 @@ Every film below was rendered by this engine (C, `tools/toon.c` + a generated sc
 
 ## Known-flaw list (pick these up first)
 
+**Resume the queue with one command** (it renders and encodes serially, and continues a partial y4m from its last
+complete frame):
+
+```
+cd /opt/data/work/wubu3d && tools/render_queue.sh film7 film5 film8 why
+```
+
+The queue was stopped deliberately, not crashed: the host was giving the single-threaded renderer 0.02–0.25 cores
+because another tenant was running its own gate renders, so ~12 frames per ten minutes was all the progress
+available. A partial y4m for film 7 (107 complete frames) is on disk and will be resumed, not restarted.
+
 - **Films 5 and 7**: the presenter's head is cropped at the frame edge on the beats where he stands beside the
   object. Fix is a raised lens (1.46 m looking at 0.60 m) plus standing him 3.2 m out; both generators carry the
   change, the renders are queued.

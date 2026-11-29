@@ -6,6 +6,19 @@
 int film_finish_frame(Frame *f, const FilmFinishReq *r)
 {
     int dust_px = 0;
+#ifndef WU_FILM_NO_DOF
+    /* FOCUS FIRST: the shaded, tone-mapped frame, before a single neighbour-touching step. film_light_dof answers 0 for
+       every shot that never asked for focus, so this block is inert on all of them and their bytes do not move. */
+    if (r->shot) {
+        DofParams dp;
+        if (film_light_dof(r->shot, &dp)) {
+            DofStats ds;
+            if (dof_pass_stats(f, dp, &ds) && r->dof_st) *r->dof_st = ds;
+        }
+    }
+#else
+    (void)r;   /* the control: record says focus, converter says yes, pass compiled out */
+#endif
     if (r->dust && r->cam && r->fps > 0) {
         ps_step(r->dust, 1.0f / (float)r->fps);
         dust_px = ps_splat(f, r->cam, r->dust);

@@ -85,6 +85,36 @@ typedef struct {
     float glow_pow;        /* halo falloff exponent */
 } FilmSky;
 
+/* The shot's focus, as data — the other half of depth of field.
+
+   `src/wu_dof.c` has had a pass since the PCF split: three fixed radii composited by circle of confusion, and a unit
+   test that measures the focal plane keeping 100% of its stripe contrast while a card four metres in front loses 45%.
+   None of it reached a film, because a shot had no way to say what the camera was focused on — every film this tree can
+   render is sharp from the floor to the back wall, which is the one look both reference shorts never use. That is the
+   same shape as the unconnected LUT and the EXR pasted into the wrong loop: a correct unit with no caller.
+
+   So this is the missing field. Zero is OFF, and off is a byte no-op: with `on` at zero the pass is not called at all,
+   which is why adding this field does not move a single baseline hash. The numbers are the pass's own (DofParams, in
+   view-space metres and pixels), copied rather than included for the same reason FilmSky copies Sky — a record must not
+   drag the raster into every reader. `film_light_dof()` (tools/film_light.h) is the one conversion, so the record and
+   the pass cannot disagree about a field. */
+typedef struct {
+    int   on;             /* 0 = the shot is sharp, exactly as before; 1 = run the pass with these numbers */
+    float focus_z;        /* depth of the focal plane, view-space metres forward; <= 0 is refused, not guessed */
+    float band;           /* metres from focus to fully blurred: the f-stop knob; <= 0 is refused */
+    float max_radius;     /* radius of the widest blur level, in pixels; < 1 is refused */
+    int   levels;         /* 1..WU_DOF_LEVELS; clamped by the converter rather than trusted */
+} FilmDof;
+
+/* Is this record a whole focus pull? The record answers that about itself, because the renderer must not guess: a band
+   of zero divides the CoC by its 1e-4 floor and blurs every pixel to the widest rung, and a focus of zero is not "the
+   camera", it is a field nobody set. `static inline`, so the answer costs no symbol and cannot drift between the two
+   places that ask (the film host's converter and the unit suite). */
+static inline int film_dof_ready(const FilmDof *d)
+{
+    return d && d->on && d->focus_z > 0.0f && d->band > 0.0f && d->max_radius >= 1.0f;
+}
+
 typedef struct {
     int   set;            /* WU_SET_* */
     float cam[3];         /* eye position */
@@ -94,6 +124,7 @@ typedef struct {
     float cue_gain;       /* 0..1 */
     FilmLight light;      /* this shot's exposure */
     FilmSky   sky;        /* this shot's backdrop; zero = the clear colour */
+    FilmDof   dof;        /* this shot's focus; zero = sharp from the floor to the wall */
 } FilmShot;
 
 /* Fill `out` with the rig for shot i: the shot's own strength/distance/colours, or the defaults when unset. Kept out of

@@ -273,7 +273,7 @@ int main(int argc, char **argv)
     if (o.to >= 0 || o.from > 0) { skip_hold = 0; }
     if (k0 > k1) { printf("film_cut: empty range %d..%d\n", k0, k1); k0 = k1 = 0; }
 
-    int rendered = 0, held = 0, last_shot = -1, sky_printed = -1, gait_printed = -1;
+    int rendered = 0, held = 0, last_shot = -1, sky_printed = -1, gait_printed = -1, focus_printed = -1;
     double t0 = now_ms(), t_write = 0.0;
     for (int k = k0; k <= k1; ++k) {
         float t = (float)k / (float)FPS;
@@ -308,11 +308,31 @@ int main(int argc, char **argv)
            when the shot before it had one, and a stale count is exactly the kind of number this tree prints to catch. */
         SkyStats sky_st;
         memset(&sky_st, 0, sizeof sky_st);
+        /* This frame's focus count, zeroed for the same reason as the sky's: a sharp shot must report zero even when the
+           shot before it was a focus pull, and a stale count is exactly the number this tree prints to catch. */
+        DofStats dof_st;
+        memset(&dof_st, 0, sizeof dof_st);
+        DofParams dof_used;
+        memset(&dof_used, 0, sizeof dof_used);
+        /* The shot's record at FRAME scope, because the focus pass runs after the sub-frame loop, where that loop's `sh`
+           has gone out of scope. `--dof=<m>` is applied here, once, rather than inside the loop: it is a property of the
+           shot, and ten sub-frames must all be focused at the same distance or the blur resolves into a shimmer. */
+        FilmShot focus_shot;
+        int focus_ok = 0;
         {
             FilmShot shf;
             if (film_shot(fl, fr.shot, &shf)) {
                 set_own = shf.set;
                 set_frame = (o.set_override >= 0) ? o.set_override : shf.set;
+                focus_shot = shf;
+                focus_ok = 1;
+                if (o.dof_focus > 0.0f) {
+                    focus_shot.dof.on = 1;
+                    focus_shot.dof.focus_z = o.dof_focus;
+                    focus_shot.dof.band = o.dof_band > 0.0f ? o.dof_band : 0.60f * o.dof_focus;
+                    focus_shot.dof.max_radius = 8.0f;
+                    focus_shot.dof.levels = 3;
+                }
             }
         }
         if (blur) shutter_clear(acc, W * H * 3);
@@ -450,6 +470,7 @@ int main(int argc, char **argv)
            times. */
         /* Everything applied to the image after shading lives in film_finish, in an order that cost renders to learn. */
         FilmFinishReq fq;
+        fq.shot = focus_ok ? &focus_shot : NULL; fq.dof_st = &dof_st;
         fq.fl = fl; fq.t = t; fq.cam = cam_ready ? &cam_frame : NULL;
         fq.dust = have_dust ? &dust : NULL; fq.fps = FPS;
         fq.ref = o.ref; fq.set_frame = set_frame; fq.set_own = set_own; fq.set_override = o.set_override;
@@ -460,6 +481,22 @@ int main(int argc, char **argv)
         }
         fq.lut = lut; fq.grade = grade;
         (void)film_finish_frame(&f, &fq);
+        /* The focus, reported once per shot for the same reason the backdrop is: a pass whose count is printed nowhere is
+           a pass nobody can see working, and a count printed per frame is 2,000 lines that say the same thing.
+           Compiled out with the pass, so `make dof_gate`'s control says nothing at all — a control that still prints the
+           record's numbers would be reporting a pass it does not run. */
+#ifndef WU_FILM_NO_DOF
+        if (focus_ok && fr.shot != focus_printed && film_light_dof(&focus_shot, &dof_used)) {
+            printf("film_cut: shot %d focus: %.2f m, band %.2f m, radius %.0f px, %d levels; %ld of %ld px defocused (%.1f%%), mean CoC %.2f, peak %.2f\n",
+                   fr.shot, (double)dof_used.focus_z, (double)dof_used.band, (double)dof_used.max_radius,
+                   dof_used.levels, dof_st.px, dof_st.px_frame,
+                   100.0 * (double)dof_st.px / (double)dof_st.px_frame,
+                   (double)dof_st.coc_mean, (double)dof_st.coc_max);
+            focus_printed = fr.shot;
+        }
+#else
+        (void)focus_printed;   /* the control never prints, so the latch is deliberately unused there */
+#endif
 
         /* Colour match to the target shot's measured mean. A colourist does exactly this against a reference: measure the
            mean of the plate, measure the mean of the reference, correct. It is applied AFTER the grade and BEFORE the
