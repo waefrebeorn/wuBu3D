@@ -347,6 +347,7 @@ int main(int argc, char **argv)
     cast_look_default(&james);
     james.face = 2;                       /* the mouth is the animator's */
     james.shirt[0] = 44; james.shirt[1] = 116; james.shirt[2] = 126;   /* teal: the room's walls are pale violet */
+    james.pattern = 3;                    /* plaid: printed cloth is what the references have and we did not */
 
     /* WUBU, the agent: aluminium body, a flat cap of a head-top, no hair mass. Identity beyond colour is
        height (1.06) and the cap, because a recolour is not a character. */
@@ -465,8 +466,13 @@ int main(int argc, char **argv)
 
         /* CONTACT SHADOWS. The room sets have no shadow map, so without this both characters hover a
            centimetre above their own floor. A planar projection is the right tool: hard-edged, one pass,
-           and it lands exactly where the key says it should. */
+           and it lands exactly where the key says it should.
+           NOT on the street sets. Those hand the cast mesh to film_build_set and get a real shadow map, so the
+           planar pass was a second shadow drawn on top of the first — and at the shallow angles these lenses use
+           its projection clipped, leaving a spiked black shape lying across the pavement by the character's hand. */
         V3 ld = vnorm(v3(0.0f, -1.0f, -0.45f));
+        int outdoor_set = (sh->set == WU_SET_CITY || sh->set == WU_SET_RAIL || sh->set == WU_SET_WORKSHOP);
+        if (outdoor_set) goto skip_contact_shadow;
         /* Only an actor the lens can see gets a shadow. A close-up on one of them still had the other's
            silhouette lying across the bottom of the frame, which reads as a hole in the floor. */
         {
@@ -497,6 +503,8 @@ int main(int argc, char **argv)
                cover its neighbour */
             if (sz > 0.1f && sy > 0.0f) draw_tag(&f, sh->tag_b, (int)sx, (int)(sy - 92.0f), 1);
         }
+        skip_contact_shadow: ;
+
         if (sh->tag_c && sh->tag_c[0]) {
             float sx, sy, sz;
             V3 v = cam_view(&c, v3(sh->tagc[0], sh->tagc[1], sh->tagc[2]));

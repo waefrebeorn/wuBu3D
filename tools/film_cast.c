@@ -43,6 +43,7 @@ void cast_look_default(CastLook *l)
     memcpy(l->shirt, shirt, 3); memcpy(l->pants, pants, 3);
     memcpy(l->hair, hair, 3);   memcpy(l->skin, skin, 3);
     l->hair_style = 1;
+    l->pattern = 0;
     l->face = 1;
 }
 
@@ -131,6 +132,54 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mk_box(m, v3(o.x, o.y + 0.772f * u, o.z + 0.004f * u), v3(0.243f * u, 0.040f * u, 0.152f * u),
            (uint8_t)(look->pants[0] * 55 / 100), (uint8_t)(look->pants[1] * 55 / 100),
            (uint8_t)(look->pants[2] * 58 / 100));
+    if (look->pattern) {
+        /* Fabric, as geometry. Four stripes of a darker shade per axis, 2 mm proud of the cloth so they win the depth
+           test without a texture pipeline and without z-fighting. Plaid is both axes; the check adds a light dot at
+           each crossing, which is what makes a shirt read as woven rather than painted. */
+        const int p = look->pattern;
+        unsigned char dr = (unsigned char)(look->shirt[0] * 62 / 100);
+        unsigned char dg = (unsigned char)(look->shirt[1] * 62 / 100);
+        unsigned char db = (unsigned char)(look->shirt[2] * 66 / 100);
+        float tw = 0.24f * u, th = 0.32f * u, tz = 0.076f * u;   /* torso half-width, half-height, half-depth */
+        float top = o.y + 1.07f * u;
+        if (p == 1 || p == 3) {
+            for (int i2 = 0; i2 < 4; ++i2) {
+                float off = (-0.18f + i2 * 0.12f) * u;
+                mk_box(m, v3(o.x + off, top, o.z + tz + 0.002f * u), v3(0.022f * u, 2 * th, 0.004f * u), dr, dg, db);
+                mk_box(m, v3(o.x + tz + 0.002f * u, top, o.z + off), v3(0.004f * u, 2 * th, 0.022f * u), dr, dg, db);
+            }
+        }
+        if (p == 2 || p == 3) {
+            for (int i2 = 0; i2 < 4; ++i2) {
+                float off = (-0.22f + i2 * 0.15f) * u;
+                mk_box(m, v3(o.x, top + off, o.z + tz + 0.002f * u), v3(2 * tw, 0.020f * u, 0.004f * u), dr, dg, db);
+            }
+        }
+        if (p == 4) {
+            for (int ry = 0; ry < 3; ++ry)
+                for (int rx = 0; rx < 3; ++rx) {
+                    float px = o.x + (-0.15f + rx * 0.15f) * u, py = top + (-0.20f + ry * 0.20f) * u;
+                    mk_box(m, v3(px, py, o.z + tz + 0.002f * u), v3(0.030f * u, 0.030f * u, 0.004f * u),
+                           (unsigned char)(look->shirt[0] * 88 / 100 + 28),
+                           (unsigned char)(look->shirt[1] * 88 / 100 + 28),
+                           (unsigned char)(look->shirt[2] * 88 / 100 + 28));
+                }
+        }
+        /* trousers get the same treatment, at half the density: a bare leg is a leg, a pinstripe is a person */
+        if (p == 1 || p == 3) {
+            for (int s2 = -1; s2 <= 1; s2 += 2) {
+                float lx = o.x + (float)s2 * 0.18f * u;
+                for (int i2 = 0; i2 < 2; ++i2) {
+                    float off = (-0.045f + i2 * 0.09f) * u;
+                    mk_box(m, v3(lx + off, o.y + 0.44f * u, o.z + 0.070f * u),
+                           v3(0.018f * u, 0.30f * u, 0.004f * u),
+                           (unsigned char)(look->pants[0] * 64 / 100),
+                           (unsigned char)(look->pants[1] * 64 / 100),
+                           (unsigned char)(look->pants[2] * 68 / 100));
+                }
+            }
+        }
+    }
     {
         int ar = (int)look->shirt[0] * 78 / 100, ag = (int)look->shirt[1] * 78 / 100, ab = (int)look->shirt[2] * 78 / 100;
         for (int s2 = -1; s2 <= 1; s2 += 2) {

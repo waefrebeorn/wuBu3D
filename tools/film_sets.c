@@ -152,10 +152,16 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            refuses rather than clips). A tilted camera in the woods lost the entire near ground that way — the
            frame showed sky where the grass was. Nine columns of 3.5 m keeps every tile in front of the lens
            even when the shot looks 30 degrees off the axis. */
+        /* The street sets draw their own ground — road, curb, two pavements, 18 m of it in film_street.c. Running
+           these strips underneath them was a second white plane a centimetre below the road, and wherever the street's
+           own geometry ended the strips showed through as a blown-out white field (the frame that read as an empty
+           snowfield). One ground per set. */
+        const int street_set = (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL ||
+                                shot->set == WU_SET_WORKSHOP);
         float zprev = cam->eye.z - step_m[0];
         const int NX = 9;
         const float xstep = 2.0f * halfx / (float)NX;
-        for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
+        for (unsigned si = 1; !street_set && si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = cam->eye.z - step_m[si];
             for (int cxi = 0; cxi < NX; ++cxi) {
                 float xa = -halfx + xstep * (float)cxi, xb = xa + xstep;

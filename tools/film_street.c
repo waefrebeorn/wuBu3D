@@ -336,7 +336,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
            floor tile or the wall tile under a tint — no new art, one new set. */
         const float asphalt[3] = { 0.12f, 0.13f, 0.15f };
-        const float walk[3]    = { 0.205f, 0.205f, 0.198f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+        const float walk[3]    = { 0.152f, 0.152f, 0.148f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                               rendered at 240/255 and read as a white field */
         const float glass[3]   = { 0.30f, 0.44f, 0.62f };
         const float white[3]   = { 0.92f, 0.92f, 0.88f };
