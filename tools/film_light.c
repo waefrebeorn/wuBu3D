@@ -27,6 +27,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         f->fogd = 0.030f; f->fogh = 0.06f; f->fogc = v3(0.55f, 0.66f, 0.80f);   /* daylight haze */
         /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces the ground. */
         f->amb_sky    = v3(0.30f, 0.36f, 0.46f);
+        f->shadow_floor = 0.55f;   /* the sky fills an outdoor shadow; 0.35 reads as a hole in the ground */
         f->amb_ground = v3(0.34f, 0.42f, 0.26f);
         return rig;
     }
@@ -64,5 +65,8 @@ void film_light_after(Frame *f, const Cam *cam, int set)
     /* Over the camera's shoulder and high: behind the subject, his front is lit only by sky ambient and reads grey. */
     /* 34/64/26 rather than 16/84/30: at 80 degrees of elevation the shadows fell almost straight down and hid under the
        thing casting them, which is why the character looked pasted on. This is a ~62 degree sun and reads as afternoon. */
-    f->lights[0] = vadd(cam->eye, v3(34.0f, 64.0f, 26.0f));
+    /* Side-on rather than over the camera's shoulder. At +z the sun sat between the camera and the subject, so every shadow
+       was thrown AWAY from the lens and the character looked unattached to the ground; a side sun puts the shadow across
+       the frame where the viewer can see it, and still rakes the face rather than backlighting it. */
+    f->lights[0] = vadd(cam->eye, v3(52.0f, 56.0f, 8.0f));
 }

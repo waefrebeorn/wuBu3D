@@ -2883,6 +2883,18 @@ void wu_test_y4m_7_a(void)
   (0.235 -> 81.3, 0.290 -> 92.7) and interpolated to **0.263, which measures 87.3 against the 87.1 target — 0.3% error**.
   This is the fourth time the calibration has been redone; it is a consequence of changing the lighting, not a nuisance.
 
+### Step 0148 — the shadow floor was an interior constant, and the sun was in the wrong place
+- `shade_pass` had `sh = 0.35 + 0.65 * shadow` hardcoded: an interior value for a room with one key. Outdoors the sky fills a
+  shadow, and 0.35 made every trunk's dark side read as a hole. `Frame` gained `shadow_floor`, **zero meaning "use 0.35"**,
+  with the default branch written as the original expression character for character — because `1 - 0.35f` is not `0.65f`
+  in binary and the interior film moved the first time I folded them together. Verified `e5cc90ab` after.
+- Exterior floor 0.55. That immediately exposed **acne on the trunk faces** (constant bias had been sized for the darker
+  floor): bias 0.10 -> 0.22 -> **0.35**, which cleared it without losing the ground shadows.
+- **The sun was between the camera and the subject**, so every shadow was thrown away from the lens and the character looked
+  unattached to the ground — the exact defect the lower sun was meant to fix, reintroduced by placing it over the shoulder.
+  Side-on (52/56/8) puts his shadow across the frame and still rakes his face rather than backlighting it.
+- Exposure re-derived again: 0.263 -> 83.1, 0.285 -> 87.4, shipped **0.283, measuring 87.1 — 0.0% off the target**.
+
 ---
 
 ## Standing gates

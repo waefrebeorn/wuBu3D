@@ -266,7 +266,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 f->shadow.pcf = 2;
                 f->shadow.pcf_texels = 1.0f;
                 f->shadow_radius = 0.14f;         /* a sun, not a softbox: a tighter edge than the room's 0.45 */
-                shadow_build(f, &sh, f->lights[0], v3(0.0f, 2.0f, -1.0f), 512, 34.0f, 0.10f);   /* 256 over 34 m banded across the grass */   /* 0.045 gave acne on the body the map was built from */
+                shadow_build(f, &sh, f->lights[0], v3(0.0f, 2.0f, -1.0f), 512, 34.0f, 0.35f);   /* 0.10 left acne on the trunk faces once the shadow floor lifted the shadowed side */   /* 0.045 gave acne on the body the map was built from */
                 node_free(sh.root);
             }
         }

@@ -68,7 +68,15 @@ level because the ground now takes long shadows):
 | 0.350 (previous) | 103.9 |
 | 0.235 | 81.3 |
 | 0.290 | 92.7 |
-| **0.263 (shipped)** | **87.3** |
+| 0.263 | 87.3 |
+
+Fourth sweep, after the shadow floor became per-set and the sun moved side-on so shadows fall across the frame:
+
+| `--exp=` | mean luminance |
+|---|---|
+| 0.263 | 83.1 |
+| 0.285 | 87.4 |
+| **0.283 (shipped)** | **87.1** |
 
 Reference target: the median mean luminance of five frames from the build-target short, **87.1**. Interpolating between
 0.45 and 0.30 lands on 0.386; 0.39 measures 88.4 — a **1.5% error**. Exteriors default to that value when the caller has

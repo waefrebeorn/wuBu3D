@@ -358,7 +358,10 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 #else
     float shadow = shadow_at_n(f, wp, nrm);
 #endif
-    float sh = 0.35f + 0.65f * shadow;
+    /* The default branch is the original expression character for character: `1 - 0.35f` is not `0.65f` in binary, and
+       folding the two into one formula moved the interior film's bytes when the field was first added. */
+    float sh = f->shadow_floor > 0.0f ? (f->shadow_floor + (1.0f - f->shadow_floor) * shadow)
+                                      : (0.35f + 0.65f * shadow);
     sr *= sh; sg *= sh; sb *= sh;
     /* Hemispheric ambient (D-014): the light a surface receives from the whole sky and from the whole ground, which no
        point light can stand in for. Downward faces take the ground colour, upward faces the sky's, and it is NOT

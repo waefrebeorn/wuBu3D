@@ -39,6 +39,10 @@ typedef struct Frame {
        receives the same light. Without this the woodland's treeline was 11x darker than its foreground purely from
        distance, which reads as a lamp in a field. Zero by default. */
     uint8_t ldir[8];
+    /* How much light survives full occlusion. 0.35 was tuned for a room with one key; outdoors the sky fills shadows and
+       a 0.35 floor makes them read as holes. Zero means "use the built-in 0.35", so a frame that does not set it keeps the
+       exact expression it had before this field existed. */
+    float shadow_floor;
     /* World-space radius of the shadow-casting light, in metres. 0 = a point light: the shadow edge is one texel wide
        and the existing PCF path runs unchanged. Anything larger enables the blocker search in shadow_at_taps(), which
        is what actually produces a penumbra — a light with no size cannot have a soft edge. */
