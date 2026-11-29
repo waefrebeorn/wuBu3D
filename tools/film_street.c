@@ -329,7 +329,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            different angles: a road that recedes, a sidewalk with a step you can see, glass towers with a window
            grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
            floor tile or the wall tile under a tint — no new art, one new set. */
-        const float asphalt[3] = { 0.18f, 0.19f, 0.22f };
+        const float asphalt[3] = { 0.12f, 0.13f, 0.15f };
         const float walk[3]    = { 0.30f, 0.30f, 0.29f };
         const float glass[3]   = { 0.30f, 0.44f, 0.62f };
         const float white[3]   = { 0.92f, 0.92f, 0.88f };

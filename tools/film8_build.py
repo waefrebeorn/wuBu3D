@@ -109,14 +109,26 @@ def main():
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
     total = beats[-1]["end"]
 
-    # Look along the road at the line, from 2.3 m up and 4.6 m back. The first pass put the lens 3 m from the
-    # narrator on the crosswalk, so the frame was a portrait on white stripes and the centre line — the entire
-    # subject — never appeared.
-    for bb in beats:
-        bb["cam"] = (LINE[0] + 0.75, 2.30, LINE[1] + 4.60)
-        bb["look"] = (LINE[0] + 0.75, 0.05, LINE[1])
+    # Three camera set-ups, cycled — because the first cut used ONE constant camera for every beat and the film
+    # was 57 seconds of a static talking head with a white band across it. A film about a line has to look at the
+    # line, along it, and from the side of it:
+    #   A: down at the paint (the object shot)
+    #   B: along the road, the line receding (the "how long has this been here" shot)
+    #   C: low from the kerb, the line crossing frame (the wide)
+    set_ups = [
+        ((LINE[0] - 0.30, 2.55, LINE[1] + 1.15), (LINE[0], 0.02, LINE[1])),      # A down at the paint
+        ((LINE[0] + 0.85, 2.30, LINE[1] + 4.60), (LINE[0] + 0.55, 0.10, LINE[1] - 1.20)),  # B along the road
+        ((LINE[0] + 3.10, 1.55, LINE[1] + 0.60), (LINE[0] - 0.40, 0.35, LINE[1] - 0.30)),  # C from the kerb
+    ]
+    for i, bb in enumerate(beats):
+        cam, look = set_ups[i % 3]
         ax_, az_ = bb["at"]
-        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        # keep the narrator out of the object shots so the paint is unobstructed, but leave him in the wides
+        if i % 3 == 0:
+            bb["at"] = (40.0, 40.0)
+        bb["cam"] = cam
+        bb["look"] = look
+        bb["ayaw"] = math.atan2(cam[0] - ax_, cam[2] - az_)
 
     caps = []
     for bb in beats:

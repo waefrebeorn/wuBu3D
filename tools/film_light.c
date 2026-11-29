@@ -68,7 +68,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
                         v3(0.72f, 0.80f, 0.98f),
                         v3(0.94f, 0.92f, 0.86f));
         rig_add(rig, v3(0.0f, -0.5f, -3.0f), 7.0f, v3(0.50f, 0.52f, 0.56f));   /* asphalt bounce */
-        f->fogd = 0.009f; f->fogh = 0.05f; f->fogc = v3(0.52f, 0.58f, 0.70f);
+        f->fogd = 0.005f; f->fogh = 0.05f; f->fogc = v3(0.44f, 0.50f, 0.62f);
         f->amb_sky    = v3(0.24f, 0.29f, 0.40f);
         f->amb_ground = v3(0.22f, 0.22f, 0.24f);
         f->shadow_floor = 0.30f;
