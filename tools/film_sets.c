@@ -20,6 +20,7 @@ struct FilmSets {
     Mesh trunk;        /* woodland: a tall brown post, instanced seven times per shot */
     Mesh branch;       /* woodland: a low limb, for the climbing shots */
     Mesh tree;         /* woodland: trunk + canopy as ONE mesh, so a tree is an instance and not a post */
+    Mesh bare;         /* woodland: a trunk with no canopy — the far band, where a canopy is a few pixels of green */
     float one[3];
 };
 
@@ -49,6 +50,8 @@ FilmSets *film_sets_new(void)
     /* A tree is a trunk plus a canopy of three offset boxes, built once and instanced. Drawn as separate posts the
        woodland read as a fence with a dark band over it; a canopy that belongs to its trunk is what makes the silhouette
        a tree. The offsets are authored, not randomised: the film has to render to the same pixels every time. */
+    mesh_init(&s->bare);
+    mk_box(&s->bare, v3(0.0f, 2.15f, 0.0f), v3(0.28f, 2.15f, 0.28f), 86, 62, 44);
     mesh_init(&s->tree);
     /* Trunk to 4.3 m, INTO the canopy. At 3.5 m it stopped a half-metre short of the first canopy box underside, so every
        tree read as a post with a block floating above it — visible in the contact sheet, obvious once seen, and not
@@ -58,11 +61,14 @@ FilmSets *film_sets_new(void)
        read as green ceilings. A real canopy at this trunk thickness is ~2.5x the trunk and starts well above eye level. */
     /* Five smaller lumps instead of three larger ones: a canopy of big boxes reads as a slab with a hard edge, and the
        edge is the thing the eye picks out. More, smaller boxes break the silhouette into foliage without any texture. */
-    mk_box(&s->tree, v3(-0.46f, 4.15f, 0.18f), v3(0.62f, 0.34f, 0.58f), 70, 118, 58);
-    mk_box(&s->tree, v3(0.34f, 4.32f, 0.30f), v3(0.58f, 0.32f, 0.55f), 64, 112, 54);
-    mk_box(&s->tree, v3(0.10f, 4.58f, -0.34f), v3(0.60f, 0.33f, 0.56f), 74, 122, 60);
-    mk_box(&s->tree, v3(-0.18f, 4.86f, 0.06f), v3(0.48f, 0.28f, 0.46f), 62, 108, 52);
-    mk_box(&s->tree, v3(0.06f, 5.12f, -0.02f), v3(0.36f, 0.22f, 0.34f), 78, 128, 64);
+    /* Two greens, ALTERNATED between lumps and never mixed inside one — the standard low-poly canopy recipe, and the reason
+       the first version read as one green mass: four near-identical greens averaged out to a slab. The lumps are also
+       spaced so daylight shows between them, because the silhouette is what the eye reads in foliage, not the surface. */
+    mk_box(&s->tree, v3(-0.52f, 4.20f, 0.22f), v3(0.54f, 0.30f, 0.50f), 74, 124, 60);
+    mk_box(&s->tree, v3(0.44f, 4.34f, 0.36f), v3(0.48f, 0.27f, 0.46f), 58, 102, 46);
+    mk_box(&s->tree, v3(0.06f, 4.66f, -0.42f), v3(0.50f, 0.28f, 0.47f), 74, 124, 60);
+    mk_box(&s->tree, v3(-0.30f, 4.94f, 0.02f), v3(0.40f, 0.23f, 0.38f), 58, 102, 46);
+    mk_box(&s->tree, v3(0.22f, 5.16f, 0.10f), v3(0.31f, 0.19f, 0.30f), 74, 124, 60);
     s->sign_tex.px = s->sign_px; s->sign_tex.w = 512; s->sign_tex.h = 256;
     /* albedo, then lit by shade_pass: the earlier values (58/54/62) were copied from a probe that treated albedo as
        light, and under real shading they came out black. These are surfaces that can take a light.
@@ -105,6 +111,7 @@ void film_sets_free(FilmSets *s)
     mesh_free(&s->box);
     mesh_free(&s->trunk);
     mesh_free(&s->tree);
+    mesh_free(&s->bare);
     mesh_free(&s->branch);
     free(s);
 }
@@ -228,9 +235,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             float k = 0.80f + 0.35f * (float)((i * 5) % 4) / 3.0f;
             float c = cosf(ang), sn = sinf(ang);
             M4 m = m4_identity();
-            m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k; m.m[8] = sn * k; m.m[10] = c * k;
+            /* BARE TRUNKS for the far band. The standard trick for a dense forest is that not every tree needs a canopy:
+               the near trees make the canopy, and trunks between them add density for a fraction of the geometry — and at
+               this distance a canopy is a few pixels of the same green anyway. */
+            m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k * 1.35f; m.m[8] = sn * k; m.m[10] = c * k;
             m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
-            draw_mesh_deferred(f, cam, &s->tree, m, 0);
+            draw_mesh_deferred(f, cam, &s->bare, m, 0);
         }
         /* Shadows for an exterior: the trunks cast onto the grass, which is what puts a stand of trees on the ground
            instead of in front of it. Same engine pass the boxes use — build a scene of the same trunk placements, render

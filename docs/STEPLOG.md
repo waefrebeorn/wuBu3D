@@ -2895,6 +2895,17 @@ void wu_test_y4m_7_a(void)
   Side-on (52/56/8) puts his shadow across the frame and still rakes his face rather than backlighting it.
 - Exposure re-derived again: 0.263 -> 83.1, 0.285 -> 87.4, shipped **0.283, measuring 87.1 — 0.0% off the target**.
 
+### Step 0149 — foliage built to the published rules, and a bare-trunk treeline
+- Read rather than guessed (`docs/FOLIAGE.md` has the rules and the sources): foliage is **silhouette**, two greens
+  **alternated between lumps** and never mixed inside one, and **not every tree needs a canopy** — in dense forest the
+  canopy is already full and extra leaves cost geometry for nothing.
+- Canopy: 5 lumps spaced so sky shows between them, in exactly two greens (`74/124/60`, `58/102/46`). The previous four
+  near-identical greens averaged into the slab the first render showed.
+- Treeline: the 30 far instances now draw `s->bare`, a trunk with no canopy. Reads as depth rather than a hedge, and costs a
+  fraction of the geometry — at 15-36 m a canopy is a few pixels of the same green anyway.
+- The refresh also re-rendered the shipped sequence, which had been made before the tree and lighting fixes and no longer
+  matched the engine: `renders/woods_sequence_540.mp4`, 240 frames, 30 fps, sheet regenerated.
+
 ---
 
 ## Standing gates
