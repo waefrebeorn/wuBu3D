@@ -9,6 +9,26 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
     WuRig *rig = rig_new(4);
     if (!rig) return NULL;
 
+    if (r->set == WU_SET_WOODS && r->night) {
+        /* NIGHT, from reference 12: the night there is not a darker day, it is warm pools inside a blue-grey field with the
+           sky only a shade above the ground. Low ambient does most of it; the torches are small, warm and close. */
+        frame_clear(f, 40, 50, 72);   /* the reference night sky is a visible blue-grey, not black */
+        glow_clear(f);
+        rig_three_point(rig, v3(2.0f, 7.0f, -2.0f), 9.0f, 0.40f,
+                        v3(0.45f, 0.55f, 0.85f),    /* moonlight, cold and dim */
+                        v3(0.30f, 0.36f, 0.55f),
+                        v3(0.20f, 0.24f, 0.40f));
+        /* three torches along the ground: warm, close, and the falloff is what makes the pools read as pools */
+        rig_add(rig, v3(-2.6f, 1.25f, -1.6f), 14.0f, v3(1.00f, 0.62f, 0.26f));
+        rig_add(rig, v3(2.9f, 1.20f, -5.2f), 11.0f, v3(1.00f, 0.58f, 0.22f));
+        rig_add(rig, v3(-1.4f, 1.10f, -9.0f), 9.0f, v3(1.00f, 0.55f, 0.20f));
+        f->fogd = 0.045f; f->fogh = 0.04f; f->fogc = v3(0.09f, 0.12f, 0.20f);
+        f->amb_sky    = v3(0.26f, 0.32f, 0.46f);
+        f->amb_ground = v3(0.22f, 0.16f, 0.11f);
+        f->shadow_floor = 0.35f;   /* at night an occluded surface really is dark, but the sky still fills it */
+        return rig;
+    }
+
     if (r->set == WU_SET_WOODS) {
         /* DAYLIGHT. The room's rig is a dim key plus a grey bounce, which is right for an interior and makes a woodland
            read as night. An exterior gets a sky colour and a sun. Sky is the clear colour: there is no skybox yet, and a
@@ -52,9 +72,10 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
     return rig;
 }
 
-void film_light_after(Frame *f, const Cam *cam, int set)
+void film_light_after(Frame *f, const Cam *cam, int set, int night)
 {
     if (!f || set != WU_SET_WOODS) return;
+    if (night) return;        /* the night rig is a moon and torches; there is no directional sun to mark */
     /* Light 0 is the sun: directional, so the treeline is lit by the same sun as the foreground instead of 1/(1+d^2) of
        it. Its intensity is a RADIANCE — the preset's value is gain*(1+d^2) (~213 at 9 m) because the shader was going to
        divide it back down, and marking the light directional removes that division, so the value is replaced, not

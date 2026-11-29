@@ -22,6 +22,7 @@
    reference profile (film_shot_light); the art direction (key_gain, bounce) comes from the caller's options. */
 typedef struct {
     int   set;              /* WU_SET_*: the interior and the exterior are lit differently */
+    int   night;            /* exterior at night: warm pools inside a blue-grey field (REF12_STUDY.md rule 2) */
     float strength;         /* key strength before the preset's gain */
     float dist;             /* working distance the preset normalises at */
     float key_gain;
@@ -36,6 +37,6 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r);
 
 /* The part that cannot happen before the rig is applied: the exterior's sun is marked directional, which means its
    intensity is a radiance rather than the preset's distance-normalised value, and its position is a direction far away. */
-void film_light_after(Frame *f, const Cam *cam, int set);
+void film_light_after(Frame *f, const Cam *cam, int set, int night);
 
 #endif

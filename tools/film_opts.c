@@ -28,6 +28,7 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->from = 0;
     o->to = -1;
     o->expo = 0.85f;
+    o->night = 0;
     o->key_gain = 1.0f;
     o->bounce = 26.0f;
     o->bounce_y = -2.5f;
@@ -71,6 +72,7 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strncmp(a, "--spec=", 7))     o->spec = (float)atof(a + 7);
         else if (!strncmp(a, "--rough=", 8))    o->rough = (float)atof(a + 8);
         else if (!strncmp(a, "--exp=", 6))      o->expo = (float)atof(a + 6);
+        else if (!strcmp(a, "--night"))          o->night = 1;
         else if (!strncmp(a, "--exr=", 6))      o->exr_frame = atoi(a + 6);
     }
 }

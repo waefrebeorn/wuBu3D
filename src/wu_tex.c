@@ -118,7 +118,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
 }
 
 static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3],
-                         int two_sided, int emit)
+                         int two_sided, int emit, float u0, float v0, float du, float dv)
 {
     if (!f || !f->zb || !f->alb || !cam || !t || !c) return 0;
     V3 nn = vnorm(n);
@@ -138,8 +138,8 @@ static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, 
         for (int j = 0; j < 3; ++j) {
             int cj = tri[k][j];
             w[j] = c[cj];
-            u[j] = cu[cj];
-            vv3[j] = cv[cj];
+            u[j] = u0 + cu[cj] * du;
+            vv3[j] = v0 + cv[cj] * dv;
         }
         tex_tri(f, cam, t, w, u, vv3, nn, tn, k == 0 ? -1 : 2, emit, &written);
     }
@@ -148,10 +148,18 @@ static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, 
 
 int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
 {
-    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 0);
+    /* 0 + u*1 is u exactly, so this is bit-identical to the pre-parameter version; the suite's texture checks were run before
+       and after the parameter existed and neither moved. */
+    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 0, 0.0f, 0.0f, 1.0f, 1.0f);
+}
+
+int tex_quad_uv(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided,
+                float u0, float v0, float du, float dv)
+{
+    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 0, u0, v0, du, dv);
 }
 
 int tex_quad_emit(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided)
 {
-    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 1);
+    return tex_quad_mode(f, cam, t, c, n, tint, two_sided, 1, 0.0f, 0.0f, 1.0f, 1.0f);
 }

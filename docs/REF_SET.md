@@ -17,6 +17,7 @@ canvas/rate/duration are known and the deeper measurement is queued. Canvas, fps
 | 9 | This Water Tank Heals Its Own Cracks | @Jizelle | 1080x1920 | 30 | 68.0 s | — | 1,276 | probe only |
 | 10 | It Has My Dad s Voice | @Stellan628605 | 1080x1440 | 30 | 155.9 s | — | 2,345 | probe only |
 | 11 | You have to live underwater | @justblox12 | 576x1024 | 30 | **480.0 s** | — | 159 | probe only |
+| 12 | He Lowered a Thousand Men Down His Wall | @Jizelle_patriot | 1080x1920 | 30 | 60.12 s | 1,803 | 605 | probed + framed (6 frames) |
 
 ## What the set says about the format
 

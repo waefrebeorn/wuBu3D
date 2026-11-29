@@ -48,6 +48,12 @@ int tex_sample8(const Tex *t, float u, float v, uint8_t out[3]);
    Returns pixels written. */
 int tex_quad(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided);
 
+/* Same quad, with explicit texture coordinates: u0/v0 at corner 0 and the span across the quad. A ground plane needs tiles
+   whose UV is continuous ACROSS the strips it is cut into; with 0..1 per quad every strip restarted the pattern and the
+   seams read as horizontal banding. */
+int tex_quad_uv(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided,
+                float u0, float v0, float du, float dv);
+
 /* The same quad, emitting instead of reflecting: each texel's value times `tint` is ADDED to the frame's emissive
    buffer (depth-read, not depth-written). This is what makes a sign read as a sign — a bright face with dark gaps
    between the digits — where a uniform emission makes the whole panel a white slab. `tint` carries the gain, so

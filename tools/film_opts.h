@@ -32,6 +32,7 @@ typedef struct {
     /* Exposure trim before the tonemap. `post_process` has always honoured pp.exposure and nothing ever set it, so the
        floor clipped (6.8% of pixels above 240) with no dial available to stop it. 0.85 -> floor 197.5, 0.0% clipped. */
     float expo;
+    int   night;              /* --night: the exterior lit as night rather than day */
     /* Key gain. The floor returns ~1.8x its albedo near the camera and the grade adds ~12% on top, which is why the near
        floor measured a mean of 233/255 in the 768x576 grade pass. Distance is NOT the lever (sweeping the key from 14 m
        to 30 m moved that floor from 205 to 197, because the preset normalises exposure at the subject). Gain is. */

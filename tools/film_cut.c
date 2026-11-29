@@ -380,7 +380,7 @@ int main(int argc, char **argv)
            is playing. It also owns the set's background, ambient and fog, which used to be set once for every set beside
            the timeline and silently overwrote the woodland's daylight haze with the room's near-black fog. */
         FilmLightReq lr;
-        lr.set = set_now; lr.strength = st; lr.dist = ds; lr.key_gain = key_gain;
+        lr.set = set_now; lr.night = o.night; lr.strength = st; lr.dist = ds; lr.key_gain = key_gain;
         lr.bounce = bounce; lr.bounce_y = bounce_y;
         lr.key[0] = kc[0]; lr.key[1] = kc[1]; lr.key[2] = kc[2];
         lr.fill[0] = fc[0]; lr.fill[1] = fc[1]; lr.fill[2] = fc[2];
@@ -388,7 +388,7 @@ int main(int argc, char **argv)
         rig_free(rig);
         rig = film_light_build(&f, &cam, &lr);
         rig_apply(rig, &f);
-        film_light_after(&f, &cam, set_now);
+        film_light_after(&f, &cam, set_now, o.night);
 
         /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
            eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once. */
@@ -419,7 +419,7 @@ int main(int argc, char **argv)
         shade_pass(&f, &cam);
         /* The post chain, including the sRGB decode that has to happen BEFORE ACES — and the calibrated exposure — lives in
            film_post. Getting that order wrong is what made the first render a grey wash, and it cost a day to find. */
-        film_post_frame(&f, lin, W, H, set_now, expo, (unsigned)(fr.shot * 1000 + fr.frame));
+        film_post_frame(&f, lin, W, H, set_now, o.night, expo, (unsigned)(fr.shot * 1000 + fr.frame));
         if (blur) shutter_add(acc, f.rgb, W * H * 3);
         }   /* sub-frames */
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);

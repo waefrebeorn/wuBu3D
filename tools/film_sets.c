@@ -142,11 +142,18 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const Tex *mat = woods ? &s->grass_tex : &s->floor_tex;
         const float halfx = woods ? 16.0f : 6.0f;
         static const float step_m[] = { 0.08f, 0.16f, 0.32f, 0.64f, 1.28f, 2.56f, 5.12f, 10.24f, 20.0f, 40.0f };
-        float zprev = shot->cam[2] - step_m[0];
+        /* From the ACTUAL camera, not the shot's authored one: with --framing the eye is derived (10.8 m back for a wide), so
+           a ground plane anchored on shot->cam started ahead of the camera and left a hole of sky under it. */
+        float zprev = cam->eye.z - step_m[0];
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = shot->cam[2] - step_m[si];
             V3 strip[4] = { v3(-halfx, 0, zprev), v3(halfx, 0, zprev), v3(halfx, 0, znext), v3(-halfx, 0, znext) };
-            tex_quad(f, cam, mat, strip, v3(0, 1, 0), s->one, 1);
+            /* Continuous UV across the strips: v runs with distance from the camera, so the grass pattern does not restart
+               at every strip boundary (which read as horizontal banding across the whole lower frame). 2 m per tile. */
+            /* Continuous UV across the strips: v runs with distance from the camera, so the grass pattern does not restart
+               at every strip boundary (which read as horizontal banding across the whole lower frame). 2 m per tile. */
+            tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), s->one, 1,
+                        -halfx * 0.5f, (cam->eye.z - zprev) * 0.5f, halfx, (zprev - znext) * 0.5f);
             zprev = znext;
         }
     }

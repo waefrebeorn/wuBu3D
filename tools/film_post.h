@@ -15,10 +15,10 @@
 
 /* The exposure a set renders at when the caller has not asked for a specific one. Exteriors are calibrated against the
    reference's measured mean luminance; interiors keep the engine default. */
-float film_post_exposure(int set, float expo_override);
+float film_post_exposure(int set, int night, float expo_override);
 
 /* Decode the shaded buffer to linear, composite the emissive buffer, tonemap, grade and encode back into `f->rgb`.
    `lin` is scratch of w*h*3 floats owned by the caller (allocated once, not per frame). */
-void film_post_frame(Frame *f, float *lin, int w, int h, int set, float expo, unsigned seed);
+void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, float expo, unsigned seed);
 
 #endif

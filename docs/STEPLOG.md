@@ -2906,6 +2906,31 @@ void wu_test_y4m_7_a(void)
 - The refresh also re-rendered the shipped sequence, which had been made before the tree and lighting fixes and no longer
   matched the engine: `renders/woods_sequence_540.mp4`, 240 frames, 30 fps, sheet regenerated.
 
+### Step 0150 — the ground did not reach the camera, and the banding was per-strip UVs
+- Two separate defects in the ground, both found by rendering a WIDE shot instead of the medium I had been checking:
+  1. **The strips were anchored on `shot->cam[2]`** — the shot's AUTHORED camera — while `--framing` derives the real eye (10.8 m
+     back for a wide). The ground plane therefore began ahead of the camera and left a band of sky across the bottom of the
+     frame. Anchored on `cam->eye.z` now.
+  2. **Every strip restarted the texture at 0..1**, so the seams read as horizontal banding across the lower half of every wide
+     shot. `tex_quad_uv()` takes explicit UVs (`u0`, `v0`, `du`, `dv`) and the strips now run a continuous `v` with distance,
+     2 m per tile. `tex_quad()` delegates to the same function with `0 + u*1`, which is bit-identical — verified `e5cc90ab`.
+- The first attempt at the UV fix looked like it had deleted the near ground. It had not: the geometry was already missing for
+  reason 1, and I only found that by putting the ORIGINAL call back and seeing the hole persist. The elimination experiment
+  again — two suspected causes, one test that separates them.
+
+### Step 0151 — reference 12 studied, and night built as a colour rule
+- New reference (@Jizelle_patriot, "He Lowered a Thousand Men Down His Wall", 1080x1920, 30 fps, **60.12 s**, 1,803 frames,
+  605 likes). Probed, six frames framed, studied in `docs/REF12_STUDY.md`, row added to `REF_SET.md`.
+- Its night is **not a darker day**: warm pools (torch, brazier, fire) inside a blue-grey field, the sky only a shade above
+  the ground, captions carrying the story. Measured the reference's night at **65.9 mean luminance** against the day set's
+  87.1, so night gets its own target rather than an eye.
+- `--night` added: dim cold moon key, three warm torch points with real falloff, blue ambient, darker shadow floor, and a
+  visible blue-grey sky clear. Night exposure calibrated the same way as day: 0.45 -> 48.7, 0.70 -> 66.8, shipped **0.688**.
+- First night attempt measured **13.8** against the 65.9 target — nearly five times too dark — because I had reused the day
+  exposure and a near-black sky. Both fixed; the frame now reads as night with a warm left pool and a legible character.
+- Known and visible: on green grass a warm torch reads olive, where the reference's sand stays warm. That is a material
+  interaction, not a lighting bug, and it argues for a dirt/sand variant of the ground rather than more light.
+
 ---
 
 ## Standing gates
