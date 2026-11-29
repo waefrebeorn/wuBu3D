@@ -84,6 +84,20 @@ film_lua: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
+# host: the plain-C ABI plus Wua, as a real binary. Nothing built it — a file of exported symbols with no consumer rots
+# the moment a signature changes, and the .NET side binds to exactly this surface (IntPtr in, ints and floats out).
+.PHONY: host
+host: $(SHIP_OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -I$(WUA)/src -o wu3d_host src/wuapi.c src/wuapi_host.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
+# in somebody's P/Invoke stack trace.
+.PHONY: host_gate
+host_gate: host
+	@./wu3d_host > /tmp/host_gate.log 2>&1 && grep -q "0 failed" /tmp/host_gate.log \
+	 && echo "host_gate: PASS ($$(grep -o '[0-9]* passed' /tmp/host_gate.log | head -1), ABI + Wua end to end)"
+
 # lua_gate: the same film, declared twice, must render identical bytes. The C record and the Wua script described the
 # same edit and disagreed on lighting for one shot — shot 2 inherited shot 1's exposure in C while the script started
 # from zero — which is a drift no unit test could see because each description was internally consistent.
@@ -169,7 +183,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census host_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

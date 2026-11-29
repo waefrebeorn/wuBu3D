@@ -4,6 +4,7 @@
    fact that the ABI was `static` — nothing outside this file could have bound to it. */
 #include "wuapi.h"
 #include "wu_check.h"
+#include "wb_lv.h"          /* wb_lv_version: the host prints which Wua it linked */
 #include "wu_scene.h"
 #include <stdio.h>
 #include <string.h>
@@ -43,8 +44,10 @@ static void test_wua(void)
           body ? body->rot_y : -1.0f);
     CHECK(head && fabsf(head->world.m[3]) > 0.2f, "wua: parenting composes -> head x %.3f",
           head ? head->world.m[3] : 0.0f);
-    CHECK(e->lights == 1 && e->fogd > 0.0f,
-          "wua: light and fog reached the renderer -> %d lights, fog %.3f", e->lights, e->fogd);
+    /* asked through the ABI, not read out of the context: this test used to `e->lights` straight out of the struct, which
+       is a test depending on the layout it is meant to be checking the behaviour of */
+    CHECK(wu_light_count(e) == 1 && wu_fog(e) > 0.0f,
+          "wua: light and fog reached the renderer -> %d lights, fog %.3f", wu_light_count(e), (double)wu_fog(e));
 
     int covered = wu_render_ppm(e, "/tmp/wu3d_wua.ppm", 0.1f, 1.4f, 1.6f, 0.0f, 1.0f, -2.0f, 46.0f);
     CHECK(covered > 200, "wua: frame renders from the scripted scene -> %d px", covered);

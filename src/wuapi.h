@@ -38,6 +38,8 @@ int   wu_render_ppm(Wu *e, const char *path, float ex, float ey, float ez,
 
 void  wu_update(Wu *e);                       /* commit transforms, so world matrices are readable */
 Node *wu_node(Wu *e, const char *name);       /* borrowed; NULL when the name is unknown */
+int   wu_light_count(Wu *e);                  /* lights currently set */
+float wu_fog(Wu *e);                          /* fog distance, 0 when none */
 
 int   wu_run_src(Wu *e, const char *src, char *err, size_t errlen);
 int   wu_run_file(Wu *e, const char *path, char *err, size_t errlen);

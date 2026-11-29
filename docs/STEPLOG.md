@@ -2374,6 +2374,28 @@ void wu_test_y4m_7_a(void)
   `shadeab` against the published 10-variant one made the unfogged pixel look 5 % slower; relinked against the same
   tool source the cost is +0.9 ns/px. An A/B must differ in one thing.
 
+### Step 0116 — the ABI was `static`, in a file nothing built
+- `src/wuapi.c` (532 lines) held the plain-C ABI, the Wua table, `main()` and two tests. Splitting it exposed two faults
+  that line counts never would:
+  - **Every ABI function was `static`.** The file's own header advertises the `.NET` P/Invoke surface, and a static
+    function cannot be P/Invoked at all. The contract shipped as documentation. They are exported now and declared in
+    `src/wuapi.h` with the struct **opaque** (`IntPtr` in, ints and floats out).
+  - **Nothing built the file.** Not in `Makefile`, not in `scripts/`, no target anywhere. Exported symbols with no
+    consumer rot the first time a signature changes. There is now a `host` target and a **`host_gate`**: it builds the
+    binary and runs the Wua script path end to end — **17 checks**, PASS.
+- The tests moved to `src/wuapi_host.c` and immediately refused to compile, **correctly**: they read `e->scene`,
+  `e->lights` and `e->fogd` straight out of the context struct. That coupling is *why* the file could not be split. The
+  ABI grew two honest queries — `wu_update()`, `wu_light_count()`, `wu_fog()`, `wu_node()` — and the tests now ask the
+  same questions a host would.
+- **`CHECK` itself was the bug, and it cost seven builds.** ISO C forbids an empty `__VA_ARGS__`, so `CHECK(cond, "msg")`
+  was a compile error and every caller had to remember `CHECK0`. The fix is one character of insight, not a reminder:
+  prefix the format with `""` (`check_report(..., "" __VA_ARGS__)`), which makes the empty case the empty string literal —
+  valid ISO C11, no GNU `, ##__VA_ARGS__`. `CHECK0` stays as an alias for the 48 existing sites; no new one should use it.
+- **Suite number verified, not trusted:** the suite reports **437 passed** and there are exactly **437** `CHECK`/`CHECK0`
+  call sites across `src/wu_tests*.c` and `src/wu_main.c`. The 430 I had been quoting came from a stale binary; a count
+  is only a fact if it is counted.
+- `film_cut.c` stayed at **459**, `wuapi.c` **532 → 422**, `wuapi_host.c` **120**, `wuapi.h` **62**.
+
 ---
 
 ## Standing gates

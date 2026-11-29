@@ -76,6 +76,11 @@ Node *wu_node(Wu *e, const char *name) { return e ? node_find(e->scene.root, nam
    which is how a test ends up depending on a struct layout it is supposed to be checking the behaviour of. */
 void wu_update(Wu *e) { if (e) scene_update(&e->scene); }
 
+/* Host state, readable through the ABI. An editor that sets a light from a script needs to ask what it set, and the
+   alternative — a test reaching into the context struct — is what kept this file from being split for so long. */
+int   wu_light_count(Wu *e) { return e ? e->lights : 0; }
+float wu_fog(Wu *e)         { return e ? e->fogd : 0.0f; }
+
 void wu_add_light(Wu *e, float x, float y, float z, float intensity)
 {
     if (e->lights >= MAX_LIGHTS) return;
