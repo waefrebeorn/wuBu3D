@@ -13,6 +13,10 @@
 
    Nothing here learns about FilmShot beyond `set`: the switches are globals a host sets before
    film_build_set, because a railway's lamp is a property of a shot but not of every shot.
+
+   Item 22: the bus and the crossing moved to film_street_props.c (this file had reached 610 lines). The two
+   primitives they are made of — film_street_box_quads, film_street_disc_v — stayed here and are declared in
+   film_sets_priv.h, because every other prop in the lane is made of them too.
 */
 #include "film_sets_priv.h"
 
@@ -29,7 +33,7 @@
 
 /* One box, six textured quads, no mesh allocation: every prop in the street is made of these, and a prop that is
    a real box has a lit side and a dark side, which is the whole difference between a street and a collage. */
-static void box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided)
+void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided)
 {
     float x0 = c.x - s.x * 0.5f, x1 = c.x + s.x * 0.5f;
     float y0 = c.y - s.y * 0.5f, y1 = c.y + s.y * 0.5f;
@@ -146,13 +150,13 @@ static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float 
 /* the locomotive: boiler, cab, chimney, wheels, a lit headlamp */
 static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
 {
-    box_quads(f, cam, t, v3(cx, 1.10f, 0.0f), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.52f, 0.48f, 0.44f }, 1);
-    box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, 0.0f), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.56f, 0.40f, 0.28f }, 1);
-    box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, 0.0f), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx, 1.10f, 0.0f), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.52f, 0.48f, 0.44f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, 0.0f), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.56f, 0.40f, 0.28f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, 0.0f), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
     for (int w = 0; w < 4; ++w) {
         float wx = cx + (-1.60f + 1.05f * (float)w) * dir;
-        box_quads(f, cam, t, v3(wx, 0.44f, 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
-        box_quads(f, cam, t, v3(wx, 0.44f, -0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, -0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
     }
     {
         V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
@@ -170,7 +174,7 @@ static void npc(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, c
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
         float wx = x + (ox) * cy + (oz) * sy; \
         float wz = z - (ox) * sy + (oz) * cy; \
-        box_quads(f, cam, t, v3(wx, (oy), wz), v3((sx), (sy2), (sz)), (tint), 1); \
+        film_street_box_quads(f, cam, t, v3(wx, (oy), wz), v3((sx), (sy2), (sz)), (tint), 1); \
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
@@ -228,7 +232,7 @@ static void disc_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, co
 /* The same disc, stood on edge: a sign face, a wheel, a clock. The fan is built in the XY plane so the
    normal is +-z; disc_quads builds in XZ, which is right for a cover on the ground and wrong for a plate
    on a post (that mistake shipped one frame of an octagonal mushroom cap). */
-static void disc_quads_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
+void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
 {
     for (int i = 0; i < segs; ++i) {
         float a0 = 6.28318531f * (float)i / (float)segs;
@@ -280,13 +284,13 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_uv(f, cam, &s->floor_tex, bed, v3(0, 1, 0), ballast, 1, 0, 0, 12.0f, 4.0f);
         for (int i = 0; i < 26; ++i) {
             float x = -9.0f + 0.72f * (float)i;
-            box_quads(f, cam, &s->floor_tex, v3(x, 0.07f, -0.30f), v3(0.20f, 0.14f, 2.10f), sleeper, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(x, 0.07f, -0.30f), v3(0.20f, 0.14f, 2.10f), sleeper, 1);
         }
-        box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.19f, 0.72f), v3(20.0f, 0.10f, 0.12f), steel, 1);
-        box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.19f, -0.72f), v3(20.0f, 0.10f, 0.12f), steel, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.19f, 0.72f), v3(20.0f, 0.10f, 0.12f), steel, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.19f, -0.72f), v3(20.0f, 0.10f, 0.12f), steel, 1);
 
-        box_quads(f, cam, &s->floor_tex, v3(3.40f, 1.55f, -1.85f), v3(0.13f, 3.10f, 0.13f), mastc, 1);
-        box_quads(f, cam, &s->wall_tex, v3(3.40f, 2.75f, -1.80f), v3(0.62f, 1.45f, 0.24f), headc, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(3.40f, 1.55f, -1.85f), v3(0.13f, 3.10f, 0.13f), mastc, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(3.40f, 2.75f, -1.80f), v3(0.62f, 1.45f, 0.24f), headc, 1);
         {
             float zz = -1.66f;
             if (g_rail_lamp == 2) {
@@ -306,8 +310,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
 
-        box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
-        box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
             V3 win[4] = { v3(-6.10f, 1.55f, -2.14f), v3(-5.30f, 1.55f, -2.14f), v3(-5.30f, 2.20f, -2.14f), v3(-6.10f, 2.20f, -2.14f) };
             tex_quad_emit(f, cam, &s->floor_tex, win, v3(0, 0, 1), (const float[3]){ 1.00f, 0.82f, 0.48f }, 0);
@@ -375,23 +379,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             V3 dash[4] = { v3(-9, 0.012f, -5.75f), v3(9, 0.012f, -5.75f), v3(9, 0.012f, -5.45f), v3(-9, 0.012f, -5.45f) };
             tex_quad_uv(f, cam, &s->floor_tex, dash, v3(0, 1, 0), cline[g_centre], 1, 0, 0, 9.0f, 0.5f);
         }
-        if (g_crosswalk)
-            for (int k = 0; k < 7; ++k) {
-                float x = -4.05f + 1.35f * (float)k;
-                V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
-                             v3(x + 0.62f, 0.013f, -3.30f), v3(x, 0.013f, -3.30f) };
-                tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
-            }
-        if (g_beacon) {
-            /* the 1934 crossing: two poles with orange globes, before there was any paint on the road */
-            const float pole[3] = { 0.86f, 0.86f, 0.82f };
-            for (int k = 0; k < 2; ++k) {
-                float bx = k ? 3.60f : -3.60f;
-                box_quads(f, cam, &s->floor_tex, v3(bx, 1.10f, -1.70f), v3(0.10f, 2.20f, 0.10f), pole, 1);
-                disc_quads_v(f, cam, &s->floor_tex, v3(bx, 2.32f, -1.70f), 0.17f, v3(0, 0, 1),
-                             (const float[3]){ 1.00f, 0.52f, 0.06f }, 16);
-            }
-        }
+        /* the crossing and its beacons live in film_street_props.c (item 22); the stripes are drawn here,
+           after the centre line, exactly where they were inline */
+        film_street_crossing(f, cam, s, g_crosswalk, g_beacon);
 
         /* the sign on its post: the set's title card */
         V3 post[4] = { v3(3.05f, 0.0f, -2.10f), v3(3.17f, 0.0f, -2.10f), v3(3.17f, 3.30f, -2.10f), v3(3.05f, 3.30f, -2.10f) };
@@ -414,11 +404,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float cream[3] = { 0.86f, 0.82f, 0.70f };
         const float steel[3] = { 0.55f, 0.57f, 0.60f };
         if (g_stand_on) {
-        box_quads(f, cam, &s->wall_tex, v3(-1.95f, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-1.95f, 1.24f, -0.74f), v3(1.78f, 0.09f, 0.98f), yellow, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-1.95f, 1.15f, -0.74f), v3(1.62f, 0.12f, 0.86f), white, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-2.52f, 0.72f, -1.02f), v3(0.07f, 1.30f, 0.07f), steel, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-1.38f, 0.72f, -1.02f), v3(0.07f, 1.30f, 0.07f), steel, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(-1.95f, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-1.95f, 1.24f, -0.74f), v3(1.78f, 0.09f, 0.98f), yellow, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-1.95f, 1.15f, -0.74f), v3(1.62f, 0.12f, 0.86f), white, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, 0.72f, -1.02f), v3(0.07f, 1.30f, 0.07f), steel, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, 0.72f, -1.02f), v3(0.07f, 1.30f, 0.07f), steel, 1);
         {
             /* wound so the face turns toward +z. Drawn the other way round, a two-sided quad shows its texture
                MIRRORED — the first cut shipped a stand whose sign read "WNIAM 21" from every camera. */
@@ -431,38 +421,24 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             const float postc[3]  = { 0.30f, 0.31f, 0.30f };
             const float face[3]   = { 1.0f, 1.0f, 1.0f };
             V3 sp = v3(-1.70f, 2.05f, -4.40f);
-            box_quads(f, cam, &s->floor_tex, v3(sp.x, 1.02f, sp.z), v3(0.06f, 2.05f, 0.06f), postc, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(sp.x, 1.02f, sp.z), v3(0.06f, 2.05f, 0.06f), postc, 1);
             if (g_signmode == 1 || g_signmode == 2) {
                 const float red[3]    = { 0.62f, 0.10f, 0.10f };
                 const float yellow[3] = { 0.78f, 0.60f, 0.10f };
-                disc_quads_v(f, cam, &s->floor_tex, sp, 0.46f, v3(0, 0, 1), g_signmode == 1 ? red : yellow, 8);
+                film_street_disc_v(f, cam, &s->floor_tex, sp, 0.46f, v3(0, 0, 1), g_signmode == 1 ? red : yellow, 8);
             } else if (g_signmode == 3) {
                 V3 q[4];
                 q[0] = v3(sp.x - 0.40f, sp.y - 0.40f, sp.z); q[1] = v3(sp.x + 0.40f, sp.y - 0.40f, sp.z);
                 q[2] = v3(sp.x + 0.40f, sp.y + 0.40f, sp.z); q[3] = v3(sp.x - 0.40f, sp.y + 0.40f, sp.z);
                 tex_quad(f, cam, &s->floor_tex, q, v3(0, 0, 1), face, 1);
             } else {
-                disc_quads_v(f, cam, &s->floor_tex, sp, 0.42f, v3(0, 0, 1), face, 24);
+                film_street_disc_v(f, cam, &s->floor_tex, sp, 0.42f, v3(0, 0, 1), face, 24);
             }
         }
 
-        /* the school bus (film 9): a body the film can repaint, with a black window band so the legibility test
-           is honest — black lettering on a painted coach, in half-dark */
-        if (g_bus) {
-            const float body_c[4][3] = { { 0.0f, 0.0f, 0.0f },
-                                         { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
-                                         { 0.62f, 0.12f, 0.12f },   /* 2 red */
-                                         { 0.16f, 0.42f, 0.24f } }; /* 3 green */
-            V3 b = v3(-3.10f, 1.05f, -4.60f);
-            box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 1.05f, 3.60f), body_c[g_bus], 1);
-            box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.62f, b.z), v3(1.08f, 0.26f, 3.30f),
-                      (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);
-            for (int k = 0; k < 2; ++k)
-                for (int j = 0; j < 2; ++j)
-                    disc_quads_v(f, cam, &s->floor_tex,
-                                 v3(b.x + (k ? 1.02f : -1.02f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
-                                 0.40f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
-        }
+        /* the school bus, in film_street_props.c since item 22: the film can repaint it, and a body that
+           is the subject of its own film is a prop, not architecture */
+        film_street_bus(f, cam, s, g_bus);
 
         /* manhole covers (film 5): a dark disc for the open hole, then the cover on top of it */
         if (g_cover_on) {
@@ -487,14 +463,14 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
         /* street furniture. Without it every wide is a person on a white field; with it the sidewalk has depth,
            occlusion and something for the eye to walk along. */
-        box_quads(f, cam, &s->floor_tex, v3(4.40f, 0.90f, -1.05f), v3(0.42f, 1.05f, 0.38f), (const float[3]){ 0.20f, 0.34f, 0.62f }, 1);
-        box_quads(f, cam, &s->floor_tex, v3(4.40f, 1.47f, -1.05f), v3(0.46f, 0.08f, 0.42f), (const float[3]){ 0.14f, 0.24f, 0.46f }, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.62f, -1.15f), v3(0.50f, 0.86f, 0.50f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 1);
-        box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.42f, -1.12f), v3(0.24f, 0.52f, 0.24f), HY_BODY[g_hy_body], 1);
-        box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.70f, -1.12f), v3(0.30f, 0.08f, 0.30f), HY_CAP[g_hy_cap], 1);
-        box_quads(f, cam, &s->floor_tex, v3(-4.62f, 0.52f, -1.40f), v3(1.30f, 0.09f, 0.44f), (const float[3]){ 0.50f, 0.34f, 0.22f }, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-5.10f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
-        box_quads(f, cam, &s->floor_tex, v3(-4.14f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 0.90f, -1.05f), v3(0.42f, 1.05f, 0.38f), (const float[3]){ 0.20f, 0.34f, 0.62f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 1.47f, -1.05f), v3(0.46f, 0.08f, 0.42f), (const float[3]){ 0.14f, 0.24f, 0.46f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.62f, -1.15f), v3(0.50f, 0.86f, 0.50f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.42f, -1.12f), v3(0.24f, 0.52f, 0.24f), HY_BODY[g_hy_body], 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.70f, -1.12f), v3(0.30f, 0.08f, 0.30f), HY_CAP[g_hy_cap], 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-4.62f, 0.52f, -1.40f), v3(1.30f, 0.09f, 0.44f), (const float[3]){ 0.50f, 0.34f, 0.22f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-5.10f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(-4.14f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
 
         npc(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f });
         npc(f, cam, &s->wall_tex, -5.35f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f });

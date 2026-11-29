@@ -1,0 +1,68 @@
+/* film_street_props.c — the street's moving furniture: the school bus and the 1934 crossing.
+
+   Split out of film_street.c by WORKQUEUE item 22, the second time this lane outgrew the size gate: `49a7222`
+   added film 9's bus and film 10's crossing inline inside film_street_draw and took that file to 610 lines
+   against a limit of 600. The move is a MOVE and not a rewrite — every number, draw order and tint below is the
+   text that ran before — which is why street_gate compares rendered frames byte for byte against the unsplit
+   build instead of trusting the diff.
+
+   What is here and what is not: the ground, the road, the rail, the towers and the shop are the set, and they
+   stay in film_street.c. What moved is the two props a shot can switch on and off (`film_set_bus`,
+   `film_set_crosswalk`), because each is the subject of its own film rather than part of the street's
+   architecture. A shot with neither switch on draws none of this file.
+
+   The two primitives these props are made of cannot move with them: `film_street_box_quads` and
+   `film_street_disc_v` are shared with every other prop in the lane, so they are declared in film_sets_priv.h
+   and stay defined in film_street.c. A copy of them here would be exactly what a split must not do — two
+   versions of the same box, drifting apart one film at a time.
+*/
+#include "film_sets_priv.h"
+
+#include "../src/wu_math.h"
+#include "../src/wu_tex.h"
+
+/* The crossing (film 10). Paint first, then the lamps that predate the paint: stripes are what a 1934 crossing
+   got after the fact, and the beacons are what it had instead. Two flags in, no state read: the caller owns the
+   per-shot switch, so this translation unit cannot disagree with film_street.c about which shot it is. */
+void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beacons)
+{
+    const float white[3] = { 0.92f, 0.92f, 0.88f };
+    if (stripes)
+        for (int k = 0; k < 7; ++k) {
+            float x = -4.05f + 1.35f * (float)k;
+            V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
+                         v3(x + 0.62f, 0.013f, -3.30f), v3(x, 0.013f, -3.30f) };
+            tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
+        }
+    if (beacons) {
+        /* the 1934 crossing: two poles with orange globes, before there was any paint on the road */
+        const float pole[3] = { 0.86f, 0.86f, 0.82f };
+        for (int k = 0; k < 2; ++k) {
+            float bx = k ? 3.60f : -3.60f;
+            film_street_box_quads(f, cam, &s->floor_tex, v3(bx, 1.10f, -1.70f), v3(0.10f, 2.20f, 0.10f), pole, 1);
+            film_street_disc_v(f, cam, &s->floor_tex, v3(bx, 2.32f, -1.70f), 0.17f, v3(0, 0, 1),
+                               (const float[3]){ 1.00f, 0.52f, 0.06f }, 16);
+        }
+    }
+}
+
+/* The school bus (film 9): a body the film can repaint, with a black window band so the legibility test is
+   honest — black lettering on a painted coach, in half-dark. Mode 0 draws nothing, because a set that is only
+   sometimes a bus stop should not have to be built twice. */
+void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode)
+{
+    if (!mode) return;
+    const float body_c[4][3] = { { 0.0f, 0.0f, 0.0f },
+                                 { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
+                                 { 0.62f, 0.12f, 0.12f },   /* 2 red */
+                                 { 0.16f, 0.42f, 0.24f } }; /* 3 green */
+    V3 b = v3(-3.10f, 1.05f, -4.60f);
+    film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 1.05f, 3.60f), body_c[mode & 3], 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.62f, b.z), v3(1.08f, 0.26f, 3.30f),
+                          (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);
+    for (int k = 0; k < 2; ++k)
+        for (int j = 0; j < 2; ++j)
+            film_street_disc_v(f, cam, &s->floor_tex,
+                               v3(b.x + (k ? 1.02f : -1.02f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
+                               0.40f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
+}

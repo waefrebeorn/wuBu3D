@@ -112,12 +112,21 @@ def main():
     # Aim AT the hydrant: the first pass framed the midpoint between the narrator and the post, which put the
     # hydrant off the right edge — a film about hydrant colours with no hydrant in shot. Camera sits south-west
     # of it at 1.15 m so the body and the cap are both legible, and the narrator stands to its right.
-    for bb in beats:
+    # Three set-ups cycled, not one constant camera: with a single framing the film is 50 seconds of the same
+    # picture with the cap repainted, which is what the first cut was (docs/EDIT_SIGNATURE.md — the lane's mean
+    # shot is 3.1-3.5 s because the picture changes, not only the caption).
+    set_ups = [
+        ((HYD[0] + 0.60, 1.46, HYD[1] + 2.70), (HYD[0] - 0.35, 0.60, HYD[1])),      # A three-quarter on the cap
+        ((HYD[0] - 1.60, 0.95, HYD[1] + 1.30), (HYD[0], 0.55, HYD[1])),             # B low, from the kerb
+        ((HYD[0] + 2.10, 1.85, HYD[1] + 0.90), (HYD[0] - 0.20, 0.70, HYD[1] - 0.20)),  # C from the far side
+    ]
+    for i, bb in enumerate(beats):
+        cam, look = set_ups[i % 3]
         bb["at"] = (HYD[0] - 1.10, HYD[1] - 0.70)
-        bb["cam"] = (HYD[0] + 0.60, 1.46, HYD[1] + 2.70)
-        bb["look"] = (HYD[0] - 0.35, 0.60, HYD[1])
         ax_, az_ = bb["at"]
-        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        bb["cam"] = cam
+        bb["look"] = look
+        bb["ayaw"] = math.atan2(cam[0] - ax_, cam[2] - az_)
 
     caps = []
     for bb in beats:

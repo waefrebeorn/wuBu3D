@@ -10,10 +10,28 @@ frames, mean absolute difference, threshold at `mean + 2.2 sd`, cuts merged with
 | 19 | Why Steering Knobs now rare (@Jizelle_patriot) | 49.78 s | 15 | 3.50 s | 1.75 s | 0.50 s | **12.8 s** |
 | 17 | Why Elevators Have Mirrors (@roxisstory) | 73.10 s | 10 | 7.67 s | — | — | **16.8 s** |
 | 16 | We Glitched The System (@Stellan628605) | 131.19 s | 73 | 1.80 s | — | — | — |
+| 20 | When You Get Angry, You Age 1 Year (@Stellan628605) | 138.18 s | 74 | **1.89 s** | 1.73 s | 0.19 s | **4.76 s** |
 
-## The signature
+## It is an AUTHOR signature, not a lane signature — corrected
 
-Four of the five films are built on the same edit:
+My first read of this table was wrong, and ref 20 is what corrected it. I had written that the lane's edit is
+"mean 3.1–3.5 s with exactly one 11–13 s hold". That is true of **four different authors** (refs 14, 15, 17, 19)
+and false of **one author measured twice**:
+
+| author | refs | mean | median | max hold | character of the edit |
+|---|---|---|---|---|---|
+| @Stellan628605 | 16, 20 | **1.80 / 1.89 s** | 1.73 s | **< 5 s** | fast, dense, democratic; no held shots at all |
+| @_RobloxStories / @0xFrosteeze | 14, 15 | 3.14 / 3.15 s | 2.67 / 2.85 s | 11.4 / 11.6 s | steady rhythm with one long look |
+| @Jizelle_patriot | 19 | 3.50 s | 1.75 s | 12.8 s | uneven: long opening, then jabs |
+| @roxisstory | 17 | 7.67 s | — | 16.8 s | slow, prop-driven, few cuts |
+
+So **cut rate is a house style, not a genre rule.** Stellan's films are the two fastest and one of them is the
+biggest hit in the set (70,956 views / 1,135 likes), which is a useful corrective to the assumption that the
+long hold is what performs.
+
+## The shape that survives across authors
+
+The one thing common to the four slower films:
 
 > **mean 3.1–3.5 s, median 2.7–2.9 s, minimum 0.5–0.8 s, and exactly one hold of 11–13 s per film.**
 

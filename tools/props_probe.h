@@ -1,0 +1,87 @@
+/* props_probe.h — five city shots that switch the street's props on and off, for street_gate (WORKQUEUE item 22).
+
+   Not a film and not a generated script: nothing in the tree renders the school bus today. `film9_script.h` is
+   written by tools/film9_build.py, which needs a TTS pass and a whisper alignment, so the bus was untested code in
+   the box before this header existed. Each pair below differs in NOTHING but one prop switch, which is what makes a
+   pixel count between the two attributable to the prop and not to the camera, the light or the clock:
+
+     shot 0   bus 0   bus lens        the street with neither prop
+     shot 1   bus 1   bus lens        National School Bus Glossy Yellow
+     shot 2   bus 3   bus lens        green: a repaint has to reach the pixel, not just the record
+     shot 3   bus 0   crossing lens   the crossing with the 1934 beacons off
+     shot 4   bus 0   crossing lens   ... and on, the only difference between shots 3 and 4
+
+   Two lenses because this is a 540x960 frame at 58 degrees vertical: no single camera here holds a 7 m crossing and
+   a bus in the same shot without both shrinking to a few hundred pixels, and a prop test whose subject is a few
+   hundred pixels measures the dither. The bus lens looks at the coach, the crossing lens looks up a beacon pole.
+
+   Frames 15, 45, 75, 105, 135 are the midpoints. Frame 0 is black in every film in this tree — the opening fade —
+   which is how the first version of this check "proved" the bus drew nothing: it compared two black frames.
+*/
+#ifndef PROPS_PROBE_H
+#define PROPS_PROBE_H
+
+#define TOON_HAS_COVER 1
+#define TOON_HAS_CENTRE 1
+#define TOON_HAS_HYDRANT 1
+#define TOON_HAS_CROSSWALK 1
+#define TOON_HAS_BUS 1
+#define TOON_SHOT_N 5
+#define TOON_W 540
+#define TOON_H 960
+#define TOON_ENV_RATE 60
+#define TOON_TOTAL 5.000f
+#define TOON_ENV_N 0
+
+typedef struct {
+    int set;
+    float dur;
+    float cam[3], look[3];
+    float fov;
+    float ax, az, bx, bz, ayaw;
+    float cx, cz, byaw;
+    int pose_a, pose_b, talker;
+    int line;
+    float line_t0;
+    int night;
+    float light_strength, light_dist, expo;
+    const char *tag_a, *tag_b, *panel;
+    int fx;
+    int lamp, train_x10, train_two;
+    const char *tag_c;
+    float tagc[3];
+    float car_x;
+    int stand_on;
+    int cover_on;
+    int signmode;
+    int centre_mode;
+    int hy_body, hy_cap;
+    int cross_on, beacon_on;
+    int bus_mode;
+} ToonShot;
+
+typedef struct { int off, n; } ToonEnvSpan;
+typedef struct { const char *text; float t0, t1; } ToonCaption;
+
+/* The actors are parked at 40 m (off the set): a body in a prop test is a second variable. */
+#define PROBE_SHOT(camx, camy, camz, lookx, looky, lookz, bus, beacon) \
+    { 5, 1.000f, {camx, camy, camz}, {lookx, looky, lookz}, 58.0f, \
+      40.0f,40.0f, 40.0f,40.0f, 0.0f, 40.0f,40.0f, 0.0f, 0,0,0, 0, 0.000f, 0, \
+      0.850f, 14.0f, 0.680f, "", "", "", 0, 0, 0,0, "", {0.0f,0.0f,0.0f}, -80.0f, \
+      0, 0, 0, 0, 1, 3, 1, (beacon), (bus) }
+
+static const ToonShot TOON_SHOT[5] = {
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 0, 0),
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 1, 0),
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 3, 0),
+    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 0),
+    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 1),
+};
+#undef PROBE_SHOT
+
+static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };
+static const float TOON_ENV[1] = { 0.0f };
+#define TOON_CAPTION_N 0
+static const ToonCaption TOON_CAPTION[1] = { { "", 0.0f, 0.0f } };
+
+#endif
