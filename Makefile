@@ -96,6 +96,11 @@ shadeab_fog0: $(FOG0_OBJS) tools/shade_old.c tools/shadeab.c
 
 # fogab: the fog term decomposed, nine variants interleaved in one process (tools/fogab.c).
 .PHONY: fogab
+# grad16: the 8-bit vs 16-bit gradient measurement behind the "is 16-bit worth it" decision. It had no target, so it
+# was a tool nobody could build — dead code in the one directory the module gates do not scan.
+grad16: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Dg_pass=g16_pass -Dg_fail=g16_fail -o grad16 tools/grad16.c $(SHIP_OBJS) -lm
+
 fogab: $(OBJS) tools/fogab.c
 	$(CC) $(CFLAGS) -Isrc -o $@ tools/fogab.c $(SHIP_OBJS) -lm
 
@@ -123,6 +128,11 @@ film_lua: $(OBJS)
 host_gate: host
 	@./wu3d_host > /tmp/host_gate.log 2>&1 && grep -q "0 failed" /tmp/host_gate.log \
 	 && echo "host_gate: PASS ($$(grep -o '[0-9]* passed' /tmp/host_gate.log | head -1), ABI + Wua end to end)"
+
+# alloc_check: every frame_alloc needs its frame_release in the same function. Found by cutting a slice one line short
+# and taking the release with it — the file still balanced, still compiled, still passed its own assertion, and leaked.
+alloc_check:
+	@python3 tools/alloc_check.py
 
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
@@ -226,7 +236,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules host_gate abi_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check host_gate abi_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

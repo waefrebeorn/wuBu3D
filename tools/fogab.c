@@ -187,5 +187,6 @@ int main(int argc, char **argv)
            (best[V_FOGSEL] - best[V_FOGTODAY]) * 1e6 / (double)n,
            (best[V_FOGCORE] - best[V_FOGTODAY]) * 1e6 / (double)n,
            (best[V_FOGNOCHECK] - best[V_FOGTODAY]) * 1e6 / (double)n);
+    frame_release(&f);
     return 0;
 }

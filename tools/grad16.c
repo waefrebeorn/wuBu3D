@@ -58,5 +58,6 @@ int main(void)
 
     remove("renders/grad16.ppm");
     free(sixteen);
+    frame_release(&f);
     return (l16 > l8 * 3) ? 0 : 3;
 }

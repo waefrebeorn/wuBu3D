@@ -2541,6 +2541,23 @@ void wu_test_y4m_7_a(void)
 - The rest of the pyramid stays and is recorded as such: splitting it means giving each of the three inner levels its own
   frame lifecycle, which is real work rather than a line-count exercise.
 
+### Step 0125 — the pyramid came apart, and a leak that no local check could see
+- With braces counted on **code only** (comments and string literals stripped), the "monolith" turn out to be three
+  self-contained scopes inside the screen-space block. All three are now their own units: **depth (66), lens flare +
+  caustics (31), sRGB transfer (45)** — `wu_tests_{depth_21,flare_22,colour_23}`. `wu_tests_brdf_5.c`: **509 → 253 lines**.
+- The earlier attempts failed because `CHECK` format strings contain braces: `"post: {...}"` moved the naive counter, so
+  every boundary computed from it was wrong. The lesson is mechanical — **count braces in code, never in text.**
+- **I introduced a leak and the suite caught it a file away.** The flare slice ended one line before `frame_release(&lf)`,
+  so each run leaked a 64×64 frame with its deferred buffers; the symptom was an unrelated `glow` check in
+  `wu_tests_ramp_6` failing with `hotv`/`coldv` both exactly right (2.00 / 0.00) — the numbers in the message pointed at
+  the wrong half of the condition. Bisecting the three new calls found it in two runs.
+- **New gate `alloc_check`**: every `frame_alloc(&x)` must have a `frame_release(&x)` in the same function. It found
+  **four more real leaks immediately** — `tools/{fogab,grad16,shadeab,shadebench}` each allocated a frame and returned
+  without releasing it. All four fixed rather than allowlisted: a gate that ignores `main()` is the same hole this session
+  has been closing. Now: **451 functions, zero unmatched allocations.**
+- `tools/grad16.c` had **no Makefile target** — a diagnostic nobody could build, in the one directory the module gates do
+  not scan. Target added; it reproduces the 16-bit measurement (65 → **11,710** unique red levels, ×180).
+
 ---
 
 ## Standing gates

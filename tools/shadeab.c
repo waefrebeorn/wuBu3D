@@ -227,5 +227,6 @@ int main(int argc, char **argv)
            (best[V_DIV] - best[V_SQRT]) * 1e6 / (double)n,
            (best[V_RSQRT] - best[V_DIV]) * 1e6 / (double)n,
            (best[V_SHADE2C] - best[V_SHADE2]) * 1e6 / (double)n);
+    frame_release(&fog_on);
     return 0;
 }

@@ -76,6 +76,9 @@ void wu_test_mesh_4(void);
 void wu_test_brdf_5(void);
 void wu_test_text_19(void);
 void wu_test_cut_20(void);
+void wu_test_depth_21(void);
+void wu_test_flare_22(void);
+void wu_test_colour_23(void);
 void wu_test_ggx_10(void);
 void wu_test_curve_11(void);
 void wu_test_ramp_6(void);
@@ -115,6 +118,12 @@ void test_all(void)
 
     wu_test_mesh_4();
     wu_test_brdf_5();
+    /* Order is load-bearing: this is the sequence the code ran in when all of it lived inside brdf_5 —
+       depth, flare, colour, then text, then the shot record. Reordering it made an unrelated glow check in
+       wu_tests_ramp_6 fail, because that check reads state left by the tests above it. */
+    wu_test_depth_21();
+    wu_test_flare_22();
+    wu_test_colour_23();
     wu_test_text_19();
     wu_test_cut_20();
     wu_test_ggx_10();

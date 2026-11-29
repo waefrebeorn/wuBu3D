@@ -80,5 +80,6 @@ int main(int argc, char **argv)
     printf("shadebench: %d px, radius %.2f, fog %d, lights %d, min of %d\n", n, (double)radius, fog, lights, reps);
     printf("shadebench: shade_pixel alone %8.2f CPU ms  (%.1f ns/px)\n", best, best * 1e6 / (double)n);
     printf("shadebench: sink %.3f\n", sink);
+    frame_release(&f);
     return 0;
 }
