@@ -2451,6 +2451,26 @@ void wu_test_y4m_7_a(void)
 - The test objects are excluded from the library (`PIC_SRC` filters `wu_tests*.c`): a shipped library should not contain
   the suite.
 
+### Step 0120 — wu_brdf was complete, gated, and called by nothing
+- `usage_audit` had **no module rollup**, so two steps ago I invented "44 unconsumed modules" by counting module names that
+  appeared in a per-function list. The rollup is now computed: **16 of 50 modules have no production call site.** (The old
+  doc's "24" was also eyeballed; 16 is the figure the tree supports.)
+- Picked the module whose absence is visible: **`wu_brdf`**. The shader had no specular term at all — Lambert plus a
+  distance falloff — which is why every surface in the film reads as paper. `brdf_ggx_d` and `brdf_fresnel` were sitting
+  there, normalised and gated, unused.
+- Wired as `f.spec_gain` / `f.spec_rough`, **0 by default**. With the term off the film is **byte-identical**
+  (`60beb55c9bf959f413d9bfe307024291`), which is the only way to add a lighting path to a project that has baseline
+  hashes worth keeping.
+- **The first version washed the frame out**: mean luma 116.6 → **139.3**, p99 215 → 243, and no recognisable highlight.
+  Not too much gain — a **missing geometry term**. F → 1 at grazing angles and nothing bounded the lobe, so it added light
+  everywhere. Adding Smith-GGX `G` (computed from `ndl` and `ndotv`) dropped it to **118.5**: bounded, energy-sane, and
+  **invisible** — because a point light subtends almost no solid angle at roughness 0.35.
+- Swept it to find where the term actually shows: roughness **0.25** with gain **2.0** gives max 254, **541 pixels over
+  250** — a distinct GGX hotspot on the floor where the key reflects. Roughness 0.12 gives *less* (max 248, 0 px over 250)
+  because a sharper lobe misses every sample. So the implementation is sound and the scene's lighting is what makes it
+  hard to see; the honest report is "correct and nearly invisible at the shipped gain".
+- `--spec=` and `--rough=` are the 8th connected flags (`flags_gate` now proves both change the picture).
+
 ---
 
 ## Standing gates

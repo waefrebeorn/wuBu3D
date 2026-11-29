@@ -18,6 +18,10 @@ typedef struct Frame {
     float *zb;
     float *nbuf;
     int w, h;
+    /* Specular gain, 0 = off. A frame that never asks for it shades exactly as it did before the term existed, which is
+       the only way a new lighting path can be added to a film that already has a baseline hash. */
+    float spec_gain;
+    float spec_rough;
     V3 lights[8];
     float lint[8];
     /* per-light colour, defaulted to white by frame_alloc. Zeroed instead, every scene would go black the first

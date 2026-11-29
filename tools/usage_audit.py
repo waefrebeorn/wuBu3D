@@ -78,6 +78,21 @@ def main():
     print(f"  TESTS ONLY  {len(testonly):4}  the wu_lut shape: implemented, gated, never shipped")
     print(f"  nothing     {len(unused):4}  declared and never called")
 
+    # The MODULE rollup, computed rather than eyeballed. A module is dead only when NONE of its prototypes has a
+    # production call site; counting module names that appear in the tests-only list instead gave "44 modules" against a
+    # real figure of a fraction of that, because `wu_shade` appears there for a couple of helpers while `shade_pixel`
+    # runs on every pixel of every frame.
+    prod_by = {}
+    for stem, _fn, _p, _t in prod:
+        prod_by[stem] = prod_by.get(stem, 0) + 1
+    seen = {stem for stem, _fn, _p, _t in prod + testonly + unused}
+    dead = sorted(s for s in seen if prod_by.get(s, 0) == 0)
+    print(f"\n  modules with NO production consumer: {len(dead)} of {len(seen)}")
+    for stem in dead:
+        n_test = sum(1 for s, _f, _p, _t in testonly if s == stem)
+        n_none = sum(1 for s, _f, _p, _t in unused if s == stem)
+        print(f"    {stem:16} {n_test:3} tests-only, {n_none:3} never called")
+
     if testonly:
         print("\n  tests only, by module:")
         by = {}

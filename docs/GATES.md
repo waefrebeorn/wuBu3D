@@ -14,7 +14,7 @@ file-list defects, and both looked like green ticks.
 | `abi_gate` | `libwu3d.so` dynamic symbol table, via `dlopen` + `dlsym` | 14 exported of 15 dyn syms | if a name is missing or localised, `dlsym` returns NULL and the probe fails |
 | `lua_gate` | C record vs Wua script, byte compare | 31,851,111 B | proven earlier: a shot whose exposure drifted → mismatch |
 | `wet_gate` | `.wet` applet vs `examples/film.lua` | 4.00 s / 3.60 s | proven earlier: applet must track an edited script |
-| `flags_gate` | 7 picture-changing flags vs a baseline hash | 7 flags | proven earlier: breaking the boil guard → `FAIL` |
+| `flags_gate` | 8 picture-changing flags vs a baseline hash | 8 flags | proven here: `spec` staged in a stale `film_lua` → `FAIL` until the binary was rebuilt |
 | `dupcheck` | `src/*.c` `src/*.h` `wua/*.c` `wua/*.h` | 485 functions / 131 files | found **47** real findings the moment `wua/` was added |
 
 ## Holes this audit closed

@@ -1,6 +1,7 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shade.h"
+#include "wu_brdf.h"      /* brdf_ggx_d / brdf_fresnel: the specular lobe, from the module that already had them */
 #include <string.h>
 #include <time.h>
 #if defined(__SSE__)
@@ -226,6 +227,30 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         sr += k * f->lcol[l].x;
         sg += k * f->lcol[l].y;
         sb += k * f->lcol[l].z;
+        /* GGX specular, from wu_brdf — a module that was complete, gated, and called by nothing outside the suite. A
+           lambert-plus-rim shader has no highlight at all, which is why every surface in the film read as paper.
+           Half-vector between the light and the eye, D from the microfacet distribution, F from Schlick, and the
+           standard 1/(4·n·l·n·v) denominator. `spec_gain == 0` skips the whole block, so a frame that does not ask for
+           it is byte-identical to the build before this existed. */
+        if (f->spec_gain > 0.0f) {
+            V3 vd2 = vsub(cam->eye, wp);
+            float vlen = sqrtf(vdot(vd2, vd2)) + 1e-6f;
+            V3 v = vmul(vd2, 1.0f / vlen);
+            V3 h = vadd(vmul(d, 1.0f / dist), v);
+            float hlen = sqrtf(vdot(h, h)) + 1e-6f;
+            h = vmul(h, 1.0f / hlen);
+            float ndoth = vdot(nrm, h);
+            float ndotv = vdot(nrm, v);
+            if (ndoth > 0.0f && ndotv > 0.0f) {
+                float rough = f->spec_rough > 0.0f ? f->spec_rough : 0.35f;
+                float dd = brdf_ggx_d(ndoth, rough);
+                float fr = brdf_fresnel(ndotv, 0.04f);
+                float spec = dd * fr / (4.0f * ndotv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
+                sr += spec * f->lcol[l].x;
+                sg += spec * f->lcol[l].y;
+                sb += spec * f->lcol[l].z;
+            }
+        }
     }
     /* the normal-offset sampler: this is the one place the surface normal is known, and without it a face near edge-on to
        the key shadows itself in a lattice of one dark spot per shadow texel */

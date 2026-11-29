@@ -210,8 +210,13 @@ int main(int argc, char **argv)
        ceiling flattens into the walls and the room loses the contrast that makes it a room. */
     float bounce = 20.0f;
     float bounce_y = -2.5f;
+    /* GGX specular, off by default: 0 is the pre-existing lambert+rim shader, so every baseline hash still holds. */
+    float spec = 0.0f;
+    float rough = 0.35f;
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce=", 9)) bounce = (float)atof(argv[i] + 9);
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce-y=", 11)) bounce_y = (float)atof(argv[i] + 11);
+    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--spec=", 7)) spec = (float)atof(argv[i] + 7);
+    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--rough=", 8)) rough = (float)atof(argv[i] + 8);
     ParticleSystem dust;
     int have_dust = 0;
     if (dust_cap > 0) {
@@ -278,6 +283,11 @@ int main(int argc, char **argv)
     /* budget 20 -> 10 sub-frames at 180 deg. Four samples over a ten-pixel sweep produced four distinct ghosts rather
        than a streak: the number of samples has to exceed the length of the smear in pixels or the blur reads as a
        stutter. This is the real cost curve of accumulation blur, and it belongs in the number, not in a comment. */
+    /* after the flags are parsed: the frame exists before argv has been read, so setting these next to frame_alloc
+       silently shaded with an unparsed 0 — the same ordering trap as the shot record's inherited exposure. */
+    f.spec_gain = spec;
+    f.spec_rough = rough;
+
     const int NS = blur ? shutter_samples(180.0f, 20) : 1;
     double *acc = blur ? (double *)calloc((size_t)W * H * 3, sizeof(double)) : NULL;
     if (blur && !acc) { printf("no accumulator\n"); return 1; }
