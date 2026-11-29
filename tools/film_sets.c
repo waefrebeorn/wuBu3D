@@ -347,19 +347,24 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            passes, so the set has to BE the four hundred: a wall of crates where the back wall used to be, plus
            a spill across the floor. Heights, depth and yaw come from index tables, never rand(), because a
            cartoon has to render the same pixels on every machine and every re-take. */
-        static const float col_x[7] = { -2.75f, -1.85f, -0.95f, -0.05f, 0.85f, 1.75f, 2.65f };
-        static const int   col_h[7] = { 3, 5, 4, 6, 4, 5, 3 };
-        for (int i = 0; i < 7; ++i) {
-            float z = (i & 1) ? -3.7f : -4.6f;
-            for (int k = 0; k < col_h[i]; ++k) {
-                float ang = 0.12f * (float)((i * 3 + k) % 5) - 0.24f;
-                float c = cosf(ang), sn = sinf(ang);
-                M4 m = m4_identity();
-                m.m[0] = c; m.m[2] = -sn; m.m[8] = sn; m.m[10] = c;
-                m.m[3] = col_x[i] + 0.035f * (float)((i + k) % 3);
-                m.m[7] = 0.55f + 1.10f * (float)k;
-                m.m[11] = z;
-                draw_mesh_deferred(f, cam, &s->box, m, 0);
+        static const float col_x[9] = { -3.30f, -2.45f, -1.60f, -0.75f, 0.10f, 0.95f, 1.80f, 2.65f, 3.50f };
+        static const int   col_h[9] = { 1, 2, 2, 1, 2, 2, 1, 2, 1 };
+        /* Two rows deep and no taller than the 3 m ceiling: the first version stacked six crates and the pile
+           grew through the roof, which reads as a broken set rather than as a hoard. */
+        for (int row = 0; row < 3; ++row) {
+            float z = -2.55f - 0.72f * (float)row;
+            for (int i = 0; i < 9; ++i) {
+                int h = col_h[(i + row) % 9];
+                for (int k = 0; k < h; ++k) {
+                    float ang = 0.07f * (float)((i * 3 + k + row) % 5) - 0.14f;
+                    float c = cosf(ang) * 0.85f, sn = sinf(ang) * 0.85f;
+                    M4 m = m4_identity();
+                    m.m[0] = c; m.m[2] = sn; m.m[5] = 0.85f; m.m[8] = -sn; m.m[10] = c;
+                    m.m[3] = col_x[i] + 0.03f * (float)((i + k) % 3) - 0.05f * (float)row;
+                    m.m[7] = 0.47f + 0.94f * (float)k;
+                    m.m[11] = z;
+                    draw_mesh_deferred(f, cam, &s->box, m, 0);
+                }
             }
         }
         /* the spill: three crates out in the room where a person would walk, so the floor reads as occupied */
@@ -374,15 +379,20 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         sh.root = node_new("root", v3(0, 0, 0));
         sh.count = 0;
         if (sh.root) {
-            for (int i = 0; i < 7; ++i)
-                for (int k = 0; k < col_h[i]; ++k) {
-                    Node *n = node_new("crate", v3(col_x[i], 0.55f + 1.10f * (float)k, (i & 1) ? -3.7f : -4.6f));
-                    if (!n) continue;
-                    n->has_mesh = 1;
-                    mesh_init(&n->mesh);
-                    mk_box(&n->mesh, v3(0, 0, 0), v3(0.55f, 0.55f, 0.55f), 92, 120, 96);
-                    node_add(sh.root, n);
+            for (int row = 0; row < 3; ++row) {
+                float z = -2.55f - 0.72f * (float)row;
+                for (int i = 0; i < 9; ++i) {
+                    int h = col_h[(i + row) % 9];
+                    for (int k = 0; k < h; ++k) {
+                        Node *n = node_new("crate", v3(col_x[i] - 0.05f * (float)row, 0.47f + 0.94f * (float)k, z));
+                        if (!n) continue;
+                        n->has_mesh = 1;
+                        mesh_init(&n->mesh);
+                        mk_box(&n->mesh, v3(0, 0, 0), v3(0.47f, 0.47f, 0.47f), 92, 120, 96);
+                        node_add(sh.root, n);
+                    }
                 }
+            }
             if (extra && extra->n > 0) {
                 Node *n = node_new("cast", extra_pos);
                 if (n) {
@@ -396,7 +406,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             f->shadow.pcf = 2;
             f->shadow.pcf_texels = 1.0f;
             f->shadow_radius = 0.45f;
-            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 80.0f, 0.060f);
+            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 40.0f, 0.060f);
             node_free(sh.root);
         }
     }

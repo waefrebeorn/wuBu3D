@@ -53,8 +53,14 @@ $(PICOBJ)/wua/%.o: $(WUA)/src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -fPIC -I$(WUA)/src -c $< -o $@
 
+# `lib` passed on a warm tree and failed on a cold one: PIC_WUA_SRC is a wildcard evaluated when this file is READ, so on
+# a fresh checkout it is empty — and the library then links build_pic/wua/*.o that were never scheduled ("cannot find
+# build_pic/wua/wb_lv_arena.o") a moment after the fetch recipe ran. Fetching has to happen before the wildcard is
+# evaluated, which means one recursive make. Verified from a clean clone: `make check` now builds the library first try.
 .PHONY: lib
-lib: libwu3d.so
+lib:
+	@test -f $(WUA)/src/wb_lv_value.c || sh scripts/fetch_wua.sh third_party
+	@$(MAKE) --no-print-directory libwu3d.so
 
 libwu3d.so: $(PIC_OBJS) $(PIC_WUA_OBJS)
 	sh scripts/fetch_wua.sh third_party
@@ -279,7 +285,7 @@ dead_modules:
 # libwu3d.so stops exporting wu_new/wu_prim, or the struct stops being opaque, this fails here instead of in a .NET
 # MissingMethodException on somebody's machine.
 .PHONY: abi_gate
-abi_gate: libwu3d.so
+abi_gate: lib
 	$(CC) $(CFLAGS) -Isrc -o abi_probe tools/abi_probe.c -ldl
 	@./abi_probe ./libwu3d.so && echo "abi_gate: PASS (dlopen + dlsym: wu_new, wu_prim, wu_free reachable by name)"
 

@@ -149,16 +149,16 @@ def cam_two(a, b, width_pad=2.6, eye_y=1.45, z_push=0.0):
     return (mid[0], eye_y, mid[2] + d + z_push), (mid[0], 1.18, mid[2])
 
 
-JR = (-0.85, 0.0, -1.75)
-WB = (0.95, 0.0, -1.90)
+JR = (-0.62, 0.0, -1.75)
+WB = (0.78, 0.0, -1.90)
 YAW_J = 0.42      # both faces angled toward the lens and toward each other
 YAW_W = -0.42
 WOODS_POS = (0.0, 0.0, -2.2)
 
 # each entry: dict(set, cam, look, dur|line, actors, pose, talker, night, light, expo)
 SHOTS = [
-    dict(name="open-wide", set="SIGN", cam=cam_two(JR, WB, width_pad=2.2, eye_y=1.55)[0],
-         look=(0.05, 1.25, -2.2), dur=3.2, j=((-4.2, 0.0, -1.75), JR, YAW_J), w=(WB, WB, YAW_W),
+    dict(name="open-wide", set="SIGN", cam=cam_two(JR, WB, width_pad=1.8, eye_y=1.42)[0],
+         look=(0.05, 1.25, -2.2), dur=3.2, j=((-1.95, 0.0, -1.75), JR, YAW_J), w=(WB, WB, YAW_W),
          pose_j="WALK", pose_w="STAND", talker=0, light=(0.42, 14.0), expo=0.85),
     dict(name="j1", set="SIGN", cam=cam_for(JR, 0.50, 0.30, side=0.05)[0], look=cam_for(JR, 0.50, 0.30)[1],
          line=0, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="TALK", pose_w="LISTEN", talker=1,
@@ -179,8 +179,8 @@ SHOTS = [
          look=(WOODS_POS[0], 1.22, WOODS_POS[2]), line=5, j=(WOODS_POS, WOODS_POS, 2.6),
          w=(WOODS_POS, WOODS_POS, 2.6), pose_j="STAND", pose_w="TALK", talker=2,
          light=(3.4, 9.0), expo=0.85, night=0),
-    dict(name="farm", set="WORKSHOP", cam=(1.20, 1.55, 1.30), look=(0.10, 1.10, -2.6), line=6,
-         j=(WB, WB, YAW_W), w=((0.55, 0.0, -1.55), (0.55, 0.0, -1.55), -0.55), pose_j="LISTEN", pose_w="POINT",
+    dict(name="farm", set="WORKSHOP", cam=(1.05, 1.55, 2.35), look=(0.02, 1.05, -2.55), line=6,
+         j=((0.85, 0.0, -1.95), (0.85, 0.0, -1.95), -0.45), w=((-0.45, 0.0, -2.15), (-0.45, 0.0, -2.15), 0.55), pose_j="LISTEN", pose_w="POINT",
          talker=2, light=(0.62, 11.0), expo=0.85),
     dict(name="j3", set="SIGN", cam=cam_for(JR, 0.74, 0.24)[0], look=cam_for(JR, 0.74, 0.24)[1],
          line=7, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LEAN", pose_w="LISTEN", talker=1,
