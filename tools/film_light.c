@@ -40,6 +40,41 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         return rig;
     }
 
+    if (r->set == WU_SET_RAIL) {
+        /* DUSK. A signal only matters when it is the brightest thing in the frame, so the key is a low warm sun
+           behind the mast, the ambient is blue and thin, and the fog does the rest. */
+        frame_clear(f, 32, 36, 54);
+        glow_clear(f);
+        rig_three_point(rig, v3(-6.0f, 4.2f, -5.0f), 5.2f, 2.6f,
+                        v3(1.00f, 0.70f, 0.42f),
+                        v3(0.44f, 0.52f, 0.82f),
+                        v3(0.90f, 0.62f, 0.40f));
+        rig_add(rig, v3(0.0f, 0.2f, 3.0f), 6.0f, v3(0.16f, 0.18f, 0.26f));
+        f->fogd = 0.030f; f->fogh = 0.30f; f->fogc = v3(0.30f, 0.31f, 0.42f);
+        f->amb_sky    = v3(0.19f, 0.22f, 0.32f);
+        f->amb_ground = v3(0.13f, 0.13f, 0.14f);
+        f->shadow_floor = 0.25f;
+        return rig;
+    }
+
+    if (r->set == WU_SET_CITY) {
+        /* DAYLIGHT, NEUTRAL. The woodland's daylight is tuned for green: a grass bounce and a canopy. A street is
+           asphalt, concrete and glass, so the bounce is grey, the sky is paler and the haze is the colour of distance
+           rather than of leaves. Same sun, different world. */
+        frame_clear(f, 150, 178, 212);
+        glow_clear(f);
+        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 5.2f, 2.4f,
+                        v3(1.00f, 0.97f, 0.90f),
+                        v3(0.72f, 0.80f, 0.98f),
+                        v3(0.94f, 0.92f, 0.86f));
+        rig_add(rig, v3(0.0f, -0.5f, -3.0f), 7.0f, v3(0.50f, 0.52f, 0.56f));   /* asphalt bounce */
+        f->fogd = 0.018f; f->fogh = 0.05f; f->fogc = v3(0.66f, 0.74f, 0.88f);
+        f->amb_sky    = v3(0.24f, 0.29f, 0.40f);
+        f->amb_ground = v3(0.22f, 0.22f, 0.24f);
+        f->shadow_floor = 0.30f;
+        return rig;
+    }
+
     if (r->set == WU_SET_WOODS) {
         /* DAYLIGHT. The room's rig is a dim key plus a grey bounce, which is right for an interior and makes a woodland
            read as night. An exterior gets a sky colour and a sun. Sky is the clear colour: there is no skybox yet, and a
@@ -96,7 +131,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
 
 void film_light_after(Frame *f, const Cam *cam, int set, int night)
 {
-    if (!f || set != WU_SET_WOODS) return;
+    if (!f || (set != WU_SET_WOODS && set != WU_SET_CITY)) return;
     if (night) return;        /* the night rig is a moon and torches; there is no directional sun to mark */
     /* Light 0 is the sun: directional, so the treeline is lit by the same sun as the foreground instead of 1/(1+d^2) of
        it. Its intensity is a RADIANCE — the preset's value is gain*(1+d^2) (~213 at 9 m) because the shader was going to
@@ -115,6 +150,12 @@ void film_light_after(Frame *f, const Cam *cam, int set, int night)
        own body hid it; from the left the shadows cross the frame in front of the subject and he reads as standing on the
        ground. The trunk shadows landing across the grass are the same light doing its job. */
     f->lights[0] = vadd(cam->eye, v3(-46.0f, 52.0f, 18.0f));
+    if (set == WU_SET_CITY) {
+        /* the street's sun is higher and further left: a city canyon throws the shadow of a tower across the road,
+           and at 45 degrees the car and the stand sat in one flat pool of light */
+        f->lint[0] = 0.95f;
+        f->lights[0] = vadd(cam->eye, v3(-30.0f, 62.0f, 14.0f));
+    }
 }
 
 int film_light_sky(const FilmShot *shot, Sky *out)

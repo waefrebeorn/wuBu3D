@@ -10,23 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-struct FilmSets {
-    uint8_t sign_px[512 * 256 * 3];
-    uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
-    uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
-    uint8_t dirt_px[8 * 8 * 3];    /* night ground: warm torchlight on green grass goes olive, on dirt it stays warm */
-    Tex dirt_tex;
-    Tex grass_tex;
-    Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;
-    Mesh box;
-    Mesh trunk;        /* woodland: a tall brown post, instanced seven times per shot */
-    Mesh branch;       /* woodland: a low limb, for the climbing shots */
-    Mesh tree;         /* woodland: trunk + canopy as ONE mesh, so a tree is an instance and not a post */
-    Mesh bare;         /* woodland: a trunk with no canopy — the far band, where a canopy is a few pixels of green */
-    float one[3];
-};
-
-
+#include "film_sets_priv.h"   /* struct FilmSets + the street lane across the seam */
 
 static void build_sign(uint8_t *sign_px)
 {
@@ -42,6 +26,7 @@ FilmSets *film_sets_new(void)
     FilmSets *s = (FilmSets *)calloc(1, sizeof *s);
     if (!s) return NULL;
     build_sign(s->sign_px);
+    film_street_init(s);   /* the street sign tiles and the car mesh (tools/film_street.c) */
 
     /* Woodland furniture. Bark is a dark warm brown and the limbs a shade lighter; both are plain boxes because at these
        distances a cylinder would cost six times the quads for a silhouette nobody can tell apart on a phone. */
@@ -130,6 +115,7 @@ void film_sets_free(FilmSets *s)
     mesh_free(&s->tree);
     mesh_free(&s->bare);
     mesh_free(&s->branch);
+    film_street_free(s);   /* the lane owns the car mesh */
     free(s);
 }
 
@@ -342,74 +328,13 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
     }
-    if (shot->set == WU_SET_WORKSHOP) {
-        /* THE RENDER FARM. The joke of the film is a character who answers "one cartoon" with four hundred
-           passes, so the set has to BE the four hundred: a wall of crates where the back wall used to be, plus
-           a spill across the floor. Heights, depth and yaw come from index tables, never rand(), because a
-           cartoon has to render the same pixels on every machine and every re-take. */
-        static const float col_x[9] = { -3.30f, -2.45f, -1.60f, -0.75f, 0.10f, 0.95f, 1.80f, 2.65f, 3.50f };
-        static const int   col_h[9] = { 1, 2, 2, 1, 2, 2, 1, 2, 1 };
-        /* Two rows deep and no taller than the 3 m ceiling: the first version stacked six crates and the pile
-           grew through the roof, which reads as a broken set rather than as a hoard. */
-        for (int row = 0; row < 3; ++row) {
-            float z = -2.55f - 0.72f * (float)row;
-            for (int i = 0; i < 9; ++i) {
-                int h = col_h[(i + row) % 9];
-                for (int k = 0; k < h; ++k) {
-                    float ang = 0.07f * (float)((i * 3 + k + row) % 5) - 0.14f;
-                    float c = cosf(ang) * 0.85f, sn = sinf(ang) * 0.85f;
-                    M4 m = m4_identity();
-                    m.m[0] = c; m.m[2] = sn; m.m[5] = 0.85f; m.m[8] = -sn; m.m[10] = c;
-                    m.m[3] = col_x[i] + 0.03f * (float)((i + k) % 3) - 0.05f * (float)row;
-                    m.m[7] = 0.47f + 0.94f * (float)k;
-                    m.m[11] = z;
-                    draw_mesh_deferred(f, cam, &s->box, m, 0);
-                }
-            }
-        }
-        /* the spill: three crates out in the room where a person would walk, so the floor reads as occupied */
-        static const float spill[3][3] = { { -2.05f, 0.0f, -1.45f }, { 1.95f, 0.0f, -2.05f }, { 2.35f, 0.55f, -2.05f } };
-        for (int i = 0; i < 3; ++i) {
-            M4 m = m4_identity();
-            m.m[3] = spill[i][0]; m.m[7] = 0.55f + spill[i][1]; m.m[11] = spill[i][2];
-            draw_mesh_deferred(f, cam, &s->box, m, 0);
-        }
-        /* the crates cast, or the pile floats: same engine pass the props shot uses, with a taller scene */
-        Scene sh;
-        sh.root = node_new("root", v3(0, 0, 0));
-        sh.count = 0;
-        if (sh.root) {
-            for (int row = 0; row < 3; ++row) {
-                float z = -2.55f - 0.72f * (float)row;
-                for (int i = 0; i < 9; ++i) {
-                    int h = col_h[(i + row) % 9];
-                    for (int k = 0; k < h; ++k) {
-                        Node *n = node_new("crate", v3(col_x[i] - 0.05f * (float)row, 0.47f + 0.94f * (float)k, z));
-                        if (!n) continue;
-                        n->has_mesh = 1;
-                        mesh_init(&n->mesh);
-                        mk_box(&n->mesh, v3(0, 0, 0), v3(0.47f, 0.47f, 0.47f), 92, 120, 96);
-                        node_add(sh.root, n);
-                    }
-                }
-            }
-            if (extra && extra->n > 0) {
-                Node *n = node_new("cast", extra_pos);
-                if (n) {
-                    n->has_mesh = 1;
-                    mesh_init(&n->mesh);
-                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, extra->q[i]);
-                    node_add(sh.root, n);
-                }
-            }
-            scene_update(&sh);
-            f->shadow.pcf = 2;
-            f->shadow.pcf_texels = 1.0f;
-            f->shadow_radius = 0.45f;
-            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 40.0f, 0.060f);
-            node_free(sh.root);
-        }
-    }
+
+#ifndef WU_NO_STREET_LANE
+    /* WU_SET_RAIL, WU_SET_CITY and WU_SET_WORKSHOP live in tools/film_street.c. The per-shot switches were
+       already set by the host; this is the one call that used to be three hundred lines. */
+    film_street_draw(f, cam, shot, s, local, dur, extra, extra_pos);
+#endif
+
     if (shot->set == WU_SET_BOXES) {
         /* two boxes as meshes, so the lit path is exercised next to the quads rather than instead of them */
         /* deferred frame, so the mesh must fill the G-buffer; draw_mesh_forward would shade into rgb and then be

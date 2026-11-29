@@ -354,7 +354,8 @@ def main():
         f.write("typedef struct {\n    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
                 "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
                 "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
-                "    float light_strength, light_dist, expo;\n} ToonShot;\n\n")
+                "    float light_strength, light_dist, expo;\n"
+                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n} ToonShot;\n\n")
         f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
         f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
         f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(shot_records))
@@ -364,7 +365,7 @@ def main():
             f.write("    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, "
                     "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, "
                     "%.3ff,%.3ff, %.3ff, "
-                    "%d, %d, %d, %d, %.3ff, %d, %.3ff, %.1ff, %.3ff },\n" % (
+                    "%d, %d, %d, %d, %.3ff, %d, %.3ff, %.1ff, %.3ff, NULL, NULL, NULL, 0, 0, 0, 0, NULL, { 0.0f, 0.0f, 0.0f }, -999.0f, 1 },\n" % (
                         SETS[r["set"]], r["dur"], r["cam"][0], r["cam"][1], r["cam"][2],
                         r["look"][0], r["look"][1], r["look"][2], FOV,
                         js[0], js[2], je[0], je[2], jy,

@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""film2_build.py — "NPCs Don't Stop Walking", the second MAIN ST film.
+
+Follows the genre formula (docs/STORY_FORMULA.md): rule stated as fact, hook first, life under it, the one kid,
+but one day, crisis in visible steps, twist that uses the rule against itself, cliffhanger. The devices from ref
+16 carry the plot: the tag over a head IS the character's identity, so when the tag edits, the character is being
+edited.
+
+Reuses the synthesiser and I/O from tools/why_build.py rather than copying them.
+"""
+import asyncio
+import json
+import os
+import sys
+import wave
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import why_build as W        # sh, say, write_wav, read_wav, words_of, norm, sfx_*
+
+ROOT = os.path.dirname(HERE)
+TMP = "/tmp/film2"
+FPS, FOV, W_, H_ = 30, 58.0, 540, 960
+RATE = 48000
+VOICE = "en-US-GuyNeural"
+os.makedirs(TMP, exist_ok=True)
+
+NARRATION = (
+    "At 9:14 I stopped walking. The street kept going without me. "
+    "In this town, everybody is an NPC, and NPCs walk their route. Stop walking, and the town deletes you. "
+    "My route was four metres long. Stand. Smile. Sell a dog. Stand. "
+    "I knew every crack in that pavement. "
+    "Then one Tuesday, the car did not come. So I went to look. "
+    "The town noticed at 9:14. It did not shout. It edited. "
+    "First my name went. Then the stand. Then me. "
+    "So I grabbed a route that was not mine. The town put me back. "
+    "New route. New name. I sell hot dogs on Main Street. "
+    "The car came back at 9:15. It has a name tag now. So do I."
+)
+
+SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
+POSES = {"STAND": 0, "TALK": 1, "POINT": 2, "SHRUG": 3, "WALK": 4, "LEAN": 5, "LISTEN": 6}
+FAR = (40.0, 0.0, 40.0)
+WUBU = (0.15, 0.0, 0.15)
+NEWGUY = (0.55, 0.0, -0.10)
+ROW = [(-4.30, 0.0, -0.95), (-3.30, 0.0, -0.95), (-2.30, 0.0, -0.95), (-1.30, 0.0, -0.95)]
+
+
+def beat(text, name, cam, look, a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAND", tag_a="", tag_b="",
+         panel="", fx=0, tag_c=None, tagc=(0.0, 0.0, 0.0), car_x=-999.0, stand_on=1):
+    return dict(text=text, name=name, set="CITY", cam=cam, look=look, a=a, b=b, pa=pa, pb=pb,
+                tag_a=tag_a, tag_b=tag_b, panel=panel, fx=fx, lamp=0, tx=0, two=0,
+                tag_c=tag_c, tagc=tagc, car_x=car_x, stand_on=stand_on)
+
+
+BEATS = [
+    beat("At 9:14 I stopped walking.", "hook", (0.55, 0.42, 3.10), (0.20, 0.30, 0.10),
+         a=(WUBU, 0.10), tag_a="WUBU  [NPC 8]"),
+    beat("The street kept going without me.", "pass", (-1.40, 1.45, 4.20), (-2.60, 1.10, -1.10),
+         a=(WUBU, 0.10), b=(ROW[1], -2.55), tag_a="WUBU  [NPC 8]", tag_b="CITIZEN  [NPC]"),
+    beat("In this town, everybody is an NPC, and NPCs walk their route.", "rule", (-4.60, 1.50, 3.60), (-4.30, 1.15, -1.10),
+         a=(ROW[0], -2.5), b=(ROW[1], -2.5), tag_a="CITIZEN  [NPC 3]", tag_b="CITIZEN  [NPC 5]"),
+    beat("Stop walking, and the town deletes you.", "delete", (0.90, 1.50, 3.20), (0.40, 1.10, -1.40),
+         panel="RULE: ROUTE REQUIRED|STATUS: ENFORCED|EXCEPTIONS: 0"),
+    beat("My route was four metres long.", "route", (-0.20, 1.62, 4.60), (-2.00, 1.05, -0.80),
+         a=(WUBU, 0.20), tag_a="WUBU  [NPC 8]"),
+    beat("Stand.", "v1", (-1.60, 1.35, 1.60), (-2.10, 1.05, -0.80), a=(WUBU, 0.30), tag_a="WUBU  [NPC 8]"),
+    beat("Smile.", "v2", (-1.85, 1.50, 1.35), (-2.05, 1.45, -0.80), a=(WUBU, 0.10)),
+    beat("Sell a dog. Stand.", "v3", (-0.60, 1.40, 2.40), (-1.95, 0.95, -0.80), a=(WUBU, 0.25), tag_a="WUBU  [NPC 8]"),
+    # a floor-level lens on bare sidewalk is a white rectangle with no information in it; the crack is
+    # better sold by the narrator looking down at it than by a close-up of the material
+    beat("I knew every crack in that pavement.", "pave", (-0.30, 1.50, 2.20), (-0.10, 1.10, -0.60),
+         a=(WUBU, 0.30), pa="POINT"),
+    beat("Then one Tuesday, the car did not come.", "nocome", (0.40, 1.55, 2.30), (-1.20, 0.85, -7.10),
+         car_x=-60.0),
+    beat("So I went to look.", "look", (1.90, 1.42, 2.60), (0.20, 1.00, -1.60), a=(WUBU, 0.55), pa="WALK",
+         tag_a="WUBU  [NPC 8]"),
+    beat("The town noticed at 9:14.", "noticed", (1.10, 1.45, 1.80), (0.30, 1.10, -1.60),
+         panel="NPC 8: OFF ROUTE|TIME: 09:14|ACTION: PENDING", fx=2),
+    beat("It did not shout. It edited.", "edited", (-5.20, 1.45, 2.90), (-5.20, 1.15, -1.10),
+         a=(ROW[0], -2.5), tag_a="[ ]"),
+    beat("First my name went.", "name", (0.35, 1.45, 2.20), (0.20, 1.25, -1.60),
+         a=(WUBU, 0.10), tag_a="[ ]", fx=1),
+    beat("Then the stand.", "gone", (-0.60, 1.40, 2.60), (-1.95, 0.85, -0.85), stand_on=0),
+    beat("Then me.", "me", (0.40, 1.42, 2.10), (0.20, 1.20, -1.60),
+         a=(WUBU, 0.05), tag_a="", fx=1),
+    beat("So I grabbed a route that was not mine.", "grab", (-3.20, 1.45, 3.40), (-3.30, 1.10, -1.00),
+         a=(WUBU, 0.0), b=(ROW[2], -2.5), pa="WALK", tag_a="[ ]", tag_b="CITIZEN  [NPC 5]"),
+    beat("The town put me back.", "back", (0.20, 1.50, 2.60), (0.20, 1.10, -1.60),
+         panel="NPC 3: ROUTE OK|NAME: ASSIGNED|STATUS: STABLE"),
+    beat("New route. New name.", "newname", (0.20, 1.45, 2.30), (0.20, 1.30, -1.60),
+         a=(WUBU, 0.10), tag_a="CITIZEN  [NPC 3]"),
+    beat("I sell hot dogs on Main Street.", "sell", (0.75, 1.58, 5.40), (0.05, 1.15, -0.60),
+         a=(WUBU, 0.25), tag_a="CITIZEN  [NPC 3]"),
+    beat("The car came back at 9:15.", "came", (1.90, 1.35, -2.60), (-1.20, 0.85, -7.10), car_x=-2.60),
+    beat("It has a name tag now.", "cartag", (1.40, 1.30, -3.20), (-2.20, 1.05, -7.10), car_x=-2.60,
+         tag_c="TRAFFIC  [NPC 3]", tagc=(-2.20, 1.55, -7.10)),
+    beat("So do I.", "sodo", (0.30, 1.42, 2.20), (0.20, 1.30, -1.60),
+         a=(WUBU, 0.10), tag_a="CITIZEN  [NPC 3]"),
+]
+
+
+def main():
+    W.TMP = TMP
+    # voice: same recipe as why_build, but this film's narration
+    mp3 = f"{TMP}/vo.mp3"
+    if not os.path.exists(mp3):
+        asyncio.run(W.say(NARRATION, mp3))
+        W.sh(f"ffmpeg -v error -y -i {mp3} -ac 1 -ar {RATE} {TMP}/vo.wav")
+    else:
+        W.sh(f"ffmpeg -v error -y -i {mp3} -ac 1 -ar {RATE} {TMP}/vo.wav")
+    x = W.read_wav(f"{TMP}/vo.wav")
+    a = np.abs(x)
+    loud = np.where(a > 0.02)[0]
+    if len(loud):
+        x = x[max(0, loud[0] - int(0.05 * RATE)): min(len(x), loud[-1] + int(0.12 * RATE))]
+    x = x * (0.88 / (float(np.abs(x).max()) or 1.0))
+    W.write_wav(f"{TMP}/vo.wav", x)
+    voice = x
+    print(f"voice: {len(voice)/RATE:.2f}s, {len(NARRATION.split())} words")
+
+    wpath = f"{TMP}/words.json"
+    if os.path.exists(wpath):
+        words = json.load(open(wpath))
+    else:
+        from faster_whisper import WhisperModel
+        m = WhisperModel("small.en", device="cpu", compute_type="int8")
+        segs, _ = m.transcribe(f"{TMP}/vo.wav", word_timestamps=True, language="en", vad_filter=False, beam_size=1)
+        words = [{"w": w.word.strip(), "t0": float(w.start), "t1": float(w.end)} for s in segs for w in (s.words or [])]
+        json.dump(words, open(wpath, "w"))
+
+    # Framing: author a distance CLASS per beat, not a camera position, and let framing_cam's own constants
+    # (subject 1.92 m, eye 1.55 m) place the lens. Hand-authored cam/look values kept cropping the head and
+    # filling the bottom half of the frame with sidewalk, because "0.42 m eye height at 3 m" is a floor shot.
+    import math as _m
+    CLOSE = {"hook", "still", "name", "delete", "stand", "sell", "sodo", "came", "cartag", "route", "look"}
+    for bb in BEATS:
+        ax_, az_, _ = (bb["a"][0][0], bb["a"][0][2], 0) if isinstance(bb["a"][0], tuple) else (bb["a"][0], bb["a"][1], 0)
+        if ax_ > 35.0:
+            continue
+        frac = 0.62 if bb["name"] in CLOSE else 0.34
+        d = 1.92 / (2.0 * _m.tan(_m.radians(58.0) / 2.0) * frac)
+        az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        bb["cam"] = (ax_ + _m.sin(az) * d, 1.55, az_ + _m.cos(az) * d)
+        bb["look"] = (ax_, 1.26, az_)
+
+    beats = W.align_beats(BEATS, words)
+
+    for i, b in enumerate(beats):
+        b["start"] = 0.0 if i == 0 else b["t0"] - 0.18
+        b["end"] = (beats[i + 1]["t0"] - 0.18) if i + 1 < len(beats) else (b["t1"] + 1.40)
+    # monotone and long enough to cut to: a loosely-matched single word can end AFTER the next beat starts,
+    # which produced a negative duration and a shot the film record rejected
+    for i, b in enumerate(beats):
+        if i > 0:
+            b["start"] = max(b["start"], beats[i - 1]["start"] + 0.45)
+        b["end"] = max(b["end"], b["start"] + 0.45)
+    total = beats[-1]["end"]
+
+    caps = []
+    for b in beats:
+        auth = [w.strip(",.:;") for w in b["text"].split() if W.norm(w)]
+        ws = words[b["wi"]: b["wi"] + b["wn"]]
+        if len(ws) == len(auth):
+            times = [(w["t0"], w["t1"]) for w in ws]
+        else:
+            span = max(0.05, b["t1"] - b["t0"])
+            times = [(b["t0"] + span * i / len(auth), b["t0"] + span * (i + 1) / len(auth)) for i in range(len(auth))]
+        cur, curt = [auth[0]], [times[0]]
+        for w, t in zip(auth[1:], times[1:]):
+            if (len(cur) >= 2 and not (len(cur) == 2 and len(w) <= 3)) or (t[0] - curt[-1][1] > 0.28):
+                caps.append((" ".join(cur).upper(), curt[0][0], t[0]))
+                cur, curt = [w], [t]
+            else:
+                cur.append(w)
+                curt.append(t)
+        caps.append((" ".join(cur).upper(), curt[0][0], curt[-1][1]))
+
+    last = 0.0
+    for i, (txt, a, bb) in enumerate(caps):
+        a = max(a, last)
+        bb = max(bb, a + 0.18)
+        caps[i] = (txt, a, bb)
+        last = bb
+
+    with open(os.path.join(HERE, "film2_script.h"), "w") as f:
+        f.write("/* GENERATED by tools/film2_build.py — do not edit. */\n#ifndef FILM2_SCRIPT_H\n#define FILM2_SCRIPT_H\n\n")
+        f.write(f"#define TOON_SHOT_N {len(beats)}\n#define TOON_W {W_}\n#define TOON_H {H_}\n#define TOON_ENV_RATE 60\n")
+        f.write(f"#define TOON_TOTAL {total:.3f}f\n#define TOON_ENV_N 0\n\n")
+        f.write("typedef struct {\n    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
+                "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
+                "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
+                "    float light_strength, light_dist, expo;\n"
+                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
+                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n} ToonShot;\n\n")
+        f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
+        f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
+        f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))
+        for b in beats:
+            a_, ayaw = b["a"]
+            bb, byaw = b["b"]
+            f.write('    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, '
+                    '%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, '
+                    '%d, %d, %d, -1, 0.000f, 0, %.3ff, %.1ff, 0.660f, '
+                    '"%s", "%s", "%s", %d, 0, 0, 0, "%s", {%.3ff,%.3ff,%.3ff}, %.3ff, %d },\n' % (
+                        SETS["CITY"], b["end"] - b["start"],
+                        b["cam"][0], b["cam"][1], b["cam"][2], b["look"][0], b["look"][1], b["look"][2], FOV,
+                        a_[0], a_[2], a_[0], a_[2], ayaw,
+                        bb[0], bb[2], byaw,
+                        POSES[b["pa"]], POSES[b["pb"]], 0,
+                        0.85, 14.0,
+                        b["tag_a"], b["tag_b"], b["panel"], b["fx"],
+                        b["tag_c"] or "", *b["tagc"], b["car_x"], b["stand_on"]))
+        f.write("};\n\n")
+        f.write("static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };\n")
+        f.write("static const float TOON_ENV[1] = { 0.0f };\n\n")
+        f.write("#define TOON_CAPTION_N %d\n" % len(caps))
+        f.write("static const ToonCaption TOON_CAPTION[%d] = {\n" % len(caps))
+        for text, t0, t1 in caps:
+            f.write('    { "%s", %.3ff, %.3ff },\n' % (text.replace('"', "'"), max(0.0, t0), t1))
+        f.write("};\n\n#endif\n")
+
+    # audio
+    n = int((total + 0.4) * RATE)
+    bus = np.zeros(n, dtype=np.float32)
+    bus[: len(voice)] += voice[: n]
+    tt = np.arange(n) / RATE
+    rng = np.random.default_rng(21)
+
+    def add(src, at):
+        i0 = int(max(0.0, at) * RATE)
+        ln = min(len(src), n - i0)
+        if ln > 0:
+            bus[i0:i0 + ln] += src[:ln]
+
+    bed = np.convolve(rng.standard_normal(n).astype(np.float32), np.ones(700, dtype=np.float32) / 700.0, mode="same")
+    bed = bed * (0.055 + 0.018 * np.sin(2 * np.pi * 0.06 * tt)).astype(np.float32)
+    for i in range(int(total / 1.6) + 1):
+        f0 = [220.0, 261.63, 196.0, 174.61][i % 4]
+        ln = int(1.5 * RATE); t = np.arange(ln) / RATE
+        env = np.minimum(1.0, t * 8.0) * np.exp(-t * 1.7)
+        add((0.030 * env * (np.sin(2 * np.pi * f0 * t) + 0.3 * np.sin(4 * np.pi * f0 * t))).astype(np.float32), i * 1.6)
+
+    for b in beats:
+        nm = b["name"]
+        if nm == "hook":
+            add(W.sfx_tick(f=1800.0, amp=0.10), b["start"] + 0.1)
+            add(W.sfx_rumble(dur=1.2, amp=0.09), b["start"])
+        elif nm in ("pass", "rule", "grab"):
+            add(W.sfx_rumble(dur=1.0, amp=0.06), b["start"])
+        elif nm == "delete" or nm == "back":
+            add(W.sfx_clank(amp=0.10, f=760.0), b["start"] + 0.2)
+        elif nm in ("v1", "v2", "v3"):
+            add(W.sfx_tick(f=2200.0, amp=0.07), b["start"] + 0.08)
+        elif nm == "pave":
+            add(W.sfx_rumble(dur=1.4, amp=0.07), b["start"])
+        elif nm == "noticed" or nm == "edited":
+            add(W.sfx_clank(amp=0.13, f=520.0), b["start"] + 0.15)
+        elif nm == "gone" or nm == "me":
+            add(W.sfx_crash(dur=0.5, amp=0.16), b["start"] + 0.1)
+        elif nm == "came" or nm == "cartag":
+            add(W.sfx_rumble(dur=1.3, amp=0.11), b["start"] - 0.1)
+        elif nm == "sodo":
+            add(W.sfx_crash(dur=1.1, amp=0.26), b["start"])
+        if b["fx"]:
+            add(W.sfx_clank(amp=0.09, f=420.0), b["start"])
+
+    vmask = np.abs(voice[: n]) if len(voice) >= n else np.pad(np.abs(voice), (0, n - len(voice)))
+    duck = np.clip(1.0 - 1.5 * np.convolve(vmask, np.ones(1200, dtype=np.float32) / 1200.0, mode="same"), 0.40, 1.0)
+    mix = bus * 0.94 + bed * duck
+    mix = np.tanh(mix * 1.1) * 0.94
+    W.write_wav(f"{TMP}/mix_final.wav", mix)
+    print(f"mix peak {np.abs(mix).max():.3f} rms {np.sqrt((mix**2).mean()):.3f}")
+    print(f"total {total:.2f}s, {int(total*FPS+0.5)} frames, {len(caps)} captions")
+
+
+if __name__ == "__main__":
+    main()

@@ -25,6 +25,16 @@ void      film_sets_free(FilmSets *);
    not a FilmCast so this module never learns what a cast is: a set knows about props, not about who is walking through.
    `extra_pos` is where that mesh stands. The mesh is authored around its own origin, so without the position the
    character cast its shadow at the world origin while standing three metres away — which reads as a floating body. */
+/* Per-shot properties of WU_SET_RAIL. A signal's lamp state and a train's position belong to the shot, but they
+   are not worth a field on FilmShot: every other caller would have to learn about a railway to render a room. */
+void film_set_lamp(int state);           /* 0 = red+white, 1 = red+green, 2 = red+amber+green */
+void film_set_train(int x10, int two);   /* train centre in tenths of a metre; two = a second train nose-to-nose */
+void film_set_car(float x);              /* MAIN STREET: park the car at x instead of driving it on the clock (-999 = clock) */
+void film_set_stand(int on);                          /* 0 = the hot dog stand is gone (the town edited it out) */
+void film_set_cover(int on);
+void film_set_signmode(int m);
+void film_set_hydrant(int body, int cap);             /* body/cap codes, NFPA 291 presets (see docs/FILM7_HYDRANT.md) */
+
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night);
 

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""film6_build.py — "Why Stop Signs Are Eight-Sided" (docs/FILM6_STOPSIGN.md).
+
+The argument is a silhouette: eight sides is a shape no other sign uses, so a stop sign can be read from
+behind. The set draws the sign from `film_set_signmode(m)` (1 octagon red, 2 octagon yellow, 3 square,
+4 circle) so the film can show the shapes it is comparing instead of describing them.
+"""
+import asyncio
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import why_build as W
+
+TMP = "/tmp/film6"
+FPS, FOV, W_, H_ = 30, 58.0, 540, 960
+RATE = 48000
+os.makedirs(TMP, exist_ok=True)
+
+NARRATION = (
+    "You are looking at the back of a stop sign. "
+    "You still know what it is, and that is the whole design. "
+    "Detroit, 1914. A police sergeant with a piece of plywood. "
+    "He cut the corners off, so it would not look like anything else. "
+    "In 1922, a committee had to standardise it. "
+    "They chose eight sides. A shape nothing else uses. "
+    "So from behind, a stop sign is still a stop sign. "
+    "And for thirty years, American ones were yellow. "
+    "Red came in 1954, with the manual that also required reflectors. "
+    "The rule they wrote: the shape of the sign will indicate what it will mean. "
+    "Eight sides. Because the shape has to work when the words do not."
+)
+
+SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
+POSES = {"STAND": 0, "TALK": 1, "POINT": 2, "SHRUG": 3, "WALK": 4, "LEAN": 5, "LISTEN": 6}
+SIGN = (-1.70, -4.40)          # where film_set_signmode puts the post
+
+
+def b(text, name, pose="TALK", at=(0.30, -1.60), sign=0, panel="", tag_a="", car=-80.0, frac=0.42):
+    return dict(text=text, name=name, pose=pose, at=at, sign=sign, panel=panel, tag_a=tag_a,
+                car=car, frac=frac)
+
+
+BEATS = [
+    b("You are looking at the back of a stop sign.", "back", "POINT", (SIGN[0] + 1.10, SIGN[1] + 0.20), 1,
+      tag_a="THE BACK", frac=0.40),
+    b("You still know what it is, and that is the whole design.", "shape", "TALK", (SIGN[0] + 1.10, SIGN[1] + 0.20), 1),
+    b("Detroit, 1914. A police sergeant with a piece of plywood.", "1914", "POINT", (0.40, -1.40), 0,
+      tag_a="DETROIT 1914"),
+    b("He cut the corners off, so it would not look like anything else.", "corners", "POINT",
+      (SIGN[0] + 1.10, SIGN[1] + 0.20), 1, panel="CORNERS|CUT OFF|NOT LIKE THE OTHERS"),
+    b("In 1922, a committee had to standardise it.", "1922", "TALK", (0.40, -1.40), 0, tag_a="AASHO 1922"),
+    b("They chose eight sides. A shape nothing else uses.", "eight", "POINT", (SIGN[0] + 1.05, SIGN[1] + 0.20), 1,
+      panel="EIGHT SIDES|NO OTHER SIGN|USES THIS SHAPE"),
+    b("So from behind, a stop sign is still a stop sign.", "behind", "POINT", (SIGN[0] + 1.10, SIGN[1] - 1.30), 1,
+      tag_a="STILL A STOP SIGN"),
+    b("And for thirty years, American ones were yellow.", "yellow", "TALK", (SIGN[0] + 1.10, SIGN[1] + 0.20), 2,
+      panel="YELLOW|1927-1954"),
+    b("Red came in 1954, with the manual that also required reflectors.", "1954", "POINT",
+      (SIGN[0] + 1.10, SIGN[1] + 0.20), 1, panel="RED|1954|MUTCD"),
+    b("The rule they wrote: the shape of the sign will indicate what it will mean.", "rule", "TALK",
+      (0.40, -1.40), 1, panel="THE SHAPE|INDICATES|THE MEANING"),
+    b("Eight sides. Because the shape has to work when the words do not.", "end", "POINT",
+      (SIGN[0] + 1.10, SIGN[1] + 0.20), 1, frac=0.34),
+]
+
+
+def main():
+    W.TMP = TMP
+    mp3 = f"{TMP}/vo.mp3"
+    if not os.path.exists(mp3):
+        asyncio.run(W.say(NARRATION, mp3))
+    W.sh(f"ffmpeg -v error -y -i {mp3} -ac 1 -ar {RATE} {TMP}/vo.wav")
+    x = W.read_wav(f"{TMP}/vo.wav")
+    a = np.abs(x)
+    loud = np.where(a > 0.02)[0]
+    if len(loud):
+        x = x[max(0, loud[0] - int(0.05 * RATE)): min(len(x), loud[-1] + int(0.12 * RATE))]
+    x = x * (0.88 / (float(np.abs(x).max()) or 1.0))
+    W.write_wav(f"{TMP}/vo.wav", x)
+    voice = x
+    print(f"voice: {len(voice)/RATE:.2f}s, {len(NARRATION.split())} words")
+
+    wpath = f"{TMP}/words.json"
+    if os.path.exists(wpath):
+        words = json.load(open(wpath))
+    else:
+        from faster_whisper import WhisperModel
+        m = WhisperModel("small.en", device="cpu", compute_type="int8")
+        segs, _ = m.transcribe(f"{TMP}/vo.wav", word_timestamps=True, language="en", vad_filter=False, beam_size=1)
+        words = [{"w": w.word.strip(), "t0": float(w.start), "t1": float(w.end)} for s in segs for w in (s.words or [])]
+        json.dump(words, open(wpath, "w"))
+
+    beats = W.align_beats(BEATS, words)
+    for i, bb in enumerate(beats):
+        bb["start"] = 0.0 if i == 0 else bb["t0"] - 0.16
+        bb["end"] = (beats[i + 1]["t0"] - 0.16) if i + 1 < len(beats) else (bb["t1"] + 1.40)
+    for i, bb in enumerate(beats):
+        if i > 0:
+            bb["start"] = max(bb["start"], beats[i - 1]["start"] + 0.40)
+        bb["end"] = max(bb["end"], bb["start"] + 0.40)
+    total = beats[-1]["end"]
+
+    for bb in beats:
+        frac = bb["frac"] or 0.42
+        d = 1.92 / (2.0 * math.tan(math.radians(FOV) / 2.0) * frac)
+        ax_, az_ = bb["at"]
+        tx_, tz_ = (SIGN if bb["sign"] else (ax_, az_))
+        mx, mz = (ax_ + tx_) * 0.5, (az_ + tz_) * 0.5
+        az = math.atan2(0.0 - mx, -8.0 - mz)
+        bb["cam"] = (mx + math.sin(az) * d, 1.52, mz + math.cos(az) * d)
+        bb["look"] = (mx, 1.05, mz)
+        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+
+    caps = []
+    for bb in beats:
+        auth = [w.strip(",.:;?") for w in bb["text"].split() if W.norm(w)]
+        ws = words[bb["wi"]: bb["wi"] + bb["wn"]]
+        if len(ws) == len(auth):
+            times = [(w["t0"], w["t1"]) for w in ws]
+        else:
+            span = max(0.05, bb["t1"] - bb["t0"])
+            times = [(bb["t0"] + span * i / len(auth), bb["t0"] + span * (i + 1) / len(auth)) for i in range(len(auth))]
+        for w, t in zip(auth, times):
+            if w.upper() not in ("A", "AN", "THE"):
+                caps.append((w.upper(), t[0], t[1]))
+    last = 0.0
+    for i, (txt, aa, bb2) in enumerate(caps):
+        aa = max(aa, last)
+        bb2 = max(bb2, aa + 0.16)
+        caps[i] = (txt, aa, bb2)
+        last = bb2
+
+    with open(os.path.join(HERE, "film6_script.h"), "w") as f:
+        f.write("/* GENERATED by tools/film6_build.py — do not edit. */\n#ifndef FILM6_SCRIPT_H\n#define FILM6_SCRIPT_H\n")
+        f.write("#define TOON_HAS_COVER 1\n")
+        f.write(f"#define TOON_SHOT_N {len(beats)}\n#define TOON_W {W_}\n#define TOON_H {H_}\n#define TOON_ENV_RATE 60\n")
+        f.write(f"#define TOON_TOTAL {total:.3f}f\n#define TOON_ENV_N 0\n\n")
+        f.write("typedef struct {\n    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
+                "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
+                "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
+                "    float light_strength, light_dist, expo;\n"
+                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n"
+                "    int lamp, train_x10, train_two;\n    const char *tag_c;\n    float tagc[3];\n"
+                "    float car_x;\n    int stand_on;\n    int cover_on;\n    int signmode;\n} ToonShot;\n\n")
+        f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
+        f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
+        f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))
+        for bb in beats:
+            f.write('    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, '
+                    '%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, '
+                    '%d, %d, %d, -1, 0.000f, 0, %.3ff, %.1ff, %.3ff, '
+                    '"%s", "", "%s", 0, 1, 0, 0, "", {0.0f,0.0f,0.0f}, %.3ff, 0, 0, %d },\n' % (
+                        SETS["CITY"], bb["end"] - bb["start"],
+                        bb["cam"][0], bb["cam"][1], bb["cam"][2], bb["look"][0], bb["look"][1], bb["look"][2], FOV,
+                        bb["at"][0], bb["at"][1], bb["at"][0], bb["at"][1], bb["ayaw"],
+                        40.0, 40.0, 0.0,
+                        POSES[bb["pose"]], POSES["STAND"], 0,
+                        0.85, 14.0, 0.62,
+                        bb["tag_a"], bb["panel"], bb["car"], bb["sign"]))
+        f.write("};\n\n")
+        f.write("static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };\n")
+        f.write("static const float TOON_ENV[1] = { 0.0f };\n\n")
+        f.write("#define TOON_CAPTION_N %d\n" % len(caps))
+        f.write("static const ToonCaption TOON_CAPTION[%d] = {\n" % len(caps))
+        for text, t0, t1 in caps:
+            f.write('    { "%s", %.3ff, %.3ff },\n' % (text.replace('"', "'"), max(0.0, t0), t1))
+        f.write("};\n\n#endif\n")
+
+    n = int((total + 0.4) * RATE)
+    bus = np.zeros(n, dtype=np.float32)
+    bus[: len(voice)] += voice[: n]
+    tt = np.arange(n) / RATE
+    rng = np.random.default_rng(66)
+
+    def add(src, at):
+        i0 = int(max(0.0, at) * RATE)
+        ln = min(len(src), n - i0)
+        if ln > 0:
+            bus[i0:i0 + ln] += src[:ln]
+
+    bed = np.convolve(rng.standard_normal(n).astype(np.float32), np.ones(900, dtype=np.float32) / 900.0, mode="same")
+    bed = bed * (0.05 + 0.02 * np.sin(2 * np.pi * 0.055 * tt)).astype(np.float32)
+    for bb in beats:
+        nm = bb["name"]
+        if nm in ("back", "behind"):
+            add(W.sfx_tick(f=1400.0, amp=0.09), bb["start"] + 0.2)
+        elif nm in ("1914", "corners"):
+            add(W.sfx_clank(amp=0.10, f=760.0), bb["start"] + 0.25)
+        elif nm in ("1922", "rule"):
+            add(W.sfx_clank(amp=0.09, f=980.0), bb["start"] + 0.2)
+        elif nm == "end":
+            add(W.sfx_tick(f=600.0, amp=0.10), bb["start"] + 0.1)
+        else:
+            add(W.sfx_tick(f=1100.0, amp=0.05), bb["start"] + 0.15)
+
+    vmask = np.abs(voice[: n]) if len(voice) >= n else np.pad(np.abs(voice), (0, n - len(voice)))
+    duck = np.clip(1.0 - 1.5 * np.convolve(vmask, np.ones(1200, dtype=np.float32) / 1200.0, mode="same"), 0.40, 1.0)
+    mix = bus * 0.94 + bed * duck
+    mix = np.tanh(mix * 1.1) * 0.94
+    W.write_wav(f"{TMP}/mix_final.wav", mix)
+    print(f"mix peak {np.abs(mix).max():.3f} rms {np.sqrt((mix**2).mean()):.3f}")
+    print(f"total {total:.2f}s, {int(total*FPS+0.5)} frames, {len(caps)} captions")
+
+
+if __name__ == "__main__":
+    main()

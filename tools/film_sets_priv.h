@@ -1,0 +1,50 @@
+/* film_sets_priv — the set's own record, and the door into its street lane.
+
+   `film_sets.h` is what a caller sees, and it is deliberately opaque: a host names a set, a shot and a
+   camera, and cannot reach into the albedo. But a set that had grown to 914 lines was two modules
+   pretending to be one, and the second module needs the struct. This header is the seam: it is included
+   by film_sets.c and film_street.c, never by a host, so the handle stays opaque where opacity matters
+   and the split does not need an accessor for every field.
+
+   The lane behind these declarations is WU_SET_RAIL, WU_SET_CITY and WU_SET_WORKSHOP — the sets imported
+   from the box's film lane (WORKQUEUE item 19). They are one module because they are one world: the
+   railway's ballast, the street's asphalt and the workshop's crates are painted with the same two tiles,
+   and they share the box-with-six-quads primitive, the per-shot prop switches and the street sign buffer.
+   Splitting them from each other would put the shared helper in a third file and turn one decision (what
+   a street is made of) into three. */
+#ifndef FILM_SETS_PRIV_H
+#define FILM_SETS_PRIV_H
+
+#include "film_sets.h"
+#include "../src/wu_tex.h"   /* Tex: the set owns its albedo tiles */
+
+struct FilmSets {
+    uint8_t sign_px[512 * 256 * 3];
+    uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
+    uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
+    uint8_t dirt_px[8 * 8 * 3];    /* night ground: warm torchlight on green grass goes olive, on dirt it stays warm */
+    Tex dirt_tex;
+    Tex grass_tex;
+    Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;
+    uint8_t st_px[512 * 128 * 3]; /* RGB bytes, not pixels: 512*128 px at three channels is 196,608 bytes */
+    uint8_t st_px2[512 * 128 * 3];/* the same plate, unflipped, for surfaces whose u axis runs the other way */
+    Tex st_tex, st_tex2;
+    Mesh box;
+    Mesh trunk;        /* woodland: a tall brown post, instanced seven times per shot */
+    Mesh branch;       /* woodland: a low limb, for the climbing shots */
+    Mesh tree;         /* woodland: trunk + canopy as ONE mesh, so a tree is an instance and not a post */
+    Mesh car;          /* MAIN STREET: two boxes and a windscreen, driven by `local` */
+    Mesh bare;         /* woodland: a trunk with no canopy — the far band, where a canopy is a few pixels of green */
+    float one[3];
+};
+
+/* Build the lane's own state: the two street-sign tiles and the car mesh. Called by film_sets_new, so a
+   set that is never asked for a street is still safe to allocate and free. */
+void film_street_init(FilmSets *s);
+void film_street_free(FilmSets *s);
+
+/* Draw one rail/street/workshop shot. `local` is the shot's own clock; the car is driven by it. */
+void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
+                      float local, float dur, const Mesh *extra, V3 extra_pos);
+
+#endif
