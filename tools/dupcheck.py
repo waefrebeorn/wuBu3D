@@ -29,7 +29,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(os.path.dirname(HERE), "src")
+ROOT = os.path.dirname(HERE)
+SRC = os.path.join(ROOT, "src")
 
 FUNC = re.compile(r"\n([A-Za-z_][\w \*]*?)\b(\w+)\(([^;{}]*)\)\s*\{")
 
@@ -69,7 +70,11 @@ def main():
     funcs = {}
     # .c AND .h: a duplicated `static inline` in a header is exactly as much double coding as one in a translation
     # unit, and the first version of this tool could not see it — a control appended to wu_num.h passed the gate.
-    units = sorted(glob.glob(os.path.join(SRC, "wu_*.c")) + glob.glob(os.path.join(SRC, "wu_*.h")))
+    # EVERY C source in the tree, not just src/wu_*.c. The ABI functions were written twice — once in src/wuapi.c and once
+    # in wua/wua_engine.c — and this gate reported 0 findings because it never opened a file outside src/. A duplicate
+    # checker with a directory-shaped hole in it is worse than none: it certifies the thing it cannot see.
+    units = sorted(glob.glob(os.path.join(SRC, "*.c")) + glob.glob(os.path.join(SRC, "*.h"))
+                   + glob.glob(os.path.join(ROOT, "wua", "*.c")) + glob.glob(os.path.join(ROOT, "wua", "*.h")))
     for path in units:
         text = open(path, encoding="utf-8", errors="replace").read()
         for name, sig, body in split_functions(text):
@@ -86,6 +91,11 @@ def main():
     print(f"dupcheck: {len(funcs)} functions in {len(units)} files (.c and .h)")
 
     for name, defs in sorted(funcs.items()):
+        if name == "main" and len(defs) > 1:
+            # NOT a duplicate: `main` is the C entry point, and this tree ships two executables (wu3d and wu3d_host).
+            # Printed rather than skipped quietly — a gate that silently ignores a name cannot be audited.
+            print(f"  entry points: main defined in {[d['file'] for d in defs]} (separate binaries, not compared)")
+            continue
         if len(defs) > 1:
             hashes = {d["hash"] for d in defs}
             kind = "IDENTICAL BODY" if len(hashes) == 1 else "SAME NAME"

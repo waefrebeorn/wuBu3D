@@ -61,7 +61,9 @@ def main():
     ap.add_argument("--fix", action="store_true")
     args = ap.parse_args()
 
-    headers = sorted(glob.glob(os.path.join(SRC, "wu_*.h")))
+    # EVERY header, not just the wu_*.h family: `wuapi.h` (the plain-C ABI the .NET side binds to) was outside this glob,
+    # so the gate reported 54 headers while 55 existed and quietly never looked at the one header with the most to lose.
+    headers = sorted(glob.glob(os.path.join(SRC, "*.h")))
     broken = []
     for path in headers:
         ok, err = check(path)

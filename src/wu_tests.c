@@ -81,6 +81,14 @@ void wu_test_y4m_7(void);
 void wu_test_ink_shadow_8(void);
 void wu_test_out_9(void);
 void wu_test_shade_10(void);
+void wu_test_particles_12(void);
+void wu_test_scatter_13(void);
+void wu_test_proc_14(void);
+void wu_test_nav_15(void);
+void wu_test_exr_16(void);
+void wu_test_denoise_17(void);
+void wu_test_render_18(void);
+
 
 void test_all(void)
 {
@@ -94,6 +102,15 @@ void test_all(void)
     wu_test_pcf_1();
     wu_test_caption_2();
     wu_test_cloth_3();
+    /* the seven units that came out of cloth_3, in the order their blocks appeared inside it */
+    wu_test_particles_12();
+    wu_test_scatter_13();
+    wu_test_proc_14();
+    wu_test_nav_15();
+    wu_test_exr_16();
+    wu_test_denoise_17();
+    wu_test_render_18();
+
     wu_test_mesh_4();
     wu_test_brdf_5();
     wu_test_ggx_10();

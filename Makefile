@@ -84,13 +84,6 @@ film_lua: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
-# host: the plain-C ABI plus Wua, as a real binary. Nothing built it — a file of exported symbols with no consumer rots
-# the moment a signature changes, and the .NET side binds to exactly this surface (IntPtr in, ints and floats out).
-.PHONY: host
-host: $(SHIP_OBJS)
-	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -I$(WUA)/src -o wu3d_host src/wuapi.c src/wuapi_host.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
-
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
 .PHONY: host_gate

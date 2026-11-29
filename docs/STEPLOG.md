@@ -2396,6 +2396,25 @@ void wu_test_y4m_7_a(void)
   is only a fact if it is counted.
 - `film_cut.c` stayed at **459**, `wuapi.c` **532 → 422**, `wuapi_host.c` **120**, `wuapi.h` **62**.
 
+### Step 0117 — the duplicate host, and a gate with a directory-shaped hole
+- **`dupcheck` scanned only `src/`**, so when I widened it to every `.c`/`.h` in `src/` **and `wua/`** it went from
+  **0 findings to 47**. That is what a gate looks like when it has been certifying a subtree: nothing was new, the tool
+  had simply never opened half the tree.
+- The 47 were mostly one fact: **two complete host implementations.** `wua/` (engine ABI, bindings, script runner, main,
+  tests — built by `make host`, exercised by `lua_gate`/`wet_gate`) and `src/wuapi.c` + `wuapi_host.c` (the same ABI, the
+  same 17 tests, **byte-identical test bodies** at 3902 and 3675 bytes). Twelve ABI functions were defined twice.
+- **I had been improving the copy.** Steps 0116's "ABI was static / nothing builds it" work was done on `src/wuapi.c`,
+  the duplicate. `make host` already built `wua/`, and it already ran the same 17 checks. I had also **overridden the
+  live `host` target** with mine, which GNU make warned about and I read past.
+- Consolidated: deleted **609 lines** (`src/wuapi.c`, `src/wuapi_host.c`, `src/wuapi.h`) and removed my duplicate target.
+  The `host` target builds `wua/` again; `host_gate` runs it (17 passed). Revert path is `a7d70fa`.
+- Two findings survive by design and are now **documented in `dupcheck.allow`**: `l_x`/`l_y` and `l_rot`/`l_scale` are rungs
+  of one binding table, not shared logic. `main` is handled by an explicit rule that **prints** "separate binaries, not
+  compared" rather than skipping it silently — a gate that quietly ignores a name cannot be audited.
+- Also fixed this step: **`header_check` globbed `wu_*.h`** and so never opened `wuapi.h`; it reported 54 headers while 55
+  existed. It now checks **every** `src/*.h`, and the negative control (a header using `M4` without including it) makes it
+  fail with the missing include named.
+
 ---
 
 ## Standing gates
