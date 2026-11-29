@@ -23,6 +23,8 @@ to a sign without one of them looking wrong.
 #include "../src/wu_exr.h"
 #include "../src/wu_particles.h"
 #include "film_sets.h"
+#include "film_opts.h"
+#include "film_desc.h"
 #ifdef WU_HAVE_WUA
 #include "wua_engine.h"      /* Wu, wu_run_file, film_bound — only in the `make film_lua` build */
 #endif
@@ -94,20 +96,18 @@ static void maybe_write_exr(Frame *f, int k, int want, int w, int h)
 
 int main(int argc, char **argv)
 {
-    const char *out = argc > 1 ? argv[1] : "film_cut.y4m";
-    const char *wav = argc > 2 ? argv[2] : "film_cut.wav";
+    FilmOpts o;
+    film_opts_parse(argc, argv, &o);
+    const char *out = o.out;
+    const char *wav = o.wav;
 
     /* ---- the film, as data ---- */
-    FilmShot s;
-    memset(&s, 0, sizeof s);
-    s.fov_deg = 58.0f;
     WuFilm *fl = NULL;
 
 #ifdef WU_HAVE_WUA
     /* The edit can come from the script instead of from C. Both go through `wu_film`, so the renderer cannot tell the
        difference — which is the test: build the same film two ways and compare the output byte for byte. */
-    const char *lua = NULL;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--lua=", 6)) lua = argv[i] + 6;
+    const char *lua = o.lua;
     if (lua) {
         Wu *vm = wu_new(64, 64);        /* the VM context is not the render target; film_cut owns those pixels */
         char err[256] = {0};
@@ -127,31 +127,10 @@ int main(int argc, char **argv)
         fl = film_new(8, (float)FPS);
     }
     if (!fl) { printf("film_new failed\n"); return 1; }
+    film_describe_c(fl);        /* the C shot list; a no-op when a script already supplied the record */
+    if (o.captions) film_desc_words(fl);   /* opt-in: a word-timed track over the demo film */
 
-    s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 0.9f; s.cam[2] = 6.2f;
-    s.look[0] = 0.0f; s.look[1] = 0.7f; s.look[2] = -2.0f;
-    s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
-    s.light.strength = 0.34f; s.light.dist = 14.0f;      /* the wide shot: dimmer, the room reads as a room */
-    /* the C description is skipped when a script supplied the film */
-    if (!fl || film_count(fl) == 0) {
-    film_add(fl, 1.6f, 1, &s);                       /* a wide establishing shot */
 
-    s.set = WU_SET_SIGN;   s.cam[0] = -1.2f; s.cam[1] = 1.1f; s.cam[2] = 3.4f;
-    s.look[0] = -0.4f; s.look[1] = 1.0f; s.look[2] = -3.0f;
-    /* stated, not inherited: `s` is reused between shots, so leaving this out meant shot 2 silently carried shot 1's
-       exposure. The Lua record memsets each shot, so the two descriptions disagreed on the field that matters most. */
-    s.light.strength = 0.34f; s.light.dist = 14.0f;
-    s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
-    film_add(fl, 1.2f, 2, &s);                       /* on twos, closer, on the sign */
-
-    s.set = WU_SET_BOXES;  s.cam[0] = 0.9f;  s.cam[1] = 1.5f; s.cam[2] = 4.2f;
-    s.look[0] = 0.0f; s.look[1] = 0.55f; s.look[2] = -2.0f;
-    /* the props shot needs its own exposure: 0.75 lifts the floor until the contact shadows read, without touching
-       the establishing shot, which is the whole reason exposure moved into the record */
-    s.light.strength = 0.75f; s.light.dist = 9.0f;
-    s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.7f;
-    film_add(fl, 1.2f, 1, &s);                       /* and out on the props */
-    }
 
     const float total = film_duration(fl);
     const int frames = (int)(total * FPS + 0.5f);
@@ -171,56 +150,19 @@ int main(int argc, char **argv)
     WuRig *rig = rig_new(4);
     if (!rig) { printf("no rig\n"); return 1; }
 
-    int blur = 0;
-    float grade = 0.0f;
-    for (int i = 3; i < argc; ++i) if (!strcmp(argv[i], "--blur")) blur = 1;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--grade=", 8)) grade = (float)atof(argv[i] + 8);
-
-    /* `wu_cartoon` has been complete and gated since the split and nothing in the product ever called it — one of 24
-       modules with no production consumer. `boil_offset` is the hand-drawn shimmer: a per-frame jitter that stops CG
-       silhouettes from looking machined. Applied to the camera eye, in metres, so the amplitude is a shot property. */
-    float boil = 0.0f;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--boil=", 7)) boil = (float)atof(argv[i] + 7);
-
-    /* `--spline`: the camera TRAVELS between the shot cameras along a Catmull-Rom through them, instead of sitting at the
-       shot's position and drifting on a sine. This is the caller wu_math's curve primitives were missing — a primitive
-       with no consumer is the defect this tree keeps finding, so it gets one that changes the picture where a flag can
-       prove it. Off by default: the default film's bytes must not move. */
-    int spline = 0;
-    for (int i = 3; i < argc; ++i) if (!strcmp(argv[i], "--spline")) spline = 1;
-
-    /* `--dust=<cap>`: wu_particles, which is a complete module with a colour ramp over life and a depth-tested splat,
-       and has never been called by the product. The establishing shot is an empty lit room, and dust is exactly what an
-       empty lit room is missing — the shot is not empty by mistake, it is empty by design, so the fix is atmosphere
-       rather than furniture. */
-    int dust_cap = 0;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--dust=", 7)) dust_cap = atoi(argv[i] + 7);
-    /* key gain. The floor returns ~1.8x its albedo near the camera and the grade adds ~12% on top, which is why the
-       near floor measured a mean of 233/255 in the 768x576 grade pass. Distance is NOT the lever: sweeping the key
-       from 14 m to 30 m moved that floor from 205 to 197, because rig_three_point sits the light at y=0.9 and the near
-       floor is roughly that far away however far the "distance" parameter says. Gain is the lever. */
-    float key_gain = 1.0f;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--key=", 6)) key_gain = (float)atof(argv[i] + 6);
-    /* One-bounce fill from the floor, which a point key cannot provide: with it at 0.55 the ceiling measured 27/255 and
-       read as a black lid. Swept at 384x288 (a film costs 2.5 s there): 0.55 -> ceiling 27, 1.6 -> 32, 3.0 -> 39,
-       5.0 -> 49, 8.0 -> 66, 14.0 -> 99, while the floor moved only 177 -> 185 across the whole range. So this is a lever on
-       the ceiling and not on the exposure, and 8.0 (ceiling at 36% of floor) is where the shape reads without the room
-       flattening. Position stays low: a bounce starts at the floor. */
-    /* 20 puts the ceiling at 63/255 against a floor of 176 (36%), swept against 30 -> 85 and 45 -> 117. Above that the
-       ceiling flattens into the walls and the room loses the contrast that makes it a room. */
-    float bounce = 26.0f;   /* 26 with the 0.85 exposure trim: floor 197.5 (0.0% clipped), ceiling 67.4 = 34% of floor */
-    float bounce_y = -2.5f;
-    /* GGX specular, off by default: 0 is the pre-existing lambert+rim shader, so every baseline hash still holds. */
-    float spec = 0.0f;
-    float rough = 0.35f;
-    /* Exposure trim before the tonemap. `post_process` has always honoured pp.exposure and nothing ever set it, so the
-       floor clipped (6.8% of pixels above 240) with no dial available to stop it. */
-    float expo = 0.85f;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce=", 9)) bounce = (float)atof(argv[i] + 9);
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce-y=", 11)) bounce_y = (float)atof(argv[i] + 11);
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--spec=", 7)) spec = (float)atof(argv[i] + 7);
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--rough=", 8)) rough = (float)atof(argv[i] + 8);
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--exp=", 6)) expo = (float)atof(argv[i] + 6);
+    /* One parse, aliased to the names the loop below already used, so the render path did not move. Every default and
+       the measurement behind it now lives in film_opts.h next to the field it belongs to. */
+    const int   blur      = o.blur;
+    const int   spline    = o.spline;
+    const int   dust_cap  = o.dust_cap;
+    const float grade     = o.grade;
+    const float boil      = o.boil;
+    const float key_gain  = o.key_gain;
+    const float bounce    = o.bounce;
+    const float bounce_y  = o.bounce_y;
+    const float spec      = o.spec;
+    const float rough     = o.rough;
+    const float expo      = o.expo;
     ParticleSystem dust;
     int have_dust = 0;
     if (dust_cap > 0) {
@@ -262,8 +204,7 @@ int main(int argc, char **argv)
     /* wu_exr has been complete and gated since the split and the film only ever wrote y4m — the gap list's own first
        priority, sitting unwired. `--exr=<frame>` exports that frame as beauty + Z + normals so a compositor can relight
        or defocus without a re-render. */
-    int exr_frame = -1;
-    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--exr=", 6)) exr_frame = atoi(argv[i] + 6);
+    int exr_frame = o.exr_frame;
     /* the shade pass keeps its float radiance only when this buffer exists, and a HELD frame never runs the shade pass —
        so it is allocated up front, not on the frame being exported. */
     if (exr_frame >= 0) {
@@ -296,8 +237,7 @@ int main(int argc, char **argv)
     double *acc = blur ? (double *)calloc((size_t)W * H * 3, sizeof(double)) : NULL;
     if (blur && !acc) { printf("no accumulator\n"); return 1; }
 
-    int skip_hold = 1;
-    for (int i = 3; i < argc; ++i) if (!strcmp(argv[i], "--no-hold")) skip_hold = 0;
+    int skip_hold = o.skip_hold;
 
     int rendered = 0, held = 0, last_shot = -1;
     double t0 = now_ms(), t_write = 0.0;
@@ -444,6 +384,20 @@ int main(int argc, char **argv)
         }
         (void)dust_px;
         aa_fxaa(&f, 0.12f);
+        /* Captions come from the film's own track, asked for by wall-clock time — the same question the picture asks.
+           A sentence running across a cut is the format's signature (docs/REF_SHORTS.md), and that is impossible to
+           express as a property of a shot. Drawn after the LUT so the grade does not tint the type. */
+        {
+            float cap_a = 0.0f;
+            const char *cap = film_caption_at(fl, t, &cap_a);
+            if (cap) {
+                static const uint8_t cap_col[3] = { 255, 255, 255 };
+                static const uint8_t cap_out[3] = { 6, 6, 10 };
+                /* 0.74 of the height: in the lower third, above phone UI chrome, which is where all three references
+                   sit their type. Size is fit to length by text_face_fit, whose fractions were measured off them. */
+                text_face_fit(&f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
+            }
+        }
         if (lut) lut_apply_frame(lut, &f, grade);   /* after AA: grade what is actually in the frame */          /* the wall and sign edges are stair-stepped at 384x288 without it */
 
         rendered++;

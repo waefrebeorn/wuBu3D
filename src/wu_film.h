@@ -77,6 +77,15 @@ typedef struct {
     float local;          /* seconds into the live shot */
 } FilmFrame;
 
+/* A caption is a cue, not a shot property.
+
+   The reference shorts time captions to the NARRATION, so a sentence routinely runs across a cut ("ONE PERSON AT" over
+   shot 4, "LOOKING" over shot 5). Hanging a string off FilmShot cannot express that, so the caption lives on the film's
+   own timeline and is asked for by wall-clock time, exactly like the picture. */
+typedef struct {
+    float t0, t1;         /* wall-clock window, seconds */
+} FilmCaptionSpan;
+
 WuFilm *film_new(int cap, float fps);
 void    film_free(WuFilm *f);
 
@@ -92,6 +101,14 @@ int     film_hold_of(const WuFilm *f, int i);
 
 /* Read back a shot: 1 on success, 0 when i is out of range. */
 int     film_shot(const WuFilm *f, int i, FilmShot *out);
+
+/* Add a caption cue covering [t0, t0+dur). Text is copied; returns the cue index, or -1 when full/invalid.
+   Overlapping cues are allowed and draw together — the reference films show two words of one phrase at a cut. */
+int     film_caption(WuFilm *f, const char *text, float t0, float dur);
+/* The cue live at t (NULL when none), and its opacity: 1.0 inside, ramping over the last 80 ms so a word does not
+   vanish mid-eye-fix. Text is never owned by the caller. */
+const char *film_caption_at(const WuFilm *f, float t, float *alpha);
+int     film_caption_count(const WuFilm *f);
 
 /* The schedule. t == a shot's start belongs to that shot; t == the total belongs to nothing (shot -1). */
 FilmFrame film_at(const WuFilm *f, float t);

@@ -7,11 +7,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Captions are stored in their own array with their own capacity: a 3-shot film can need 40 caption cues, so tying the
+   cue count to the shot count would make every caption-bearing film allocate shot slots it will never use. */
+#define WU_CAPTION_CAP 256
+#define WU_CAPTION_MAX_CHARS 96
+
+typedef struct {
+    char  text[WU_CAPTION_MAX_CHARS];
+    float t0, t1;
+} CaptionCue;
+
 struct WuFilm {
     WuCut    *cut;
     FilmShot *shots;
     float     fps;
     int       cap, n;
+    CaptionCue cues[WU_CAPTION_CAP];
+    int       ncues;
 };
 
 WuFilm *film_new(int cap, float fps)
@@ -45,6 +57,43 @@ int film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot)
     if (idx < 0) return -1;
     f->shots[f->n] = *shot;
     return f->n++;
+}
+
+int film_caption(WuFilm *f, const char *text, float t0, float dur)
+{
+    if (!f || !text || !*text || dur <= 0.0f || t0 < 0.0f) return -1;
+    if (f->ncues >= WU_CAPTION_CAP) return -1;
+    CaptionCue *c = &f->cues[f->ncues];
+    size_t len = strlen(text);
+    if (len >= WU_CAPTION_MAX_CHARS) len = WU_CAPTION_MAX_CHARS - 1;
+    memcpy(c->text, text, len);
+    c->text[len] = '\0';
+    c->t0 = t0;
+    c->t1 = t0 + dur;
+    return f->ncues++;
+}
+
+int film_caption_count(const WuFilm *f) { return f ? f->ncues : 0; }
+
+const char *film_caption_at(const WuFilm *f, float t, float *alpha)
+{
+    if (alpha) *alpha = 0.0f;
+    if (!f) return NULL;
+    /* The LAST cue that contains t wins the "active" slot, and the ramp is applied to its tail only: a caption that
+       faded in would pop at every cut, and the reference films never fade a word in — they cut to it. */
+    const CaptionCue *hit = NULL;
+    for (int i = 0; i < f->ncues; ++i) {
+        const CaptionCue *c = &f->cues[i];
+        if (t >= c->t0 && t < c->t1) hit = c;
+    }
+    if (!hit) return NULL;
+    if (alpha) {
+        const float tail = 0.08f;
+        float left = hit->t1 - t;
+        *alpha = left < tail ? (left / tail) : 1.0f;
+        if (*alpha < 0.0f) *alpha = 0.0f;
+    }
+    return hit->text;
 }
 
 int   film_count(const WuFilm *f) { return f ? f->n : 0; }

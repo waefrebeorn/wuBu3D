@@ -1,0 +1,51 @@
+/* film_opts.c — one pass over argv, one place where a flag exists.
+
+   The old host had eleven loops, all starting at index 3, each matching one prefix. They are one loop here; a flag added
+   to `FilmOpts` and to this switch-shaped chain is visible in both places in the same review diff.
+*/
+#include "film_opts.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+void film_opts_parse(int argc, char **argv, FilmOpts *o)
+{
+    o->out = argc > 1 ? argv[1] : "film_cut.y4m";
+    o->wav = argc > 2 ? argv[2] : "film_cut.wav";
+
+    o->lua = NULL;
+    o->blur = 0;
+    o->spline = 0;
+    o->skip_hold = 1;
+    o->dust_cap = 0;
+    o->exr_frame = -1;
+    o->captions = 0;
+    o->expo = 0.85f;
+    o->key_gain = 1.0f;
+    o->bounce = 26.0f;
+    o->bounce_y = -2.5f;
+    o->spec = 0.0f;
+    o->rough = 0.35f;
+    o->grade = 0.0f;
+    o->boil = 0.0f;
+
+    /* argv[0] is the program, argv[1] and argv[2] are the output paths, so flags start at 3. */
+    for (int i = 3; i < argc; ++i) {
+        const char *a = argv[i];
+        if      (!strcmp(a, "--blur"))          o->blur = 1;
+        else if (!strcmp(a, "--spline"))        o->spline = 1;
+        else if (!strcmp(a, "--no-hold"))       o->skip_hold = 0;
+        else if (!strcmp(a, "--captions"))      o->captions = 1;
+        else if (!strncmp(a, "--lua=", 6))      o->lua = a + 6;
+        else if (!strncmp(a, "--grade=", 8))    o->grade = (float)atof(a + 8);
+        else if (!strncmp(a, "--boil=", 7))     o->boil = (float)atof(a + 7);
+        else if (!strncmp(a, "--dust=", 7))     o->dust_cap = atoi(a + 7);
+        else if (!strncmp(a, "--key=", 6))      o->key_gain = (float)atof(a + 6);
+        else if (!strncmp(a, "--bounce-y=", 11)) o->bounce_y = (float)atof(a + 11);
+        else if (!strncmp(a, "--bounce=", 9))   o->bounce = (float)atof(a + 9);
+        else if (!strncmp(a, "--spec=", 7))     o->spec = (float)atof(a + 7);
+        else if (!strncmp(a, "--rough=", 8))    o->rough = (float)atof(a + 8);
+        else if (!strncmp(a, "--exp=", 6))      o->expo = (float)atof(a + 6);
+        else if (!strncmp(a, "--exr=", 6))      o->exr_frame = atoi(a + 6);
+    }
+}

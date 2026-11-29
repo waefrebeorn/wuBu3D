@@ -2611,6 +2611,41 @@ void wu_test_y4m_7_a(void)
   Only after both were fixed did it fail correctly (`Frame: has a constructor and 26 fields exposed`), and pass on revert.
   `docs/OPAQUE.md` records the rule, the measurement, the exemption and both controls.
 
+### Step 0129 — three reference shorts, measured; a caption track; and a vertical framing that does not work yet
+- The user supplied three shorts. Watched them as frames, not captions: **`docs/REF_SHORTS.md`** has canvas, fps,
+  duration, frame count, caption style and palette for each, plus the four things they share (9:16 composition, a cut
+  every 1.5–3 s, word-timed captions that cross cuts, emissive signage).
+- **The format's defining feature was missing from the engine**: `FilmShot` had no text field and `WuFilm` had no caption
+  track, so a sentence running across a cut — which all three references do — was inexpressible. Added
+  `film_caption(fl, text, t0, dur)` / `film_caption_at(fl, t, &alpha)` with its own 256-cue array (a 3-shot film needs 40
+  cues; tying cues to shots would allocate shot slots nobody uses). Overlap is allowed and the last matching cue wins.
+- Host draws it through `text_face_fit` (the baked Anton atlas, whose size fractions were already measured off these same
+  films) at 0.74 of the height, after the LUT so grading cannot tint the type. `--captions` adds a word-timed demo track
+  in which **the fourth cue deliberately straddles the 1.6 s cut**.
+- **Default film byte-identical** (`e5cc90ab…`) — captions are opt-in, so every baseline and gate hash still holds.
+- New `make film_vert` builds the same film at 540x960. Cost measured at the larger canvas: **545 ms/drawn frame** vs
+  26.7 ms at 384x288.
+- **The vertical framing is wrong and the frame shows it.** At 9:16 the constant horizontal field puts the camera's
+  vertical field at ~90°, so the shot is empty wall above an empty floor with the subject out of frame — the exact
+  failure the aspect-ratio comment in `film_cut.c` predicted for a "crop the wide shot" approach. Caption placement is
+  correct and legible; composition is not. `renders/film_vert_f20.png` is the evidence. Fixing it means per-canvas
+  framing in the shot record (camera distance or a vertical-framing factor), not a wider lens.
+
+### Step 0130 — the caption track broke a mesh test, and the mesh test was the bug
+- After adding the caption track the suite went **450 passed, 1 failed**: `shutter: ... two positions of a box produce
+  **12** pixels that are neither` — a mesh/accumulation check failing because of a caption array.
+- Elimination instead of theory. Published tree: **778**, pass. My tree: **12**, fail. Revert only `wu_film`: 778 again.
+  Shrink `WU_CAPTION_CAP` 256 → 4: **1607**, pass. The number tracked heap layout, so it was reading memory nobody wrote.
+- Cause: `frame_alloc` gives `alb` **`malloc`**, and `frame_clear` deliberately does **not** clear it — `alb` doubles as the
+  ink mask, so zeroing it makes the background read as ink (a bug this tree already paid for once). Correct engine
+  behaviour, and fatal for a test that then averages the whole buffer with `shutter_add(acc3, fa2.alb, npx)`.
+  **The test was averaging uninitialised heap and calling the allocator a shutter.**
+- Fix at the right level: the fixture owns its background (`memset(fa2.alb/fb2.alb, 20, 96*72*3)` after `frame_clear`).
+  The engine's ink-mask semantics are untouched. **504 pixels, identical at CAP=4 and CAP=256, identical across runs** —
+  the layout sensitivity is gone, and the number is now a measurement.
+- The lesson generalises: **a test that reads a buffer the engine documents as "not cleared" is measuring the allocator.**
+  It passed for as long as the heap happened to be kind.
+
 ---
 
 ## Standing gates

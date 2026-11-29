@@ -148,8 +148,15 @@ void wu_test_y4m_7_c(void)
             int npx = 96 * 72 * 3;
             double *acc3 = (double *)calloc((size_t)npx, sizeof(double));
             frame_clear(&fa2, 20, 20, 20);
+            /* `alb` is malloc'd by frame_alloc and deliberately NOT cleared by frame_clear — it doubles as the ink mask,
+               and zeroing it makes the background read as ink. That is right for the engine and wrong for a test that
+               averages the whole buffer: averaging uninitialised heap measures the allocator, not the shutter. This
+               test's pixel count moved 778 -> 1607 -> 12 while unrelated structs changed size, which is how it was
+               found. The fixture owns its background. */
+            memset(fa2.alb, 20, (size_t)96 * 72 * 3);
             draw_mesh_deferred(&fa2, &bc, &bm, m1, 0);
             frame_clear(&fb2, 20, 20, 20);
+            memset(fb2.alb, 20, (size_t)96 * 72 * 3);
             draw_mesh_deferred(&fb2, &bc, &bm, m2b, 0);
             if (acc3) {
                 shutter_clear(acc3, npx);
