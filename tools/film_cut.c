@@ -18,6 +18,7 @@ to a sign without one of them looking wrong.
 #include "film_light.h"
 #include "film_post.h"
 #include "film_camera.h"
+#include "film_draw.h"
 #include "film_finish.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
@@ -391,14 +392,14 @@ int main(int argc, char **argv)
 
         FilmShot drawn = sh;
         drawn.set = set_now;                                  /* the override decided above, before the light rig */
-        film_build_set(&f, &cam, &drawn, sets, local, dur, glow_gain, cast ? cast_mesh(cast) : NULL, o.night);
-        /* posed and skinned before shading, so the character is lit and shadowed like the set it stands in */
-        if (cast) { cast_pose_idle(cast, t); cast_draw(cast, &f, &cam); }
-
-        shade_pass(&f, &cam);
-        /* The post chain, including the sRGB decode that has to happen BEFORE ACES — and the calibrated exposure — lives in
-           film_post. Getting that order wrong is what made the first render a grey wash, and it cost a day to find. */
-        film_post_frame(&f, lin, W, H, set_now, o.night, expo, (unsigned)(fr.shot * 1000 + fr.frame));
+        /* Set, cast, shading and post are all film_draw's; the timeline only says which shot at which instant. */
+        {
+            FilmDrawReq dr;
+            dr.fl = fl; dr.shot = &drawn; dr.sets = sets; dr.cast = cast;
+            dr.local = local; dr.dur = dur; dr.glow_gain = glow_gain; dr.t = t;
+            dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);
+            film_draw_subframe(&f, &cam, &dr, lin, W, H);
+        }
         if (blur) shutter_add(acc, f.rgb, W * H * 3);
         }   /* sub-frames */
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);

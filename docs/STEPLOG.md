@@ -3029,6 +3029,19 @@ void wu_test_y4m_7_a(void)
     grade being dead. I checked that second case first and had to reason out why identical output was correct there.
 - Gates: pedantic **139 TUs / 0 warnings**, headers 56, size PASS, census, alloc 520, include 69, opaque 12/53, dupcheck 0.
 
+### Step 0159 — close of the split work, and why it closes here
+- The last cut: **`tools/film_draw.{h,c}`** (20 lines) owns "draw one sub-frame at one camera" — set built at that instant,
+  cast posed and drawn INTO the set before shading, `shade_pass`, then `film_post_frame`. The timeline keeps only which shot,
+  which instant, which camera, and whether the result goes out or into a shutter accumulator.
+- Verified cleanly for once: interior film **`e5cc90ab`** and the night woods frame **pixel-identical** to its pre-split render
+  (`c2143b3c…`). Earlier splits in this series were not this clean and said so.
+- **The split work ends here, and the reason is arithmetic rather than taste:** `film_cut` went 458 -> **459** lines. The
+  subsection moved out and the struct that carries the parameters moved in, and they cost one line more than they saved. A
+  split that stops reducing what a reader has to hold at once has stopped paying for itself.
+- What the series produced, by ownership: `film_light` (what a set is lit by), `film_post` (buffer to bytes), `film_camera`
+  (how the camera moves), `film_grade` (match a plate to a reference), `film_finish` (post-shade chain), `film_draw`
+  (draw a sub-frame). `film_cut` is a timeline again.
+
 ---
 
 ## Standing gates

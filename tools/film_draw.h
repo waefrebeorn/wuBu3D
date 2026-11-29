@@ -1,0 +1,43 @@
+/* film_draw — draw one sub-frame of one shot at one camera, and hand back linear pixels.
+
+This is the middle of the render, and it is the part that has to happen in this order for the picture to be right at all:
+
+  1. the SET is built at the sub-frame's instant (its own props animate on `local`)
+  2. the CAST is posed and drawn INTO that set, before shading, so the character is lit and shadowed by the same lights as
+     the ground it stands on — drawn after shading it would be a sticker
+  3. shade_pass runs once over both
+  4. film_post_frame does the sRGB decode, glow, ACES and encode, with the exposure that was calibrated against the
+     reference renders
+
+`film_cut` held all of this inline. What the caller still owns is the timeline: which shot, which instant, which camera, and
+whether the result goes straight out or into a shutter accumulator for a motion blur.
+
+The sub-frame's own instant is passed in, not computed here: sub-frame timing is a shutter question (`shutter_time`), and
+putting it here would give the blur a second place to be wrong.
+*/
+#ifndef FILM_DRAW_H
+#define FILM_DRAW_H
+
+#include "../src/wu_render.h"
+#include "../src/wu_film.h"
+#include "../src/wu_camera.h"
+#include "film_sets.h"
+#include "film_cast.h"
+
+typedef struct {
+    const WuFilm *fl;
+    const FilmShot *shot;        /* already carries the set override */
+    FilmSets *sets;              /* build_set may cache geometry on first use, so not const */
+    FilmCast *cast;              /* NULL: no character in frame */
+    float local, dur;            /* the sub-frame's instant within the shot, and the shot's length */
+    const float *glow_gain;      /* 3 floats */
+    float t;                     /* wall clock, for the cast's idle pose */
+    int night;                   /* exterior lit as night */
+    float expo;
+    unsigned seed;               /* post's dither/noise seed */
+} FilmDrawReq;
+
+/* Draws into `f` and leaves linear pixels in `lin`. `cam` is the camera for this sub-frame. */
+void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, int w, int h);
+
+#endif
