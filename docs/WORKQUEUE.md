@@ -29,12 +29,13 @@ normal offset, `2·z·tan/ssize`), the sampler's at the offset point. Passing on
 whose normal offset crosses a texel boundary, so there is nothing to share without changing arithmetic.
 
 Asked what the sampler actually spends, `tools/shadowab.c` (now 13 variants, one process, 518,400 px, min of 15
-**CPU** ms) split it: the prologue is real — **17.2–17.6 ns/px** measured as `mappcf9 − taps9`, where `taps9` is
-the shipped loop fed precomputed coordinates (two light-space rows, the offset, three divides) — but the nine taps
-cost **13.7 ns/px against 4.7 for three 16-byte loads**. The price was nine loads with a data-dependent bounds
-test each, not the rows the item blamed.
+**CPU** ms) split it by feeding the shipped loop precomputed coordinates (`taps9`) and by timing three 16-byte loads
+against those nine taps (`simd9`, same values): the tap step costs **13.9 ns/px against 4.7**, and the prologue plus
+the out-of-line call is **29.4–30.6 ns/px** on top of it. The price was nine loads with a data-dependent bounds test
+each, not the rows the item blamed.
 
-What was implemented (`src/wu_shade.c`; the only source diff against the published engine is these 101 lines):
+What was implemented (`src/wu_shade.c`: one wrapper split and the tap loop's dispatch; no arithmetic changed on
+any path that survives):
 - At `spacing_used == 1.0f` — radius 0 exactly, and every penumbra narrow enough to clamp — the 3x3 block is
   three contiguous runs of three floats: three `_mm_loadu_ps`, `_mm_add_ps` + `_mm_cmpgt_ps`, and a lane mask.
   `_mm_cmpgt_ps` is the ordered compare scalar `>` is, so the nine booleans and their sum are the same
@@ -55,15 +56,18 @@ alternating rounds, ns/px at 518,400 px:
 
 ```
               before                    after
-mappcf9   45.31 43.88 43.82       30.46 30.64 30.98     -12.8 .. -14.9
-bodymap   59.96 57.29 57.31       52.43 52.94 52.71     -4.4 .. -7.5
-mappcf1   22.10 21.60 21.67       21.75 21.54 21.86     flat (single tap, untouched)
-mappcss   73.27 70.99 71.10       70.68 70.63 71.92     flat (widened taps, untouched)
+mappcf9   42.99 43.82 44.30       31.11 31.61 31.22     -11.9 .. -13.1
+bodymap   58.28 62.79 59.62       52.77 53.82 53.80     -5.5 .. -9.0
+mappcf1   21.30 21.70 21.80       21.76 22.71 21.98     flat (single tap: same code)
+mappcss   70.34 72.23 73.16       71.70 72.83 73.43     +0.6 at the median (widened taps: same code)
+prologue + call  29.35 30.35 30.56   26.40 26.79 26.53   (mappcf9 - the tap step it actually runs)
 ```
-- A 9-tap lookup: **43.8–45.3 → 30.5–31.0 ns/px, −29 %**. Inside the shipped body the lookup term
-  (`bodymap − bodynosh`) goes **37.7–39.9 → 33.5–34.8**: less than the standalone gain, because the body's other
+- A 9-tap lookup: **43.0–44.3 → 31.1–31.6 ns/px, −28 %**. Inside the shipped body the lookup term
+  (`bodymap − bodynosh`) goes **38.5–43.1 → 34.7–35.3**: less than the standalone gain, because the body's other
   work overlaps the tap loop's latency and the call site's register pressure is not the tool's.
-- `mappcf1` and `mappcss` flat is the control on the claim "confined to the spacing-1 9-tap path".
+- `mappcf1` is flat within the round-to-round spread and `mappcss` pays **+0.6 ns/px (0.8 %)** at the median: the
+  widened-tap path is the same code, and that is the larger function body's price on it. Reported, not rounded to
+  zero.
 - Vector-path pixels **0 of 518,400 before → 412,465 after**; the 106k that do not are border/off-frustum pixels
   taking the clip path.
 - Cross-build identity: the shipped path's one-pass sum over all 518,400 px is **253733.9**, equal to the nine-tap

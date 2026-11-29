@@ -272,10 +272,6 @@ int main(int argc, char **argv)
            (best[V_NOSHCHAIN] - best[V_NOSHEARLY]) * 1e6 / (double)n);
     printf("shadowab: a real lookup inside the body costs %+.2f ns/px (bodymap - bodynosh)\n",
            (best[V_BODYMAP] - best[V_BODYNOSH]) * 1e6 / (double)n);
-    printf("shadowab: split  prologue+taps9 %+.2f ns/px | prologue+simd9 %+.2f | (prol9 - taps9) = inline prologue %+.2f\n",
-           (best[V_PROL9] - best[V_TAPS9]) * 1e6 / (double)n,
-           (best[V_PROLSIMD] - best[V_SIMD9]) * 1e6 / (double)n,
-           (best[V_PROL9] - best[V_TAPS9]) * 1e6 / (double)n);
     {   /* which path does the SHIPPED call take in this tool, and what does it return? */
         unsigned long before[SHADE_OP_N];
         memcpy(before, g_shade_ops, sizeof before);
@@ -286,6 +282,12 @@ int main(int argc, char **argv)
         g_shade_count = 0;
         double oracle = 0.0;
         for (int i = 0; i < n; ++i) oracle += taps9(&withmap, &sh[i]);
+        /* the prologue has to be priced against the tap step the SHIPPED build actually runs, or the
+           "prologue" number silently carries the difference between the two tap loops */
+        int shipped_vec = g_shade_ops[SHADE_OP_SHADOW_VEC] > before[SHADE_OP_SHADOW_VEC];
+        printf("shadowab: prologue + out-of-line call %+.2f ns/px (mappcf9 - %s)\n",
+               (best[V_MAPPCF9] - best[shipped_vec ? V_SIMD9 : V_TAPS9]) * 1e6 / (double)n,
+               shipped_vec ? "simd9" : "taps9");
         printf("shadowab: shipped mappcf9 path: entries %lu, vec-path pixels %lu of %d, one-pass sum %.1f"
                " (nine-tap oracle %.1f, %s)\n",
                g_shade_ops[SHADE_OP_SHADOW] - before[SHADE_OP_SHADOW],
@@ -296,8 +298,6 @@ int main(int argc, char **argv)
         printf("shadowab: %-8s %s mappcf9 image, %+.2f ns/px vs the shipped call\n", NAME[v],
                sink[v] == sink[V_MAPPCF9] ? "same" : "DIFFERS from",
                (best[v] - best[V_MAPPCF9]) * 1e6 / (double)n);
-    printf("shadowab: prologue (rows + 2 divides + offset) %+.2f ns/px (mappcf9 - taps9)\n",
-           (best[V_MAPPCF9] - best[V_TAPS9]) * 1e6 / (double)n);
     printf("shadowab: map variants read the map: 9tap %ld/%d shadowed, 1tap %ld, pcss %ld (sink %.1f)\n",
            shadowed9, n, shadowed1, shadowedcss, tot);
     free(sh);

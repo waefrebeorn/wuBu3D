@@ -83,7 +83,7 @@ int film_ref_shot_at(float t)
 void film_desc_ref(WuFilm *fl, int w, int h)
 {
     if (!fl || film_count(fl) != 0) return;
-    static const int sets[3] = { WU_SET_STAGE, WU_SET_SIGN, WU_SET_BOXES };
+    static const int sets[3] = { WU_SET_STAGE, WU_SET_SIGN, WU_SET_BOXES };   /* the ref rotation stays three sets */
     for (int i = 0; i < REF_SHOT_COUNT; ++i) {
         FilmShot s;
         memset(&s, 0, sizeof s);

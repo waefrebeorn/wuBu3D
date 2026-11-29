@@ -32,6 +32,7 @@ enum {
     WU_SET_STAGE = 0,     /* a floor and a back wall, empty */
     WU_SET_SIGN,          /* a wall with a sign on it */
     WU_SET_BOXES,         /* a floor with two boxes */
+    WU_SET_WOODS,         /* grass, trunks, canopy, a vine lattice — 19 of the 28 shots in the build target */
     WU_SET_COUNT
 };
 

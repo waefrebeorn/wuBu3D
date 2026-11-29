@@ -6,14 +6,19 @@
 #include "../src/wu_mesh.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_render.h"    /* draw_mesh_deferred */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 struct FilmSets {
     uint8_t sign_px[512 * 256 * 3];
     uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
+    uint8_t grass_px[3];
+    Tex grass_tex;
     Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;
     Mesh box;
+    Mesh trunk;        /* woodland: a tall brown post, instanced seven times per shot */
+    Mesh branch;       /* woodland: a low limb, for the climbing shots */
     float one[3];
 };
 
@@ -33,6 +38,13 @@ FilmSets *film_sets_new(void)
     FilmSets *s = (FilmSets *)calloc(1, sizeof *s);
     if (!s) return NULL;
     build_sign(s->sign_px);
+
+    /* Woodland furniture. Bark is a dark warm brown and the limbs a shade lighter; both are plain boxes because at these
+       distances a cylinder would cost six times the quads for a silhouette nobody can tell apart on a phone. */
+    mesh_init(&s->trunk);
+    mk_box(&s->trunk, v3(0, 0, 0), v3(0.34f, 1.75f, 0.34f), 86, 62, 44);
+    mesh_init(&s->branch);
+    mk_box(&s->branch, v3(0, 0, 0), v3(0.95f, 0.09f, 0.09f), 98, 74, 52);
     s->sign_tex.px = s->sign_px; s->sign_tex.w = 512; s->sign_tex.h = 256;
     /* albedo, then lit by shade_pass: the earlier values (58/54/62) were copied from a probe that treated albedo as
        light, and under real shading they came out black. These are surfaces that can take a light.
@@ -42,6 +54,10 @@ FilmSets *film_sets_new(void)
     s->wall_px[0] = 104;  s->wall_px[1] = 98;   s->wall_px[2] = 122;
     s->boxa_px[0] = 150;  s->boxa_px[1] = 186;  s->boxa_px[2] = 156;
     s->boxb_px[0] = 196;  s->boxb_px[1] = 152;  s->boxb_px[2] = 132;
+    /* grass is its own material, not a tint on the room floor: tinting albedo 132/126/138 by (0.30,0.62,0.28) gave a
+       grey-green that the key light then washed to grey, and the frame read as concrete with moss on the horizon. */
+    s->grass_px[0] = 62; s->grass_px[1] = 118; s->grass_px[2] = 54;
+    s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 1;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
     s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
     s->boxa_tex.px  = s->boxa_px;  s->boxa_tex.w  = s->boxa_tex.h  = 1;
@@ -58,6 +74,8 @@ void film_sets_free(FilmSets *s)
 {
     if (!s) return;
     mesh_free(&s->box);
+    mesh_free(&s->trunk);
+    mesh_free(&s->branch);
     free(s);
 }
 
@@ -65,6 +83,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3])
 {
     (void)local;
+    if (getenv("FILM_SET_DEBUG"))
+        printf("film_sets: set=%d eye=(%.2f,%.2f,%.2f)\n", shot->set,
+               (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
     /* The floor starts BEHIND the eye if it is written as a fixed quad, and wu_tex rejects any triangle that
        crosses the eye plane — so a camera standing on the floor's near edge loses half the floor, which is
        exactly what shot 3 did (the floor collapsed to a sliver with a box hanging under it). Build the quad in
@@ -123,6 +144,50 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_emit(f, cam, &s->sign_tex, board, bn, glow_gain, 1);
     }
 #ifndef WU_NO_MESH
+    if (shot->set == WU_SET_WOODS) {
+        /* Ground: one quad from 0.6 m in front of THIS camera out to 30 m, wide enough to leave the frame. It does not
+           inherit the room's floor because the room has walls and a ceiling and the woods have neither. Grass is a tint on
+           the same 1x1 floor texture, so there is still only one floor material in the film. */
+        float ez = cam->eye.z;
+        V3 g[4] = { v3(-16.0f, 0.0f, ez - 0.6f), v3(16.0f, 0.0f, ez - 0.6f),
+                    v3(16.0f, 0.0f, ez - 30.0f), v3(-16.0f, 0.0f, ez - 30.0f) };
+        tex_quad(f, cam, &s->grass_tex, g, v3(0, 1, 0), s->one, 1);
+        /* canopy: three big dark quads overhead, two-sided, so looking up shows leaves rather than the clear colour */
+        float leaf[3] = { 0.55f, 0.95f, 0.50f };   /* the canopy is grass in shadow, so it is a tint, not a third material */
+        /* A set with no shadow pass must not inherit one: the previous shot's depth buffer, sampled against this shot's
+           trunks, produced the dense stipple the first woods render showed across the ground. */
+        memset(&f->shadow, 0, sizeof f->shadow);
+        for (int i = 0; i < 3; ++i) {
+            float zz = ez - 3.0f - 4.0f * (float)i;
+            V3 c[4] = { v3(-9.0f, 5.2f, zz + 2.0f), v3(9.0f, 5.2f, zz + 2.0f),
+                        v3(9.0f, 5.2f, zz - 2.0f), v3(-9.0f, 5.2f, zz - 2.0f) };
+            tex_quad(f, cam, &s->grass_tex, c, v3(0, -1, 0), leaf, 1);
+        }
+        /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
+           varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
+           placement is authored here so the shot is reproducible to the pixel. */
+        static const float tr[7][4] = {          /* x, z, half-width, height */
+            { -2.6f, -3.2f, 0.34f, 3.9f }, { -0.4f, -5.4f, 0.44f, 4.6f }, {  1.7f, -3.8f, 0.30f, 3.4f },
+            {  3.1f, -6.6f, 0.38f, 4.2f }, { -4.4f, -7.2f, 0.42f, 4.4f }, {  0.9f, -9.0f, 0.36f, 4.0f },
+            { -1.9f, -1.6f, 0.26f, 3.0f },
+        };
+        for (int i = 0; i < 7; ++i) {
+            M4 m = m4_identity();
+            float k = tr[i][2] / 0.34f;          /* the trunk mesh is built at half-width 0.34 */
+            m.m[0] = k; m.m[5] = tr[i][3] / 3.5f; m.m[10] = k;
+            m.m[3] = tr[i][0]; m.m[7] = tr[i][3] * 0.5f; m.m[11] = tr[i][1];
+            draw_mesh_deferred(f, cam, &s->trunk, m, 0);
+        }
+        /* low branches: two, close to camera, so shots 16 and 23 have something to climb */
+        M4 b1 = m4_identity();
+        b1.m[3] = -1.35f; b1.m[7] = 1.65f; b1.m[11] = -2.4f;
+        b1.m[0] = 1.6f;
+        draw_mesh_deferred(f, cam, &s->branch, b1, 0);
+        M4 b2 = m4_identity();
+        b2.m[3] = 0.95f; b2.m[7] = 2.1f; b2.m[11] = -4.0f;
+        b2.m[0] = 1.2f;
+        draw_mesh_deferred(f, cam, &s->branch, b2, 0);
+    }
     if (shot->set == WU_SET_BOXES) {
         /* two boxes as meshes, so the lit path is exercised next to the quads rather than instead of them */
         /* deferred frame, so the mesh must fill the G-buffer; draw_mesh_forward would shade into rgb and then be

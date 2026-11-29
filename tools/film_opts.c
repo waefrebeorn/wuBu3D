@@ -4,6 +4,7 @@
    to `FilmOpts` and to this switch-shaped chain is visible in both places in the same review diff.
 */
 #include "film_opts.h"
+#include "../src/wu_film.h"   /* the WU_SET_* names the --set flag accepts */
 
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,7 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->captions = 0;
     o->cast = 0;
     o->ref = 0;
+    o->set_override = -1;
     o->framing = 0.0f;
     o->from = 0;
     o->to = -1;
@@ -43,6 +45,13 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strcmp(a, "--captions"))      o->captions = 1;
         else if (!strcmp(a, "--cast"))          o->cast = 1;
         else if (!strcmp(a, "--ref"))           o->ref = 1;
+        else if (!strncmp(a, "--set=", 6)) {
+            const char *v = a + 6;
+            if (!strcmp(v, "stage"))      o->set_override = WU_SET_STAGE;
+            else if (!strcmp(v, "sign"))  o->set_override = WU_SET_SIGN;
+            else if (!strcmp(v, "boxes")) o->set_override = WU_SET_BOXES;
+            else if (!strcmp(v, "woods")) o->set_override = WU_SET_WOODS;
+        }
         else if (!strncmp(a, "--framing=", 10)) {
             const char *v = a + 10;
             if (!strcmp(v, "close"))       o->framing = 0.60f;

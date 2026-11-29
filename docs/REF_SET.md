@@ -16,12 +16,15 @@ canvas/rate/duration are known and the deeper measurement is queued. Canvas, fps
 | 8 | (hisytstory, 2026-11-28 09:02) | @HisYTStory | 1080x1920 | 30 | 94.9 s | 2,848 | 33 | probe only |
 | 9 | This Water Tank Heals Its Own Cracks | @Jizelle | 1080x1920 | 30 | 68.0 s | — | 1,276 | probe only |
 | 10 | It Has My Dad s Voice | @Stellan628605 | 1080x1440 | 30 | 155.9 s | — | 2,345 | probe only |
+| 11 | You have to live underwater | @justblox12 | 576x1024 | 30 | **480.0 s** | — | 159 | probe only |
 
 ## What the set says about the format
 
 - **Aspect is not fixed.** 9:16 dominates, but 5:8 (720x1152) and 3:4 (1080x1440) both appear. The engine's canvas must be
   a parameter, not a constant — it already is (`WU_FILM_W/H`), and the portrait shot list is written for `h > w`.
-- **Duration runs 68 s to 162 s** — never a 4-second demo. The record supports it; the content is what is missing.
+- **Duration runs 68 s to 480 s** — never a 4-second demo, and the newest arrival is eight minutes long, four times the
+  longest previously measured. A renderer that is correct but slow is not an option at that length: 480 s at 30 fps is
+  14,400 frames, which at the measured 24 ms (216x384) is six minutes of compute and at 2.22 s (1080x1920) is **8.9 hours**. The record supports it; the content is what is missing.
 - **Engagement does not track resolution.** The 720x1152 short has 10 likes; the 1080x1440 one has 2,345. What separates
   them is not pixels.
 - **Two authors dominate the set** (Just Blox, Stellan) plus His Story; all three use the same recipe: blocky characters,

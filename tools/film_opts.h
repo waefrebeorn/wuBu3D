@@ -22,6 +22,7 @@ typedef struct {
     int   skip_hold;          /* --no-hold turns the on-twos hold OFF (default 1 = holding is on) */
     int   dust_cap;           /* --dust=<n>: particle budget; 0 = no dust */
     int   exr_frame;          /* --exr=<k>: export that frame as beauty+Z+normals; -1 = none */
+    int   set_override;       /* --set=woods|stage|sign|boxes: force one set (single-shot tests) */
     float framing;            /* --framing=wide|medium|close: subject fraction of frame height (0 = use the shot's camera) */
     int   from, to;           /* --from=<k> --to=<k>: render only this frame range (chunked full-res comparison) */
     int   ref;                /* --ref: build the film from the target's measured shot structure */
