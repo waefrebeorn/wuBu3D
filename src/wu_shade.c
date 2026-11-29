@@ -243,7 +243,9 @@ static inline float shadow_at_n_core(Frame *f, V3 p, V3 n)
     return shadow_at_n_taps(f, p, n, f->shadow.pcf, f->shadow.pcf_texels);
 }
 
-float shadow_at_n(Frame *f, V3 p, V3 n) { return shadow_at_n_taps(f, p, n, f->shadow.pcf, f->shadow.pcf_texels); }
+/* Forwards to the same inline the shader uses, rather than carrying a second copy of the body: dupcheck caught these two
+   as identical, and a duplicate implementation of the shadow lookup is exactly the kind that drifts apart silently. */
+float shadow_at_n(Frame *f, V3 p, V3 n) { return shadow_at_n_core(f, p, n); }
 
 float shadow_at(Frame *f, V3 p) { return shadow_at_taps(f, p, f->shadow.pcf, f->shadow.pcf_texels); }
 
