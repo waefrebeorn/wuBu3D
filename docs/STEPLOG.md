@@ -2772,6 +2772,25 @@ void wu_test_y4m_7_a(void)
 - By looking: canopy undersides are green foliage now. The term lifted the whole frame 88.4 -> 122.9 at the old exposure,
   so the exposure was recalibrated (0.39/0.22/0.14 sweep -> 0.217, measuring 87.2 against the 87.1 target).
 
+### Step 0140 — treeline, a directional sun, and the exposure follows the light
+- **Treeline**: 30 instanced trees on an arc 15-36 m out, position and yaw from the index (never `rand()` — the film has to
+  render the same pixels everywhere), so the ground ends in trunks and haze instead of a hard cut against the sky.
+- **The sun was a lamp.** Light 0 was a point light, so a tree at 30 m received 1/901 of the light the foreground got and the
+  treeline came back 11x darker — correct for a bulb, wrong for a sun 150 million km away. `Frame` gained `ldir[8]`, a
+  per-light directional flag that skips the falloff; zero by default, so nothing else moved.
+- **A directional light's intensity is a radiance.** Marking the light directional inherited the preset's
+  distance-normalised value (~213) and blew the frame to white, because that number only makes sense *with* the division
+  the directional path removes. It is now set explicitly (1.15).
+- **Direction matters more than level**: the first direction put the sun behind the subject, so his front was lit only by
+  sky ambient and read grey. Over the camera's shoulder lights the face and throws shadows away from the viewer.
+- Shadow map 256 -> 512 over the same 34 m: 256 banded visibly across the grass.
+- Exposure calibrated twice more as the light changed (0.217 -> 0.496 -> **0.350**); final measurement **87.2** against the
+  87.1 target, **0.1% error**. Sweep points and the lesson are in `docs/METER.md`.
+- **Caught by the hash**: the first version of the directional change folded the falloff into `inten * (1/(1+d2))`, which
+  is not the same rounding as `inten / (1.0f + d2)`, and the interior film moved to `8876f90f`. The two paths are now
+  written separately and the film is back to **e5cc90ab**, byte-identical. A "same arithmetic" refactor is a claim about
+  floating point, and the only proof is the hash.
+
 ---
 
 ## Standing gates

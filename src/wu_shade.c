@@ -310,7 +310,11 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         float dist = sqrtf(d2);
         float ndl = vdot(nrm, d) / (dist + 1e-6f);
         if (ndl <= 0.0f) continue;
-        float k = ndl * inten / (1.0f + d2);
+        /* Directional lights skip the falloff. The two branches are written separately on purpose: `inten * (1/(1+d2))`
+           and `inten / (1.0f + d2)` are not the same rounding, and folding them into one expression moved the interior
+           film's bytes when it should not have. The point-light branch is the original expression, character for
+           character. */
+        float k = f->ldir[l] ? ndl * inten : ndl * inten / (1.0f + d2);
         sr += k * f->lcol[l].x;
         sg += k * f->lcol[l].y;
         sb += k * f->lcol[l].z;
@@ -332,7 +336,9 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
                 float rough = f->spec_rough > 0.0f ? f->spec_rough : 0.35f;
                 float dd = brdf_ggx_d(ndoth, rough);
                 float fr = brdf_fresnel(ndotv, 0.04f);
-                float spec = dd * fr / (4.0f * ndotv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
+                float spec = f->ldir[l]
+                    ? dd * fr / (4.0f * ndotv + 1e-6f) * inten * f->spec_gain
+                    : dd * fr / (4.0f * ndotv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
                 sr += spec * f->lcol[l].x;
                 sg += spec * f->lcol[l].y;
                 sb += spec * f->lcol[l].z;

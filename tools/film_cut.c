@@ -397,12 +397,27 @@ int main(int argc, char **argv)
                    character are), so this light reaches the leaf undersides, which is what happens outdoors. */
                 rig_add(rig, v3(0.0f, -0.6f, -2.5f), 9.0f, v3(0.42f, 0.60f, 0.38f));
             }
-            f.fogd = 0.010f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* distance haze, not night */
+            f.fogd = 0.030f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* 0.010 left the treeline as saturated as the near trees */
             /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces see the ground. */
             f.amb_sky    = v3(0.30f, 0.36f, 0.46f);
             f.amb_ground = v3(0.34f, 0.42f, 0.26f);
         }
         rig_apply(rig, &f);
+        if (set_now == WU_SET_WOODS) {
+            /* Light 0 is the sun: mark it directional and move it far along its own direction, so the treeline is lit by
+               the same sun as the foreground instead of by 1/(1+d^2) of it. */
+            f.ldir[0] = 1;
+            /* A directional light's intensity is a RADIANCE, not the preset's distance-normalised number: the preset's
+               value is gain*(1+d^2) (~213 at 9 m) because the shader was going to divide it back down. Marking the light
+               directional skips that division, so the value has to be replaced, not inherited — inheriting it blew the
+               frame to white. */
+            f.lint[0] = 1.15f;
+            f.lcol[0] = v3(1.00f, 0.96f, 0.86f);
+            /* Behind the camera and high: the first direction put the sun behind the SUBJECT, so his front was lit only
+               by sky ambient and read grey. A key from over the camera's shoulder lights the face and throws the shadows
+               away from the viewer, which is what the reference shots do. */
+            f.lights[0] = vadd(cam.eye, v3(16.0f, 84.0f, 30.0f));
+        }
         f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
 
         /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
@@ -445,7 +460,7 @@ int main(int argc, char **argv)
         /* Exteriors are calibrated, not dialled. Sweep after the hemispheric ambient landed (0.39 -> 122.9, 0.22 -> 88.0,
            0.14 -> 65.4) interpolates to 0.217 for the reference median of 87.1. Each time the lighting changed the
            calibration had to be redone, which is why the table lives in docs/METER.md rather than in a comment. */
-        pp.exposure = (set_now == WU_SET_WOODS && expo == 0.85f) ? 0.217f : expo;
+        pp.exposure = (set_now == WU_SET_WOODS && expo == 0.85f) ? 0.350f : expo;
         pp.tonemap = 1;
         pp.bloom_threshold = 0.42f;
         pp.bloom_strength = 0.55f;

@@ -201,6 +201,23 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             m.m[3] = tr[i][0]; m.m[7] = 0.0f; m.m[11] = tr[i][1];
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
         }
+        /* TREELINE. Seven trees close to the camera leave the ground ending in a hard cut against the sky; the reference
+           woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the
+           fog does the rest. Deterministic — position and yaw come from the index, never from rand(), because the film has
+           to render to the same pixels on every machine. */
+        for (int i = 0; i < 30; ++i) {
+            float a = -1.30f + 2.60f * (float)i / 29.0f;              /* an arc across the view */
+            float r = 15.0f + 7.0f * (float)((i * 7) % 4);            /* 15..36 m, cycled */
+            float x = cam->eye.x + sinf(a) * r;
+            float z = cam->eye.z - cosf(a) * r;
+            float ang = 0.85f * (float)((i * 13) % 11);
+            float k = 0.80f + 0.35f * (float)((i * 5) % 4) / 3.0f;
+            float c = cosf(ang), sn = sinf(ang);
+            M4 m = m4_identity();
+            m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k; m.m[8] = sn * k; m.m[10] = c * k;
+            m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
+            draw_mesh_deferred(f, cam, &s->tree, m, 0);
+        }
         /* Shadows for an exterior: the trunks cast onto the grass, which is what puts a stand of trees on the ground
            instead of in front of it. Same engine pass the boxes use — build a scene of the same trunk placements, render
            depth from the key. Without it the woodland read as trunks pasted on a green card. */
@@ -235,13 +252,13 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 f->shadow.pcf = 2;
                 f->shadow.pcf_texels = 1.0f;
                 f->shadow_radius = 0.14f;         /* a sun, not a softbox: a tighter edge than the room's 0.45 */
-                shadow_build(f, &sh, f->lights[0], v3(0.0f, 2.0f, -1.0f), 256, 34.0f, 0.10f);   /* 0.045 gave acne on the body the map was built from */
+                shadow_build(f, &sh, f->lights[0], v3(0.0f, 2.0f, -1.0f), 512, 34.0f, 0.10f);   /* 256 over 34 m banded across the grass */   /* 0.045 gave acne on the body the map was built from */
                 node_free(sh.root);
             }
         }
         /* low branches: two, close to camera, so shots 16 and 23 have something to climb */
         M4 b1 = m4_identity();
-        b1.m[3] = -1.35f; b1.m[7] = 1.65f; b1.m[11] = -2.4f;
+        b1.m[3] = -1.35f; b1.m[7] = 2.55f; b1.m[11] = -2.4f;   /* 1.65 cut straight across the subject's face at this framing */
         b1.m[0] = 1.6f;
         draw_mesh_deferred(f, cam, &s->branch, b1, 0);
         M4 b2 = m4_identity();
