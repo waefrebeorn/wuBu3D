@@ -347,7 +347,6 @@ int main(int argc, char **argv)
     cast_look_default(&james);
     james.face = 2;                       /* the mouth is the animator's */
     james.shirt[0] = 44; james.shirt[1] = 116; james.shirt[2] = 126;   /* teal: the room's walls are pale violet */
-    james.pattern = 3;                    /* plaid: printed cloth is what the references have and we did not */
 
     /* WUBU, the agent: aluminium body, a flat cap of a head-top, no hair mass. Identity beyond colour is
        height (1.06) and the cap, because a recolour is not a character. */
@@ -449,6 +448,18 @@ int main(int argc, char **argv)
         float envB = (sh->talker == 2) ? env : 0.0f;
         pose_actor(A, sh->pose_a, t, envA);
         pose_actor(B, sh->pose_b, t, envB);
+        if (getenv("WU_ACTOR_DEBUG")) {
+            const Mesh *mm = cast_mesh(A->c);
+            float ylo = 1e9f, yhi = -1e9f, xlo = 1e9f, xhi = -1e9f;
+            for (int q = 0; q < mm->n; ++q) for (int k = 0; k < 4; ++k) {
+                V3 w = m4_point(m4_trs(pa, sh->ayaw, 1.0f), mm->q[q].v[k]);
+                if (w.y < ylo) ylo = w.y; if (w.y > yhi) yhi = w.y;
+                if (w.x < xlo) xlo = w.x; if (w.x > xhi) xhi = w.x;
+            }
+            fprintf(stderr, "actor at (%.2f,%.2f) scale=%.3f  world x %.2f..%.2f y %.2f..%.2f  cam (%.2f,%.2f,%.2f) fov %.1f\n",
+                    (double)pa.x, (double)pa.z, (double)cast_scale(A->c), (double)xlo, (double)xhi,
+                    (double)ylo, (double)yhi, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z, (double)sh->fov);
+        }
         actor_draw(A, &f, &c, pa, sh->ayaw, envA);
         actor_draw(B, &f, &c, pb, sh->byaw, envB);
 

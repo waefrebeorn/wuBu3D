@@ -378,8 +378,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
            ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
         int road_px = 0;
+        /* EXACT shared edges. The first version stepped 1.53 m and drew 1.54 m strips, so every seam was 1 cm of
+           coplanar overlap — two quads at the same depth, fighting for every pixel, which reads as a bright shimmering
+           line across the road. Adjacent tiles must share the edge, not straddle it. */
         for (int iz = 0; iz < 12; ++iz) {
-            float z0 = -1.60f - iz * 1.53f, z1 = z0 - 1.54f;
+            float z0 = -1.60f - iz * 1.5333f, z1 = -1.60f - (float)(iz + 1) * 1.5333f;
             V3 road[4] = { v3(-20, 0.01f, z0), v3(20, 0.01f, z0), v3(20, 0.01f, z1), v3(-20, 0.01f, z1) };
             road_px += tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 0.34f) > 0;
         }
@@ -392,7 +395,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            in every street shot. Six tiles means only the tile behind the lens is lost. */
         int walk_px = 0;
         for (int iw = 0; iw < 6; ++iw) {
-            float za = 3.20f - iw * 0.80f, zb = za - 0.81f;
+            float za = 3.20f - (float)iw * 0.8f, zb = 3.20f - (float)(iw + 1) * 0.8f;
             V3 walkN[4] = { v3(-20, 0.22f, za), v3(20, 0.22f, za), v3(20, 0.22f, zb), v3(-20, 0.22f, zb) };
             walk_px += tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.4f) > 0;
         }
@@ -401,7 +404,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         V3 curb[4] = { v3(-20, 0.00f, -1.60f), v3(20, 0.00f, -1.60f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
         for (int iw = 0; iw < 4; ++iw) {
-            float z0 = -20.00f - iw * 0.50f, z1 = z0 - 0.51f;
+            float z0 = -20.00f - (float)iw * 0.5f, z1 = -20.00f - (float)(iw + 1) * 0.5f;
             V3 walkF[4] = { v3(-20, 0.14f, z0), v3(20, 0.14f, z0), v3(20, 0.14f, z1), v3(-20, 0.14f, z1) };
             tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.25f);
         }

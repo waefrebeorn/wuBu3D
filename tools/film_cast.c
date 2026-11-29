@@ -70,146 +70,83 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
    opens: a static block under a talking mouth reads as a second, smaller mouth. */
 static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin)
 {
-    const unsigned char ink[3] = { 32, 28, 30 };
-    /* Cartoon faces are read at phone size, where a 2.6 cm eye is four pixels. The animated pair gets the
-       larger set plus brows, because a face with no brows cannot register scepticism — which is most of the
-       performance in a two-hander. */
-    float ew = (with_mouth ? 0.026f : 0.033f) * u;
-    float eh = (with_mouth ? 0.020f : 0.024f) * u;
-    /* Whites, then a smaller pupil sitting proud of them. The first model had two black slots for eyes and a viewer's
-       note was "models are bad"; a sclera plus an off-centre pupil costs two boxes a side and gives the face a gaze. */
-    const unsigned char white_ink[3] = { 232, 230, 224 };
+    /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep, top at 5.8 studs.
+       Hard-coding a different head here puts the eyes inside the skull. */
+    const float st = 0.34f * u, hw = 0.34f * u, hh = 0.30f * u, hdp = 0.17f * u;
+    const float cy = o.y + 4 * st + hh;
+    const float fz = o.z + hdp;
+    const unsigned char ink[3] = { 30, 26, 28 };
+    const unsigned char white_ink[3] = { 238, 234, 228 };
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float ex = o.x + (float)s2 * 0.078f * u;
-        mk_box(m, v3(ex, o.y + 1.57f * u, o.z + 0.172f * u), v3(ew * 0.72f, eh * 0.62f, 0.010f * u),
+        float ex = o.x + (float)s2 * 0.36f * hw;
+        float ey = cy + 0.16f * hh;
+        mk_box(m, v3(ex, ey, fz + 0.004f * u), v3(0.16f * hw, 0.15f * hh, 0.006f * u),
                white_ink[0], white_ink[1], white_ink[2]);
-        mk_box(m, v3(ex + (float)s2 * 0.004f * u, o.y + 1.567f * u, o.z + 0.180f * u),
-               v3(ew * 0.40f, eh * 0.46f, 0.009f * u), ink[0], ink[1], ink[2]);
-    }
-    /* nose: a small wedge, which is what stops a face reading as a mask */
-    mk_box(m, v3(o.x, o.y + 1.512f * u, o.z + 0.180f * u), v3(0.022f * u, 0.018f * u, 0.016f * u),
-           (uint8_t)(skin[0] * 82 / 100), (uint8_t)(skin[1] * 78 / 100), (uint8_t)(skin[2] * 76 / 100));
-    if (!with_mouth) {
-        mk_box(m, v3(o.x - 0.078f * u, o.y + 1.632f * u, o.z + 0.175f * u), v3(0.042f * u, 0.009f * u, 0.011f * u),
-               ink[0], ink[1], ink[2]);
-        mk_box(m, v3(o.x + 0.078f * u, o.y + 1.632f * u, o.z + 0.175f * u), v3(0.042f * u, 0.009f * u, 0.011f * u),
+        mk_box(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.01f * hh, fz + 0.009f * u),
+               v3(0.085f * hw, 0.11f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        mk_box(m, v3(ex, ey + 0.26f * hh, fz + 0.006f * u), v3(0.19f * hw, 0.035f * hh, 0.006f * u),
                ink[0], ink[1], ink[2]);
     }
+    mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.012f * u), v3(0.07f * hw, 0.07f * hh, 0.018f * u),
+           (uint8_t)(skin[0] * 84 / 100), (uint8_t)(skin[1] * 80 / 100), (uint8_t)(skin[2] * 78 / 100));
     if (with_mouth)
-        mk_box(m, v3(o.x, o.y + 1.45f * u, o.z + 0.175f * u), v3(0.045f * u, 0.012f * u, 0.012f * u),
+        mk_box(m, v3(o.x, cy - 0.44f * hh, fz + 0.006f * u), v3(0.20f * hw, 0.075f * hh, 0.006f * u),
                ink[0], ink[1], ink[2]);
 }
 
+/* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
+ *
+ * Roblox's own character specification gives the classic rig as: torso 2 x 2 x 1 studs, each arm 1 x 2 x 1, each leg
+ * 1 x 2 x 1, head 1-2 studs, with the limbs sitting FLUSH — arms against the torso's sides, legs side by side under it
+ * with zero thigh gap. The platform's own style notes are explicit that blocky arms end in "solid chamfered 1x2x1
+ * rectangular block tips… zero human fingers", and that the legs have "no separate protruding sneakers".
+ *
+ * Everything that went wrong in this model came from ignoring that: a forearm + hand + shoulder-cap assembly on each
+ * arm, shoes hung off each leg, a 4 cm shoulder gap. Each extra box is a seam, and at 540x960 a 1 cm box edge is a
+ * one-pixel bright line — which is what the user saw as "weird lines over everything".
+ *
+ * One box per limb. Flush. That is the whole model.
+ * Stud = 0.34 of a unit, so the figure is 5 studs / 1.70 units tall.
+ */
 static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
 {
     mesh_init(m);
-    const float u = s;                       /* one unit = scale metres */
-    /* legs, torso, arms, head: proportions measured off the reference shorts (head ~1/5 of height, limbs half torso) */
+    const float u = s;
+    const float st = 0.34f * u;           /* one stud */
+    const float hy = 1.02f * u;           /* torso / arm centre height: 2 studs up */
+    const float hd = 0.17f * u;           /* half a stud: limb half-width and torso half-depth */
+
+    /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float lx = o.x + (float)s2 * 0.18f * u;
-        mk_box(m, v3(lx, o.y + 0.44f * u, o.z), v3(0.135f * u, 0.30f * u, 0.135f * u),
-               look->pants[0], look->pants[1], look->pants[2]);
-        /* shin, 12% darker than the thigh: without the break the leg is one column and the walk has nothing to bend */
-        mk_box(m, v3(lx, o.y + 0.19f * u, o.z), v3(0.118f * u, 0.22f * u, 0.120f * u),
-               (uint8_t)(look->pants[0] * 88 / 100), (uint8_t)(look->pants[1] * 88 / 100),
-               (uint8_t)(look->pants[2] * 88 / 100));
-        /* shoe: a dark box with a toe that overhangs, so the foot has a front */
-        mk_box(m, v3(lx, o.y + 0.055f * u, o.z + 0.045f * u), v3(0.128f * u, 0.11f * u, 0.205f * u),
-               (uint8_t)(look->pants[0] * 42 / 100), (uint8_t)(look->pants[1] * 42 / 100),
-               (uint8_t)(look->pants[2] * 44 / 100));
+        float lx = o.x + (float)s2 * hd;
+        /* 3% apart, so the centre seam reads without drawing a line: two identical flush boxes merge into one column */
+        int k = s2 < 0 ? 100 : 96;
+        mk_box(m, v3(lx, o.y + st, o.z), v3(hd, st, hd),      /* HALF extents: mk_box takes halves */
+               (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
+               (uint8_t)(look->pants[2] * k / 100));
     }
-    /* Teal shirt, not the sign's own red: the first render put a red torso in front of a red board and the character
-       disappeared into it. Identity in these films is clothing colour against the set, and the set's hero colour is red. */
-    /* Narrower torso with a REAL gap at the shoulder. At half-width 0.31 with arms at 0.44 the gap was 2 cm — under a pixel at
-       these framings, so the arms merged into the torso and the character read as a fridge with legs. The arms also carry a
-       distinctly darker shade: 93% was invisible at 540x960 and put the slab back, so it is 78% with a 4 cm gap. */
-    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.24f * u, 0.32f * u, 0.15f * u),
+    /* torso: 2 wide, 2 tall, 1 deep */
+    mk_box(m, v3(o.x, o.y + hy, o.z), v3(2 * hd, st, hd),
            look->shirt[0], look->shirt[1], look->shirt[2]);
-    /* collar and belt: two bands that give the torso a top and a bottom. A single box has neither. */
-    mk_box(m, v3(o.x, o.y + 1.372f * u, o.z + 0.004f * u), v3(0.168f * u, 0.030f * u, 0.152f * u),
-           (uint8_t)(look->shirt[0] * 74 / 100), (uint8_t)(look->shirt[1] * 74 / 100),
-           (uint8_t)(look->shirt[2] * 74 / 100));
-    mk_box(m, v3(o.x, o.y + 0.772f * u, o.z + 0.004f * u), v3(0.243f * u, 0.040f * u, 0.152f * u),
-           (uint8_t)(look->pants[0] * 55 / 100), (uint8_t)(look->pants[1] * 55 / 100),
-           (uint8_t)(look->pants[2] * 58 / 100));
-    if (look->pattern) {
-        /* Fabric, as geometry. Four stripes of a darker shade per axis, 2 mm proud of the cloth so they win the depth
-           test without a texture pipeline and without z-fighting. Plaid is both axes; the check adds a light dot at
-           each crossing, which is what makes a shirt read as woven rather than painted. */
-        const int p = look->pattern;
-        unsigned char dr = (unsigned char)(look->shirt[0] * 62 / 100);
-        unsigned char dg = (unsigned char)(look->shirt[1] * 62 / 100);
-        unsigned char db = (unsigned char)(look->shirt[2] * 66 / 100);
-        float tw = 0.24f * u, th = 0.32f * u, tz = 0.076f * u;   /* torso half-width, half-height, half-depth */
-        float top = o.y + 1.07f * u;
-        if (p == 1 || p == 3) {
-            for (int i2 = 0; i2 < 4; ++i2) {
-                float off = (-0.18f + i2 * 0.12f) * u;
-                mk_box(m, v3(o.x + off, top, o.z + tz + 0.002f * u), v3(0.022f * u, 2 * th, 0.004f * u), dr, dg, db);
-                mk_box(m, v3(o.x + tz + 0.002f * u, top, o.z + off), v3(0.004f * u, 2 * th, 0.022f * u), dr, dg, db);
-            }
-        }
-        if (p == 2 || p == 3) {
-            for (int i2 = 0; i2 < 4; ++i2) {
-                float off = (-0.22f + i2 * 0.15f) * u;
-                mk_box(m, v3(o.x, top + off, o.z + tz + 0.002f * u), v3(2 * tw, 0.020f * u, 0.004f * u), dr, dg, db);
-            }
-        }
-        if (p == 4) {
-            for (int ry = 0; ry < 3; ++ry)
-                for (int rx = 0; rx < 3; ++rx) {
-                    float px = o.x + (-0.15f + rx * 0.15f) * u, py = top + (-0.20f + ry * 0.20f) * u;
-                    mk_box(m, v3(px, py, o.z + tz + 0.002f * u), v3(0.030f * u, 0.030f * u, 0.004f * u),
-                           (unsigned char)(look->shirt[0] * 88 / 100 + 28),
-                           (unsigned char)(look->shirt[1] * 88 / 100 + 28),
-                           (unsigned char)(look->shirt[2] * 88 / 100 + 28));
-                }
-        }
-        /* trousers get the same treatment, at half the density: a bare leg is a leg, a pinstripe is a person */
-        if (p == 1 || p == 3) {
-            for (int s2 = -1; s2 <= 1; s2 += 2) {
-                float lx = o.x + (float)s2 * 0.18f * u;
-                for (int i2 = 0; i2 < 2; ++i2) {
-                    float off = (-0.045f + i2 * 0.09f) * u;
-                    mk_box(m, v3(lx + off, o.y + 0.44f * u, o.z + 0.070f * u),
-                           v3(0.018f * u, 0.30f * u, 0.004f * u),
-                           (unsigned char)(look->pants[0] * 64 / 100),
-                           (unsigned char)(look->pants[1] * 64 / 100),
-                           (unsigned char)(look->pants[2] * 68 / 100));
-                }
-            }
-        }
+    /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
+       own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
+       themselves at any distance and match how these characters are drawn in the references. */
+    for (int s2 = -1; s2 <= 1; s2 += 2) {
+        float ax = o.x + (float)s2 * 3.0f * hd;      /* torso edge at 2*hd, arm centre one half-stud further */
+        mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd), look->skin[0], look->skin[1], look->skin[2]);
+        /* short sleeve: the top third of the arm, in the shirt colour, flush to the arm's own cross-section */
+        mk_box(m, v3(ax, o.y + hy + st * 0.66f, o.z), v3(hd * 1.001f, st * 0.34f, hd * 1.001f),
+               look->shirt[0], look->shirt[1], look->shirt[2]);
     }
-    {
-        int ar = (int)look->shirt[0] * 78 / 100, ag = (int)look->shirt[1] * 78 / 100, ab = (int)look->shirt[2] * 78 / 100;
-        for (int s2 = -1; s2 <= 1; s2 += 2) {
-            float ax = o.x + (float)s2 * 0.385f * u;
-            /* upper arm: the slab everyone sees from the side */
-            mk_box(m, v3(ax, o.y + 1.04f * u, o.z), v3(0.062f * u, 0.26f * u, 0.080f * u),
-                   (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
-            /* shoulder cap, overlapping the slab: a hard 90-degree corner at the top of an arm is the single thing
-               that made these characters read as fridges with limbs bolted on */
-            mk_box(m, v3(ax - (float)s2 * 0.012f * u, o.y + 1.30f * u, o.z), v3(0.086f * u, 0.060f * u, 0.096f * u),
-                   (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
-            /* forearm, a shade darker, and a HAND — the model had no hands at all and every gesture ended in a stub */
-            mk_box(m, v3(ax, o.y + 0.80f * u, o.z + 0.012f * u), v3(0.068f * u, 0.20f * u, 0.078f * u),
-                   (uint8_t)(ar * 92 / 100), (uint8_t)(ag * 92 / 100), (uint8_t)(ab * 92 / 100));
-            mk_box(m, v3(ax, o.y + 0.655f * u, o.z + 0.020f * u), v3(0.082f * u, 0.105f * u, 0.090f * u),
-                   look->skin[0], look->skin[1], look->skin[2]);
-            /* thumb, on the inside of the wrist */
-            mk_box(m, v3(ax - (float)s2 * 0.052f * u, o.y + 0.685f * u, o.z + 0.030f * u),
-                   v3(0.026f * u, 0.048f * u, 0.032f * u), look->skin[0], look->skin[1], look->skin[2]);
-        }
-    }
-    /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a
-       5 cm gap. The first render showed a floating head and it is the kind of bug only a picture finds. */
-    mk_box(m, v3(o.x, o.y + 1.52f * u, o.z), v3(0.18f * u, 0.18f * u, 0.18f * u),
+    /* head: 2 studs wide, 1.8 tall, 1 deep — the platform's blocky head is as wide as the torso, and a 1-stud head on
+       a 4-stud shoulder span reads as a slab with a pea on it. */
+    const float hw = 0.34f * u, hh = 0.30f * u, hdp = 0.17f * u;
+    const float hcy = o.y + 4 * st + hh;   /* torso top is 4 studs up, then half a head */
+    mk_box(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp),
            look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style == 1) build_hair(m, o, u, look->hair);
     else if (look->hair_style == 2)
-        /* 1.675 / 0.055, not 1.64 / 0.07: the cap's underside reached 1.57 and covered the top half of the
-           eyes, so the robot had no eyes at every framing. */
-        mk_box(m, v3(o.x, o.y + 1.675f * u, o.z), v3(0.185f * u, 0.055f * u, 0.185f * u),
+        mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
     if (look->face) build_face(m, o, u, look->face == 1, look->skin);
 }
