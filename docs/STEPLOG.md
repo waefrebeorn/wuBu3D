@@ -2834,6 +2834,18 @@ void wu_test_y4m_7_a(void)
 - Still over the ceiling: 15 units between 160 and 242 lines, and `film_cut`'s `main` at 390 — which needs a context struct
   rather than a block move, because its locals are the state of the render loop.
 
+### Step 0144 — second pass on the units, and a warning about how I checked it
+- Cut the four units that were still over 200 lines a second time, same rule (top-level block boundary, in call order,
+  parent calls the tail): `ramp_6` 305 -> 151 (+163), `hierarchy_0` 275 -> 131 (+153), `caption_2` 264 -> 173 (+100),
+  `mesh_4` 244 -> 147 (+106). Largest function in the repo is now `film_cut`'s `main` at 390; the largest test unit is 248.
+- **I nearly shipped a weakened test.** Setting up the negative control, the first patch replaced a real assertion with a
+  tautology (`px0 != 0 || px0 == 0`) instead of inverting it. It passed, which is exactly the failure mode a negative control
+  exists to prevent, and it would have left a test that can never fail. Corrected by inverting the real assertion
+  (`px0 == 999` -> suite failed 465/1) and then restoring the original line **verbatim**, confirmed by grep afterwards.
+- Lesson worth keeping: a negative control has to be built from the assertion that was there, and the revert checked against
+  the file, not against memory of what it said.
+- Remaining over the ceiling: 13 units between 161 and 248, and `film_cut`'s `main`.
+
 ---
 
 ## Standing gates

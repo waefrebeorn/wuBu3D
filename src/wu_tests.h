@@ -92,5 +92,9 @@ void wu_test_ramp_6_b(void);
 void wu_test_mesh_4_b(void);
 void wu_test_y4m_7_a_tail(void);
 void wu_test_y4m_7_b_tail(void);
+void wu_test_ramp_6_tail(void);
+void wu_test_hierarchy_0_tail(void);
+void wu_test_caption_2_tail(void);
+void wu_test_mesh_4_tail(void);
 
 #endif /* WU_WU_TESTS_H */
