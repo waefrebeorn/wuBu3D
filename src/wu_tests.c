@@ -70,6 +70,9 @@ void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade);
 /* the units, called in the order their blocks appeared in the single function they came from */
 void wu_test_hierarchy_0(void);
 void wu_test_pcf_1(void);
+void wu_test_shadowmap_24(void);
+void wu_test_sss_25(void);
+void wu_test_dof_26(void);
 void wu_test_caption_2(void);
 void wu_test_cloth_3(void);
 void wu_test_mesh_4(void);
@@ -104,7 +107,10 @@ void test_all(void)
           "fog: exp table initialises on first use -> %.6f (want 0.367879)", fast_exp_neg(1.0f));
 
     wu_test_hierarchy_0();
-    wu_test_pcf_1();
+    wu_test_pcf_1();          /* shadow_at and the PCF ladder */
+    wu_test_shadowmap_24();   /* shadow-map filtering variants, in the order they used to run */
+    wu_test_sss_25();         /* normals, derivatives, edge cases */
+    wu_test_dof_26();         /* depth of field */
     wu_test_caption_2();
     wu_test_cloth_3();
     /* the seven units that came out of cloth_3, in the order their blocks appeared inside it */

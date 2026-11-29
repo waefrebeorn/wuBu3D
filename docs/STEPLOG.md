@@ -2558,6 +2558,19 @@ void wu_test_y4m_7_a(void)
 - `tools/grad16.c` had **no Makefile target** — a diagnostic nobody could build, in the one directory the module gates do
   not scan. Target added; it reproduces the 16-bit measurement (65 → **11,710** unique red levels, ×180).
 
+### Step 0126 — pcf_1 split four ways, and a header instead of a copy
+- `wu_tests_pcf_1.c` (483 lines) held **eleven independent `{ int w, h; Frame f; if (frame_alloc(...)) }` scopes** in one
+  function. Split into four: **pcf_1 159** (shadow_at + the PCF ladder), **shadowmap_24 123**, **sss_25 154**, **dof_26 83**.
+  Every slice verified balanced **in code-only terms** before being written — the method from step 0125, applied rather
+  than re-learned.
+- The first build failed on exactly the thing that bit me last time: `tv_at` was a file-static **above** the moved scope.
+  Rather than copy it, it is now `static inline` in **`src/wu_tests_tex.h`** — one definition, no exported symbol, no
+  collision, and two units that genuinely share a measurement helper say so out loud.
+- Suite **437 passed** after the split, `alloc_check` **454 functions**, `test_census` 27 units all reachable. No check
+  was moved, lost, or silently skipped: the total is the same 437 as before the file was ever touched.
+- Largest file in the tree is now **159 lines** (`wu_tests_pcf_1.c`) except for the tool hosts; every hand-written engine
+  module is under 200 and every test unit under 160.
+
 ---
 
 ## Standing gates
