@@ -2485,6 +2485,27 @@ void wu_test_y4m_7_a(void)
     production consumer: wu_shade`
 - Eleven gates green, `dead_modules` among them.
 
+### Step 0122 — the floor was clipping, and nothing set the exposure
+- Measured the delivered frame at default settings: floor mean **210.1 with 6.8% of pixels above 240** — clipped highlights
+  across the brightest surface in the shot. `PostParams.exposure` has always been honoured by `post_process` and **no code
+  in the tree ever set it**; there was no dial, so the clipped floor was not a wrong value, it was an unexposed one.
+- Added `--exp=` (and the missing setter). Swept it at 384: **1.0 → floor 210.1 / 6.8% clipped; 0.85 → 197.5 / 0.0%;
+  0.7 → 182.5 / 0.0%** but the ceiling fell to 47.1. Chose **0.85** — the first value with no clipping at all.
+- Trimming exposure costs ceiling, so the bounce went 20 → **26** and bought it back: **floor 197.5 (0.0% clipped),
+  ceiling 67.4 — 34% of floor**, against 30% *with* clipping before. Both measured axes improve at once, which is the only
+  reason to accept a default change: a fix that trades one defect for another is a preference, not a fix.
+- Nine connected flags (`exp` joins `spec`), and `flags_gate` proves the new one changes the picture.
+- **Caught a mislabelled artifact before shipping it.** `film_lua` compiles at the default `WU_FILM_W 384`, so re-rendering
+  "the 768 film" with it produced a 384×288 file under the name `renders/film_room_768.mp4` — and it overwrote the real
+  one, which is untracked. `ffprobe` said `width=384`, which is the only reason it did not go out. Rebuilt with
+  `-DWU_FILM_W=768 -DWU_FILM_H=576`, re-rendered, and **the band measurements are identical at 768** (floor 197.5, 0.0%
+  clipped, ceiling 67.4, 34%) — the render is analytic, so resolution changes sampling density and not light. That also
+  closes a hypothesis open since the bounce sweep: the numbers chosen at 384 do hold at 768.
+- Artifact: `renders/film_room_768.mp4`, **768×576, 96 frames, 4.000 s, 132,095 B**; frame 80 as PNG.
+- Corrected a claim I made in the previous step: **`wu_depth` does not contain planar reflection.** Its API is reversed-Z,
+  depth resolution, cube-map UVs and POM. The UNUSED.md row said "planar reflection" because I carried it over from the old
+  file instead of reading the header — the same class of error as the EXR retraction, caught this time before it became a plan.
+
 ---
 
 ## Standing gates

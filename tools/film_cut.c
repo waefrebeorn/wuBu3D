@@ -208,15 +208,19 @@ int main(int argc, char **argv)
        flattening. Position stays low: a bounce starts at the floor. */
     /* 20 puts the ceiling at 63/255 against a floor of 176 (36%), swept against 30 -> 85 and 45 -> 117. Above that the
        ceiling flattens into the walls and the room loses the contrast that makes it a room. */
-    float bounce = 20.0f;
+    float bounce = 26.0f;   /* 26 with the 0.85 exposure trim: floor 197.5 (0.0% clipped), ceiling 67.4 = 34% of floor */
     float bounce_y = -2.5f;
     /* GGX specular, off by default: 0 is the pre-existing lambert+rim shader, so every baseline hash still holds. */
     float spec = 0.0f;
     float rough = 0.35f;
+    /* Exposure trim before the tonemap. `post_process` has always honoured pp.exposure and nothing ever set it, so the
+       floor clipped (6.8% of pixels above 240) with no dial available to stop it. */
+    float expo = 0.85f;
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce=", 9)) bounce = (float)atof(argv[i] + 9);
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--bounce-y=", 11)) bounce_y = (float)atof(argv[i] + 11);
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--spec=", 7)) spec = (float)atof(argv[i] + 7);
     for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--rough=", 8)) rough = (float)atof(argv[i] + 8);
+    for (int i = 3; i < argc; ++i) if (!strncmp(argv[i], "--exp=", 6)) expo = (float)atof(argv[i] + 6);
     ParticleSystem dust;
     int have_dust = 0;
     if (dust_cap > 0) {
@@ -418,6 +422,7 @@ int main(int argc, char **argv)
 
         PostParams pp;
         post_defaults(&pp);
+        pp.exposure = expo;
         pp.tonemap = 1;
         pp.bloom_threshold = 0.42f;
         pp.bloom_strength = 0.55f;

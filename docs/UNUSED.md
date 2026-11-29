@@ -22,7 +22,7 @@ scope error that reads exactly like a finding.
 
 | module | API | what it would add | why it is dormant |
 |---|---|---|---|
-| `wu_depth` | 6 | planar reflection, POM, displaced depth | the floor is matte; **reflection is the biggest look change still available** |
+| `wu_depth` | 6 | reversed-Z, depth precision, cube UV, POM | **this row used to claim "planar reflection" and it does not contain one** — the header is depth maths and parallax occlusion. Reflection would have to be written, not wired |
 | `wu_cloth` | 5 | cloth sim | a hanging panel would give the shot motion; not wired |
 | `wu_vis` | 9 | order-independent transparency | nothing is translucent except additive dust, which needs no sorting |
 | `wu_skin` | 14 | LBS/DQS skinning, auto-rig | no characters |
