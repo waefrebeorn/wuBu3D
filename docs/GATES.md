@@ -1,0 +1,29 @@
+# GATES — what each one opens, and whether it has been shown able to fail
+
+Written after two gates reported clean while a duplicate 609-line host implementation sat in a directory they never
+opened. **The question to ask of a passing gate is not "is it right" but "what does it read"** — both defects were
+file-list defects, and both looked like green ticks.
+
+| gate | opens | count | negative control |
+|---|---|---|---|
+| `pedantic` | `src/*.c` `tools/*.c` `wua/*.c` `wet/*.c` | **99 TUs** | injected a GNU braced-group into `tools/film_sets.c` → `FAIL`, naming file:line |
+| `header_check` | **every** `src/*.h` | 54 | a header using `M4` without including `wu_math.h` → `FAIL`, "needs #include" |
+| `size_gate` | `src` `tools` `wua` `wet`, `*.c` and `*.h`, limit 600 | 149 files | padded `film_sets.c` to 872 lines → `FAIL`, "272 past the limit" |
+| `test_census` | `src/wu_tests*.c` | 23 functions | added an uncalled `wu_test_zz_orphan` → `FAIL`, "NOT RUN" |
+| `host_gate` | builds `wua/` host, runs it | 17 checks | (build failure is its own control: the binary must link) |
+| `lua_gate` | C record vs Wua script, byte compare | 31,851,111 B | proven earlier: a shot whose exposure drifted → mismatch |
+| `wet_gate` | `.wet` applet vs `examples/film.lua` | 4.00 s / 3.60 s | proven earlier: applet must track an edited script |
+| `flags_gate` | 7 picture-changing flags vs a baseline hash | 7 flags | proven earlier: breaking the boil guard → `FAIL` |
+| `dupcheck` | `src/*.c` `src/*.h` `wua/*.c` `wua/*.h` | 485 functions / 131 files | found **47** real findings the moment `wua/` was added |
+
+## Holes this audit closed
+- **`pedantic` covered 72 of 99 units** — `tools/` (21 files, including the film host and the set builder, the two most
+  edited files in the tree) had never been warning-checked. Zero warnings existed; nobody had looked.
+- **`header_check` globbed `wu_*.h`** and therefore never opened `wuapi.h`, the one header carrying the .NET P/Invoke
+  contract.
+- **`dupcheck` globbed `src/wu_*.c`** — so it could not see `wua/`, where an entire second host implementation lived.
+
+## Still unproven
+`host_gate`, `lua_gate` and `wet_gate` have been seen to fail for real reasons in earlier work, but not from a
+deliberately injected fault in this pass. Their controls are recorded above as "proven earlier" rather than "proven here":
+that distinction is the whole point of the table.

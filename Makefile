@@ -159,14 +159,18 @@ clean:
 # the target. It found 52: 47 variadic macros invoked without arguments, 4 GNU statement expressions and one pre-C23
 # multi-level const conversion. Zero is the only passing score.
 .PHONY: pedantic
+# EVERY hand-written C file, not just the wu_*.c family in src/. `tools/` alone is 21 files — including the film host and
+# the set builder, the two files edited most often — and none of them had ever been warning-checked. A warning gate that
+# opens a quarter of the tree reports a clean that means "clean where I looked".
+PEDANTIC_UNITS = $(wildcard src/*.c) $(wildcard tools/*.c) $(wildcard wua/*.c) $(wildcard wet/*.c)
 pedantic:
 	@fail=0; \
-	for f in $(SRC); do \
-	  out=$$(gcc -std=c11 -pedantic -fsyntax-only -Isrc "$$f" 2>&1 | grep "warning:"); \
+	for f in $(PEDANTIC_UNITS); do \
+	  out=$$(gcc -std=c11 -pedantic -fsyntax-only -Isrc -Iwua -I$(WUA)/src "$$f" 2>&1 | grep "warning:"); \
 	  if [ -n "$$out" ]; then echo "$$out"; fail=1; fi; \
 	done; \
 	if [ $$fail -ne 0 ]; then echo "pedantic: FAIL"; exit 1; fi; \
-	echo "pedantic: clean — $(words $(SRC)) translation units, 0 warnings"
+	echo "pedantic: clean — $(words $(PEDANTIC_UNITS)) translation units, 0 warnings"
 
 # Every header must compile alone: a header that only works after something else was included makes every consumer
 # carry an invisible include order. The negative control (a header using V3 with no wu_math.h) proves the check fails.

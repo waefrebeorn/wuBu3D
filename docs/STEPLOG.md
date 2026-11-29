@@ -2415,6 +2415,23 @@ void wu_test_y4m_7_a(void)
   existed. It now checks **every** `src/*.h`, and the negative control (a header using `M4` without including it) makes it
   fail with the missing include named.
 
+### Step 0118 — a gate audit, because two of them had been certifying a subtree
+- The previous step found `dupcheck` and `header_check` cleaning only part of the tree. That is a property of the
+  *tool*, not of one gate, so every gate was audited for what it opens: **`docs/GATES.md`** now carries the table — gate,
+  files read, counts, and whether it has been shown able to fail.
+- **`pedantic` was checking 72 of 99 units.** `tools/` — 21 hand-written C files, including the film host and the set
+  builder, the two files edited most often in this project — had never been warning-checked. The fix cost nothing: all 27
+  missed units were already clean, which is exactly why nobody noticed they were missing.
+- **Negative controls, run rather than asserted**, for the four gates that had never been proven able to fail:
+  - `pedantic`: a GNU braced-group in `tools/film_sets.c` → `FAIL`, `tools/film_sets.c:175:38: ISO C forbids braced-groups`.
+  - `header_check`: a header using `M4` without the include → `FAIL`, "needs #include".
+  - `size_gate`: `film_sets.c` padded to 872 lines → `FAIL`, "272 past the limit".
+  - `test_census`: an orphan `wu_test_zz_orphan` → `FAIL`, "NOT RUN".
+  Each was reverted and the gate re-run green, because a control that leaves the tree broken is a second bug.
+- **`host_gate`, `lua_gate` and `wet_gate` are recorded as "proven earlier", not "proven here."** They have failed for real
+  reasons in this project, but not from an injected fault in this pass — and a table that blurs those two is the same
+  mistake as a gate with a hole in it.
+
 ---
 
 ## Standing gates
