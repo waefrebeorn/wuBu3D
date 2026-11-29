@@ -22,7 +22,7 @@
 typedef struct {
     unsigned char shirt[3], pants[3], hair[3], skin[3];
     int hair_style;      /* 0 = none, 1 = curly mass (the protagonist), 2 = flat cap of hair */
-    int face;            /* 1 = eyes and mouth painted as dark blocks, 0 = blank */
+    int face;            /* 0 = blank, 1 = eyes and a static mouth, 2 = eyes only (the animator draws the mouth) */
 } CastLook;
 
 void cast_look_default(CastLook *l);
@@ -58,5 +58,25 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
 /* Read-back for tests: how many joints the rig found, and how far the hands moved between rest and the current pose. */
 int   cast_joints(const FilmCast *c);
 float cast_hand_lift(const FilmCast *c);
+
+/* ---- choreography ---------------------------------------------------------------------------------
+
+   The canned idle is not enough for a cartoon: a character has to point at the other one, lean back,
+   nod on the stressed word, walk. The caller owns the pose — these read/write the rig, then
+   cast_apply_pose() rebuilds the skinned mesh. The weights never leave this module. */
+
+int   cast_joint_count(const FilmCast *c);
+int   cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent);
+int   cast_joint_now(const FilmCast *c, int i, V3 *pos);      /* posed position, after apply */
+void  cast_pose_clear(FilmCast *c);
+void  cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch);
+void  cast_apply_pose(FilmCast *c);
+
+/* Draw the posed body at a world position and a yaw about y. The mesh is authored around the origin, so
+   this is what puts two characters in one room without rebuilding either of them. */
+int   cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw);
+
+/* The scale the body was built at — mouth offsets and joint classification are in these units. */
+float cast_scale(const FilmCast *c);
 
 #endif /* FILM_CAST_H */

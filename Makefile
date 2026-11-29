@@ -156,6 +156,27 @@ aoctl: wu3d_ao0
 wu3d_ao0: $(AOBJS)
 	$(CC) $(CFLAGS) -DWU_AO_NO_NORMAL -o $@ $(AOBJS) -lm -lpthread
 
+# skyctl: the item-16 negative control. WU_SKY_NO_RAY makes sky_ray() return the camera's forward direction for every
+# pixel — the sky as a flat plate of clear colour, which is exactly what the engine had. The pure-function tests (the
+# gradient's endpoints, the disc's solid angle) still pass, because they never go through a ray; the checks that read
+# the WRITTEN FRAME — a vertical gradient, a disc that lands where cam_project says — have to fail. A gate about a
+# backdrop has to be able to report the thing it replaced.
+OBJSKY = $(OBJ)/sky0
+SKYOBJS = $(patsubst src/%.c,$(OBJSKY)/%.o,$(SRC))
+$(OBJSKY)/%.o: src/%.c | $(OBJSKY)
+	$(CC) $(CFLAGS) -DWU_SKY_NO_RAY -Isrc -MMD -MP -c $< -o $@
+$(OBJSKY):
+	mkdir -p $(OBJSKY)
+.PHONY: skyctl
+skyctl: wu3d_sky0
+wu3d_sky0: $(SKYOBJS)
+	$(CC) $(CFLAGS) -DWU_SKY_NO_RAY -o $@ $(SKYOBJS) -lm -lpthread
+
+# skyab: the sky pass alone, gradient vs disc vs halo, at the demo's resolution.
+.PHONY: skyab
+skyab: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -o skyab tools/skyab.c $(SHIP_OBJS) -lm
+
 # aoab: the AO pass alone, on an analytic corner, at four sample counts.
 .PHONY: aoab
 aoab: $(OBJS)
@@ -219,6 +240,13 @@ film_med: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
 	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# toon: the cartoon host. Owns staging (two characters, poses, mouths on the voice envelope) and
+# renders the shot list that tools/toon_build.py generates from the measured TTS lines.
+.PHONY: toon
+toon: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -o toon tools/toon.c tools/film_sets.c tools/film_light.c tools/film_post.c \
+	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_framing.c $(SHIP_OBJS) -lm
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.

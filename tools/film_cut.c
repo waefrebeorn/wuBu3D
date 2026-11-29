@@ -362,6 +362,7 @@ int main(int argc, char **argv)
         FilmLightReq lr;
         lr.set = set_now; lr.night = o.night; lr.strength = st; lr.dist = ds; lr.key_gain = key_gain;
         lr.bounce = bounce; lr.bounce_y = bounce_y;
+        lr.key_pos[0] = lr.key_pos[1] = lr.key_pos[2] = 0.0f;   /* the room's own key position */
         lr.key[0] = kc[0]; lr.key[1] = kc[1]; lr.key[2] = kc[2];
         lr.fill[0] = fc[0]; lr.fill[1] = fc[1]; lr.fill[2] = fc[2];
         lr.rim[0] = rc[0]; lr.rim[1] = rc[1]; lr.rim[2] = rc[2];

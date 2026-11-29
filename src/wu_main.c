@@ -4,6 +4,7 @@
 #include "wu_post.h"      /* PostParams / post_defaults — the app configures the post chain itself */
 #include "wu_lut.h"       /* Lut3D — the grade LUT the app applies */
 #include "wu_ao.h"        /* AoParams / ao_pass — --ao=<strength> */
+#include "wu_sky.h"       /* Sky / sky_apply — --sky=<strength> */
 
 /* `--test` runs the suite. The prototype is here rather than the harness header: the application needs one symbol,
    and pulling wu_tests.h to get it dragged 49 engine headers into the shipping binary's translation unit. */
@@ -19,6 +20,11 @@ void test_all(void);
 /* --ao=<strength> on the command line. Zero by default, so the demo's baseline image is exactly what it was
    before the AO module existed — the film's own gates hash that picture. */
 static float g_demo_ao;
+
+/* --sky=<strength>. Zero by default for the same reason the AO is: the demo's baseline image is a gate, and a new
+   pass that is on by default silently moves the hash every other check is measured against. 1.0 replaces the clear
+   colour with the sky itself. */
+static float g_demo_sky;
 
 void render_demo(void)
 {
@@ -91,6 +97,19 @@ void render_demo(void)
     Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
     render_scene_mt(&f, &cam, &s, 4, 1);
 
+    /* The sky body goes on first, right after shading: it fills exactly the pixels no geometry reached, and the ink
+       pass, the grade and the LUT then treat it like any other surface. Applied after them it would be the one part of
+       the picture that did not receive the film's look. */
+    if (g_demo_sky > 0.0f) {
+        Sky sky;
+        sky_default(&sky);
+        sky.strength = g_demo_sky;
+        SkyStats ss;
+        int filled = sky_apply(&f, &cam, &sky, &ss);
+        printf("sky: %d background px of %d filled (%ld covered left alone), disc %ld px, mean level %.1f\n",
+               filled, W * H, ss.covered, ss.disc, ss.pixels ? ss.lum_sum / (double)ss.pixels : 0.0);
+    }
+
     /* ink runs BEFORE the type: every glyph edge is a silhouette against the background, so the outline
        pass was darkening the sign it was supposed to frame (7023 ink px, and the text read olive). */
     int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
@@ -161,6 +180,8 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
         if (strcmp(argv[i], "--ao") == 0 && i + 1 < argc) g_demo_ao = (float)atof(argv[i + 1]);
         if (strncmp(argv[i], "--ao=", 5) == 0) g_demo_ao = (float)atof(argv[i] + 5);
+        if (strcmp(argv[i], "--sky") == 0) g_demo_sky = 1.0f;
+        if (strncmp(argv[i], "--sky=", 6) == 0) g_demo_sky = (float)atof(argv[i] + 6);
     }
     if (bench_frames > 0) {
         run_bench(bench_frames, threads);

@@ -22,8 +22,10 @@ void      film_sets_free(FilmSets *);
 /* `s` is not const: draw_mesh_deferred takes Mesh *, and the engine is not const-correct. The protection is that
    FilmSets is OPAQUE to the caller, not a const qualifier that would have to be cast away three lines in. */
 /* `extra` is an optional world-space mesh to include in the shadow-casting scene — the character. It is a plain Mesh and
-   not a FilmCast so this module never learns what a cast is: a set knows about props, not about who is walking through. */
+   not a FilmCast so this module never learns what a cast is: a set knows about props, not about who is walking through.
+   `extra_pos` is where that mesh stands. The mesh is authored around its own origin, so without the position the
+   character cast its shadow at the world origin while standing three metres away — which reads as a floating body. */
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3], const Mesh *extra, int night);
+                    float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night);
 
 #endif

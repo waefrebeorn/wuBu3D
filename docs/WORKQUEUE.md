@@ -18,9 +18,90 @@ Rules:
 
 ## OPEN
 
-(nothing open — item 14 is done below.)
+(nothing open — item 16 is done below.)
 
 ## DONE
+
+### 16. The background was a clear colour; a sky is a solid angle — DONE
+
+`docs/GAPS.md` listed this as a capability that does not exist at all: "**Sky / backdrop body** — nothing. Fog colour
+around a lit box", with "no `sky`/`backdrop` module among the modules in `src/`" as the evidence. It was right. Every
+exterior in the tree was `frame_clear()` plus the post stack, and the demo's first row printed `(5, 8, 19)`: a studio,
+not a place.
+
+`src/wu_sky.c` (149 lines) is a sky **body**, not a skybox texture: two radiance terms evaluated where the depth buffer
+says nothing was drawn —
+
+- **gradient** — a function of elevation alone: `mix(horizon, zenith)` with `k = y^gamma` above the horizon and
+  `mix(horizon, ground)` below. Both poles are exact by branching the ramp's ends instead of trusting round-off.
+- **sun disc** — a cone of half-angle `sun_radius` about `sun`, antialiased by a linear ramp **in angle**, so a pixel
+  straddling the rim gets its covered fraction and exactly `0.5` sits on the rim. A halo adds `glow * cos^k`.
+
+`sky_apply()` fills every pixel still at the far plane, honours the row band like `shade_pass`, blends by `strength`
+(0 is a byte no-op), and counts what it wrote; `sky_ray()` is published so a test can compare a written pixel to the
+ray it claims to be.
+
+**Two things the gate changed while it was being written:**
+
+- **A sun that is never in shot is not a backdrop.** The first `sky_default()` put the disc at `(0.42, 0.22, -0.88)` —
+  which is **26° right of the camera axis**, and a 9:16 frame at 46° vertical has a 13.4° horizontal half-angle. The
+  demo printed `disc 0 px`. Moved to `(0.16, 0.24, -0.96)`: 11.5° right, 14° up, **2183 disc px**. The default was
+  wrong and only the printed count said so.
+- **The pass test's first fixture hid its own subject.** A 0.6 m box 2 m from the eye covers **7396 px** of a 160×120
+  frame — 86 px square — and the disc landed inside it, so the pass reported `0 disc` while the pass was correct. The
+  box is now 4 m away (400 px) and the sun is above it: `26 disc px` in the same pass. The check that catches this
+  class of mistake is the disc count itself (`CHECK(st.disc > 0)`), not a picture.
+
+Gate (`src/wu_tests_sky_31.c`, 200,000 Fibonacci directions per solid-angle measurement, N = 507):
+
+```
+sky: gradient exact at zenith/horizon/ground (0 diff), 0 bad azimuths of 252
+sky: horizon 182.4 -> zenith 80.7 luminance (drop 101.7 levels), monotone in 180 steps
+sky: disc solid angle 0.015190 vs law 0.015192 over 200000 hemisphere dirs (|err| 0.000002)
+sky: off-axis disc 0.002735 vs law 0.002739 over 200000 sphere dirs (|err| 0.000004)
+sky: rim coverage 0.5000 at the rim, 1.0 at the centre, 0.0 beyond radius+soft/2
+sky: pass wrote 18800 of 19200 px (400 covered untouched, 26 disc), pixels match their rays (maxdiff 0)
+sky: sun off-axis: 21 disc px, centroid (118.00,40.00), projection (118.60,40.70)
+sky: written frame, top-20-rows mean 131.8 vs bottom-20 mean 110.7 (21.1 levels of gradient)
+sky: strength 0 is a no-op, strength 0.5 is the exact midpoint, a zb-less frame is refused
+```
+
+- The disc's **solid angle** is the gate: under uniform sampling of the hemisphere the fraction of directions inside a
+  cone of half-angle ρ is **exactly (1 − cos ρ)**, and **(1 − cos ρ)/2** of the whole sphere. Measured
+  **0.015190 vs 0.015192** (10°, hemisphere) and **0.002735 vs 0.002739** (6° at 26.6° off-axis, sphere). A wrong
+  angular test — a cos threshold, a dot-product cut, an aspect-ratio mistake — misses by percent, not by 2e-6.
+- The gradient is checked where it cannot hedge: both poles **byte-exact**, **0 of 252** azimuthal samples differing
+  from the meridian, monotone over 180 elevation steps, and `gamma 0.5` at `y = 0.25` landing on the **exact midpoint**.
+- The pass is checked against its own function (every written pixel equals the radiance of **its own ray**, maxdiff
+  **0**), against geometry (400 covered px **byte-identical**), and against the **camera**: the disc's centroid is
+  **(118.00, 40.00)** where `cam_project` puts the sun at **(118.60, 40.70)** — the one check a ray function cannot pass
+  by agreeing with itself. A frame whose top 20 rows and bottom 20 rows read the same mean has no sky in it, so that
+  check reads the **written frame only**.
+- `make skyctl` (negative control, `-DWU_SKY_NO_RAY`: `sky_ray()` returns `cam->fwd` for every pixel — the clear colour
+  the engine had) **504 passed, 3 failed**: the three frame-reading checks (disc count, disc centroid, vertical
+  gradient) fail while every pure-function law still passes, which is exactly the split between "the maths is right"
+  and "the backdrop was written". Its frame reads **19200 disc px** — the whole plate is the sun — and
+  **top 20 rows 189.4 vs bottom 20 rows 189.4**.
+- `make skyab` (518,400 px, all background, min of 5 **CPU**-time runs): **grad 94.4 ns/px, disc 92.4, full 106.8**.
+  The disc's `acos` is inside the run-to-run noise (the two differ by 2 %, in the direction of the *cheaper* one); the
+  halo's `pow` is the measured cost, **+14 %**.
+
+Image: the demo is **byte-identical without the flag** (sha256 `21281729195435…`). With `--sky=1`: **225,686 background
+px of 518,400** filled (292,714 covered left alone), **2183 disc px**, mean sky level **160.4**; frame mean
+**33.04 → 53.83 (+20.79 levels, +62.9 %)**, **223,359 px (43.1 %)** changed with a mean **+48.25** and a maximum
+**+93.26** on them, new hash `ed800b1275dd…`. Suite **507/507** (478 + 29), `wu3d_host` **17/0**, `make pedantic` **144
+units / 0 warnings**, `test_census` 46/46, `size_gate` (largest `wu_shade.c` 470), `dead_modules` 14 known, both gates
+on includes and opaque types PASS, `lua_gate` `31851111` bytes identical, `flags_gate` PASS, `abi_gate` PASS.
+
+Not wired into the film record, and that is a decision, not an omission: `film_light.c` sets each shot's clear colour
+and the record is described **twice** (C and `examples/film.lua`), so a sky field there must exist in both or `lua_gate`
+breaks on the first shot. That is its own item — the module is the part that needed an answer with a law in it.
+
+Commit hygiene, the item-13/14 hazard again: `tools/toon.c` is another session's in-flight tool, present in the box
+tree and **not** yet published. `alloc_check` was red on the shared tree because its `main()` never released its frame
+(`make alloc_check`: "tools/toon.c:193 main() allocates f with no matching release"), which the publish would have
+carried into the repo as a red gate. It now frees the frame, the linear buffer, the set and the record at its exit
+(548 functions checked, PASS); the tool builds clean.
 
 ### 15. The AO premise was refuted on the wrong test; a crease is what an oriented hemisphere sees best — DONE
 

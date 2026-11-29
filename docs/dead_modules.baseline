@@ -1,0 +1,16 @@
+# Modules with no production call site. Each needs a reason in docs/UNUSED.md.
+# The gate fails if this set GROWS (new dead code) or SHRINKS (stale exemption).
+wu_anim
+wu_check
+wu_cloth
+wu_denoise
+wu_depth
+wu_grab
+wu_ik
+wu_layout
+wu_nav
+wu_proc
+wu_scatter
+wu_sheet
+wu_sim
+wu_vis

@@ -70,6 +70,17 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
                     v3(r->key[0], r->key[1], r->key[2]),
                     v3(r->fill[0], r->fill[1], r->fill[2]),
                     v3(r->rim[0], r->rim[1], r->rim[2]));
+    /* a caller that stages its own key: rebuilt, not moved, because rig_three_point also aims the fill and rim
+       relative to the subject and only the key's position is the caller's business */
+    if (r->key_pos[0] != 0.0f || r->key_pos[1] != 0.0f || r->key_pos[2] != 0.0f) {
+        rig_free(rig);
+        rig = rig_new(4);
+        if (!rig) return NULL;
+        rig_three_point(rig, v3(r->key_pos[0], r->key_pos[1], r->key_pos[2]), r->dist, r->strength * r->key_gain,
+                        v3(r->key[0], r->key[1], r->key[2]),
+                        v3(r->fill[0], r->fill[1], r->fill[2]),
+                        v3(r->rim[0], r->rim[1], r->rim[2]));
+    }
     /* A bounce light: the ceiling measured 15/255 (a black lid) because a point key lights the floor and nothing else and
        there is no global illumination. Dim, warm and low, scaled up with distance so the relative falloff across the floor
        flattens while the level stays — the standard reason photographers use big far sources. */

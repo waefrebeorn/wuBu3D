@@ -4,7 +4,7 @@
 void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, int w, int h)
 {
     film_build_set(f, cam, r->shot, r->sets, r->local, r->dur, r->glow_gain,
-                   r->cast ? cast_mesh(r->cast) : NULL, r->night);
+                   r->cast ? cast_mesh(r->cast) : NULL, v3(0, 0, 0), r->night);
 
     /* posed and skinned BEFORE shading, so the character is lit and shadowed like the set it stands in */
     if (r->cast) {

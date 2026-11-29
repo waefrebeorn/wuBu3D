@@ -118,7 +118,7 @@ FilmSets *film_sets_new(void)
     /* mk_box APPENDS to the mesh it is given, so an uninitialised struct means appending to garbage — which survived
        under ASan's stack layout and segfaulted at -O2. */
     mesh_init(&s->box);
-    mk_box(&s->box, v3(0.0f, 0.0f, 0.0f), v3(0.55f, 0.55f, 0.55f), 92, 120, 96);
+    mk_box(&s->box, v3(0.0f, 0.0f, 0.0f), v3(0.55f, 0.55f, 0.55f), 172, 142, 104);   /* cardboard, not the old green */
     return s;
 }
 
@@ -134,7 +134,7 @@ void film_sets_free(FilmSets *s)
 }
 
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3], const Mesh *extra, int night)
+                    float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night)
 {
     (void)local;
     if (getenv("FILM_SET_DEBUG"))
@@ -161,21 +161,31 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         static const float step_m[] = { 0.08f, 0.16f, 0.32f, 0.64f, 1.28f, 2.56f, 5.12f, 10.24f, 20.0f, 40.0f };
         /* From the ACTUAL camera, not the shot's authored one: with --framing the eye is derived (10.8 m back for a wide), so
            a ground plane anchored on shot->cam started ahead of the camera and left a hole of sky under it. */
+        /* The strips are also divided ACROSS, because one 32 m quad is rejected outright the moment the camera
+           is aimed off-axis: the far corner lands behind the eye plane and tex_tri has no near clipping (it
+           refuses rather than clips). A tilted camera in the woods lost the entire near ground that way — the
+           frame showed sky where the grass was. Nine columns of 3.5 m keeps every tile in front of the lens
+           even when the shot looks 30 degrees off the axis. */
         float zprev = cam->eye.z - step_m[0];
+        const int NX = 9;
+        const float xstep = 2.0f * halfx / (float)NX;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
-            float znext = shot->cam[2] - step_m[si];
-            V3 strip[4] = { v3(-halfx, 0, zprev), v3(halfx, 0, zprev), v3(halfx, 0, znext), v3(-halfx, 0, znext) };
-            /* Continuous UV across the strips: v runs with distance from the camera, so the grass pattern does not restart
-               at every strip boundary (which read as horizontal banding across the whole lower frame). 2 m per tile. */
-            /* Continuous UV across the strips: v runs with distance from the camera, so the grass pattern does not restart
-               at every strip boundary (which read as horizontal banding across the whole lower frame). 2 m per tile. */
-            tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), s->one, 1,
-                        -halfx * 0.25f, (cam->eye.z - zprev) * 0.25f, halfx * 0.5f, (zprev - znext) * 0.25f);
+            float znext = cam->eye.z - step_m[si];
+            for (int cxi = 0; cxi < NX; ++cxi) {
+                float xa = -halfx + xstep * (float)cxi, xb = xa + xstep;
+                V3 strip[4] = { v3(xa, 0, zprev), v3(xb, 0, zprev), v3(xb, 0, znext), v3(xa, 0, znext) };
+                int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), s->one, 1,
+                            (xa + halfx) * 0.25f, (cam->eye.z - zprev) * 0.25f,
+                            xstep * 0.25f, (zprev - znext) * 0.25f);
+                if (getenv("FILM_SET_DEBUG") && cxi == 0)
+                    printf("film_sets: strip %u z %.2f..%.2f wrote %d\n", si, (double)zprev, (double)znext, wr);
+            }
             zprev = znext;
         }
     }
 
-    if (shot->set == WU_SET_STAGE || shot->set == WU_SET_SIGN || shot->set == WU_SET_BOXES) {
+    if (shot->set == WU_SET_STAGE || shot->set == WU_SET_SIGN || shot->set == WU_SET_BOXES ||
+        shot->set == WU_SET_WORKSHOP) {
         /* A ROOM, not a card. The old backdrop was one tilted quad whose bottom edge stopped 10 cm under the floor
            and whose ends stopped in mid-air, so the set read as a stage flat with the void behind it — and the dust
            in front of that void read as stars. Four walls and a lid cost six quads and remove the problem
@@ -294,7 +304,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 if (extra && extra->n > 0) {
                     /* The character, so it casts instead of floating. Deep copy: the scene owns and frees its meshes, and
                        sharing the cast's buffer would be a double free the moment the scene is torn down. */
-                    Node *n = node_new("cast", v3(0, 0, 0));
+                    Node *n = node_new("cast", extra_pos);
                     if (n) {
                         n->has_mesh = 1;
                         mesh_init(&n->mesh);
@@ -330,6 +340,64 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 b.m[11] = limb[i][2];
                 draw_mesh_deferred(f, cam, &s->branch, b, 0);
             }
+        }
+    }
+    if (shot->set == WU_SET_WORKSHOP) {
+        /* THE RENDER FARM. The joke of the film is a character who answers "one cartoon" with four hundred
+           passes, so the set has to BE the four hundred: a wall of crates where the back wall used to be, plus
+           a spill across the floor. Heights, depth and yaw come from index tables, never rand(), because a
+           cartoon has to render the same pixels on every machine and every re-take. */
+        static const float col_x[7] = { -2.75f, -1.85f, -0.95f, -0.05f, 0.85f, 1.75f, 2.65f };
+        static const int   col_h[7] = { 3, 5, 4, 6, 4, 5, 3 };
+        for (int i = 0; i < 7; ++i) {
+            float z = (i & 1) ? -3.7f : -4.6f;
+            for (int k = 0; k < col_h[i]; ++k) {
+                float ang = 0.12f * (float)((i * 3 + k) % 5) - 0.24f;
+                float c = cosf(ang), sn = sinf(ang);
+                M4 m = m4_identity();
+                m.m[0] = c; m.m[2] = -sn; m.m[8] = sn; m.m[10] = c;
+                m.m[3] = col_x[i] + 0.035f * (float)((i + k) % 3);
+                m.m[7] = 0.55f + 1.10f * (float)k;
+                m.m[11] = z;
+                draw_mesh_deferred(f, cam, &s->box, m, 0);
+            }
+        }
+        /* the spill: three crates out in the room where a person would walk, so the floor reads as occupied */
+        static const float spill[3][3] = { { -2.05f, 0.0f, -1.45f }, { 1.95f, 0.0f, -2.05f }, { 2.35f, 0.55f, -2.05f } };
+        for (int i = 0; i < 3; ++i) {
+            M4 m = m4_identity();
+            m.m[3] = spill[i][0]; m.m[7] = 0.55f + spill[i][1]; m.m[11] = spill[i][2];
+            draw_mesh_deferred(f, cam, &s->box, m, 0);
+        }
+        /* the crates cast, or the pile floats: same engine pass the props shot uses, with a taller scene */
+        Scene sh;
+        sh.root = node_new("root", v3(0, 0, 0));
+        sh.count = 0;
+        if (sh.root) {
+            for (int i = 0; i < 7; ++i)
+                for (int k = 0; k < col_h[i]; ++k) {
+                    Node *n = node_new("crate", v3(col_x[i], 0.55f + 1.10f * (float)k, (i & 1) ? -3.7f : -4.6f));
+                    if (!n) continue;
+                    n->has_mesh = 1;
+                    mesh_init(&n->mesh);
+                    mk_box(&n->mesh, v3(0, 0, 0), v3(0.55f, 0.55f, 0.55f), 92, 120, 96);
+                    node_add(sh.root, n);
+                }
+            if (extra && extra->n > 0) {
+                Node *n = node_new("cast", extra_pos);
+                if (n) {
+                    n->has_mesh = 1;
+                    mesh_init(&n->mesh);
+                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, extra->q[i]);
+                    node_add(sh.root, n);
+                }
+            }
+            scene_update(&sh);
+            f->shadow.pcf = 2;
+            f->shadow.pcf_texels = 1.0f;
+            f->shadow_radius = 0.45f;
+            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 80.0f, 0.060f);
+            node_free(sh.root);
         }
     }
     if (shot->set == WU_SET_BOXES) {

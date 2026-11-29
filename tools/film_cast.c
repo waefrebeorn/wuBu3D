@@ -16,7 +16,8 @@ struct FilmCast {
     Skeleton  sk;
     V3        rest[WU_RIG_JOINTS];
     V3        posed_j[WU_RIG_JOINTS];
-    float     rot[WU_RIG_JOINTS];      /* per-joint rotation about z, radians */
+    float     rot[WU_RIG_JOINTS];      /* per-joint yaw about y, radians (forward/back swing) */
+    float     pit[WU_RIG_JOINTS];      /* per-joint pitch about x, radians (raise/lower) */
     float    *W;                       /* n_slots * bones */
     float    *mats;                    /* 16 * bones */
     float    *pos;                     /* 3 * n_slots */
@@ -61,16 +62,29 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
 }
 
 /* Eyes and mouth as small dark blocks on the head's front face. A painted decal would be a texture; at these sizes a
-   pair of 2 cm blocks reads the same and costs four quads. */
-static void build_face(Mesh *m, V3 o, float u)
+   pair of 2 cm blocks reads the same and costs four quads. `with_mouth` is 0 when the animator draws a mouth that
+   opens: a static block under a talking mouth reads as a second, smaller mouth. */
+static void build_face(Mesh *m, V3 o, float u, int with_mouth)
 {
     const unsigned char ink[3] = { 32, 28, 30 };
-    mk_box(m, v3(o.x - 0.065f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(0.026f * u, 0.020f * u, 0.012f * u),
+    /* Cartoon faces are read at phone size, where a 2.6 cm eye is four pixels. The animated pair gets the
+       larger set plus brows, because a face with no brows cannot register scepticism — which is most of the
+       performance in a two-hander. */
+    float ew = (with_mouth ? 0.026f : 0.033f) * u;
+    float eh = (with_mouth ? 0.020f : 0.024f) * u;
+    mk_box(m, v3(o.x - 0.078f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(ew, eh, 0.012f * u),
            ink[0], ink[1], ink[2]);
-    mk_box(m, v3(o.x + 0.065f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(0.026f * u, 0.020f * u, 0.012f * u),
+    mk_box(m, v3(o.x + 0.078f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(ew, eh, 0.012f * u),
            ink[0], ink[1], ink[2]);
-    mk_box(m, v3(o.x, o.y + 1.45f * u, o.z + 0.175f * u), v3(0.045f * u, 0.012f * u, 0.012f * u),
-           ink[0], ink[1], ink[2]);
+    if (!with_mouth) {
+        mk_box(m, v3(o.x - 0.078f * u, o.y + 1.632f * u, o.z + 0.175f * u), v3(0.042f * u, 0.009f * u, 0.011f * u),
+               ink[0], ink[1], ink[2]);
+        mk_box(m, v3(o.x + 0.078f * u, o.y + 1.632f * u, o.z + 0.175f * u), v3(0.042f * u, 0.009f * u, 0.011f * u),
+               ink[0], ink[1], ink[2]);
+    }
+    if (with_mouth)
+        mk_box(m, v3(o.x, o.y + 1.45f * u, o.z + 0.175f * u), v3(0.045f * u, 0.012f * u, 0.012f * u),
+               ink[0], ink[1], ink[2]);
 }
 
 static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
@@ -104,7 +118,7 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     else if (look->hair_style == 2)
         mk_box(m, v3(o.x, o.y + 1.64f * u, o.z), v3(0.185f * u, 0.07f * u, 0.185f * u),
                look->hair[0], look->hair[1], look->hair[2]);
-    if (look->face) build_face(m, o, u);
+    if (look->face) build_face(m, o, u, look->face == 1);
 }
 
 FilmCast *cast_new(V3 origin, float scale)
@@ -185,18 +199,20 @@ float cast_hand_lift(const FilmCast *c)
     return dy < 0 ? -dy : dy;
 }
 
-/* Forward kinematics: rotate each joint about its parent, in hierarchy order, carrying its children with it. */
+/* Forward kinematics: rotate each joint about its parent, in hierarchy order, carrying its children with it.
+   Two axes per joint: yaw about y (a limb swinging forward/back) and pitch about x (a limb raising/lowering).
+   One axis was not enough to animate a character that has to point at someone and then talk to the camera. */
 static void solve_pose(FilmCast *c)
 {
     for (int i = 0; i < c->sk.n; ++i) c->posed_j[i] = c->rest[i];
     for (int i = 0; i < c->sk.n; ++i) {
         int p = c->sk.j[i].parent;
-        float ang = c->rot[i];
         if (p < 0) continue;
-        /* the posed parent already carries its own ancestors' rotation */
-        float ca = cosf(ang), sa = sinf(ang);
+        float ca = cosf(c->rot[i]), sa = sinf(c->rot[i]);
+        float cp = cosf(c->pit[i]), sp = sinf(c->pit[i]);
         V3 d = vsub(c->rest[i], c->rest[p]);
-        V3 rd = v3(d.x * ca - d.z * sa, d.y, d.x * sa + d.z * ca);
+        V3 e = v3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+        V3 rd = v3(e.x * ca - e.z * sa, e.y, e.x * sa + e.z * ca);
         c->posed_j[i] = vadd(c->posed_j[p], rd);
     }
     /* bone matrices, rest segment -> posed segment */
@@ -215,7 +231,7 @@ int cast_pose_idle(FilmCast *c, float t)
 {
     if (!c) return 0;
     int moved = 0;
-    for (int i = 0; i < c->sk.n; ++i) c->rot[i] = 0.0f;
+    for (int i = 0; i < c->sk.n; ++i) { c->rot[i] = 0.0f; c->pit[i] = 0.0f; }
     /* Arms swing: the joints at arm height, alternating. Names come from the autotrigger where it has them. */
     for (int i = 0; i < c->sk.n; ++i) {
         if (c->sk.j[i].parent < 0) continue;
@@ -225,11 +241,53 @@ int cast_pose_idle(FilmCast *c, float t)
             moved++;
         }
     }
-    solve_pose(c);
+    cast_apply_pose(c);
+    return moved;
+}
 
-    /* skin into the posed mesh */
+/* ---- the rig, opened for choreography -------------------------------------------------------------
+
+   `cast_pose_idle` is one canned pose. A cartoon needs the joints themselves: a character points at
+   another, leans back, nods on the stressed word, walks. Those are the caller's decisions, so the rig is
+   exposed read/write and the caller owns the pose. Everything else (weights, LBS, the posed mesh) stays
+   private here, which is what keeps an unposed body from ever reaching the rasteriser. */
+
+int cast_joint_count(const FilmCast *c) { return c ? c->sk.n : 0; }
+
+int cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent)
+{
+    if (!c || i < 0 || i >= c->sk.n) return 0;
+    if (rest) *rest = c->rest[i];
+    if (parent) *parent = c->sk.j[i].parent;
+    return 1;
+}
+
+int cast_joint_now(const FilmCast *c, int i, V3 *pos)
+{
+    if (!c || i < 0 || i >= c->sk.n) return 0;
+    if (pos) *pos = c->posed_j[i];
+    return 1;
+}
+
+void cast_pose_clear(FilmCast *c)
+{
+    if (!c) return;
+    for (int i = 0; i < c->sk.n; ++i) { c->rot[i] = 0.0f; c->pit[i] = 0.0f; }
+}
+
+void cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch)
+{
+    if (!c || i < 0 || i >= c->sk.n) return;
+    c->rot[i] = yaw;
+    c->pit[i] = pitch;
+}
+
+void cast_apply_pose(FilmCast *c)
+{
+    if (!c) return;
+    solve_pose(c);
     float *out = calloc((size_t)c->slots * 3, sizeof(float));
-    if (!out) return moved;
+    if (!out) return;
     skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
     for (int q = 0; q < c->posed.n; ++q)
         for (int k = 0; k < 4; ++k) {
@@ -237,8 +295,21 @@ int cast_pose_idle(FilmCast *c, float t)
             c->posed.q[q].v[k] = v3(out[slot * 3], out[slot * 3 + 1], out[slot * 3 + 2]);
         }
     free(out);
-    return moved;
 }
+
+/* Place the body in the world. The mesh is authored around the origin, so a character can stand anywhere
+   and face anywhere without rebuilding it — two casts in one room is the reason this exists. */
+int cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw)
+{
+    if (!c || !f || !cam) return 0;
+    /* m4_trs, not a hand-rolled rotation: its basis is (m[2] = +s, m[8] = -s) and a hand-written
+       (m[2] = -s, m[8] = +s) is the INVERSE rotation — the body turned one way and anything placed by the
+       same arithmetic turned the other, which is how a mouth ends up inside the head. */
+    draw_mesh_deferred(f, cam, &c->posed, m4_trs(pos, yaw, 1.0f), 0);
+    return c->posed.n;
+}
+
+float cast_scale(const FilmCast *c) { return c ? c->scale : 0.0f; }
 
 int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
                     int *top, int *bottom, long *pixels, float *frac_h)
