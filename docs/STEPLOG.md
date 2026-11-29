@@ -2662,6 +2662,26 @@ void wu_test_y4m_7_a(void)
   modules the format needs are dormant (`wu_skin`, `wu_anim`, `wu_ik`, `wu_cloth`, `wu_scatter`, `wu_dof`), three
   capabilities do not exist at all (sky/backdrop, HUD, narration), and the film is 3 shots where the references are 35–60.
 
+### Step 0132 — a character on screen, the target's structure as data, and a full-res meter that is not finished
+- **The cast renders.** `tools/film_cast.c` builds the six-box body, auto-rigs it (15 joints, one root), weights by
+  distance to the bone segments, poses by forward kinematics and skins with `skin_lbs` — then draws through the ordinary
+  deferred path, so it is lit and shadowed like the set. Three defects were found by looking at frames, not by tests:
+  the head floated **5 cm above the torso** (head at 1.62, torso topping out at 1.39 — now 1.52); the torso was the
+  same red as the sign board and **vanished into it** (now teal, because identity in these films is clothing against the
+  set); and the first placement filled the right third of frame.
+- **The target's structure, measured**: scene-cut detection at 0.10 with a 0.45 s merge found **28 shots in 84.17 s**;
+  one pass reducing every frame to a single pixel gave each shot's mean colour. `tools/ref_profile.h` is that table, and
+  `--ref` builds the film from it — 28 shots at the reference's own durations, with per-shot colour matching applied after
+  the grade. That is the only honest way to make a pixel score comparable: same shot count, same rhythm.
+- **`cmp_stream` is written and calibrated but not trustworthy yet at full resolution.** It scores correctly when both
+  sides are files (18 frames vs 18 frames, identical). Through `popen` it truncates after 8 frames while the same ffmpeg
+  delivers 200 MB happily into a shell pipe — so the plumbing, not the render, is at fault. The full-resolution run also
+  cannot be done the file way at all: 1080x1920 is 6.22 MB per frame, **15.7 GB per side**, against 6.8 GB of scratch.
+- **Cost measured**: 2.22 s per frame at 1080x1920, so the whole 84 s is **~93 minutes** of render. That is the real price
+  and it is affordable; what is missing is a comparator that streams reliably, which means chunking (N frames per chunk,
+  extracted then compared) rather than one 15.7 GB file.
+- Also cleaned 7.28 GB of regenerable y4m scratch out of `/tmp` after a blocked FIFO writer filled the disk.
+
 ---
 
 ## Standing gates

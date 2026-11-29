@@ -15,4 +15,12 @@ void film_describe_c(WuFilm *fl, int w, int h);
    is the thing the format does that a per-shot caption cannot. */
 void film_desc_words(WuFilm *fl);
 
+/* Build the film from the MEASURED structure of the target short (tools/ref_profile.h): 28 shots at the reference's own
+   durations, cycling the three sets. This is what makes the pixel score comparable — same shot count, same rhythm. */
+void film_desc_ref(WuFilm *fl, int w, int h);
+
+/* Index of the reference shot covering time t, or -1 — the host uses it to match each frame's colour to the shot's
+   measured mean. */
+int  film_ref_shot_at(float t);
+
 #endif /* FILM_DESC_H */

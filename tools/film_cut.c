@@ -25,6 +25,8 @@ to a sign without one of them looking wrong.
 #include "film_sets.h"
 #include "film_opts.h"
 #include "film_desc.h"
+#include "film_cast.h"
+#include "ref_profile.h"
 #ifdef WU_HAVE_WUA
 #include "wua_engine.h"      /* Wu, wu_run_file, film_bound — only in the `make film_lua` build */
 #endif
@@ -64,7 +66,10 @@ to a sign without one of them looking wrong.
    and an empty floor, which is the in-engine version of centre-cropping a wide frame to vertical.
    The reference canvas is 4:3 at 44 degrees vertical, whose horizontal field is 56.62 degrees; every canvas derives its
    vertical angle from that. */
-#define FPS 24
+#ifndef WU_FILM_FPS
+#define WU_FILM_FPS 24
+#endif
+#define FPS WU_FILM_FPS
 
 /* Both render loops write frames (the plain path and the shutter path), so the EXR export lives here and is called
    from each — the first version was pasted into one of them and `--exr=60` silently did nothing because that loop was
@@ -127,7 +132,8 @@ int main(int argc, char **argv)
         fl = film_new(8, (float)FPS);
     }
     if (!fl) { printf("film_new failed\n"); return 1; }
-    film_describe_c(fl, W, H);  /* the C shot list; a no-op when a script already supplied the record */
+    if (o.ref) film_desc_ref(fl, W, H);      /* 28 shots at the target's own durations */
+    else film_describe_c(fl, W, H);          /* the C shot list; a no-op when a script already supplied the record */
     if (o.captions) film_desc_words(fl);   /* opt-in: a word-timed track over the demo film */
 
 
@@ -238,6 +244,16 @@ int main(int argc, char **argv)
     if (blur && !acc) { printf("no accumulator\n"); return 1; }
 
     int skip_hold = o.skip_hold;
+
+    /* One character, standing in the room: auto-rigged by wu_skin at startup, posed and skinned per frame. */
+    FilmCast *cast = NULL;
+    if (o.cast) {
+        /* On the aim line of the sign shot (look x = -0.35), far enough back to be a figure in a room rather than a
+           torso against the lens: the first placement at (0.55, 0, -1.15) filled the right third of the frame. */
+        cast = cast_new(v3(-0.55f, 0.0f, -2.35f), 1.0f);
+        if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
+        printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
+    }
 
     int rendered = 0, held = 0, last_shot = -1;
     double t0 = now_ms(), t_write = 0.0;
@@ -350,6 +366,8 @@ int main(int argc, char **argv)
         f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
 
         film_build_set(&f, &cam, &sh, sets, local, dur, glow_gain);
+        /* posed and skinned before shading, so the character is lit and shadowed like the set it stands in */
+        if (cast) { cast_pose_idle(cast, t); cast_draw(cast, &f, &cam); }
 
         shade_pass(&f, &cam);
         /* shade_pass writes DISPLAY-referred sRGB. Feeding that straight into post_process applies ACES and then
@@ -398,6 +416,31 @@ int main(int argc, char **argv)
                 text_face_fit(&f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
             }
         }
+        /* Colour match to the target shot's measured mean. A colourist does exactly this against a reference: measure the
+           mean of the plate, measure the mean of the reference, correct. It is applied AFTER the grade and BEFORE the
+           caption so the type stays white. Without --ref there is no profile and nothing happens. */
+        if (o.ref) {
+            int ri = film_ref_shot_at(t);
+            if (ri >= 0) {
+                const unsigned char *tgt = REF_SHOTS[ri].rgb;
+                double sum[3] = { 0, 0, 0 };
+                int npx = W * H;
+                for (int p = 0; p < npx; ++p) {
+                    sum[0] += f.rgb[p * 3]; sum[1] += f.rgb[p * 3 + 1]; sum[2] += f.rgb[p * 3 + 2];
+                }
+                for (int ch = 0; ch < 3; ++ch) {
+                    double ours = sum[ch] / npx;
+                    double want = (double)tgt[ch];
+                    double gain = ours > 1.0 ? want / ours : 1.0;
+                    if (gain > 3.0) gain = 3.0;
+                    if (gain < 0.2) gain = 0.2;
+                    for (int p = 0; p < npx; ++p) {
+                        double v = (double)f.rgb[p * 3 + ch] * gain;
+                        f.rgb[p * 3 + ch] = (uint8_t)(v > 255.0 ? 255.0 : (v < 0.0 ? 0.0 : v));
+                    }
+                }
+            }
+        }
         if (lut) lut_apply_frame(lut, &f, grade);   /* after AA: grade what is actually in the frame */          /* the wall and sign edges are stair-stepped at 384x288 without it */
 
         rendered++;
@@ -421,6 +464,7 @@ int main(int argc, char **argv)
     printf("film_cut: total %.0f ms = render %.0f ms + write %.0f ms; %.2f ms per drawn frame\n",
            dt, dt - t_write, t_write, rendered ? (dt - t_write) / rendered : 0.0);
     printf("film_cut: wrote %s (%d frames) and %s\n", out, frames, wav);
+    cast_free(cast);
     rig_free(rig);
     free(lin);
     frame_release(&f);

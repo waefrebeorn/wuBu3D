@@ -20,6 +20,8 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->dust_cap = 0;
     o->exr_frame = -1;
     o->captions = 0;
+    o->cast = 0;
+    o->ref = 0;
     o->expo = 0.85f;
     o->key_gain = 1.0f;
     o->bounce = 26.0f;
@@ -36,6 +38,8 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strcmp(a, "--spline"))        o->spline = 1;
         else if (!strcmp(a, "--no-hold"))       o->skip_hold = 0;
         else if (!strcmp(a, "--captions"))      o->captions = 1;
+        else if (!strcmp(a, "--cast"))          o->cast = 1;
+        else if (!strcmp(a, "--ref"))           o->ref = 1;
         else if (!strncmp(a, "--lua=", 6))      o->lua = a + 6;
         else if (!strncmp(a, "--grade=", 8))    o->grade = (float)atof(a + 8);
         else if (!strncmp(a, "--boil=", 7))     o->boil = (float)atof(a + 7);

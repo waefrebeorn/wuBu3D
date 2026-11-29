@@ -140,7 +140,7 @@ tilebench: $(OBJS)
 .PHONY: film_lua
 film_lua: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
@@ -149,13 +149,31 @@ film_lua: $(OBJS)
 film_vert: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 \
-	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c \
+	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # cmp_y4m: the pixel meter — score = fraction of channel samples within TOL of a reference (docs/METER.md).
 .PHONY: cmp_y4m
 cmp_y4m:
 	$(CC) $(CFLAGS) -o cmp_y4m tools/cmp_y4m.c
+
+# film_ref: the target's canvas and frame rate, driven by the measured profile — the build the pixel meter scores.
+# 216x384 keeps a 9:16 frame cheap enough to render 84 seconds on this box.
+.PHONY: film_ref
+film_ref: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=216 -DWU_FILM_H=384 -DWU_FILM_FPS=30 \
+	      -o film_ref tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# film_full: the target's exact canvas and rate (1080x1920 @ 30), for the streamed meter. Output goes to stdout so
+# cmp_stream can score it without ever writing 15.7 GB to disk.
+.PHONY: film_full
+film_full: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=1080 -DWU_FILM_H=1920 -DWU_FILM_FPS=30 \
+	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.

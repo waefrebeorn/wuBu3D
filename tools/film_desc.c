@@ -15,6 +15,7 @@
    Adding a shot here changes the picture and therefore every baseline hash; that is the point of it being data.
 */
 #include "film_desc.h"
+#include "ref_profile.h"
 
 #include <string.h>
 
@@ -68,6 +69,42 @@ static void describe_portrait(WuFilm *fl)
     s.light.strength = 0.75f; s.light.dist = 9.0f;
     s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.7f;
     film_add(fl, 1.2f, 1, &s);
+}
+
+int film_ref_shot_at(float t)
+{
+    for (int i = 0; i < REF_SHOT_COUNT; ++i)
+        if (t >= REF_SHOTS[i].t0 && t < REF_SHOTS[i].t1) return i;
+    return -1;
+}
+
+void film_desc_ref(WuFilm *fl, int w, int h)
+{
+    if (!fl || film_count(fl) != 0) return;
+    static const int sets[3] = { WU_SET_STAGE, WU_SET_SIGN, WU_SET_BOXES };
+    for (int i = 0; i < REF_SHOT_COUNT; ++i) {
+        FilmShot s;
+        memset(&s, 0, sizeof s);
+        s.fov_deg = 58.0f;
+        s.set = sets[i % 3];
+        if (s.set == WU_SET_SIGN) {
+            s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
+            s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
+            s.light.strength = 0.34f; s.light.dist = 14.0f;
+        } else if (s.set == WU_SET_BOXES) {
+            s.cam[0] = 0.15f; s.cam[1] = 0.85f; s.cam[2] = 2.4f;
+            s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
+            s.light.strength = 0.75f; s.light.dist = 9.0f;
+        } else {
+            s.cam[0] = 0.0f; s.cam[1] = 1.0f; s.cam[2] = (h > w) ? 3.6f : 6.2f;
+            s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
+            s.light.strength = 0.34f; s.light.dist = 14.0f;
+        }
+        s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+        float dur = REF_SHOTS[i].t1 - REF_SHOTS[i].t0;
+        if (dur <= 0.0f) dur = 1.0f;
+        film_add(fl, dur, 1, &s);
+    }
 }
 
 void film_describe_c(WuFilm *fl, int w, int h)
