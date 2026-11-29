@@ -266,6 +266,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
             draw_mesh_deferred(f, cam, &s->bare, m, 0);
         }
+        /* CLOUDS: removed after three passes, and the reason is a composition finding rather than a code one. Reference 14
+           runs its daylight under open sky with cloud; the woodland has 9 m canopies filling the upper frame, so the only sky
+           is a strip a few hundred pixels tall. Placed below it, clouds read as grey shelves running THROUGH the treeline
+           (12 degrees is treeline height); above it they read as ceiling beams, because a mesh's underside faces down, takes
+           ground ambient, and ends up darker than the sky — and a cloud that is darker than the sky is not a cloud. Clouds
+           belong in an OPEN set (a field or a town, as in reference 14), where they can be seen against a real sky. */
         /* Shadows for an exterior: the trunks cast onto the grass, which is what puts a stand of trees on the ground
            instead of in front of it. Same engine pass the boxes use — build a scene of the same trunk placements, render
            depth from the key. Without it the woodland read as trunks pasted on a green card. */

@@ -3042,6 +3042,22 @@ void wu_test_y4m_7_a(void)
   (how the camera moves), `film_grade` (match a plate to a reference), `film_finish` (post-shade chain), `film_draw`
   (draw a sub-frame). `film_cut` is a timeline again.
 
+### Step 0160 — three references in one sitting, and one feature removed on purpose
+- Ref 13 (@Stellan628605, "The Knocker Copies Your Voice", 1080x1920/60/**157.08 s**/9,423), ref 14 (@_RobloxStories,
+  haystack, 576x1024/30/115.80 s), ref 15 (@0xFrosteeze, halos, 576x1024/30/152.18 s) — all probed, six frames each, rows in
+  `REF_SET.md`, study in `docs/REF13_15_STUDY.md`.
+- Two findings worth keeping: **a mesh at albedo 0 renders black under any rig** (every shading term multiplies by albedo, so
+  a silhouette creature needs no unlit shader), and **the halo** — one disc above the head — carries a character sheet's worth
+  of meaning for one primitive.
+- **Clouds were added, rendered three times, and removed.** Reference 14 has a blue sky with cloud and ours was a bare
+  gradient, so seven flattened boxes went in: at 12 degrees they read as grey shelves running through the treeline; above the
+  canopy they read as ceiling beams, because a mesh's underside faces down, takes ground ambient and comes out darker than
+  the sky. The engine has no emissive mesh and 9 m canopies leave a strip of sky. The reasoning is left in `film_sets.c` at
+  the point the code would have gone, and in the study — so the next attempt starts from the finding, not from nothing.
+- **Arms, third pass.** 93% shade was invisible at 540x960 and the character went back to being a slab. 78% shade on a 4 cm
+  gap at 0.345 half-width; verified at medium framing, where the earlier two attempts failed.
+- Interior film **`e5cc90ab`**, suite **478**.
+
 ---
 
 ## Standing gates

@@ -84,16 +84,16 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
            look->pants[0], look->pants[1], look->pants[2]);
     /* Teal shirt, not the sign's own red: the first render put a red torso in front of a red board and the character
        disappeared into it. Identity in these films is clothing colour against the set, and the set's hero colour is red. */
-    /* Narrower torso and a real gap at the shoulder. At half-width 0.31 with arms at 0.44 the gap was 2 cm — under a pixel at
-       the framings these shots use, so the arms merged into the torso and the character read as a fridge with legs. The arms
-       are also a shade darker than the shirt, so the separation survives even when they touch. */
-    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.27f * u, 0.32f * u, 0.15f * u),
+    /* Narrower torso with a REAL gap at the shoulder. At half-width 0.31 with arms at 0.44 the gap was 2 cm — under a pixel at
+       these framings, so the arms merged into the torso and the character read as a fridge with legs. The arms also carry a
+       distinctly darker shade: 93% was invisible at 540x960 and put the slab back, so it is 78% with a 4 cm gap. */
+    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.24f * u, 0.32f * u, 0.15f * u),
            look->shirt[0], look->shirt[1], look->shirt[2]);
     {
-        int ar = (int)look->shirt[0] * 93 / 100, ag = (int)look->shirt[1] * 93 / 100, ab = (int)look->shirt[2] * 93 / 100;
-        mk_box(m, v3(o.x - 0.355f * u, o.y + 1.04f * u, o.z), v3(0.082f * u, 0.26f * u, 0.088f * u),
+        int ar = (int)look->shirt[0] * 78 / 100, ag = (int)look->shirt[1] * 78 / 100, ab = (int)look->shirt[2] * 78 / 100;
+        mk_box(m, v3(o.x - 0.345f * u, o.y + 1.04f * u, o.z), v3(0.075f * u, 0.26f * u, 0.085f * u),
                (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
-        mk_box(m, v3(o.x + 0.355f * u, o.y + 1.04f * u, o.z), v3(0.082f * u, 0.26f * u, 0.088f * u),
+        mk_box(m, v3(o.x + 0.345f * u, o.y + 1.04f * u, o.z), v3(0.075f * u, 0.26f * u, 0.085f * u),
                (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
     }
     /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a

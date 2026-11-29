@@ -18,6 +18,9 @@ canvas/rate/duration are known and the deeper measurement is queued. Canvas, fps
 | 10 | It Has My Dad s Voice | @Stellan628605 | 1080x1440 | 30 | 155.9 s | — | 2,345 | probe only |
 | 11 | You have to live underwater | @justblox12 | 576x1024 | 30 | **480.0 s** | — | 159 | probe only |
 | 12 | He Lowered a Thousand Men Down His Wall | @Jizelle_patriot | 1080x1920 | 30 | 60.12 s | 1,803 | 605 | probed + framed (6 frames) |
+| 13 | The Knocker Copies Your Voice | @Stellan628605 | 1080x1920 | 60 | 157.08 s | 9,423 | 509 | probed + framed (6 frames) |
+| 14 | In This Town, There's A Giant Haystack… And One Golden Needle | @_RobloxStories | 576x1024 | 30 | 115.80 s | 3,473 | 226 | probed + framed (6 frames) |
+| 15 | In the Town, everyone's Halo shows how good they are | @0xFrosteeze | 576x1024 | 30 | 152.18 s | 4,565 | 781 | probed + framed (6 frames) |
 
 ## What the set says about the format
 
