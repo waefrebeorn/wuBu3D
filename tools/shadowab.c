@@ -284,10 +284,13 @@ int main(int argc, char **argv)
         for (int i = 0; i < n; ++i)
             acc += shadow_at_n(&withmap, px[i].wp, px[i].nr);
         g_shade_count = 0;
-        printf("shadowab: shipped mappcf9 path: entries %lu, vec-path pixels %lu of %d, sum %.1f (%s mappcf9)\n",
+        double oracle = 0.0;
+        for (int i = 0; i < n; ++i) oracle += taps9(&withmap, &sh[i]);
+        printf("shadowab: shipped mappcf9 path: entries %lu, vec-path pixels %lu of %d, one-pass sum %.1f"
+               " (nine-tap oracle %.1f, %s)\n",
                g_shade_ops[SHADE_OP_SHADOW] - before[SHADE_OP_SHADOW],
-               g_shade_ops[SHADE_OP_SHADOW_VEC] - before[SHADE_OP_SHADOW_VEC], n, acc,
-               acc == sink[V_MAPPCF9] ? "same as" : "DIFFERS from");
+               g_shade_ops[SHADE_OP_SHADOW_VEC] - before[SHADE_OP_SHADOW_VEC], n, acc, oracle,
+               acc == oracle ? "identical" : "DIFFERS");
     }
     for (int v = V_TAPS9; v < V_N; ++v)
         printf("shadowab: %-8s %s mappcf9 image, %+.2f ns/px vs the shipped call\n", NAME[v],

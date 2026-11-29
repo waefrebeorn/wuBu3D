@@ -38,6 +38,18 @@ int  cast_pose_idle(FilmCast *c, float t);
 /* Draw the posed body. Uses the deferred raster path, so lighting and shadows treat it like any other mesh. */
 int  cast_draw(FilmCast *c, Frame *f, Cam *cam);
 
+/* Silhouette measurement — the object-ID technique, not a colour test.
+
+   The standard way to measure how much of frame an object covers is an ID/mask pass: render the object flat into its own
+   buffer and count it. Colour thresholds were tried first and failed here for a concrete reason: the sign's red board and
+   the character's orange hair overlap in RGB, so "orange pixels" measured the set. This renders the posed body into a
+   scratch frame, clears it to the far sentinel, and reads the depth buffer — anything nearer than far is the character,
+   whatever colour it happens to be.
+
+   Fills top/bottom row and coverage in pixels. Returns 0 when there is nothing on screen. */
+int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
+                    int *top, int *bottom, long *pixels, float *frac_h);
+
 /* Read-back for tests: how many joints the rig found, and how far the hands moved between rest and the current pose. */
 int   cast_joints(const FilmCast *c);
 float cast_hand_lift(const FilmCast *c);

@@ -2682,6 +2682,21 @@ void wu_test_y4m_7_a(void)
   extracted then compared) rather than one 15.7 GB file.
 - Also cleaned 7.28 GB of regenerable y4m scratch out of `/tmp` after a blocked FIFO writer filled the disk.
 
+### Step 0133 — framing derived from arithmetic, verified by an ID pass (and a colour measurement that lied)
+- Shot sizes stopped being hand-tuned numbers. `framing_cam()` computes distance from the fraction of frame the subject
+  should occupy: `d = h / (2 tan(fov/2) frac)` — a 0.60 close-up is 2.7 m, a 0.32 medium 5.1 m, a 0.15 wide 10.8 m, all at
+  a 58-degree vertical field on a 1.92 m subject.
+- **The first verification was colour and it was wrong.** Thresholding for "orange hair" on a frame measured the subject
+  at 0.516 of frame height instead of 0.32 — because the sign's red board sits in the same RGB neighbourhood, so the
+  measurement included the set. A colour test cannot separate an object from a set that shares its palette.
+- **The correct technique is an object-ID pass**, which is what the literature says and what shipped: `cast_silhouette()`
+  renders the posed body into a scratch frame, clears it to the far sentinel, and reads the DEPTH buffer — anything nearer
+  than far is the character, whatever colour it is. Measured: wide **0.147** (target 0.15), medium **0.317** (0.32), close
+  **0.605** (0.60). A 1.92 m constant instead of 1.80 removed the last 5%: the head tops at 1.70 but the hair reaches 1.92,
+  and the constant has to be the object that actually renders.
+- The host now prints this self-check on the first frame of any `--framing` run, so a framing claim is measured at the
+  moment it is made rather than trusted.
+
 ---
 
 ## Standing gates

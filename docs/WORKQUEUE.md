@@ -18,23 +18,66 @@ Rules:
 
 ## OPEN
 
-### 14. A shadowed pixel pays 37.9 ns/px in the sampler — twice the shader body it sits in
-Printed today by `tools/shadowab.c` (new, 7 variants interleaved, 518,400 px, min of 15 CPU ms): `bodynosh` (0 lights,
-no fog, no map) **19.27 ns/px**, `bodymap` (same, with a 256² map, 3x3 PCF) **57.17**, so one lookup costs **+37.90
-ns/px** — where `shade0` after item 13 is 24.4–24.8 in `shadeab`. Inside the sampler: `mappcf1` **21.10**, `mappcf9`
-**41.68**, `mappcss` (blocker search) **70.44**, so the 9 taps are the half of it and the single-tap setup the other.
-
-The premise to measure before building anything: `shadow_at_n_taps()` computes the light-space `z` (three multiplies
-and three adds of `shadow.mat[8..11]`), then `shadow_at_taps()` computes `x`, `y` and **the same `z` again**. Both
-also divide by `z * tan` twice. If the duplicate row is real, the candidate is a `shadow_at_taps_z(f, p, z, ...)` that
-the normal-offset wrapper feeds, with the public entry kept as a wrapper — no arithmetic changes on any path, so the
-gate is the image hash plus the tool's same-process delta. The item 13 lesson: the disassembly named `shadow_at_taps`
-as the per-pixel call while the item blamed `shadow_at_n`; read the relocation list before writing the fix.
-
-Gate: `tools/shadowab.c` with a shared-z variant beside `mappcf9`, same process, min-of-15 CPU ms, and
-`tilebench --shadow=1` still `3bca065d8f6c2fb0`.
+(nothing open — item 14 is done below.)
 
 ## DONE
+
+### 14. The duplicate row was real and unshareable; the cost was nine branches — DONE
+The item said `shadow_at_n_taps()` computes the light-space `z` and `shadow_at_taps()` computes it again. It does
+compute a `z` twice — but **they are two different values**: the wrapper's is at the UN-offset point (it sizes the
+normal offset, `2·z·tan/ssize`), the sampler's at the offset point. Passing one into the other moves every pixel
+whose normal offset crosses a texel boundary, so there is nothing to share without changing arithmetic.
+
+Asked what the sampler actually spends, `tools/shadowab.c` (now 13 variants, one process, 518,400 px, min of 15
+**CPU** ms) split it: the prologue is real — **17.2–17.6 ns/px** measured as `mappcf9 − taps9`, where `taps9` is
+the shipped loop fed precomputed coordinates (two light-space rows, the offset, three divides) — but the nine taps
+cost **13.7 ns/px against 4.7 for three 16-byte loads**. The price was nine loads with a data-dependent bounds
+test each, not the rows the item blamed.
+
+What was implemented (`src/wu_shade.c`; the only source diff against the published engine is these 101 lines):
+- At `spacing_used == 1.0f` — radius 0 exactly, and every penumbra narrow enough to clamp — the 3x3 block is
+  three contiguous runs of three floats: three `_mm_loadu_ps`, `_mm_add_ps` + `_mm_cmpgt_ps`, and a lane mask.
+  `_mm_cmpgt_ps` is the ordered compare scalar `>` is, so the nine booleans and their sum are the same
+  **integers**, not approximations.
+- The three indices on each axis come from the same expression the loop uses, and the fast path is taken only
+  when they are exactly consecutive. `(int)(su + dx)` is *not* `(int)su + dx` for every float — at
+  `su = 0.99999994f`, `su + 1.0f` rounds to 2.0 and truncates to 2 while `(int)su + 1` is 1. GCC already emits
+  the shifted form, but the code detects the case rather than assuming it.
+- Interior pixels take the vector path; border pixels clip the block once and count the off-map taps as lit up
+  front instead of testing nine times; an index pair that jumps by two falls through to the untouched scalar loop.
+  The widened-filter path (PCSS penumbra > 1 texel) is the old code, unchanged.
+- `shadow_taps_core()` is `static inline`, so the shader no longer pays the out-of-line call (`prolsimd` prices
+  that call at 7.6 ns/px); `shadow_at_taps()` is the public wrapper. `SHADE_OP_SHADOW_VEC` counts pixels that took
+  the vector path; `WU_SHADOW_VEC=0` / `make vecctl` is the negative control.
+
+Gate — `tools/shadowab.c` **identical in both builds**, engine from the published `39a5bcc` vs this tree, three
+alternating rounds, ns/px at 518,400 px:
+
+```
+              before                    after
+mappcf9   45.31 43.88 43.82       30.46 30.64 30.98     -12.8 .. -14.9
+bodymap   59.96 57.29 57.31       52.43 52.94 52.71     -4.4 .. -7.5
+mappcf1   22.10 21.60 21.67       21.75 21.54 21.86     flat (single tap, untouched)
+mappcss   73.27 70.99 71.10       70.68 70.63 71.92     flat (widened taps, untouched)
+```
+- A 9-tap lookup: **43.8–45.3 → 30.5–31.0 ns/px, −29 %**. Inside the shipped body the lookup term
+  (`bodymap − bodynosh`) goes **37.7–39.9 → 33.5–34.8**: less than the standalone gain, because the body's other
+  work overlaps the tap loop's latency and the call site's register pressure is not the tool's.
+- `mappcf1` and `mappcss` flat is the control on the claim "confined to the spacing-1 9-tap path".
+- Vector-path pixels **0 of 518,400 before → 412,465 after**; the 106k that do not are border/off-frustum pixels
+  taking the clip path.
+- Cross-build identity: the shipped path's one-pass sum over all 518,400 px is **253733.9**, equal to the nine-tap
+  oracle in-process and the same number the pre-change build prints.
+
+Image and suite: `tilebench --shadow=1` still **`3bca065d8f6c2fb0`**, `--shadow=0` still `5b34da8240b02383`; the
+540×960 demo PPM byte-identical (1,555,215 B, sha256 `21281729195435f998d4cdab8dd85f9abb9bb35991cc567248bace15c2da0b2c`);
+`hello.lua`'s render byte-identical (`1247735343cc…`) against a host built from the pre-change tree. Suite
+**466/466** (455 + 11 checks in `wu_tests_shadowvec_29.c`): 4096 interior pixels bit-identical to the pre-change
+body and all 4096 on the vector path, 4096 border/off-map pixels identical and 0 on it, a clamped penumbra
+reproducing the radius-0 value, a 1.5-texel pitch moving the lookup without claiming the path. Negative control
+`make vecctl`: **463 passed, 3 failed**, the counts reading `0 (want 4096)` twice and `0 (want 1)` for the build
+report. `wu3d_host` 17/0, `hello.lua` 17/0, full `-B` rebuild 0 warnings.
+
 
 ### 13. The sampler was entered to be told 1.0f — DONE
 The item said `shadow_at_n()` is an external per-pixel call "taken whether or not the frame has a shadow map". The

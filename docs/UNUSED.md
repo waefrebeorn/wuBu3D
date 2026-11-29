@@ -25,7 +25,7 @@ scope error that reads exactly like a finding.
 | `wu_depth` | 6 | reversed-Z, depth precision, cube UV, POM | **this row used to claim "planar reflection" and it does not contain one** — the header is depth maths and parallax occlusion. Reflection would have to be written, not wired |
 | `wu_cloth` | 5 | cloth sim | a hanging panel would give the shot motion; not wired |
 | `wu_vis` | 9 | order-independent transparency | nothing is translucent except additive dust, which needs no sorting |
-| `wu_skin` | 14 | LBS/DQS skinning, auto-rig | no characters |
+| ~~`wu_skin`~~ | 14 | LBS/DQS skinning, auto-rig | **RESOLVED** — `tools/film_cast.c` auto-rigs a six-box body (15 joints, one root), weights it by bone distance and skins it with `skin_lbs` every frame. It left the dormant list when it gained a production consumer, which is what `dead_modules` enforces |
 | `wu_anim` | 6 | clips, playback, events | no skeleton to pose |
 | `wu_ik` | 3 | two-bone IK | no characters |
 | `wu_nav` | 4 | navmesh paths | nothing moves under its own direction |

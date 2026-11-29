@@ -26,6 +26,7 @@ to a sign without one of them looking wrong.
 #include "film_opts.h"
 #include "film_desc.h"
 #include "film_cast.h"
+#include "film_framing.h"
 #include "ref_profile.h"
 #ifdef WU_HAVE_WUA
 #include "wua_engine.h"      /* Wu, wu_run_file, film_bound — only in the `make film_lua` build */
@@ -252,7 +253,7 @@ int main(int argc, char **argv)
     if (o.cast) {
         /* On the aim line of the sign shot (look x = -0.35), far enough back to be a figure in a room rather than a
            torso against the lens: the first placement at (0.55, 0, -1.15) filled the right third of the frame. */
-        cast = cast_new(v3(-1.75f, 0.0f, -2.05f), 1.0f);
+        cast = cast_new(v3(-0.55f, 0.0f, -2.0f), 1.0f);
         if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
         printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
     }
@@ -375,6 +376,26 @@ int main(int argc, char **argv)
         (void)rig_add(rig, v3(0.0f, bounce_y, -2.0f), bounce, v3(0.62f, 0.60f, 0.64f));
         rig_apply(rig, &f);
         f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
+
+        /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
+           eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once. */
+        if (cast && o.framing > 0.0f) {
+            cam = framing_cam(v3(-0.55f, 0.0f, -2.0f), o.framing, 0.0f, 0.0f, sh.fov_deg, W, H);
+            if (k == k0) {
+                /* self-check by silhouette: the framing is a claim about how tall the subject is in frame, so measure the
+                   object-ID pass rather than trusting the arithmetic that produced the camera. */
+                int t = 0, b = 0;
+                long px = 0;
+                float got = 0.0f;
+                if (cast_silhouette(cast, &cam, W, H, &t, &b, &px, &got))
+                    printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette %d..%d = %.3f of height (%ld px)\n",
+                           (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z,
+                           t, b, (double)got, px);
+                else
+                    printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette EMPTY (subject off frame)\n",
+                           (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z);
+            }
+        }
 
         film_build_set(&f, &cam, &sh, sets, local, dur, glow_gain);
         /* posed and skinned before shading, so the character is lit and shadowed like the set it stands in */
