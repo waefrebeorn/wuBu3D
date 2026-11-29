@@ -33,7 +33,8 @@ void film_set_car(float x);              /* MAIN STREET: park the car at x inste
 void film_set_stand(int on);                          /* 0 = the hot dog stand is gone (the town edited it out) */
 void film_set_cover(int on);
 void film_set_signmode(int m);
-void film_set_hydrant(int body, int cap);             /* body/cap codes, NFPA 291 presets (see docs/FILM7_HYDRANT.md) */
+void film_set_hydrant(int body, int cap);
+void film_set_centre(int mode);             /* body/cap codes, NFPA 291 presets (see docs/FILM7_HYDRANT.md) */
 
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night);

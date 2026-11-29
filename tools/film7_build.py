@@ -109,15 +109,14 @@ def main():
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
     total = beats[-1]["end"]
 
+    # Aim AT the hydrant: the first pass framed the midpoint between the narrator and the post, which put the
+    # hydrant off the right edge — a film about hydrant colours with no hydrant in shot. Camera sits south-west
+    # of it at 1.15 m so the body and the cap are both legible, and the narrator stands to its right.
     for bb in beats:
-        frac = bb["frac"] or 0.40
-        d = 1.92 / (2.0 * math.tan(math.radians(FOV) / 2.0) * frac)
+        bb["at"] = (HYD[0] - 0.95, HYD[1] - 0.55)
+        bb["cam"] = (HYD[0] + 0.55, 1.18, HYD[1] + 2.35)
+        bb["look"] = (HYD[0] - 0.10, 0.42, HYD[1])
         ax_, az_ = bb["at"]
-        tx_, tz_ = HYD
-        mx, mz = (ax_ + tx_) * 0.5, (az_ + tz_) * 0.5
-        az = math.atan2(0.0 - mx, -4.6 - mz)
-        bb["cam"] = (mx + math.sin(az) * d, 0.95, mz + math.cos(az) * d)
-        bb["look"] = (mx, 0.55, mz)
         bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
 
     caps = []

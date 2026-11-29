@@ -40,15 +40,28 @@ medium and swapping one for the other is the substitution the skill forbids. But
 
 ## Film 3, from this lane and from real history
 
-**Why Traffic Lights Are Red, Amber, Green** — the facts below are checked, not invented:
+**Why Traffic Lights Are Red, Amber, Green** — the facts below are checked, and the version most people repeat
+is *not* one of them:
 
 - railways ran red for stop, **white for go**, green for caution from the 1830s (todayifoundout, Wikipedia);
-- in **1914** a red lens fell out of a signal, leaving the white lamp exposed; a train read "go" and crashed —
-  after which green became go and **yellow** became caution, chosen because it is distinct from both;
+- the mechanism the film actually argues: a white light is also what a signal looks like when its **lens falls
+  out**, so the system could fail *into* "go" — which is why failure was made to show stop;
 - **1868**, London: J.P. Knight's semaphore + red/green gas lamps outside Parliament;
 - **1917**, Detroit: police officer **William Potts** added the amber phase because two colours "did not leave
   drivers sufficient time to stop at high speeds"; **1920** he built the first four-way three-lens signal
   (Wikipedia: *William Potts (inventor)*).
 
-Structure: the incident first (hook: "In 1914 a red glass fell out of a signal"), then the two-colour era,
-then the swap, then the road adopting it, then Potts's third lamp. ~20 beats, ~50 s.
+**Cut from the film and from this doc:** the story that in 1914 a red lens fell out of a signal, a train read
+"go" and crashed, after which green became go. History StackExchange (Q60140) examined it and found no source
+that sustains the specific claim — the exact date, the second train and the causal link are embellishments. The
+*mechanism* (a missing lens exposes white) is real and is what the film says. Do not put the dated accident back
+in the narration.
+
+Structure: the mechanism first (the hook: white could mean go), then the two-colour era, then the swap, then the
+road adopting it, then Potts's third lamp. ~17 shots, 58 s.
+
+## The lane, after ref 19
+
+`docs/REF19_STUDY.md` added the missing piece: **one word per caption**, a nervous edit (median 1.75 s, longest
+12.8 s), and a warm glow on the object exactly when the narration names it. Films 5–8 follow that grammar; film 3
+still uses 2–3-word chunks and has no prop glow.

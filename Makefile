@@ -353,6 +353,13 @@ film7: $(OBJS)
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
+# film8: the centre line — two inventors, one paint pot.
+.PHONY: film8
+film8: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film8_script.h"' -o film8 tools/toon.c tools/film_sets.c tools/film_street.c \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
 .PHONY: host_gate

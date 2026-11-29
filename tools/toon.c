@@ -421,6 +421,9 @@ int main(int argc, char **argv)
 #ifdef TOON_HAS_HYDRANT
         film_set_hydrant(sh->hy_body, sh->hy_cap);
 #endif
+#ifdef TOON_HAS_CENTRE
+        film_set_centre(sh->centre_mode);
+#endif
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, cast_mesh(A->c), pa, sh->night);
 
         float envA = (sh->talker == 1) ? env : 0.0f;

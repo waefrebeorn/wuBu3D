@@ -114,23 +114,25 @@ def main():
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
     total = beats[-1]["end"]
 
-    # Camera: look DOWN at the cover from 2.4 m up and 2.2 m south, not across the road at knee height.
-    # The knee-height lens put the horizon through the middle of frame and turned the road into a pale band
-    # that read as water; a manhole film has to look at the manhole.
+    # Camera: look DOWN at the covers from above and in front, with NO presenter in the object shots.
+    # Three iterations went wrong here before landing: a knee-height lens (road read as water), a presenter
+    # beside the cover (his legs filled the frame as two pale columns because he stood 1.5 m off-axis), and a
+    # presenter "off to the side" (still inside the lens). ref19 keeps its object close-ups object-only, so the
+    # presenter is sent to the FAR sentinel for every beat that names a shape.
     for bb in beats:
-        ax_, az_ = bb["at"]
         if bb["cover"] in (1, 3):
             tx_, tz_ = COVERS
         elif bb["cover"] == 2:
             tx_, tz_ = SQUARE
         else:
-            tx_, tz_ = ax_, az_
+            tx_, tz_ = bb["at"]
+        if bb["cover"] == 3:
+            tx_, tz_ = (COVERS[0] + SQUARE[0]) * 0.5, COVERS[1]
         if bb["cover"]:
-            bb["at"] = (tx_ - 3.20, tz_ - 0.30)   # out of frame: ref19 keeps object close-ups object-only
-            ax_, az_ = bb["at"]
-        bb["cam"] = (tx_ - 0.20, 2.05, tz_ + 2.10)
-        bb["look"] = (tx_, 0.18, tz_)
-        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+            bb["at"] = (40.0, 40.0)
+        bb["cam"] = (tx_ - 0.10, 2.10, tz_ + 2.35)
+        bb["look"] = (tx_, 0.16, tz_)
+        bb["ayaw"] = 0.0
 
     caps = []
     for bb in beats:

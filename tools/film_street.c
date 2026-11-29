@@ -111,6 +111,8 @@ static const float HY_CAP[4][3]  = { { 0.22f, 0.44f, 0.80f },   /* 0 blue  AA >=
                                      { 0.84f, 0.48f, 0.12f },   /* 2 orange B 500-999 */
                                      { 0.72f, 0.16f, 0.14f } }; /* 3 red   C  < 500 */
 static int g_hy_body = 1, g_hy_cap = 3;
+/* film 8: the centre line, which is the subject of that film. 0 none, 1 white, 2 black, 3 yellow (default) */
+static int g_centre = 3;
 
 /* MAIN STREET: a car that can be parked, and a stand that can be missing. Both are the plot of film 2, and both
    are properties of the shot rather than of the record. */
@@ -119,6 +121,7 @@ void film_set_stand(int on) { g_stand_on = on; }
 void film_set_cover(int on) { g_cover_on = on; }
 void film_set_signmode(int m) { g_signmode = m; }
 void film_set_hydrant(int body, int cap) { g_hy_body = body & 3; g_hy_cap = cap & 3; }
+void film_set_centre(int mode) { g_centre = mode & 3; }
 static int g_rail_train_x10 = 0;
 static int g_rail_two = 0;
 
@@ -355,8 +358,14 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 1.0f);
 
         /* centre line and a crosswalk: two cheap marks that make a flat plane read as a road */
-        V3 dash[4] = { v3(-9, 0.012f, -5.75f), v3(9, 0.012f, -5.75f), v3(9, 0.012f, -5.45f), v3(-9, 0.012f, -5.45f) };
-        tex_quad_uv(f, cam, &s->floor_tex, dash, v3(0, 1, 0), yellow, 1, 0, 0, 9.0f, 0.5f);
+        if (g_centre) {
+            const float cline[4][3] = { { 0.94f, 0.94f, 0.90f },   /* 0 (unused) */
+                                        { 0.94f, 0.94f, 0.90f },   /* 1 white */
+                                        { 0.05f, 0.05f, 0.06f },   /* 2 black, as the autobahn standard had it */
+                                        { 0.96f, 0.80f, 0.24f } }; /* 3 yellow (default) */
+            V3 dash[4] = { v3(-9, 0.012f, -5.75f), v3(9, 0.012f, -5.75f), v3(9, 0.012f, -5.45f), v3(-9, 0.012f, -5.45f) };
+            tex_quad_uv(f, cam, &s->floor_tex, dash, v3(0, 1, 0), cline[g_centre], 1, 0, 0, 9.0f, 0.5f);
+        }
         for (int k = 0; k < 7; ++k) {
             float x = -4.05f + 1.35f * (float)k;
             V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
