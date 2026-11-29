@@ -163,7 +163,7 @@ film_lua: $(OBJS)
 .PHONY: film_vert
 film_vert: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
 	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 

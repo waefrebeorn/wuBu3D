@@ -497,7 +497,10 @@ int main(int argc, char **argv)
     printf("film_cut: %d drawn, %d held%s\n", rendered, held, skip_hold ? "" : " (hold disabled)");
     printf("film_cut: total %.0f ms = render %.0f ms + write %.0f ms; %.2f ms per drawn frame\n",
            dt, dt - t_write, t_write, rendered ? (dt - t_write) / rendered : 0.0);
-    printf("film_cut: wrote %s (%d frames) and %s\n", out, frames, wav);
+    /* `frames` is the FILM's length, not what this run wrote: a 240-frame range printed "2020 frames", which is the number
+       of frames the whole 28-shot record would produce. A log line that reports a different quantity from the one it names
+       is worse than no log line. */
+    printf("film_cut: wrote %s (%d frames written) and %s\n", out, rendered + held, wav);
     cast_free(cast);
     rig_free(rig);
     free(lin);

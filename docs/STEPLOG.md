@@ -2859,6 +2859,17 @@ void wu_test_y4m_7_a(void)
   false is the failure mode to look for whenever a change "should" fix something and the frame does not move: if the output
   is unchanged, the gate is usually the thing that did not change.
 
+### Step 0146 — two log/frame-rate defects the render logs gave away
+- The render reported `wrote ... (2020 frames)` for a run that drew 240. The printf printed `frames` — the FILM's length —
+  not what the run wrote. It now prints `rendered + held`. A log line that names one quantity and reports another is worse
+  than silence, because it is the number a reader will quote.
+- The `2020` was itself the clue to a second defect: 2020 = 84.17 s x **24**, so `film_vert` was building at 24 fps — its
+  Makefile line omitted `-DWU_FILM_FPS=30`, unlike every other film target — while the reference profile's durations assume
+  30. The y4m header said `F24:1` in plain text and I had not looked. Adding the flag makes the tool match the profile.
+- The shipped sequence was therefore **10 s, not the 8 s I claimed when I published it**. Corrected by re-rendering, not by
+  editing the claim: the artifact is now 240 frames at 30 fps = **8.000 s**, checked with `ffprobe -count_frames`.
+- Interior film unchanged (`e5cc90ab`) — the flag touches only the `film_vert` target.
+
 ---
 
 ## Standing gates
