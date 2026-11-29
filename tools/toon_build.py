@@ -337,10 +337,38 @@ def main():
             caps.append((p.upper(), round(tt0, 3), round(tt0 + d, 3)))
             tt0 += d
     # the two silent beats get their own card
-    caps.append(("HE KEPT RENDERING.", round(shot_records[12]["t0"] + 0.35, 3),
+    caps.append(("HE KEPT", round(shot_records[12]["t0"] + 0.35, 3),
+                 round(shot_records[12]["t0"] + shot_records[12]["dur"] * 0.5, 3)))
+    caps.append(("RENDERING.", round(shot_records[12]["t0"] + shot_records[12]["dur"] * 0.5, 3),
                  round(shot_records[12]["t0"] + shot_records[12]["dur"] - 0.10, 3)))
     caps.append(("ONE CARTOON", round(shot_records[14]["t0"] + 0.45, 3),
                  round(shot_records[14]["t0"] + shot_records[14]["dur"] - 0.05, 3)))
+
+    # monotone: the hand-added cards above are anchored to shot times and can land inside the previous cue, which
+    # is how 'HE KEPT RENDERING.' started 4.7 s before the cue ahead of it ended (never seen on screen)
+    # split any cue the HUD cannot set: 404 px of plate at 28 px type fits 24 characters, and the chunker works in
+    # words, so a run of short words overflows it
+    split = []
+    for txt, a0, a1 in caps:
+        if len(txt) <= 24:
+            split.append((txt, a0, a1))
+            continue
+        mid = txt[:len(txt) // 2].rfind(" ")
+        mid = mid if mid > 0 else txt.find(" ")
+        if mid <= 0:
+            split.append((txt, a0, a1))
+            continue
+        half = (a1 - a0) * 0.5
+        split.append((txt[:mid], a0, a0 + half))
+        split.append((txt[mid + 1:], a0 + half, a1))
+    caps = split
+    caps.sort(key=lambda c: c[1])
+    last = 0.0
+    for i, (txt, a0, a1) in enumerate(caps):
+        a0 = max(a0, last)
+        a1 = max(a1, a0 + 0.16)
+        caps[i] = (txt, a0, a1)
+        last = a1
 
     # ---- emit the header
     with open(os.path.join(HERE, "toon_script.h"), "w") as f:

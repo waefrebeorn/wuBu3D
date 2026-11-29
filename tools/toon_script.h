@@ -205,8 +205,8 @@ static const float TOON_ENV[1621] = {
     0.052f,
 };
 
-#define TOON_CAPTION_N 36
-static const ToonCaption TOON_CAPTION[36] = {
+#define TOON_CAPTION_N 38
+static const ToonCaption TOON_CAPTION[38] = {
     { "ALRIGHT.", 3.550f, 4.413f },
     { "ONE CARTOON.", 4.413f, 5.709f },
     { "THEN YOU", 5.709f, 6.572f },
@@ -238,10 +238,12 @@ static const ToonCaption TOON_CAPTION[36] = {
     { "STOPPING IS A LIE TOLD", 35.569f, 36.723f },
     { "TO YOU BY THE", 36.723f, 37.405f },
     { "FINE TUNE.", 37.405f, 37.929f },
-    { "DO YOU WANT TO SEE ATTEMPT", 41.629f, 42.699f },
+    { "HE KEPT", 38.829f, 39.779f },
+    { "RENDERING.", 39.779f, 40.979f },
+    { "DO YOU WANT", 41.629f, 42.164f },
+    { "TO SEE ATTEMPT", 42.164f, 42.699f },
     { "FOUR HUNDRED", 42.699f, 43.192f },
     { "AND ONE?", 43.192f, 43.521f },
-    { "HE KEPT RENDERING.", 38.829f, 40.979f },
     { "ONE CARTOON", 44.571f, 47.071f },
 };
 

@@ -419,6 +419,12 @@ film9: $(OBJS)
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
+# script_gate: invariants over every generated *_script.h without rendering a frame (no zero-length captions, no
+# overlaps, no cue the HUD cannot set, shot durations that sum to TOON_TOTAL).
+.PHONY: script_gate
+script_gate:
+	python3 tools/toon_script_check.py
+
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
 .PHONY: host_gate
