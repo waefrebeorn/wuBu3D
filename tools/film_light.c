@@ -47,7 +47,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         f->fogd = 0.030f; f->fogh = 0.06f; f->fogc = v3(0.55f, 0.66f, 0.80f);   /* daylight haze */
         /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces the ground. */
         f->amb_sky    = v3(0.30f, 0.36f, 0.46f);
-        f->shadow_floor = 0.55f;   /* the sky fills an outdoor shadow; 0.35 reads as a hole in the ground */
+        f->shadow_floor = 0.45f;   /* 0.35 read as a hole, 0.55 washed the character's own shadow out entirely */
         f->amb_ground = v3(0.34f, 0.42f, 0.26f);
         return rig;
     }
@@ -89,5 +89,8 @@ void film_light_after(Frame *f, const Cam *cam, int set, int night)
     /* Side-on rather than over the camera's shoulder. At +z the sun sat between the camera and the subject, so every shadow
        was thrown AWAY from the lens and the character looked unattached to the ground; a side sun puts the shadow across
        the frame where the viewer can see it, and still rakes the face rather than backlighting it. */
-    f->lights[0] = vadd(cam->eye, v3(52.0f, 56.0f, 8.0f));
+    /* From camera-LEFT. On the right, every shadow fell away from the lens and to the left of its caster where the subject's
+       own body hid it; from the left the shadows cross the frame in front of the subject and he reads as standing on the
+       ground. The trunk shadows landing across the grass are the same light doing its job. */
+    f->lights[0] = vadd(cam->eye, v3(-46.0f, 52.0f, 18.0f));
 }

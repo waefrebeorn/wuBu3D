@@ -85,7 +85,10 @@ FilmSets *film_sets_new(void)
        material, which is what keeps the film's look coherent across sets. */
     for (int gy = 0; gy < 8; ++gy)
         for (int gx = 0; gx < 8; ++gx) {
-            static const int var[8] = { 0, 7, -5, 3, -8, 5, -3, 9 };
+            /* +-3, not +-9: at 2 m tiles the larger amplitude moired into diagonal stripes across the whole lower frame,
+               which is a sampling artefact and not "texture". Subtle variation survives downsampling; strong variation
+               aliases. */
+            static const int var[8] = { 0, 3, -2, 1, -3, 2, -1, 3 };
             int v = var[(gx + gy * 3) & 7];
             int i = (gy * 8 + gx) * 3;
             s->grass_px[i + 0] = (uint8_t)(52 + v);
@@ -153,7 +156,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             /* Continuous UV across the strips: v runs with distance from the camera, so the grass pattern does not restart
                at every strip boundary (which read as horizontal banding across the whole lower frame). 2 m per tile. */
             tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), s->one, 1,
-                        -halfx * 0.5f, (cam->eye.z - zprev) * 0.5f, halfx, (zprev - znext) * 0.5f);
+                        -halfx * 0.25f, (cam->eye.z - zprev) * 0.25f, halfx * 0.5f, (zprev - znext) * 0.25f);
             zprev = znext;
         }
     }

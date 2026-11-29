@@ -2931,6 +2931,29 @@ void wu_test_y4m_7_a(void)
 - Known and visible: on green grass a warm torch reads olive, where the reference's sand stays warm. That is a material
   interaction, not a lighting bug, and it argues for a dirt/sand variant of the ground rather than more light.
 
+### Step 0152 — a race I caused, and what the 2.4x slowdown actually was
+- Two candidate defects in the same afternoon, both mine:
+  1. **Two renders, one path.** I started a second `film_vert` with `rm -f` on the same `/tmp/woods_seq.*` while the first was
+     still writing, and the mux that followed lost its wav (`Error opening input file /tmp/woods_seq.wav`, exit 254). Renders
+     now go to a per-run directory (`/tmp/seq_render/day.*`) and nothing else touches those names.
+  2. **The "fast" render was fast because geometry was missing.** 303 ms/frame looked like a win from the bare-trunk treeline;
+     the two runs after the ground was anchored on the real camera take **715-736 ms/frame**, because before that fix a third
+     of the frame was sky where ground should have been drawn. A speed-up that coincides with a visual fix deserves suspicion,
+     not celebration.
+- Numbers from the same machine, same frames: 303 (missing ground) -> 716/736 (full ground) ms per drawn frame.
+
+### Step 0153 — the character was a slab, and the grass moired
+- Torso half-width 0.31 with arms at 0.44 left a **2 cm gap at the shoulder** — under a pixel at these framings, so the arms
+  merged and he read as a fridge with legs. Torso to 0.27, arms to 0.40, and the arms carry a slightly darker shade of the
+  shirt so the separation survives contact.
+- Grass: the 8x8 variation at +-9 with 2 m tiles **moired into diagonal stripes** across the lower half. Amplitude to +-3 and
+  tiles to 4 m. Strong variation aliases; subtle variation survives downsampling.
+- The sun moved to **camera-left** (52/56/8 -> -46/52/18). On the right, every shadow fell away from the lens on the far side
+  of its caster, where the subject's own body hid his shadow and he floated. From the left his shadow crosses the frame in
+  front of him, and the trunk shadows land across the grass from the same light.
+- Exterior shadow floor 0.55 -> **0.45**: 0.35 read as holes in the ground, 0.55 washed out the character's own shadow
+  entirely; 0.45 keeps both. Frame measures 85.4 against 87.1 (2.0%).
+
 ---
 
 ## Standing gates

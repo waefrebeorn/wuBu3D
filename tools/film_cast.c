@@ -81,12 +81,18 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
            look->pants[0], look->pants[1], look->pants[2]);
     /* Teal shirt, not the sign's own red: the first render put a red torso in front of a red board and the character
        disappeared into it. Identity in these films is clothing colour against the set, and the set's hero colour is red. */
-    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.31f * u, 0.32f * u, 0.16f * u),
+    /* Narrower torso and a real gap at the shoulder. At half-width 0.31 with arms at 0.44 the gap was 2 cm — under a pixel at
+       the framings these shots use, so the arms merged into the torso and the character read as a fridge with legs. The arms
+       are also a shade darker than the shirt, so the separation survives even when they touch. */
+    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.27f * u, 0.32f * u, 0.15f * u),
            look->shirt[0], look->shirt[1], look->shirt[2]);
-    mk_box(m, v3(o.x - 0.44f * u, o.y + 1.06f * u, o.z), v3(0.11f * u, 0.31f * u, 0.11f * u),
-           look->shirt[0], look->shirt[1], look->shirt[2]);
-    mk_box(m, v3(o.x + 0.44f * u, o.y + 1.06f * u, o.z), v3(0.11f * u, 0.31f * u, 0.11f * u),
-           look->shirt[0], look->shirt[1], look->shirt[2]);
+    {
+        int ar = (int)look->shirt[0] * 82 / 100, ag = (int)look->shirt[1] * 82 / 100, ab = (int)look->shirt[2] * 82 / 100;
+        mk_box(m, v3(o.x - 0.40f * u, o.y + 1.06f * u, o.z), v3(0.10f * u, 0.31f * u, 0.10f * u),
+               (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
+        mk_box(m, v3(o.x + 0.40f * u, o.y + 1.06f * u, o.z), v3(0.10f * u, 0.31f * u, 0.10f * u),
+               (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
+    }
     /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a
        5 cm gap. The first render showed a floating head and it is the kind of bug only a picture finds. */
     mk_box(m, v3(o.x, o.y + 1.52f * u, o.z), v3(0.18f * u, 0.18f * u, 0.18f * u),
