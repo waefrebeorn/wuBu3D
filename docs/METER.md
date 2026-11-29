@@ -1,0 +1,58 @@
+# The pixel meter, and what it currently says
+
+The bar set for this project is **98.9% of pixels matching a reference video, over the whole video**. A bar like that is
+worthless without a stated measurement, so `tools/cmp_y4m.c` defines exactly one:
+
+> **score = the fraction of colour-channel samples whose difference is within TOL levels** (of 255), over every frame of
+> both files. `TOL` defaults to 16.
+
+It refuses to compare files whose canvas, chroma format or frame count differ, because a number produced by comparing
+different things is a number someone will quote.
+
+## The meter had to be calibrated, and the first setting failed
+
+A meter is only a meter if a *different* picture scores lower than the same picture. Control: render our film twice, once
+at `--key=1.0` and once at `--key=0.9` — the same scene with the key light 10% down.
+
+| TOL | control (differently lit render) | ours vs reference (first 4 s) |
+|---|---|---|
+| 64 | **1.0000** | — |
+| 32 | **1.0000** | — |
+| 16 | **1.0000** | 0.6490 |
+| 8 | 0.9190 | 0.4091 |
+| 4 | 0.8236 | 0.2376 |
+| 2 | 0.7830 | — |
+
+**At ±16 the meter cannot tell two different renders apart.** A 10% key change moves most samples by less than 16 levels,
+so the default tolerance scored a genuinely different picture as identical. The default is kept at 16 only because it is
+the "same colour to the eye" threshold; **progress is tracked at TOL 8**, where the control separates by 8 points.
+
+Files compared to themselves score 1.0000 at every tolerance — that half of the control always passed, which is exactly
+why it is not sufficient on its own.
+
+## Baseline, measured
+
+- Our film vs the reference's first 4 seconds, same canvas (384x288, 4:4:4, 96 frames):
+  **0.6490 at TOL 16, 0.4091 at TOL 8, 0.2376 at TOL 4.**
+- Mean absolute error 19.97 levels; worst frame 57 (0.4960), best frame 31 (0.7671).
+
+The reference is *I Was His Present* — 1080x1920, 30 fps, 84.2 s, 2,525 frames. Our comparable slice is 96 frames at
+24 fps, so the comparison is also different in frame rate; the honest long-run comparison resamples both to a common rate.
+
+## What 98.9% would actually require
+
+Pixel-identical reproduction of a specific Roblox video is not a renderer milestone, it is a re-creation with that video's
+assets: its exact character meshes and face decals, its animation curves, its camera moves, its lighting rig, and its TTS
+track. Our engine shares none of those assets, and it has no characters at all (`docs/GAPS.md`).
+
+So the target is kept as the *bar*, and progress is reported as a curve at TOL 8 with the reference held fixed. The
+honest sequence is: get characters on screen, get a sky behind them, get 20–30 shots instead of 3, then measure again. The
+number will move because the picture moves, not because the meter was relaxed.
+
+## Reproducing
+
+```sh
+make cmp_y4m
+ffmpeg -i ref.mp4 -t 4 -vf "scale=384:288,format=yuv444p,fps=24" -frames:v 96 -f yuv4mpegpipe target.y4m
+./cmp_y4m ours.y4m target.y4m --tol=8 --csv=curve.csv
+```

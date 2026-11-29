@@ -152,6 +152,11 @@ film_vert: $(OBJS)
 	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
+# cmp_y4m: the pixel meter — score = fraction of channel samples within TOL of a reference (docs/METER.md).
+.PHONY: cmp_y4m
+cmp_y4m:
+	$(CC) $(CFLAGS) -o cmp_y4m tools/cmp_y4m.c
+
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
 .PHONY: host_gate
