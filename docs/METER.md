@@ -39,6 +39,30 @@ why it is not sufficient on its own.
 The reference is *I Was His Present* — 1080x1920, 30 fps, 84.2 s, 2,525 frames. Our comparable slice is 96 frames at
 24 fps, so the comparison is also different in frame rate; the honest long-run comparison resamples both to a common rate.
 
+## Exposure calibration (step 0137)
+
+Mean luminance is a crude statistic, but it is the one that decides whether a frame reads as daylight or as a lamp, and it
+is stable enough to interpolate. Measured on the woodland set at 540x960:
+
+| `--exp=` | mean luminance (0..255) |
+|---|---|
+| 0.85 (engine default) | **128.8** |
+| 0.45 | 95.7 |
+| 0.30 | 75.4 |
+| **0.39 (shipped)** | **88.4** |
+
+Reference target: the median mean luminance of five frames from the build-target short, **87.1**. Interpolating between
+0.45 and 0.30 lands on 0.386; 0.39 measures 88.4 — a **1.5% error**. Exteriors default to that value when the caller has
+not asked for a specific exposure; the interior keeps whatever it was given.
+
+Two lessons worth keeping:
+- **The material was not the problem.** Two rounds of darkening the grass changed nothing visible, because the frame's
+  level is set by the exposure term, not the albedo. Measure the output, then move the knob that owns the output.
+- **A three-point sweep beats a guess.** One render per point gives a curve, and the curve interpolated to a value that
+  landed within 1.5% first time. Guessing had already cost two iterations and produced 48% error.
+
+---
+
 ## What 98.9% would actually require
 
 Pixel-identical reproduction of a specific Roblox video is not a renderer milestone, it is a re-creation with that video's

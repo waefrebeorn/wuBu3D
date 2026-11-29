@@ -2738,6 +2738,14 @@ void wu_test_y4m_7_a(void)
 - Grass albedo down to 52/96/44 and the sun's gain from 2.6 to 1.9. Still brighter than a forest floor: the reference's
   woodland sits near a third of this luminance, so the exposure term — not the material — is what needs calibrating next.
 
+### Step 0137 — exposure, calibrated with three renders instead of two guesses
+- The woodland was 48% too bright and two rounds of darkening the grass had done nothing, because the frame's level is
+  the exposure term, not the albedo. Measured instead: mean luminance 128.8 against a reference median of 87.1.
+- Three renders gave the curve (0.85 -> 128.8, 0.45 -> 95.7, 0.30 -> 75.4); interpolation for 87.1 gives 0.386, and 0.39
+  measures **88.4 — 1.5% error, first try**. Table in `docs/METER.md`; exteriors default to it, interiors untouched.
+- The measurement is five frames from the build-target short, mean luminance, median — crude, but it decides "daylight vs
+  lamp", which is exactly the question the frame was failing.
+
 ---
 
 ## Standing gates
