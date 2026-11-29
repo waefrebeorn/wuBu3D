@@ -2592,8 +2592,9 @@ void wu_test_y4m_7_a(void)
 
 | Gate | Command | Result |
 |---|---|---|
-| engine suite | `./wu3d` | 437/437 |
+| engine suite | `./wu3d` | 443/443 |
 | fog negative control | `make fogctl && ./wu3d_fog0` | 434 passed, 3 failed (the 3 fog checks, by design) |
+| shadow negative control | `make shadowctl && ./wu3d_shadow0` | 441 passed, 2 failed (the 2 sampler-count checks, by design) |
 | host suite (Wua) | `./wu3d_host` | 17/17 |
 | render bench | `./wu3d --bench 10 --threads 4` | 4-thread image == 1-thread, max diff 0 |
 | sanitizers | `-fsanitize=address,undefined ./wu3d_asan` | suite 0, bench 0, no leaks |

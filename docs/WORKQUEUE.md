@@ -18,24 +18,74 @@ Rules:
 
 ## OPEN
 
-### 13. The shader body is 25.6 ns/px with every light off — over half of a fogged pixel
-Printed by `tools/shadeab.c` today (518,400 px, min of 15 CPU ms, interleaved): `shade0` (0 lights, no fog) **25.6
-ns/px**, `div` (the rim's arithmetic alone) **7.7**, `shade2` (2 lights) **34.1**, `shade2fog` **48.5**. So after item 12
-the fog is **14.4–16.1 ns/px**, the light loop about **8.5**, and the rest — **~18 ns/px** — is `shadow_at_n` plus the
-per-pixel prologue/epilogue and the albedo/rim/mix arithmetic.
+### 14. A shadowed pixel pays 37.9 ns/px in the sampler — twice the shader body it sits in
+Printed today by `tools/shadowab.c` (new, 7 variants interleaved, 518,400 px, min of 15 CPU ms): `bodynosh` (0 lights,
+no fog, no map) **19.27 ns/px**, `bodymap` (same, with a 256² map, 3x3 PCF) **57.17**, so one lookup costs **+37.90
+ns/px** — where `shade0` after item 13 is 24.4–24.8 in `shadeab`. Inside the sampler: `mappcf1` **21.10**, `mappcf9`
+**41.68**, `mappcss` (blocker search) **70.44**, so the 9 taps are the half of it and the single-tap setup the other.
 
-The premise to measure before building anything: `shadow_at_n()` is an **external call** per pixel (disassembly:
-`R_X86_64_PLT32 shadow_at_taps`), taken whether or not the frame has a shadow map; in the bench scene it does, so the
-call is real work. The candidate is a one-line early-out at the top of `shade_pixel` (`if (!f->shadow.smap)`), or the
-normal-offset sampler inlined. Both change no arithmetic on the path they do not take, so the gate can be the image
-hash, but the item 12 lesson applies twice over: **measure the call's cost first** (`tools/shadeab.c` has no shadow-map
-variant yet — `tilebench --decompose` with `--shadow=0` is the existing lever), and do not trust a comparison across
-two different benchmark binaries.
+The premise to measure before building anything: `shadow_at_n_taps()` computes the light-space `z` (three multiplies
+and three adds of `shadow.mat[8..11]`), then `shadow_at_taps()` computes `x`, `y` and **the same `z` again**. Both
+also divide by `z * tan` twice. If the duplicate row is real, the candidate is a `shadow_at_taps_z(f, p, z, ...)` that
+the normal-offset wrapper feeds, with the public entry kept as a wrapper — no arithmetic changes on any path, so the
+gate is the image hash plus the tool's same-process delta. The item 13 lesson: the disassembly named `shadow_at_taps`
+as the per-pixel call while the item blamed `shadow_at_n`; read the relocation list before writing the fix.
 
-Gate: a `shade0` variant with and without the shadow-map early-out, same process, min-of-15 CPU ms, and the 400-node
-bench hash still `3bca065d8f6c2fb0` with shadow=1.
+Gate: `tools/shadowab.c` with a shared-z variant beside `mappcf9`, same process, min-of-15 CPU ms, and
+`tilebench --shadow=1` still `3bca065d8f6c2fb0`.
 
 ## DONE
+
+### 13. The sampler was entered to be told 1.0f — DONE
+The item said `shadow_at_n()` is an external per-pixel call "taken whether or not the frame has a shadow map". The
+relocation list says the call is to **`shadow_at_taps`** (`shadow_at_n` and its normal offset are inlined into
+`shade_pixel`), but the substance held, and the cost was larger than "a call": a no-map pixel ran the inlined
+normal-offset prologue — a light-space matrix row, a compare, and a **divide by the map size** — and then called a
+function whose first act is `if (!f->shadow.smap) return 1.0f;`.
+
+Measured first, `tools/shadowab.c` (new; seven variants interleaved in one process, 518,400 px, min of 15 **CPU** ms):
+
+```
+noshearly 0.97   noshchain 5.60    <- the ternary the change introduces, vs the chain it replaces
+mappcf1  21.10   mappcf9  41.68   mappcss 70.44   <- a real lookup, single tap / 3x3 / blocker search
+bodynosh 19.27   bodymap  57.17
+early-out saves +4.62 ns/px on a frame with no shadow map
+a real lookup inside the body costs +37.90 ns/px
+```
+
+What was implemented:
+- `shade_pixel` takes the sampler only when `f->shadow.smap` is set: `float shadow = f->shadow.smap ? shadow_at_n(f, wp,
+  nrm) : 1.0f;`. The ternary tests exactly the condition `shadow_at_taps` tests and substitutes exactly the value it
+  returns, so a no-map frame is **bit-identical** by construction, not by luck.
+- `SHADE_OP_SHADOW` counts entries into `shadow_at_taps` (before its early-out), so "the sampler was never entered" is
+  a printed count rather than a reading of the source; `shade_shadow_early()` reports which build is compiled.
+- `WU_SHADOW_EARLY=0` (`make shadowctl`, new, its own object tree) is the negative control.
+
+Gate, `tools/shadeab.c` **unchanged** (same 12 variants both builds, so the A/B differs in one thing), 3 alternating
+rounds, ms / ns/px at 518,400 px:
+
+```
+before  shade0 28.3 28.2 28.5   shade2 40.3 39.3 40.1   shade2fog 52.1 52.1 52.2
+after   shade0 24.8 24.7 24.4   shade2 32.2 31.8 31.9   shade2fog 48.4 49.3 47.7
+```
+- **shade0 28.2–28.5 → 24.4–24.8 ns/px (−3.6)**; **shade2 39.3–40.3 → 31.8–32.2 (−7.5)**; **shade2fog 52.1–52.2 →
+  47.7–49.3 (−3.0 to −4.4)**. The shadow term inside the fogged pixel drops from 12.1–12.8 to 15.8–17.5 ns/px measured
+  as `shade2fog − shade2` — that subtraction is no longer a clean term once the two variants lose different amounts to
+  the call's register pressure, so it is reported and not leaned on.
+- `shade2` is now **1.6 ns/px FASTER than the frozen pre-item-11 shader** (`0.95x`), where before this change it was
+  5.9 ns/px slower; the two produce the identical image (`c977cde09cf513b9`).
+- Cross-checks: all three `shadeab` image hashes unchanged (`dd9c885bb6524f71` / `c977cde09cf513b9` /
+  `2cb7ded0b1787c51`); `tilebench --shadow=1` still **`3bca065d8f6c2fb0`** and `--shadow=0` still
+  `5b34da8240b02383`; the 540×960 demo PPM **byte-identical** (1,555,215 B,
+  sha256 `21281729195435f998d4cdab8dd85f9abb9bb35991cc567248bace15c2da0b2c`) and so is `hello.lua`'s render
+  (`1247735343cc42e49f299b317d459086559dfd85a26ba35c90df6c9f5d8b17a5`) — both are frames with no shadow map, so both
+  prove the early-out's value against the sampler's own return.
+- `shade_pixel`'s body now holds **64** stack references against **80** before (objdump, `%rsp` mentions): the call is
+  still there for frames with a map, and what left is the spill traffic around it.
+- Suite **443/443** (437 + 6): 4096 pixels with no map enter the sampler **0** times, 4096 with a map enter it
+  **4096** times, the no-map image is **bit-identical to the sampler-returns-1 image** (0 of 4096 differ), and a map
+  with real depth still moves the image (2007 of 4096). Negative control `make shadowctl`: **441 passed, 2 failed**,
+  printing `4096 (want 0)`. `wu3d_host` 17/0, `hello.lua` 17/0, full `-B` rebuild of all five binaries: **0 warnings**.
 
 ### 12. Fog: the premise named the wrong call, and the fix was layout, not math — DONE
 The item read "both exponentials are out-of-line calls, ~72 cycles of call-and-load chain". The disassembly says
