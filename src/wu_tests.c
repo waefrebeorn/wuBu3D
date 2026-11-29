@@ -74,6 +74,7 @@ void wu_test_shadowmap_24(void);
 void wu_test_sss_25(void);
 void wu_test_dof_26(void);
 void wu_test_caption_track_27(void);
+void wu_test_cast_28(void);
 void wu_test_caption_2(void);
 void wu_test_cloth_3(void);
 void wu_test_mesh_4(void);
@@ -113,6 +114,7 @@ void test_all(void)
     wu_test_sss_25();         /* normals, derivatives, edge cases */
     wu_test_dof_26();
     wu_test_caption_track_27();
+    wu_test_cast_28();
     wu_test_caption_2();
     wu_test_cloth_3();
     /* the seven units that came out of cloth_3, in the order their blocks appeared inside it */
