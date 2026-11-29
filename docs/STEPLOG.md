@@ -2646,6 +2646,22 @@ void wu_test_y4m_7_a(void)
 - The lesson generalises: **a test that reads a buffer the engine documents as "not cleared" is measuring the allocator.**
   It passed for as long as the heap happened to be kind.
 
+### Step 0131 — portrait composes for its slice; and the gap audit that says the engine has no cast
+- **Correction first**: step 0129 claimed "the constant horizontal field puts the vertical field near 90°". That was
+  wrong — `cam_make` sets `f = h/2 / tan(fov/2)`, so `fov_deg` is the **vertical** field and it is constant; the
+  HORIZONTAL narrows to ~35° in portrait. I inferred the maths from a bad frame instead of reading the 22-line function.
+  The real defect was the shot list: it composes for a 4:3 canvas and the narrow slice cut the subject out.
+- Fix: `film_describe_c(fl, w, h)` now takes the canvas and has a **portrait branch** — three shots with their own camera
+  positions and aims, composed for the slice rather than cropped from the wide one. Shot 2 (the sign) reads; shot 3 was
+  aiming at x=0 while the props sit off-axis, so the box sat against the right edge — re-aimed, and `renders/film_vert_f70.png`
+  now shows the box centred on its cast shadow with the caption clear of it.
+- Landscape film **byte-identical** (`e5cc90ab…`): the branch only runs when `h > w`.
+- `docs/GAPS.md` rewritten for the C11 engine (the old one was a 25-facet matrix for the Python pipeline). It keeps the
+  two real renderer findings from that era — SSAO not firing on depth-continuous box rooms, and ray-baked AO
+  self-occluding — and adds the measured gap list: **the engine is not short of modules, it is short of a cast.** Six
+  modules the format needs are dormant (`wu_skin`, `wu_anim`, `wu_ik`, `wu_cloth`, `wu_scatter`, `wu_dof`), three
+  capabilities do not exist at all (sky/backdrop, HUD, narration), and the film is 3 shots where the references are 35–60.
+
 ---
 
 ## Standing gates

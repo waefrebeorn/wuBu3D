@@ -1,69 +1,68 @@
-# Gap matrix — 25 facets
+# What wuBu3D misses, measured against the five references
 
-A sweep across every facet of making a short cartoon, checked against what the box actually has.
-"Have" means working code with a measured number behind it.
+Not a wish list. Every row is checked against the tree and the evidence column says where the answer came from. The
+reference format is defined in `docs/REF_SHORTS.md`: five films, 107–162 s, 9:16, 30–60 fps, 35–60 shots each.
 
-| # | facet | state |
-| --- | --- | --- |
-| 1 | camera language / shot sizes | **closed** — WS/MS/MCU/CU/ECU distances from subject height |
-| 2 | staging, rule of thirds | **closed** — `craft.thirds()` + caption safe areas |
-| 3 | character silhouette | partial — critic scores fill/solidity/appeal |
-| 4 | squash & stretch, timing charts | open |
-| 5 | lip sync visemes | **closed** — 6 shapes, 12 changes/sec |
-| 6 | sound stings | open (tones only, no sting library) |
-| 7 | comedy music cue / hit punctuation | open |
-| 8 | edit rhythm, cut rate | partial — timing.py generates the shot table |
-| 9 | hook in first seconds | open — no explicit hook beat |
-| 10 | thumbnail / CTR | open |
-| 11 | caption typography, safe area | **closed** — hard captions with reveal timing |
-| 12 | colour script per beat | open — palettes locked per character, not per scene |
-| 13 | stylised lighting | partial — 5-step ramp |
-| 14 | cheap AO (screen space) | **failed** — see below |
-| 15 | soft shadows | open |
-| 16 | cloth | open |
-| 17 | hair cards | open |
-| 18 | particles (dust/smoke) | partial — 2D in sets.py |
-| 19 | crowd | partial — 2D instancing |
-| 20 | LOD | **closed** — QEM, 6724 -> 1678 tris in 4 ms |
-| 21 | texture atlas | n/a — flat colour shading |
-| 22 | auto UV unwrap | n/a |
-| 23 | normal baking | n/a |
-| 24 | vertical export codec | **closed** — 1080x1920 h264 |
-| 25 | audio ducking / mix | open |
+**The headline: the engine is not short of modules, it is short of a cast.** `wu_skin`, `wu_anim`, `wu_ik`, `wu_cloth`,
+`wu_scatter` and `wu_dof` all exist, and all have zero production callers — `docs/dead_modules.baseline` lists them with
+reasons, and the reasons are "no characters", "no scatter pass", "no skeleton to pose". The references are character-driven
+to a film; ours is furniture in a room.
 
-## Two failures worth recording
+> This file replaces a 25-facet matrix written for the Python pipeline (`sets.py`, `timing.py`, `craft.thirds()`). That
+> pipeline is gone from the product; its two genuine renderer findings are kept at the bottom because they are still true.
 
-**Screen-space AO does not fire on flat-shaded box rooms.** SSAO looks for a *depth jump* between
-neighbouring pixels. A wall meeting a floor at 90 degrees is depth CONTINUOUS — the gradient changes,
-the value does not jump — so a neighbour-difference test finds nothing: measured mean brightness
-1.000, i.e. no darkening at all.
+## A. Dormant modules the format actually needs
 
-**Ray-baked AO self-occluded.** Casting hemisphere rays from each face centroid returned full
-occlusion on every face (mean 1.00). The rays were travelling into the geometry rather than away from
-it: hemisphere orientation from face winding is not reliable on box meshes where faces are generated
-per side. A correct bake needs the surface normal to be resolved against the owning volume first.
+| reference feature | engine capability | evidence | verdict |
+|---|---|---|---|
+| A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | all three in `docs/dead_modules.baseline`, reason recorded: **"no characters" / "no skeleton to pose"** | **dormant** — the hardest gap: three modules plus art |
+| Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | baseline: **"no scatter pass"**; the tower film puts 100s of instances in frame | **dormant** |
+| Secondary motion (hair, cloth, hanging signs) | `wu_cloth` (5 API) | `grep cloth_ tools/*.c` → **no callers** | **dormant** |
+| Depth of field / rack focus | `wu_dof` | module exists; **no caller in `tools/`**, and no `--dof` among the 15 flags in `film_opts.c` | **unwired** |
+| Order-independent transparency | `wu_vis` (9 API) | baseline reason: only additive dust, which needs no sorting | dormant, not needed yet |
 
-Neither is in the pipeline. Both are cheap to finish and both are cosmetic next to the open gaps
-below.
+## B. Capability that does not exist at all
 
-## Second sweep (25 more facets): what this pass added and what it found
+| reference feature | what we have | evidence | verdict |
+|---|---|---|---|
+| **Sky / backdrop body** — the Earth disc in most Moon shots, lit windows on the tower | nothing. Fog colour (`f.fogd/f.fogh/f.fogc`) around a lit box | no `sky`/`backdrop` module among the 84 in `src/` | **missing** |
+| **HUD layer** — countdown "12:00"→"11:59", FINISH bar | captions only; `text_face_*` is a text path, not a layout system | `wu_sheet`/`wu_layout` exist but are dormant document tools | **missing** |
+| **Narration** | `wu_audio` + `wu_space` synthesise cues and reverb; the soundtrack is generated from the record | `film_cues_to_wav`; `grep -i 'tts\|speech'` → 0 hits | **missing** — the refs are TTS-narrated over music |
+| **Shot counts in the tens** | the record supports N shots (`film_new(cap)`, `film_add` in a loop) | `tools/film_desc.c` builds **3 shots / 4.0 s** | **content gap**, not a capability gap |
+| **A character to look at** | see section A | the sets are `WU_SET_STAGE/SIGN/BOXES`: floor, wall, sign, boxes | **missing** |
 
-Added: depth of field from the zbuf, depth fog, per-face subdivision, and positional lighting.
+## C. Already there, and worth saying so
 
-**The biggest find was not on any list.** The room rendered as a flat diagram, so subdivision was
-added to let shading vary across a wall — and it changed nothing, because the light model is
-**normal-only**: every cell of a flat wall has the same normal, so every cell gets the same tone.
-The missing thing was a *positional* light. With a point light at the lamp (inverse-square falloff,
-floor term) the wall finally has a gradient and the room reads as lit.
+| feature | state | evidence |
+|---|---|---|
+| Word-timed captions crossing a cut | **done** | `film_caption` / `film_caption_at`, `wu_tests_caption_track_27` |
+| Legible text on 3D surfaces | **wired** | `tools/film_sets.c:26` draws "THE"/"ROOM" via `text_face_to_buffer` |
+| Emissive + bloom | **wired** | `wu_glow`, `glow_gain`; the sign reads lit in the 9:16 frame |
+| Motion blur | **wired** | `--blur`, `shutter_samples(180°)` |
+| Dust / particles | **wired** | `--dust=<cap>`, additive splat |
+| Vertical canvas | **buildable, composition half-fixed** | `make film_vert` (540x960); portrait shot list in `film_desc.c` — shot 2 (the sign) reads, shots 1 and 3 are still mostly wall and floor |
+| LOD | **wired** | QEM simplify, 6724 → 1678 tris in 4 ms (carried measurement) |
 
-That is the shape of most of the remaining gaps: not missing features, but a model that is one
-dimension short of the job.
+## D. Order to close them
 
-## What the sweep says to build next
+1. **A character** — `wu_skin` + `wu_anim` + `wu_ik` on one blocky body, posed in the existing three shots. Largest visual
+   difference from all five references, and it unblocks three dormant modules at once.
+2. **Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot. Cheap; makes the frame read as a place.
+3. **Shot count** — 20–30 shots over 30–45 s on the record we already have, so the cut rhythm matches.
+4. **HUD** — a second overlay path beside captions.
+5. **Crowds (`wu_scatter`) and DOF** — once there is geometry worth instancing and focusing on.
+6. **Narration** — last, and honestly not a C11 renderer feature; it is an asset-pipeline step.
 
-Ordered by what a finished short needs and what we have least of:
+## Carried findings from the Python era (still true)
 
-1. **Sound**: stings (whoosh, pop, thud), a ducking mix under the voice, hit punctuation on the cuts
-2. **Squash & stretch** on contact frames — the single biggest "this moves like animation" lever
-3. **Hook beat** in the shot planner, and a thumbnail frame chosen by contrast rather than by time
-4. **Colour script** per beat, so the palette shifts with the story instead of staying per character
+**Screen-space AO does not fire on flat-shaded box rooms.** SSAO looks for a *depth jump* between neighbouring pixels; a
+wall meeting a floor at 90° is depth-CONTINUOUS, so a neighbour-difference test measures nothing — mean brightness 1.000,
+no darkening at all.
+
+**Ray-baked AO self-occluded.** Hemisphere rays cast from face centroids returned full occlusion everywhere (mean 1.00)
+because the rays travelled *into* the geometry: hemisphere orientation from face winding is unreliable on box meshes whose
+faces are generated per side. A correct bake has to resolve the surface normal against the owning volume first.
+
+**A light model can be one dimension short.** Subdividing a wall changed nothing because shading was normal-only: every
+cell of a flat wall shares one normal, so every cell got one tone. The missing piece was a *positional* light. Most of the
+remaining gaps in this file have that shape — not a missing feature, a model one dimension short of the job.

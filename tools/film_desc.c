@@ -33,9 +33,47 @@ void film_desc_words(WuFilm *fl)
         film_caption(fl, words[i], 0.10f + 0.42f * (float)i, 0.40f);
 }
 
-void film_describe_c(WuFilm *fl)
+/* Portrait. `cam_make` keeps the VERTICAL field and narrows the horizontal as h/w grows, so a 9:16 canvas sees roughly a
+   35-degree slice of what the 4:3 camera saw. The landscape shot list puts the sign off to one side of that slice and the
+   establishing shot looks at an empty wall — which is exactly the frame this produced the first time it was rendered.
+
+   This branch composes for the slice: closer cameras, aimed at the thing the shot is about, with the camera low enough
+   that the subject sits in the middle third rather than at the bottom edge. It is a different shot list, not the same one
+   with a different lens, and that is the whole point of the aspect comment. */
+static void describe_portrait(WuFilm *fl)
+{
+    FilmShot s;
+    memset(&s, 0, sizeof s);
+    s.fov_deg = 58.0f;
+
+    /* 1. the room, close enough that the far wall and the floor read as a space, not a swatch of paint */
+    s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 1.0f; s.cam[2] = 3.6f;
+    s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
+    s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    film_add(fl, 1.6f, 1, &s);
+
+    /* 2. the sign, centred: in portrait the sign is the subject, and a subject at the edge of a narrow slice is a crop */
+    s.set = WU_SET_SIGN;   s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
+    s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
+    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
+    film_add(fl, 1.2f, 2, &s);
+
+    /* 3. the props, from low: looking slightly up at boxes on the floor keeps the floor from eating the bottom half */
+    /* first attempt put the box hard against the right edge of the slice: the camera aimed at x=0 while the props sit
+       off-axis in this set. Aim at where the boxes actually are. */
+    s.set = WU_SET_BOXES;  s.cam[0] = 0.15f; s.cam[1] = 0.85f; s.cam[2] = 2.4f;
+    s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
+    s.light.strength = 0.75f; s.light.dist = 9.0f;
+    s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.7f;
+    film_add(fl, 1.2f, 1, &s);
+}
+
+void film_describe_c(WuFilm *fl, int w, int h)
 {
     if (!fl || film_count(fl) != 0) return;    /* a script supplied the edit; the C list is the fallback */
+    if (h > w) { describe_portrait(fl); return; }
 
     FilmShot s;
     memset(&s, 0, sizeof s);

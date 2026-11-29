@@ -127,7 +127,7 @@ int main(int argc, char **argv)
         fl = film_new(8, (float)FPS);
     }
     if (!fl) { printf("film_new failed\n"); return 1; }
-    film_describe_c(fl);        /* the C shot list; a no-op when a script already supplied the record */
+    film_describe_c(fl, W, H);  /* the C shot list; a no-op when a script already supplied the record */
     if (o.captions) film_desc_words(fl);   /* opt-in: a word-timed track over the demo film */
 
 
