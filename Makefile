@@ -379,6 +379,10 @@ headers:
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
 check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate wet_gate flags_gate
-	@python3 tools/dupcheck.py | tail -2
+# dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
+# tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
+# Fibonacci samplers in a clean clone whose log still said EXIT=0.
+	@python3 tools/dupcheck.py > /tmp/dupcheck.log || { tail -3 /tmp/dupcheck.log; exit 1; }
+	@tail -2 /tmp/dupcheck.log
 
 .PHONY: run example clean regenerate pedantic headers check

@@ -21,21 +21,16 @@
 #define SKY_TEST_FAR 1e29f
 
 /* Deterministic uniform directions. Fibonacci in cos(z) so the count inside a cap is the area of the cap, not a
-   lattice artefact; the golden angle keeps the azimuths from lining up. */
-static V3 fib_hemi(int i, int n)
+   lattice artefact; the golden angle keeps the azimuths from lining up. One function, one flag: `hemi` maps z to
+   0..1 (a hemisphere about +y) and otherwise to -1..1 (the whole sphere). Written as two functions first and
+   dupcheck scored them 1.00 — the same 18 tokens twice, which is exactly what it is for. */
+static V3 fib_dir(int i, int n, int hemi)
 {
-    float z = ((float)i + 0.5f) / (float)n;             /* 0..1, uniform in cos */
+    float u = ((float)i + 0.5f) / (float)n;             /* uniform in cos(z) */
+    float z = hemi ? u : 2.0f * u - 1.0f;
     float r = sqrtf(fmaxf(0.0f, 1.0f - z * z));
     float phi = (float)i * 2.39996323f;
     return v3(r * cosf(phi), z, r * sinf(phi));         /* +y is the cap axis */
-}
-
-static V3 fib_sphere(int i, int n)
-{
-    float z = 2.0f * (((float)i + 0.5f) / (float)n) - 1.0f;
-    float r = sqrtf(fmaxf(0.0f, 1.0f - z * z));
-    float phi = (float)i * 2.39996323f;
-    return v3(r * cosf(phi), z, r * sinf(phi));
 }
 
 static double luma(V3 c) { return 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z; }
@@ -122,7 +117,7 @@ void wu_test_sky_31(void)
     const int N = 200000;
     long in = 0;
     for (int i = 0; i < N; ++i)
-        if (sky_disc_cover(&disc, fib_hemi(i, N)) > 0.5f) in++;
+        if (sky_disc_cover(&disc, fib_dir(i, N, 1)) > 0.5f) in++;
     double law = 1.0 - cos((double)disc.sun_radius);
     double got = (double)in / (double)N;
     CHECK(fabs(got - law) < 0.001,
@@ -135,7 +130,7 @@ void wu_test_sky_31(void)
     off.glow = 0.0f;
     long in2 = 0;
     for (int i = 0; i < N; ++i)
-        if (sky_disc_cover(&off, fib_sphere(i, N)) > 0.5f) in2++;
+        if (sky_disc_cover(&off, fib_dir(i, N, 0)) > 0.5f) in2++;
     double law2 = (1.0 - cos((double)off.sun_radius)) * 0.5;
     double got2 = (double)in2 / (double)N;
     CHECK(fabs(got2 - law2) < 0.001,

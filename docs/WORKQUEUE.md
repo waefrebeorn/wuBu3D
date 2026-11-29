@@ -103,12 +103,20 @@ tree and **not** yet published. `alloc_check` was red on the shared tree because
 carried into the repo as a red gate. It now frees the frame, the linear buffer, the set and the record at its exit
 (548 functions checked, PASS); the tool builds clean.
 
-Two more cold-clone breaks surfaced only by running `make check` in a **clean clone** of the push, both pre-existing and
-neither in the sky path: `tools/libwu3d.map` (the shared library's `--version-script`) was not in the publish filter, so
-`make lib` died in the linker from a fresh clone — `.map`/`.allow` are now carried; and `flags_gate`'s `--exr` case
-writes into `renders/`, which is gitignored and absent in a clone, so it reported "no file was written" and failed on a
-tree that was fine — the gate now creates the directory. `docs/dead_modules.baseline` had never been published at all,
-which left the published tree carrying `tools/dead_modules.py` without the list it checks against.
+Three cold-clone breaks surfaced only by running `make check` in a **clean clone** of the push, all pre-existing and none
+in the sky path: `tools/libwu3d.map` (the shared library's `--version-script`) was not in the publish filter, so `make
+lib` died in the linker from a fresh clone — `.map`/`.allow` are now carried; `flags_gate`'s `--exr` case writes into
+`renders/`, which is gitignored and absent in a clone, so it reported "no file was written" and failed on a tree that
+was fine — the gate now creates the directory; and `PIC_WUA_SRC` is a wildcard evaluated when the Makefile is read, so
+on a clean checkout it is empty and the library linked `build_pic/wua/*.o` that were never scheduled ("cannot find
+wb_lv_arena.o") one printed line after the fetch — `lib` now fetches and re-invokes make so the wildcard is read after
+the sources land (cold `make abi_gate`, 1m56s). `docs/dead_modules.baseline` had never been published at all, which left
+the published tree carrying `tools/dead_modules.py` without the list it checks against.
+
+And one of those gates could not fail at all: `check`'s last line was `python3 tools/dupcheck.py | tail -2`, whose exit
+status is `tail`'s, so dupcheck printed **FAIL (1 finding)** and `make check` exited **0**. What it had found was this
+item's own two Fibonacci samplers at **1.00** — `fib_hemi` and `fib_sphere`, the same 18 tokens with one line of
+difference — now one `fib_dir(i, n, hemi)`; dupcheck **PASS (0 findings)** and its verdict is propagated.
 
 ### 15. The AO premise was refuted on the wrong test; a crease is what an oriented hemisphere sees best — DONE
 
