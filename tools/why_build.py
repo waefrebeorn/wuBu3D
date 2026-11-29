@@ -54,9 +54,12 @@ FAR = (40.0, 0.0, 40.0)
 
 # lamp: 0 red+white, 1 red+green, 2 red+amber+green, 3 the incident (red lens gone, white showing)
 BEATS = [
-    dict(text="A white light used to mean go. That was the problem.", name="hook", set="RAIL",
-         cam=(1.60, 2.40, 4.40), look=(3.40, 2.90, -1.75), lamp=0, tx=10, two=0,
-         a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAND", tag_a="WHITE = GO", tag_b="", panel="", fx=0),
+    # The film opened on the dusk railway and its first 15 frames measured 18/255 mean luma — a near-black opening
+    # on a feed loses the viewer before the first word. The hook is the white light, and a white light reads
+    # perfectly well against a daylight street, so the opening is CITY and the railway arrives with beat 3.
+    dict(text="A white light used to mean go. That was the problem.", name="hook", set="CITY",
+         cam=(1.05, 1.72, 2.85), look=(3.05, 1.95, -1.95), lamp=0, tx=10, two=0,
+         a=((2.35, 0.0, -1.55), 0.35), b=(FAR, 0.0), pa="POINT", pb="STAND", tag_a="WHITE = GO", tag_b="", panel="", fx=0),
     dict(text="Railways ran on two colours since the 1830s:", name="rule", set="RAIL",
          cam=(-0.80, 1.60, 5.20), look=(2.60, 1.80, -1.20), lamp=0, tx=14, two=0,
          a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAND", tag_a="RED = STOP", tag_b="", panel="", fx=0),
@@ -247,8 +250,8 @@ def _frame_city_beats():
     exposure drops for these beats only."""
     import math
     for b in BEATS:
-        if b["set"] != "CITY":
-            continue
+        if b["set"] != "CITY" or b["name"] == "hook":
+            continue   # the hook keeps its authored framing: the signal has to be in shot
         ax, az = (0.30, 1.20) if b["a"][0][0] > 35.0 else (b["a"][0][0], b["a"][0][2])
         frac = 0.46
         d = 1.92 / (2.0 * math.tan(math.radians(58.0) / 2.0) * frac)

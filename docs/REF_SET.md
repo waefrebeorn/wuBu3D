@@ -19,8 +19,8 @@ canvas/rate/duration are known and the deeper measurement is queued. Canvas, fps
 | 11 | You have to live underwater | @justblox12 | 576x1024 | 30 | **480.0 s** | — | 159 | probe only |
 | 12 | He Lowered a Thousand Men Down His Wall | @Jizelle_patriot | 1080x1920 | 30 | 60.12 s | 1,803 | 605 | probed + framed (6 frames) |
 | 13 | The Knocker Copies Your Voice | @Stellan628605 | 1080x1920 | 60 | 157.08 s | 9,423 | 509 | probed + framed (6 frames) |
-| 14 | In This Town, There's A Giant Haystack… And One Golden Needle | @_RobloxStories | 576x1024 | 30 | 115.80 s | 3,473 | 226 | probed + framed (6 frames) |
-| 15 | In the Town, everyone's Halo shows how good they are | @0xFrosteeze | 576x1024 | 30 | 152.18 s | 4,565 | 781 | probed + framed (6 frames) |
+| 14 | In This Town, There's A Giant Haystack… And One Golden Needle | @_RobloxStories | 576x1024 | 30 | 115.80 s | 3,473 | 226 | **36 cuts, 3.14 s mean / 2.67 median / 0.63–11.4 range** |
+| 15 | In the Town, everyone's Halo shows how good they are | @0xFrosteeze | 576x1024 | 30 | 152.18 s | 4,565 | 781 | **47 cuts, 3.15 s mean / 2.85 median / 0.80–11.6 range** |
 | 16 | We Glitched The System | @Stellan628605 | 1080x1920 | 60 | 131.19 s | 7,869 | 25 | **73 cuts, 1.80 s mean — tags, system panel, glitch (`REF16_STUDY.md`)** |
 | 17 | Why Elevators Have Mirrors | @roxisstory | 540x960 | 30 | 73.10 s | 2,193 | 43 | 9 shots, 7.7 s mean — question title, one narrator (`WHY_LANE.md`) |
 | 18 | Why Steering Knobs now rare | @Jizelle_patriot | 1080x1920 | 30 | 49.78 s | 1,491 | 74 | **15 cuts, 3.50 s mean (median 1.75, max 12.80) — ONE WORD captions, prop glow (`REF19_STUDY.md`)** |
