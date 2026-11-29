@@ -13,7 +13,7 @@
 struct FilmSets {
     uint8_t sign_px[512 * 256 * 3];
     uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
-    uint8_t grass_px[3];
+    uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
     Tex grass_tex;
     Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;
     Mesh box;
@@ -50,7 +50,10 @@ FilmSets *film_sets_new(void)
        woodland read as a fence with a dark band over it; a canopy that belongs to its trunk is what makes the silhouette
        a tree. The offsets are authored, not randomised: the film has to render to the same pixels every time. */
     mesh_init(&s->tree);
-    mk_box(&s->tree, v3(0.0f, 1.75f, 0.0f), v3(0.34f, 1.75f, 0.34f), 86, 62, 44);
+    /* Trunk to 4.3 m, INTO the canopy. At 3.5 m it stopped a half-metre short of the first canopy box underside, so every
+       tree read as a post with a block floating above it — visible in the contact sheet, obvious once seen, and not
+       fixable by lighting. */
+    mk_box(&s->tree, v3(0.0f, 2.15f, 0.0f), v3(0.34f, 2.15f, 0.34f), 86, 62, 44);
     /* Smaller and higher than the first attempt: at 1.15 m half-width and 3.5 m up the canopies hung at head height and
        read as green ceilings. A real canopy at this trunk thickness is ~2.5x the trunk and starts well above eye level. */
     /* Five smaller lumps instead of three larger ones: a canopy of big boxes reads as a slab with a hard edge, and the
@@ -71,8 +74,19 @@ FilmSets *film_sets_new(void)
     s->boxb_px[0] = 196;  s->boxb_px[1] = 152;  s->boxb_px[2] = 132;
     /* grass is its own material, not a tint on the room floor: tinting albedo 132/126/138 by (0.30,0.62,0.28) gave a
        grey-green that the key light then washed to grey, and the frame read as concrete with moss on the horizon. */
-    s->grass_px[0] = 52; s->grass_px[1] = 96; s->grass_px[2] = 44;   /* lime was the sun at 2.6 on a 62/118/54 albedo */
-    s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 1;
+    /* Grass: 52/96/44 with a deterministic 8x8 variation, so the ground has structure instead of being one colour from the
+       camera to the treeline. Deterministic by index — the film must render identically on every machine — and it stays one
+       material, which is what keeps the film's look coherent across sets. */
+    for (int gy = 0; gy < 8; ++gy)
+        for (int gx = 0; gx < 8; ++gx) {
+            static const int var[8] = { 0, 7, -5, 3, -8, 5, -3, 9 };
+            int v = var[(gx + gy * 3) & 7];
+            int i = (gy * 8 + gx) * 3;
+            s->grass_px[i + 0] = (uint8_t)(52 + v);
+            s->grass_px[i + 1] = (uint8_t)(96 + v * 2);
+            s->grass_px[i + 2] = (uint8_t)(44 + v);
+        }
+    s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 8;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
     s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
     s->boxa_tex.px  = s->boxa_px;  s->boxa_tex.w  = s->boxa_tex.h  = 1;

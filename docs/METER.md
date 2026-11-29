@@ -58,7 +58,17 @@ After the hemispheric ambient landed (step 0139) the whole frame lifted and the 
 | 0.39 | 122.9 |
 | 0.22 | 88.0 |
 | 0.14 | 65.4 |
-| **0.217 (shipped)** | **87.2** |
+| 0.217 | 87.2 |
+
+Third sweep, after the trunks were extended into the canopies and the sun lowered to ~62 degrees (both change the frame's
+level because the ground now takes long shadows):
+
+| `--exp=` | mean luminance |
+|---|---|
+| 0.350 (previous) | 103.9 |
+| 0.235 | 81.3 |
+| 0.290 | 92.7 |
+| **0.263 (shipped)** | **87.3** |
 
 Reference target: the median mean luminance of five frames from the build-target short, **87.1**. Interpolating between
 0.45 and 0.30 lands on 0.386; 0.39 measures 88.4 — a **1.5% error**. Exteriors default to that value when the caller has

@@ -6,7 +6,7 @@
 
 /* The exterior value is not a taste: it is what makes the woodland's mean luminance match the reference's, measured with a
    three-point sweep each time the lighting changed. 0.350 measures 87.2 against a 87.1 target — see docs/METER.md. */
-#define FILM_POST_WOODS_EXPO 0.350f
+#define FILM_POST_WOODS_EXPO 0.263f
 
 float film_post_exposure(int set, float expo_override)
 {

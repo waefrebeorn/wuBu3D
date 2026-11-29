@@ -62,5 +62,7 @@ void film_light_after(Frame *f, const Cam *cam, int set)
     f->lint[0]  = 1.15f;
     f->lcol[0]  = v3(1.00f, 0.96f, 0.86f);
     /* Over the camera's shoulder and high: behind the subject, his front is lit only by sky ambient and reads grey. */
-    f->lights[0] = vadd(cam->eye, v3(16.0f, 84.0f, 30.0f));
+    /* 34/64/26 rather than 16/84/30: at 80 degrees of elevation the shadows fell almost straight down and hid under the
+       thing casting them, which is why the character looked pasted on. This is a ~62 degree sun and reads as afternoon. */
+    f->lights[0] = vadd(cam->eye, v3(34.0f, 64.0f, 26.0f));
 }

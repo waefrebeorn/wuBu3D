@@ -2870,6 +2870,19 @@ void wu_test_y4m_7_a(void)
   editing the claim: the artifact is now 240 frames at 30 fps = **8.000 s**, checked with `ffprobe -count_frames`.
 - Interior film unchanged (`e5cc90ab`) — the flag touches only the `film_vert` target.
 
+### Step 0147 — the trees were floating, and a lower sun
+- The contact sheet showed every canopy hovering above its trunk. The trunk ran to 3.5 m and the first canopy box started at
+  4.15 m: a half-metre gap on every tree, and no amount of lighting fixes geometry. The trunk now runs to 4.3 m, **into** the
+  canopy.
+- Sun elevation from ~80 to ~62 degrees (34/64/26 instead of 16/84/30): at 80 the shadows fell almost straight down and hid
+  under the objects casting them, which is why the character looked pasted on. Shadows now lie across the grass, and the
+  treeline reads as distance rather than wallpaper.
+- Grass: one pixel became a deterministic **8x8** variation, so the ground has structure from the camera to the treeline and
+  it is still a single material. Deterministic by index — no `rand()` in anything that has to render the same on every machine.
+- The two changes moved the frame level (103.9 mean at the old 0.350), so the exposure was re-derived with a two-point sweep
+  (0.235 -> 81.3, 0.290 -> 92.7) and interpolated to **0.263, which measures 87.3 against the 87.1 target — 0.3% error**.
+  This is the fourth time the calibration has been redone; it is a consequence of changing the lighting, not a nuisance.
+
 ---
 
 ## Standing gates
