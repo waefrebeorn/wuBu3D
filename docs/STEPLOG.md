@@ -2994,6 +2994,25 @@ void wu_test_y4m_7_a(void)
 - By looking: the bare-trunks band now separates into silhouettes at two depths, which is what makes the shot feel like a wood
   rather than a backdrop.
 
+### Step 0157 — film_cut's main split by ownership, and a provenance accident worth recording
+- The largest remaining function in the tree was `film_cut main` at 390 lines. Two slices moved out, each by a distinct
+  question rather than by line count:
+  - **`tools/film_camera.{h,c}`** (27 lines) — *how the camera moves within a shot*. The spline, the boil and the drift used
+    to be forty lines inside the frame loop, where the only test of "does the path pass through the keyframes" was to render
+    a film and look. Signature takes the film, the shot, the drift fraction and the options, and returns a `Cam`.
+  - **`tools/film_grade.{h,c}`** (24 lines) — *match a plate to a reference mean*. Pure over an RGB8 buffer, so it is testable
+    at 4x4 instead of by rendering; the gain clamp and the "a mean match across different sets is a cast, not a grade" rule
+    live with the code instead of in a comment at the call site.
+- `film_cut.c` is **471 lines** and main is ~330.
+- Verified by the only thing that can verify a refactor: the interior film is **`e5cc90ab`** with a genuinely rebuilt binary.
+- **Provenance accident, recorded rather than tidied away:** these two files were in flight when the queue runner's publisher
+  mirrored the shared tree, so they were published as part of `59272ac` — another session's commit, whose message is about
+  hemisphere AO and says nothing about a camera or a grade split. The code there is correct and their fresh-clone verification
+  built it with 0 warnings, but `git log` on those two files would lie about why they exist. This entry is the record; the
+  next commit carries it.
+- Also settled: the suite is **478**, not 466. The 12 extra are the queue runner's AO tests, not a change of mine; my standing
+  count had gone stale.
+
 ---
 
 ## Standing gates
