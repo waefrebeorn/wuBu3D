@@ -24,6 +24,9 @@ struct Node {
     Node *parent, *child, *sibling;
     Node *last;             /* tail of the child list, so appending is O(1) instead of O(n) */
 };
+/* wu-opaque-exempt: Scene stays open — Node is already the public tree type, so hiding its two structural fields would
+   mean 79 accessor call sites for nothing. Handles that hide real state (WuCut, WuFilm, WuRig, Grade) are opaque; this
+   is a two-field value that owns a pointer to an already-public node tree. */
 typedef struct {
     Node *root;
     int count;

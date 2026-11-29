@@ -2592,6 +2592,25 @@ void wu_test_y4m_7_a(void)
 - Removed the two real ones (`wu_tests_curve_11.c`, `wu_tests_pcf_1.c`); `wu3d` 437 passed, `host` and `film_lua` build,
   `flags_gate` green.
 
+### Step 0128 — opaque structs: the rule was already right, the gate was not
+- Measured the tree instead of converting it: **11 heap-constructed types, all opaque; 50 value types open by design.**
+  The doctrine's "use opaque structs" is already the tree's shape — `WuCut`, `WuFilm`, `WuRig`, `WuSheet`, `WuMix`,
+  `WuDelay`, `WuVerb`, `Grade`, `FilmSets` and the ABI's `Wu` are all handles; `Frame`/`V3`/`Cam` are values that callers
+  index in the hot loop.
+- **The access count is not a usable measurement.** `Cloth`'s fields are named `x`, `y`, `z`, so counting field reads
+  reports **405 accesses in 50 files**, most of which have never heard of cloth; `ParticleSystem` scored 213 the same way.
+  That is the third measurement this project has caught lying, after `dupcheck`'s missing directory and the module count.
+- So the gate checks what a header can prove: **a type with a constructor must not expose its fields**
+  (`tools/opaque_check.py`). **`Scene` is exempt and the exemption is printed every run** — `{ Node *root; int count; }`
+  behind 79 structural call sites, with `Node` already public, so accessors would be churn for nothing. The reason lives in
+  the header next to the type.
+- **The gate failed its own control twice before it worked**, and both failures are the useful part:
+  1. adding `Frame *frame_create_probe(...)` **passed**, because detection keyed on the `_new` suffix;
+  2. with any-pointer-return detection it **still passed**, because the typedef regex matched `typedef struct { … } Name;`
+     and missed `typedef struct Tag { … } Name;`, which is exactly how `Frame` is declared.
+  Only after both were fixed did it fail correctly (`Frame: has a constructor and 26 fields exposed`), and pass on revert.
+  `docs/OPAQUE.md` records the rule, the measurement, the exemption and both controls.
+
 ---
 
 ## Standing gates

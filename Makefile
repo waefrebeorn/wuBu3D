@@ -160,6 +160,11 @@ alloc_check:
 include_check:
 	@python3 tools/include_check.py
 
+# opaque_check: a type with a constructor must not expose its fields. Handles are opaque, values are open — the rule and
+# the measurement (including why an access COUNT is unusable) are in docs/OPAQUE.md.
+opaque_check:
+	@python3 tools/opaque_check.py
+
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
 dead_modules:
@@ -262,7 +267,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check host_gate abi_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check
