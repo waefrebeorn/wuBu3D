@@ -22,7 +22,7 @@ Rules:
 
 ## DONE
 
-### 22. The lane outgrew the gate again — `tools/film_street.c` was 610 lines against a 600-line limit — DONE
+### 22. The lane outgrew the gate again — `tools/film_street.c` was 610 lines against a 600-line limit — DONE (`2468d57`)
 
 `49a7222` (film 9's bus, film 10's 1934 crossing, the ballast lift) added ~50 lines inline inside `film_street_draw`
 and took `film_street.c` to **610** against a limit of 600. `size_gate` is the first gate in `make check`, so the
@@ -106,6 +106,24 @@ did not change (`why_city_wide 0d9f0d4d…` and `why_city_close 27a9295e…` mov
 **Verification (box tree):** `make check` **EXIT=0** in 27m13s — pedantic **151 TUs / 0 warnings**, `size_gate`
 largest **586 (14 under)**, suite **586 passed, 0 failed**, host **26 passed**, `lua_gate` **51,094,467 B**,
 `street_gate` PASS, `dof_gate` PASS, `wet_gate` PASS, `flags_gate` baseline **`0a24489f…`**, `dupcheck` 0 findings.
+
+**A clean clone of the published tree (547cd3f) builds it and passes it:** `make` of the nine reference binaries plus
+`propsprobe`/`propsprobe_unsplit` with no warnings, `size_gate` PASS (**234 files, largest 590, 10 under**),
+`street_gate` PASS with all **14 frames** identical, suite **586 passed, 0 failed** — in 2m06s from a fresh checkout.
+
+**Where this landed, and why the hash is in the title.** A publish from a live session started while these files were
+staged and swept them into its own commit (`2468d57`, whose message is a ref-20 study). The content and the gates are
+exactly as recorded above — it is what the clone above builds — but `git log` will not otherwise find this work, which
+is why the hash is written here rather than left to the message. This commit is docs only.
+
+**And the file has moved on since, which is the point of a gate that stores no hashes.** While this item was being
+published, the live session rendering films 9 and 10 edited `film_street.c` again — the road became twelve strips
+(a single 40 x 18 m quad was rejected as degenerate at these shallow angles, which is what film 9's "white ground" hole
+was) and `g_crosswalk` now defaults to 0. It kept the split's two calls (`film_street_crossing`, `film_street_bus`), so
+the published tree carries **590** lines and the same structure. Re-running the gate there gives different numbers for
+exactly that reason — **bus 107,618 px, repaint 88,368 px, beacons 26,868 px, control 1,088,677 bytes**, all 14 frames
+still identical to the unsplit build — which is the difference between a gate and a table of golden hashes: the art
+changed, the claim did not.
 
 ---
 
