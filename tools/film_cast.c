@@ -264,6 +264,8 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
     return 1;
 }
 
+const Mesh *cast_mesh(const FilmCast *c) { return c ? &c->posed : NULL; }
+
 int cast_draw(FilmCast *c, Frame *f, Cam *cam)
 {
     if (!c || !f || !cam) return 0;

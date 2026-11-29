@@ -56,7 +56,7 @@ FilmSets *film_sets_new(void)
     s->boxb_px[0] = 196;  s->boxb_px[1] = 152;  s->boxb_px[2] = 132;
     /* grass is its own material, not a tint on the room floor: tinting albedo 132/126/138 by (0.30,0.62,0.28) gave a
        grey-green that the key light then washed to grey, and the frame read as concrete with moss on the horizon. */
-    s->grass_px[0] = 62; s->grass_px[1] = 118; s->grass_px[2] = 54;
+    s->grass_px[0] = 52; s->grass_px[1] = 96; s->grass_px[2] = 44;   /* lime was the sun at 2.6 on a 62/118/54 albedo */
     s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 1;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
     s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
@@ -80,7 +80,7 @@ void film_sets_free(FilmSets *s)
 }
 
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3])
+                    float local, float dur, const float glow_gain[3], const Mesh *extra)
 {
     (void)local;
     if (getenv("FILM_SET_DEBUG"))
@@ -157,7 +157,10 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            the same 1x1 floor texture, so there is still only one floor material in the film. */
         float ez = cam->eye.z;
         /* canopy: three big dark quads overhead, two-sided, so looking up shows leaves rather than the clear colour */
-        float leaf[3] = { 0.55f, 0.95f, 0.50f };   /* the canopy is grass in shadow, so it is a tint, not a third material */
+        /* The canopy is downward-facing, so the sun never reaches it and the shadow term took it to 12/255 — a black band.
+           What lights a leaf underside in reality is bounce off the ground, which this rig has no term for, so the albedo
+           carries it: bright enough that the shadowed result reads as foliage instead of a hole in the frame. */
+        float leaf[3] = { 1.50f, 2.40f, 1.35f };
         /* A set with no shadow pass must not inherit one: the previous shot's depth buffer, sampled against this shot's
            trunks, produced the dense stipple the first woods render showed across the ground. */
         memset(&f->shadow, 0, sizeof f->shadow);
@@ -199,6 +202,17 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     mk_box(&n->mesh, v3(0, 0, 0), v3(tr[i][2], tr[i][3] * 0.5f, tr[i][2]), 86, 62, 44);
                     (void)k;
                     node_add(sh.root, n);
+                }
+                if (extra && extra->n > 0) {
+                    /* The character, so it casts instead of floating. Deep copy: the scene owns and frees its meshes, and
+                       sharing the cast's buffer would be a double free the moment the scene is torn down. */
+                    Node *n = node_new("cast", v3(0, 0, 0));
+                    if (n) {
+                        n->has_mesh = 1;
+                        mesh_init(&n->mesh);
+                        for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, extra->q[i]);
+                        node_add(sh.root, n);
+                    }
                 }
                 scene_update(&sh);
                 f->shadow.pcf = 2;

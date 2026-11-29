@@ -7,6 +7,8 @@
 #ifndef FILM_SETS_H
 #define FILM_SETS_H
 
+#include "../src/wu_mesh.h"   /* Mesh, for the optional shadow caster */
+
 #include "../src/wu_frame.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_film.h"      /* FilmShot: the set name and camera the host passes in */
@@ -19,7 +21,9 @@ void      film_sets_free(FilmSets *);
 /* Draw the set for one shot: floor strips, room walls, ceiling, sign board and the two mesh boxes with their shadow map. */
 /* `s` is not const: draw_mesh_deferred takes Mesh *, and the engine is not const-correct. The protection is that
    FilmSets is OPAQUE to the caller, not a const qualifier that would have to be cast away three lines in. */
+/* `extra` is an optional world-space mesh to include in the shadow-casting scene — the character. It is a plain Mesh and
+   not a FilmCast so this module never learns what a cast is: a set knows about props, not about who is walking through. */
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3]);
+                    float local, float dur, const float glow_gain[3], const Mesh *extra);
 
 #endif

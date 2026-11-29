@@ -2726,6 +2726,18 @@ void wu_test_y4m_7_a(void)
   shadow term takes it to ~12/255), the character casts no shadow of its own (the shadow scene has no cast node), and the
   grass is more lime than forest. Those three are the next pass, not a colour tweak.
 
+### Step 0136 — the character casts, the canopy is foliage, and a cast is not a set's business
+- `film_build_set` takes an optional world-space `const Mesh *extra` for the shadow-casting scene. A **plain Mesh, not a
+  FilmCast**: a set knows about props, not about who is walking through it, and the module boundary stays where it is.
+  `cast_mesh()` exposes the skinned body; the host passes it in and the deep copy is owned by the scene (sharing the cast's
+  buffer would be a double free when the scene tears down).
+- Result, by looking: the character now has a shadow on the grass beside the trunks' own.
+- The canopy read as a black band because it is downward-facing — the sun never reaches it and the shadow term took the
+  albedo to 12/255. What lights a leaf underside in reality is **bounce off the ground**, which this rig has no term for, so
+  the albedo carries it (1.50/2.40/1.35 on the grass material) and the shadowed result reads as foliage.
+- Grass albedo down to 52/96/44 and the sun's gain from 2.6 to 1.9. Still brighter than a forest floor: the reference's
+  woodland sits near a third of this luminance, so the exposure term — not the material — is what needs calibrating next.
+
 ---
 
 ## Standing gates

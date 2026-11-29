@@ -11,6 +11,8 @@
 #ifndef FILM_CAST_H
 #define FILM_CAST_H
 
+#include "../src/wu_mesh.h"   /* Mesh, for the accessor below */
+
 #include "../src/wu_frame.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_math.h"
@@ -36,7 +38,10 @@ void      cast_free(FilmCast *);
 int  cast_pose_idle(FilmCast *c, float t);
 
 /* Draw the posed body. Uses the deferred raster path, so lighting and shadows treat it like any other mesh. */
-int  cast_draw(FilmCast *c, Frame *f, Cam *cam);
+int cast_draw(FilmCast *c, Frame *f, Cam *cam);
+
+/* The skinned, posed body in world space — what the shadow pass needs so the character casts instead of floating. */
+const Mesh *cast_mesh(const FilmCast *c);
 
 /* Silhouette measurement — the object-ID technique, not a colour test.
 

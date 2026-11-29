@@ -420,7 +420,7 @@ int main(int argc, char **argv)
 
         FilmShot drawn = sh;
         drawn.set = set_now;                                  /* the override decided above, before the light rig */
-        film_build_set(&f, &cam, &drawn, sets, local, dur, glow_gain);
+        film_build_set(&f, &cam, &drawn, sets, local, dur, glow_gain, cast ? cast_mesh(cast) : NULL);
         /* posed and skinned before shading, so the character is lit and shadowed like the set it stands in */
         if (cast) { cast_pose_idle(cast, t); cast_draw(cast, &f, &cam); }
 
