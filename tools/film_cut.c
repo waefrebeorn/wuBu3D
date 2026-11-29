@@ -392,6 +392,10 @@ int main(int argc, char **argv)
                                 v3(1.00f, 0.96f, 0.86f),    /* sunlit */
                                 v3(0.72f, 0.82f, 1.00f),    /* sky fill */
                                 v3(0.90f, 0.88f, 0.80f));
+                /* GROUND BOUNCE — the term that was missing, and the reason every canopy underside went to black. It sits
+                   below the canopy and above the ground; the ground is not in the shadow map (only the trees and the
+                   character are), so this light reaches the leaf undersides, which is what happens outdoors. */
+                rig_add(rig, v3(0.0f, -0.6f, -2.5f), 9.0f, v3(0.42f, 0.60f, 0.38f));
             }
             f.fogd = 0.010f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* distance haze, not night */
         }

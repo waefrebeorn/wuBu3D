@@ -2746,6 +2746,21 @@ void wu_test_y4m_7_a(void)
 - The measurement is five frames from the build-target short, mean luminance, median — crude, but it decides "daylight vs
   lamp", which is exactly the question the frame was failing.
 
+### Step 0138 — trees are instances, not posts
+- The woodland's trunks were seven posts with three canopy quads floating overhead — a fence with a band over it. A tree is
+  now **one mesh** (trunk + five canopy lumps) drawn as seven instances with a per-tree yaw from the index, so no two
+  canopies present the same face. Deterministic, not scattered: same pixels every render.
+- Five smaller lumps instead of three larger ones — the hard edge of a big canopy box is what the eye picks out, and more,
+  smaller boxes break it without any texture.
+- Canopies lifted from 3.5 m to 4.3–5.1 m: at head height they read as green ceilings. Nearest tree pushed from 1.6 m to
+  3.0 m so nothing crowds the subject.
+- Shadow bias 0.045 -> 0.10: the map was fighting the body it was built from, and the acne showed on the character's
+  shoulder.
+- **Open defect D-014**: canopy undersides still go to near-black. Two film-side attempts (brighter albedo, then a bounce
+  light placed under the canopy) both failed, and the second failed even after canopies were dropped from the shadow map.
+  The missing term is ambient/hemispheric in `shade_pass` — it is logged as a shader defect rather than patched again from
+  the set, because two failures from this side is enough evidence that this is the wrong side.
+
 ---
 
 ## Standing gates

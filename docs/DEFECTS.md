@@ -1,5 +1,18 @@
 # Defects
 
+## D-014 — a surface facing away from every light goes to black (open)
+
+`shade_pass` has no ambient or hemispheric term: a quad is lit by the lights that reach it, multiplied by the shadow term,
+and nothing else. Consequences seen in the woodland: canopy undersides read as black even with a bounce light placed
+underneath, because the canopy was in the shadow map and shadowed itself — dropping the canopy from the cast (film_sets)
+lifted them only to a very dark green, which says the bounce contribution is too small to survive the multiply.
+
+The fix is in the shader, not in any set: an **ambient term modulated by the surface normal's y** (sky above, ground bounce
+below, both tinted) is the standard answer and is one function in `wu_shade.c`. Two attempts at solving it from the film
+side — brighter canopy albedo, then a bounce light — both failed, which is the evidence that the missing term is the
+shader's.
+
+
 ## RETRACTED: "EXR export writes an empty image"
 This entry was wrong and is recorded as wrong rather than deleted, because I wrote it by reading a filename instead of
 running the exporter. `--exr=80` writes `renders/film_frame080.exr` at **1,550,980 B** with `rc 0` and **110,586 of
