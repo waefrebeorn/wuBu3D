@@ -30,7 +30,10 @@ void cast_look_default(CastLook *l)
     if (!l) return;
     /* Ryan: orange curly hair, pale skin, white tee. The reference's identity is entirely hair + shirt colour. */
     static const unsigned char shirt[3] = { 232, 232, 228 };
-    static const unsigned char pants[3] = { 62, 120, 66 };
+    /* Denim, not grass green. 62/120/66 sat almost exactly on the woodland's grass albedo, so at night the trousers read as a
+       bright green block against warm sand and at day as a hole in the ground. A colour that is close to a SET colour has to
+       change when the set does; the character is the one thing that should look the same in every set. */
+    static const unsigned char pants[3] = { 46, 56, 82 };
     static const unsigned char hair[3]  = { 226, 108, 30 };
     static const unsigned char skin[3]  = { 228, 186, 156 };
     memcpy(l->shirt, shirt, 3); memcpy(l->pants, pants, 3);
@@ -87,10 +90,10 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.27f * u, 0.32f * u, 0.15f * u),
            look->shirt[0], look->shirt[1], look->shirt[2]);
     {
-        int ar = (int)look->shirt[0] * 82 / 100, ag = (int)look->shirt[1] * 82 / 100, ab = (int)look->shirt[2] * 82 / 100;
-        mk_box(m, v3(o.x - 0.40f * u, o.y + 1.06f * u, o.z), v3(0.10f * u, 0.31f * u, 0.10f * u),
+        int ar = (int)look->shirt[0] * 93 / 100, ag = (int)look->shirt[1] * 93 / 100, ab = (int)look->shirt[2] * 93 / 100;
+        mk_box(m, v3(o.x - 0.355f * u, o.y + 1.04f * u, o.z), v3(0.082f * u, 0.26f * u, 0.088f * u),
                (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
-        mk_box(m, v3(o.x + 0.40f * u, o.y + 1.06f * u, o.z), v3(0.10f * u, 0.31f * u, 0.10f * u),
+        mk_box(m, v3(o.x + 0.355f * u, o.y + 1.04f * u, o.z), v3(0.082f * u, 0.26f * u, 0.088f * u),
                (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
     }
     /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a

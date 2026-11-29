@@ -14,6 +14,8 @@ struct FilmSets {
     uint8_t sign_px[512 * 256 * 3];
     uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
     uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
+    uint8_t dirt_px[8 * 8 * 3];    /* night ground: warm torchlight on green grass goes olive, on dirt it stays warm */
+    Tex dirt_tex;
     Tex grass_tex;
     Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;
     Mesh box;
@@ -96,6 +98,18 @@ FilmSets *film_sets_new(void)
             s->grass_px[i + 2] = (uint8_t)(44 + v);
         }
     s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 8;
+    /* Same construction, warm earth instead of green: reference 12's night keeps its torch pools warm because the ground
+       under them is sand. On grass the same light multiplies to olive, which is a material problem no amount of light fixes. */
+    for (int gy = 0; gy < 8; ++gy)
+        for (int gx = 0; gx < 8; ++gx) {
+            static const int dv[8] = { 0, 4, -3, 2, -4, 3, -2, 5 };
+            int v = dv[(gx + gy * 5) & 7];
+            int i = (gy * 8 + gx) * 3;
+            s->dirt_px[i + 0] = (uint8_t)(132 + v);
+            s->dirt_px[i + 1] = (uint8_t)(106 + v);
+            s->dirt_px[i + 2] = (uint8_t)(78 + v);
+        }
+    s->dirt_tex.px = s->dirt_px; s->dirt_tex.w = s->dirt_tex.h = 8;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
     s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
     s->boxa_tex.px  = s->boxa_px;  s->boxa_tex.w  = s->boxa_tex.h  = 1;
@@ -120,7 +134,7 @@ void film_sets_free(FilmSets *s)
 }
 
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3], const Mesh *extra)
+                    float local, float dur, const float glow_gain[3], const Mesh *extra, int night)
 {
     (void)local;
     if (getenv("FILM_SET_DEBUG"))
@@ -142,7 +156,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            the grass quad showing only as a band past the strips' reach — the floor was drawn over the ground, and the
            colour was never the bug. */
         const int woods = (shot->set == WU_SET_WOODS);
-        const Tex *mat = woods ? &s->grass_tex : &s->floor_tex;
+        const Tex *mat = woods ? (night ? &s->dirt_tex : &s->grass_tex) : &s->floor_tex;
         const float halfx = woods ? 16.0f : 6.0f;
         static const float step_m[] = { 0.08f, 0.16f, 0.32f, 0.64f, 1.28f, 2.56f, 5.12f, 10.24f, 20.0f, 40.0f };
         /* From the ACTUAL camera, not the shot's authored one: with --framing the eye is derived (10.8 m back for a wide), so

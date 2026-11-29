@@ -2964,6 +2964,26 @@ void wu_test_y4m_7_a(void)
 - Both limbs sit close to camera, so a medium shot shows one clearly and hides the other behind the subject; the wide shots
   catch both.
 
+### Step 0155 — night: warm ground, a wardrobe colour that is not a set colour, and light that reaches the subject
+- **Ground material for night.** A warm torch on green grass multiplies to olive, which is a material problem no light fixes.
+  The woods now draw a sand/earth texture at night (`--night` selects it), so the pools stay warm the way reference 12's do.
+- **The trousers were 62/120/66 — almost exactly the grass albedo.** At night that read as a bright green block on warm sand,
+  and by day as a hole in the ground. Now 46/56/82 (denim). A character colour that sits near a SET colour has to change when
+  the set does; the character is the one thing that should look the same in every set.
+- **Arms**: the 82% shade read as straps, and 0.10 half-width at 0.40 sat outside the torso silhouette like a sandwich board.
+  0.082 half at 0.355, 93% shade, slightly shorter — they read as arms.
+- **Light has to reach the subject.** In the reference every figure catches warm light on one side; ours was ambient-only at
+  night. A torch at 1.35 m and strength 9, though, spotlit him white and blew the shirt out — 2.2 m and strength 5 is a warm
+  side without glare. Two renders to find that, both checked by looking.
+- Night exposure re-derived after the ground change: 0.688 -> 57.2, 0.82 -> 64.8, shipped **0.839 measuring 65.8 against the
+  reference's 65.9 — 0.1% off**.
+- The interior film is unchanged (`e5cc90ab`) because it has no cast in frame, so the wardrobe work does not touch the
+  reference render.
+- `dupcheck` flagged `tex_quad` ~ `tex_quad_emit` at Jaccard 1.00 once both became wrappers over the shared UV path: they
+  differ by ONE literal (the emit flag), and the token comparison strips numerals. Rather than pad a function to dodge the
+  checker, it is now a **documented API variant** in `tools/dupcheck.allow` with the reason on the line — that file's own
+  rule is that adding a line is a claim the two should stay separate.
+
 ---
 
 ## Standing gates

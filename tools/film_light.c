@@ -19,7 +19,9 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
                         v3(0.30f, 0.36f, 0.55f),
                         v3(0.20f, 0.24f, 0.40f));
         /* three torches along the ground: warm, close, and the falloff is what makes the pools read as pools */
-        rig_add(rig, v3(-2.6f, 1.25f, -1.6f), 14.0f, v3(1.00f, 0.62f, 0.26f));
+        /* The near torch sits close to the subject, not off in the corner: in the reference every figure catches warm light on
+           one side, and an ambient-lit character at night reads as a cut-out. */
+        rig_add(rig, v3(-2.20f, 1.25f, -1.00f), 5.0f, v3(1.00f, 0.62f, 0.26f));   /* at 1.35 m and strength 9 he was spotlit */
         rig_add(rig, v3(2.9f, 1.20f, -5.2f), 11.0f, v3(1.00f, 0.58f, 0.22f));
         rig_add(rig, v3(-1.4f, 1.10f, -9.0f), 9.0f, v3(1.00f, 0.55f, 0.20f));
         f->fogd = 0.045f; f->fogh = 0.04f; f->fogc = v3(0.09f, 0.12f, 0.20f);

@@ -24,6 +24,6 @@ void      film_sets_free(FilmSets *);
 /* `extra` is an optional world-space mesh to include in the shadow-casting scene — the character. It is a plain Mesh and
    not a FilmCast so this module never learns what a cast is: a set knows about props, not about who is walking through. */
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
-                    float local, float dur, const float glow_gain[3], const Mesh *extra);
+                    float local, float dur, const float glow_gain[3], const Mesh *extra, int night);
 
 #endif

@@ -9,7 +9,7 @@
 #define FILM_POST_WOODS_EXPO 0.283f
 /* Night is calibrated separately: the reference night measures 65.9 mean luminance against the day's 87.1, and a
    night rendered at the day exposure came out at 13.8 — four times too dark. */
-#define FILM_POST_NIGHT_EXPO 0.688f
+#define FILM_POST_NIGHT_EXPO 0.839f
 
 float film_post_exposure(int set, int night, float expo_override)
 {

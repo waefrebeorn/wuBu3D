@@ -90,6 +90,20 @@ Two lessons worth keeping:
 
 ---
 
+## Frame cost, with its conditions attached (540x960, woods, 240 frames)
+
+| ms per drawn frame | condition |
+|---|---|
+| 736 / 716 | two renders racing on the same output path (self-inflicted) |
+| 527 | one clean run, nothing else on the box |
+| 303 | **not a real number** — a third of the frame was missing ground at the time |
+
+The 303 is in the table on purpose. It was measured while the ground plane was anchored on the wrong camera, so the renderer
+was doing less work than the picture needed; it read as a 2x win from a geometry change and was really a bug. Any timing
+taken while another job is running is worthless — the same frames span 303 to 736 ms depending on what else has the core.
+
+---
+
 ## What 98.9% would actually require
 
 Pixel-identical reproduction of a specific Roblox video is not a renderer milestone, it is a re-creation with that video's
