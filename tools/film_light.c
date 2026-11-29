@@ -24,8 +24,11 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         rig_add(rig, v3(-2.20f, 1.25f, -1.00f), 5.0f, v3(1.00f, 0.62f, 0.26f));   /* at 1.35 m and strength 9 he was spotlit */
         rig_add(rig, v3(2.9f, 1.20f, -5.2f), 11.0f, v3(1.00f, 0.58f, 0.22f));
         rig_add(rig, v3(-1.4f, 1.10f, -9.0f), 9.0f, v3(1.00f, 0.55f, 0.20f));
-        f->fogd = 0.045f; f->fogh = 0.04f; f->fogc = v3(0.09f, 0.12f, 0.20f);
-        f->amb_sky    = v3(0.26f, 0.32f, 0.46f);
+        /* Haze slightly lighter than the sky, and a touch denser. At 0.09/0.12/0.20 the fog was DARKER than the trunks it was
+           supposed to separate, so the mid-ground collapsed into one mass; distance has to read as lighter than the thing in
+           front of it for the eye to order the depth. */
+        f->fogd = 0.055f; f->fogh = 0.04f; f->fogc = v3(0.20f, 0.24f, 0.36f);
+        f->amb_sky    = v3(0.30f, 0.37f, 0.54f);   /* a little more skylight, so a trunk side facing away is dark, not black */
         f->amb_ground = v3(0.22f, 0.16f, 0.11f);
         f->shadow_floor = 0.35f;   /* at night an occluded surface really is dark, but the sky still fills it */
         return rig;

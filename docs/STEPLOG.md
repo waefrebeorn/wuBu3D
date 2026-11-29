@@ -2984,6 +2984,16 @@ void wu_test_y4m_7_a(void)
   checker, it is now a **documented API variant** in `tools/dupcheck.allow` with the reason on the line — that file's own
   rule is that adding a line is a claim the two should stay separate.
 
+### Step 0156 — night depth: haze has to be LIGHTER than what is in front of it
+- The night mid-ground collapsed into one black mass: the fog colour (0.09/0.12/0.20) was **darker than the trunks it was meant
+  to separate**, so distance and object read the same and the eye could not order them. Fog to 0.20/0.24/0.36 and density
+  0.045 -> 0.055 — distance now reads as lighter, which is the whole job of aerial haze.
+- Skylight lifted (0.26/0.32/0.46 -> 0.30/0.37/0.54) so a trunk side facing away from the torch is dark rather than black.
+- Both changes raise the frame's level, so night exposure was re-derived again: 0.839 -> 75.7, 0.72 -> 68.3, shipped **0.682
+  measuring 65.7 against 65.9 — 0.3% off**.
+- By looking: the bare-trunks band now separates into silhouettes at two depths, which is what makes the shot feel like a wood
+  rather than a backdrop.
+
 ---
 
 ## Standing gates
