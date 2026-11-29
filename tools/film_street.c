@@ -113,6 +113,11 @@ static const float HY_CAP[4][3]  = { { 0.22f, 0.44f, 0.80f },   /* 0 blue  AA >=
 static int g_hy_body = 1, g_hy_cap = 3;
 /* film 8: the centre line, which is the subject of that film. 0 none, 1 white, 2 black, 3 yellow (default) */
 static int g_centre = 3;
+static int g_crosswalk = 1;   /* film 10: stripes on/off, and the 1934 beacons */
+static int g_beacon = 0;
+/* film 9: a school bus can be painted any colour, because the film's test is that only the yellow one reads
+   with black lettering in half-dark. 0 none, 1 yellow, 2 red, 3 green. */
+static int g_bus = 0;
 
 /* MAIN STREET: a car that can be parked, and a stand that can be missing. Both are the plot of film 2, and both
    are properties of the shot rather than of the record. */
@@ -122,6 +127,8 @@ void film_set_cover(int on) { g_cover_on = on; }
 void film_set_signmode(int m) { g_signmode = m; }
 void film_set_hydrant(int body, int cap) { g_hy_body = body & 3; g_hy_cap = cap & 3; }
 void film_set_centre(int mode) { g_centre = mode & 3; }
+void film_set_crosswalk(int on, int beacon) { g_crosswalk = on; g_beacon = beacon; }
+void film_set_bus(int mode) { g_bus = mode & 3; }
 static int g_rail_train_x10 = 0;
 static int g_rail_two = 0;
 
@@ -267,7 +274,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float mastc[3]   = { 0.17f, 0.17f, 0.18f };
         const float headc[3]   = { 0.09f, 0.09f, 0.10f };
 
-        V3 bed[4] = { v3(-16, 0, 3.0f), v3(16, 0, 3.0f), v3(16, 0, -6.0f), v3(-16, 0, -6.0f) };
+        /* 1 cm above the generic strips for the same reason as the city road: at y=0 the strips are drawn first
+           and win the depth test, so the ballast never appeared and the rail ground rendered as their white tile. */
+        V3 bed[4] = { v3(-16, 0.01f, 3.0f), v3(16, 0.01f, 3.0f), v3(16, 0.01f, -6.0f), v3(-16, 0.01f, -6.0f) };
         tex_quad_uv(f, cam, &s->floor_tex, bed, v3(0, 1, 0), ballast, 1, 0, 0, 12.0f, 4.0f);
         for (int i = 0; i < 26; ++i) {
             float x = -9.0f + 0.72f * (float)i;
@@ -366,11 +375,22 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             V3 dash[4] = { v3(-9, 0.012f, -5.75f), v3(9, 0.012f, -5.75f), v3(9, 0.012f, -5.45f), v3(-9, 0.012f, -5.45f) };
             tex_quad_uv(f, cam, &s->floor_tex, dash, v3(0, 1, 0), cline[g_centre], 1, 0, 0, 9.0f, 0.5f);
         }
-        for (int k = 0; k < 7; ++k) {
-            float x = -4.05f + 1.35f * (float)k;
-            V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
-                         v3(x + 0.62f, 0.013f, -3.30f), v3(x, 0.013f, -3.30f) };
-            tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
+        if (g_crosswalk)
+            for (int k = 0; k < 7; ++k) {
+                float x = -4.05f + 1.35f * (float)k;
+                V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
+                             v3(x + 0.62f, 0.013f, -3.30f), v3(x, 0.013f, -3.30f) };
+                tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
+            }
+        if (g_beacon) {
+            /* the 1934 crossing: two poles with orange globes, before there was any paint on the road */
+            const float pole[3] = { 0.86f, 0.86f, 0.82f };
+            for (int k = 0; k < 2; ++k) {
+                float bx = k ? 3.60f : -3.60f;
+                box_quads(f, cam, &s->floor_tex, v3(bx, 1.10f, -1.70f), v3(0.10f, 2.20f, 0.10f), pole, 1);
+                disc_quads_v(f, cam, &s->floor_tex, v3(bx, 2.32f, -1.70f), 0.17f, v3(0, 0, 1),
+                             (const float[3]){ 1.00f, 0.52f, 0.06f }, 16);
+            }
         }
 
         /* the sign on its post: the set's title card */
@@ -424,6 +444,24 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             } else {
                 disc_quads_v(f, cam, &s->floor_tex, sp, 0.42f, v3(0, 0, 1), face, 24);
             }
+        }
+
+        /* the school bus (film 9): a body the film can repaint, with a black window band so the legibility test
+           is honest — black lettering on a painted coach, in half-dark */
+        if (g_bus) {
+            const float body_c[4][3] = { { 0.0f, 0.0f, 0.0f },
+                                         { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
+                                         { 0.62f, 0.12f, 0.12f },   /* 2 red */
+                                         { 0.16f, 0.42f, 0.24f } }; /* 3 green */
+            V3 b = v3(-3.10f, 1.05f, -4.60f);
+            box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 1.05f, 3.60f), body_c[g_bus], 1);
+            box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.62f, b.z), v3(1.08f, 0.26f, 3.30f),
+                      (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);
+            for (int k = 0; k < 2; ++k)
+                for (int j = 0; j < 2; ++j)
+                    disc_quads_v(f, cam, &s->floor_tex,
+                                 v3(b.x + (k ? 1.02f : -1.02f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
+                                 0.40f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
         }
 
         /* manhole covers (film 5): a dark disc for the open hole, then the cover on top of it */

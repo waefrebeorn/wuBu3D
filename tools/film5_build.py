@@ -130,9 +130,16 @@ def main():
             tx_, tz_ = (COVERS[0] + SQUARE[0]) * 0.5, COVERS[1]
         if bb["cover"]:
             bb["at"] = (40.0, 40.0)
-        bb["cam"] = (tx_ - 0.10, 2.10, tz_ + 2.35)
-        bb["look"] = (tx_, 0.16, tz_)
-        bb["ayaw"] = 0.0
+            bb["cam"] = (tx_ - 0.10, 2.10, tz_ + 2.35)
+            bb["look"] = (tx_, 0.16, tz_)
+            bb["ayaw"] = 0.0
+        else:
+            # the presenter beats keep the narrator: frame him at eye level with headroom, not from the
+            # cover's low object lens (that crop cut his head off at the top edge)
+            ax_, az_ = bb["at"]
+            bb["cam"] = (ax_ + 0.35, 1.62, az_ + 4.10)
+            bb["look"] = (ax_, 1.20, az_)
+            bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
 
     caps = []
     for bb in beats:

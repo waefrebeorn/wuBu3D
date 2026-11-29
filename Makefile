@@ -360,6 +360,20 @@ film8: $(OBJS)
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
+# film10: crosswalk stripes — the paint is a legal status.
+.PHONY: film10
+film10: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film10_script.h"' -o film10 tools/toon.c tools/film_sets.c tools/film_street.c \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
+# film9: school-bus yellow — one conference, one colour, one legibility test.
+.PHONY: film9
+film9: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film9_script.h"' -o film9 tools/toon.c tools/film_sets.c tools/film_street.c \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
 .PHONY: host_gate

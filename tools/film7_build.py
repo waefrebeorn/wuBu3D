@@ -113,9 +113,9 @@ def main():
     # hydrant off the right edge — a film about hydrant colours with no hydrant in shot. Camera sits south-west
     # of it at 1.15 m so the body and the cap are both legible, and the narrator stands to its right.
     for bb in beats:
-        bb["at"] = (HYD[0] - 0.95, HYD[1] - 0.55)
-        bb["cam"] = (HYD[0] + 0.55, 1.18, HYD[1] + 2.35)
-        bb["look"] = (HYD[0] - 0.10, 0.42, HYD[1])
+        bb["at"] = (HYD[0] - 1.10, HYD[1] - 0.70)
+        bb["cam"] = (HYD[0] + 0.60, 1.46, HYD[1] + 2.70)
+        bb["look"] = (HYD[0] - 0.35, 0.60, HYD[1])
         ax_, az_ = bb["at"]
         bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
 
