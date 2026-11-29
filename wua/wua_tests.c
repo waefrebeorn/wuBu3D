@@ -7,6 +7,7 @@
 #include "wu_camera.h"
 #include "wu_frame.h"
 #include "wu_film.h"
+#include "wu_sky.h"
 #include "wu_shade.h"
 #include "wu_raster.h"
 #include "wu_text.h"
@@ -96,6 +97,58 @@ void test_wua(void)
     int good_after = wu_run_src(e, "wu.prim('box','b2',0,0,0,0.1,0.1,0.1,9,9,9)", err4, sizeof(err4));
     CHECK(good_after, "wua: clean state after two failures -> %s", good_after ? "ok" : err4);
 
+    wu_free(e);
+}
+
+/* The Lua side of item 17. `lua_gate` proves the two records RENDER alike, which is the claim that matters and is
+   blind to a field neither record states. This test makes the script state every sky field and reads them back out of
+   the WuFilm the host would render, so a key the binding forgot is a failing line here rather than a shot whose sky is
+   quietly the default. Degrees in, radians in the record: that boundary is asserted, not described. */
+void test_film_sky(void)
+{
+    Wu *e = wu_new(64, 64);
+    char err[512] = {0};
+    const char *src =
+        "wu.film_new(4, 24)\n"
+        "wu.film_shot{ set = 3, dur = 1.0, hold = 1, cue = 0, gain = 0.5,\n"
+        "              cx = 0, cy = 1.5, cz = 6, lx = 0, ly = 1.4, lz = -8, fov = 58,\n"
+        "              strength = 0.34, dist = 14, sky = 1, sky_strength = 0.75,\n"
+        "              sky_zen_r = 10, sky_zen_g = 20, sky_zen_b = 30,\n"
+        "              sky_hor_r = 210, sky_hor_g = 190, sky_hor_b = 170,\n"
+        "              sky_gnd_r = 60, sky_gnd_g = 50, sky_gnd_b = 40,\n"
+        "              sky_gamma = 0.7, sky_glow = 12, sky_glow_pow = 8,\n"
+        "              sky_sun_x = 0.3, sky_sun_y = 0.42, sky_sun_z = -0.85,\n"
+        "              sky_radius = 1.2, sky_soft = 0.2,\n"
+        "              sky_sun_col_r = 255, sky_sun_col_g = 240, sky_sun_col_b = 220 }\n"
+        "wu.film_shot{ set = 0, dur = 1.0, hold = 1, cue = 0, gain = 0.5, sky = 0 }\n";
+    int ok = wu_run_src(e, src, err, sizeof(err));
+    CHECK(ok, "film sky: script declares two shots -> %s", ok ? "ok" : err);
+    WuFilm *fl = film_bound();
+    FilmShot a, b;
+    int got = fl && film_shot(fl, 0, &a) && film_shot(fl, 1, &b);
+    CHECK(got, "film sky: both shots are in the record");
+    CHECK(got && a.sky.on == 1 && b.sky.on == 0,
+          "film sky: sky = 1 and 0 reached on (%d / %d)", got ? a.sky.on : -1, got ? b.sky.on : -1);
+    float d2r = 3.14159265f / 180.0f;
+    CHECK(got && a.sky.strength == 0.75f && a.sky.gamma == 0.7f &&
+          a.sky.glow == 12.0f && a.sky.glow_pow == 8.0f,
+          "film sky: scalar keys reached the record (strength %.2f gamma %.2f glow %.2f pow %.2f)",
+          got ? (double)a.sky.strength : -1, got ? (double)a.sky.gamma : -1,
+          got ? (double)a.sky.glow : -1, got ? (double)a.sky.glow_pow : -1);
+    CHECK(got && a.sky.zenith[0] == 10.0f && a.sky.zenith[1] == 20.0f && a.sky.zenith[2] == 30.0f &&
+          a.sky.horizon[0] == 210.0f && a.sky.horizon[1] == 190.0f && a.sky.horizon[2] == 170.0f &&
+          a.sky.ground[0] == 60.0f && a.sky.ground[1] == 50.0f && a.sky.ground[2] == 40.0f,
+          "film sky: every palette channel crossed the script boundary");
+    CHECK(got && a.sky.sun[0] == 0.3f && a.sky.sun[1] == 0.42f && a.sky.sun[2] == -0.85f &&
+          a.sky.sun_col[0] == 255.0f && a.sky.sun_col[1] == 240.0f && a.sky.sun_col[2] == 220.0f,
+          "film sky: the sun direction and colour crossed the script boundary");
+    CHECK(got && fabsf(a.sky.sun_radius - 1.2f * d2r) < 1e-6f && fabsf(a.sky.sun_soft - 0.2f * d2r) < 1e-6f,
+          "film sky: degrees in the script became radians in the record (radius %.6f soft %.6f)",
+          got ? (double)a.sky.sun_radius : -1, got ? (double)a.sky.sun_soft : -1);
+    Sky s;
+    CHECK(got && sky_from_film(&a.sky, &s) == 1 && s.strength == 0.75f && s.horizon.x == 210.0f,
+          "film sky: the record converts to the pass\'s Sky");
+    CHECK(got && sky_from_film(&b.sky, &s) == 0, "film sky: sky = 0 converts to no pass");
     wu_free(e);
 }
 

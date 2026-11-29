@@ -116,3 +116,9 @@ void film_light_after(Frame *f, const Cam *cam, int set, int night)
        ground. The trunk shadows landing across the grass are the same light doing its job. */
     f->lights[0] = vadd(cam->eye, v3(-46.0f, 52.0f, 18.0f));
 }
+
+int film_light_sky(const FilmShot *shot, Sky *out)
+{
+    if (!shot || !out) return 0;
+    return sky_from_film(&shot->sky, out);
+}

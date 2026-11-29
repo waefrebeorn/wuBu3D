@@ -21,6 +21,7 @@ putting it here would give the blur a second place to be wrong.
 #include "../src/wu_render.h"
 #include "../src/wu_film.h"
 #include "../src/wu_camera.h"
+#include "../src/wu_sky.h"
 #include "film_sets.h"
 #include "film_cast.h"
 
@@ -35,6 +36,9 @@ typedef struct {
     int night;                   /* exterior lit as night */
     float expo;
     unsigned seed;               /* post's dither/noise seed */
+    /* Out: what the shot's backdrop wrote this sub-frame (0 when the shot has none). The caller prints it once per
+       shot, because a count that only exists in a render loop is a count nobody reads. */
+    SkyStats *sky_st;
 } FilmDrawReq;
 
 /* Draws into `f` and leaves linear pixels in `lin`. `cam` is the camera for this sub-frame. */

@@ -15,7 +15,7 @@ to a film; ours is furniture in a room.
 
 | reference feature | engine capability | evidence | verdict |
 |---|---|---|---|
-| A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | all three in `docs/dead_modules.baseline`, reason recorded: **"no characters" / "no skeleton to pose"** | **dormant** — the hardest gap: three modules plus art |
+| A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | `wu_skin` now has a production caller (`tools/film_cast.c`: auto-rig, distance weights, LBS per frame); `wu_anim` and `wu_ik` are still in `docs/dead_modules.baseline` — **"no skeleton to pose"** | **partly closed** — the body exists, the motion does not |
 | Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | baseline: **"no scatter pass"**; the tower film puts 100s of instances in frame | **dormant** |
 | Secondary motion (hair, cloth, hanging signs) | `wu_cloth` (5 API) | `grep cloth_ tools/*.c` → **no callers** | **dormant** |
 | Depth of field / rack focus | `wu_dof` | module exists; **no caller in `tools/`**, and no `--dof` among the 15 flags in `film_opts.c` | **unwired** |
@@ -25,10 +25,10 @@ to a film; ours is furniture in a room.
 
 | reference feature | what we have | evidence | verdict |
 |---|---|---|---|
-| ~~**Sky / backdrop body** — the Earth disc in most Moon shots, lit windows on the tower~~ | **built** (item 16): `src/wu_sky.c` — a gradient in elevation plus an antialiased sun disc, filled where the depth buffer is still at the far plane | the disc's solid angle measured against `(1 − cos ρ)` to **2e-6**, the gradient byte-exact at both poles; `--sky=<strength>` in the demo. **Not yet in the film record** (each shot's clear colour lives in `film_light.c` and in `examples/film.lua`; a field there must exist in both) | **closed for the demo, one wiring item left** |
+| ~~**Sky / backdrop body** — the Earth disc in most Moon shots, lit windows on the tower~~ | **built and wired** (items 16–17): `src/wu_sky.c` evaluates a gradient plus an antialiased sun disc where the depth buffer is still at the far plane; `FilmShot.sky` (`src/wu_film.h`) carries one per shot, `sky_from_film()` converts it, and `film_draw_subframe` applies it between the shade pass and the post chain | the disc's solid angle measured against `(1 − cos ρ)` to **2e-6**; the gradient byte-exact at both poles; the film's closing exterior fills **34,884 of 110,592** px with a **154 px** disc; `lua_gate` compares the C and Lua records at **51,094,467 B**; `make film_sky_gate` fails on a build with the call compiled out | **done** |
 | **HUD layer** — countdown "12:00"→"11:59", FINISH bar | captions only; `text_face_*` is a text path, not a layout system | `wu_sheet`/`wu_layout` exist but are dormant document tools | **missing** |
 | **Narration** | `wu_audio` + `wu_space` synthesise cues and reverb; the soundtrack is generated from the record | `film_cues_to_wav`; `grep -i 'tts\|speech'` → 0 hits | **missing** — the refs are TTS-narrated over music |
-| **Shot counts in the tens** | the record supports N shots (`film_new(cap)`, `film_add` in a loop) | `tools/film_desc.c` builds **3 shots / 4.0 s** | **content gap**, not a capability gap |
+| **Shot counts in the tens** | the record supports N shots (`film_new(cap)`, `film_add` in a loop) | `tools/film_desc.c` builds **4 shots / 6.4 s** (the references run 35–60) | **content gap**, not a capability gap |
 | **A character to look at** | see section A | the sets are `WU_SET_STAGE/SIGN/BOXES`: floor, wall, sign, boxes | **missing** |
 
 ## C. Already there, and worth saying so
@@ -41,17 +41,19 @@ to a film; ours is furniture in a room.
 | Motion blur | **wired** | `--blur`, `shutter_samples(180°)` |
 | Dust / particles | **wired** | `--dust=<cap>`, additive splat |
 | Vertical canvas | **buildable, composition half-fixed** | `make film_vert` (540x960); portrait shot list in `film_desc.c` — shot 2 (the sign) reads, shots 1 and 3 are still mostly wall and floor |
-| Sky / backdrop | **module + demo** | `wu_sky.c`; sky fills **225,686 of 518,400** demo px with a **2183 px** disc; `make skyctl` is the flat-plate control (3 frame checks fail), `make skyab` prices it at **107 ns/px** |
+| Sky / backdrop | **module + demo + film record** | `wu_sky.c`; sky fills **225,686 of 518,400** demo px with a **2183 px** disc; a shot's `FilmSky` fills **34,884 of 110,592** film px with a **154 px** disc; `make skyctl` is the flat-plate control (3 frame checks fail), `make skyab` prices it at **107 ns/px**, `make film_sky_gate` is the wiring gate (control build prints no count) |
 | LOD | **wired** | QEM simplify, 6724 → 1678 tris in 4 ms (carried measurement) |
 
 ## D. Order to close them
 
 1. **A character** — `wu_skin` + `wu_anim` + `wu_ik` on one blocky body, posed in the existing three shots. Largest visual
    difference from all five references, and it unblocks three dormant modules at once.
-2. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done as a radiance body** (item
-   16, `src/wu_sky.c`): no quad, no texture — the gradient and the disc are evaluated per background pixel from the
-   camera ray, so there is nothing to place per shot except the sun and two colours. The remaining work is the wiring:
-   a per-shot sky in `film_light.c` **and** in `examples/film.lua`, because `lua_gate` renders the same film twice.
+2. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done** (items 16–17). The body
+   is a radiance function (`src/wu_sky.c`), not a quad; the per-shot record field is `FilmShot.sky`, converted by
+   `sky_from_film()` and applied in `film_draw_subframe` before the post chain. Both descriptions carry it —
+   `tools/film_desc.c` and `examples/film.lua` — and `lua_gate` at **51,094,467 B** is what proves they agree. The
+   room shots had no background pixel to paint (the stage wall fills the frame), so the film now ends on an exterior,
+   which is the shot the backdrop was for.
 3. **Shot count** — 20–30 shots over 30–45 s on the record we already have, so the cut rhythm matches.
 4. **HUD** — a second overlay path beside captions.
 5. **Crowds (`wu_scatter`) and DOF** — once there is geometry worth instancing and focusing on.

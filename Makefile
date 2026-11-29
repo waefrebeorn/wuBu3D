@@ -206,6 +206,19 @@ film_lua: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
+# film_sky_gate: item 17's gate. The record carries a backdrop per shot; this proves the pass reaches the picture and
+# that the check can fail. film_lua_nosky is the SAME sources with the sky call compiled out — a control that cannot be
+# produced by a flag the gate forgot to pass.
+.PHONY: film_sky_gate
+film_sky_gate: film_lua film_lua_nosky
+	@sh tools/film_sky_gate.sh ./film_lua ./film_lua_nosky
+
+.PHONY: film_lua_nosky
+film_lua_nosky: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
 # 1080x1920, and a vertical film is not a crop of a wide one — the composition changes. 540x960 is the iteration size.
 .PHONY: film_vert
@@ -321,9 +334,9 @@ flags_gate: film_lua
 .PHONY: wet_gate
 wet_gate: wet
 	@sed 's/dur = 1.6/dur = 1.2/' examples/film.lua > /tmp/wet_alt.lua
-	@a=$$(./wu3d_wet wet/film.wet 2>/dev/null | grep -c '3 shots, 4.00 s'); \
-	 b=$$(./wu3d_wet wet/film.wet /tmp/wet_alt.lua 2>/dev/null | grep -c '3 shots, 3.60 s'); \
-	 if [ "$$a" = "1" ] && [ "$$b" = "1" ]; then echo "wet_gate: PASS (applet tracks examples/film.lua: 4.00 s default, 3.60 s modified)"; \
+	@a=$$(./wu3d_wet wet/film.wet 2>/dev/null | grep -c '4 shots, 6.40 s'); \
+	 b=$$(./wu3d_wet wet/film.wet /tmp/wet_alt.lua 2>/dev/null | grep -c '4 shots, 6.00 s'); \
+	 if [ "$$a" = "1" ] && [ "$$b" = "1" ]; then echo "wet_gate: PASS (applet tracks examples/film.lua: 6.40 s default, 6.00 s modified)"; \
 	 else echo "wet_gate: FAIL (default=$$a modified=$$b)"; false; fi
 
 # .WET applet host: the editor applet over the film record (see wet/wubu3d_wet.c)
@@ -378,7 +391,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate wet_gate flags_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

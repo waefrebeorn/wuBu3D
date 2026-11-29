@@ -7,6 +7,7 @@
 #include "wu_camera.h"
 #include "wu_frame.h"
 #include "wu_film.h"
+#include "wu_sky.h"      /* sky_film_default: the record starts from the same dusk the C description does */
 #include "wu_shade.h"
 #include "wu_raster.h"
 #include "wu_text.h"
@@ -162,6 +163,27 @@ static float t_num(wb_lv *L, wb_lv_table *t, const char *k, float def)
     return def;
 }
 
+/* "Did the script say this?" is a different question from "what is its value", and the difference is the whole point of
+   the record's defaults: a field the script does not mention must keep the value the C description also starts from,
+   not the zero the VM returns for a missing key. `t_num` with a default answers the second question only. */
+static int t_present(wb_lv *L, wb_lv_table *t, const char *k)
+{
+    wb_lv_value v = wb_lv_table_get(L, t, wb_lv_str(k));
+    return v.t == WB_LV_NUM || v.t == WB_LV_INT;
+}
+
+/* A three-channel field, stated as <pre>_r/<pre>_g/<pre>_b. Flat keys are the table convention here (cx/cy/cz, not a
+   nested vector) because reading a {x,y,z} table out of the VM needs numeric-key handling that fails silently. */
+static void t_rgb(wb_lv *L, wb_lv_table *t, const char *pre, float out[3])
+{
+    char key[32];
+    static const char suf[3] = { 'r', 'g', 'b' };
+    for (int c = 0; c < 3; ++c) {
+        snprintf(key, sizeof key, "%s_%c", pre, suf[c]);
+        if (t_present(L, t, key)) out[c] = t_num(L, t, key, out[c]);
+    }
+}
+
 static wb_lv_value l_film_new(wb_lv *L, wb_lv_value *a, int n, void *ud)
 {
     (void)L; (void)ud;
@@ -188,6 +210,25 @@ static wb_lv_value l_film_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
        would be false for the one field that most changes how a shot reads. */
     s.light.strength = t_num(L, t, "strength", 0.34f);
     s.light.dist = t_num(L, t, "dist", 14.0f);
+    /* THE BACKDROP. `sky = 1` is the opt-in; every other sky_* key is optional and starts from the same dusk the C
+       description starts from, so a script that states the shot and not its sky is not a different film — it is the
+       same film with the same defaults. Angles are DEGREES here and radians in the record: the conversion happens at
+       this boundary and nowhere else, because a script author should not have to write 0.021 to mean 1.2 degrees. */
+    sky_film_default(&s.sky);
+    if (t_present(L, t, "sky")) s.sky.on = (int)t_num(L, t, "sky", 0);
+    if (t_present(L, t, "sky_strength")) s.sky.strength = t_num(L, t, "sky_strength", 1.0f);
+    if (t_present(L, t, "sky_gamma")) s.sky.gamma = t_num(L, t, "sky_gamma", 1.0f);
+    if (t_present(L, t, "sky_glow")) s.sky.glow = t_num(L, t, "sky_glow", 0.0f);
+    if (t_present(L, t, "sky_glow_pow")) s.sky.glow_pow = t_num(L, t, "sky_glow_pow", 1.0f);
+    t_rgb(L, t, "sky_zen", s.sky.zenith);
+    t_rgb(L, t, "sky_hor", s.sky.horizon);
+    t_rgb(L, t, "sky_gnd", s.sky.ground);
+    t_rgb(L, t, "sky_sun_col", s.sky.sun_col);
+    if (t_present(L, t, "sky_sun_x")) s.sky.sun[0] = t_num(L, t, "sky_sun_x", 0.0f);
+    if (t_present(L, t, "sky_sun_y")) s.sky.sun[1] = t_num(L, t, "sky_sun_y", 0.0f);
+    if (t_present(L, t, "sky_sun_z")) s.sky.sun[2] = t_num(L, t, "sky_sun_z", 0.0f);
+    if (t_present(L, t, "sky_radius")) s.sky.sun_radius = t_num(L, t, "sky_radius", 0.0f) * (3.14159265f / 180.0f);
+    if (t_present(L, t, "sky_soft")) s.sky.sun_soft = t_num(L, t, "sky_soft", 0.0f) * (3.14159265f / 180.0f);
     int idx = film_add(g_film, t_num(L, t, "dur", 1.0f), (int)t_num(L, t, "hold", 1), &s);
     return wb_lv_bool(idx >= 0);
 }

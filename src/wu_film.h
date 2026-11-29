@@ -56,6 +56,33 @@ typedef struct {
     float key[3], fill[3], rim[3];
 } FilmLight;
 
+/* The shot's backdrop, as data. `docs/GAPS.md` item 16 built the sky body (`src/wu_sky.c`) but left it unwired: the
+   film record could say where the camera is and what lights the set, and had no way to say what is BEHIND the set. So
+   every shot was the set's clear colour, and a clear colour is a studio, not a place.
+
+   This is the missing field, and it is deliberately a copy of Sky's own numbers rather than a `Sky`: wu_film is the
+   record, and it must not drag the frame, the camera and the raster into every caller that only wants to read a shot.
+   `sky_from_film()` (wu_sky.h) is the one conversion, so the record and the pass cannot disagree about a field.
+
+   Zero is OFF — a FilmShot that was memset (every record written before this field existed) is byte-for-byte the film
+   it was, which is why adding the field does not move a single baseline hash. Colours are sRGB levels 0..255, the
+   space `shade_pixel` writes; angles are radians (the Lua binding takes degrees, because a script should not have to
+   know pi). */
+typedef struct {
+    int   on;              /* 0 = the set's clear colour, exactly as before; 1 = evaluate the sky body */
+    float strength;        /* 0..1: how much of the sky replaces the background. 0 is a byte no-op even when on */
+    float zenith[3];       /* sRGB levels at y = +1 */
+    float horizon[3];      /* sRGB levels at y = 0 */
+    float ground[3];       /* sRGB levels at y = -1 (below-horizon haze, not a ground plane) */
+    float gamma;           /* elevation exponent: k = |y|^gamma */
+    float sun[3];          /* direction TOWARD the disc, world space; zero = no disc */
+    float sun_radius;      /* angular radius, radians */
+    float sun_soft;        /* width of the antialiased rim, radians */
+    float sun_col[3];      /* sRGB levels at the disc centre */
+    float glow;            /* peak level added at the disc centre by the halo */
+    float glow_pow;        /* halo falloff exponent */
+} FilmSky;
+
 typedef struct {
     int   set;            /* WU_SET_* */
     float cam[3];         /* eye position */
@@ -64,6 +91,7 @@ typedef struct {
     int   cue;            /* WU_CUE_* */
     float cue_gain;       /* 0..1 */
     FilmLight light;      /* this shot's exposure */
+    FilmSky   sky;        /* this shot's backdrop; zero = the clear colour */
 } FilmShot;
 
 /* Fill `out` with the rig for shot i: the shot's own strength/distance/colours, or the defaults when unset. Kept out of

@@ -13,6 +13,7 @@ wet.applet {
       wet.label  { id = "s0",   text = wu3d.shot(0) },
       wet.label  { id = "s1",   text = wu3d.shot(1) },
       wet.label  { id = "s2",   text = wu3d.shot(2) },
+      wet.label  { id = "s3",   text = wu3d.shot(3) },
       wet.label  { id = "note", text = "hold 2 = on twos: the renderer draws this shot 12 frames of 24" },
       wet.button { id = "go",   text = "Bounce soundtrack",
                    onclick = function(self)

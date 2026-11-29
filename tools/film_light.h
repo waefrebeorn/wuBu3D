@@ -17,6 +17,7 @@
 #include "../src/wu_camera.h"
 #include "../src/wu_light.h"
 #include "../src/wu_film.h"
+#include "../src/wu_sky.h"      /* Sky: the backdrop a shot's record carries, converted here */
 
 /* Everything the interior rig needs, as data rather than eight positional arguments. The per-shot values come from the
    reference profile (film_shot_light); the art direction (key_gain, bounce) comes from the caller's options. */
@@ -42,5 +43,12 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r);
 /* The part that cannot happen before the rig is applied: the exterior's sun is marked directional, which means its
    intensity is a radiance rather than the preset's distance-normalised value, and its position is a direction far away. */
 void film_light_after(Frame *f, const Cam *cam, int set, int night);
+
+/* The shot's backdrop, in the form `sky_apply` wants. Returns 0 when the shot has none (the field is zero, or its
+   strength is), so the render path branches on the answer instead of running a pass that cannot write.
+   It lives here because a backdrop is part of what a SHOT looks like, which is film_light's question, not the
+   timeline's — and putting it here is what keeps `FilmShot` a record of numbers rather than a dependency on the
+   raster. */
+int film_light_sky(const FilmShot *shot, Sky *out);
 
 #endif

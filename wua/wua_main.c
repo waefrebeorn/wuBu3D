@@ -19,11 +19,14 @@
 
 #include "wua_engine.h"
 
+void test_film_sky(void);
+
 int main(int argc, char **argv)
 {
     printf("wu3d host — C11 engine + Wua %s\n", wb_lv_version());
     test_wua();
     test_abi();
+    test_film_sky();
     if (argc > 1) {
         Wu *e = wu_new(540, 960);
         char err[512] = {0};

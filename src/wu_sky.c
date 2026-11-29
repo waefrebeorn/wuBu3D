@@ -34,6 +34,49 @@ void sky_default(Sky *s)
     s->strength   = 1.0f;
 }
 
+void sky_film_default(FilmSky *fs)
+{
+    if (!fs) return;
+    Sky s;
+    sky_default(&s);
+    fs->on = 0;                     /* opt in: an unstated sky is the clear colour, not the dusk */
+    fs->strength = s.strength;
+    for (int c = 0; c < 3; ++c) {
+        fs->zenith[c]  = c == 0 ? s.zenith.x  : (c == 1 ? s.zenith.y  : s.zenith.z);
+        fs->horizon[c] = c == 0 ? s.horizon.x : (c == 1 ? s.horizon.y : s.horizon.z);
+        fs->ground[c]  = c == 0 ? s.ground.x  : (c == 1 ? s.ground.y  : s.ground.z);
+        fs->sun_col[c] = c == 0 ? s.sun_col.x : (c == 1 ? s.sun_col.y : s.sun_col.z);
+        fs->sun[c]     = c == 0 ? s.sun.x     : (c == 1 ? s.sun.y     : s.sun.z);
+    }
+    fs->gamma = s.gamma;
+    fs->sun_radius = s.sun_radius;
+    fs->sun_soft = s.sun_soft;
+    fs->glow = s.glow;
+    fs->glow_pow = s.glow_pow;
+}
+
+/* A record is data a human wrote, so a wrong field must not become a wrong picture silently: every value is taken as
+   given except the two that have no meaning outside their domain (a non-positive gamma would make every elevation the
+   horizon; a strength above 1 would blend past the sky into an overflow). Those are repaired to the identity value,
+   which is the least surprising thing a record can do. The blend itself is clamped where it is consumed. */
+int sky_from_film(const FilmSky *fs, Sky *out)
+{
+    if (!fs || !out || !fs->on) return 0;
+    if (!(fs->strength > 0.0f)) return 0;
+    out->zenith  = v3(fs->zenith[0],  fs->zenith[1],  fs->zenith[2]);
+    out->horizon = v3(fs->horizon[0], fs->horizon[1], fs->horizon[2]);
+    out->ground  = v3(fs->ground[0],  fs->ground[1],  fs->ground[2]);
+    out->gamma   = fs->gamma > 0.0f ? fs->gamma : 1.0f;
+    out->sun     = v3(fs->sun[0], fs->sun[1], fs->sun[2]);
+    out->sun_radius = fs->sun_radius > 0.0f ? fs->sun_radius : 0.0f;
+    out->sun_soft   = fs->sun_soft > 0.0f ? fs->sun_soft : 0.0f;
+    out->sun_col = v3(fs->sun_col[0], fs->sun_col[1], fs->sun_col[2]);
+    out->glow     = fs->glow;
+    out->glow_pow = fs->glow_pow > 0.0f ? fs->glow_pow : 1.0f;
+    out->strength = fs->strength > 1.0f ? 1.0f : fs->strength;
+    return 1;
+}
+
 V3 sky_gradient(const Sky *s, V3 dir)
 {
     V3 d = vnorm(dir);                     /* a zero direction has no elevation; vnorm's fallback is +y */

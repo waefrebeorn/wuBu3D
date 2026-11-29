@@ -272,7 +272,7 @@ int main(int argc, char **argv)
     if (o.to >= 0 || o.from > 0) { skip_hold = 0; }
     if (k0 > k1) { printf("film_cut: empty range %d..%d\n", k0, k1); k0 = k1 = 0; }
 
-    int rendered = 0, held = 0, last_shot = -1;
+    int rendered = 0, held = 0, last_shot = -1, sky_printed = -1;
     double t0 = now_ms(), t_write = 0.0;
     for (int k = k0; k <= k1; ++k) {
         float t = (float)k / (float)FPS;
@@ -303,6 +303,10 @@ int main(int argc, char **argv)
         /* The set this FRAME is drawn in, at frame scope: the colour match runs after the sub-frame loop, where that loop's
            own `sh` is out of scope, and it needs to know whether the override has taken the frame off its measured set. */
         int set_frame = -1, set_own = -1;   /* drawn-in vs. measured-on: the two are only equal when no override is active */
+        /* This frame's backdrop count. Zeroed every frame, not every shot: a shot with no sky must report zero even
+           when the shot before it had one, and a stale count is exactly the kind of number this tree prints to catch. */
+        SkyStats sky_st;
+        memset(&sky_st, 0, sizeof sky_st);
         {
             FilmShot shf;
             if (film_shot(fl, fr.shot, &shf)) {
@@ -399,10 +403,19 @@ int main(int argc, char **argv)
             dr.fl = fl; dr.shot = &drawn; dr.sets = sets; dr.cast = cast;
             dr.local = local; dr.dur = dur; dr.glow_gain = glow_gain; dr.t = t;
             dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);
+            dr.sky_st = &sky_st;
             film_draw_subframe(&f, &cam, &dr, lin, W, H);
         }
         if (blur) shutter_add(acc, f.rgb, W * H * 3);
         }   /* sub-frames */
+        /* One line per shot, on the first frame that drew it. A count per frame would be 2,000 lines for a finished
+           film and would say the same thing 2,000 times; a count that is never printed is a pass nobody can see. */
+        if (sky_st.pixels > 0 && fr.shot != sky_printed) {
+            printf("film_cut: shot %d sky: %ld of %d px filled (%ld covered left alone), disc %ld px, mean level %.1f\n",
+                   fr.shot, sky_st.pixels, W * H, sky_st.covered, sky_st.disc,
+                   (double)(sky_st.lum_sum / (double)sky_st.pixels));
+            sky_printed = fr.shot;
+        }
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);
         /* Older BOTH are finished on the frame. Dust is scene, not post: splat before AA so the discs get the same edge
            treatment as geometry, and step once per drawn frame so a blur's ten sub-samples do not advance the system ten

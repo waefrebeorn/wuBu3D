@@ -31,6 +31,7 @@
 #include "wu_math.h"
 #include "wu_frame.h"
 #include "wu_camera.h"
+#include "wu_film.h"     /* FilmSky: the record's copy of these numbers, converted below */
 
 typedef struct {
     V3    zenith;      /* sRGB levels at y = +1 */
@@ -48,6 +49,17 @@ typedef struct {
 
 /* A dusk exterior: blue zenith, warm haze at the horizon, a low sun. Every field named, no hidden defaults. */
 void sky_default(Sky *s);
+
+/* The same look as a FILM RECORD, so a shot can carry a backdrop. `on` is left 0: a record that says nothing about its
+   sky must render exactly the film it did before this field existed, which is what keeps every baseline hash still and
+   forces a caller to opt in. The C description and the Lua binding both start here, so the two records cannot drift
+   apart on the values neither of them states. */
+void sky_film_default(FilmSky *fs);
+
+/* Record -> pass. Returns 0 when the shot has no sky (off, or strength <= 0), so the caller branches on this and never
+   runs a pass that would write no bytes. On success every Sky field is filled from the record; nothing is inherited
+   from a previous shot. */
+int sky_from_film(const FilmSky *fs, Sky *out);
 
 /* The gradient alone — no disc, no halo. A function of elevation only. */
 V3 sky_gradient(const Sky *s, V3 dir);

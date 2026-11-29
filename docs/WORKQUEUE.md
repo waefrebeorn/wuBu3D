@@ -18,9 +18,69 @@ Rules:
 
 ## OPEN
 
-(nothing open — item 16 is done below.)
+(nothing open — item 17 is done below.)
 
 ## DONE
+
+### 17. The sky had a pass and no field on the record — DONE
+
+`docs/GAPS.md` D2 was explicit about what item 16 left: "the remaining work is the wiring: a per-shot sky in
+`film_light.c` **and** in `examples/film.lua`, because `lua_gate` renders the same film twice." The record could say
+where the camera is, how long the shot holds and what lights the set; it had no way to say what is BEHIND the set, so
+every shot was its set's clear colour.
+
+- `FilmShot.sky` (`src/wu_film.h`) is a `FilmSky`: on/strength, three palette triples, gamma, a sun direction, radius,
+  rim, colour, glow and its exponent. Zero is off, so every record written before the field existed renders exactly the
+  film it did.
+- `sky_film_default()` and `sky_from_film()` (`src/wu_sky.c`) are the only conversions. The default record is compared
+  field-for-field against `sky_default()` in the suite, so the two spellings of the same dusk cannot drift.
+- `film_light_sky()` owns the question "what does this SHOT look like"; `film_draw_subframe` applies it between
+  `shade_pass` and `film_post_frame` — the depth buffer is final there and nothing is graded, which is the only window
+  where "no geometry reached this pixel" is known and the sky still receives the film's look.
+- The Lua binding takes flat `sky_*` keys, in **degrees** for the two angles (and converts at that boundary, once); a
+  key the script omits keeps the same default the C description starts from.
+- The Lua→record round trip is asserted in `wua/wua_tests.c` (`test_film_sky`, every field, plus the degree→radian
+  boundary); the record→pass conversion is `src/wu_tests_sky_32.c` (19 checks).
+
+**Two things the gate changed while it was being written:**
+
+- **The room shots have no background pixel.** Wiring the sky to all three and rendering printed no count at all:
+  `sky_apply` found **0 of 110,592** pixels at the far plane — the stage wall fills the frame from top to bottom. A
+  sky the film never shows is not wired either. The film now ends outside: a 2.4 s closing wide on `WU_SET_WOODS`,
+  which is the shot a backdrop exists for, and the total moves **3 shots / 4.0 s → 4 shots / 6.4 s**.
+- **The default sun lands in the canopy.** First render of the closing shot: **34,884** sky px and `disc 0 px` — the
+  dusk default (14° up, 9.5° right) sits behind leaves. Raised to 25° up and 19° right: **154 disc px** in the same
+  34,884. The item-16 lesson (a sun that is never in shot is not a backdrop) applies one layer of geometry further in.
+
+**Gate (`make film_sky_gate`, normal build vs `-DWU_FILM_NO_SKY` control):**
+
+```
+  on:  film_cut: shot 3 sky: 34884 of 110592 px filled (75708 covered left alone), disc 154 px, mean level 144.8
+  off: no sky line (the pass is compiled out — the control)
+  on/off frames differ: 0a24489fab6e84b9f0dd501cd5189326 vs a394e270777067e72ffa2fb6d2d053b6
+film_sky_gate: PASS (per-shot sky reaches the picture; compiled-out control has none)
+```
+
+The control is a second build of the same sources with the call removed; it still parses the record and still says
+`sky_from_film()` is true, and its film has no sky line and a different hash. The gate fails if either half changes.
+
+`lua_gate` is the other half's proof: it passes at **51,094,467 B**. Removed the `sky_*` parsing from `wua/wua_bind.c`
+as a negative control and it printed `lua_gate: FAIL — the C record and examples/film.lua are different films`; restored,
+PASS. A binding that drops a field cannot pass that, and a shot record that states the sky on one side only cannot
+either.
+
+**Verification:** suite **526 passed, 0 failed** (+19, item 16 printed 507); host **26 passed, 0 failed** (+9, was 17);
+`make check` **EXIT=0** with pedantic **145 TUs / 0 warnings**, size_gate, test_census, dead_modules 14, alloc_check 554,
+include_check, opaque_check, host_gate 26, abi_gate, lua_gate 51,094,467 B, film_sky_gate, wet_gate **6.40 s / 6.00 s**,
+flags_gate (baseline `0a24489f…`), dupcheck 0. The demo without `--sky` is untouched (`wu3d.ppm` md5
+`35e2c487…`); with `--sky=1` it still prints **225,686 px, disc 2183**.
+
+`dupcheck` caught this item's own copy of `same_v3` (two identical bodies, 1.00) — the second test TU now uses a macro
+for the equality and the gate is back to 0 findings.
+
+Not done, deliberately: `--ref` (`film_desc_ref`) keeps its 28 interior shots with no sky — that mode is a measurement
+against the reference's shot structure, and a backdrop there would change every METER number for a demo that is not
+about weather. The record field is there when that film wants it.
 
 ### 16. The background was a clear colour; a sky is a solid angle — DONE
 
