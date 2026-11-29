@@ -290,15 +290,27 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 node_free(sh.root);
             }
         }
-        /* low branches: two, close to camera, so shots 16 and 23 have something to climb */
-        M4 b1 = m4_identity();
-        b1.m[3] = -1.35f; b1.m[7] = 2.55f; b1.m[11] = -2.4f;   /* 1.65 cut straight across the subject's face at this framing */
-        b1.m[0] = 1.6f;
-        draw_mesh_deferred(f, cam, &s->branch, b1, 0);
-        M4 b2 = m4_identity();
-        b2.m[3] = 0.95f; b2.m[7] = 2.1f; b2.m[11] = -4.0f;
-        b2.m[0] = 1.2f;
-        draw_mesh_deferred(f, cam, &s->branch, b2, 0);
+        /* Limbs, not beams. The first version drew two horizontal boxes floating between trunks and they read as scaffolding
+           across the frame — a branch has to LEAVE a trunk and climb, so each one is anchored at a known trunk position and
+           tilted. Position, tilt and length are authored, not random: the shot list names the frames that climb on them. */
+        {
+            static const float limb[2][5] = {        /* x, y, z (anchored on a trunk), tilt about z (rad), length scale */
+                { -2.60f, 2.35f, -3.20f,  0.38f, 1.15f },
+                {  1.70f, 2.05f, -3.80f, -0.30f, 0.95f },
+            };
+            for (int i = 0; i < 2; ++i) {
+                float c = cosf(limb[i][3]), sn = sinf(limb[i][3]), k = limb[i][4];
+                M4 b = m4_identity();
+                b.m[0] = c * k;  b.m[1] = sn * k;      /* x axis tilted in the xy plane */
+                b.m[4] = -sn * k; b.m[5] = c * k;
+                /* Half a limb along the tilted axis, so the box STARTS at the trunk instead of straddling it: the mesh is
+                   centred on the origin, and anchoring it at the trunk left both halves sticking out like a floating stick. */
+                b.m[3] = limb[i][0] + c * k * 0.95f;
+                b.m[7] = limb[i][1] + sn * k * 0.95f;
+                b.m[11] = limb[i][2];
+                draw_mesh_deferred(f, cam, &s->branch, b, 0);
+            }
+        }
     }
     if (shot->set == WU_SET_BOXES) {
         /* two boxes as meshes, so the lit path is exercised next to the quads rather than instead of them */

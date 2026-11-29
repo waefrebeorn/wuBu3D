@@ -2954,6 +2954,16 @@ void wu_test_y4m_7_a(void)
 - Exterior shadow floor 0.55 -> **0.45**: 0.35 read as holes in the ground, 0.55 washed out the character's own shadow
   entirely; 0.45 keeps both. Frame measures 85.4 against 87.1 (2.0%).
 
+### Step 0154 — branches that grow out of a trunk instead of scaffolding across the frame
+- The woodland's two branches were horizontal boxes floating between trees at head height — they read as site scaffolding,
+  which was the last thing making the set look constructed rather than grown (a picture found it; the numbers were all fine).
+- Each limb is now **anchored at a known trunk position and tilted**, with position, tilt and length authored because the shot
+  list names the frames that climb on them. Nothing random in geometry that has to render identically every time.
+- First attempt still floated: the branch mesh is centred on the origin, so anchoring its CENTRE at the trunk put half the
+  limb on the wrong side. Offsetting by half a limb along the tilted axis makes it start at the bark — visible in one frame.
+- Both limbs sit close to camera, so a medium shot shows one clearly and hides the other behind the subject; the wide shots
+  catch both.
+
 ---
 
 ## Standing gates
