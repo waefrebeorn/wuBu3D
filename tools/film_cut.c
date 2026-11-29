@@ -374,6 +374,27 @@ int main(int argc, char **argv)
            light far away and scale it up by the distance squared and the *relative* falloff across the floor flattens while
            the level stays put — the standard reason photographers use big far sources. */
         (void)rig_add(rig, v3(0.0f, bounce_y, -2.0f), bounce, v3(0.62f, 0.60f, 0.64f));
+        const int set_now = (o.set_override >= 0) ? o.set_override : sh.set;
+        if (set_now == WU_SET_WOODS) {
+            /* DAYLIGHT. The room's rig is a dim key plus a grey bounce, which is right for an interior and makes a
+               woodland read as night. An exterior gets a sky colour and a sun: one strong, distant, high key so the
+               falloff across the ground flattens the way sunlight does. Sky is the clear colour, because there is no
+               skybox yet and a bright clear beats a black one. */
+            frame_clear(&f, 128, 158, 196);
+            glow_clear(&f);
+            rig_free(rig);
+            rig = rig_new(4);
+            if (rig) {
+                /* rig_add's falloff is 1/(1+d^2) un-normalised: a light 11 m up at strength 2.2 contributes 0.018 and the
+                   frame came out as night. rig_three_point NORMALISES at its working distance, which is the whole reason
+                   the preset exists — so the sun is the preset's key at a far distance and a high gain. */
+                rig_three_point(rig, v3(3.0f, 7.5f, -3.5f), 9.0f, 2.6f,
+                                v3(1.00f, 0.96f, 0.86f),    /* sunlit */
+                                v3(0.72f, 0.82f, 1.00f),    /* sky fill */
+                                v3(0.90f, 0.88f, 0.80f));
+            }
+            f.fogd = 0.010f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* distance haze, not night */
+        }
         rig_apply(rig, &f);
         f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
 
@@ -398,7 +419,7 @@ int main(int argc, char **argv)
         }
 
         FilmShot drawn = sh;
-        if (o.set_override >= 0) drawn.set = o.set_override;   /* single-set test override */
+        drawn.set = set_now;                                  /* the override decided above, before the light rig */
         film_build_set(&f, &cam, &drawn, sets, local, dur, glow_gain);
         /* posed and skinned before shading, so the character is lit and shadowed like the set it stands in */
         if (cast) { cast_pose_idle(cast, t); cast_draw(cast, &f, &cam); }

@@ -2713,6 +2713,19 @@ void wu_test_y4m_7_a(void)
   rather than leaves, and the sky between trunks is the clear colour, so the woodland reads as night lit by the room's
   dim interior rig. That is the daylight rig and sky from `docs/GAPS.md` — next, and it is not a colour change.
 
+### Step 0135 — daylight: a sun that actually lights, a sky, and trunk shadows
+- Exteriors get their own rig. The room's dim key plus grey bounce made the woodland read as night; the woods now clear to
+  a **sky colour** (128,158,196), haze in daylight blue, and light from a **sun**.
+- **The first sun did nothing, and the reason is the falloff.** `rig_add` applies 1/(1+d²) un-normalised, so a light 11 m
+  up at strength 2.2 contributes **0.018** — the frame came back as night with a blue band. `rig_three_point` normalises at
+  its working distance, which is precisely why the preset exists; the sun is now its key at 9 m with a 2.6 gain.
+- Trunks cast onto the grass through the engine's own shadow pass (a scene of the same seven placements, depth rendered
+  from the key). Before that the trunks were pasted on a green card.
+- Measured outcome, by looking: grass lit, trunks readable in brown, blue sky between them, character lit in white and
+  orange. **Still wrong**: the canopy renders near-black (it is downward-facing, so the sun never reaches it and the
+  shadow term takes it to ~12/255), the character casts no shadow of its own (the shadow scene has no cast node), and the
+  grass is more lime than forest. Those three are the next pass, not a colour tweak.
+
 ---
 
 ## Standing gates

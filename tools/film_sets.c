@@ -182,6 +182,32 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             m.m[3] = tr[i][0]; m.m[7] = tr[i][3] * 0.5f; m.m[11] = tr[i][1];
             draw_mesh_deferred(f, cam, &s->trunk, m, 0);
         }
+        /* Shadows for an exterior: the trunks cast onto the grass, which is what puts a stand of trees on the ground
+           instead of in front of it. Same engine pass the boxes use — build a scene of the same trunk placements, render
+           depth from the key. Without it the woodland read as trunks pasted on a green card. */
+        {
+            Scene sh;
+            sh.root = node_new("root", v3(0, 0, 0));
+            sh.count = 0;
+            if (sh.root) {
+                for (int i = 0; i < 7; ++i) {
+                    Node *n = node_new("trunk", v3(tr[i][0], tr[i][3] * 0.5f, tr[i][1]));
+                    if (!n) continue;
+                    n->has_mesh = 1;
+                    mesh_init(&n->mesh);
+                    float k = tr[i][2] / 0.34f;
+                    mk_box(&n->mesh, v3(0, 0, 0), v3(tr[i][2], tr[i][3] * 0.5f, tr[i][2]), 86, 62, 44);
+                    (void)k;
+                    node_add(sh.root, n);
+                }
+                scene_update(&sh);
+                f->shadow.pcf = 2;
+                f->shadow.pcf_texels = 1.0f;
+                f->shadow_radius = 0.14f;         /* a sun, not a softbox: a tighter edge than the room's 0.45 */
+                shadow_build(f, &sh, f->lights[0], v3(0.0f, 2.0f, -1.0f), 256, 34.0f, 0.045f);
+                node_free(sh.root);
+            }
+        }
         /* low branches: two, close to camera, so shots 16 and 23 have something to climb */
         M4 b1 = m4_identity();
         b1.m[3] = -1.35f; b1.m[7] = 1.65f; b1.m[11] = -2.4f;
