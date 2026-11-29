@@ -129,8 +129,9 @@ def main():
             # buildings fill the left, and the coach is still in shot.
             # Aimed AT him with a 6-degree offset, not past his shoulder: at 18 degrees off axis with a 58-degree
             # lens his shoulder sat on the frame edge and half the actor was outside the picture.
-            cam = (ax_ + 1.05, 1.60, az_ + 2.30)
-            look = (ax_ - 0.30, 1.10, az_ - 1.70)
+            # 3.1 m back, not 2.3: at 2.3 with a 58-degree lens his shoes fell off the bottom of the frame
+            cam = (ax_ + 1.35, 1.58, az_ + 3.10)
+            look = (ax_ - 0.25, 1.05, az_ - 1.30)
         bb["cam"] = cam
         bb["look"] = look
         bb["ayaw"] = math.atan2(cam[0] - ax_, cam[2] - az_)
@@ -153,6 +154,10 @@ def main():
         bb2 = max(bb2, aa + 0.16)
         caps[i] = (txt, aa, bb2)
         last = bb2
+
+    if os.environ.get("WU_TOPDOWN"):
+        for bb in beats:
+            bb["cam"] = (-1.5, 4.2, -4.0); bb["look"] = (-1.5, 0.0, -9.0); bb["at"] = (40.0, 40.0)
 
     # A plate already carries the sentence, so a word-caption underneath it is the same words twice, twice the size.
     # Drop any cue that lands inside a shot with a three-line panel; the plate is the caption there.

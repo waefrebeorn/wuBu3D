@@ -335,10 +335,15 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
             if (ndoth > 0.0f && ndotv > 0.0f) {
                 float rough = f->spec_rough > 0.0f ? f->spec_rough : 0.35f;
                 float dd = brdf_ggx_d(ndoth, rough);
-                float fr = brdf_fresnel(ndotv, 0.04f);
+                /* CLAMP the grazing denominator. brdf_fresnel -> 1 and 1/(4*ndotv) -> infinity as the view grazes a
+                   surface, so a ground plane seen down a street returned a specular term thirty times its albedo: the
+                   road rendered at the clear colour and every frame read as an empty pale field. A 0.12 floor is the
+                   standard normal-incidence clamp and leaves every non-grazing pixel bit-identical. */
+                float ndv = ndotv < 0.12f ? 0.12f : ndotv;
+                float fr = brdf_fresnel(ndv, 0.04f);
                 float spec = f->ldir[l]
-                    ? dd * fr / (4.0f * ndotv + 1e-6f) * inten * f->spec_gain
-                    : dd * fr / (4.0f * ndotv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
+                    ? dd * fr / (4.0f * ndv + 1e-6f) * inten * f->spec_gain
+                    : dd * fr / (4.0f * ndv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
                 sr += spec * f->lcol[l].x;
                 sg += spec * f->lcol[l].y;
                 sb += spec * f->lcol[l].z;

@@ -335,8 +335,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            different angles: a road that recedes, a sidewalk with a step you can see, glass towers with a window
            grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
            floor tile or the wall tile under a tint — no new art, one new set. */
-        const float asphalt[3] = { 0.12f, 0.13f, 0.15f };
-        const float walk[3]    = { 0.152f, 0.152f, 0.148f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+        /* Albedo is in LINEAR units against a daylight rig that delivers ~8 units of irradiance to an upward face, so
+           0.12 asphalt rendered at 240/255 (white). 0.017 renders at ~90 — the value a sunlit road actually reads.
+           This is why every city frame looked washed: the palette was calibrated for the interior rig. */
+        const float asphalt[3] = { 0.016f, 0.017f, 0.019f };
+        const float walk[3]    = { 0.034f, 0.034f, 0.033f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                               rendered at 240/255 and read as a white field */
         const float glass[3]   = { 0.30f, 0.44f, 0.62f };
         const float white[3]   = { 0.92f, 0.92f, 0.88f };
@@ -374,13 +377,27 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* In strips, not one quad. A single 40 x 18 m quad viewed at a shallow angle projects to a thin sliver and
            the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
            ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
+        int road_px = 0;
         for (int iz = 0; iz < 12; ++iz) {
             float z0 = -1.60f - iz * 1.53f, z1 = z0 - 1.54f;
             V3 road[4] = { v3(-20, 0.01f, z0), v3(20, 0.01f, z0), v3(20, 0.01f, z1), v3(-20, 0.01f, z1) };
-            tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 0.34f);
+            road_px += tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 0.34f) > 0;
         }
-        V3 walkN[4] = { v3(-20, 0.14f, 3.20f), v3(20, 0.14f, 3.20f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
-        tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 2.4f);
+        if (getenv("WU_ROAD_DEBUG"))
+            fprintf(stderr, "road: %d/12 strips wrote  eye=(%.2f,%.2f,%.2f)\n", road_px,
+                    (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
+        /* IN STRIPS, because tex_quad_uv rejects a whole triangle whose corner is behind the eye (there is no near
+           clipping). One 4.8 m quad put the camera inside it on every lens closer than 4.8 m to the kerb, so the entire
+           pavement vanished and the frame showed the clear colour right under the character's feet — the "pale field"
+           in every street shot. Six tiles means only the tile behind the lens is lost. */
+        int walk_px = 0;
+        for (int iw = 0; iw < 6; ++iw) {
+            float za = 3.20f - iw * 0.80f, zb = za - 0.81f;
+            V3 walkN[4] = { v3(-20, 0.22f, za), v3(20, 0.22f, za), v3(20, 0.22f, zb), v3(-20, 0.22f, zb) };
+            walk_px += tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.4f) > 0;
+        }
+        if (getenv("WU_ROAD_DEBUG"))
+            fprintf(stderr, "walkN: %d/6  eye_z=%.2f\n", walk_px, (double)cam->eye.z);
         V3 curb[4] = { v3(-20, 0.00f, -1.60f), v3(20, 0.00f, -1.60f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
         for (int iw = 0; iw < 4; ++iw) {
