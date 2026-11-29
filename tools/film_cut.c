@@ -17,6 +17,8 @@ to a sign without one of them looking wrong.
 #include "../src/wu_light.h"
 #include "film_light.h"
 #include "film_post.h"
+#include "film_camera.h"
+#include "film_grade.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
 #include "../src/wu_lut.h"
@@ -331,31 +333,8 @@ int main(int argc, char **argv)
         float qt = local;      /* continuous within the shot: quantised time would make every sub-frame identical */
         float dur = film_duration_of(fl, fr.shot);
         float a = 0.10f * (dur > 0.0f ? qt / dur : 0.0f) - 0.05f;
-        V3 eye;
-        if (spline) {
-            /* catmull_rom3 through the cameras of the neighbouring shots: p1 is this shot's camera, so the path passes
-               THROUGH every keyframe and is C1 across the cut in parameter space even though the cut is hard in time.
-               Clamped ends, because there is no shot -1 to interpolate towards. */
-            FilmShot sp, sn, sn2;
-            int n = film_count(fl);
-            if (!film_shot(fl, fr.shot > 0 ? fr.shot - 1 : fr.shot, &sp)) sp = sh;
-            if (!film_shot(fl, fr.shot + 1 < n ? fr.shot + 1 : fr.shot, &sn)) sn = sh;
-            if (!film_shot(fl, fr.shot + 2 < n ? fr.shot + 2 : fr.shot, &sn2)) sn2 = sn;
-            V3 p0 = v3(sp.cam[0], sp.cam[1], sp.cam[2]);
-            V3 p1 = v3(sh.cam[0], sh.cam[1], sh.cam[2]);
-            V3 p2 = v3(sn.cam[0], sn.cam[1], sn.cam[2]);
-            V3 p3 = v3(sn2.cam[0], sn2.cam[1], sn2.cam[2]);
-            eye = catmull_rom3(p0, p1, p2, p3, a);
-        } else {
-            eye = v3(sh.cam[0] + 0.35f * sinf(a), sh.cam[1], sh.cam[2]);
-        }
-        if (boil > 0.0f) {
-            /* frame-quantised on purpose: the film is on twos, and a boil that changes on a held frame would fight the
-               hold. The seed mixes the shot index so two shots never shimmer in lockstep. */
-            V3 b = boil_offset((uint32_t)fr.frame, (uint32_t)(fr.shot * 7919 + 13), boil);
-            eye = vadd(eye, b);
-        }
-        Cam cam = cam_make(eye, v3(sh.look[0], sh.look[1], sh.look[2]), sh.fov_deg, W, H);
+        /* How the camera moves belongs to film_camera; which shot is playing belongs to the timeline. */
+        Cam cam = film_camera_solve(fl, &sh, fr.shot, a, spline, boil, (unsigned)fr.frame, W, H);
         /* the same camera at frame level: the sub-frame loop's `cam` goes out of scope, and dust is splatted after it */
         cam_frame = cam;
         cam_ready = 1;
@@ -455,25 +434,7 @@ int main(int argc, char **argv)
            out purple with a pink shirt. A mean match across different sets is not a grade, it is a colour cast. */
         if (o.ref && set_frame >= 0 && (o.set_override < 0 || set_own == set_frame)) {
             int ri = film_ref_shot_at(t);
-            if (ri >= 0) {
-                const unsigned char *tgt = REF_SHOTS[ri].rgb;
-                double sum[3] = { 0, 0, 0 };
-                int npx = W * H;
-                for (int p = 0; p < npx; ++p) {
-                    sum[0] += f.rgb[p * 3]; sum[1] += f.rgb[p * 3 + 1]; sum[2] += f.rgb[p * 3 + 2];
-                }
-                for (int ch = 0; ch < 3; ++ch) {
-                    double ours = sum[ch] / npx;
-                    double want = (double)tgt[ch];
-                    double gain = ours > 1.0 ? want / ours : 1.0;
-                    if (gain > 3.0) gain = 3.0;
-                    if (gain < 0.2) gain = 0.2;
-                    for (int p = 0; p < npx; ++p) {
-                        double v = (double)f.rgb[p * 3 + ch] * gain;
-                        f.rgb[p * 3 + ch] = (uint8_t)(v > 255.0 ? 255.0 : (v < 0.0 ? 0.0 : v));
-                    }
-                }
-            }
+            if (ri >= 0) film_grade_match(f.rgb, W, H, REF_SHOTS[ri].rgb);
         }
         if (lut) lut_apply_frame(lut, &f, grade);   /* after AA: grade what is actually in the frame */          /* the wall and sign edges are stair-stepped at 384x288 without it */
 

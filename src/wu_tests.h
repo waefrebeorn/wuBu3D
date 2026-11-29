@@ -71,6 +71,7 @@ below is the original's plus the modules added since, in one place, which is whe
 #include "wu_film.h"
 #include "wu_light.h"
 #include "wu_shutter.h"
+#include "wu_ao.h"
 
 Clip make_walk(void);
 int guard_slow(StateMachine *, Engine *);

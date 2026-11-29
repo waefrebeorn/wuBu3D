@@ -3,6 +3,7 @@
 #include "wu_main.h"
 #include "wu_post.h"      /* PostParams / post_defaults — the app configures the post chain itself */
 #include "wu_lut.h"       /* Lut3D — the grade LUT the app applies */
+#include "wu_ao.h"        /* AoParams / ao_pass — --ao=<strength> */
 
 /* `--test` runs the suite. The prototype is here rather than the harness header: the application needs one symbol,
    and pulling wu_tests.h to get it dragged 49 engine headers into the shipping binary's translation unit. */
@@ -14,6 +15,10 @@ void test_all(void);
 
 
 /* ---------------------------------------------------------------- demo render */
+
+/* --ao=<strength> on the command line. Zero by default, so the demo's baseline image is exactly what it was
+   before the AO module existed — the film's own gates hash that picture. */
+static float g_demo_ao;
 
 void render_demo(void)
 {
@@ -90,6 +95,18 @@ void render_demo(void)
        pass was darkening the sign it was supposed to frame (7023 ink px, and the text read olive). */
     int inked = ink_pass(&f, 0.02f, 0.86f, 0.70f);
 
+    /* Occlusion before the post stack: bloom and the grade read the shaded surface, and an occlusion term
+       applied after them would have to be un-graded first. Radius 0.55 m is the character's shoulder — the
+       scale at which a body darkens the floor it stands on. */
+    if (g_demo_ao > 0.0f) {
+        AoParams ao = {0.55f, g_demo_ao, 16};
+        AoStats as;
+        int n = ao_pass(&f, &cam, &ao, &as);
+        if (n > 0)
+            printf("ao: %d px, %ld darkened, mean occlusion %.3f\n", n, as.darkened,
+                   as.pixels ? as.occ_sum / (double)as.pixels : 0.0);
+    }
+
     /* a shop sign, in world, the way these films tell their story */
     /* The post stack runs on the graded image: bloom picks the sign's highlights off the wall, a light
        vignette holds the eye in the middle, and grain keeps the flat areas from looking like plastic. */
@@ -140,8 +157,11 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i)
         if (strcmp(argv[i], "--bench") == 0) bench_frames = (i + 1 < argc) ? atoi(argv[i + 1]) : 10;
     int threads = 4;
-    for (int i = 1; i < argc; ++i)
+    for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
+        if (strcmp(argv[i], "--ao") == 0 && i + 1 < argc) g_demo_ao = (float)atof(argv[i + 1]);
+        if (strncmp(argv[i], "--ao=", 5) == 0) g_demo_ao = (float)atof(argv[i] + 5);
+    }
     if (bench_frames > 0) {
         run_bench(bench_frames, threads);
         printf("\n%d passed, %d failed\n", g_pass, g_fail);

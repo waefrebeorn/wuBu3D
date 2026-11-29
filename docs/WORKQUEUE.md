@@ -22,6 +22,69 @@ Rules:
 
 ## DONE
 
+### 15. The AO premise was refuted on the wrong test; a crease is what an oriented hemisphere sees best — DONE
+
+`docs/GAPS.md` has carried this since the Python era: "Screen-space AO does not fire on flat-shaded box rooms… a
+wall meeting a floor at 90° is depth-CONTINUOUS, so a neighbour-difference test measures nothing — mean brightness
+1.000". Both halves are true and they are about different things. What measured 1.000 was a **neighbour-difference**
+estimate. A crease is precisely the case a **normal-oriented hemisphere** sees best: the wall beside a floor point
+occupies half of that point's hemisphere.
+
+So the item was not "make AO fire", it was "use the estimator whose answer is known". `src/wu_ao.c` (158 lines)
+samples the uniform hemisphere around the G-buffer normal on the shell of radius `r` and asks, per direction,
+whether `p + r·dir` is behind the surface stored at the pixel it projects to. For a half-space wall at perpendicular
+distance `d` the occluded fraction is exactly `f(d) = (1 − d/r)/2`, and the same law holds on the wall side with
+`d` = height above the floor, so **one equation checks both planes of the corner**.
+
+Two things the gate changed while it was being written:
+
+- **Depth-only rejection is wrong at grazing angles.** A floor pixel 14 m out has a ~0.2 m pixel footprint, so a
+  shell point 0.5 m away landed on a pixel whose floor was 0.3 m *nearer* than itself. With the depth test alone
+  **1838 of 6780** pixels of an open plane came out below 1.000 (mean 0.9913) — one sample in 32. The test is now
+  against the **stored surface's own plane** (world position and normal from the G-buffer), which is exact on a
+  plane: **0 of 6780** below 1.000, and the mean is **exactly 1.000000**.
+- **One honest exclusion.** At the near end of the wall (world z ≈ 1, the bottom rows) the shelf of floor a downward
+  ray reaches is *below the frame*; nothing is stored there and the estimate correctly reports "open". That is the
+  real blind spot of any screen-space estimate — it cannot see what is off-frame — so the wall check is stated on
+  the frame-covered part and the near end is reported, not hidden.
+
+The estimator is a fixed van der Corput azimuth sequence with one Cranley-Patterson rotation per pixel from a hash
+of `(x, y)`, so it is deterministic and independent of thread count; the cos/sin of the fixed part are tabulated
+once, which took 16 samples from 919 to ~400 ns/px. `--ao=<strength>` on the demo is the production call site;
+zero by default, so the baseline picture is untouched.
+
+Gate — the closed form, on a ray-cast corner (`src/wu_tests_ao_30.c`), r = 0.5 m, 64 samples:
+
+```
+ao: floor bands d/r (measured vs law): 0.10:0.383/0.400(130) 0.25:0.236/0.250(96)
+    0.35:0.142/0.150(96) 0.47:0.017/0.025(79) worst |err| 0.017
+ao: wall base at h=0.10r (frame-covered part) occludes 0.390, law 0.400 (40 px)
+ao: floor beyond the radius is exactly open, 2703 px mean 0.000000
+ao: open plane touched 6780 px, 0 darkened (mean 1.000000, want exactly 1)
+ao_pass: applied 9575 px of 9575 covered, 1545 darkened, maxdiff vs ao_pixel 0, mean occlusion 0.034
+ao_pass: a forward frame is refused and left untouched (0 px)
+ao: deterministic — two frames, identical bytes
+ao raster: 44 contact-band px beside the box, 44 darkened, mean 0.621 (radius 0.6)
+ao raster: contact band darkens to 0.621 (want < 0.85, open is 1.000)
+ao raster: 156 open-floor px beyond the radius, 0 darkened (want 0)
+ao raster: band mean 0.621 at mean d=0.086, law 0.572
+```
+
+- The four floor bands and the wall band sit on `(1 − d/r)/2` to **0.017** at 64 samples; the rasterised band is
+  *above* the half-space law (0.621 vs 0.572) because a 0.8 m box is finite and occludes less than an infinite
+  wall — the direction of that error is the reason the check is two-sided within 0.06.
+- `make aoctl` (the negative control, `-DWU_AO_NO_NORMAL`: hemisphere around the view direction) **472 passed,
+  7 failed** — the open plane darkens on **6780 of 6780** px with mean **0.493**, i.e. exactly the AO halo of an
+  unoriented estimate, and every law band reads 0.54–0.72 instead of the law.
+- `make aoab` (cost alone, 720×540 = 388,800 px, 344,745 covered, min of 3 CPU-time runs): **8 samples 235.4 ns/px,
+  16 → 396.1, 32 → 714.9, 64 → 1330.2**; the marginal sample is ~20.8 ns, which puts the fixed per-pixel part at ~65 ns (396.1 − 16 × 20.8).
+
+Image: the demo is **byte-identical** without the flag (`sha256 21281729195435…`). With `--ao=1.0`: 292,714 covered
+px, **109,372 darkened**, mean occlusion **0.080**; frame mean **33.744 → 32.216 (−1.528 levels, −4.5 %)**, 121,336
+px (23.4 %) changed with a mean drop of **6.51** levels on those and a maximum of **26.8** (the vase/base crevice),
+new hash `7e429f5e9e43…`. Suite **478/478** (466 + 12), `wu3d_host` **17/0**, `-B` rebuild 0 warnings, `make
+pedantic` **135 units / 0 warnings**, `dead_modules`/`size_gate`/`include_check`/`opaque_check` PASS.
+
 ### 14. The duplicate row was real and unshareable; the cost was nine branches — DONE
 The item said `shadow_at_n_taps()` computes the light-space `z` and `shadow_at_taps()` computes it again. It does
 compute a `z` twice — but **they are two different values**: the wrapper's is at the UN-offset point (it sizes the

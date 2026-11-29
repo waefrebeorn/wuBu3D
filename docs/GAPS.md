@@ -59,6 +59,16 @@ to a film; ours is furniture in a room.
 wall meeting a floor at 90° is depth-CONTINUOUS, so a neighbour-difference test measures nothing — mean brightness 1.000,
 no darkening at all.
 
+> **CORRECTED (item 15, `src/wu_ao.c`).** The measurement is right and the conclusion was about the wrong algorithm.
+> It refutes an estimate that compares *neighbouring depths*; it says nothing about one that samples a **hemisphere
+> oriented by the surface normal**, which is what the G-buffer makes available. There the crease is the strongest
+> occluder in the frame: measured against the closed form `f(d) = (1 − d/r)/2` for a half-space at distance `d`, four
+> floor bands and the wall band agree to **0.017** at 64 samples, a rasterised box darkens its contact band to
+> **0.621**, and an open plane is **exactly 1.000000** (0 of 6780 px below it). The negative control that keeps this
+> honest — hemisphere around the view direction, no normal — darkens the open plane on 6780 of 6780 px with mean
+> **0.493**, which is the halo an unoriented estimate produces. `make aoctl` runs it, `make aoab` prices it
+> (396 ns/px at 16 samples), `docs/WORKQUEUE.md` item 15 has the full gate.
+
 **Ray-baked AO self-occluded.** Hemisphere rays cast from face centroids returned full occlusion everywhere (mean 1.00)
 because the rays travelled *into* the geometry: hemisphere orientation from face winding is unreliable on box meshes whose
 faces are generated per side. A correct bake has to resolve the surface normal against the owning volume first.
