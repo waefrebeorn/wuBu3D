@@ -51,3 +51,29 @@ chosen because black letters read on it in half-dark, and because no other vehic
 - `mk_bus()` built from `box_quads` + `disc_quads_v` wheels, with a `film_set_bus_colour(int)` so the same coach
   can be painted red / green / yellow for the legibility test.
 - `film_set_bus(int on)` gate like the covers and the sign.
+
+## Known defect (2026-11-29 22:05) — parked, not shipped
+
+The script is built and passes the gate (`54.24 s, 1627 frames, 113 captions`), the binary compiles, and the three
+cycled set-ups show the coach in yellow, red and green. But **the road renders pale in this film** and the frame
+reads as a white field with a talking head.
+
+Measured, not guessed: sampling a 20x20 patch of "ground" at frame 700 gives **RGB 157,176,199**, and the sky at the
+same frame gives **151,180,213** — the ground is within a few counts of the sky. It is *geometry*, not a hole: the
+narrator's shadow lands on it, and shadows only land on drawn surfaces. So the road quad is rasterised with a light
+tint rather than asphalt.
+
+What has been ruled out, each by a probe frame:
+
+| ruled out | how |
+|---|---|
+| the crosswalk patch covering the road | `g_crosswalk` defaulted 1 → 0; the pale field stayed |
+| the pavement being the foreground | camera moved onto the road at z = -6.50; the pale field stayed |
+| the road being culled as a sliver at grazing angles | road split into 12 strips of 1.54 m; unchanged |
+| a general lightness change in the set | `film8` compiles the same `film_street.c` and its *shallow* shot is dark |
+
+What differs between the two films that share the code: `film9_script.h` defines **`TOON_HAS_BUS 1`** and
+`film8_script.h` defines `TOON_HAS_CENTRE 1`. The next pass should start there: comment out the `film_street_bus`
+call and re-probe frame 700. If the ground turns dark, the bus's six-sided box (drawn `two_sided`, underside at
+y = 0.0, directly over the road at y = 0.01) is writing over the road, and the fix is to lift the coach's body or
+skip its bottom face.

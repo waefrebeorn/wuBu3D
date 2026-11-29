@@ -67,7 +67,7 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
 /* Eyes and mouth as small dark blocks on the head's front face. A painted decal would be a texture; at these sizes a
    pair of 2 cm blocks reads the same and costs four quads. `with_mouth` is 0 when the animator draws a mouth that
    opens: a static block under a talking mouth reads as a second, smaller mouth. */
-static void build_face(Mesh *m, V3 o, float u, int with_mouth)
+static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin)
 {
     const unsigned char ink[3] = { 32, 28, 30 };
     /* Cartoon faces are read at phone size, where a 2.6 cm eye is four pixels. The animated pair gets the
@@ -75,10 +75,19 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth)
        performance in a two-hander. */
     float ew = (with_mouth ? 0.026f : 0.033f) * u;
     float eh = (with_mouth ? 0.020f : 0.024f) * u;
-    mk_box(m, v3(o.x - 0.078f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(ew, eh, 0.012f * u),
-           ink[0], ink[1], ink[2]);
-    mk_box(m, v3(o.x + 0.078f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(ew, eh, 0.012f * u),
-           ink[0], ink[1], ink[2]);
+    /* Whites, then a smaller pupil sitting proud of them. The first model had two black slots for eyes and a viewer's
+       note was "models are bad"; a sclera plus an off-centre pupil costs two boxes a side and gives the face a gaze. */
+    const unsigned char white_ink[3] = { 232, 230, 224 };
+    for (int s2 = -1; s2 <= 1; s2 += 2) {
+        float ex = o.x + (float)s2 * 0.078f * u;
+        mk_box(m, v3(ex, o.y + 1.57f * u, o.z + 0.172f * u), v3(ew * 0.72f, eh * 0.62f, 0.010f * u),
+               white_ink[0], white_ink[1], white_ink[2]);
+        mk_box(m, v3(ex + (float)s2 * 0.004f * u, o.y + 1.567f * u, o.z + 0.180f * u),
+               v3(ew * 0.40f, eh * 0.46f, 0.009f * u), ink[0], ink[1], ink[2]);
+    }
+    /* nose: a small wedge, which is what stops a face reading as a mask */
+    mk_box(m, v3(o.x, o.y + 1.512f * u, o.z + 0.180f * u), v3(0.022f * u, 0.018f * u, 0.016f * u),
+           (uint8_t)(skin[0] * 82 / 100), (uint8_t)(skin[1] * 78 / 100), (uint8_t)(skin[2] * 76 / 100));
     if (!with_mouth) {
         mk_box(m, v3(o.x - 0.078f * u, o.y + 1.632f * u, o.z + 0.175f * u), v3(0.042f * u, 0.009f * u, 0.011f * u),
                ink[0], ink[1], ink[2]);
@@ -95,10 +104,19 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mesh_init(m);
     const float u = s;                       /* one unit = scale metres */
     /* legs, torso, arms, head: proportions measured off the reference shorts (head ~1/5 of height, limbs half torso) */
-    mk_box(m, v3(o.x - 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u),
-           look->pants[0], look->pants[1], look->pants[2]);
-    mk_box(m, v3(o.x + 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u),
-           look->pants[0], look->pants[1], look->pants[2]);
+    for (int s2 = -1; s2 <= 1; s2 += 2) {
+        float lx = o.x + (float)s2 * 0.18f * u;
+        mk_box(m, v3(lx, o.y + 0.44f * u, o.z), v3(0.135f * u, 0.30f * u, 0.135f * u),
+               look->pants[0], look->pants[1], look->pants[2]);
+        /* shin, 12% darker than the thigh: without the break the leg is one column and the walk has nothing to bend */
+        mk_box(m, v3(lx, o.y + 0.19f * u, o.z), v3(0.118f * u, 0.22f * u, 0.120f * u),
+               (uint8_t)(look->pants[0] * 88 / 100), (uint8_t)(look->pants[1] * 88 / 100),
+               (uint8_t)(look->pants[2] * 88 / 100));
+        /* shoe: a dark box with a toe that overhangs, so the foot has a front */
+        mk_box(m, v3(lx, o.y + 0.055f * u, o.z + 0.045f * u), v3(0.128f * u, 0.11f * u, 0.205f * u),
+               (uint8_t)(look->pants[0] * 42 / 100), (uint8_t)(look->pants[1] * 42 / 100),
+               (uint8_t)(look->pants[2] * 44 / 100));
+    }
     /* Teal shirt, not the sign's own red: the first render put a red torso in front of a red board and the character
        disappeared into it. Identity in these films is clothing colour against the set, and the set's hero colour is red. */
     /* Narrower torso with a REAL gap at the shoulder. At half-width 0.31 with arms at 0.44 the gap was 2 cm — under a pixel at
@@ -106,12 +124,33 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
        distinctly darker shade: 93% was invisible at 540x960 and put the slab back, so it is 78% with a 4 cm gap. */
     mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.24f * u, 0.32f * u, 0.15f * u),
            look->shirt[0], look->shirt[1], look->shirt[2]);
+    /* collar and belt: two bands that give the torso a top and a bottom. A single box has neither. */
+    mk_box(m, v3(o.x, o.y + 1.372f * u, o.z + 0.004f * u), v3(0.168f * u, 0.030f * u, 0.152f * u),
+           (uint8_t)(look->shirt[0] * 74 / 100), (uint8_t)(look->shirt[1] * 74 / 100),
+           (uint8_t)(look->shirt[2] * 74 / 100));
+    mk_box(m, v3(o.x, o.y + 0.772f * u, o.z + 0.004f * u), v3(0.243f * u, 0.040f * u, 0.152f * u),
+           (uint8_t)(look->pants[0] * 55 / 100), (uint8_t)(look->pants[1] * 55 / 100),
+           (uint8_t)(look->pants[2] * 58 / 100));
     {
         int ar = (int)look->shirt[0] * 78 / 100, ag = (int)look->shirt[1] * 78 / 100, ab = (int)look->shirt[2] * 78 / 100;
-        mk_box(m, v3(o.x - 0.345f * u, o.y + 1.04f * u, o.z), v3(0.075f * u, 0.26f * u, 0.085f * u),
-               (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
-        mk_box(m, v3(o.x + 0.345f * u, o.y + 1.04f * u, o.z), v3(0.075f * u, 0.26f * u, 0.085f * u),
-               (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            float ax = o.x + (float)s2 * 0.385f * u;
+            /* upper arm: the slab everyone sees from the side */
+            mk_box(m, v3(ax, o.y + 1.04f * u, o.z), v3(0.062f * u, 0.26f * u, 0.080f * u),
+                   (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
+            /* shoulder cap, overlapping the slab: a hard 90-degree corner at the top of an arm is the single thing
+               that made these characters read as fridges with limbs bolted on */
+            mk_box(m, v3(ax - (float)s2 * 0.012f * u, o.y + 1.30f * u, o.z), v3(0.086f * u, 0.060f * u, 0.096f * u),
+                   (uint8_t)ar, (uint8_t)ag, (uint8_t)ab);
+            /* forearm, a shade darker, and a HAND — the model had no hands at all and every gesture ended in a stub */
+            mk_box(m, v3(ax, o.y + 0.80f * u, o.z + 0.012f * u), v3(0.068f * u, 0.20f * u, 0.078f * u),
+                   (uint8_t)(ar * 92 / 100), (uint8_t)(ag * 92 / 100), (uint8_t)(ab * 92 / 100));
+            mk_box(m, v3(ax, o.y + 0.655f * u, o.z + 0.020f * u), v3(0.082f * u, 0.105f * u, 0.090f * u),
+                   look->skin[0], look->skin[1], look->skin[2]);
+            /* thumb, on the inside of the wrist */
+            mk_box(m, v3(ax - (float)s2 * 0.052f * u, o.y + 0.685f * u, o.z + 0.030f * u),
+                   v3(0.026f * u, 0.048f * u, 0.032f * u), look->skin[0], look->skin[1], look->skin[2]);
+        }
     }
     /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a
        5 cm gap. The first render showed a floating head and it is the kind of bug only a picture finds. */
@@ -123,7 +162,13 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
            eyes, so the robot had no eyes at every framing. */
         mk_box(m, v3(o.x, o.y + 1.675f * u, o.z), v3(0.185f * u, 0.055f * u, 0.185f * u),
                look->hair[0], look->hair[1], look->hair[2]);
-    if (look->face) build_face(m, o, u, look->face == 1);
+    if (look->face) build_face(m, o, u, look->face == 1, look->skin);
+}
+
+const char *cast_joint_name(const FilmCast *c, int i)
+{
+    if (!c || i < 0 || i >= c->sk.n) return NULL;
+    return c->sk.name[i];
 }
 
 static int joint_named(const FilmCast *c, const char *name)
@@ -173,6 +218,12 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         for (int s2 = 0; s2 < 2; ++s2) {
             for (int k = 0; k < 3; ++k) c->leg[s2][k] = joint_named(c, leg_name[s2][k]);
             for (int k = 0; k < 3; ++k) c->arm[s2][k] = joint_named(c, arm_name[s2][k]);
+        }
+        if (getenv("WU_DUMP_JOINTS")) {
+            fprintf(stderr, "joints n=%d:", c->sk.n);
+            for (int i2 = 0; i2 < c->sk.n; ++i2) fprintf(stderr, " %s", c->sk.name[i2]);
+            fprintf(stderr, "\n arm_l=%d arm_r=%d spine=%d head=%d\n",
+                    c->arm[0][0], c->arm[1][0], joint_named(c, "Spine"), joint_named(c, "Head"));
         }
     }
 
@@ -316,6 +367,11 @@ void cast_apply_pose(FilmCast *c)
     float *out = calloc((size_t)c->slots * 3, sizeof(float));
     if (!out) return;
     skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+    if (getenv("WU_DUMP_POSE")) {
+        float mx = 0.0f;
+        for (int q = 0; q < c->slots * 3; ++q) { float d = out[q] - c->pos[q]; if (d < 0) d = -d; if (d > mx) mx = d; }
+        fprintf(stderr, "  skin delta max=%.4f  slotted=%d joints=%d\n", mx, c->slots, c->sk.n);
+    }
     for (int q = 0; q < c->posed.n; ++q)
         for (int k = 0; k < 4; ++k) {
             int slot = q * 4 + k;

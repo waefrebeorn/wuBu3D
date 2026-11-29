@@ -59,5 +59,7 @@ void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, c
    disagree about which shot is being drawn. `mode` 0 and `stripes`/`beacons` 0 draw nothing. */
 void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beacons);
 void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode);
+/* the world behind the argument: buildings with windows and doors, trees, lamps, parked cars */
+void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot);
 
 #endif

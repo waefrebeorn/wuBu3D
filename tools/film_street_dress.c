@@ -1,0 +1,147 @@
+/* film_street_dress.c — the world behind the argument.
+ *
+ * Why this exists: every film in the toon lane was framed against a flat tint field. A 3.4 x 16 m slab with one
+ * glass tint read as a painted wall, and a viewer's first note was "models are bad, things are 1 star" — which was
+ * true. The reference shorts do not have better characters; they have a DRESSED WORLD: buildings with windows and
+ * doors at street level, trees, parked cars, cornices, shop signs. Density at several depths is what makes a blocky
+ * character look like he lives somewhere.
+ *
+ * Everything here is deterministic: fixed tables, no rand(), so a re-render is the same film.
+ */
+#include "film_sets_priv.h"
+
+#include "../src/wu_math.h"
+#include "../src/wu_tex.h"
+
+/* A building: body, cornice, window grid, shopfront, door. Front face at z = zf, facing +z. */
+static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w, float h,
+                     const float *body, const float *trim, int windows)
+{
+    float dep = 5.0f;
+    /* body */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, h * 0.5f, zf - dep * 0.5f), v3(w, h, dep), body, 0);
+    /* cornice: a light band, the single cheapest thing that says "this was built, not extruded" */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h - 0.16f, zf + 0.06f), v3(w + 0.30f, 0.32f, 0.30f), trim, 1);
+    /* roof line: a slightly darker cap so the silhouette has a top */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h + 0.06f, zf - dep * 0.5f), v3(w + 0.10f, 0.12f, dep), trim, 1);
+
+    if (!windows) return;
+
+    /* window grid: 3 columns, a row every 2.35 m of height, inset from the edges */
+    const float win[3] = { 0.52f, 0.62f, 0.72f };      /* cool sky reflected in the glass */
+    const float frame[3] = { 0.90f, 0.88f, 0.82f };
+    int rows = (int)((h - 3.4f) / 2.35f);
+    if (rows < 1) rows = 1;
+    if (rows > 3) rows = 3;
+    for (int r = 0; r < rows; ++r) {
+        float wy = 2.95f + r * 2.35f;
+        for (int c = 0; c < 3; ++c) {
+            float wx = x + (c - 1) * (w * 0.30f);
+            /* frame then glass, 4 cm proud of the wall */
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + 0.035f), v3(1.02f, 1.42f, 0.07f), frame, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + 0.075f), v3(0.82f, 1.22f, 0.05f), win, 1);
+            /* a sill, because a window without one floats */
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy - 0.78f, zf + 0.10f), v3(1.14f, 0.10f, 0.18f), frame, 1);
+        }
+    }
+
+    /* street level: a shopfront band, then a door to one side of it */
+    const float shopglass[3] = { 0.16f, 0.20f, 0.24f };
+    const float awning[3]    = { 0.62f, 0.20f, 0.18f };
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 1.45f, zf + 0.05f), v3(w * 0.62f, 1.90f, 0.10f),
+                          shopglass, 1);
+    /* awning over the shopfront: a thin slab leaning out */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.58f, zf + 0.30f), v3(w * 0.66f, 0.14f, 0.62f),
+                          awning, 1);
+    /* door */
+    const float doorc[3] = { 0.28f, 0.20f, 0.16f };
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 1.12f, zf + 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
+    /* step */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 0.09f, zf + 0.24f), v3(1.40f, 0.18f, 0.46f),
+                          (const float[3]){ 0.60f, 0.58f, 0.54f }, 1);
+}
+
+/* A street tree: trunk and two overlapping canopies, so the silhouette is not a mushroom on a stick. */
+static void tree(Frame *f, Cam *cam, FilmSets *s, float x, float z, float h, int variant)
+{
+    const float bark[3] = { 0.26f, 0.19f, 0.14f };
+    const float leaf_a[3] = { 0.16f, 0.38f, 0.16f };
+    const float leaf_b[3] = { 0.20f, 0.46f, 0.18f };
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, h * 0.28f, z), v3(0.26f, h * 0.56f, 0.26f), bark, 0);
+    float cy = h * 0.66f;
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, cy, z), v3(2.30f + variant * 0.20f, 1.60f, 2.30f), leaf_a, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x + 0.55f, cy + 0.72f, z - 0.35f), v3(1.50f, 1.30f, 1.60f), leaf_b, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x - 0.62f, cy + 0.40f, z + 0.30f), v3(1.30f, 1.10f, 1.40f), leaf_b, 0);
+}
+
+/* A parked car: body, cabin, four wheels. Reads at 12 m, which is all it has to do. */
+static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const float *paint, int facing)
+{
+    const float glassc[3] = { 0.30f, 0.40f, 0.46f };
+    const float tyre[3]   = { 0.07f, 0.07f, 0.08f };
+    float L = 4.10f, W = 1.78f;
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.62f, z), v3(W, 0.78f, L), paint, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.18f, z - facing * 0.15f), v3(W * 0.86f, 0.62f, L * 0.46f), glassc, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.50f, z - facing * 0.15f), v3(W * 0.80f, 0.10f, L * 0.42f), paint, 0);
+    for (int i = 0; i < 4; ++i) {
+        float wx = x + (i & 1 ? 1 : -1) * (W * 0.48f);
+        float wz = z + (i & 2 ? 1 : -1) * (L * 0.32f);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.31f, wz), v3(0.16f, 0.62f, 0.62f), tyre, 0);
+    }
+}
+
+/* A lamp post with a warm head: the street's only warm light at the top of frame. */
+static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
+{
+    const float iron[3] = { 0.16f, 0.17f, 0.19f };
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 2.10f, z), v3(0.14f, 4.20f, 0.14f), iron, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 4.22f, z + 0.34f), v3(0.13f, 0.13f, 0.82f), iron, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.14f, z + 0.72f), v3(0.34f, 0.22f, 0.44f), iron, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.02f, z + 0.72f), v3(0.26f, 0.08f, 0.34f),
+                          (const float[3]){ 1.00f, 0.86f, 0.58f }, 1);
+    /* bin, because a lamp post on its own looks like a lollipop */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x + 0.62f, 0.42f, z + 0.10f), v3(0.46f, 0.84f, 0.46f),
+                          (const float[3]){ 0.20f, 0.30f, 0.24f }, 0);
+}
+
+void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
+{
+    (void)shot;
+
+    /* the terrace: six buildings on the far side, warm and cool alternating, so the row is not one colour */
+    static const float facade[6][3] = {
+        { 0.56f, 0.32f, 0.24f },   /* brick */
+        { 0.74f, 0.68f, 0.56f },   /* cream stone */
+        { 0.30f, 0.42f, 0.40f },   /* painted teal */
+        { 0.66f, 0.56f, 0.42f },   /* sandstone */
+        { 0.44f, 0.30f, 0.30f },   /* dark brick */
+        { 0.70f, 0.66f, 0.60f },   /* pale render */
+    };
+    static const float cornice[6][3] = {
+        { 0.84f, 0.82f, 0.76f }, { 0.90f, 0.88f, 0.82f }, { 0.78f, 0.82f, 0.80f },
+        { 0.86f, 0.80f, 0.70f }, { 0.80f, 0.78f, 0.76f }, { 0.94f, 0.92f, 0.88f },
+    };
+    static const float hgt[6] = { 8.6f, 10.4f, 7.4f, 9.2f, 11.0f, 8.0f };
+    static const float wid[6] = { 6.2f, 5.4f, 6.6f, 5.8f, 6.0f, 6.4f };
+    float x0 = -17.0f;
+    for (int i = 0; i < 6; ++i) {
+        building(f, cam, s, x0, -21.5f, wid[i], hgt[i], facade[i], cornice[i], 1);
+        x0 += wid[i] + 0.55f;
+    }
+
+    /* trees on the near side of the pavement, at three depths so parallax exists when the camera moves */
+    tree(f, cam, s, -8.4f, -14.0f, 5.4f, 0);
+    tree(f, cam, s, -1.2f, -16.5f, 6.2f, 1);
+    tree(f, cam, s, 6.6f, -13.2f, 5.0f, 2);
+    tree(f, cam, s, 12.8f, -17.0f, 6.6f, 1);
+
+    /* warm lamps down the far kerb */
+    lamp_post(f, cam, s, -10.6f, -18.6f);
+    lamp_post(f, cam, s, 2.2f, -18.8f);
+    lamp_post(f, cam, s, 14.0f, -18.6f);
+
+    /* parked cars: one red, one blue-grey, one cream — parked, so the street is inhabited but not busy */
+    parked_car(f, cam, s, -11.8f, -4.6f, (const float[3]){ 0.58f, 0.16f, 0.16f }, 1);
+    parked_car(f, cam, s, -3.4f, -12.4f, (const float[3]){ 0.26f, 0.34f, 0.44f }, -1);
+    parked_car(f, cam, s, 9.4f, -6.2f, (const float[3]){ 0.78f, 0.74f, 0.62f }, 1);
+}

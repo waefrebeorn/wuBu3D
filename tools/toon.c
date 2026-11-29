@@ -61,6 +61,13 @@ static void classify(Actor *a)
 {
     int n = cast_joint_count(a->c);
     float best_y = -1.0f;
+    if (a->spine < 0) {
+        int nz = cast_joint_count(a->c);
+        for (int i = 0; i < nz; ++i) {
+            const char *nm = cast_joint_name(a->c, i);
+            if (nm && (strcmp(nm, "UpperTorso") == 0 || strcmp(nm, "Spine") == 0)) { a->spine = i; break; }
+        }
+    }
     for (int i = 0; i < n; ++i) {
         V3 r; int p;
         if (!cast_joint_rest(a->c, i, &r, &p)) continue;
@@ -107,8 +114,8 @@ static void pose_actor(Actor *a, int pose, float t, float env)
         float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
         cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f);
         cast_joint_rotate(a->c, a->head, 0.03f * sway, 0.06f * env - bob);
-        cast_joint_rotate(a->c, a->arm_l, 0.10f * sway - 0.05f, -0.10f);
-        cast_joint_rotate(a->c, a->arm_r, -0.10f * sway + 0.05f, -0.16f - 0.10f * env);
+        cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
+        cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
         cast_joint_rotate(a->c, a->leg_l, 0.02f * sway, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.02f * sway, 0);
     } else if (pose == P_POINT) {
@@ -117,15 +124,17 @@ static void pose_actor(Actor *a, int pose, float t, float env)
         cast_joint_rotate(a->c, a->spine, 0.05f, -0.03f);
         cast_joint_rotate(a->c, a->head, 0.05f, 0.02f);
         cast_joint_rotate(a->c, a->arm_l, 0.06f * sway, -0.10f);
-        cast_joint_rotate(a->c, a->arm_r, -0.95f * k, -0.55f * k);
+        /* pitch carries the gesture: a hanging arm rotated about the vertical is a twist, and a twist is invisible
+           at 540x960 — the point read as standing still until this went to 1.30 rad of pitch. */
+        cast_joint_rotate(a->c, a->arm_r, -0.22f * k, -1.30f * k);
         cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
     } else if (pose == P_SHRUG) {
         float k = 0.6f + 0.4f * sinf(t * 1.1f);
         cast_joint_rotate(a->c, a->spine, breathe, -0.05f * k);
         cast_joint_rotate(a->c, a->head, 0.0f, 0.12f * k);
-        cast_joint_rotate(a->c, a->arm_l, 0.55f * k, -0.35f * k);
-        cast_joint_rotate(a->c, a->arm_r, -0.55f * k, -0.35f * k);
+        cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
+        cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
     } else if (pose == P_WALK) {
         float ph = t * 5.6f;
         cast_joint_rotate(a->c, a->leg_l, 0.55f * sinf(ph), 0);
@@ -153,6 +162,9 @@ static void pose_actor(Actor *a, int pose, float t, float env)
     }
     (void)s;
     cast_apply_pose(a->c);
+    if (getenv("WU_DUMP_POSE"))
+        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d\n",
+                pose, t, a->arm_l, a->arm_r, a->spine, a->head);
 }
 
 /* draw the body, then the mouth in the same world transform. The mouth rides the head joint so a

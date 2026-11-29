@@ -66,6 +66,9 @@ float cast_hand_lift(const FilmCast *c);
    cast_apply_pose() rebuilds the skinned mesh. The weights never leave this module. */
 
 int   cast_joint_count(const FilmCast *c);
+/* the autorig's name for joint i, or NULL — classify falls back to names because the positional pass
+   put the spine on a joint that never existed */
+const char *cast_joint_name(const FilmCast *c, int i);
 int   cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent);
 int   cast_joint_now(const FilmCast *c, int i, V3 *pos);      /* posed position, after apply */
 void  cast_pose_clear(FilmCast *c);

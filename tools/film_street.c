@@ -117,7 +117,9 @@ static const float HY_CAP[4][3]  = { { 0.22f, 0.44f, 0.80f },   /* 0 blue  AA >=
 static int g_hy_body = 1, g_hy_cap = 3;
 /* film 8: the centre line, which is the subject of that film. 0 none, 1 white, 2 black, 3 yellow (default) */
 static int g_centre = 3;
-static int g_crosswalk = 1;   /* film 10: stripes on/off, and the 1934 beacons */
+static int g_crosswalk = 0;   /* film 10: stripes on/off, and the 1934 beacons. Default OFF: while this
+                                 defaulted to 1 every city film that did not define TOON_HAS_CROSSWALK drew a
+                                 pale crossing patch over its road (film 9's "white ground" was that patch). */
 static int g_beacon = 0;
 /* film 9: a school bus can be painted any colour, because the film's test is that only the yellow one reads
    with black lettering in half-dark. 0 none, 1 yellow, 2 red, 3 green. */
@@ -358,6 +360,10 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ 0.22f, 0.24f, 0.28f }, 0, 0, 0, wdt * u4, dep * u4);
         }
 
+        /* The dressed world: terrace, trees, lamps, parked cars. Drawn after the towers so the terrace sits in
+           front of them, and before the road so the road's kerb line still reads on top of the pavement. */
+        film_street_dress(f, cam, s, shot);
+
         /* road, then the two sidewalks and the curb faces that make the step visible */
         /* 1 cm above the generic ground strips: those are drawn first at exactly y=0 and win the depth test,
            so the road was invisible from any lens close enough to be inside the strips' 12 m width — the
@@ -365,14 +371,23 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* the road runs 18 m back, not 8: at the shallow angles these lenses use, the far sidewalk sat on the
            horizon and the generic white ground strips filled the top of the frame — film 9 was framed on a
            white field with a talking head in it. */
-        V3 road[4] = { v3(-20, 0.01f, -1.60f), v3(20, 0.01f, -1.60f), v3(20, 0.01f, -20.00f), v3(-20, 0.01f, -20.00f) };
-        tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 4.0f);
+        /* In strips, not one quad. A single 40 x 18 m quad viewed at a shallow angle projects to a thin sliver and
+           the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
+           ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
+        for (int iz = 0; iz < 12; ++iz) {
+            float z0 = -1.60f - iz * 1.53f, z1 = z0 - 1.54f;
+            V3 road[4] = { v3(-20, 0.01f, z0), v3(20, 0.01f, z0), v3(20, 0.01f, z1), v3(-20, 0.01f, z1) };
+            tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 0.34f);
+        }
         V3 walkN[4] = { v3(-20, 0.14f, 3.20f), v3(20, 0.14f, 3.20f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 2.4f);
         V3 curb[4] = { v3(-20, 0.00f, -1.60f), v3(20, 0.00f, -1.60f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
-        V3 walkF[4] = { v3(-20, 0.14f, -20.00f), v3(20, 0.14f, -20.00f), v3(20, 0.14f, -22.00f), v3(-20, 0.14f, -22.00f) };
-        tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 1.0f);
+        for (int iw = 0; iw < 4; ++iw) {
+            float z0 = -20.00f - iw * 0.50f, z1 = z0 - 0.51f;
+            V3 walkF[4] = { v3(-20, 0.14f, z0), v3(20, 0.14f, z0), v3(20, 0.14f, z1), v3(-20, 0.14f, z1) };
+            tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.25f);
+        }
 
         /* centre line and a crosswalk: two cheap marks that make a flat plane read as a road */
         if (g_centre) {
@@ -442,7 +457,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
         /* the school bus, in film_street_props.c since item 22: the film can repaint it, and a body that
            is the subject of its own film is a prop, not architecture */
-        film_street_bus(f, cam, s, g_bus);
+        if (getenv("WU_NO_BUS") == NULL) film_street_bus(f, cam, s, g_bus);
 
         /* manhole covers (film 5): a dark disc for the open hole, then the cover on top of it */
         if (g_cover_on) {
