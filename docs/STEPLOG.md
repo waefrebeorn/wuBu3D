@@ -3013,6 +3013,22 @@ void wu_test_y4m_7_a(void)
 - Also settled: the suite is **478**, not 466. The 12 extra are the queue runner's AO tests, not a change of mine; my standing
   count had gone stale.
 
+### Step 0158 — the post-shade chain leaves film_cut
+- `film_cut main` was still ~330 lines of frame-loop body. What moved out this time is the slice with the sharpest boundary:
+  **`tools/film_finish.{h,c}`** — everything applied to the image AFTER `shade_pass` (dust → FXAA → `--ref` mean match → LUT
+  → captions), in the order that cost renders to learn. `film_cut.c` is **458 lines**.
+- The order rules now live with the code instead of as comments in a loop: dust is splatted before AA and stepped once per
+  drawn frame (a ten-sub-sample blur must not advance the particles ten times); the mean match precedes the LUT; the caption
+  is drawn last so the grade does not tint the type.
+- The reference target is resolved by the CALLER and passed in as a pointer, so `film_finish` has no dependency on
+  `REF_SHOTS` — the "which reference shot is live" question belongs to the timeline, not to the finishing chain.
+- Verified two ways, because a hash alone would not have caught a silently disabled grade:
+  - interior film **`e5cc90ab`** from a rebuilt binary;
+  - the grade still **fires**: an interior frame in its own set moves R 86.2 -> 111.5 and B 98.3 -> 88.5 under `--ref`,
+    and a frame drawn on the wrong set under `--set=woods` is unchanged — which is the cross-set guard working, not the
+    grade being dead. I checked that second case first and had to reason out why identical output was correct there.
+- Gates: pedantic **139 TUs / 0 warnings**, headers 56, size PASS, census, alloc 520, include 69, opaque 12/53, dupcheck 0.
+
 ---
 
 ## Standing gates

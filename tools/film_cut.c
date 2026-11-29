@@ -18,7 +18,7 @@ to a sign without one of them looking wrong.
 #include "film_light.h"
 #include "film_post.h"
 #include "film_camera.h"
-#include "film_grade.h"
+#include "film_finish.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
 #include "../src/wu_lut.h"
@@ -405,38 +405,25 @@ int main(int argc, char **argv)
         /* Older BOTH are finished on the frame. Dust is scene, not post: splat before AA so the discs get the same edge
            treatment as geometry, and step once per drawn frame so a blur's ten sub-samples do not advance the system ten
            times. */
-        int dust_px = 0;
-        if (have_dust && cam_ready) {
-            ps_step(&dust, 1.0f / (float)FPS);
-            dust_px = ps_splat(&f, &cam_frame, &dust);
+        /* Everything applied to the image after shading lives in film_finish, in an order that cost renders to learn. */
+        FilmFinishReq fq;
+        fq.fl = fl; fq.t = t; fq.cam = cam_ready ? &cam_frame : NULL;
+        fq.dust = have_dust ? &dust : NULL; fq.fps = FPS;
+        fq.ref = o.ref; fq.set_frame = set_frame; fq.set_own = set_own; fq.set_override = o.set_override;
+        fq.tgt = NULL;
+        if (o.ref && set_frame >= 0 && (o.set_override < 0 || set_own == set_frame)) {
+            int ri = film_ref_shot_at(t);                    /* which reference shot is live at this instant */
+            if (ri >= 0) fq.tgt = REF_SHOTS[ri].rgb;
         }
-        (void)dust_px;
-        aa_fxaa(&f, 0.12f);
-        /* Captions come from the film's own track, asked for by wall-clock time — the same question the picture asks.
-           A sentence running across a cut is the format's signature (docs/REF_SHORTS.md), and that is impossible to
-           express as a property of a shot. Drawn after the LUT so the grade does not tint the type. */
-        {
-            float cap_a = 0.0f;
-            const char *cap = film_caption_at(fl, t, &cap_a);
-            if (cap) {
-                static const uint8_t cap_col[3] = { 255, 255, 255 };
-                static const uint8_t cap_out[3] = { 6, 6, 10 };
-                /* 0.74 of the height: in the lower third, above phone UI chrome, which is where all three references
-                   sit their type. Size is fit to length by text_face_fit, whose fractions were measured off them. */
-                text_face_fit(&f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
-            }
-        }
+        fq.lut = lut; fq.grade = grade;
+        (void)film_finish_frame(&f, &fq);
+
         /* Colour match to the target shot's measured mean. A colourist does exactly this against a reference: measure the
            mean of the plate, measure the mean of the reference, correct. It is applied AFTER the grade and BEFORE the
            caption so the type stays white. Without --ref there is no profile and nothing happens. */
         /* Only when the shot is rendered in the set the profile was MEASURED on. Set to magenta, the first woodland sequence
            matched a blue-sky plate to a warm interior shot's mean, channel by channel: red up, blue down, and the sky came
            out purple with a pink shirt. A mean match across different sets is not a grade, it is a colour cast. */
-        if (o.ref && set_frame >= 0 && (o.set_override < 0 || set_own == set_frame)) {
-            int ri = film_ref_shot_at(t);
-            if (ri >= 0) film_grade_match(f.rgb, W, H, REF_SHOTS[ri].rgb);
-        }
-        if (lut) lut_apply_frame(lut, &f, grade);   /* after AA: grade what is actually in the frame */          /* the wall and sign edges are stair-stepped at 384x288 without it */
 
         rendered++;
 

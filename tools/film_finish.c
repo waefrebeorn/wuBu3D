@@ -1,0 +1,32 @@
+#include "film_finish.h"
+#include "film_grade.h"
+#include "../src/wu_aa.h"
+#include "../src/wu_text.h"
+
+int film_finish_frame(Frame *f, const FilmFinishReq *r)
+{
+    int dust_px = 0;
+    if (r->dust && r->cam && r->fps > 0) {
+        ps_step(r->dust, 1.0f / (float)r->fps);
+        dust_px = ps_splat(f, r->cam, r->dust);
+    }
+    aa_fxaa(f, 0.12f);
+
+    if (r->ref && r->set_frame >= 0 && (r->set_override < 0 || r->set_own == r->set_frame)) {
+        if (r->tgt) film_grade_match(f->rgb, f->w, f->h, r->tgt);
+    }
+    if (r->lut) lut_apply_frame(r->lut, f, r->grade);
+
+    if (r->fl) {
+        float cap_a = 0.0f;
+        const char *cap = film_caption_at(r->fl, r->t, &cap_a);
+        if (cap) {
+            static const uint8_t cap_col[3] = { 255, 255, 255 };
+            static const uint8_t cap_out[3] = { 6, 6, 10 };
+            /* 0.74 of the height: in the lower third, above phone UI chrome, which is where all three references sit
+               their type. Size is fit to length by text_face_fit, whose fractions were measured off them. */
+            text_face_fit(f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
+        }
+    }
+    return dust_px;
+}
