@@ -16,6 +16,7 @@ to a sign without one of them looking wrong.
 #include "../src/wu_film.h"
 #include "../src/wu_light.h"
 #include "film_light.h"
+#include "film_post.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
 #include "../src/wu_lut.h"
@@ -406,28 +407,9 @@ int main(int argc, char **argv)
         if (cast) { cast_pose_idle(cast, t); cast_draw(cast, &f, &cam); }
 
         shade_pass(&f, &cam);
-        /* shade_pass writes DISPLAY-referred sRGB. Feeding that straight into post_process applies ACES and then
-           encodes sRGB again — double gamma on top of a tone curve, which is what made the first render a grey wash:
-           a clear colour of 34/255 came out at 89. Decode to linear first, composite the emissive buffer in linear,
-           then tonemap and encode once. */
-        for (int p = 0; p < W * H * 3; ++p)
-            lin[p] = post_srgb_decode((float)f.rgb[p] * (1.0f / 255.0f));
-        glow_add(&f, lin, W * H * 3);
-
-        PostParams pp;
-        post_defaults(&pp);
-        /* Exteriors are calibrated, not dialled. Sweep after the hemispheric ambient landed (0.39 -> 122.9, 0.22 -> 88.0,
-           0.14 -> 65.4) interpolates to 0.217 for the reference median of 87.1. Each time the lighting changed the
-           calibration had to be redone, which is why the table lives in docs/METER.md rather than in a comment. */
-        pp.exposure = (set_now == WU_SET_WOODS && expo == 0.85f) ? 0.350f : expo;
-        pp.tonemap = 1;
-        pp.bloom_threshold = 0.42f;
-        pp.bloom_strength = 0.55f;
-        pp.bloom_radius = 10;
-        pp.grain = 0.006f;
-        pp.seed = fr.shot * 1000 + fr.frame;   /* quantised too, or the grain re-rolls on a held frame */
-        post_process(lin, W, H, pp);
-        post_encode(lin, f.rgb, W * H);
+        /* The post chain, including the sRGB decode that has to happen BEFORE ACES — and the calibrated exposure — lives in
+           film_post. Getting that order wrong is what made the first render a grey wash, and it cost a day to find. */
+        film_post_frame(&f, lin, W, H, set_now, expo, (unsigned)(fr.shot * 1000 + fr.frame));
         if (blur) shutter_add(acc, f.rgb, W * H * 3);
         }   /* sub-frames */
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);

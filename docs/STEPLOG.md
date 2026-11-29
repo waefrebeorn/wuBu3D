@@ -2807,6 +2807,20 @@ void wu_test_y4m_7_a(void)
   as unexplained rather than called a clean refactor.
 - `film_cut.c` 553 -> 512 lines, and the rest of the excess is the post chain, which is the next seam.
 
+### Step 0142 — film_post: the post chain leaves main, and the exposure goes with it
+- The post chain (sRGB decode -> glow composite -> tonemap/grade/bloom/grain -> encode) is now `tools/film_post.{h,c}`. It
+  is the piece with a rule that is expensive to get wrong twice: `shade_pass` writes DISPLAY-referred sRGB, so feeding that
+  into `post_process` applies ACES and then encodes sRGB again. That mistake cost a day and produced a grey wash where a
+  34/255 clear arrived at 89, and the comment explaining it lived in the middle of `main`.
+- The calibrated exposure moved with it. `film_post_exposure(set, override)` owns the exterior default, because that number
+  is a property of the post chain rather than of the timeline — and it is a *measurement*, not a taste: 0.350 gives 87.2
+  against the reference's 87.1.
+- **Byte-identical, both sets**: interior `e5cc90ab`, woodland `b508839f` — the same hashes the pre-split build produced,
+  checked rather than reasoned about.
+- `film_cut.c` 512 -> 494 lines. What is left there is `main`'s render loop, which carries the hold logic, the sub-frame
+  accumulator and the export hooks; splitting that needs a context struct, and it is the next real seam rather than a
+  three-line extraction.
+
 ---
 
 ## Standing gates
