@@ -31,7 +31,7 @@ TMP = "/tmp/toon"
 FPS = 30
 ENV_RATE = 60
 FOV = 58.0
-W, H = 320, 568
+W, H = 540, 960
 RATE = 48000
 
 os.makedirs(TMP, exist_ok=True)
@@ -193,16 +193,16 @@ SHOTS = [
          light=(0.55, 11.0), expo=0.85),
     dict(name="w5", set="SIGN", cam=cam_for(WB, 0.80, -0.10)[0], look=cam_for(WB, 0.80, -0.10)[1],
          line=10, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LISTEN", pose_w="TALK", talker=2,
-         light=(0.26, 9.0), expo=0.66),
+         light=(0.38, 9.0), expo=0.82),
     dict(name="dark-wide", set="SIGN", cam=cam_two(JR, WB, width_pad=4.2, eye_y=1.55)[0],
          look=(0.05, 1.20, -2.3), dur=2.6, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W),
-         pose_j="STAND", pose_w="TALK", talker=0, light=(0.22, 9.0), expo=0.62),
+         pose_j="STAND", pose_w="TALK", talker=0, light=(0.32, 9.0), expo=0.78),
     dict(name="w6", set="SIGN", cam=cam_for(WB, 0.72, -0.06)[0], look=cam_for(WB, 0.72, -0.06)[1],
          line=11, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LISTEN", pose_w="TALK", talker=2,
-         light=(0.26, 9.0), expo=0.62),
+         light=(0.36, 9.0), expo=0.80),
     dict(name="end", set="SIGN", cam=(0.0, 1.45, 1.60), look=(0.0, 1.15, -3.2), dur=3.0,
          j=((-2.9, 0.0, -2.3), (-2.9, 0.0, -2.3), YAW_J), w=(WB, WB, YAW_W), pose_j="STAND", pose_w="STAND", talker=0,
-         light=(0.20, 9.0), expo=0.60),
+         light=(0.30, 9.0), expo=0.76),
 ]
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4}

@@ -22,6 +22,9 @@ set -e
 BIN=${1:-./film_lua}
 OUT=${TMPDIR:-/tmp}/flags_gate
 mkdir -p "$OUT"
+# the --exr case writes into renders/, which is gitignored and therefore absent in a fresh clone: the gate then read
+# "ERROR exr: no file was written" and failed on a tree that was fine. The directory is created here, once.
+mkdir -p renders
 
 run() { # run <name> <args...>
     name=$1; shift

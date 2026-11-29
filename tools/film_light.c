@@ -8,6 +8,12 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
     if (!f || !r) return NULL;
     WuRig *rig = rig_new(4);
     if (!rig) return NULL;
+    /* Clear the directional flags before any branch. film_light_after marks light 0 DIRECTIONAL for the daylight
+       woods, whose intensity is then a radiance (~1.15) instead of the preset's distance-pre-multiplied key
+       (~67 at 11 m). The flag lives in the frame, and nothing reset it when the next shot was an interior — so
+       the room was lit by "a directional light at 67" and every frame after the woods went white. A one-frame
+       render never saw it, because a throwaway process starts with the flag at zero. */
+    for (int i = 0; i < 8; ++i) f->ldir[i] = 0;
 
     if (r->set == WU_SET_WOODS && r->night) {
         /* NIGHT, from reference 12: the night there is not a darker day, it is warm pools inside a blue-grey field with the
