@@ -36,7 +36,7 @@ must stay byte-identical to the unsplit build, and the size line must read ≤ 6
 
 ## DONE
 
-### 21. The shot could not ask for focus, so every film was sharp from the floor to the wall — DONE
+### 21. The shot could not ask for focus, so every film was sharp from the floor to the wall — DONE (`4e2da06`)
 
 `src/wu_dof.c` has had a correct pass since the PCF split: three fixed radii composited by a circle of confusion read
 from the depth buffer, and `wu_test_dof_26` measures it on two striped cards — the focal plane keeps its edges, a card
@@ -87,9 +87,14 @@ calling that a bug would be measuring the sky. `docs/FOCUS.md` states the model,
 Without the item the gate fails at two lines — `--dof` is not parsed (the flag is inert), and the control prints a focus
 line it never ran. Verified by running `make dof_gate ./film_lua_nodof ./film_lua_nodof`.
 
+**Where this landed, and why the hash is in the title.** Both items are in `4e2da06`, whose message is about a film
+ledger: a publish from a concurrent session started while these files were staged and swept them into its own commit.
+The content and the gates are as recorded above — a clean clone of `4e2da06` renders and passes them — but `git log`
+will not otherwise find this work, which is why the hash is written here rather than left to the message.
+
 ---
 
-### 20. The published tree's own gate was red: street_gate held hashes from before the city fog was retuned — DONE
+### 20. The published tree's own gate was red: street_gate held hashes from before the city fog was retuned — DONE (`4e2da06`)
 
 Found on the way in, before any code was written: a clean clone of `b6a1481` fails `make check` at **street_gate**. The
 four city frames carry `0.018` fog in item 19's stored baseline and `0.009` in the tree — a deliberate retune in
