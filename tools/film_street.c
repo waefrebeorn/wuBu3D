@@ -334,7 +334,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
            floor tile or the wall tile under a tint — no new art, one new set. */
         const float asphalt[3] = { 0.12f, 0.13f, 0.15f };
-        const float walk[3]    = { 0.30f, 0.30f, 0.29f };
+        const float walk[3]    = { 0.205f, 0.205f, 0.198f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+                                                              rendered at 240/255 and read as a white field */
         const float glass[3]   = { 0.30f, 0.44f, 0.62f };
         const float white[3]   = { 0.92f, 0.92f, 0.88f };
         const float yellow[3]  = { 0.96f, 0.80f, 0.24f };
@@ -361,13 +362,16 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* 1 cm above the generic ground strips: those are drawn first at exactly y=0 and win the depth test,
            so the road was invisible from any lens close enough to be inside the strips' 12 m width — the
            pavement rendered as the strips' white tile (the 'road looks like water' frame). */
-        V3 road[4] = { v3(-9, 0.01f, -1.60f), v3(9, 0.01f, -1.60f), v3(9, 0.01f, -9.60f), v3(-9, 0.01f, -9.60f) };
+        /* the road runs 18 m back, not 8: at the shallow angles these lenses use, the far sidewalk sat on the
+           horizon and the generic white ground strips filled the top of the frame — film 9 was framed on a
+           white field with a talking head in it. */
+        V3 road[4] = { v3(-20, 0.01f, -1.60f), v3(20, 0.01f, -1.60f), v3(20, 0.01f, -20.00f), v3(-20, 0.01f, -20.00f) };
         tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 4.0f);
-        V3 walkN[4] = { v3(-9, 0.14f, 3.20f), v3(9, 0.14f, 3.20f), v3(9, 0.14f, -1.60f), v3(-9, 0.14f, -1.60f) };
+        V3 walkN[4] = { v3(-20, 0.14f, 3.20f), v3(20, 0.14f, 3.20f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 2.4f);
-        V3 curb[4] = { v3(-9, 0.00f, -1.60f), v3(9, 0.00f, -1.60f), v3(9, 0.14f, -1.60f), v3(-9, 0.14f, -1.60f) };
+        V3 curb[4] = { v3(-20, 0.00f, -1.60f), v3(20, 0.00f, -1.60f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
-        V3 walkF[4] = { v3(-9, 0.14f, -9.60f), v3(9, 0.14f, -9.60f), v3(9, 0.14f, -11.60f), v3(-9, 0.14f, -11.60f) };
+        V3 walkF[4] = { v3(-20, 0.14f, -20.00f), v3(20, 0.14f, -20.00f), v3(20, 0.14f, -22.00f), v3(-20, 0.14f, -22.00f) };
         tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 1.0f);
 
         /* centre line and a crosswalk: two cheap marks that make a flat plane read as a road */

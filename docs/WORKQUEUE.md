@@ -18,23 +18,96 @@ Rules:
 
 ## OPEN
 
-### 22. The lane outgrew the gate again — `tools/film_street.c` is 610 lines against a 600-line limit — OPEN
-
-`49a7222` (film 9's bus, film 10's 1934 crossing and the ballast lift) added ~50 lines inline inside
-`film_street_draw`, and `size_gate` fails at HEAD because of it: **610 lines, limit 600**. `make size_gate` is the first
-gate in `make check`, so the published tree is red there before any other gate runs.
-
-**Not fixed in this run, on purpose.** That file is being edited by a live session that is rendering films 9 and 10 from
-it right now (the bus's colours and the beacon's position are its subject); moving its newest code out from under it
-would be a collision, not a fix. The next run should take it the way item 19 took the last one: move the school bus, the
-crossing and its beacons into their own translation unit behind `tools/film_sets_priv.h`, keep `film_street.c` for the
-set's ground/road/rail bodies.
-
-The proof is now cheap, which is item 20's real contribution: `street_gate` builds the split's inverse at gate time and
-compares frames, so a move is verified by the tree itself — whatever leaves `film_street.c`, the nine reference frames
-must stay byte-identical to the unsplit build, and the size line must read ≤ 600 on both files.
+*(empty — the next run takes the next defect the tree can prove.)*
 
 ## DONE
+
+### 22. The lane outgrew the gate again — `tools/film_street.c` was 610 lines against a 600-line limit — DONE
+
+`49a7222` (film 9's bus, film 10's 1934 crossing, the ballast lift) added ~50 lines inline inside `film_street_draw`
+and took `film_street.c` to **610** against a limit of 600. `size_gate` is the first gate in `make check`, so the
+published tree was red there before any other gate ran — the same failure item 19 fixed for `film_sets.c`, one file
+later. Deferred once on purpose (a live session was rendering films 9 and 10 out of that file); taken this run.
+
+**What was built:** `tools/film_street_props.c` (68 lines) with two entry points and no state of its own —
+
+- **`film_street_crossing(f, cam, s, stripes, beacons)`** — the film 10 paint and the 1934 poles and globes;
+- **`film_street_bus(f, cam, s, mode)`** — the film 9 coach, repaintable, mode 0 draws nothing.
+
+`film_street.c` is **586** lines and keeps the set: ground, road, rail, towers, shop. The two primitives every prop in
+the lane is made of — `film_street_box_quads`, `film_street_disc_v` — stayed in `film_street.c` and are declared in
+`tools/film_sets_priv.h`, because a copy of "one box, six textured quads" in the props TU is the one thing a split must
+not do. The calls sit exactly where the inline blocks were, so the draw order (centre line, crossing, sign, bus,
+covers, furniture) is the order the branch already had.
+
+**Wiring:** every renderer that links the lane links the third TU (20 link lines in the Makefile), and the split's
+inverse — `build/unsplit/film_sets_unsplit.c` — now concatenates the three files in definition order
+(`film_street.c`, `film_street_props.c`, `film_sets.c`). Nothing to re-baseline: the gate still compares the tree
+against itself.
+
+**`street_gate` grew four claims and one guard:**
+
+- sizes for all three files (384 / 586 / 68, limit 600);
+- 10/10 lane entry points defined in `film_street.o`, 0 in `film_sets.o` (as before);
+- **2/2 props entry points defined in `film_street_props.o` and 0 in `film_street.o`**, and — the line that fails on
+  the old tree even if the pixels had agreed — **2/2 referenced (`U`) by `film_street.o`**: the city branch calls
+  across the file boundary instead of drawing the bus inline;
+- **five props-probe frames** (`tools/props_probe.h`, two lenses: bus, then beacon pole), byte-identical to the
+  unsplit build, plus a pixel count that the props are actually on screen;
+- a **zero-frame guard**: a Y4M that rendered no frames is a 39-byte header, and two of them hash equal.
+
+**Two traps found while proving it, both now assertions.** Frame 0 of every film in this tree is the black opening
+fade (Y=16 everywhere), so the first version of the probe "proved" the bus drew nothing by comparing two black frames;
+the probe now uses mid-shot frames 15/45/75/105/135. And `propsprobe`/`propsprobe_unsplit` did not depend on the probe
+header, so an edited header left the old 4-shot binary running and produced a 0-frame file that compared equal to its
+own unsplit twin — the gate would have been green on nothing. The header is now a prerequisite and the gate refuses a
+file under 100 kB.
+
+**Gate (`make street_gate`):**
+```
+  files:   film_sets.c 384 lines, film_street.c 586 lines, film_street_props.c 68 lines (limit 600)
+  symbols: film_sets.o defines 0 lane entry points, film_street.o defines 10 (of 10)
+  props:   film_street_props.o defines 2 of 2 props entry points, film_street.o defines 0 (must be 0)
+  callers: film_street.o references 2 of 2 props entry points (called, not defined here)
+  frame:   why_rail_lamp0 (./why frame 60) 48a479fd4b2d177cbf4a1e2deb3e3906  identical to the unsplit build
+  frame:   why_rail_incident (./why frame 450) c85f5773e37e3ec2f696e4b3238e16aa  identical to the unsplit build
+  frame:   why_rail_twotrains (./why frame 680) 063bb7ff97c26f33606135bdb05257ce  identical to the unsplit build
+  frame:   why_rail_lamp2 (./why frame 1200) 5700168ded98825aed7c94f6f162d3e7  identical to the unsplit build
+  frame:   why_city_wide (./why frame 900) 0d9f0d4d8cc04f6811c5dc56a4bf5055  identical to the unsplit build
+  frame:   why_city_close (./why frame 1550) 27a9295ebd1706e363f41468c6791441  identical to the unsplit build
+  frame:   film2_city_car (./film2 frame 250) 9ba243a1943646969ffae31d4777bc05  identical to the unsplit build
+  frame:   film2_city_wide (./film2 frame 1100) 7afe993e5ab043a520d0a4f50ab2d59c  identical to the unsplit build
+  frame:   toon_workshop (./toon frame 720) 93e0b063ec0de3aa34fb206e20d9f019  identical to the unsplit build
+  props:   bus_off (frame 15) 666ad79874f008f5512d6535b56860ec  identical to the unsplit build
+  props:   bus_yellow (frame 45) 78fbb1307d10832e8fdb3f6b7cb05acf  identical to the unsplit build
+  props:   bus_green (frame 75) 98f39ffe628f80b25fd6c89d27b9c2ab  identical to the unsplit build
+  props:   beacon_off (frame 105) 2dc4e0ffa192525a62a40342c2442e7e  identical to the unsplit build
+  props:   beacon_on (frame 135) b8c6f83a4a237e88b04f206ef3ed4819  identical to the unsplit build
+  count:   bus painted 131134 of 518400 px, repaint (yellow -> green) 88964 px, beacons added 24927 px (>16 luma)
+  control: -DWU_NO_STREET_LANE frame 1100 differs in 1075398 bytes
+street_gate: PASS (lane in three files all under the limit, 10 entry points in film_street.o and the bus and
+             crossing in film_street_props.o, 14 frames byte-identical to the unsplit build of the same sources,
+             the bus repainting 131134 px and the beacons 24927 px, compiled-out control differs)
+```
+
+**Without the item** the gate fails at "film_street.c is 610 lines — the props were not split", then at
+"film_street_props.o does not define film_street_bus and film_street_crossing", then at
+"film_street.c does not call into film_street_props.c". Replayed on `a525a5a`'s file: **610 lines**, props object
+absent (**0 of 2**), and **0 of 2** call references — the pre-split file drew the bus inline and referenced nothing.
+
+**A stronger claim than the gate's, measured against binaries, not hashes in a table:** before the split, `why`,
+`film2` and `toon` were built from the same sources and nine frames were captured; after it, those nine md5s are
+identical (above), and the two probe frames rendered from a pre-split binary built against the *same* probe header are
+`b09d14b2893d90058bad66ddf95ebccd` (bus, frame 15) and `710cc5f34a82d081d36b4a121723baf2` (beacons, frame 45) — equal
+to the post-split binaries. The nine reel frames also match the hashes recorded in the previous run where those films
+did not change (`why_city_wide 0d9f0d4d…` and `why_city_close 27a9295e…` moved with film 8's fog/asphalt retune in
+`a525a5a`, which is why the gate stores no hashes at all).
+
+**Verification (box tree):** `make check` **EXIT=0** in 27m13s — pedantic **151 TUs / 0 warnings**, `size_gate`
+largest **586 (14 under)**, suite **586 passed, 0 failed**, host **26 passed**, `lua_gate` **51,094,467 B**,
+`street_gate` PASS, `dof_gate` PASS, `wet_gate` PASS, `flags_gate` baseline **`0a24489f…`**, `dupcheck` 0 findings.
+
+---
 
 ### 21. The shot could not ask for focus, so every film was sharp from the floor to the wall — DONE (`4e2da06`)
 

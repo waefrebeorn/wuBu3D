@@ -107,12 +107,28 @@ def main():
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
     total = beats[-1]["end"]
 
-    for bb in beats:
+    # Three set-ups cycled — a single constant camera made films 7 and 8 into a static talking head with the
+    # subject beside it, and both had to be re-rendered. The bus is the subject, so:
+    #   A: close on the coach's flank and its black lettering (the legibility test the film argues)
+    #   B: down the road from behind the narrator, coach filling the far side
+    #   C: low front three-quarter, the nose of the bus and its lamps
+    set_ups = [
+        ((BUS[0] + 2.05, 1.35, BUS[1] + 2.55), (BUS[0] - 0.35, 1.05, BUS[1])),      # A the flank
+        (None, None),                                                              # B authored per beat below
+        ((BUS[0] + 4.20, 1.05, BUS[1] + 4.60), (BUS[0] + 0.60, 1.15, BUS[1] + 1.40)),  # C the nose
+    ]
+    for i, bb in enumerate(beats):
         ax_, az_ = bb["at"]
-        # lens down the road from the coach, looking back at it; the narrator stands between
-        bb["cam"] = (ax_ + 2.60, 1.55, az_ + 3.60)
-        bb["look"] = (BUS[0] + 0.60, 0.95, BUS[1] + 0.60)
-        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        cam, look = set_ups[i % 3]
+        if i % 3 == 0:
+            bb["at"] = (40.0, 40.0)   # the flank close-up: the narrator was standing inside the lens
+        if cam is None:
+            # on the road, not on the pavement: at cam z = +0.30 the foreground was the pale sidewalk
+            cam = (ax_ + 2.20, 1.70, az_ - 3.20)
+            look = (BUS[0] + 0.60, 0.95, BUS[1] + 0.90)
+        bb["cam"] = cam
+        bb["look"] = look
+        bb["ayaw"] = math.atan2(cam[0] - ax_, cam[2] - az_)
 
     caps = []
     for bb in beats:
