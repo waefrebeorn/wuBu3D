@@ -3,6 +3,7 @@
 
 #include "../src/wu_mesh.h"
 #include "../src/wu_skin.h"
+#include "../src/wu_ik.h"   /* ik2: the ankle is placed, the knee is solved */
 #include "../src/wu_render.h"
 
 #include <math.h>
@@ -24,6 +25,8 @@ struct FilmCast {
     int       slots;
     V3        origin;
     float     scale;
+    int       leg[2][3];   /* hip, knee, ankle — found by name, -1 when the rig has no such joint */
+    int       arm[2][3];   /* upper arm, lower arm, hand — the swing needs all three (see cast_arm_joints) */
 };
 
 void cast_look_default(CastLook *l)
@@ -123,6 +126,12 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     if (look->face) build_face(m, o, u, look->face == 1);
 }
 
+static int joint_named(const FilmCast *c, const char *name)
+{
+    for (int i = 0; i < c->sk.n && i < WU_RIG_JOINTS; ++i) if (strcmp(c->sk.name[i], name) == 0) return i;
+    return -1;
+}
+
 FilmCast *cast_new(V3 origin, float scale)
 {
     CastLook look;
@@ -150,6 +159,22 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     if (!c->W || !c->mats || !c->pos) { cast_free(c); return NULL; }
 
     for (int i = 0; i < c->sk.n; ++i) { c->rest[i] = c->sk.j[i].pos; c->posed_j[i] = c->sk.j[i].pos; }
+
+    /* The limbs, by the names the autorig gives them. An index written here (9, 10, 11) is a copy of that module's
+       internal order: the day the autorig gains a joint, the walk drives somebody's head. */
+    for (int s2 = 0; s2 < 2; ++s2)
+        for (int k = 0; k < 3; ++k) c->leg[s2][k] = -1;
+    for (int s2 = 0; s2 < 2; ++s2) for (int k = 0; k < 3; ++k) c->arm[s2][k] = -1;
+    {
+        static const char *leg_name[2][3] = {
+            { "LUpperLeg", "LLowerLeg", "LFoot" }, { "RUpperLeg", "RLowerLeg", "RFoot" } };
+        static const char *arm_name[2][3] = {
+            { "LUpperArm", "LLowerArm", "LHand" }, { "RUpperArm", "RLowerArm", "RHand" } };
+        for (int s2 = 0; s2 < 2; ++s2) {
+            for (int k = 0; k < 3; ++k) c->leg[s2][k] = joint_named(c, leg_name[s2][k]);
+            for (int k = 0; k < 3; ++k) c->arm[s2][k] = joint_named(c, arm_name[s2][k]);
+        }
+    }
 
     /* vertex positions in a flat array, as the skinning API wants them */
     for (int q = 0; q < c->body.n; ++q)
@@ -353,5 +378,91 @@ int cast_draw(FilmCast *c, Frame *f, Cam *cam)
     if (!c || !f || !cam) return 0;
     M4 id = m4_identity();
     draw_mesh_deferred(f, cam, &c->posed, id, 0);
+    return c->posed.n;
+}
+
+/* ---- the legs, solved -----------------------------------------------------------------------------
+
+   `ik2` solves a two-bone limb in a plane. A leg in a walk lives in the sagittal plane, and a pitch about x
+   PRESERVES x exactly, so the (z, y) plane is not an approximation of the 3D problem: it is the same problem with
+   the invariant coordinate factored out. The lengths used are therefore the IN-PLANE lengths, not the 3D ones —
+   using the 3D length here would make the chain's projected length too long and the "solved" knee would sit
+   slightly off the reachable circle, which is a skate of a few millimetres per step and invisible until it is
+   measured.
+
+   Each joint's rotation in solve_pose() is applied to its OWN rest offset, so the pitches written here are
+   ABSOLUTE angles of that segment in the plane, not angles relative to the parent. That is why the knee gets the
+   shin's angle and the ankle gets it again: the chain is three absolute segment angles, and the third one is what
+   puts the end effector on the target. */
+
+static float ang_zy(float dz, float dy) { return atan2f(dz, dy); }   /* angle of (dz, dy) in the plane */
+static float wrap_pi(float a)
+{
+    while (a > PI) a -= TAU;
+    while (a < -PI) a += TAU;
+    return a;
+}
+
+int cast_leg_joints(const FilmCast *c, int side, int *hip, int *knee, int *ankle)
+{
+    if (!c || side < 0 || side > 1) return 0;
+    if (c->leg[side][0] < 0 || c->leg[side][1] < 0 || c->leg[side][2] < 0) return 0;
+    if (hip) *hip = c->leg[side][0];
+    if (knee) *knee = c->leg[side][1];
+    if (ankle) *ankle = c->leg[side][2];
+    return 1;
+}
+
+int cast_arm_joints(const FilmCast *c, int side, int *upper, int *lower, int *hand)
+{
+    if (!c || side < 0 || side > 1) return 0;
+    if (c->arm[side][0] < 0) return 0;
+    if (upper) *upper = c->arm[side][0];
+    if (lower) *lower = c->arm[side][1];
+    if (hand)  *hand = c->arm[side][2];
+    return 1;
+}
+
+float cast_leg_ik(FilmCast *c, int side, float target_z, float target_y)
+{
+    if (!c || side < 0 || side > 1) return -1.0f;
+    int hi = c->leg[side][0], ki = c->leg[side][1], fi = c->leg[side][2];
+    if (hi < 0 || ki < 0 || fi < 0) return -1.0f;
+
+    V3 H = c->rest[hi], K = c->rest[ki], F = c->rest[fi];
+    float l1 = sqrtf((K.y - H.y) * (K.y - H.y) + (K.z - H.z) * (K.z - H.z));
+    float l2 = sqrtf((F.y - K.y) * (F.y - K.y) + (F.z - K.z) * (F.z - K.z));
+    if (!(l1 > 1e-5f) || !(l2 > 1e-5f)) return -1.0f;
+
+    V2f root = { H.z, H.y }, tgt = { target_z, target_y }, elbow;
+    /* The knee leads FORWARD (+z). A knee that folds the other way is a bird's leg, and the sign is the whole
+       difference: ik2 puts the elbow on one side of the root->target line or the other, and nothing else changes. */
+    V2f end = ik2(root, tgt, l1, l2, -1, &elbow);
+
+    float rest1 = ang_zy(K.z - H.z, K.y - H.y), rest2 = ang_zy(F.z - K.z, F.y - K.y);
+    float now1  = ang_zy(elbow.x - root.x, elbow.y - root.y);
+    float now2  = ang_zy(end.x - elbow.x, end.y - elbow.y);
+
+    /* WHICH joint turns which segment. solve_pose() rotates the offset from a joint's PARENT to the joint by
+       that joint's own rotation, so the thigh (hip -> knee) is oriented by the KNEE's pitch and the shin
+       (knee -> ankle) by the ANKLE's. Writing the thigh's angle onto the hip turned the hip about the torso and
+       left the thigh on the shin's angle: the ankle landed 26 cm from its target with a "0.00000" residual,
+       because the residual is the SOLVER's, not the rig's. The first version of this function had that off by one
+       level and the probe caught it by comparing the placed ankle to the target after cast_apply_pose. */
+    c->rot[hi] = 0.0f; c->rot[ki] = 0.0f; c->rot[fi] = 0.0f;
+    c->pit[hi] = 0.0f;                       /* the hip stays where the torso puts it */
+    c->pit[ki] = wrap_pi(now1 - rest1);      /* the thigh */
+    c->pit[fi] = wrap_pi(now2 - rest2);      /* the shin */
+
+    float ex = end.x - tgt.x, ey = end.y - tgt.y;
+    return sqrtf(ex * ex + ey * ey);
+}
+
+/* The authored body, translated. See the header: the film's body is in world space already, so a stride is a
+   delta and the shadow pass has to be told the same delta. */
+int cast_draw_shift(FilmCast *c, Frame *f, Cam *cam, V3 shift)
+{
+    if (!c || !f || !cam) return 0;
+    draw_mesh_deferred(f, cam, &c->posed, m4_trs(shift, 0.0f, 1.0f), 0);
     return c->posed.n;
 }

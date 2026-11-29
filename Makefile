@@ -203,7 +203,7 @@ tilebench: $(OBJS)
 .PHONY: film_lua
 film_lua: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_sky_gate: item 17's gate. The record carries a backdrop per shot; this proves the pass reaches the picture and
@@ -216,8 +216,22 @@ film_sky_gate: film_lua film_lua_nosky
 .PHONY: film_lua_nosky
 film_lua_nosky: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# gait_gate: item 18's gate. The walk lives in tools/ (film_gait.c), so the unit suite cannot own it — it owns the rig
+# (wu_tests_rig_33). This builds the walk twice: the shipped build, which places the ankle and solves the knee with
+# `ik2`, and a control with the solver compiled out that swings the legs as angles with the knees locked. The planted
+# foot must not move in the first and must skate in the second, on the same clip and the same body.
+.PHONY: gait_gate
+gait_gate: build/gait_gate build/gait_gate_noik
+	@sh tools/gait_gate.sh build/gait_gate build/gait_gate_noik
+
+build/gait_gate: $(OBJS) tools/gait_gate.c tools/film_cast.c tools/film_gait.c
+	$(CC) $(CFLAGS) -Isrc -Itools -Dg_pass=gg_pass -Dg_fail=gg_fail -o $@ tools/gait_gate.c tools/film_cast.c tools/film_gait.c $(SHIP_OBJS) -lm -lpthread
+
+build/gait_gate_noik: $(OBJS) tools/gait_gate.c tools/film_cast.c tools/film_gait.c
+	$(CC) $(CFLAGS) -Isrc -Itools -Dg_pass=gg_pass -Dg_fail=gg_fail -DWU_GAIT_NO_IK -o $@ tools/gait_gate.c tools/film_cast.c tools/film_gait.c $(SHIP_OBJS) -lm -lpthread
 
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
 # 1080x1920, and a vertical film is not a crop of a wide one — the composition changes. 540x960 is the iteration size.
@@ -225,7 +239,7 @@ film_lua_nosky: $(OBJS)
 film_vert: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
-	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # cmp_y4m: the pixel meter — score = fraction of channel samples within TOL of a reference (docs/METER.md).
@@ -239,7 +253,7 @@ cmp_y4m:
 film_ref: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=216 -DWU_FILM_H=384 -DWU_FILM_FPS=30 \
-	      -o film_ref tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	      -o film_ref tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_full: the target's exact canvas and rate (1080x1920 @ 30), for the streamed meter. Output goes to stdout so
@@ -248,7 +262,7 @@ film_ref: $(OBJS)
 film_full: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=1080 -DWU_FILM_H=1920 -DWU_FILM_FPS=30 \
-	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_med: 540x960 @ 30 — the largest canvas whose whole 84 s fits in scratch as a y4m (2,525 x 1.55 MB = 3.9 GB),
@@ -257,7 +271,7 @@ film_full: $(OBJS)
 film_med: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
-	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_framing.c \
+	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # toon: the cartoon host. Owns staging (two characters, poses, mouths on the voice envelope) and
@@ -265,7 +279,7 @@ film_med: $(OBJS)
 .PHONY: toon
 toon: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -o toon tools/toon.c tools/film_sets.c tools/film_light.c tools/film_post.c \
-	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_gait.c tools/film_framing.c $(SHIP_OBJS) -lm
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.
@@ -307,9 +321,10 @@ abi_gate: lib
 # from zero — which is a drift no unit test could see because each description was internally consistent.
 .PHONY: lua_gate
 lua_gate: film_lua
-	@./film_lua /tmp/gate_c.y4m /tmp/gate_c.wav >/dev/null 2>&1
-	@./film_lua /tmp/gate_l.y4m /tmp/gate_l.wav --lua=examples/film.lua >/dev/null 2>&1
-	@cmp -s /tmp/gate_c.y4m /tmp/gate_l.y4m && echo "lua_gate: PASS (C record == Lua record, $$(wc -c </tmp/gate_c.y4m) bytes)" || \
+	@O=$${TMPDIR:-/tmp}; mkdir -p "$$O"; \
+	 ./film_lua "$$O/gate_c.y4m" "$$O/gate_c.wav" >/dev/null 2>&1; \
+	 ./film_lua "$$O/gate_l.y4m" "$$O/gate_l.wav" --lua=examples/film.lua >/dev/null 2>&1; \
+	 { cmp -s "$$O/gate_c.y4m" "$$O/gate_l.y4m" && echo "lua_gate: PASS (C record == Lua record, $$(wc -c <"$$O/gate_c.y4m") bytes)"; } || \
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
 # size_gate: "no monolithic files" as a number. Fails on any hand-written file over 600 lines and prints the largest.
@@ -391,7 +406,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate wet_gate flags_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

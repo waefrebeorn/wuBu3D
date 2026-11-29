@@ -265,7 +265,11 @@ void wu_test_ao_30(void)
             AoParams p = {0.6f, 1.0f, 16};
             AoStats st;
             double best = 1e9;
-            for (int k = 0; k < 3; ++k) {
+            /* The MINIMUM of a timing run is the estimate; three samples of it were not, on a box that also runs a
+               cluster: load average 2.4 against 4 cores moved the best-of-three between 594 and 949 ns/px and this
+               check failed about one run in three at a threshold of 800. Eight samples costs 2 s and reports the
+               machine rather than the neighbours. The threshold is unchanged. */
+            for (int k = 0; k < 8; ++k) {
                 struct timespec t0, t1;
                 clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t0);
                 ao_pass(&big, &bcam, &p, &st);

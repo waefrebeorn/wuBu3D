@@ -76,6 +76,35 @@ void  cast_apply_pose(FilmCast *c);
    this is what puts two characters in one room without rebuilding either of them. */
 int   cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw);
 
+/* Translate the authored body by a delta. The film builds its body AT the spot the shot composed around, so the
+   buffer the shadow pass reads is already in world space; a gait that moves the body is therefore a shift and not a
+   placement, and the shadow has to be handed the same shift or the character walks out of his own shadow. */
+int   cast_draw_shift(FilmCast *c, Frame *f, Cam *cam, V3 shift);
+
+/* ---- the legs, solved ------------------------------------------------------------------------------
+
+   A stride is not two arms swinging: it is a foot that does not slide, and the way to get that is to place the
+   ANKLE and solve the knee, not to swing the whole leg about the hip. The engine's two-bone solver (`ik2`, in
+   `wu_ik`) closes a limb analytically in a plane; a leg in a walk moves in the sagittal plane, so the plane is
+   (z, y) and the solve is exact rather than iterative.
+
+   The rig is found by NAME: `skin_autorig`'s joint order is that module's business, not this one's. Sides are
+   0 = left, 1 = right. */
+
+/* Which joints the leg/arm is. Returns 0 when the rig has no such names (a body the autorig resolved differently). */
+int   cast_leg_joints(const FilmCast *c, int side, int *hip, int *knee, int *ankle);
+/* The arm is a CHAIN of three joints (upper, lower, hand) and solve_pose() gives each joint its own ABSOLUTE angle,
+   so an arm that swings has to write all three: rotating the shoulder alone moves the shoulder and leaves the rest of
+   the arm hanging where it was. That is the rig's convention, not a bug — the first arm swing travelled 5 mm and the
+   measurement is the only reason it was noticed. */
+int   cast_arm_joints(const FilmCast *c, int side, int *upper, int *lower, int *hand);
+
+/* Put one ankle at (target_z, target_y) in the body's own frame and solve the knee for it. Both rotations are
+   written to the rig; the caller still calls cast_apply_pose(). Returns how far the ankle missed the target, in
+   metres — 0 when the target was inside the leg's reach, and the straightening distance when it was not. A caller
+   that ignores the return value cannot tell a solved step from a skate. */
+float cast_leg_ik(FilmCast *c, int side, float target_z, float target_y);
+
 /* The scale the body was built at — mouth offsets and joint classification are in these units. */
 float cast_scale(const FilmCast *c);
 

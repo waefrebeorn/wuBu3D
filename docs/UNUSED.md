@@ -1,9 +1,9 @@
 # Modules the product never calls
 
-**15 of 50 modules have no production consumer** — computed, not eyeballed:
+**12 of 52 modules have no production consumer** — computed, not eyeballed:
 
 ```sh
-python3 tools/usage_audit.py          # 353 public functions: 142 production, 167 tests-only, 44 never called
+python3 tools/usage_audit.py          # 379 public functions: 164 production, 173 tests-only, 42 never called
 python3 tools/dead_modules.py         # gates the module list against docs/dead_modules.baseline
 ```
 
@@ -26,8 +26,8 @@ scope error that reads exactly like a finding.
 | `wu_cloth` | 5 | cloth sim | a hanging panel would give the shot motion; not wired |
 | `wu_vis` | 9 | order-independent transparency | nothing is translucent except additive dust, which needs no sorting |
 | ~~`wu_skin`~~ | 14 | LBS/DQS skinning, auto-rig | **RESOLVED** — `tools/film_cast.c` auto-rigs a six-box body (15 joints, one root), weights it by bone distance and skins it with `skin_lbs` every frame. It left the dormant list when it gained a production consumer, which is what `dead_modules` enforces |
-| `wu_anim` | 6 | clips, playback, events | no skeleton to pose |
-| `wu_ik` | 3 | two-bone IK | no characters |
+| ~~`wu_anim`~~ | 6 | clips, playback, events | **RESOLVED (item 18)** — `tools/film_gait.c` keys the walk as a `Clip` (four channels, 1.2 s, looping) and samples it by absolute time; `wu_anim`'s `MAX_CH` of 4 is why the gait is one leg's curve plus the arm, with the second leg half a cycle out of phase |
+| ~~`wu_ik`~~ | 3 | two-bone IK | **RESOLVED (item 18)** — `cast_leg_ik` places each ankle and solves the knee with `ik2` in the sagittal plane; the planted foot moves **0.0 mm** over its stance, against **347.4 mm** for the knee-locked control |
 | `wu_nav` | 4 | navmesh paths | nothing moves under its own direction |
 | `wu_sim` | 4 | boids, springs, integration | `wu_cartoon`'s spring is the one that got wired |
 | `wu_grab` | 6 | grab/snap placement | a level-editing helper; needs a glass object it can refract |

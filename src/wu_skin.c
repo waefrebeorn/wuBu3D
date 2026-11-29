@@ -333,7 +333,10 @@ int skin_autorig(const Mesh *m, Skeleton *out)
         float cy = lo.y + bf[j] * h;
         float bw = h * 0.045f;
         float sx = 0.0f, sz = 0.0f, sxl = 0.0f, sxr = 0.0f;
-        int cnt = 0, cnl = 0, cnr = 0;
+        int cnt = 0, cnl = 0, cnr = 0, wide = 0;
+        for (;;) {
+        sx = sz = sxl = sxr = 0.0f;
+        cnt = cnl = cnr = 0;
         for (int i = 0; i < nv; ++i) {
             V3 p = m->q[i / 4].v[i % 4];
             if (p.y < cy - bw || p.y > cy + bw) continue;
@@ -342,7 +345,14 @@ int skin_autorig(const Mesh *m, Skeleton *out)
             /* arms are the outboard cluster, legs the inboard one. Without this split the hip band
                averages in the hands, which hang to hip height, and pushes both hips to arm width. */
             int leg_band = (j >= 9);
-            float lim = 0.175f * h;
+            /* The boundary between the arm column and the leg column, as a fraction of height. It was 0.175, which
+               is 1 cm INSIDE this body's own leg: the leg's outer corner sits at 0.182h, so the band kept the inner
+               corner and both knees landed at x = +-0.05 — on the midline, with a thigh that leaned 0.19 m inward
+               over 0.31 m of height. The two columns overlap on this body (the arm's inner face is 0.159h, the
+               leg's outer face 0.182h), so no single number separates them everywhere; 0.19 keeps the whole leg
+               column together, and the price is that the arm joints sit on the arm's OUTER face instead of its
+               centre — 3 cm, on a limb 7.5 cm wide, on a character 180 px tall. */
+            float lim = 0.19f * h;
             int in_zone = leg_band ? (fabsf(x) < lim) : (fabsf(x) > lim);
             if (!in_zone) continue;
             /* Sides by SIGN of x: the mean of |x| over a symmetric body is zero. The dead band is TINY
@@ -351,6 +361,18 @@ int skin_autorig(const Mesh *m, Skeleton *out)
                into no man's land, cnl stayed zero, and BOTH hip joints collapsed onto the spine at x = 0. */
             if (x < -0.01f * h) { sxl += x; cnl++; }
             else if (x > 0.01f * h) { sxr += x; cnr++; }
+        }
+        /* A band that contains no vertex is not a joint at height cy — it is a joint at the ORIGIN: `pz`
+           stayed 0 and `px` stayed 0, so the joint landed at (midx, cy, 0) wherever the body happened to be.
+           Ten of this body's fifteen bands were empty, because a box has vertices only at its corners and the
+           bands are 4.5% of height wide: both hips, both knees, the whole spine and both upper arms sat two
+           metres outside the character. Nothing showed it — an idle pose rotates the arms about their own
+           vertical and the bone matrices are rest->posed — until a walk asked a knee where it was.
+           The band therefore GROWS until it holds geometry, in 10% steps: the first non-empty band is the
+           nearest cluster of vertices to the joint's height, which is what the fraction was trying to name. */
+        if (cnt > 0) break;
+        if (++wide > 40) break;               /* nothing anywhere near: keep the old fallback rather than spin */
+        bw *= 1.1f;
         }
         float px = cnt ? sx / (float)cnt : 0.0f;
         float pz = cnt ? sz / (float)cnt : 0.0f;
@@ -365,6 +387,10 @@ int skin_autorig(const Mesh *m, Skeleton *out)
         int left = (j >= 3 && j <= 5) || (j >= 9 && j <= 11);
         int right = (j >= 6 && j <= 8) || (j >= 12);
         float x = (left || right) ? (left ? sidex_l : sidex_r) : px;
+        /* A limb joint whose band has geometry NONE of which is in its own column (the hands, which on this body
+           hang level with the hips) used to fall back to the spine: two hands inside the pelvis. There is no arm
+           at that height to measure, so the only honest answer is the joint it hangs from. */
+        if (j >= 3 && cnl == 0 && cnr == 0) x = out->j[parents[j]].pos.x - midx;
         out->j[j].pos = v3(midx + x, cy, pz);
         out->j[j].parent = parents[j];
         int c = 0;

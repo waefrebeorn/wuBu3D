@@ -18,9 +18,137 @@ Rules:
 
 ## OPEN
 
-(nothing open — item 17 is done below.)
+### 19. The box carries a film lane the repo has never seen — and it does not fit the size gate
+
+Found while publishing item 18, left alone deliberately.
+
+`tools/film_sets.c` in this box is **802 lines** against the 600-line `size_gate` limit, and the 343 extra lines are a
+whole other lane: `WU_SET_RAIL` (the 1830s/1914/1920 signal history), `WU_SET_CITY` (MAIN STREET), `WU_SET_WORKSHOP`,
+plus `tools/film_rail.c`, `film_light.c` branches for them, the short/why/film2/film4 Makefile targets and their
+`*_script.h` files. None of it is in `github.com/waefrebeorn/wuBu3D`: the published `tools/film_sets.c` is 459 lines
+and has been since 4c3947c.
+
+So the box and the repo disagree, and the publish script MIRRORS the box — running it unmodified would push the 802-line
+file and turn `size_gate` red in the repo. Item 18 was therefore published file by file (its own diff only), and this
+item is the decision that has been deferred twice:
+
+- **import it and split it** — the street/rail/workshop sets become `tools/film_street.c` behind one entry point, the
+  FilmSets fields they touch get accessors (the handle stays opaque), and `film_sets.c` drops under 600. Then a normal
+  publish works again. The cost is that the split has to be verified against the shots those sets render, which means
+  rendering them, and this box has no baseline for those films.
+- **or drop it** — if the lane is abandoned, say so and delete it from the box, so the mirror is honest again.
+
+Either way the next publish must not be a blind mirror. `docs/WORKQUEUE.md` rule 5 assumes the box IS the product; that
+assumption is what broke.
 
 ## DONE
+
+### 18. The walk found the rig: ten of fifteen joints were at the world origin — DONE
+
+`docs/GAPS.md` D1 closed with the sentence "the body exists, the motion does not": `wu_skin` had a production caller
+since the cast landed, `wu_anim` and `wu_ik` were still in `docs/dead_modules.baseline` with the reason "no skeleton to
+pose". The item was to give the cast a walk — a `wu_anim` clip for the rhythm, `ik2` for the stance. The walk then
+asked the rig where its knee was, and the answer was `(0, 0, 0)`.
+
+**The autorig was measuring bands a box body has no vertices in.** Each joint's position is the mean of the vertices
+inside a band 4.5% of the body's height wide, centred on that joint's fraction of the height. A box has vertices only
+at its corners, and the fractions do not land on them: **ten of the fifteen bands were empty**, and an empty band left
+`px` and `pz` at zero instead of at the body — so both hips, both knees, both upper arms and the whole spine sat at
+`(midx, cy, 0)`, two metres outside a character built at z = −2. It never showed: the idle pose rotates the arms about
+their own vertical, the bone matrices are rest→posed, so a wrong rest cancels out, and the weights are normalised. The
+first walk printed a **shin 2.019 m long on a 1.70 m body** and a knee 83.9° bent that never changed.
+
+Three fixes in `skin_autorig`, each forced by a measurement:
+
+- **an empty band grows until it holds geometry** (10% steps, first non-empty cluster wins) — the fraction was a guess
+  at where the joint is; the vertices are where it actually is. Ten joints moved from z = 0 to z = −2.000.
+- **the arm/leg boundary is 0.19h, not 0.175h.** 0.175 is 1 cm inside this body's own leg: the leg's outer corner is at
+  0.182h, so the band kept the inner corner and put both knees at x = ±0.05 — on the midline, with a thigh leaning
+  0.19 m inward over 0.31 m. The columns overlap on this body (the arm's inner face is 0.159h), so no number separates
+  them everywhere; 0.19 keeps the leg column whole and costs the arms their inner face.
+- **a limb joint with no geometry in its own column inherits its parent's x.** The hands hang level with the hips on
+  this body, so their band holds only leg vertices; the spine was the old fallback, i.e. two hands in the pelvis.
+
+**The rig's pitches are absolute, and the first solver was off by one joint.** `solve_pose` orients the offset from a
+joint's PARENT to the joint with that joint's own rotation, so the thigh is turned by the KNEE and the shin by the
+ANKLE. Written the other way (thigh angle on the hip, shin angle on the knee) the ankle landed **26 cm** from its
+target while `cast_leg_ik` returned a residual of `0.00000` — the residual is the solver's, not the rig's. The probe
+that caught it compared the placed ankle to the target *after* `cast_apply_pose`; the return value could not.
+
+**What the walk is now.** `tools/film_gait.c` holds one leg's cycle as a `wu_anim` `Clip` — 1.2 s, looping, four
+channels (`foot_z`, `foot_lift`, `body_y`, `arm`; `MAX_CH` is 4, and a symmetric walk needs no second foot curve). The
+second leg is the same curve half a cycle later, the second arm is its negation. `cast_leg_ik` places the ankle at the
+keyed position and solves the knee with `ik2` in the sagittal plane — exact rather than iterative, because a pitch
+about x preserves x, so the (z, y) problem *is* the 3D problem with the invariant factored out.
+
+**The body drop is not decoration, it is the reach budget.** The rest leg is nearly straight (hip→ankle 0.547 m against
+a reach of 0.553 m), so at standing height the ankle has 6 mm of horizontal travel before the target is out of reach —
+`ik_reachable` false on the first frame of every stride. The clip's `body_y` (0.018..0.055 m) is what buys the stride:
+the ground rises in the body's frame, the knee folds, and the ankle reaches a 0.185 m stride with **0 of 193 frames
+off-reach**. A deeper drop bends the knee further for nothing visible — the hip drop is 2-5 cm on a 1.7 m figure while
+the *angle* swings 24–70° — which is the same lesson as item 16's sun: the number that matters is the one in the frame.
+
+**And the character's shadow was one frame behind his body.** `film_draw_subframe` handed the set the mesh *before*
+posing it, so the shadow map was built from the previous frame's pose. At an idle's amplitude that is invisible; at a
+stride it is 2 cm of lag on every frame. Posing before the set is the whole fix.
+
+**Wiring.** `--cast` stands on his mark in the three room shots and walks in the closing exterior — the shot with
+continuous ground, which is the same reason item 17 put the backdrop there. `FilmDrawReq.cast_walk` says which;
+`cast_draw_shift` and the shadow's `extra_pos` get the same delta, so the shadow follows.
+
+**Gate (`make gait_gate`, shipped build vs `-DWU_GAIT_NO_IK`):**
+
+```
+  ik: gait_gate: clip "walk" 1.200 s, 4 channels; stride 0.370 m over a 0.72 s stance -> 0.514 m/s
+  ik: gait_gate: 193 frames over two cycles: knee 24.2..70.6 deg, body drop 0.018..0.055 m, worst ankle miss 0.0000 mm, 0 off-reach frames
+  ik: gait_gate: planted foot drift over 117/116 stance samples: 0.0 mm L, 0.0 mm R; foot leaves the ground by 0.0 / 0.0 mm
+  ik: gait_gate: left hand travels 0.326 m and moves AGAINST the left foot
+  ik: gait_gate: silhouette 240x360, 6 phases: 9303 px [63..295] 9144 px [59..290] 8430 px [59..294] 8790 px [62..299] 8867 px [59..295] 8781 px [59..295]
+  fk: gait_gate: planted foot drift over 117/116 stance samples: 347.4 mm L, 347.4 mm R; foot leaves the ground by 61.4 / 61.4 mm  [FK CONTROL: knee locked, angle-keyed]
+  poses differ: 94b99578 vs d9efe51b
+gait_gate: PASS (planted foot 0.0/0.0 mm over the stance, knee-locked control skates 347.4/347.4 mm on the same clip)
+```
+
+The control is the cycle every animation tutorial teaches — the leg swung as a sine, the knee locked — and it skates
+**347.4 mm** per stance while lifting the foot **61.4 mm** off the ground. It is the model the item replaces, and the
+gate fails on it: drift, ground contact, off-reach count, arm phase, and a pose hash that must differ.
+
+The unit suite cannot own the walk (it lives in `tools/`, which the suite does not link), so it owns the rig instead:
+`src/wu_tests_rig_33.c` asserts, for two bodies at two arbitrary positions, that **every joint is inside the mesh's
+own bounding box**, that the spine is on the centre line, that each leg is three joints in one sagittal plane with a
+shin under 0.25 of the height, that the ankle is under its own hip, that the arm is outboard of the hip and descends,
+and that two autorigs of the same mesh agree bit for bit. On the pre-item tree that file reports **ten joints outside
+the body** and a shin of 2.019 m.
+
+**In the film (`film_lua --cast`):**
+
+```
+film_cut: cast rigged from 15 joints
+film_cut: shot 3 gait: 1.23 m travelled in 2.40 s at 0.51 m/s; knee 28..66 deg; worst ankle miss 0.0000 mm; 0/25 frames out of reach
+```
+
+**Verification:** suite **570 passed, 0 failed** (+44, item 17 printed 526); host **26 passed, 0 failed**; `make check`
+**EXIT=0** except `size_gate`, which fails on **`tools/film_sets.c` at 802 lines** — a file this item did not touch and
+whose extra 343 lines (rail, main-street and workshop sets, plus `tools/film_rail.c` and the short/why/film2/film4
+targets) exist only in this box and have never been published. That divergence is item 19, not this one, and it is why
+this item was published selectively (its own files only) instead of by mirroring the box tree: `make check` in the
+published tree is green, and the box's extra lane stays where it is until somebody decides its split. Every other gate: pedantic **149 TUs / 0 warnings**, headers 57, test_census, dead_modules **12 of
+52** (was 14 — `wu_anim` and `wu_ik` left the list), alloc_check, include_check, opaque_check, host_gate 26, abi_gate,
+lua_gate **51,094,467 B** (the film bytes are unchanged), film_sky_gate, gait_gate, wet_gate **6.40 s / 6.00 s**,
+flags_gate, dupcheck 0.
+
+The demo without `--cast` is byte-identical (`wu3d.ppm` md5 `35e2c487…`), so nothing outside the character moved.
+
+**Published selectively:** the box tree is not the published tree (item 19), so this item's files were copied into the
+clone and committed one by one — `src/wu_skin.c`, `src/wu_tests_rig_33.c`, `src/wu_tests.c`, `src/wu_tests_ao_30.c`,
+`tools/film_cast.{c,h}`, `tools/film_gait.{c,h}`, `tools/film_draw.{c,h}`, `tools/film_cut.c`, `tools/gait_gate.c`,
+`tools/gait_gate.sh`, `Makefile` (hand-patched onto the repo's, because the box's Makefile also carries item 19's
+targets), `docs/WORKQUEUE.md`, `docs/GAPS.md`, `docs/UNUSED.md`, `docs/dead_modules.baseline`.
+
+**One maintenance fix found while getting there:** `ao cost` failed about one run in three at 949 ns/px on this box
+(load average 2.4 against 4 cores) because it took the best of THREE timing samples, and a minimum over three samples
+under contention is not a minimum. It now takes the best of eight — the same threshold, 800 ns/px, printed at 441–576
+in three consecutive clean runs. The suite had been green-by-luck, which is not green.
 
 ### 17. The sky had a pass and no field on the record — DONE
 

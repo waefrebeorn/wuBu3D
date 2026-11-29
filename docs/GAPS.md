@@ -15,7 +15,7 @@ to a film; ours is furniture in a room.
 
 | reference feature | engine capability | evidence | verdict |
 |---|---|---|---|
-| A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | `wu_skin` now has a production caller (`tools/film_cast.c`: auto-rig, distance weights, LBS per frame); `wu_anim` and `wu_ik` are still in `docs/dead_modules.baseline` — **"no skeleton to pose"** | **partly closed** — the body exists, the motion does not |
+| A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | all three now have production callers: `tools/film_cast.c` rigs and skins the body, `tools/film_gait.c` keys the walk as a `wu_anim` `Clip` and places each ankle with `ik2` — the planted foot moves **0.0 mm** over a stance against **347.4 mm** for the knee-locked control, and `wu_tests_rig_33` holds the rig to "every joint inside the body" after ten of fifteen were found at the world origin | **closed for one character** — there is no cast of *several*, and the walk is the only clip |
 | Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | baseline: **"no scatter pass"**; the tower film puts 100s of instances in frame | **dormant** |
 | Secondary motion (hair, cloth, hanging signs) | `wu_cloth` (5 API) | `grep cloth_ tools/*.c` → **no callers** | **dormant** |
 | Depth of field / rack focus | `wu_dof` | module exists; **no caller in `tools/`**, and no `--dof` among the 15 flags in `film_opts.c` | **unwired** |
@@ -46,18 +46,23 @@ to a film; ours is furniture in a room.
 
 ## D. Order to close them
 
-1. **A character** — `wu_skin` + `wu_anim` + `wu_ik` on one blocky body, posed in the existing three shots. Largest visual
-   difference from all five references, and it unblocks three dormant modules at once.
-2. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done** (items 16–17). The body
+1. ~~**A character**~~ **Done** (item 18, on the cast built before it). `wu_skin` rigs and skins one blocky body;
+   `tools/film_gait.c` gives it a walk from a `wu_anim` clip and `wu_ik` keeps the stance foot planted — **0.0 mm**
+   of drift over a stance, against **347.4 mm** for the knee-locked control. The walk is what found the autorig's
+   joints sitting at the world origin (ten of fifteen), which is the same lesson one layer down: a rig is numbers,
+   and numbers that were never checked are a guess with a name.
+2. **A second body and a second clip** — the two-hander is the format's unit. `cast_draw_at` places a second body;
+   nothing yet poses it differently, and the walk is the only clip in the tree.
+3. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done** (items 16–17). The body
    is a radiance function (`src/wu_sky.c`), not a quad; the per-shot record field is `FilmShot.sky`, converted by
    `sky_from_film()` and applied in `film_draw_subframe` before the post chain. Both descriptions carry it —
    `tools/film_desc.c` and `examples/film.lua` — and `lua_gate` at **51,094,467 B** is what proves they agree. The
    room shots had no background pixel to paint (the stage wall fills the frame), so the film now ends on an exterior,
    which is the shot the backdrop was for.
-3. **Shot count** — 20–30 shots over 30–45 s on the record we already have, so the cut rhythm matches.
-4. **HUD** — a second overlay path beside captions.
-5. **Crowds (`wu_scatter`) and DOF** — once there is geometry worth instancing and focusing on.
-6. **Narration** — last, and honestly not a C11 renderer feature; it is an asset-pipeline step.
+4. **Shot count** — 20–30 shots over 30–45 s on the record we already have, so the cut rhythm matches.
+5. **HUD** — a second overlay path beside captions.
+6. **Crowds (`wu_scatter`) and DOF** — once there is geometry worth instancing and focusing on.
+7. **Narration** — last, and honestly not a C11 renderer feature; it is an asset-pipeline step.
 
 ## Carried findings from the Python era (still true)
 

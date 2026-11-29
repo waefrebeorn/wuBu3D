@@ -1,16 +1,32 @@
 #include "film_draw.h"
 #include "film_light.h"
 #include "film_post.h"
+#include "film_gait.h"
 
 void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, int w, int h)
 {
-    film_build_set(f, cam, r->shot, r->sets, r->local, r->dur, r->glow_gain,
-                   r->cast ? cast_mesh(r->cast) : NULL, v3(0, 0, 0), r->night);
-
-    /* posed and skinned BEFORE shading, so the character is lit and shadowed like the set it stands in */
+    /* POSED FIRST, then the set. The set builds the shadow map from the mesh it is handed, and it used to be handed
+       the mesh before this frame's pose was applied — so the character's shadow was one frame behind his body. At an
+       idle's amplitude that is invisible; at a stride it is 2 cm of lag on every frame, and it showed up the moment
+       the walk existed to be measured. */
+    V3 shift = v3(0.0f, 0.0f, 0.0f);
     if (r->cast) {
-        cast_pose_idle(r->cast, r->t);
-        cast_draw(r->cast, f, cam);
+        if (r->cast_walk) {
+            GaitFrame gf;
+            gait_pose(r->cast, r->local, &gf);
+            shift = gf.body;
+        } else {
+            cast_pose_idle(r->cast, r->t);
+        }
+    }
+
+    film_build_set(f, cam, r->shot, r->sets, r->local, r->dur, r->glow_gain,
+                   r->cast ? cast_mesh(r->cast) : NULL, shift, r->night);
+
+    /* drawn after the set, before shading, so the character is lit and shadowed like the ground it stands on */
+    if (r->cast) {
+        if (r->cast_walk) cast_draw_shift(r->cast, f, cam, shift);
+        else               cast_draw(r->cast, f, cam);
     }
 
     shade_pass(f, cam);

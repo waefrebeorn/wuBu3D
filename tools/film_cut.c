@@ -31,6 +31,7 @@ to a sign without one of them looking wrong.
 #include "film_opts.h"
 #include "film_desc.h"
 #include "film_cast.h"
+#include "film_gait.h"
 #include "film_framing.h"
 #include "ref_profile.h"
 #ifdef WU_HAVE_WUA
@@ -272,7 +273,7 @@ int main(int argc, char **argv)
     if (o.to >= 0 || o.from > 0) { skip_hold = 0; }
     if (k0 > k1) { printf("film_cut: empty range %d..%d\n", k0, k1); k0 = k1 = 0; }
 
-    int rendered = 0, held = 0, last_shot = -1, sky_printed = -1;
+    int rendered = 0, held = 0, last_shot = -1, sky_printed = -1, gait_printed = -1;
     double t0 = now_ms(), t_write = 0.0;
     for (int k = k0; k <= k1; ++k) {
         float t = (float)k / (float)FPS;
@@ -402,6 +403,10 @@ int main(int argc, char **argv)
             FilmDrawReq dr;
             dr.fl = fl; dr.shot = &drawn; dr.sets = sets; dr.cast = cast;
             dr.local = local; dr.dur = dur; dr.glow_gain = glow_gain; dr.t = t;
+            /* A walk needs somewhere to walk. The three room shots are on a mark — the shot list composes around a
+               standing figure — and the closing exterior is the shot with continuous ground, which is the same reason
+               item 17 put the backdrop there. So the cast stands in the rooms and walks in the clearing. */
+            dr.cast_walk = (cast != NULL) && (set_now == WU_SET_WOODS);
             dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);
             dr.sky_st = &sky_st;
             film_draw_subframe(&f, &cam, &dr, lin, W, H);
@@ -415,6 +420,29 @@ int main(int argc, char **argv)
                    fr.shot, sky_st.pixels, W * H, sky_st.covered, sky_st.disc,
                    (double)(sky_st.lum_sum / (double)sky_st.pixels));
             sky_printed = fr.shot;
+        }
+        /* The walk, measured over the whole shot rather than sampled at one instant: one frame of a walk says
+           nothing, and the numbers a reader needs are the ones that hold across it — how far he travels, how deep
+           the knee goes, and whether any frame of the shot asked the leg for a target it could not reach. */
+        if (cast && set_frame == WU_SET_WOODS && fr.shot != gait_printed) {
+            float shot_dur = film_duration_of(fl, fr.shot);
+            float klo = 1e9f, khi = -1e9f, miss = 0.0f, last_adv = 0.0f;
+            int off = 0;
+            for (int i = 0; i <= 24; ++i) {
+                GaitFrame gf;
+                float lt = shot_dur * (float)i / 24.0f;
+                gait_pose(cast, lt, &gf);
+                if (gf.knee[0] < klo) klo = gf.knee[0];
+                if (gf.knee[0] > khi) khi = gf.knee[0];
+                if (gf.miss[0] > miss) miss = gf.miss[0];
+                if (gf.miss[1] > miss) miss = gf.miss[1];
+                if (gf.miss[0] > 1e-4f || gf.miss[1] > 1e-4f) off++;
+                last_adv = gf.advance;
+            }
+            printf("film_cut: shot %d gait: %.2f m travelled in %.2f s at %.2f m/s; knee %.0f..%.0f deg; worst ankle miss %.4f mm; %d/25 frames out of reach\n",
+                   fr.shot, (double)last_adv, (double)shot_dur, (double)gait_speed(),
+                   (double)(klo * 57.2958f), (double)(khi * 57.2958f), (double)(miss * 1000.0f), off);
+            gait_printed = fr.shot;
         }
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);
         /* Older BOTH are finished on the frame. Dust is scene, not post: splat before AA so the discs get the same edge
