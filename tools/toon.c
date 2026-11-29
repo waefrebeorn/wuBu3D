@@ -340,8 +340,19 @@ int main(int argc, char **argv)
            centimetre above their own floor. A planar projection is the right tool: hard-edged, one pass,
            and it lands exactly where the key says it should. */
         V3 ld = vnorm(v3(0.0f, -1.0f, -0.45f));
-        shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.0f, 0.52f);
-        shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.0f, 0.52f);
+        /* Only an actor the lens can see gets a shadow. A close-up on one of them still had the other's
+           silhouette lying across the bottom of the frame, which reads as a hole in the floor. */
+        {
+            float sx, sy, sz;
+            V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
+            cam_project(&c, va_, &sx, &sy, &sz);
+            if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
+                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.0f, 0.52f);
+            V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
+            cam_project(&c, vb_, &sx, &sy, &sz);
+            if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
+                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.0f, 0.52f);
+        }
 
         {
             float cap_a = 0.0f;

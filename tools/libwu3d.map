@@ -1,0 +1,23 @@
+/* libwu3d.so export list.
+   Without this the library exports 428 symbols — every internal function of the engine — and the ABI is then whatever
+   happens to be visible, which is not a contract: a .NET binding written against wu_shade_internal would link today and
+   break on any refactor. Here the surface is the 14 documented functions and nothing else. */
+WU3D_1 {
+    global:
+        wu_new;
+        wu_free;
+        wu_add_light;
+        wu_set_fog;
+        wu_prim;
+        wu_set_parent;
+        wu_set_pos;
+        wu_set_rot;
+        wu_set_scale;
+        wu_set_visible;
+        wu_node;
+        wu_render_ppm;
+        wu_run_src;
+        wu_run_file;
+    local:
+        *;
+};

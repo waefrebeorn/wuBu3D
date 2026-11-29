@@ -1,0 +1,11 @@
+# Documented near-duplicates: API variants that share token sets because they are the same shape by design.
+# Anything NOT listed here fails `make check`. Adding a line is a claim that the two functions should stay separate,
+# and the reason has to be on the line.
+cut_hold cut_set_hold          # getter and its setter; identical token sets, opposite directions
+exr_write_rgb exr_write_rgb_z  # two-line wrappers so callers never build a Passes struct themselves
+blur_rgb8_inplace blur_rgb_f32_inplace   # same algorithm, different element type
+text_face_draw text_face_to_buffer       # one blitter, two targets — that is the point of the module
+l_x l_y                        # two VM bindings for different fields; the shape is the API, the targets differ
+l_rot l_scale                  # same: rungs of the same binding table, not shared logic
+main main                      # wu3d (engine demo) and wu3d_host (ABI+Wua) are separate binaries; neither links both
+tex_quad tex_quad_emit          # same quad, two modes: one writes depth+colour, the other emits additively into the glow buffer
