@@ -78,6 +78,11 @@ reproducing the radius-0 value, a 1.5-texel pitch moving the lookup without clai
 `make vecctl`: **463 passed, 3 failed**, the counts reading `0 (want 4096)` twice and `0 (want 1)` for the build
 report. `wu3d_host` 17/0, `hello.lua` 17/0, full `-B` rebuild 0 warnings.
 
+Commit hygiene, the item-13 hazard again: another session working in the shared clone committed this change's `src/`
+half as part of its own `6b1486c` (a character-identity commit) at 03:45, so the publish commit `7e361ae` carries the
+docs, the tool and whatever else the mirror found. The published HEAD has the whole change and was re-verified from a
+fresh clone; the per-item commit sha is a bookkeeping label, not a boundary in this shared tree.
+
 
 ### 13. The sampler was entered to be told 1.0f — DONE
 The item said `shadow_at_n()` is an external per-pixel call "taken whether or not the frame has a shadow map". The
