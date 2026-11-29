@@ -17,6 +17,8 @@
 #include "film_desc.h"
 #include "ref_profile.h"
 
+#include <stdio.h>
+
 #include <string.h>
 
 void film_desc_words(WuFilm *fl)
@@ -103,7 +105,9 @@ void film_desc_ref(WuFilm *fl, int w, int h)
         s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
         float dur = REF_SHOTS[i].t1 - REF_SHOTS[i].t0;
         if (dur <= 0.0f) dur = 1.0f;
-        film_add(fl, dur, 1, &s);
+        /* A rejected shot must be visible. Twenty of twenty-eight were dropped once because the record's capacity was
+           smaller than the list and nobody read the return value. */
+        if (film_add(fl, dur, 1, &s) < 0) printf("film_desc: shot %d of %d REJECTED (record full)\n", i, REF_SHOT_COUNT);
     }
 }
 

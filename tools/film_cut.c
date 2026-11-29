@@ -129,7 +129,9 @@ int main(int argc, char **argv)
 #endif
 
     if (!fl) {
-        fl = film_new(8, (float)FPS);
+        /* The capacity has to fit the shot list, not a guess: `--ref` builds 28 shots from the measured profile, and a
+           capacity of 8 silently dropped twenty of them — the film came out 21.7 s instead of 84.2 s and said nothing. */
+        fl = film_new(o.ref ? REF_SHOT_COUNT + 4 : 8, (float)FPS);
     }
     if (!fl) { printf("film_new failed\n"); return 1; }
     if (o.ref) film_desc_ref(fl, W, H);      /* 28 shots at the target's own durations */
@@ -250,14 +252,23 @@ int main(int argc, char **argv)
     if (o.cast) {
         /* On the aim line of the sign shot (look x = -0.35), far enough back to be a figure in a room rather than a
            torso against the lens: the first placement at (0.55, 0, -1.15) filled the right third of the frame. */
-        cast = cast_new(v3(-0.55f, 0.0f, -2.35f), 1.0f);
+        cast = cast_new(v3(-1.75f, 0.0f, -2.05f), 1.0f);
         if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
         printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
     }
 
+    /* A frame range makes a full-resolution comparison possible at all: 1080x1920 is 6.22 MB per frame and the whole
+       film is 15.7 GB, which does not fit on this box. Rendering 60-frame chunks keeps each artefact ~370 MB.
+       A chunk cannot use the hold — the previous frame's buffer belongs to a chunk that was never rendered — so holds are
+       disabled for ranged runs and every frame is drawn. */
+    int k0 = o.from < 0 ? 0 : o.from;
+    int k1 = (o.to < 0 || o.to >= frames) ? frames - 1 : o.to;
+    if (o.to >= 0 || o.from > 0) { skip_hold = 0; }
+    if (k0 > k1) { printf("film_cut: empty range %d..%d\n", k0, k1); k0 = k1 = 0; }
+
     int rendered = 0, held = 0, last_shot = -1;
     double t0 = now_ms(), t_write = 0.0;
-    for (int k = 0; k < frames; ++k) {
+    for (int k = k0; k <= k1; ++k) {
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(fl, t);
         if (fr.shot < 0) break;

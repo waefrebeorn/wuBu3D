@@ -25,31 +25,95 @@ struct FilmCast {
     float     scale;
 };
 
-static void build_body(Mesh *m, V3 o, float s)
+void cast_look_default(CastLook *l)
+{
+    if (!l) return;
+    /* Ryan: orange curly hair, pale skin, white tee. The reference's identity is entirely hair + shirt colour. */
+    static const unsigned char shirt[3] = { 232, 232, 228 };
+    static const unsigned char pants[3] = { 62, 120, 66 };
+    static const unsigned char hair[3]  = { 226, 108, 30 };
+    static const unsigned char skin[3]  = { 228, 186, 156 };
+    memcpy(l->shirt, shirt, 3); memcpy(l->pants, pants, 3);
+    memcpy(l->hair, hair, 3);   memcpy(l->skin, skin, 3);
+    l->hair_style = 1;
+    l->face = 1;
+}
+
+/* Curly hair as a deterministic cluster of small boxes around the crown: a single box reads as a helmet, and the
+   reference's silhouette is a lumpy mass. Offsets come from an index, not a random seed, so two builds are identical. */
+static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
+{
+    static const float off[12][3] = {
+        {  0.00f, 0.20f,  0.00f }, { -0.10f, 0.19f,  0.04f }, {  0.10f, 0.19f,  0.04f },
+        { -0.10f, 0.19f, -0.04f }, {  0.10f, 0.19f, -0.04f }, {  0.00f, 0.19f, -0.10f },
+        { -0.14f, 0.13f,  0.00f }, {  0.14f, 0.13f,  0.00f }, {  0.00f, 0.13f,  0.14f },
+        { -0.07f, 0.26f,  0.02f }, {  0.07f, 0.26f,  0.02f }, {  0.00f, 0.24f, -0.07f },
+    };
+    for (int i = 0; i < 12; ++i) {
+        float k = (i % 3 == 0) ? 1.0f : (i % 3 == 1 ? 0.85f : 0.7f);
+        V3 c = v3(o.x + off[i][0] * u, o.y + 1.52f * u + off[i][1] * u, o.z + off[i][2] * u);
+        V3 h = v3(0.075f * u * k, 0.075f * u * k, 0.075f * u * k);
+        mk_box(m, c, h, hair[0], hair[1], hair[2]);
+    }
+}
+
+/* Eyes and mouth as small dark blocks on the head's front face. A painted decal would be a texture; at these sizes a
+   pair of 2 cm blocks reads the same and costs four quads. */
+static void build_face(Mesh *m, V3 o, float u)
+{
+    const unsigned char ink[3] = { 32, 28, 30 };
+    mk_box(m, v3(o.x - 0.065f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(0.026f * u, 0.020f * u, 0.012f * u),
+           ink[0], ink[1], ink[2]);
+    mk_box(m, v3(o.x + 0.065f * u, o.y + 1.57f * u, o.z + 0.175f * u), v3(0.026f * u, 0.020f * u, 0.012f * u),
+           ink[0], ink[1], ink[2]);
+    mk_box(m, v3(o.x, o.y + 1.45f * u, o.z + 0.175f * u), v3(0.045f * u, 0.012f * u, 0.012f * u),
+           ink[0], ink[1], ink[2]);
+}
+
+static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
 {
     mesh_init(m);
     const float u = s;                       /* one unit = scale metres */
     /* legs, torso, arms, head: proportions measured off the reference shorts (head ~1/5 of height, limbs half torso) */
-    mk_box(m, v3(o.x - 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u), 62, 70, 92);
-    mk_box(m, v3(o.x + 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u), 62, 70, 92);
+    mk_box(m, v3(o.x - 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u),
+           look->pants[0], look->pants[1], look->pants[2]);
+    mk_box(m, v3(o.x + 0.18f * u, o.y + 0.38f * u, o.z), v3(0.13f * u, 0.38f * u, 0.13f * u),
+           look->pants[0], look->pants[1], look->pants[2]);
     /* Teal shirt, not the sign's own red: the first render put a red torso in front of a red board and the character
        disappeared into it. Identity in these films is clothing colour against the set, and the set's hero colour is red. */
-    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z),              v3(0.31f * u, 0.32f * u, 0.16f * u), 24, 92, 108);
-    mk_box(m, v3(o.x - 0.44f * u, o.y + 1.06f * u, o.z),  v3(0.11f * u, 0.31f * u, 0.11f * u), 24, 92, 108);
-    mk_box(m, v3(o.x + 0.44f * u, o.y + 1.06f * u, o.z),  v3(0.11f * u, 0.31f * u, 0.11f * u), 24, 92, 108);
+    mk_box(m, v3(o.x, o.y + 1.07f * u, o.z), v3(0.31f * u, 0.32f * u, 0.16f * u),
+           look->shirt[0], look->shirt[1], look->shirt[2]);
+    mk_box(m, v3(o.x - 0.44f * u, o.y + 1.06f * u, o.z), v3(0.11f * u, 0.31f * u, 0.11f * u),
+           look->shirt[0], look->shirt[1], look->shirt[2]);
+    mk_box(m, v3(o.x + 0.44f * u, o.y + 1.06f * u, o.z), v3(0.11f * u, 0.31f * u, 0.11f * u),
+           look->shirt[0], look->shirt[1], look->shirt[2]);
     /* 1.52, not 1.62: the torso tops out at 1.39 (1.07 + 0.32) and a head centred at 1.62 starts at 1.44, which left a
        5 cm gap. The first render showed a floating head and it is the kind of bug only a picture finds. */
-    mk_box(m, v3(o.x, o.y + 1.52f * u, o.z),              v3(0.18f * u, 0.18f * u, 0.18f * u), 232, 190, 150);
+    mk_box(m, v3(o.x, o.y + 1.52f * u, o.z), v3(0.18f * u, 0.18f * u, 0.18f * u),
+           look->skin[0], look->skin[1], look->skin[2]);
+    if (look->hair_style == 1) build_hair(m, o, u, look->hair);
+    else if (look->hair_style == 2)
+        mk_box(m, v3(o.x, o.y + 1.64f * u, o.z), v3(0.185f * u, 0.07f * u, 0.185f * u),
+               look->hair[0], look->hair[1], look->hair[2]);
+    if (look->face) build_face(m, o, u);
 }
 
 FilmCast *cast_new(V3 origin, float scale)
 {
-    if (!(scale > 0.0f)) return NULL;
+    CastLook look;
+    cast_look_default(&look);
+    return cast_new_look(origin, scale, &look);
+}
+
+FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
+{
+    if (!(scale > 0.0f) || !look) return NULL;
+    CastLook lk = *look;
     FilmCast *c = calloc(1, sizeof *c);
     if (!c) return NULL;
     c->origin = origin;
     c->scale = scale;
-    build_body(&c->body, origin, scale);
+    build_body(&c->body, origin, scale, &lk);
 
     int rc = skin_autorig(&c->body, &c->sk);
     if (rc != 0 || c->sk.n < 4) { mesh_free(&c->body); free(c); return NULL; }

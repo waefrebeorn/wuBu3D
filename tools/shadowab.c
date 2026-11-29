@@ -27,6 +27,9 @@ Usage: shadowab [--n=518400] [--reps=15]
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
 
 #include "../src/wu_shade.h"
 #include "../src/wu_frame.h"
@@ -43,9 +46,103 @@ static double now_ms(void)
 static inline float dot3(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 typedef struct { V3 wp, nr; float z; } Px;
-enum { V_NOSHEARLY, V_NOSHCHAIN, V_MAPPCF9, V_MAPPCF1, V_MAPPCSS, V_BODYNOSH, V_BODYMAP, V_N };
+enum { V_NOSHEARLY, V_NOSHCHAIN, V_MAPPCF9, V_MAPPCF1, V_MAPPCSS, V_BODYNOSH, V_BODYMAP,
+       V_TAPS9, V_RECT9, V_SIMD9, V_NOBND9, V_PROL9, V_PROLSIMD, V_N };
 static const char *NAME[V_N] = { "noshearly", "noshchain", "mappcf9", "mappcf1", "mappcss",
-                                 "bodynosh", "bodymap" };
+                                 "bodynosh", "bodymap", "taps9", "rect9", "simd9", "nobnd9", "prol9", "prolsimd" };
+
+/* The budget decomposition for item 14. `Sh` is what the sampler needs once the normal-offset
+   prologue has run: texel-space coordinates, receiver depth, bias. Computing it outside the timed loop
+   prices the prologue (two light-space rows, two divides, the offset) apart from the nine taps, which is
+   the split the item asserts without measuring. */
+typedef struct { float su, sv, z, bias; int ssize; } Sh;
+
+static void prep_shadow(const Frame *f, V3 p, V3 n, Sh *s)
+{
+    const float *m = f->shadow.mat;
+    float z0 = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+    if (z0 > 0.05f) {
+        float texel_world = 2.0f * z0 * f->shadow.tan / (float)f->shadow.ssize;
+        p = vadd(p, vmul(n, texel_world * SHADOW_NORMAL_OFFSET));
+    }
+    float x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3];
+    float y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7];
+    float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+    s->z = z; s->bias = f->shadow.bias; s->ssize = f->shadow.ssize;
+    if (z <= 0.05f) { s->su = 0.0f; s->sv = 0.0f; return; }   /* caller answers 1.0f */
+    s->su = (x / (z * f->shadow.tan) * 0.5f + 0.5f) * (float)f->shadow.ssize;
+    s->sv = (0.5f - y / (z * f->shadow.tan) * 0.5f) * (float)f->shadow.ssize;
+}
+
+/* the shipped nine-tap loop, verbatim in shape, fed precomputed coordinates */
+static inline float taps9(const Frame *f, const Sh *s)
+{
+    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    int S = s->ssize, lit = 0, n = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            int ix = (int)(s->su + (float)dx), iy = (int)(s->sv + (float)dy);
+            n++;
+            if (ix < 0 || iy < 0 || ix >= S || iy >= S) { lit++; continue; }
+            if (f->shadow.smap[iy * S + ix] + s->bias > s->z) lit++;
+        }
+    return (float)lit / (float)n;
+}
+
+/* candidate 1: the 3x3 block is a contiguous rectangle, so clip it once and count the off-map taps as
+   lit at the end instead of branching nine times. Same additions, same comparisons, same booleans. */
+static inline float rect9(const Frame *f, const Sh *s)
+{
+    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    int S = s->ssize;
+    int cx = (int)s->su, cy = (int)s->sv;
+    int x0 = cx - 1, x1 = cx + 1, y0 = cy - 1, y1 = cy + 1;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > S - 1) x1 = S - 1;
+    if (y1 > S - 1) y1 = S - 1;
+    int inb = (x1 >= x0 && y1 >= y0) ? (x1 - x0 + 1) * (y1 - y0 + 1) : 0;
+    int lit = 9 - inb;
+    for (int iy = y0; iy <= y1; ++iy)
+        for (int ix = x0; ix <= x1; ++ix)
+            if (f->shadow.smap[iy * S + ix] + s->bias > s->z) lit++;
+    return (float)lit / 9.0f;
+}
+
+/* candidate 2: the three taps of a row are contiguous, so one 16-byte load covers each row's used lanes.
+   Same add, same ordered compare, a sum of booleans — bit-identical, not approximate. */
+static inline float simd9(const Frame *f, const Sh *s)
+{
+    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    int S = s->ssize;
+    int cx = (int)s->su, cy = (int)s->sv;
+    if (cx < 1 || cx > S - 3 || cy < 1 || cy > S - 2) return rect9(f, s);
+#if defined(__SSE__)
+    __m128 zz = _mm_set1_ps(s->z), bb = _mm_set1_ps(s->bias);
+    int lit = 0;
+    for (int dy = -1; dy <= 1; ++dy) {
+        const float *row = f->shadow.smap + (cy + dy) * S + cx - 1;
+        __m128 d = _mm_loadu_ps(row);
+        __m128 m = _mm_cmpgt_ps(_mm_add_ps(d, bb), zz);
+        lit += __builtin_popcount((unsigned)_mm_movemask_ps(m) & 7u);
+    }
+    return (float)lit / 9.0f;
+#else
+    return rect9(f, s);
+#endif
+}
+
+/* upper bound only: no bounds test at all (wrong at the edges, so its sum is compared separately) */
+static inline float nobnd9(const Frame *f, const Sh *s)
+{
+    int S = s->ssize;
+    int cx = (int)s->su, cy = (int)s->sv;
+    int lit = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx)
+            if (f->shadow.smap[(cy + dy) * S + cx + dx] + s->bias > s->z) lit++;
+    return (float)lit / 9.0f;
+}
 
 int main(int argc, char **argv)
 {
@@ -92,6 +189,10 @@ int main(int argc, char **argv)
         px[i].z = 4.0f + 8.0f * t;
     }
 
+    Sh *sh = (Sh *)malloc((size_t)n * sizeof(Sh));
+    if (!sh) return 1;
+    for (int i = 0; i < n; ++i) prep_shadow(&withmap, px[i].wp, px[i].nr, &sh[i]);
+
     double best[V_N], sink[V_N];
     for (int v = 0; v < V_N; ++v) { best[v] = 1e18; sink[v] = 0.0; }
     long shadowed9 = 0, shadowed1 = 0, shadowedcss = 0;   /* prove the map variants actually read the map */
@@ -128,6 +229,16 @@ int main(int argc, char **argv)
                     withmap.shadow_radius = 0.0f;
                     if (st < 0.999f) shadowedcss++;
                     break;
+                case V_PROL9: {
+                    Sh t; prep_shadow(&withmap, wp, nr, &t); st = taps9(&withmap, &t); break;
+                }
+                case V_PROLSIMD: {
+                    Sh t; prep_shadow(&withmap, wp, nr, &t); st = simd9(&withmap, &t); break;
+                }
+                case V_TAPS9: st = taps9(&withmap, &sh[i]); break;
+                case V_RECT9: st = rect9(&withmap, &sh[i]); break;
+                case V_SIMD9: st = simd9(&withmap, &sh[i]); break;
+                case V_NOBND9: st = nobnd9(&withmap, &sh[i]); break;
                 case V_BODYNOSH: {
                     uint8_t col[3] = { 190, 150, 110 };
                     float o[3];
@@ -161,8 +272,32 @@ int main(int argc, char **argv)
            (best[V_NOSHCHAIN] - best[V_NOSHEARLY]) * 1e6 / (double)n);
     printf("shadowab: a real lookup inside the body costs %+.2f ns/px (bodymap - bodynosh)\n",
            (best[V_BODYMAP] - best[V_BODYNOSH]) * 1e6 / (double)n);
+    printf("shadowab: split  prologue+taps9 %+.2f ns/px | prologue+simd9 %+.2f | (prol9 - taps9) = inline prologue %+.2f\n",
+           (best[V_PROL9] - best[V_TAPS9]) * 1e6 / (double)n,
+           (best[V_PROLSIMD] - best[V_SIMD9]) * 1e6 / (double)n,
+           (best[V_PROL9] - best[V_TAPS9]) * 1e6 / (double)n);
+    {   /* which path does the SHIPPED call take in this tool, and what does it return? */
+        unsigned long before[SHADE_OP_N];
+        memcpy(before, g_shade_ops, sizeof before);
+        g_shade_count = 1;
+        double acc = 0.0;
+        for (int i = 0; i < n; ++i)
+            acc += shadow_at_n(&withmap, px[i].wp, px[i].nr);
+        g_shade_count = 0;
+        printf("shadowab: shipped mappcf9 path: entries %lu, vec-path pixels %lu of %d, sum %.1f (%s mappcf9)\n",
+               g_shade_ops[SHADE_OP_SHADOW] - before[SHADE_OP_SHADOW],
+               g_shade_ops[SHADE_OP_SHADOW_VEC] - before[SHADE_OP_SHADOW_VEC], n, acc,
+               acc == sink[V_MAPPCF9] ? "same as" : "DIFFERS from");
+    }
+    for (int v = V_TAPS9; v < V_N; ++v)
+        printf("shadowab: %-8s %s mappcf9 image, %+.2f ns/px vs the shipped call\n", NAME[v],
+               sink[v] == sink[V_MAPPCF9] ? "same" : "DIFFERS from",
+               (best[v] - best[V_MAPPCF9]) * 1e6 / (double)n);
+    printf("shadowab: prologue (rows + 2 divides + offset) %+.2f ns/px (mappcf9 - taps9)\n",
+           (best[V_MAPPCF9] - best[V_TAPS9]) * 1e6 / (double)n);
     printf("shadowab: map variants read the map: 9tap %ld/%d shadowed, 1tap %ld, pcss %ld (sink %.1f)\n",
            shadowed9, n, shadowed1, shadowedcss, tot);
+    free(sh);
     free(smap);
     frame_release(&base);
     return 0;

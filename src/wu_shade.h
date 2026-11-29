@@ -32,7 +32,9 @@ enum { SHADE_OP_RIM_SQRT = 0, SHADE_OP_RIM_DIV = 1, SHADE_OP_RIM_RSQRT = 2,
        /* item 12: what the fog path ran — core entries, table-ready checks, public-entry calls */
        SHADE_OP_FOG_CORE = 3, SHADE_OP_FOG_READY = 4, SHADE_OP_FOG_PUBLIC = 5,
        /* item 13: entries into the shadow sampler. A frame with no shadow map must issue none. */
-       SHADE_OP_SHADOW = 6, SHADE_OP_N = 7 };
+       SHADE_OP_SHADOW = 6,
+       /* item 14: 3x3 lookups that took the three-contiguous-loads path (interior pixels only). */
+       SHADE_OP_SHADOW_VEC = 7, SHADE_OP_N = 8 };
 extern unsigned long g_shade_ops[SHADE_OP_N];
 extern int g_shade_count;
 void shade_pass(Frame *, Cam *);
@@ -42,6 +44,8 @@ int shade_fog_inline(void);
 /* Whether this build's shade_pixel skips the sampler on a frame that has no shadow map (the WU_SHADOW_EARLY=0
    negative-control build answers 0). */
 int shade_shadow_early(void);
+/* Whether this build's 3x3 block takes the contiguous-load path (item 14), for the suite's negative control. */
+int shade_shadow_vec(void);
 
 /* --- material terms, ingested from legacy/shade.c ------------------------------------------------
    The legacy bound these as globals (g_sss, g_fogd) because its rasteriser had no parameter path. Globals

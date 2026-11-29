@@ -125,6 +125,21 @@ shadowctl: wu3d_shadow0
 wu3d_shadow0: $(SHOBJS)
 	$(CC) $(CFLAGS) -DWU_SHADOW_EARLY=0 -o $@ $(SHOBJS) -lm -lpthread
 
+# vecctl: the item-14 negative control. Same sources with WU_SHADOW_VEC=0 — the 3x3 block walks the nine scalar
+# taps, the vector path is never entered — in its own object directory, so the shipped objects are untouched. The
+# suite has to FAIL its path-count checks against this build (`... 0 (want 4096)` twice) and pass every bit-identity
+# check, because the scalar loop is the oracle. A gate about which path ran has to be able to report the other one.
+OBJV = $(OBJ)/vec0
+VOBJS = $(patsubst src/%.c,$(OBJV)/%.o,$(SRC))
+$(OBJV)/%.o: src/%.c | $(OBJV)
+	$(CC) $(CFLAGS) -DWU_SHADOW_VEC=0 -Isrc -MMD -MP -c $< -o $@
+$(OBJV):
+	mkdir -p $(OBJV)
+.PHONY: vecctl
+vecctl: wu3d_vec0
+wu3d_vec0: $(VOBJS)
+	$(CC) $(CFLAGS) -DWU_SHADOW_VEC=0 -o $@ $(VOBJS) -lm -lpthread
+
 # shadebench: shade_pixel alone, no G-buffer and no rasteriser — "is the cost the shader or the buffers".
 .PHONY: shadebench
 shadebench: $(OBJS)
@@ -173,6 +188,15 @@ film_full: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=1080 -DWU_FILM_H=1920 -DWU_FILM_FPS=30 \
 	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# film_med: 540x960 @ 30 — the largest canvas whose whole 84 s fits in scratch as a y4m (2,525 x 1.55 MB = 3.9 GB),
+# so the full-length comparison can be done with files and no streaming plumbing. A stepping stone to 1080x1920.
+.PHONY: film_med
+film_med: $(OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
+	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_opts.c tools/film_desc.c tools/film_cast.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than

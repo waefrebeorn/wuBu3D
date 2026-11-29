@@ -15,10 +15,21 @@
 #include "../src/wu_camera.h"
 #include "../src/wu_math.h"
 
+/* What makes one character read as that character in these films: hair mass, face, and clothing colour. The body is the
+   same six boxes for everyone (as in the references, where every character shares one body type). */
+typedef struct {
+    unsigned char shirt[3], pants[3], hair[3], skin[3];
+    int hair_style;      /* 0 = none, 1 = curly mass (the protagonist), 2 = flat cap of hair */
+    int face;            /* 1 = eyes and mouth painted as dark blocks, 0 = blank */
+} CastLook;
+
+void cast_look_default(CastLook *l);
+
 typedef struct FilmCast FilmCast;
 
 /* Build at an origin in metres, facing +z, one metre tall subject at scale 1.0. NULL when the rig fails. */
 FilmCast *cast_new(V3 origin, float scale);
+FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look);
 void      cast_free(FilmCast *);
 
 /* Idle pose at time t: arms swing about the shoulder, head turns slightly. Returns the number of joints moved. */

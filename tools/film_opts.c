@@ -22,6 +22,8 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->captions = 0;
     o->cast = 0;
     o->ref = 0;
+    o->from = 0;
+    o->to = -1;
     o->expo = 0.85f;
     o->key_gain = 1.0f;
     o->bounce = 26.0f;
@@ -40,6 +42,8 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strcmp(a, "--captions"))      o->captions = 1;
         else if (!strcmp(a, "--cast"))          o->cast = 1;
         else if (!strcmp(a, "--ref"))           o->ref = 1;
+        else if (!strncmp(a, "--from=", 7))     o->from = atoi(a + 7);
+        else if (!strncmp(a, "--to=", 5))       o->to = atoi(a + 5);
         else if (!strncmp(a, "--lua=", 6))      o->lua = a + 6;
         else if (!strncmp(a, "--grade=", 8))    o->grade = (float)atof(a + 8);
         else if (!strncmp(a, "--boil=", 7))     o->boil = (float)atof(a + 7);
