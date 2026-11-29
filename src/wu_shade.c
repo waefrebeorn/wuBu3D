@@ -354,6 +354,17 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 #endif
     float sh = 0.35f + 0.65f * shadow;
     sr *= sh; sg *= sh; sb *= sh;
+    /* Hemispheric ambient (D-014): the light a surface receives from the whole sky and from the whole ground, which no
+       point light can stand in for. Downward faces take the ground colour, upward faces the sky's, and it is NOT
+       multiplied by the shadow term — ambient is what arrives after occlusion has already been accounted for by the sky's
+       own size. Skipped entirely when unset, so the interior film does not move. */
+    if (f->amb_sky.x != 0.0f || f->amb_sky.y != 0.0f || f->amb_sky.z != 0.0f ||
+        f->amb_ground.x != 0.0f || f->amb_ground.y != 0.0f || f->amb_ground.z != 0.0f) {
+        float t = 0.5f * (nrm.y + 1.0f);
+        sr += f->amb_ground.x + (f->amb_sky.x - f->amb_ground.x) * t;
+        sg += f->amb_ground.y + (f->amb_sky.y - f->amb_ground.y) * t;
+        sb += f->amb_ground.z + (f->amb_sky.z - f->amb_ground.z) * t;
+    }
     V3 vd = vsub(cam->eye, wp);
     /* The rim needs |n.v| with v normalised, and nothing else needs the vector. Forming `ev` costs a sqrtss
        plus a divss plus three multiplies to scale a vector that is used once; `dot(n,v) * rsqrt(|v|^2)` is the

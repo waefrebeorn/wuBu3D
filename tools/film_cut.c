@@ -398,6 +398,9 @@ int main(int argc, char **argv)
                 rig_add(rig, v3(0.0f, -0.6f, -2.5f), 9.0f, v3(0.42f, 0.60f, 0.38f));
             }
             f.fogd = 0.010f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* distance haze, not night */
+            /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces see the ground. */
+            f.amb_sky    = v3(0.30f, 0.36f, 0.46f);
+            f.amb_ground = v3(0.34f, 0.42f, 0.26f);
         }
         rig_apply(rig, &f);
         f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
@@ -439,10 +442,10 @@ int main(int argc, char **argv)
 
         PostParams pp;
         post_defaults(&pp);
-        /* Exteriors are calibrated, not dialled: a three-point sweep on the woods (0.85 -> 128.8, 0.45 -> 95.7,
-           0.30 -> 75.4 mean luminance) interpolates to 0.386 for the reference median of 87.1, and 0.39 measures 88.4 —
-           1.5% error. The interior keeps whatever the caller asked for. */
-        pp.exposure = (set_now == WU_SET_WOODS && expo == 0.85f) ? 0.39f : expo;
+        /* Exteriors are calibrated, not dialled. Sweep after the hemispheric ambient landed (0.39 -> 122.9, 0.22 -> 88.0,
+           0.14 -> 65.4) interpolates to 0.217 for the reference median of 87.1. Each time the lighting changed the
+           calibration had to be redone, which is why the table lives in docs/METER.md rather than in a comment. */
+        pp.exposure = (set_now == WU_SET_WOODS && expo == 0.85f) ? 0.217f : expo;
         pp.tonemap = 1;
         pp.bloom_threshold = 0.42f;
         pp.bloom_strength = 0.55f;

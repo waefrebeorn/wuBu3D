@@ -31,6 +31,10 @@ typedef struct Frame {
     ShadowMap shadow;
     float fogd, fogh;
     V3 fogc;
+    /* Hemispheric ambient: sky above, ground bounce below, blended by the surface normal's y. This is the term whose
+       absence made every canopy underside black (D-014). Zero by default, and the shader skips it when both are zero, so
+       a frame that does not name an ambient is bit-for-bit what it was before the field existed. */
+    V3 amb_sky, amb_ground;
     /* World-space radius of the shadow-casting light, in metres. 0 = a point light: the shadow edge is one texel wide
        and the existing PCF path runs unchanged. Anything larger enables the blocker search in shadow_at_taps(), which
        is what actually produces a penumbra — a light with no size cannot have a soft edge. */

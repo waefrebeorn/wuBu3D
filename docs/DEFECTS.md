@@ -1,16 +1,21 @@
 # Defects
 
-## D-014 — a surface facing away from every light goes to black (open)
+## D-014 — a surface facing away from every light goes to black (RESOLVED, step 0139)
 
 `shade_pass` has no ambient or hemispheric term: a quad is lit by the lights that reach it, multiplied by the shadow term,
 and nothing else. Consequences seen in the woodland: canopy undersides read as black even with a bounce light placed
 underneath, because the canopy was in the shadow map and shadowed itself — dropping the canopy from the cast (film_sets)
 lifted them only to a very dark green, which says the bounce contribution is too small to survive the multiply.
 
-The fix is in the shader, not in any set: an **ambient term modulated by the surface normal's y** (sky above, ground bounce
-below, both tinted) is the standard answer and is one function in `wu_shade.c`. Two attempts at solving it from the film
-side — brighter canopy albedo, then a bounce light — both failed, which is the evidence that the missing term is the
-shader's.
+**Fixed in the shader**, where the diagnosis said it belonged: `Frame` gained `amb_sky` and `amb_ground`, and `shade_pixel`
+blends them by `0.5*(ny+1)` — downward faces take the ground colour, upward faces the sky's — and the result is **not**
+multiplied by the shadow term, because ambient is the light that has already arrived around the occlusion.
+
+Both default to zero and the block is skipped entirely when unset, so the interior film is byte-identical (`e5cc90ab`).
+
+Confirmed by looking: canopy undersides read as green foliage, where two film-side attempts had left them black. The
+ambient lifted the whole frame (mean luminance 88.4 -> 122.9 at the old exposure), which is expected and was recalibrated
+rather than ignored — see the exposure table in `docs/METER.md`.
 
 
 ## RETRACTED: "EXR export writes an empty image"

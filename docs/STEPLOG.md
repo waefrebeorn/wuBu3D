@@ -2761,6 +2761,17 @@ void wu_test_y4m_7_a(void)
   The missing term is ambient/hemispheric in `shade_pass` — it is logged as a shader defect rather than patched again from
   the set, because two failures from this side is enough evidence that this is the wrong side.
 
+### Step 0139 — hemispheric ambient, and D-014 closed
+- `Frame` gained `amb_sky` / `amb_ground`; `shade_pixel` blends them by `0.5*(ny+1)` and adds the result **without** the
+  shadow multiply. Ambient is the light that has already arrived around the occlusion, so shadowing it again is what had
+  been keeping every downward face at 9/255.
+- Zero by default and skipped when unset (`if any component != 0`), so the interior film is **byte-identical** — verified,
+  `e5cc90ab`.
+- Exterior values: sky `0.30/0.36/0.46`, ground `0.34/0.42/0.26` — a blue sky over green grass, which is what the
+  woodland is standing in.
+- By looking: canopy undersides are green foliage now. The term lifted the whole frame 88.4 -> 122.9 at the old exposure,
+  so the exposure was recalibrated (0.39/0.22/0.14 sweep -> 0.217, measuring 87.2 against the 87.1 target).
+
 ---
 
 ## Standing gates
