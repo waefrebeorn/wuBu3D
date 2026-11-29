@@ -51,17 +51,22 @@ void cast_look_default(CastLook *l)
    reference's silhouette is a lumpy mass. Offsets come from an index, not a random seed, so two builds are identical. */
 static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
 {
+    /* Sits ON the head build_body makes: top face at 4 studs + 2 head halves = 1.96, hair mass centred just under it.
+       The old hard-coded 1.52 was the head centre of a model that no longer exists, so the hair rendered as an orange
+       block THROUGH the middle of the face — the "nose" the close-up showed was a hair cube. */
+    const float st = 0.34f * u, hw = 0.34f * u, hh = 0.30f * u;
+    const float top = o.y + 4 * st + 2 * hh;
     static const float off[12][3] = {
-        {  0.00f, 0.20f,  0.00f }, { -0.10f, 0.19f,  0.04f }, {  0.10f, 0.19f,  0.04f },
-        { -0.10f, 0.19f, -0.04f }, {  0.10f, 0.19f, -0.04f }, {  0.00f, 0.19f, -0.10f },
-        { -0.14f, 0.13f,  0.00f }, {  0.14f, 0.13f,  0.00f }, {  0.00f, 0.13f,  0.14f },
-        { -0.07f, 0.26f,  0.02f }, {  0.07f, 0.26f,  0.02f }, {  0.00f, 0.24f, -0.07f },
+        {  0.00f, -0.02f,  0.00f }, { -0.10f, -0.03f,  0.04f }, {  0.10f, -0.03f,  0.04f },
+        { -0.10f, -0.03f, -0.04f }, {  0.10f, -0.03f, -0.04f }, {  0.00f, -0.03f, -0.10f },
+        { -0.15f, -0.09f,  0.00f }, {  0.15f, -0.09f,  0.00f }, {  0.00f, -0.09f,  0.15f },
+        { -0.07f,  0.04f,  0.02f }, {  0.07f,  0.04f,  0.02f }, {  0.00f,  0.02f, -0.07f },
     };
     for (int i = 0; i < 12; ++i) {
-        float k = (i % 3 == 0) ? 1.0f : (i % 3 == 1 ? 0.85f : 0.7f);
-        V3 c = v3(o.x + off[i][0] * u, o.y + 1.52f * u + off[i][1] * u, o.z + off[i][2] * u);
-        V3 h = v3(0.075f * u * k, 0.075f * u * k, 0.075f * u * k);
-        mk_box(m, c, h, hair[0], hair[1], hair[2]);
+        float k = (i % 3 == 0) ? 1.0f : (i % 3 == 1 ? 0.86f : 0.72f);
+        V3 c = v3(o.x + off[i][0] * hw * 1.2f, top + off[i][1] * u, o.z + off[i][2] * hw * 1.2f);
+        V3 hb = v3(0.20f * hw * k, 0.075f * hh * k, 0.20f * hw * k);
+        mk_box(m, c, hb, hair[0], hair[1], hair[2]);
     }
 }
 

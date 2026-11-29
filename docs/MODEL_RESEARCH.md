@@ -54,3 +54,30 @@ Two colour rules, learned by looking at renders rather than at code:
 The near ground still renders at the frame's clear colour (`docs/FILM9_BUSYELLOW.md` carries the per-quad debug
 numbers). That is a separate bug from the model, and it is the last thing standing between these frames and a
 dressed street that reads.
+
+## The ground bug, resolved (2026-11-30)
+
+The near ground rendered at the frame's clear colour for three sessions. The cause was **not** lighting, albedo, fog
+or exposure — it was that the ground quads were never rasterised, and the instrumentation that proved it is now
+permanent:
+
+```
+road 36/96  walkN 0/48  eye=(-0.24,1.57,-0.31)
+  tile(1,3) y=0.01 z -3.13..-4.67 -> 76366 px  viewz 3.75 2.73 4.16 5.18
+  tile(1,3) y=0.22 z -0.34..-0.97 ->     0 px  viewz 1.12 0.10 0.68 1.70
+```
+
+`tex_tri` refuses a triangle if **any** corner has view `z <= 0.05`, and this rasteriser has no near clipping. A ground
+quad 24 m wide always has a corner behind the view plane once the camera is yawed more than ~15 degrees — which is
+every street lens. So the road and both pavements were absent, the clear colour showed through, and the yellow centre
+line (a narrow quad, always in front) drew fine, which made it look like a lighting problem.
+
+The tile at view `z = 0.10` is a second failure mode: a 3 m-wide tile half a metre from the lens projects to enormous
+screen coordinates, the edge functions lose precision, and all pixels fail the barycentric test.
+
+**The fix is the one the generic floor strips already used**: geometrically spaced rows from 8 cm out, nine columns
+across. Street sets now reuse that pass with an asphalt tint instead of hand-rolling their own grid, and the set's
+kerb and pavements paint over it. One ground routine, proven, instead of two where one silently drew nothing.
+
+Lesson: when a surface is missing, print the per-quad pixel count before touching a single light value. Three sessions
+of lighting work were spent on geometry that was never drawn.

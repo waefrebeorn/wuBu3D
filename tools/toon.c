@@ -178,8 +178,11 @@ static void actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float o
        z = 0.19 — the numbers the face is actually built from. */
     /* the jaw has to stop at the chin: 0.030 + 0.050 put the open mouth below the head box, which reads as a
        hole in the neck. 0.026 + 0.034 keeps the lowest edge at 1.338 against a chin at 1.340. */
-    float hh = 0.022f + 0.026f * open;
-    V3 local = v3(0.0f, 1.452f * a->s - hh, 0.205f * a->s);
+    /* Anchored to the head film_cast now builds: 4 studs of torso/legs up (4 x 0.34), a head half-height of 0.30, and
+       the mouth sits 0.44 of a head below its centre on a front face at z = 0.17. The old 1.452 / 0.205 belonged to a
+       head that no longer exists and put the animated mouth at hip height. */
+    float hh = 0.022f + 0.030f * open;
+    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s - hh, 0.181f * a->s);
     M4 base = m4_trs(pos, yaw, 1.0f);
     V3 w = m4_point(base, local);
     M4 m = m4_trs(w, yaw, 1.0f);

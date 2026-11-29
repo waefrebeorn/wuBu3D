@@ -264,6 +264,38 @@ static void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w,
 }
 
 
+/* A ground plane, tiled in BOTH axes. tex_tri refuses a triangle whose corner sits behind the eye plane — there is no
+   near clipping anywhere in this rasteriser — and a ground quad 24 m wide always has a corner behind the view plane
+   once the camera is yawed even 15 degrees. That is why the road and both pavements were silently missing from every
+   street frame while the yellow centre line (a narrow quad) drew fine: the pavement was not bright, it was absent.
+   Columns of ~3 m keep the tile under the lens in front of it — the same 9-column trick the generic floor strips use.
+   `zb` may be less than `za`; adjacent tiles share their edge exactly, never overlap (an overlap is coplanar
+   z-fighting, which reads as a bright shimmering seam). */
+static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], float xa, float xb,
+                         float za, float zb, float y, int nx, int nz, float dv)
+{
+    int px = 0;
+    for (int iz = 0; iz < nz; ++iz) {
+        float z0 = za + (zb - za) * (float)iz / (float)nz;
+        float z1 = za + (zb - za) * (float)(iz + 1) / (float)nz;
+        for (int ix = 0; ix < nx; ++ix) {
+            float x0 = xa + (xb - xa) * (float)ix / (float)nx;
+            float x1 = xa + (xb - xa) * (float)(ix + 1) / (float)nx;
+            V3 q[4] = { v3(x0, y, z0), v3(x1, y, z0), v3(x1, y, z1), v3(x0, y, z1) };
+            int got = tex_quad_uv(f, cam, &s->floor_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
+                                  (x1 - x0) * 0.25f, (z0 - z1) * 0.25f);
+            if (getenv("WU_GROUND_DEBUG") && iz == 1 && ix == 3) {
+                V3 a = cam_view(cam, q[0]), b = cam_view(cam, q[1]), c2 = cam_view(cam, q[2]), d2 = cam_view(cam, q[3]);
+                fprintf(stderr, "  tile(%d,%d) y=%.2f z %.2f..%.2f -> %d px  viewz %.2f %.2f %.2f %.2f\n",
+                        iz, ix, (double)y, (double)z0, (double)z1, got,
+                        (double)a.z, (double)b.z, (double)c2.z, (double)d2.z);
+            }
+            px += got > 0;
+        }
+    }
+    return px;
+}
+
 void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                       float local, float dur, const Mesh *extra, V3 extra_pos)
 {
@@ -339,7 +371,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            0.12 asphalt rendered at 240/255 (white). 0.017 renders at ~90 — the value a sunlit road actually reads.
            This is why every city frame looked washed: the palette was calibrated for the interior rig. */
         const float asphalt[3] = { 0.016f, 0.017f, 0.019f };
-        const float walk[3]    = { 0.034f, 0.034f, 0.033f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+        const float walk[3]    = { 0.30f, 0.295f, 0.285f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                               rendered at 240/255 and read as a white field */
         const float glass[3]   = { 0.30f, 0.44f, 0.62f };
         const float white[3]   = { 0.92f, 0.92f, 0.88f };
@@ -377,37 +409,17 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* In strips, not one quad. A single 40 x 18 m quad viewed at a shallow angle projects to a thin sliver and
            the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
            ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
-        int road_px = 0;
-        /* EXACT shared edges. The first version stepped 1.53 m and drew 1.54 m strips, so every seam was 1 cm of
-           coplanar overlap — two quads at the same depth, fighting for every pixel, which reads as a bright shimmering
-           line across the road. Adjacent tiles must share the edge, not straddle it. */
-        for (int iz = 0; iz < 12; ++iz) {
-            float z0 = -1.60f - iz * 1.5333f, z1 = -1.60f - (float)(iz + 1) * 1.5333f;
-            V3 road[4] = { v3(-20, 0.01f, z0), v3(20, 0.01f, z0), v3(20, 0.01f, z1), v3(-20, 0.01f, z1) };
-            road_px += tex_quad_uv(f, cam, &s->floor_tex, road, v3(0, 1, 0), asphalt, 1, 0, 0, 9.0f, 0.34f) > 0;
-        }
-        if (getenv("WU_ROAD_DEBUG"))
-            fprintf(stderr, "road: %d/12 strips wrote  eye=(%.2f,%.2f,%.2f)\n", road_px,
-                    (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
-        /* IN STRIPS, because tex_quad_uv rejects a whole triangle whose corner is behind the eye (there is no near
-           clipping). One 4.8 m quad put the camera inside it on every lens closer than 4.8 m to the kerb, so the entire
-           pavement vanished and the frame showed the clear colour right under the character's feet — the "pale field"
-           in every street shot. Six tiles means only the tile behind the lens is lost. */
-        int walk_px = 0;
-        for (int iw = 0; iw < 6; ++iw) {
-            float za = 3.20f - (float)iw * 0.8f, zb = 3.20f - (float)(iw + 1) * 0.8f;
-            V3 walkN[4] = { v3(-20, 0.22f, za), v3(20, 0.22f, za), v3(20, 0.22f, zb), v3(-20, 0.22f, zb) };
-            walk_px += tex_quad_uv(f, cam, &s->floor_tex, walkN, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.4f) > 0;
-        }
-        if (getenv("WU_ROAD_DEBUG"))
-            fprintf(stderr, "walkN: %d/6  eye_z=%.2f\n", walk_px, (double)cam->eye.z);
-        V3 curb[4] = { v3(-20, 0.00f, -1.60f), v3(20, 0.00f, -1.60f), v3(20, 0.14f, -1.60f), v3(-20, 0.14f, -1.60f) };
+        int road_px = 0;   /* the road itself is the generic strip pass, tinted asphalt, drawn before the set */
+        /* the near pavement starts at the camera, not behind it: a row that straddles the eye plane is rejected whole and
+           takes the entire pavement with it */
+        float nz0 = cam->eye.z + 0.60f > 3.20f ? 3.20f : cam->eye.z + 0.60f;
+        int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, nz0, -1.60f, 0.22f, 8, 3, 0.4f);
+        V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, 0.14f, -1.60f), v3(-12, 0.14f, -1.60f) };
         tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
-        for (int iw = 0; iw < 4; ++iw) {
-            float z0 = -20.00f - (float)iw * 0.5f, z1 = -20.00f - (float)(iw + 1) * 0.5f;
-            V3 walkF[4] = { v3(-20, 0.14f, z0), v3(20, 0.14f, z0), v3(20, 0.14f, z1), v3(-20, 0.14f, z1) };
-            tex_quad_uv(f, cam, &s->floor_tex, walkF, v3(0, 1, 0), walk, 1, 0, 0, 9.0f, 0.25f);
-        }
+        street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, 0.14f, 8, 4, 0.25f);
+        if (getenv("WU_ROAD_DEBUG"))
+            fprintf(stderr, "road %d/96  walkN %d/48  eye=(%.2f,%.2f,%.2f)\n", road_px, walk_px,
+                    (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
 
         /* centre line and a crosswalk: two cheap marks that make a flat plane read as a road */
         if (g_centre) {

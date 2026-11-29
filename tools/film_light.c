@@ -66,13 +66,14 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         /* Fill and haze CUT hard. With a 2.4 fill and sky-coloured haze, asphalt (albedo 0.12) measured 157,176,199 —
            within a few counts of the clear colour, so the road was indistinguishable from sky and every frame read as an
            empty pale field even though 9 of 12 road strips were writing pixels. It was never missing geometry. */
-        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 5.2f, 1.05f,
+        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 5.2f, 1.75f,
                         v3(1.00f, 0.97f, 0.90f),
                         v3(0.66f, 0.74f, 0.94f),
                         v3(0.94f, 0.92f, 0.86f));
         rig_add(rig, v3(0.0f, -0.5f, -3.0f), 3.2f, v3(0.34f, 0.35f, 0.38f));   /* asphalt bounce */
         f->fogd = 0.003f; f->fogh = 0.03f; f->fogc = v3(0.26f, 0.30f, 0.38f);
-        f->amb_sky    = v3(0.13f, 0.16f, 0.24f);
+        f->amb_sky    = v3(0.34f, 0.38f, 0.46f);
+        f->amb_ground = v3(0.26f, 0.25f, 0.24f);
         f->amb_ground = v3(0.10f, 0.10f, 0.11f);
         f->shadow_floor = 0.30f;
         return rig;

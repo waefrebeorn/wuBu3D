@@ -190,7 +190,7 @@ def main():
                         bb["at"][0], bb["at"][1], bb["at"][0], bb["at"][1], bb["ayaw"],
                         40.0, 40.0, 0.0,
                         POSES[bb["pose"]], POSES["STAND"], 0,
-                        0.85, 14.0, 0.68,
+                        0.85, 14.0, 1.05,
                         bb["tag_a"], bb["panel"], bb["bus"]))
         f.write("};\n\n")
         f.write("static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };\n")

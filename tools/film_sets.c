@@ -161,12 +161,19 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         float zprev = cam->eye.z - step_m[0];
         const int NX = 9;
         const float xstep = 2.0f * halfx / (float)NX;
-        for (unsigned si = 1; !street_set && si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
+        /* For the street sets these strips ARE the road: same proven tile-and-column layout, asphalt tint, drawn
+           2 cm up so the set's kerb and pavements paint over them. Suppressing them left the near ground to a
+           hand-rolled grid whose tiles near the lens project to enormous screen coordinates and rasterise to nothing,
+           which is why the road read as the clear colour. */
+        const float street_tint[3] = { 0.19f, 0.195f, 0.21f };
+        const float *gtint = street_set ? street_tint : s->one;
+        for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = cam->eye.z - step_m[si];
             for (int cxi = 0; cxi < NX; ++cxi) {
                 float xa = -halfx + xstep * (float)cxi, xb = xa + xstep;
-                V3 strip[4] = { v3(xa, 0, zprev), v3(xb, 0, zprev), v3(xb, 0, znext), v3(xa, 0, znext) };
-                int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), s->one, 1,
+                float sy = street_set ? 0.02f : 0.0f;
+                V3 strip[4] = { v3(xa, sy, zprev), v3(xb, sy, zprev), v3(xb, sy, znext), v3(xa, sy, znext) };
+                int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), gtint, 1,
                             (xa + halfx) * 0.25f, (cam->eye.z - zprev) * 0.25f,
                             xstep * 0.25f, (zprev - znext) * 0.25f);
                 if (getenv("FILM_SET_DEBUG") && cxi == 0)
