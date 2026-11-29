@@ -2506,6 +2506,23 @@ void wu_test_y4m_7_a(void)
   depth resolution, cube-map UVs and POM. The UNUSED.md row said "planar reflection" because I carried it over from the old
   file instead of reading the header — the same class of error as the EXR retraction, caught this time before it became a plan.
 
+### Step 0123 — wu_mesh split four ways, and a publish bug the split exposed
+- `wu_mesh.c` was 461 lines holding four unrelated jobs: topology, OBJ I/O, QEM simplification, six primitives. Split into
+  **wu_mesh.c 96 / wu_mesh_io.c 99 / wu_mesh_op.c 161 / wu_mesh_prim.c 150**, declarations staying in `wu_mesh.h` (the
+  module's contract, ~50 lines — not a god header) so the 16 files calling `mk_box` did not need touching.
+- **The first cut would not compile, and the reason was the point of the exercise**: `mesh_simplify` depended on `SVtx`,
+  `quadric_plane`, `quadric_error` and `tri_quadric`, file-`static` in the middle of the core. The solver was never
+  self-contained; it only looked that way from inside one file. The QEM helpers moved with it, and the compiler named the
+  dependency immediately once the boundary was real.
+- **Pixel-identity proven against the published unsplit tree**: `e5cc90abf58c8863e86b6a15deb01a55` both sides. Getting
+  there took two false alarms, both mine — comparing against a binary built *before* the exposure default changed, then
+  against a clone that would not link because of stray root-level probe files. A refactor A/B is only worth the claim if
+  the two sides differ in exactly one thing.
+- **Publish bug found by the failure**: `wuBu3D-publish.sh` says "mirror, don't merge" and then deletes files **by name**
+  from a hand-maintained list. `src/wuapi.c` and `wuapi_host.c`, deleted in `a84cf65`, were still in the repo and still
+  being compiled by anyone who built from it. Replaced with a general mirror: any `src/*.c|h` or `tools/*` file absent
+  from the box is removed, and the removal is printed.
+
 ---
 
 ## Standing gates
