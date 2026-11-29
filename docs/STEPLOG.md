@@ -2471,6 +2471,20 @@ void wu_test_y4m_7_a(void)
   hard to see; the honest report is "correct and nearly invisible at the shipped gain".
 - `--spec=` and `--rough=` are the 8th connected flags (`flags_gate` now proves both change the picture).
 
+### Step 0121 — the dead-module list became a gate, in both directions
+- `usage_audit` now computes the truth: **353 public functions — 142 production, 167 tests-only, 44 never called — and 15
+  of 50 modules with no production consumer.** `docs/UNUSED.md` was rewritten around those numbers with a reason per
+  module; its old "24 of 54" and "46 never called" were eyeballed and are retracted in the file itself.
+- A cleanup list decays, so the list is now a **gate**: `docs/dead_modules.baseline` plus `tools/dead_modules.py`. It fails
+  when the dead set **grows** (new dead code) *and* when it **shrinks** (a baseline line whose module now has a caller).
+  The second direction is the one people skip, and it is the one that matters: an exemption nobody removes tells the next
+  agent that a live module is dormant.
+- **Both directions proven by deliberate fault**, not asserted:
+  - added `src/wu_probe.{c,h}` with no callers → `FAIL — 1 module(s) newly dead: wu_probe`
+  - added `wu_shade` (which runs on every pixel) to the baseline → `FAIL — baseline lists module(s) that now have a
+    production consumer: wu_shade`
+- Eleven gates green, `dead_modules` among them.
+
 ---
 
 ## Standing gates

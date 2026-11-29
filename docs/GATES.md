@@ -10,6 +10,7 @@ file-list defects, and both looked like green ticks.
 | `header_check` | **every** `src/*.h` | 54 | a header using `M4` without including `wu_math.h` → `FAIL`, "needs #include" |
 | `size_gate` | `src` `tools` `wua` `wet`, `*.c` and `*.h`, limit 600 | 149 files | padded `film_sets.c` to 872 lines → `FAIL`, "272 past the limit" |
 | `test_census` | `src/wu_tests*.c` | 23 functions | added an uncalled `wu_test_zz_orphan` → `FAIL`, "NOT RUN" |
+| `dead_modules` | `usage_audit` module rollup vs `docs/dead_modules.baseline` | 15 of 50 | both directions proven: a new orphan module → FAIL; a live module added to the baseline → FAIL |
 | `host_gate` | builds `wua/` host, runs it | 17 checks | (build failure is its own control: the binary must link) |
 | `abi_gate` | `libwu3d.so` dynamic symbol table, via `dlopen` + `dlsym` | 14 exported of 15 dyn syms | if a name is missing or localised, `dlsym` returns NULL and the probe fails |
 | `lua_gate` | C record vs Wua script, byte compare | 31,851,111 B | proven earlier: a shot whose exposure drifted → mismatch |

@@ -124,6 +124,11 @@ host_gate: host
 	@./wu3d_host > /tmp/host_gate.log 2>&1 && grep -q "0 failed" /tmp/host_gate.log \
 	 && echo "host_gate: PASS ($$(grep -o '[0-9]* passed' /tmp/host_gate.log | head -1), ABI + Wua end to end)"
 
+# dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
+# baseline entry becomes consumed (a stale exemption hides the next regression).
+dead_modules:
+	@python3 tools/dead_modules.py
+
 # abi_gate: bind to the ABI the way a P/Invoke declaration does — by name, at run time, out of the shared object. If
 # libwu3d.so stops exporting wu_new/wu_prim, or the struct stops being opaque, this fails here instead of in a .NET
 # MissingMethodException on somebody's machine.
@@ -221,7 +226,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census host_gate abi_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules host_gate abi_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check
