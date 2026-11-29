@@ -2432,6 +2432,25 @@ void wu_test_y4m_7_a(void)
   reasons in this project, but not from an injected fault in this pass — and a table that blurs those two is the same
   mistake as a gate with a hole in it.
 
+### Step 0119 — the ABI had no shared library to bind to
+- The docs advertise `[DllImport("wu3d")]`, and **no such file existed**. The ABI lived inside the `wu3d_host`
+  executable: a static link resolves symbols the linker can see, but a P/Invoke call resolves them from the dynamic symbol
+  table of a *file*, which is a different question about the same code.
+- `libwu3d.so` now builds from a **PIC object tree** (`build_pic/`): the same sources, one flag apart, never hand-written
+  twice. Two obstacles, both real: the engine's existing objects are not position-independent, and **Wua's prebuilt objects
+  are not either** (`R_X86_64_PC32 against stdout`), so those nine sources are recompiled PIC as well rather than dropping
+  scripting from the library to dodge a linker error.
+- **`abi_gate` binds the way .NET binds**: `dlopen` the file, `dlsym` the name, call it. `dlsym` returns `void *` and the
+  universal tutorial cast to a function pointer is an extension; `memcpy` into a correctly typed variable is the standard's
+  answer and keeps the probe clean under `-pedantic`. It calls `wu_new`, `wu_prim`, `wu_free` and gets `prim 1`.
+- **428 exported symbols → 15.** Without a version script the library exported every internal function in the engine, which
+  makes the ABI "whatever is visible": a binding could have been written against `wu_shade_internal` and broken on any
+  refactor. `tools/libwu3d.map` lists the 14 documented functions and localises everything else — verified with
+  `nm -D`, and `abi_gate` still resolves them by name afterwards, which is what proves the list is complete rather than
+  merely short.
+- The test objects are excluded from the library (`PIC_SRC` filters `wu_tests*.c`): a shipped library should not contain
+  the suite.
+
 ---
 
 ## Standing gates

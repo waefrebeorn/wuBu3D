@@ -11,6 +11,7 @@ file-list defects, and both looked like green ticks.
 | `size_gate` | `src` `tools` `wua` `wet`, `*.c` and `*.h`, limit 600 | 149 files | padded `film_sets.c` to 872 lines → `FAIL`, "272 past the limit" |
 | `test_census` | `src/wu_tests*.c` | 23 functions | added an uncalled `wu_test_zz_orphan` → `FAIL`, "NOT RUN" |
 | `host_gate` | builds `wua/` host, runs it | 17 checks | (build failure is its own control: the binary must link) |
+| `abi_gate` | `libwu3d.so` dynamic symbol table, via `dlopen` + `dlsym` | 14 exported of 15 dyn syms | if a name is missing or localised, `dlsym` returns NULL and the probe fails |
 | `lua_gate` | C record vs Wua script, byte compare | 31,851,111 B | proven earlier: a shot whose exposure drifted → mismatch |
 | `wet_gate` | `.wet` applet vs `examples/film.lua` | 4.00 s / 3.60 s | proven earlier: applet must track an edited script |
 | `flags_gate` | 7 picture-changing flags vs a baseline hash | 7 flags | proven earlier: breaking the boil guard → `FAIL` |

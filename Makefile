@@ -27,6 +27,39 @@ $(OBJ):
 # under $(WUA)/src, not src/, so the include path is explicit.
 # Two exclusions, for the same reason twice: wu_main.o owns main(), and the wu_tests_* objects ARE the test harness —
 # a host or a renderer that links them ships the suite inside the product (and collides on the assertion counters).
+# libwu3d.so — the ABI as a SHARED LIBRARY, which is what a .NET `DllImport("wu3d")` actually loads. Until now the
+# ABI existed only inside the wu3d_host executable, so the P/Invoke declarations in the docs had nothing to bind to.
+# The engine objects are built without -fPIC and cannot be linked into a shared object, so the library gets its own
+# PIC object tree — the same sources, one flag apart, never hand-written twice.
+PICOBJ = build_pic
+PIC_SRC = $(filter-out src/wu_main.c $(wildcard src/wu_tests*.c),$(SRC))
+PIC_OBJS = $(patsubst src/%.c,$(PICOBJ)/%.o,$(PIC_SRC)) $(PICOBJ)/wua_engine.o $(PICOBJ)/wua_bind.o
+
+$(PICOBJ)/%.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -Isrc -I$(WUA)/src -c $< -o $@
+
+$(PICOBJ)/%.o: wua/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -Isrc -Iwua -I$(WUA)/src -c $< -o $@
+
+# Wua ships prebuilt objects that were compiled without -fPIC, and a non-relocatable object cannot go into a shared
+# object (R_X86_64_PC32 against stdout). Same sources, recompiled PIC — six files, and the alternative was to drop
+# scripting out of the library to avoid a linker error, which is a worse library.
+PIC_WUA_SRC = $(wildcard $(WUA)/src/*.c)
+PIC_WUA_OBJS = $(patsubst $(WUA)/src/%.c,$(PICOBJ)/wua/%.o,$(PIC_WUA_SRC))
+
+$(PICOBJ)/wua/%.o: $(WUA)/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -I$(WUA)/src -c $< -o $@
+
+.PHONY: lib
+lib: libwu3d.so
+
+libwu3d.so: $(PIC_OBJS) $(PIC_WUA_OBJS)
+	sh scripts/fetch_wua.sh third_party
+	$(CC) -shared -Wl,--version-script=tools/libwu3d.map -o $@ $(PIC_OBJS) $(PIC_WUA_OBJS) -lm
+
 HOST_OBJS = $(filter-out $(OBJ)/wu_main.o,$(OBJS))
 SHIP_OBJS = $(filter-out $(OBJ)/wu_main.o $(OBJ)/wu_tests.o $(OBJ)/wu_tests_%.o,$(OBJS))
 host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
@@ -90,6 +123,14 @@ film_lua: $(OBJS)
 host_gate: host
 	@./wu3d_host > /tmp/host_gate.log 2>&1 && grep -q "0 failed" /tmp/host_gate.log \
 	 && echo "host_gate: PASS ($$(grep -o '[0-9]* passed' /tmp/host_gate.log | head -1), ABI + Wua end to end)"
+
+# abi_gate: bind to the ABI the way a P/Invoke declaration does — by name, at run time, out of the shared object. If
+# libwu3d.so stops exporting wu_new/wu_prim, or the struct stops being opaque, this fails here instead of in a .NET
+# MissingMethodException on somebody's machine.
+.PHONY: abi_gate
+abi_gate: libwu3d.so
+	$(CC) $(CFLAGS) -Isrc -o abi_probe tools/abi_probe.c -ldl
+	@./abi_probe ./libwu3d.so && echo "abi_gate: PASS (dlopen + dlsym: wu_new, wu_prim, wu_free reachable by name)"
 
 # lua_gate: the same film, declared twice, must render identical bytes. The C record and the Wua script described the
 # same edit and disagreed on lighting for one shot — shot 2 inherited shot 1's exposure in C while the script started
@@ -180,7 +221,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census host_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census host_gate abi_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check
