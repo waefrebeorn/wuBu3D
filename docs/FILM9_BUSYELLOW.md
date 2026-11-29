@@ -77,3 +77,24 @@ What differs between the two films that share the code: `film9_script.h` defines
 call and re-probe frame 700. If the ground turns dark, the bus's six-sided box (drawn `two_sided`, underside at
 y = 0.0, directly over the road at y = 0.01) is writing over the road, and the fix is to lift the coach's body or
 skip its bottom face.
+
+## Open bug (2026-11-30) — the near ground renders at the clear colour
+
+Character stands on a flat pale-lavender field. Measured, per-quad, with `WU_ROAD_DEBUG=1`:
+
+```
+road:  9/12 strips wrote   eye=(-0.23,1.57,-0.29)
+walkN: 0/6  tiles wrote    eye_z=-0.29
+```
+
+- The yellow centre line at `y = 0.012` **does** render, and the far road (under the buildings) renders dark.
+- Every pavement tile returns 0, including the tile at `z = -0.80..-1.61` that lies wholly in front of the eye at
+  `z = -0.29`.
+- `tex_quad_uv` has no near clipping: it rejects a whole triangle if **any** corner has view `z <= 0.05`.
+- Ruled out so far: albedo (0.12 → 0.02 → 0.016 changes nothing at the sampled pixels); grazing specular (clamped
+  `ndotv` to 0.12, frame unchanged); the generic floor strips (already gated off for street sets); plane height
+  (0.14 → 0.22 unchanged).
+
+Next probe should print, inside `tex_quad_uv`, the four view-space `z` values and the projected screen bounds for
+one road strip and one pavement tile in the same frame. That distinguishes "rejected by the eye-plane test" from
+"rasterised but never wins the depth test", which is the fork this session did not resolve.
