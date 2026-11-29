@@ -2523,6 +2523,24 @@ void wu_test_y4m_7_a(void)
   being compiled by anyone who built from it. Replaced with a general mirror: any `src/*.c|h` or `tools/*` file absent
   from the box is removed, and the removal is printed.
 
+### Step 0124 — the last two monoliths are pyramids, and only part of one comes apart
+- `wu_tests_brdf_5.c` (509 lines) is **not** a list of checks: it is one 441-line function nested **five
+  `if (frame_alloc(...))` levels deep** — `f` (48×32) → `prev`+`out` (48×32) → `g` (64×64) → `lf` (64×64) → `tx`
+  (320×180). Cutting it is a rewrite per level, not a move.
+- **Two cuts are real and were taken**: the caption-text level (65 lines, declares its own `white`/`black`/`Frame tx`)
+  and the shot-record level (68 lines, no frame at all) are now `wu_tests_text_19` and `wu_tests_cut_20`. Neither reads a
+  variable from an outer level — that is the test for whether an extraction is a move or a rewrite. 509 → **394**.
+- Three failed attempts, each instructive and each caught by the compiler rather than by review:
+  1. slicing at lines that looked like 20-space block starts **split a scope open** (`expected declaration or statement`);
+  2. extracting the text block alone left `white`/`black`/`tx` behind — the level's *declarations* live above its `if`;
+  3. the shot-record cut that produced **balanced braces on both sides was still wrong** — `}` at 442 closes a level
+     inside the block, and taking 441 instead left `brdf_5` releasing `prev`/`out` outside the `if` that allocated them.
+     **Balanced is not the same as scoped.**
+- Suite still **437 passed** and `test_census` now reports **25 of 25** functions reachable — the split moved code without
+  losing a check.
+- The rest of the pyramid stays and is recorded as such: splitting it means giving each of the three inner levels its own
+  frame lifecycle, which is real work rather than a line-count exercise.
+
 ---
 
 ## Standing gates

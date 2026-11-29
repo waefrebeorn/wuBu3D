@@ -74,6 +74,8 @@ void wu_test_caption_2(void);
 void wu_test_cloth_3(void);
 void wu_test_mesh_4(void);
 void wu_test_brdf_5(void);
+void wu_test_text_19(void);
+void wu_test_cut_20(void);
 void wu_test_ggx_10(void);
 void wu_test_curve_11(void);
 void wu_test_ramp_6(void);
@@ -113,6 +115,8 @@ void test_all(void)
 
     wu_test_mesh_4();
     wu_test_brdf_5();
+    wu_test_text_19();
+    wu_test_cut_20();
     wu_test_ggx_10();
     wu_test_curve_11();
     wu_test_ramp_6();
