@@ -2697,6 +2697,22 @@ void wu_test_y4m_7_a(void)
 - The host now prints this self-check on the first frame of any `--framing` run, so a framing claim is measured at the
   moment it is made rather than trusted.
 
+### Step 0134 — the woodland set, and a floor that was drawn for every set
+- `WU_SET_WOODS` is a real set now: seven trunks at authored positions, two low branches, a canopy of three quads, and
+  grass. 19 of the 28 shots in `REF_SHOTLIST.md` need it, which is why it came before the street or the living room.
+- **A magenta probe found the actual bug.** The ground rendered grey no matter what colour the grass was set to, and two
+  rounds of "adjust the colour" changed nothing. Setting grass to pure magenta and counting magenta pixels showed the
+  grass quad only covering a BAND at the horizon — so something else was painting the near field. It was the floor-strip
+  loop: it ran **unconditionally**, with the room's floor material, for every set including the woods. The ground was
+  being drawn over. The colour was never the problem and I spent two renders on it before proving that.
+- Fix: the strips take the set's material and width (16 m half-width in the woods, room floor elsewhere), and the extra
+  single-quad ground is gone — one ground surface per set, not two stacked.
+- `memset(&f->shadow, 0, ...)` for the woods: a set that builds no shadow map must not inherit the previous shot's depth,
+  which produced the dense stipple across the ground in the first render.
+- Known missing, and visible in the frame: **no shadows** (the character floats on the grass), the canopy is a dark band
+  rather than leaves, and the sky between trunks is the clear colour, so the woodland reads as night lit by the room's
+  dim interior rig. That is the daylight rig and sky from `docs/GAPS.md` — next, and it is not a colour change.
+
 ---
 
 ## Standing gates

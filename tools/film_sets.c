@@ -97,12 +97,19 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        camera collapses the floor (shot 3's sliver). So the floor is a strip of quads at GEOMETRICALLY spaced
        depths — 8 cm, 16, 32, … — which covers the bottom pixels without ever putting a corner behind the eye. */
     {
+        /* The strips are the GROUND for every set, so they take the set's material and width. This loop used to run
+           unconditionally with the room's floor material, which is why the woodland rendered a grey interior floor with
+           the grass quad showing only as a band past the strips' reach — the floor was drawn over the ground, and the
+           colour was never the bug. */
+        const int woods = (shot->set == WU_SET_WOODS);
+        const Tex *mat = woods ? &s->grass_tex : &s->floor_tex;
+        const float halfx = woods ? 16.0f : 6.0f;
         static const float step_m[] = { 0.08f, 0.16f, 0.32f, 0.64f, 1.28f, 2.56f, 5.12f, 10.24f, 20.0f, 40.0f };
         float zprev = shot->cam[2] - step_m[0];
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = shot->cam[2] - step_m[si];
-            V3 strip[4] = { v3(-6, 0, zprev), v3(6, 0, zprev), v3(6, 0, znext), v3(-6, 0, znext) };
-            tex_quad(f, cam, &s->floor_tex, strip, v3(0, 1, 0), s->one, 1);
+            V3 strip[4] = { v3(-halfx, 0, zprev), v3(halfx, 0, zprev), v3(halfx, 0, znext), v3(-halfx, 0, znext) };
+            tex_quad(f, cam, mat, strip, v3(0, 1, 0), s->one, 1);
             zprev = znext;
         }
     }
@@ -149,9 +156,6 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            inherit the room's floor because the room has walls and a ceiling and the woods have neither. Grass is a tint on
            the same 1x1 floor texture, so there is still only one floor material in the film. */
         float ez = cam->eye.z;
-        V3 g[4] = { v3(-16.0f, 0.0f, ez - 0.6f), v3(16.0f, 0.0f, ez - 0.6f),
-                    v3(16.0f, 0.0f, ez - 30.0f), v3(-16.0f, 0.0f, ez - 30.0f) };
-        tex_quad(f, cam, &s->grass_tex, g, v3(0, 1, 0), s->one, 1);
         /* canopy: three big dark quads overhead, two-sided, so looking up shows leaves rather than the clear colour */
         float leaf[3] = { 0.55f, 0.95f, 0.50f };   /* the canopy is grass in shadow, so it is a tint, not a third material */
         /* A set with no shadow pass must not inherit one: the previous shot's depth buffer, sampled against this shot's
