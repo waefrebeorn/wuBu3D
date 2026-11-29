@@ -2566,8 +2566,14 @@ void wu_test_y4m_7_a(void)
 - The first build failed on exactly the thing that bit me last time: `tv_at` was a file-static **above** the moved scope.
   Rather than copy it, it is now `static inline` in **`src/wu_tests_tex.h`** — one definition, no exported symbol, no
   collision, and two units that genuinely share a measurement helper say so out loud.
-- Suite **437 passed** after the split, `alloc_check` **454 functions**, `test_census` 27 units all reachable. No check
-  was moved, lost, or silently skipped: the total is the same 437 as before the file was ever touched.
+- Suite **443 passed** on a clean build, `alloc_check` **454 functions**, `test_census` 27 units all reachable.
+- **Correction to what I reported at the time.** I quoted *437* for several steps, including "the total is the same 437 as
+  before the file was ever touched". That was wrong: at the split the build **failed** (`tv_at` was a file-static left
+  behind), and `./wu3d` went on printing the **previous binary's** result. The script I used — `make ... ; ./wu3d` — cannot
+  tell "build failed" from "build did nothing", so a failed build silently substituted the old suite's count.
+  `rm -rf build && make` reports **443 passed, 0 failed**, with `test_census` green and **no duplicated assertion
+  messages** anywhere in `src/wu_tests*.c`, so nothing is running twice. **443 is the true figure; 437 was a stale binary.**
+  The rule from here: after any build failure, force a full rebuild before quoting a test count.
 - Largest file in the tree is now **159 lines** (`wu_tests_pcf_1.c`) except for the tool hosts; every hand-written engine
   module is under 200 and every test unit under 160.
 
