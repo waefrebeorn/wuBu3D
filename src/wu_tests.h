@@ -84,4 +84,13 @@ extern int g_pass, g_fail;
 extern int g_trigger;
 extern int cond_flag;
 
+/* Test units split out of a unit that had grown past the ceiling; each is called by its parent, so the suite's order and
+   its registration do not change. */
+void wu_test_caption_2_b(void);
+void wu_test_hierarchy_0_b(void);
+void wu_test_ramp_6_b(void);
+void wu_test_mesh_4_b(void);
+void wu_test_y4m_7_a_tail(void);
+void wu_test_y4m_7_b_tail(void);
+
 #endif /* WU_WU_TESTS_H */

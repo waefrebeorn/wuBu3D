@@ -2821,6 +2821,19 @@ void wu_test_y4m_7_a(void)
   accumulator and the export hooks; splitting that needs a context struct, and it is the next real seam rather than a
   three-line extraction.
 
+### Step 0143 — the test units were the real monoliths, not the file lengths
+- Measured before cutting, for once: a brace-matching pass over every `src/*.c` and `tools/*.c` on function extent, not file
+  size. The largest functions in the repo were **six test units at 351-438 lines each**, ahead of `film_cut`'s 390-line
+  `main`, and the doctrine's ceiling for a test unit is ~160.
+- Split six of them at **top-level block boundaries, in call order**, each tail becoming its own unit called by its parent:
+  `caption_2` 438 -> 259 (+ `_b` 189), `hierarchy_0` 436 -> 269 (+ `_b` 176), `ramp_6` 430 -> 299 (+ `_b` 140),
+  `mesh_4` 422 -> 244 (+ `_b` 193), `y4m_7_b` 369 -> 242 (+ `_tail` 144), `y4m_7_a` 351 -> 196 (+ `_tail` 172).
+- **The pass count does not prove a split worked** — 466 is the number of units, and a moved block that never runs keeps it
+  at 466. So each round was checked with a **negative control**: one assertion inside a moved block was inverted and the
+  suite had to FAIL (it did, 465/1), then reverted (466/0). Twice, once per round.
+- Still over the ceiling: 15 units between 160 and 242 lines, and `film_cut`'s `main` at 390 — which needs a context struct
+  rather than a block move, because its locals are the state of the render loop.
+
 ---
 
 ## Standing gates
