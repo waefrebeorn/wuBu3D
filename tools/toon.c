@@ -360,7 +360,7 @@ int main(int argc, char **argv)
             if (cap) {
                 static const uint8_t cap_col[3] = { 255, 255, 255 };
                 static const uint8_t cap_out[3] = { 6, 6, 10 };
-                text_face_fit(&f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
+                text_face_fit(&f, cap, 0.755f, 0.070f, 0.88f, cap_col, cap_out, 3, NULL);
             }
         }
 

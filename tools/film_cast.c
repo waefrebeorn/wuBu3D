@@ -116,7 +116,9 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
            look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style == 1) build_hair(m, o, u, look->hair);
     else if (look->hair_style == 2)
-        mk_box(m, v3(o.x, o.y + 1.64f * u, o.z), v3(0.185f * u, 0.07f * u, 0.185f * u),
+        /* 1.675 / 0.055, not 1.64 / 0.07: the cap's underside reached 1.57 and covered the top half of the
+           eyes, so the robot had no eyes at every framing. */
+        mk_box(m, v3(o.x, o.y + 1.675f * u, o.z), v3(0.185f * u, 0.055f * u, 0.185f * u),
                look->hair[0], look->hair[1], look->hair[2]);
     if (look->face) build_face(m, o, u, look->face == 1);
 }

@@ -193,23 +193,23 @@ SHOTS = [
          light=(0.55, 11.0), expo=0.85),
     dict(name="w5", set="SIGN", cam=cam_for(WB, 0.80, -0.10)[0], look=cam_for(WB, 0.80, -0.10)[1],
          line=10, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LISTEN", pose_w="TALK", talker=2,
-         light=(0.38, 9.0), expo=0.82),
+         light=(0.52, 9.0), expo=0.88),
     dict(name="dark-wide", set="SIGN", cam=cam_two(JR, WB, width_pad=4.2, eye_y=1.55)[0],
          look=(0.05, 1.20, -2.3), dur=2.6, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W),
-         pose_j="STAND", pose_w="TALK", talker=0, light=(0.32, 9.0), expo=0.78),
+         pose_j="STAND", pose_w="TALK", talker=0, light=(0.42, 9.0), expo=0.86),
     dict(name="w6", set="SIGN", cam=cam_for(WB, 0.72, -0.06)[0], look=cam_for(WB, 0.72, -0.06)[1],
          line=11, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LISTEN", pose_w="TALK", talker=2,
-         light=(0.36, 9.0), expo=0.80),
+         light=(0.50, 9.0), expo=0.87),
     dict(name="end", set="SIGN", cam=(0.0, 1.45, 1.60), look=(0.0, 1.15, -3.2), dur=3.0,
          j=((-2.9, 0.0, -2.3), (-2.9, 0.0, -2.3), YAW_J), w=(WB, WB, YAW_W), pose_j="STAND", pose_w="STAND", talker=0,
-         light=(0.30, 9.0), expo=0.76),
+         light=(0.40, 9.0), expo=0.84),
 ]
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4}
 POSES = {"STAND": 0, "TALK": 1, "POINT": 2, "SHRUG": 3, "WALK": 4, "LEAN": 5, "LISTEN": 6}
 
 
-def chunk(text, limit=26):
+def chunk(text, limit=13):
     """Split into caption-sized clauses. A caption is read at a glance, so nothing over `limit`
     characters survives; long clauses break at the word nearest the middle."""
     import re

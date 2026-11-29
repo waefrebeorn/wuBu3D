@@ -3058,6 +3058,34 @@ void wu_test_y4m_7_a(void)
   gap at 0.345 half-width; verified at medium framing, where the earlier two attempts failed.
 - Interior film **`e5cc90ab`**, suite **478**.
 
+### Step 0161 — ONE CARTOON: the first film on the toon host
+- **What it is.** 15 shots, 47.13 s, 540x960/30, 1414 frames, two characters in one room, twelve spoken lines,
+  a synthesised score. `docs/TOON.md` is the record; `renders/one_cartoon.mp4` is the film.
+- **Why a new host.** `film_cut` draws one cast at the origin and the pose is canned. `tools/toon.c` owns staging:
+  every shot names where each actor stands, where it walks to, what it is doing, and who is speaking. The edit is
+  still a `WuFilm` — one schedule, one set of durations, picture and captions cannot drift.
+- **The mouth is geometry, not a shader.** `CastLook.face == 2` builds eyes and brows only; the mouth is a box whose
+  height is the RMS envelope of the line being spoken, sampled at 60 Hz from the real TTS wav by
+  `tools/toon_build.py`. Measured: the mouth's pixel height differs frame to frame inside a line and is closed
+  between lines.
+- **Bug found by making a film rather than a frame:** `film_light_after` marks light 0 directional for the daylight
+  woods and nothing cleared the flag, so the first interior after the woods was lit by "a directional light at 67"
+  and every subsequent frame was white. Every single-frame probe had passed. The flag is cleared in
+  `film_light_build` now.
+- **Bug found by an off-axis camera:** the ground strips were one 32 m quad per depth step and `tex_tri` refuses a
+  triangle with a vertex behind the eye (it has no near clipping), so a camera aimed off-axis lost the entire near
+  ground. The strips are divided across as well as in depth.
+- **Two more, both about placing something in a rigged character's space:** the auto-rig's head joint is 11 cm behind
+  the face (a mouth anchored on it floats in front of the chin), and a hand-rolled yaw matrix with `m[2] = -s,
+  m[8] = +s` is the *inverse* of `m4_trs`'s basis (the body turned one way, the mouth the other, into the head).
+- The cube that is a character's mouth must also stop at the chin: the first opening range put the open mouth below
+  the head box and it read as a hole in the neck.
+- New set `WU_SET_WORKSHOP` (the room with a hoard of crates) and `film_build_set` now takes the cast's world
+  position for the shadow pass, so a character casts where it stands instead of at the origin.
+- Gates: suite 478; the 3-shot demo's hash moved `e5cc90ab` -> `9959de24` and this is a **ground change, not a
+  regression**: the floor is now nine columns per depth step instead of one 32 m quad, and the cast's cap/face
+  geometry changed. The demo frame was read after the change (floor, walls, ceiling, no holes, no banding).
+
 ---
 
 ## Standing gates
