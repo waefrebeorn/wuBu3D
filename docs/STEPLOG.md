@@ -2846,6 +2846,19 @@ void wu_test_y4m_7_a(void)
   the file, not against memory of what it said.
 - Remaining over the ceiling: 13 units between 161 and 248, and `film_cut`'s `main`.
 
+### Step 0145 — the reference colour match is not valid across sets, and I made the same error twice
+- Rendering the 28-shot profile on the woodland set produced a **purple sky, pink shirt, olive grass** with the framing
+  correct. Cause: with `--ref`, each frame is gain-matched **per channel** to the reference shot's measured mean. That is a
+  colourist's move against a matching plate; against a blue-sky woodland driven by an interior profile it is not a grade,
+  it is a cast — red up, blue down, and every hue inverted.
+- The match now runs only when the frame is drawn in the set it was measured on. Getting there took two attempts, and the
+  first one is the lesson: I wrote `o.set_override == set_frame` where `set_frame` had been *computed as* the override, so
+  the test compared the override to itself and always passed. The fix needed the shot's own set kept separately
+  (`set_own`), so drawn-in and measured-on can actually differ.
+- **Two self-comparisons in two steps** — the tautological negative control in 0144 and this. A condition that cannot be
+  false is the failure mode to look for whenever a change "should" fix something and the frame does not move: if the output
+  is unchanged, the gate is usually the thing that did not change.
+
 ---
 
 ## Standing gates

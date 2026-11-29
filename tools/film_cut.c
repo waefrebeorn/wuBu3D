@@ -297,6 +297,16 @@ int main(int argc, char **argv)
         /* the camera outlives the sub-frame loop so dust can be splatted against it after accumulation */
         Cam cam_frame;
         int cam_ready = 0;
+        /* The set this FRAME is drawn in, at frame scope: the colour match runs after the sub-frame loop, where that loop's
+           own `sh` is out of scope, and it needs to know whether the override has taken the frame off its measured set. */
+        int set_frame = -1, set_own = -1;   /* drawn-in vs. measured-on: the two are only equal when no override is active */
+        {
+            FilmShot shf;
+            if (film_shot(fl, fr.shot, &shf)) {
+                set_own = shf.set;
+                set_frame = (o.set_override >= 0) ? o.set_override : shf.set;
+            }
+        }
         if (blur) shutter_clear(acc, W * H * 3);
         /* Sub-frames: the SAME shot at slightly different instants, never across a cut — a blur that carried the
            outgoing shot's geometry into the incoming one is a dissolve nobody asked for. */
@@ -440,7 +450,10 @@ int main(int argc, char **argv)
         /* Colour match to the target shot's measured mean. A colourist does exactly this against a reference: measure the
            mean of the plate, measure the mean of the reference, correct. It is applied AFTER the grade and BEFORE the
            caption so the type stays white. Without --ref there is no profile and nothing happens. */
-        if (o.ref) {
+        /* Only when the shot is rendered in the set the profile was MEASURED on. Set to magenta, the first woodland sequence
+           matched a blue-sky plate to a warm interior shot's mean, channel by channel: red up, blue down, and the sky came
+           out purple with a pink shirt. A mean match across different sets is not a grade, it is a colour cast. */
+        if (o.ref && set_frame >= 0 && (o.set_override < 0 || set_own == set_frame)) {
             int ri = film_ref_shot_at(t);
             if (ri >= 0) {
                 const unsigned char *tgt = REF_SHOTS[ri].rgb;
