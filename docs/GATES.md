@@ -10,6 +10,7 @@ file-list defects, and both looked like green ticks.
 | `header_check` | **every** `src/*.h` | 54 | a header using `M4` without including `wu_math.h` → `FAIL`, "needs #include" |
 | `size_gate` | `src` `tools` `wua` `wet`, `*.c` and `*.h`, limit 600 | 149 files | padded `film_sets.c` to 872 lines → `FAIL`, "272 past the limit" |
 | `test_census` | `src/wu_tests*.c` | 23 functions | added an uncalled `wu_test_zz_orphan` → `FAIL`, "NOT RUN" |
+| `include_check` | each project `#include` in `src/*.c`, proven by deleting it and compiling | 54 includes | the proof **is** the control: a finding means the file compiles without it |
 | `alloc_check` | every `frame_alloc(&x)` / `frame_release(&x)` pair, per function, in `src` `tools` `wua` `wet` | 451 functions | proven by a real leak: a slice that took the release with it made an unrelated glow check fail |
 | `dead_modules` | `usage_audit` module rollup vs `docs/dead_modules.baseline` | 15 of 50 | both directions proven: a new orphan module → FAIL; a live module added to the baseline → FAIL |
 | `host_gate` | builds `wua/` host, runs it | 17 checks | (build failure is its own control: the binary must link) |

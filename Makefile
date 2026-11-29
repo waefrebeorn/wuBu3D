@@ -104,6 +104,27 @@ grad16: $(OBJS)
 fogab: $(OBJS) tools/fogab.c
 	$(CC) $(CFLAGS) -Isrc -o $@ tools/fogab.c $(SHIP_OBJS) -lm
 
+# shadowab: the shadow term decomposed (tools/shadowab.c) — the sampler chain a no-map pixel used to walk, the
+# real lookup's price, and the two forms inside the shipped body, all interleaved in one process.
+.PHONY: shadowab
+shadowab: $(OBJS) tools/shadowab.c
+	$(CC) $(CFLAGS) -Isrc -o $@ tools/shadowab.c $(SHIP_OBJS) -lm -lpthread
+
+# shadowctl: the item-13 negative control. Same sources with WU_SHADOW_EARLY=0 — a pixel in a frame with no map
+# walks shadow_at_n's normal-offset prologue and calls the sampler to be told 1.0f — in its own object directory,
+# so the shipped objects are untouched. The suite has to FAIL its sampler-count checks against this build
+# (`shade shadow: ... 0 times` reads 4096), and print the before count. A gate that cannot fail is not a gate.
+OBJSH = $(OBJ)/shadow0
+SHOBJS = $(patsubst src/%.c,$(OBJSH)/%.o,$(SRC))
+$(OBJSH)/%.o: src/%.c | $(OBJSH)
+	$(CC) $(CFLAGS) -DWU_SHADOW_EARLY=0 -Isrc -MMD -MP -c $< -o $@
+$(OBJSH):
+	mkdir -p $(OBJSH)
+.PHONY: shadowctl
+shadowctl: wu3d_shadow0
+wu3d_shadow0: $(SHOBJS)
+	$(CC) $(CFLAGS) -DWU_SHADOW_EARLY=0 -o $@ $(SHOBJS) -lm -lpthread
+
 # shadebench: shade_pixel alone, no G-buffer and no rasteriser — "is the cost the shader or the buffers".
 .PHONY: shadebench
 shadebench: $(OBJS)
@@ -133,6 +154,11 @@ host_gate: host
 # and taking the release with it — the file still balanced, still compiled, still passed its own assertion, and leaked.
 alloc_check:
 	@python3 tools/alloc_check.py
+
+# include_check: a project #include that can be deleted and the file still compiles, PROVEN by deleting it and compiling.
+# src/ only — the hosts build under -DWU_HAVE_WUA, where includes that look removable are load-bearing.
+include_check:
+	@python3 tools/include_check.py
 
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
@@ -236,7 +262,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check host_gate abi_gate lua_gate wet_gate flags_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check host_gate abi_gate lua_gate wet_gate flags_gate
 	@python3 tools/dupcheck.py | tail -2
 
 .PHONY: run example clean regenerate pedantic headers check

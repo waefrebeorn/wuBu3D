@@ -25,6 +25,13 @@
 #define WU_FOG_INLINE 1
 #endif
 
+/* Item 13: does a pixel in a frame with no shadow map skip the sampler, or walk into it to be told 1.0f?
+   Shipped build 1; WU_SHADOW_EARLY=0 is the suite's negative control (`make shadowctl`), because a gate about
+   what the hot path skips has to be able to fail. */
+#ifndef WU_SHADOW_EARLY
+#define WU_SHADOW_EARLY 1
+#endif
+
 
 /* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
    it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
@@ -74,6 +81,7 @@ float fast_exp_neg(float t)
    exists); the counting above makes a call to this visible, which is why the tests turn counting off around it. */
 float shade_exp_neg_core(float t) { return exp_neg_core(t); }
 int shade_fog_inline(void) { return WU_FOG_INLINE; }
+int shade_shadow_early(void) { return WU_SHADOW_EARLY; }
 
 /* a zero-initialised Frame means "the whole image": y1 == 0 is not an empty band, it is an unset one.
    Without this every test that builds a Frame by hand silently renders nothing — which is exactly what
@@ -85,6 +93,10 @@ int shade_fog_inline(void) { return WU_FOG_INLINE; }
    spacing is the tap pitch in texels, 1.0 = the immediate neighbours. */
 float shadow_at_taps(Frame *f, V3 p, int taps, float spacing)
 {
+    /* item 13: one count per entry, before the early-out, so a caller can tell "the sampler was never entered"
+       from "the sampler was entered and returned 1.0f". The suite's no-map check demands zero of these; the
+       WU_SHADOW_EARLY=0 build reports one per pixel instead. */
+    if (g_shade_count) g_shade_ops[SHADE_OP_SHADOW]++;
     if (!f->shadow.smap) return 1.0f;
     const float *m = f->shadow.mat;
     float x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3];
@@ -254,7 +266,18 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
     }
     /* the normal-offset sampler: this is the one place the surface normal is known, and without it a face near edge-on to
        the key shadows itself in a lattice of one dark spot per shadow texel */
-    float sh = 0.35f + 0.65f * shadow_at_n(f, wp, nrm);
+#if WU_SHADOW_EARLY
+    /* Item 13. The sampler's first act is `if (!f->shadow.smap) return 1.0f;`, but a pixel got there through
+       shadow_at_n's inlined normal-offset prologue — a light-space matrix row, a compare, and a DIVIDE by the map
+       size — and then a call whose only job was to answer 1.0f. tools/shadowab.c measures that chain at 5.60 ns/px
+       against 0.97 for the ternary, over 518,400 pixels of a frame with no map. The ternary tests the condition the
+       sampler tests and substitutes the value it returns, so a no-map frame is bit-identical (the suite compares
+       both images byte for byte over 4096 pixels); a frame WITH a map takes the call unchanged. */
+    float shadow = f->shadow.smap ? shadow_at_n(f, wp, nrm) : 1.0f;
+#else
+    float shadow = shadow_at_n(f, wp, nrm);
+#endif
+    float sh = 0.35f + 0.65f * shadow;
     sr *= sh; sg *= sh; sb *= sh;
     V3 vd = vsub(cam->eye, wp);
     /* The rim needs |n.v| with v normalised, and nothing else needs the vector. Forming `ev` costs a sqrtss

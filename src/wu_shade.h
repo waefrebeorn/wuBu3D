@@ -30,13 +30,18 @@ int shade_rim_divfree(void);
    say what one named operation issued, which is the claim the suite gates. */
 enum { SHADE_OP_RIM_SQRT = 0, SHADE_OP_RIM_DIV = 1, SHADE_OP_RIM_RSQRT = 2,
        /* item 12: what the fog path ran — core entries, table-ready checks, public-entry calls */
-       SHADE_OP_FOG_CORE = 3, SHADE_OP_FOG_READY = 4, SHADE_OP_FOG_PUBLIC = 5, SHADE_OP_N = 6 };
+       SHADE_OP_FOG_CORE = 3, SHADE_OP_FOG_READY = 4, SHADE_OP_FOG_PUBLIC = 5,
+       /* item 13: entries into the shadow sampler. A frame with no shadow map must issue none. */
+       SHADE_OP_SHADOW = 6, SHADE_OP_N = 7 };
 extern unsigned long g_shade_ops[SHADE_OP_N];
 extern int g_shade_count;
 void shade_pass(Frame *, Cam *);
 /* The fog lookup with the table known ready, and whether this build's per-pixel fog uses it. */
 float shade_exp_neg_core(float t);
 int shade_fog_inline(void);
+/* Whether this build's shade_pixel skips the sampler on a frame that has no shadow map (the WU_SHADOW_EARLY=0
+   negative-control build answers 0). */
+int shade_shadow_early(void);
 
 /* --- material terms, ingested from legacy/shade.c ------------------------------------------------
    The legacy bound these as globals (g_sss, g_fogd) because its rasteriser had no parameter path. Globals

@@ -2571,6 +2571,21 @@ void wu_test_y4m_7_a(void)
 - Largest file in the tree is now **159 lines** (`wu_tests_pcf_1.c`) except for the tool hosts; every hand-written engine
   module is under 200 and every test unit under 160.
 
+### Step 0127 — an include gate that proves its findings, and only where the proof holds
+- Wrote `include_check` as a heuristic first: *does this file mention any function the header declares?* It produced **41
+  findings, several of them wrong** — `wu_tests.h` supplies the CHECK macro, `wu_mesh.h` supplies the `Mesh` type, and a
+  file can use a header's types without calling one of its functions. **A gate with false positives is worse than none**,
+  because it teaches people to skim output.
+- Second version **proves** each finding: copy the TU, delete the include, compile syntax-only. 57 survived that test.
+- Removing them broke two builds immediately: `wua/wua_bind.c` needs `wu_film.h` and `tools/film_cut.c` needs the `Wu`
+  type — both only on the **`-DWU_HAVE_WUA`** path, which `-fsyntax-only` with default flags never exercises. 55 of the 57
+  findings were in `wua/` and `tools/`; **2 were in `src/`**, and those two were real.
+- So the gate is scoped to `src/` and says why in its header: *the engine modules build under one flag set, so a removal
+  proven there is proven.* It now reports **PASS (54 includes, none removable)**. The 55 host findings are recorded here
+  as a known limitation rather than a to-do list nobody will read.
+- Removed the two real ones (`wu_tests_curve_11.c`, `wu_tests_pcf_1.c`); `wu3d` 437 passed, `host` and `film_lua` build,
+  `flags_gate` green.
+
 ---
 
 ## Standing gates

@@ -176,4 +176,103 @@ void wu_test_shade_10(void)
         unsigned long off = g_shade_ops[SHADE_OP_FOG_CORE] + g_shade_ops[SHADE_OP_FOG_READY] + g_shade_ops[SHADE_OP_FOG_PUBLIC];
         CHECK(off == 0, "shade fog: with counting off the fog path increments nothing -> %lu", off);
     }
+
+    {
+        /* 5. item 13: the shadow sampler. A pixel in a frame with no shadow map used to run shadow_at_n's inlined
+              normal-offset prologue — a light-space matrix row, a compare and a DIVIDE by the map size — and then
+              call into shadow_at_taps, whose first act is to return 1.0f. These are counts, not promises: 4096
+              pixels with no map must issue 0 sampler entries, and the WU_SHADOW_EARLY=0 build (`make shadowctl`)
+              reports 4096 instead, so the check can fail. The bit-identity half needs a map the sampler reads but
+              which casts nothing (all 1e30: every tap passes), so the value it returns is exactly 1.0f and the
+              early-out's substitute can be compared against the arithmetic it replaced, per pixel, over the full
+              body — two lights and fog. The last check puts real depth in the map and demands the image MOVE, or
+              the comparison above would only prove that two no-op frames agree. */
+        Frame a, b, c;
+        memset(&a, 0, sizeof a);
+        a.fogd = 0.02f; a.fogh = 0.08f; a.fogc = v3(0.42f, 0.48f, 0.58f);
+        a.lights[0] = v3(-4.0f, 9.0f, -1.0f); a.lint[0] = 45.0f; a.lcol[0] = v3(1.0f, 0.96f, 0.90f);
+        a.lights[1] = v3(6.0f, 4.0f, -4.0f);  a.lint[1] = 15.0f; a.lcol[1] = v3(0.62f, 0.70f, 1.0f);
+        b = a; c = a;
+        const int S = 64, n = 4096;
+        float *empty = (float *)malloc((size_t)S * S * sizeof(float));
+        float *deep = (float *)malloc((size_t)S * S * sizeof(float));
+        if (!empty || !deep) {
+            CHECK(0, "shade shadow: could not allocate two %dx%d maps", S, S);
+        } else {
+            for (int i = 0; i < S * S; ++i) { empty[i] = 1e30f; deep[i] = 2.0f; }
+            b.shadow.smap = empty; c.shadow.smap = deep;
+            b.shadow.ssize = c.shadow.ssize = S;
+            for (int k = 0; k < 16; ++k) b.shadow.mat[k] = c.shadow.mat[k] = 0.0f;
+            /* light frustum: x scaled 4x, y scaled and biased so the pixel band lands inside the 64x64 map at
+               every light depth (a band that projects off the map is "lit" for every tap, and a shadow test
+               against such a map cannot move) */
+            b.shadow.mat[0] = c.shadow.mat[0] = 4.0f;
+            b.shadow.mat[5] = c.shadow.mat[5] = 0.25f;
+            b.shadow.mat[7] = c.shadow.mat[7] = 0.25f;
+            b.shadow.mat[10] = c.shadow.mat[10] = -1.0f;
+            b.shadow.tan = c.shadow.tan = 1.0f;
+            b.shadow.bias = c.shadow.bias = 0.01f;
+            b.shadow.pcf = c.shadow.pcf = 9;
+            b.shadow.pcf_texels = c.shadow.pcf_texels = 1.0f;
+            Cam cam;
+            memset(&cam, 0, sizeof cam);
+            cam.eye = v3(0.3f, 1.7f, -0.4f);
+
+            CHECK(shade_shadow_early() == 1,
+                  "shade shadow: this build skips the sampler on a frame with no map -> %d (want 1)", shade_shadow_early());
+
+            memset(g_shade_ops, 0, sizeof(g_shade_ops));
+            g_shade_count = 1;
+            for (int i = 0; i < n; ++i) {
+                float t = (float)i / (float)n;
+                uint8_t col[3] = { 200, 150, 120 };
+                float o[3];
+                shade_pixel(&a, &cam, v3(0.2f * t, 0.4f + t, -1.0f - 2.0f * t), v3(0.3f, 1.0f, 0.2f * t), col, 5.0f, o);
+            }
+            g_shade_count = 0;
+            unsigned long none = g_shade_ops[SHADE_OP_SHADOW];
+            CHECK(none == 0, "shade shadow: 4096 pixels with no shadow map enter the sampler 0 times -> %lu (want 0)", none);
+
+            memset(g_shade_ops, 0, sizeof(g_shade_ops));
+            g_shade_count = 1;
+            for (int i = 0; i < n; ++i) {
+                float t = (float)i / (float)n;
+                uint8_t col[3] = { 200, 150, 120 };
+                float o[3];
+                shade_pixel(&b, &cam, v3(0.2f * t, 0.4f + t, -1.0f - 2.0f * t), v3(0.3f, 1.0f, 0.2f * t), col, 5.0f, o);
+            }
+            g_shade_count = 0;
+            unsigned long mapped = g_shade_ops[SHADE_OP_SHADOW];
+            CHECK(mapped == (unsigned long)n, "shade shadow: with a map every pixel enters the sampler 4096 times -> %lu (want 4096)", mapped);
+
+            /* the early-out's 1.0f against what the sampler itself returns for a map that casts nothing */
+            int differ = 0, moved = 0;
+            for (int i = 0; i < n; ++i) {
+                float t = (float)i / (float)n;
+                uint8_t col[3] = { 200, 150, 120 };
+                float oa[3], ob[3], oc[3];
+                V3 wp = v3(0.2f * t, 0.4f + t, -1.0f - 2.0f * t), nr = v3(0.3f, 1.0f, 0.2f * t);
+                shade_pixel(&a, &cam, wp, nr, col, 5.0f, oa);
+                shade_pixel(&b, &cam, wp, nr, col, 5.0f, ob);
+                shade_pixel(&c, &cam, wp, nr, col, 5.0f, oc);
+                differ += memcmp(oa, ob, sizeof oa) != 0;
+                moved += memcmp(oa, oc, sizeof oa) != 0;
+            }
+            CHECK(differ == 0, "shade shadow: the no-map image is bit-identical to the sampler-returns-1 image -> %d of 4096 differ", differ);
+            CHECK(moved > 0, "shade shadow: a map with real depth still moves the image -> %d of 4096 pixels differ (want > 0)", moved);
+
+            memset(g_shade_ops, 0, sizeof(g_shade_ops));
+            g_shade_count = 0;
+            for (int i = 0; i < 16; ++i) {
+                uint8_t col[3] = { 1, 2, 3 };
+                float o[3];
+                shade_pixel(&b, &cam, v3(0, 1, -1), v3(0, 1, 0), col, 5.0f, o);
+            }
+            unsigned long off = g_shade_ops[SHADE_OP_SHADOW];
+            CHECK(off == 0, "shade shadow: with counting off the sampler path increments nothing -> %lu", off);
+
+            free(empty); free(deep);
+            b.shadow.smap = NULL; c.shadow.smap = NULL;
+        }
+    }
 }

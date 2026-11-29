@@ -9,7 +9,6 @@
  *   5. Bezier endpoints are its first and last control points, and symmetric handles give the midpoint
  */
 #include "wu_tests.h"
-#include "wu_math.h"
 
 static void curve_checks(void)
 {

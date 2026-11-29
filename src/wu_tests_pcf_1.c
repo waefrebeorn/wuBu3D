@@ -10,7 +10,6 @@
    a 1% "collapse"), while the squared gradient drops with the peak — which is what focus actually is.
    This was a `({ ... })` statement-expression macro, a GNU extension. A static function is C11, is not expanded at
    every call site, and can be stepped through in a debugger. */
-#include "wu_tests_tex.h"   /* tv_at: shared with the depth-of-field unit */
 
 void wu_test_pcf_1(void)
 {
