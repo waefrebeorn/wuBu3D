@@ -15,6 +15,7 @@ to a sign without one of them looking wrong.
 #include "../src/wu_render.h"
 #include "../src/wu_film.h"
 #include "../src/wu_light.h"
+#include "film_light.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
 #include "../src/wu_lut.h"
@@ -363,62 +364,20 @@ int main(int argc, char **argv)
            far away rather than small ones close. */
         float st = 0.0f, ds = 0.0f, kc[3], fc[3], rc[3];
         film_shot_light(fl, fr.shot, &st, &ds, kc, fc, rc);
-        rig_three_point(rig, v3(0.0f, 0.9f, -1.0f), ds, st * key_gain,
-                        v3(kc[0], kc[1], kc[2]), v3(fc[0], fc[1], fc[2]), v3(rc[0], rc[1], rc[2]));
-        /* A bounce light. The ceiling measured a mean of 15/255 — a black lid — because a point key at y=0.9 lights the
-           floor and nothing else, and there is no global illumination to carry it upward. Real rooms are lit from below by
-           the bright floor. A dim warm light low in the room is the standard one-bounce approximation, and the rig had a
-           free slot for it. Colour taken from the floor albedo so the bounce is the floor's colour, as bounce is. */
-        /* BELOW the floor and far from it. Bounce is a large, dim, distant source, not a lamp: at 0.35 m above the floor it
-           painted a bright elliptical pool under the camera, which is a spot on the set rather than fill. Push the same
-           light far away and scale it up by the distance squared and the *relative* falloff across the floor flattens while
-           the level stays put — the standard reason photographers use big far sources. */
-        (void)rig_add(rig, v3(0.0f, bounce_y, -2.0f), bounce, v3(0.62f, 0.60f, 0.64f));
         const int set_now = (o.set_override >= 0) ? o.set_override : sh.set;
-        if (set_now == WU_SET_WOODS) {
-            /* DAYLIGHT. The room's rig is a dim key plus a grey bounce, which is right for an interior and makes a
-               woodland read as night. An exterior gets a sky colour and a sun: one strong, distant, high key so the
-               falloff across the ground flattens the way sunlight does. Sky is the clear colour, because there is no
-               skybox yet and a bright clear beats a black one. */
-            frame_clear(&f, 128, 158, 196);
-            glow_clear(&f);
-            rig_free(rig);
-            rig = rig_new(4);
-            if (rig) {
-                /* rig_add's falloff is 1/(1+d^2) un-normalised: a light 11 m up at strength 2.2 contributes 0.018 and the
-                   frame came out as night. rig_three_point NORMALISES at its working distance, which is the whole reason
-                   the preset exists — so the sun is the preset's key at a far distance and a high gain. */
-                rig_three_point(rig, v3(3.0f, 7.5f, -3.5f), 9.0f, 2.6f,
-                                v3(1.00f, 0.96f, 0.86f),    /* sunlit */
-                                v3(0.72f, 0.82f, 1.00f),    /* sky fill */
-                                v3(0.90f, 0.88f, 0.80f));
-                /* GROUND BOUNCE — the term that was missing, and the reason every canopy underside went to black. It sits
-                   below the canopy and above the ground; the ground is not in the shadow map (only the trees and the
-                   character are), so this light reaches the leaf undersides, which is what happens outdoors. */
-                rig_add(rig, v3(0.0f, -0.6f, -2.5f), 9.0f, v3(0.42f, 0.60f, 0.38f));
-            }
-            f.fogd = 0.030f; f.fogh = 0.06f; f.fogc = v3(0.55f, 0.66f, 0.80f);        /* 0.010 left the treeline as saturated as the near trees */
-            /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces see the ground. */
-            f.amb_sky    = v3(0.30f, 0.36f, 0.46f);
-            f.amb_ground = v3(0.34f, 0.42f, 0.26f);
-        }
+        /* The rig belongs to film_light: what a set is lit by is that module's business, and the timeline's is which shot
+           is playing. It also owns the set's background, ambient and fog, which used to be set once for every set beside
+           the timeline and silently overwrote the woodland's daylight haze with the room's near-black fog. */
+        FilmLightReq lr;
+        lr.set = set_now; lr.strength = st; lr.dist = ds; lr.key_gain = key_gain;
+        lr.bounce = bounce; lr.bounce_y = bounce_y;
+        lr.key[0] = kc[0]; lr.key[1] = kc[1]; lr.key[2] = kc[2];
+        lr.fill[0] = fc[0]; lr.fill[1] = fc[1]; lr.fill[2] = fc[2];
+        lr.rim[0] = rc[0]; lr.rim[1] = rc[1]; lr.rim[2] = rc[2];
+        rig_free(rig);
+        rig = film_light_build(&f, &cam, &lr);
         rig_apply(rig, &f);
-        if (set_now == WU_SET_WOODS) {
-            /* Light 0 is the sun: mark it directional and move it far along its own direction, so the treeline is lit by
-               the same sun as the foreground instead of by 1/(1+d^2) of it. */
-            f.ldir[0] = 1;
-            /* A directional light's intensity is a RADIANCE, not the preset's distance-normalised number: the preset's
-               value is gain*(1+d^2) (~213 at 9 m) because the shader was going to divide it back down. Marking the light
-               directional skips that division, so the value has to be replaced, not inherited — inheriting it blew the
-               frame to white. */
-            f.lint[0] = 1.15f;
-            f.lcol[0] = v3(1.00f, 0.96f, 0.86f);
-            /* Behind the camera and high: the first direction put the sun behind the SUBJECT, so his front was lit only
-               by sky ambient and read grey. A key from over the camera's shoulder lights the face and throws the shadows
-               away from the viewer, which is what the reference shots do. */
-            f.lights[0] = vadd(cam.eye, v3(16.0f, 84.0f, 30.0f));
-        }
-        f.fogd = 0.030f; f.fogh = 0.10f; f.fogc = v3(0.07f, 0.08f, 0.11f);
+        film_light_after(&f, &cam, set_now);
 
         /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
            eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once. */

@@ -1,0 +1,66 @@
+/* film_light — see film_light.h for why this is its own module. */
+#include "film_light.h"
+#include "../src/wu_glow.h"     /* glow_clear: the clear and the glow buffer are cleared together */
+
+WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
+{
+    (void)cam;   /* the interior rig is placed in shot space; only the exterior's sun needs the eye */
+    if (!f || !r) return NULL;
+    WuRig *rig = rig_new(4);
+    if (!rig) return NULL;
+
+    if (r->set == WU_SET_WOODS) {
+        /* DAYLIGHT. The room's rig is a dim key plus a grey bounce, which is right for an interior and makes a woodland
+           read as night. An exterior gets a sky colour and a sun. Sky is the clear colour: there is no skybox yet, and a
+           bright clear beats a black one. */
+        frame_clear(f, 128, 158, 196);
+        glow_clear(f);
+        /* rig_add's falloff is 1/(1+d^2) un-normalised — a light 11 m up at strength 2.2 contributes 0.018 — so the sun is
+           the preset's key, which normalises at its working distance. */
+        rig_three_point(rig, v3(3.0f, 7.5f, -3.5f), 9.0f, 2.6f,
+                        v3(1.00f, 0.96f, 0.86f),    /* sunlit */
+                        v3(0.72f, 0.82f, 1.00f),    /* sky fill */
+                        v3(0.90f, 0.88f, 0.80f));
+        /* GROUND BOUNCE: below the canopy and above the ground. The ground is not in the shadow map, so this reaches the
+           leaf undersides, which is what happens outdoors. */
+        rig_add(rig, v3(0.0f, -0.6f, -2.5f), 9.0f, v3(0.42f, 0.60f, 0.38f));
+        f->fogd = 0.030f; f->fogh = 0.06f; f->fogc = v3(0.55f, 0.66f, 0.80f);   /* daylight haze */
+        /* Sunlit day under a blue sky over green grass: upward faces see the sky, downward faces the ground. */
+        f->amb_sky    = v3(0.30f, 0.36f, 0.46f);
+        f->amb_ground = v3(0.34f, 0.42f, 0.26f);
+        return rig;
+    }
+
+    /* INTERIOR. The background, ambient and fog belong here rather than beside the timeline: they were set once for every
+       set, which silently overwrote the woodland's daylight haze with the room's near-black fog after the exterior branch
+       had already chosen its own. A set's atmosphere is a property of the set's lighting. */
+    frame_clear(f, 34, 38, 46);
+    glow_clear(f);
+    f->fogd = 0.030f; f->fogh = 0.10f; f->fogc = v3(0.07f, 0.08f, 0.11f);
+    /* rig_three_point pre-multiplies the falloff, so strength means the same thing at any working distance. The key sits
+       far away (14 m) because inverse-square wins over any normalisation at the subject: a 7 m key left the near floor a
+       metre from the source, blown to white. */
+    rig_three_point(rig, v3(0.0f, 0.9f, -1.0f), r->dist, r->strength * r->key_gain,
+                    v3(r->key[0], r->key[1], r->key[2]),
+                    v3(r->fill[0], r->fill[1], r->fill[2]),
+                    v3(r->rim[0], r->rim[1], r->rim[2]));
+    /* A bounce light: the ceiling measured 15/255 (a black lid) because a point key lights the floor and nothing else and
+       there is no global illumination. Dim, warm and low, scaled up with distance so the relative falloff across the floor
+       flattens while the level stays — the standard reason photographers use big far sources. */
+    (void)rig_add(rig, v3(0.0f, r->bounce_y, -2.0f), r->bounce, v3(0.62f, 0.60f, 0.64f));
+    return rig;
+}
+
+void film_light_after(Frame *f, const Cam *cam, int set)
+{
+    if (!f || set != WU_SET_WOODS) return;
+    /* Light 0 is the sun: directional, so the treeline is lit by the same sun as the foreground instead of 1/(1+d^2) of
+       it. Its intensity is a RADIANCE — the preset's value is gain*(1+d^2) (~213 at 9 m) because the shader was going to
+       divide it back down, and marking the light directional removes that division, so the value is replaced, not
+       inherited. Inheriting it blew the frame to white. */
+    f->ldir[0]  = 1;
+    f->lint[0]  = 1.15f;
+    f->lcol[0]  = v3(1.00f, 0.96f, 0.86f);
+    /* Over the camera's shoulder and high: behind the subject, his front is lit only by sky ambient and reads grey. */
+    f->lights[0] = vadd(cam->eye, v3(16.0f, 84.0f, 30.0f));
+}

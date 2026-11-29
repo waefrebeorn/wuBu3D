@@ -1,0 +1,41 @@
+/* film_light — what a set is LIT BY, split out of film_cut.
+
+   film_cut had become the timeline, the set, the light rig, the post chain and the encoder in one function, and the
+   lighting was the part with the most history: six hand-tuned numbers, a bounce light added to fill a black ceiling, a
+   daylight branch that replaced the whole rig, and a directional-sun fixup that has to run *after* the rig is applied.
+
+   The seam is honest because the two halves ask different questions. film_cut knows the TIMELINE — which shot, what time,
+   how long. film_light knows what a SET is lit by: an interior is a three-point key plus a bounce off the floor; an
+   exterior is a sun, a sky and green bounce off the grass. A caller that wants a new set's lighting does not touch the
+   timeline, and a caller that changes the cut does not touch a light.
+
+   Self-contained: pulls in the frame, the camera, the rig and the film's set enum, and nothing else. */
+#ifndef FILM_LIGHT_H
+#define FILM_LIGHT_H
+
+#include "../src/wu_frame.h"
+#include "../src/wu_camera.h"
+#include "../src/wu_light.h"
+#include "../src/wu_film.h"
+
+/* Everything the interior rig needs, as data rather than eight positional arguments. The per-shot values come from the
+   reference profile (film_shot_light); the art direction (key_gain, bounce) comes from the caller's options. */
+typedef struct {
+    int   set;              /* WU_SET_*: the interior and the exterior are lit differently */
+    float strength;         /* key strength before the preset's gain */
+    float dist;             /* working distance the preset normalises at */
+    float key_gain;
+    float bounce;
+    float bounce_y;
+    float key[3], fill[3], rim[3];
+} FilmLightReq;
+
+/* Builds a rig for the set, clears the frame to the set's sky/background, and sets the set's ambient and fog. Returns a
+   rig the CALLER owns (rig_free), or NULL. */
+WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r);
+
+/* The part that cannot happen before the rig is applied: the exterior's sun is marked directional, which means its
+   intensity is a radiance rather than the preset's distance-normalised value, and its position is a direction far away. */
+void film_light_after(Frame *f, const Cam *cam, int set);
+
+#endif

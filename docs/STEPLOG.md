@@ -2791,6 +2791,22 @@ void wu_test_y4m_7_a(void)
   written separately and the film is back to **e5cc90ab**, byte-identical. A "same arithmetic" refactor is a claim about
   floating point, and the only proof is the hash.
 
+### Step 0141 — film_light: the lighting leaves film_cut, and a clobber falls out of the move
+- `tools/film_cut.c` was 553 lines — the timeline, the set, the light rig, the post chain and the encoder in one function,
+  which its own header had been apologising for. The lighting is the honest seam: film_cut knows the TIMELINE, film_light
+  knows what a SET is lit by. New module `tools/film_light.{h,c}` (interior: key/fill/rim plus a bounce; exterior: sun, sky,
+  green bounce) takes a `FilmLightReq` as data instead of eight positional arguments.
+- **The move found a real defect.** The set's fog was assigned once, beside the timeline, for EVERY set — after the exterior
+  branch had chosen daylight haze. The woodland's `0.55/0.66/0.80` was being overwritten with the room's `0.07/0.08/0.11`
+  on every frame, which is why the treeline read as a dark band rather than distance. Fog and ambient are now set by the
+  lighting, where they belong, and the treeline fades into blue.
+- Verified, not assumed: the interior film is **byte-identical** (`e5cc90ab`) after the split. The woodland frame changes —
+  that is the fog fix, and it is the only intended change.
+- One honest loose end: with the old fog temporarily restored, the split's woodland matched the pre-split render to **within
+  one pixel** at the character's silhouette (`01e160bb` vs `21461600`). One pixel is not byte-identical, so it is recorded
+  as unexplained rather than called a clean refactor.
+- `film_cut.c` 553 -> 512 lines, and the rest of the excess is the post chain, which is the next seam.
+
 ---
 
 ## Standing gates
