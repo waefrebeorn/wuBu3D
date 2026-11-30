@@ -227,6 +227,15 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
                (uint8_t)(look->shirt[0] * 96 / 100), (uint8_t)(look->shirt[1] * 96 / 100),
                (uint8_t)(look->shirt[2] * 96 / 100));
     }
+    /* COLLAR. The torso's top face catches the key light and, with the head only 1 cm into it, showed as a bright
+       cyan line running shoulder to shoulder either side of the head — it read as a glowing error, not a shirt. A
+       thin dark box on top of the torso covers that face and reads as a collar. */
+    /* OVERSIZED: at 0.99 x the torso and 1.01 x its depth the collar was smaller than the surface it was meant to
+       cover, so the lit top face still showed as a bright rim all the way round it. It has to be wider and deeper
+       than the torso to hide that face completely. */
+    mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(2 * hd * 2.04f, 0.026f * u, hd * 1.04f),
+           (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
+           (uint8_t)(look->shirt[2] * 66 / 100));
     /* head: 2 studs wide, 1.8 tall, 1 deep — the platform's blocky head is as wide as the torso, and a 1-stud head on
        a 4-stud shoulder span reads as a slab with a pea on it. */
     const float hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;

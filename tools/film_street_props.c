@@ -60,13 +60,17 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode)
                                  { 0.16f, 0.42f, 0.24f } }; /* 3 green */
     /* -6.50, not -3.10: at -3.10 the coach's flank filled the left third and cut across the presenter at chest
        height, so the shot read as a character standing behind a yellow counter rather than a street with a bus in it */
-    V3 b = v3(-6.50f, 1.05f, -4.60f);
-    film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 1.05f, 3.60f), body_c[mode & 3], 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.62f, b.z), v3(1.08f, 0.26f, 3.30f),
+    /* LIFTED OFF THE GROUND. The body used to span y = 0 .. 2.10 with its wheels at x = +-1.02, i.e. INSIDE a body
+       1.05 half-wide: the wheels were buried in the shell and the whole thing read as a yellow crate sitting on the
+       road with no wheels at all. Raise the shell so there is daylight under it and let the wheels fill that gap. */
+    V3 b = v3(-6.50f, 1.42f, -4.60f);
+    film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 0.86f, 3.60f), body_c[mode & 3], 1);
+    /* window band proud of the shell by 4 cm on each side, else it is a stripe painted inside the body */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.44f, b.z), v3(1.10f, 0.30f, 3.34f),
                           (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);
     for (int k = 0; k < 2; ++k)
         for (int j = 0; j < 2; ++j)
             film_street_disc_v(f, cam, &s->floor_tex,
-                               v3(b.x + (k ? 1.02f : -1.02f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
-                               0.40f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
+                               v3(b.x + (k ? 1.04f : -1.04f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
+                               0.42f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
 }

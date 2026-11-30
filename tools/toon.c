@@ -79,37 +79,57 @@ static float sky_noise(float x, float y)
     return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
 }
 
-static void sky_paint(Frame *f, float t)
+/* THE SKY IS A CACHE, NOT A SHADER.
+ *
+ * gprof on forty frames: sky_noise was 18.1% of the whole render — 820,000 noise evaluations per frame, because the
+ * gradient and the three octaves were recomputed for every pixel of the sky band on every frame of every shot. The
+ * field depends only on (x, y) and drifts at 1% of a unit per second, i.e. it is effectively static across a 1.4 s
+ * shot, so it is built once per frame size and blitted. Frozen clouds are invisible at this speed; recomputing them
+ * was 18% of the machine's time. */
+static unsigned char *g_sky_buf = NULL;
+static int g_sky_w = 0, g_sky_rows = 0;
+
+static void sky_build(int w, int rows, int h)
 {
-    if (!f || !f->w || !f->h) return;
-    const float W = (float)f->w, H = (float)f->h;
-    const float horizon = H * 0.66f;
-    for (int y = 0; y < (int)(horizon + 0.5f); ++y) {
-        float v = (float)y / horizon;                      /* 0 at the top of frame, 1 at the horizon */
+    const float horizon = (float)h * 0.66f;
+    for (int y = 0; y < rows; ++y) {
+        float v = (float)y / horizon;
         float r = 74.0f + (206.0f - 74.0f) * powf(v, 0.80f);
         float g = 141.0f + (226.0f - 141.0f) * powf(v, 0.85f);
         float b = 216.0f + (241.0f - 216.0f) * powf(v, 0.92f);
-        for (int x = 0; x < f->w; ++x) {
-            /* clouds: two octaves of value noise, drifting sideways, only in the upper band */
+        for (int x = 0; x < w; ++x) {
             float n = 0.0f;
             if (v < 0.80f) {
-                float cx = (float)x * 0.0085f + t * 0.010f, cy = (float)y * 0.0135f;
+                float cx = (float)x * 0.0085f, cy = (float)y * 0.0135f;
                 n = sky_noise(cx, cy) * 0.62f + sky_noise(cx * 2.13f, cy * 2.31f) * 0.28f +
                     sky_noise(cx * 4.4f, cy * 4.7f) * 0.10f;
                 n = (n - 0.50f) * 2.6f;
                 if (n < 0.0f) n = 0.0f;
                 if (n > 1.0f) n = 1.0f;
-                n *= 1.0f - v * 0.85f;                     /* clouds thin out towards the horizon */
+                n *= 1.0f - v * 0.85f;
             }
-            float cr = 252.0f, cg = 253.0f, cb = 255.0f;
-            /* the underside of a cloud is cooler than its top: a taste of form without a second light */
-            cr -= 18.0f * (1.0f - n) * 0.0f + 0.0f;
-            unsigned char *px = f->rgb + (y * f->w + x) * 3;
-            px[0] = (unsigned char)(r + (cr - r) * n);
-            px[1] = (unsigned char)(g + (cg - g) * n);
-            px[2] = (unsigned char)(b + (cb - b) * n);
+            unsigned char *px = g_sky_buf + (y * w + x) * 3;
+            px[0] = (unsigned char)(r + (252.0f - r) * n);
+            px[1] = (unsigned char)(g + (253.0f - g) * n);
+            px[2] = (unsigned char)(b + (255.0f - b) * n);
         }
     }
+}
+
+static void sky_paint(Frame *f, float t)
+{
+    (void)t;
+    if (!f || !f->w || !f->h) return;
+    int rows = (int)((float)f->h * 0.66f + 0.5f);
+    if (!g_sky_buf || g_sky_w != f->w || g_sky_rows != rows) {
+        free(g_sky_buf);
+        g_sky_buf = malloc((size_t)f->w * (size_t)rows * 3);
+        if (!g_sky_buf) { g_sky_w = g_sky_rows = 0; return; }
+        g_sky_w = f->w; g_sky_rows = rows;
+        sky_build(f->w, rows, f->h);
+    }
+    for (int y = 0; y < rows; ++y)
+        memcpy(f->rgb + (size_t)y * f->w * 3, g_sky_buf + (size_t)y * f->w * 3, (size_t)f->w * 3);
 }
 
 static void classify(Actor *a)

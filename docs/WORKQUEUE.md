@@ -18,7 +18,11 @@ Rules:
 
 ## OPEN
 
-*(empty — the next run takes the next defect the tree can prove.)*
+*(empty as of item 24. One observation for the next run, not an item: `tools/toon.c` was 602 lines before item 24,
+577 when item 24 published, and **601** by 05:55 — the live lane keeps adding to that host (stills-first workflow,
+HUD tag plates off, the leg-gap pass). `make size_gate` is red on 1 line again. The next device to leave is the
+caption/title block; do it when the lane is quiet, and use `split_gate`'s inverse-build frame comparison as the
+proof that the move changed nothing.)*
 
 ## DONE
 
