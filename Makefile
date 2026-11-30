@@ -651,7 +651,9 @@ clean-all: clean
 # lean: strip what ships. Symbols in a published binary are a size cost nobody watching a film ever pays for.
 .PHONY: lean
 lean:
-	@for b in *.y4m; do :; done; 	for b in $$(find . -maxdepth 1 -type f -perm -u+x ! -name '*.sh' ! -name '*.py'); do 	  file "$$b" 2>/dev/null | grep -q ELF && strip "$$b" 2>/dev/null && echo "  stripped $$b"; 	done
+	@for b in $$(find . -maxdepth 1 -type f -perm -u+x ! -name "*.sh" ! -name "*.py"); do \
+	  if file "$$b" 2>/dev/null | grep -q ELF; then strip "$$b" 2>/dev/null && echo "  stripped $$b"; fi; \
+	done; true
 
 # "C11 only" as a gate rather than a claim. Every unit is syntax-checked under -std=c11 -pedantic, and any warning fails
 # the target. It found 52: 47 variadic macros invoked without arguments, 4 GNU statement expressions and one pre-C23
