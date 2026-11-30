@@ -326,14 +326,15 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
    This walks the boundary of the cast mask and asks, for each pixel: is there something within 1.5 m BEHIND the actor here
    whose brightness jumps by more than 60 levels against him? Returns the fraction of boundary pixels that qualify. A clean
    frame sits near zero; a lamp behind a head is a spike. */
-int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *scene,
+int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
                           const uint8_t *scene_rgb, float *frac)
 {
     if (!c || !cam || !scene || !scene_rgb || w < 4 || h < 4) return 0;
+    if (getenv("WU_CAST_YAW0")) yaw = 0.0f;
     Frame m;
     if (!frame_alloc(&m, w, h, 1)) return 0;
     frame_clear(&m, 0, 0, 0);
-    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
 
     /* THE QUESTION IS NOT "WHAT TOUCHES HIS OUTLINE". An edge walk answered that and returned zero on a frame with a lit
        signal aspect reading as a box balanced on the character's hat, because the lamp was inside the screen area of his
@@ -391,7 +392,12 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
        why every hole-based test returned zero while the frame plainly reads as a lamp balanced on his hat. So the test is
        adjacency plus brightness: a boundary pixel whose OUTSIDE neighbour is much brighter than the actor and near enough to
        be an object rather than sky. With the colour buffer fixed (actor luma 100-107, not the constant 37 of the six earlier
-       attempts) this can finally separate a lit lamp from a dusk wall. */
+       attempts) this can finally separate a lit lamp from a dusk wall.
+
+       IT DOES NOT. A 32-frame fleet sweep (tools/clutter_sweep.sh) puts the median at 8-11% of the outline with a maximum of
+       32%, and the lamp frame that motivated the whole thing measures 1.1% -- an order of magnitude BELOW a typical frame.
+       The measure responds to bright sky and neon beside the subject, not to objects behind him, and the single validated
+       pair was luck rather than calibration. Left in as a diagnostic; nothing gates on it. */
     long edge = 0, bright_edge = 0;
     float top_sl[6] = { 0 }, top_dz[6] = { 0 };
     int top_x[6] = { 0 }, top_y[6] = { 0 }, top_n = 0;
@@ -449,9 +455,12 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
             printf("clutter-top: (%d,%d) scene luma %.0f vs actor %.0f (contrast %+.0f) depth %+.2f m\n",
                    top_x[q], top_y[q], (double)top_sl[q], (double)actor_luma,
                    (double)(top_sl[q] - actor_luma), (double)top_dz[q]);
-    if (hole == 0) return 0;
-    /* the outline measure is the one that can see a lamp above a head; holes stay as a secondary signal */
-    if (frac) *frac = edge ? (float)bright_edge / (float)edge : (float)hot / (float)hole;
+    /* NO OUTLINE IS NOT NO CLUTTER, and it is not a zero either. The hole measure returns nothing on a body that
+       touches the frame edge -- rail shot 14 is one -- and the old `if (hole == 0) return 0;` made the probe fall
+       silent on exactly the frame it was written for: a lit signal aspect above the head read as clean because
+       nothing was printed. The outline is the primary measure now and it is reported whenever the mask drew a body. */
+    if (body == 0 || edge == 0) return 0;
+    if (frac) *frac = (float)bright_edge / (float)edge;
     return 1;
 }
 
@@ -464,16 +473,22 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
 
    occ_px is the honest answer to "is the subject occluded", and vis_px/covered is the fraction of the subject a viewer can
    see. A shot at 0.35 visibility is a shot with a wall across it. */
-int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *scene,
-                    long *vis_px, long *occ_px, long *occ_below, float *frac_h)
+int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
+                    long *vis_px, long *occ_px, long *occ_below, long *fit_px, float *frac_h)
 {
     if (!c || !cam || !scene || w < 2 || h < 2) return 0;
+    /* THE MASK IS THE BODY THE LENS DREW, and until item 29 it was not: every probe here rasterised the cast at yaw 0
+       while the film draws it at sh->ayaw / sh->byaw. On a shot with a turned character the measured silhouette was a
+       body standing in a different direction -- not visible in any render, and the number it produced gated all four
+       films. The yaw is now an argument. WU_CAST_YAW0=1 restores the old datum as a control: if the numbers do not move
+       when the pose does, the yaw is not in the measurement. */
+    if (getenv("WU_CAST_YAW0")) yaw = 0.0f;
     Frame m;
     if (!frame_alloc(&m, w, h, 1)) return 0;
     frame_clear(&m, 0, 0, 0);
-    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
 
-    long seen = 0, hidden = 0;
+    long seen = 0, hidden = 0, fit = 0;
     long seen_lo = 0, hidden_lo = 0;   /* split at the frame's midline: a ground plane in front shows up in the LOWER half */
     int lo = -1, hi = -1;
     for (int y = 0; y < h; ++y) {
@@ -488,6 +503,10 @@ int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *
                so the scene depth at his own pixels IS him, off by a few millimetres from a different draw path. The 0.61
                was measuring the cast against itself. A real occluder (a wall, a tree, the stand) stands hundreds of
                millimetres or metres in front, so 0.10 m separates "self" from "something else" with room on both sides. */
+            /* MASK FIT. The scene's depth at a mask pixel is the ground truth for where the body is, because the body
+               has been drawn. A mask pixel whose own depth is within 10 cm of the scene is a pixel of the body; one that
+               is metres away is a phantom -- the silhouette of a pose the lens does not contain. */
+            if (scene->zb[i] < 1e29f && scene->zb[i] > cz - 0.10f && scene->zb[i] < cz + 0.10f) fit++;
             if (scene->zb[i] < cz - 0.10f) {
                 hidden++;
                 if (y >= h / 2) hidden_lo++;
@@ -508,10 +527,14 @@ int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *
         }
     }
     frame_release(&m);
+    if (getenv("WU_VIS_FIT"))
+        fprintf(stderr, "mask-fit: %ld of %ld mask px agree with the drawn body (%.2f), yaw %.3f\n",
+                fit, seen + hidden, (double)((double)fit / (double)(seen + hidden)), (double)yaw);
     if (seen + hidden == 0) return 0;
     if (vis_px) *vis_px = seen;
     if (occ_px) *occ_px = hidden;
     if (occ_below) *occ_below = hidden_lo;
+    if (fit_px) *fit_px = fit;
     if (frac_h) *frac_h = (float)(hi - lo + 1) / (float)h;
     return 1;
 }

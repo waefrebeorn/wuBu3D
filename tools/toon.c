@@ -43,6 +43,7 @@ static int g_planar_shadow = 0;
 #include "film_framing.h"
 #include "toon_hud.h"
 #include "toon_titles.h"
+#include "toon_vis.h"
 #include "toon_actor.h"
 #include "toon_dial.h"
 #include "toon_sky.h"
@@ -173,10 +174,9 @@ int main(int argc, char **argv)
            camera, cast, shadow, debug -- sees the same corrected shot. */
         ToonShot shc = TOON_SHOT[fr.shot];
         /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder, and a shot that writes one stages nobody: the snap
-           below moves it to the look point so the CAMERA does not fly out, not so a character walks on. `staged` is
-           what the visibility line reports, and it is read before the snap overwrites the evidence. */
-        int staged = !(sqrtf(shc.ax * shc.ax + shc.az * shc.az) > 15.0f &&
-                       sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > 15.0f);
+           below moves it to the look point so the CAMERA does not fly out, not so a character walks on. The old
+           `staged` flag reported that as NO CAST STAGED and skipped the measurement; the row is drawn either way, so
+           the number now comes from the frame (toon_vis.c) rather than from the mark's coordinates. */
         {
             float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
             float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
@@ -406,9 +406,9 @@ int main(int argc, char **argv)
                     Cam tc = cam_make(v3(sx + rx, cam[1], sz + rz), v3(look[0], look[1], look[2]), sh->fov, W, H);
                     frame_clear(&probe, 0, 0, 0);
                     film_build_set(&probe, &tc, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
-                    long seen = 0, hid = 0, below = 0;
+                    long seen = 0, hid = 0, below = 0, fit = 0;
                     float fh = 0.0f;
-                    if (!cast_visibility(A->c, &tc, W, H, pa, &probe, &seen, &hid, &below, &fh)) continue;
+                    if (!cast_visibility(A->c, &tc, W, H, pa, sh->ayaw, &probe, &seen, &hid, &below, &fit, &fh)) continue;
                     float vis = (float)seen / (float)(seen + hid);
                     if (vis > best_vis) { best_vis = vis; best_a = a; }
                     if (vis >= 0.90f) break;
@@ -459,44 +459,14 @@ int main(int argc, char **argv)
             fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
         toon_actor_draw(A, &f, &c, pa, sh->ayaw, envA);
-        /* SUBJECT VISIBILITY, from the depth buffer after the frame is drawn: exact, and the only signal of the three I have
-           tried that is not a guess. Both actors are measured and the better one counts, because reporting only A made the
-           gate cry "subject not in frame" on every shot where B is on stage -- a false alarm that trains a reader to ignore
-           the gate. */
-        /* A row that used the (40,40) placeholder is still DRAWN -- the snap moves it to the look point -- so the measuring
-           branch below runs for every shot. The "no cast staged" report used to take the place of the measurement on exactly
-           the shots that needed it, which is why rail shot 12 read NO CAST STAGED while plainly showing a character. */
-        if (0 && getenv("WU_VIS") && !staged) {
-            fprintf(stderr, "vis frame %u shot %d: NO CAST STAGED\n", (unsigned)fr.frame, fr.shot);
-        } else if (getenv("WU_VIS")) {
-            long seen = 0, hidden = 0, below = 0;
-            float fh = 0.0f;
-            int got = 0;
-            char who = 'A';
-            long s2 = 0, h2 = 0, b2 = 0;
-            float f2 = 0.0f;
-            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &below, &fh)) got = 1;
-            /* A reading that covers every pixel is not a body, it is a degenerate mesh (B's cast is not built for every
-               shot). Anything claiming more than 95% of the frame is rejected rather than believed. */
-            if (B->c && cast_visibility(B->c, &c, W, H, pb, &f, &s2, &h2, &b2, &f2) &&
-                (s2 + h2) < (long)(0.95 * (double)(W * H))) {
-                /* Prefer the actor with more pixels, not the higher fraction: a two-pixel speck of B scores 1.00 and would
-                   outrank a properly framed A at 0.90. The subject is the big one. */
-                if ((s2 + h2) > (seen + hidden)) { seen = s2; hidden = h2; below = b2; fh = f2; got = 1; who = 'B'; }
-            }
-            /* measure even when the row used the (40,40) placeholder: the snap already moved him to the look point, so he is
-               drawn and must be measured. Gating this on `staged` suppressed exactly the shots that needed the number. */
-            /* composition: what is standing right behind his outline */
-            if (!got || (seen + hidden) == 0) {
-                /* A staged mark that shows nobody is a defect, and the line says which shot so a reader can look. */
-                fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
-            } else {
-                float vis = (float)seen / (float)(seen + hidden);
-                fprintf(stderr, "vis frame %u shot %d actor %c: %.2f visible (%ld/%ld) height %.2f, hidden %ld, %ld of it below midline\n",
-                        (unsigned)fr.frame, fr.shot, who, (double)vis, seen, seen + hidden, (double)fh, hidden, below);
-            }
-        }
         toon_actor_draw(B, &f, &c, pb, sh->byaw, envB);
+        /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
+           yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
+           0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,
+           1.00 for the body the lens drew). toon_vis.c owns the rule and the reasoning; this loop only says when. */
+        ToonVisId vid = { (unsigned)fr.frame, fr.shot };
+        if (getenv("WU_VIS"))
+            toon_vis_report(&f, &c, W, H, vid, A, pa, sh->ayaw, B, pb, sh->byaw);
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
@@ -512,19 +482,11 @@ int main(int argc, char **argv)
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
         film_post_frame(&f, lin, W, H, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
-        /* COMPOSITION, measured AFTER the frame is shaded and graded. Six earlier attempts read rgb before shade_pass ran,
-           which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant, not a
-           scene. The geometry was right all along; the colour was read from a buffer that had not been written yet. */
-        if (getenv("WU_VIS") && f.rgb) {
-            float cf = 0.0f, cf2 = 0.0f;
-            int okc = cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf);
-            if (B->c && cast_boundary_clutter(B->c, &c, W, H, pb, &f, f.rgb, &cf2)) {
-                if (!okc || cf2 > cf) { cf = cf2; okc = 1; }
-            }
-            if (okc)
-                fprintf(stderr, "clutter frame %u shot %d: %.2f of enclosed silhouette area is much brighter than the actor\n",
-                        (unsigned)fr.frame, fr.shot, (double)cf);
-        }
+        /* COMPOSITION, measured AFTER the frame is shaded and graded. Six earlier attempts read rgb before shade_pass
+           ran, which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant,
+           not a scene. It reads the graded buffer here, before titles and fades, so a caption is not counted as scenery. */
+        if (getenv("WU_VIS"))
+            toon_clutter_report(&f, &c, W, H, vid, A, pa, sh->ayaw, B, pb, sh->byaw);
         if (prof) {
             double pt5 = wu_now();
             fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",
