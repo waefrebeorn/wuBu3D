@@ -326,7 +326,27 @@ int main(int argc, char **argv)
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(fl, t);
         if (fr.shot < 0) break;
-        const ToonShot *sh = &TOON_SHOT[fr.shot];
+        /* SANITISE THE SHOT BEFORE ANYTHING USES IT. Several rows stage their cast at (40.00, 40.00) -- a placeholder, 56 m
+           from a six-metre set. The camera block runs BEFORE the actor position is computed, so it derived the lens from that
+           placeholder and put the eye 37 m out, where film_build_set drew nothing and every ground strip wrote zero pixels.
+           Fixing it after the fact (clamping the eye, snapping pa) could not work: both read a value that had already been
+           used. The row is copied once, placeholders are replaced with the shot's own look point, and every later consumer --
+           camera, cast, shadow, debug -- sees the same corrected shot. */
+        ToonShot shc = TOON_SHOT[fr.shot];
+        {
+            float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
+            float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
+            if (oa > 15.0f || ob > 15.0f) {
+                if (getenv("FILM_FRAMING_DEBUG"))
+                    printf("toon: shot %d stages its cast at (%.0f,%.0f)/(%.0f,%.0f); snapped to the look point\n",
+                           fr.shot, (double)shc.ax, (double)shc.az, (double)shc.bx, (double)shc.bz);
+                if (oa > 15.0f) { shc.ax = shc.look[0]; shc.az = shc.look[2]; }
+                if (ob > 15.0f) { shc.bx = shc.look[0]; shc.bz = shc.look[2]; }
+                if (fabsf(shc.cx) > 15.0f) shc.cx = shc.look[0];
+                if (fabsf(shc.cz) > 15.0f) shc.cz = shc.look[2];
+            }
+        }
+        const ToonShot *sh = &shc;
         FilmShot fs;
         if (!film_shot(fl, fr.shot, &fs)) break;
 
