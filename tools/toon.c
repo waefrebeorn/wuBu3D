@@ -322,6 +322,10 @@ int main(int argc, char **argv)
         const int street_lane = (sh->set == WU_SET_CITY || sh->set == WU_SET_RAIL || sh->set == WU_SET_WORKSHOP);
         const float stand_y = street_lane ? 0.226f : 0.034f;
         V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, stand_y, sh->az + (sh->bz - sh->az) * u);
+        if (getenv("WU_YAW_DEBUG") && k == k0)
+            fprintf(stderr, "shot %d ayaw %.2f rad (%.0f deg) az %.2f cam z %.2f  facing %s\n", (int)fr.shot,
+                    (double)sh->ayaw, (double)(sh->ayaw * 57.2958f), (double)sh->az, (double)c.eye.z,
+                    cosf(sh->ayaw) > 0 ? "AWAY from camera" : "TOWARD camera");
         /* THE ACTOR MUST STAND IN THE WORLD HE IS IN. Several rail shots stage the cast at (40.00, 40.00) -- a placeholder
            mark, 56 m from a set six metres across -- so the camera followed him out there and the frame was a character on
            flat indigo with every ground strip writing zero pixels. A mark that far from the set is not a position, it is a
@@ -490,7 +494,23 @@ int main(int argc, char **argv)
         if (getenv("WU_MOUTH_DEBUG") && (fr.frame % 10) == 0)
             fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
-        toon_actor_draw(A, &f, &c, pa, sh->ayaw, envA);
+        /* A TALKING CHARACTER MUST NOT HAVE HIS BACK TO THE LENS. Shot 2 staged the lead at yaw -143 deg with the camera
+           at +z, so his local +z -- the face -- pointed away from the camera and every frame of that shot showed the back
+           of a blank skull. The face was in the mesh the whole time; the geometry was 90 quads that were simply behind his
+           head. If his facing disagrees with the direction to the eye by more than a right angle, turn him to the lens. */
+        float ayaw = sh->ayaw;
+        {
+            float fx = sinf(ayaw), fy = cosf(ayaw);
+            float dx = c.eye.x - pa.x, dz = c.eye.z - pa.z;
+            float dl = sqrtf(dx * dx + dz * dz);
+            if (dl > 1e-4f && (fx * dx + fy * dz) / dl < -0.15f) {
+                ayaw = atan2f(dx, dz);
+                if (getenv("WU_FACE_DEBUG"))
+                    fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
+                            (double)((ayaw - sh->ayaw) * 57.2958f));
+            }
+        }
+        toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_draw(B, &f, &c, pb, sh->byaw, envB);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with

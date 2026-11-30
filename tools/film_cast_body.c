@@ -4,6 +4,8 @@ Everything in here answers what the character looks like. Everything left in fil
 character is doing. Item 24: film_cast.c was 620 lines against a 600-line gate and the figure was 210 of them.
 */
 #include "film_cast_body.h"
+#include <stdlib.h>
+#include <stdio.h>
 
 #include "../src/wu_mesh.h"
 
@@ -41,7 +43,7 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
     /* a fringe: one shallow box over the brow, not the whole mass */
     /* THE CAP IS A FIXED THICKNESS IN WORLD UNITS. It was 0.07 * hh, so shrinking the skull made the cap a 2 mm sheet
        that disappeared inside it -- the hero lost his hat the moment his head got smaller. 0.09 u of slab, lifted clear. */
-    mk_box(m, v3(o.x, top + 0.055f * u, o.z + 0.30f * hdp), v3(hw * 1.02f, 0.09f * u, 0.95f * hdp),
+    mk_box(m, v3(o.x, top + 0.050f * u, o.z + 0.10f * hdp), v3(hw * 0.92f, 0.055f * u, 0.78f * hdp),
            hair[0], hair[1], hair[2]);
     static const float lock[9][3] = {
         {  0.00f, 0.30f,  0.06f }, { -0.40f, 0.20f,  0.10f }, {  0.40f, 0.22f,  0.08f },
@@ -361,5 +363,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* ALWAYS, not only when the look asks for it. `look->face == 0` shipped a completely blank skull on the lead
        character of film 2 -- the crowd had faces and the hero had none, which is the first thing a viewer notices.
        A face has no meaningful "off": the flag only ever chose between large eyes and small ones. */
-    build_face(m, o, u, look->face == 1, look->skin, look->mood);
+    {
+        int before = m->n;
+        build_face(m, o, u, look->face == 1, look->skin, look->mood);
+        if (getenv("WU_FACE_DEBUG"))
+            fprintf(stderr, "build_face: pushed %d quads (mesh %d -> %d), head centre y %.3f z %.3f hdp %.3f\n",
+                    m->n - before, before, m->n, (double)hcy, (double)o.z, (double)hdp);
+    }
 }
