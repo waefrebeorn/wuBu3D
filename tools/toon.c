@@ -537,6 +537,57 @@ int main(int argc, char **argv)
            shadow-map resolution. NULL here means: cast no shadow, receive none. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
+        /* REFRAME A SHOT THAT HIDES ITS SUBJECT. The measurement existed for hours before it changed anything: it reported
+           "why shot 4: 0.01 visible" and a human still had to act. Here the number acts, at the last moment the camera is
+           still adjustable. On the first frame of a shot, if the authored camera puts the subject behind scenery, rotate the
+           eye around him in 25-degree steps and keep the first angle that clears 0.90. Each candidate renders the SET into a
+           scratch frame -- paid once per shot, not per frame. */
+        /* The chosen angle is remembered per shot: measuring on the first frame and applying it only to that frame meant the
+           subject was visible for one frame in sixty (0.98 then 0.01 on every frame after). */
+        static float g_az_fix[128];
+        static int g_az_done[128];
+        if (getenv("WU_AUTOFIX") && sets && !g_az_done[fr.shot & 127]) {
+            static const float DA[5] = { 0.0f, 0.4363f, -0.4363f, 0.8727f, -0.8727f };   /* 0, +-25, +-50 degrees */
+            float best_vis = -1.0f, best_a = 0.0f;
+            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
+            Frame probe;
+            if (frame_alloc(&probe, W, H, 1)) {
+                for (int ti = 0; ti < 5; ++ti) {
+                    float a = DA[ti];
+                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
+                    float rx = rx0 * cosf(a) - rz0 * sinf(a);
+                    float rz = rx0 * sinf(a) + rz0 * cosf(a);
+                    Cam tc = cam_make(v3(sx + rx, cam[1], sz + rz), v3(look[0], look[1], look[2]), sh->fov, W, H);
+                    frame_clear(&probe, 0, 0, 0);
+                    film_build_set(&probe, &tc, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
+                    long seen = 0, hid = 0, below = 0;
+                    float fh = 0.0f;
+                    if (!cast_visibility(A->c, &tc, W, H, pa, &probe, &seen, &hid, &below, &fh)) continue;
+                    float vis = (float)seen / (float)(seen + hid);
+                    if (vis > best_vis) { best_vis = vis; best_a = a; }
+                    if (vis >= 0.90f) break;
+                }
+                frame_release(&probe);
+                g_az_fix[fr.shot & 127] = best_a;
+                g_az_done[fr.shot & 127] = 1;
+                if (0) {
+                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
+                    float rx = rx0 * cosf(best_a) - rz0 * sinf(best_a);
+                    float rz = rx0 * sinf(best_a) + rz0 * cosf(best_a);
+                    cam[0] = sx + rx; cam[2] = sz + rz;
+                    c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+                }
+                fprintf(stderr, "autofix shot %d: chose %.0f deg, subject %.2f visible\n",
+                        fr.shot, (double)(best_a * 57.2958f), (double)best_vis);
+            }
+        }
+        if (getenv("WU_AUTOFIX") && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
+            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
+            float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = g_az_fix[fr.shot & 127];
+            cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
+            cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
+            c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+        }
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
         double pt1 = prof ? wu_now() : 0.0;
 
