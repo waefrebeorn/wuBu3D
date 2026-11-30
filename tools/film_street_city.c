@@ -101,7 +101,7 @@ void film_set_bus(int mode) { g_bus = mode & 3; }
 
 /* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
    dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
-static void npc(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3])
+static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy)
 {
     float cy = cosf(yaw), sy = sinf(yaw);
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
@@ -131,6 +131,36 @@ static void npc(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, c
     NP( 0.10f, 1.725f, 0.185f, 0.095f, 0.020f, 0.010f, dark);
     NP(0.0f, 1.535f, 0.185f, 0.115f, 0.022f, 0.010f, dark);        /* mouth */
     #undef NP
+}
+
+/* A seated citizen. Thighs forward, shins down, torso upright on the seat: without this the crowd stands inside the
+   benches, which is the second half of the same complaint. Seat top is passed in so the body sits ON it. */
+static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3],
+                       float gy, float seat_top)
+{
+    float cy = cosf(yaw), sy = sinf(yaw);
+    #define NS(ox, oy, oz, sx, sy2, sz, tint) do { \
+        float wx = x + (ox) * cy + (oz) * sy; \
+        float wz = z - (ox) * sy + (oz) * cy; \
+        film_street_box_quads(f, cam, t, v3(wx, (oy) + gy, wz), v3((sx), (sy2), (sz)), (tint), 1); \
+    } while (0)
+    const float skin[3] = { 0.72f, 0.58f, 0.44f };
+    const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);   /* thighs, forward over the seat edge */
+    NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);
+    NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);   /* shins */
+    NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);
+    NS(0.0f, seat_top + 0.31f, 0.02f, 0.62f, 0.62f, 0.30f, shirt);     /* torso */
+    NS(-0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);   /* arms */
+    NS( 0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);
+    NS(-0.40f, seat_top + 0.02f, 0.02f, 0.15f, 0.14f, 0.18f, skin);    /* hands on the thighs */
+    NS( 0.40f, seat_top + 0.02f, 0.02f, 0.15f, 0.14f, 0.18f, skin);
+    NS(0.0f, seat_top + 0.79f, 0.02f, 0.42f, 0.40f, 0.36f, skin);      /* head */
+    NS(0.0f, seat_top + 1.00f, 0.04f, 0.44f, 0.10f, 0.38f, dark);      /* hair */
+    NS(-0.10f, seat_top + 0.835f, 0.205f, 0.075f, 0.075f, 0.010f, dark);
+    NS( 0.10f, seat_top + 0.835f, 0.205f, 0.075f, 0.075f, 0.010f, dark);
+    NS(0.0f, seat_top + 0.705f, 0.205f, 0.115f, 0.022f, 0.010f, dark);
+    #undef NS
 }
 
 /* A sign that reads correctly from whichever side the camera is on.
@@ -396,10 +426,33 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     film_street_box_quads(f, cam, &s->floor_tex, v3(-5.10f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(-4.14f, 0.30f, -1.40f), v3(0.09f, 0.45f, 0.40f), (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
 
-    npc(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f });
-    npc(f, cam, &s->wall_tex, -5.35f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f });
-    npc(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f });
-    npc(f, cam, &s->wall_tex,  5.95f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f });
+    /* THE SIDEWALK ITSELF. Citizens were raised to 0.22 to stand on the pavement, but the pavement was only a paint pass --
+       no slab, no kerb -- so they read as hovering 22 cm above the road. This is the geometry that makes the step real. */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(0.0f, 0.11f, -1.35f), v3(24.0f, 0.22f, 3.30f),
+                          (const float[3]){ 0.46f, 0.45f, 0.43f }, 1);
+
+    /* the sidewalk top is 0.22; every citizen stands on it rather than inside it */
+    /* 0.14, the height of the highest ground pass that actually gets drawn. At 0.22 the citizens stood on a slab that the
+       near ground strips cover, so every one of them hovered 8 cm with a shadow band under the feet -- which reads, in a
+       still, as legs ending in mid-air. */
+    const float GY = 0.0f;
+    npc_at(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY);
+    npc_at(f, cam, &s->wall_tex, -5.35f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY);
+    npc_at(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY);
+    npc_at(f, cam, &s->wall_tex,  5.95f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY);
+    /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
+       exactly this, and there was no bench in the set at all, only a plank with nobody able to use it. */
+    {
+        const float bench_x = -1.55f, bench_z = -0.55f, seat_top = 0.36f;
+        const float wood[3] = { 0.42f, 0.28f, 0.17f };
+        film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.46f), wood, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top + 0.52f, bench_z - 0.20f), v3(1.90f, 0.34f, 0.05f), wood, 1);
+        for (int bi = -1; bi <= 1; bi += 2) {
+            film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x + 0.82f * (float)bi, GY + 0.22f, bench_z), v3(0.08f, 0.44f, 0.42f), (const float[3]){ 0.20f, 0.20f, 0.22f }, 1);
+        }
+        npc_seated(f, cam, &s->wall_tex, bench_x - 0.42f, bench_z + 0.02f, 0.0f, (const float[3]){ 0.55f, 0.30f, 0.55f }, GY, seat_top);
+        npc_seated(f, cam, &s->wall_tex, bench_x + 0.48f, bench_z + 0.02f, 0.0f, (const float[3]){ 0.30f, 0.45f, 0.62f }, GY, seat_top);
+    }
 
     /* WINDOWS WITH A FLOOR LINE. Pale panels on a bare facade read as rectangles floating on a slab: they had no
        structure to belong to. A spandrel band under each row ties them into storeys, and the glass is now dark with a
