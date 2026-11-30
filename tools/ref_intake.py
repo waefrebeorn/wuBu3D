@@ -16,6 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORE = os.path.join(ROOT, 'docs', 'REF_INTAKE.json')
 CACHE = '/tmp/refs'
 PY = 'python3'
+CC = os.environ.get('CC', 'cc')
+REFSTAT = os.path.join(ROOT, 'build', 'wu_refstat')
 ENV = dict(os.environ, PYTHONPATH='/opt/data/shitpost-box/pylibs')
 
 
@@ -50,11 +52,47 @@ def fetch(m):
 # length comes back as a multiple of 0.5 s, which is what made the corpus mean shot look like 1.44 s when the lane
 # actually cuts at ~1.04 s. The frame rate is a measurement parameter, so it gets stated rather than inherited.
 def measure(path, fps=30.0):
-    out = subprocess.run([PY, os.path.join(ROOT, 'tools', 'study_ref.py'), path, str(fps)],
-                         capture_output=True, text=True, env=ENV)
+    """Measure through the C tool, streamed.
+
+    This used to shell out to tools/study_ref.py, which decodes the whole clip into one numpy array: a 130 s reference at
+    30 fps x 180 x 320 x 3 is 674 MB before any copies, so long videos were killed by the OOM reaper -- exit non-zero,
+    stderr empty, and the record was written with `"measured": {"error": ""}`. Nineteen references were stored that way
+    and every one of them looked like a film that simply had no cuts.
+
+    wu_refstat reads the same pixels as a stream, so memory is one frame. It returns the same fields study_ref did, at the
+    same 30 fps and threshold 12, which is the setting calibrated against the hand count (docs/CARTOON_CRAFT.md).
+    """
+    if not os.path.exists(REFSTAT):
+        os.makedirs(os.path.dirname(REFSTAT), exist_ok=True)
+        subprocess.run([CC, '-O2', '-std=c11', '-o', REFSTAT, os.path.join(ROOT, 'tools', 'wu_refstat.c'), '-lm'],
+                       capture_output=True, text=True)
+    if not os.path.exists(REFSTAT):
+        return {'error': 'wu_refstat did not build'}
+    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-vf', 'fps=%g,scale=180:320' % fps,
+                           '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    out = subprocess.run([REFSTAT, '180', '320', '%g' % fps, '10', '12'], stdin=ff.stdout,
+                         capture_output=True, text=True)
+    ff.stdout.close()
+    ff.wait()
     if out.returncode != 0:
-        return {'error': out.stderr[-300:]}
-    return json.loads(out.stdout)
+        return {'error': (out.stderr or '')[-300:] or 'wu_refstat exited %d' % out.returncode}
+    d = {}
+    for line in out.stdout.splitlines():
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == 'frames':
+            d['frames'] = int(t[1]); d['fps'] = float(t[3]); d['duration'] = float(t[5])
+        elif t[0] == 'cuts':
+            d['cuts'] = int(t[1]); d['mean_s'] = float(t[3]); d['median_s'] = float(t[5])
+            d['min_s'] = float(t[7]); d['max_s'] = float(t[9])
+        elif t[0] == 'motion':
+            d['new_frame_pct'] = float(t[1].rstrip('%'))
+        elif t[0] == 'luma':
+            d['luma'] = float(t[1]); d['saturation'] = float(t[3])
+    if 'cuts' not in d:
+        return {'error': 'unparsed output: ' + out.stdout[-200:]}
+    return d
 
 
 def main():

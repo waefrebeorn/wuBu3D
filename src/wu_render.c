@@ -23,9 +23,15 @@ static void warn_path(const char *fn, const char *why)
                 why, "the frame will render wrong; see docs/DEFECTS.md entry 7");
 }
 
-void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
+/* One quad loop, two endings. The forward path shades immediately (shade_tri_x writes rgb); the deferred path
+   rasterises into the G-buffer and the shading pass reads it back. Everything before the final call - the world
+   transform, the normal, the near-plane clip, the fan - is the same geometry work, and it was written twice: dupcheck
+   measured the two bodies at Jaccard 0.85 once each had been given the same guard. The switch is loop-invariant, so
+   the branch is predicted and costs one compare per triangle.
+   The guard is what stops the wrong path: warn_path used to record the mismatch and then draw anyway, into a frame
+   with no G-buffer, through a null pointer. A warning that does not stop the operation is decoration. */
+static void mesh_quads(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int deferred, int unlit)
 {
-    if (f->deferred) { warn_path("draw_mesh_forward", "a deferred frame"); return; }
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
         V3 w[4];
@@ -33,26 +39,23 @@ void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int
         V3 nrm = vnorm(m4_dir(world, q.n));
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
-        for (int k = 1; k + 1 < np; ++k)
-            shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided, unlit);
+        for (int k = 1; k + 1 < np; ++k) {
+            if (deferred) raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided);
+            else shade_tri_x(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided, unlit);
+        }
     }
+}
+
+void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
+{
+    if (f->deferred) { warn_path("draw_mesh_forward", "a deferred frame"); return; }
+    mesh_quads(f, cam, m, world, two_sided, 0, unlit);
 }
 
 void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 {
-    /* warn_path() recorded the mismatch and then the draw went ahead into a frame with no G-buffer, writing through a
-       null pointer and taking the whole suite down with it. A warning that does not stop the operation is decoration. */
     if (!f->deferred) { warn_path("draw_mesh_deferred", "a forward frame"); return; }
-    for (int i = 0; i < m->n; ++i) {
-        Quad q = m->q[i];
-        V3 w[4];
-        for (int k = 0; k < 4; ++k) w[k] = m4_point(world, q.v[k]);
-        V3 nrm = vnorm(m4_dir(world, q.n));
-        V3 poly[8];
-        int np = clip_near_poly(cam, w, poly);
-        for (int k = 1; k + 1 < np; ++k)
-            raster_tri(f, cam, poly[0], poly[k], poly[k + 1], nrm, q.col, q.alpha, two_sided);
-    }
+    mesh_quads(f, cam, m, world, two_sided, 1, 0);
 }
 
 /* painted surfaces, after the deferred shading pass: face decals, signs, eyes */
