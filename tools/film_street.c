@@ -185,22 +185,27 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         film_street_box_quads(f, cam, &s->floor_tex, v3(3.40f, 1.55f, -1.85f), v3(0.13f, 3.10f, 0.13f), mastc, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(3.40f, 2.75f, -1.80f), v3(0.62f, 1.45f, 0.24f), headc, 1);
         {
+            /* ONE ASPECT AT A TIME. The previous block lit two or three lenses together depending on the shot -- a signal
+               showing red AND yellow AND green is the single most obvious impossible object in the rail clip, and it was
+               visible in every frame of it. A colour-light head displays exactly one aspect; the lenses that are not
+               displaying are dark glass. Verified by eye on nine frames, not by a metric. */
+            /* -1.66 keeps the head small and to his right. Set back to -4.20 the BACKING BOARD grew to a black slab beside his
+               head -- worse than the crowding it was meant to fix, which is the second time a set-side move has traded one
+               defect for a bigger one. Checked at full frame both times. */
             float zz = -1.66f;
-            if (g_rail_lamp == 2) {
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, 1.00f, 0.16f, 0.12f);
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.75f, zz, 1.00f, 0.72f, 0.14f);
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, 0.22f, 1.00f, 0.34f);
-            } else if (g_rail_lamp == 1) {
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, 1.00f, 0.16f, 0.12f);
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, 0.22f, 1.00f, 0.34f);
-            } else if (g_rail_lamp == 3) {
-                /* the incident: the red lens is GONE, and the white lamp behind it is showing */
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, 1.00f, 0.98f, 0.92f);
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, 0.20f, 0.20f, 0.20f);
-            } else {
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, 1.00f, 0.16f, 0.12f);
-                rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, 1.00f, 0.97f, 0.90f);
-            }
+            const float *d = (const float[3]){ 0.09f, 0.09f, 0.10f };      /* unlit lens */
+            const float *red   = (const float[3]){ 1.00f, 0.16f, 0.12f };
+            const float *amber = (const float[3]){ 1.00f, 0.72f, 0.14f };
+            const float *grn   = (const float[3]){ 0.22f, 1.00f, 0.34f };
+            const float *white = (const float[3]){ 1.00f, 0.98f, 0.92f };
+            const float *top = d, *mid = d, *bot = d;
+            if (g_rail_lamp == 3)      { top = white; }                   /* the incident: red lens gone, lamp behind showing */
+            else if (g_rail_lamp == 2) { mid = amber; }
+            else if (g_rail_lamp == 1) { bot = grn; }
+            else                       { top = red; }
+            rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, top[0], top[1], top[2]);
+            rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.75f, zz, mid[0], mid[1], mid[2]);
+            rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
         }
 
         film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);

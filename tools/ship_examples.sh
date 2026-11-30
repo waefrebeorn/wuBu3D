@@ -19,6 +19,6 @@ one film10 908 990 A_street
 # 2: the city with the car
 one film2 240 330 B_city
 # 3: the rail incident
-one why 1280 1350 C_rail
+one why 1190 1260 C_rail
 
 ls -l "$OUT"/ex_*.mp4
