@@ -114,7 +114,7 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* CONTACT. A figure with no shadow under it reads as hovering no matter how exactly its feet meet the ground, and that
        is what every citizen did -- they were drawn without one. Tight dark blob, flat on the surface, 0.006 above it so it
        cannot z-fight the road. */
-    film_street_box_quads(f, cam, t, v3(x, 0.026f, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    film_street_box_quads(f, cam, t, v3(x, 0.226f, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
        why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
        from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */
@@ -149,7 +149,7 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
-    film_street_box_quads(f, cam, t, v3(x, 0.026f, z + 0.18f), v3(1.30f, 0.004f, 0.80f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    film_street_box_quads(f, cam, t, v3(x, 0.226f, z + 0.18f), v3(1.30f, 0.004f, 0.80f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);   /* thighs, forward over the seat edge */
     NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);
     NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);   /* shins */
@@ -274,7 +274,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* CONCRETE, not warm tan. The pavement material is grey asphalt now, and a warm 0.31 tint multiplied it into the olive
        mud that covered the bottom half of every city frame -- the ground was not dark, it was the wrong colour entirely.
        Pavement is a neutral surface; the sunlight supplies the warmth. */
-    const float walk[3]    = { 0.52f, 0.51f, 0.49f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+    /* COOL, not neutral. The key light is warm, so a neutral 0.52 grey renders as the beige field that filled the bottom
+       of every city frame -- the surface was never the wrong material by then, it was the right material under a warm
+       sun with nothing to push it back to grey. A cool tint cancels the light's warmth and lands on asphalt. */
+    const float walk[3]    = { 0.30f, 0.32f, 0.38f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                           rendered at 240/255 and read as a white field */
     const float glass[3]   = { 0.30f, 0.44f, 0.62f };
     const float white[3]   = { 0.92f, 0.92f, 0.88f };
@@ -442,7 +445,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* 0.14, the height of the highest ground pass that actually gets drawn. At 0.22 the citizens stood on a slab that the
        near ground strips cover, so every one of them hovered 8 cm with a shadow band under the feet -- which reads, in a
        still, as legs ending in mid-air. */
-    const float GY = 0.0f;
+    /* 0.22 IS THE WALK SURFACE. street_ground is called with h=0.22 for the near pavement, so feet placed at y=0 were
+       22 cm UNDER it -- the legs were not hovering, they were cut off at the knee by the ground plane, which looks exactly
+       like hovering in a still. */
+    const float GY = 0.22f;
     npc_at(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY);
     npc_at(f, cam, &s->wall_tex, -5.35f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY);
     npc_at(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY);

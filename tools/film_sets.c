@@ -152,7 +152,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            the grass quad showing only as a band past the strips' reach — the floor was drawn over the ground, and the
            colour was never the bug. */
         const int woods = (shot->set == WU_SET_WOODS);
-        const Tex *mat = woods ? (night ? &s->dirt_tex : &s->grass_tex) : &s->floor_tex;
+        /* STREET SETS GET ASPHALT. `floor_tex` is the ROOM's brown floor; multiplied by an asphalt tint it becomes the tan
+           field that fills the bottom half of every city frame. Only the street lane switches -- stage, box and sign sets
+           still stand on the room floor, which is correct for them. */
+        const int city_lane = (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL || shot->set == WU_SET_WORKSHOP);
+        const Tex *mat = woods ? (night ? &s->dirt_tex : &s->grass_tex)
+                       : (city_lane ? &s->road_tex : &s->floor_tex);
         if (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL) mat = &s->road_tex;
         /* 14 m, not 6. At 6 the strips covered only the near ground and everything beyond them was the backdrop, which in
            the city read as a tan field the characters stood at the edge of. The ground has to reach past the subject before
@@ -185,7 +190,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* NEUTRAL, and 0.62 not 0.30. The tint multiplies the material, so a warm 0.30 over grey asphalt produced an olive
            mud that read as no road at all. Asphalt is a neutral surface: the warmth in a street photograph comes from the
            light, not from the pigment. The pavement keeps its own warm tint, which is what makes kerb and road separate. */
-        const float street_tint[3] = { 0.620f, 0.615f, 0.630f };
+        const float street_tint[3] = { 0.30f, 0.32f, 0.38f };
         const float *gtint = street_set ? street_tint : s->one;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = cam->eye.z - step_m[si];
