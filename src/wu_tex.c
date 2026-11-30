@@ -1,4 +1,5 @@
 /* wu_tex — see wu_tex.h for why bilinear-and-clamped and why 1/z. */
+#include "wu_raster.h"
 #include "wu_tex.h"
 #ifdef WU_TEX_DEBUG
 #include <stdio.h>
@@ -75,6 +76,19 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
     /* u/z and v/z at each vertex: the pair that interpolates linearly in screen space */
     float ua = u[0] * iza, ub = u[1] * izb, uc = u[2] * izc;
     float eva = vv[0] * iza, evb = vv[1] * izb, evc = vv[2] * izc;
+    /* AFFINE FAST PATH. When all three vertices share one 1/w the perspective divide is a no-op: z is constant over
+       the triangle and u,v interpolate linearly in screen space, so the per-pixel divide and the two multiply-by-z
+       both disappear. Every face-on box in this renderer is that case — it is most of the frame — and simdpipe's
+       published result is that these structural paths are byte-identical to the slow one, not approximate. */
+    const float tol = 1e-6f;
+    int affine = (fabsf(iza - izb) <= tol * (fabsf(iza) + 1e-6f)) &&
+                 (fabsf(iza - izc) <= tol * (fabsf(iza) + 1e-6f));
+    float zfix = 0.0f;
+    if (affine) {
+        zfix = 1.0f / iza;
+        ua = u[0]; ub = u[1]; uc = u[2];
+        eva = vv[0]; evb = vv[1]; evc = vv[2];
+    }
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
@@ -88,7 +102,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (excl == 0 ? (b0 <= 1e-6f) : excl == 1 ? (b1 <= 1e-6f) : excl == 2 ? (b2 <= 1e-6f) : 0) continue;
             float iz = b0 * iza + b1 * izb + b2 * izc;
             if (iz <= 0.0f) continue;
-            float z = 1.0f / iz;
+            float z = affine ? zfix : wu_rcp(iz);
             int i = y * f->w + x;
             if (emit) {
                 /* emission: depth-READ only, and additive, so two overlapping glows add like light does */
@@ -96,8 +110,14 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             } else if (z >= f->zb[i]) {
                 continue;
             }
-            float uu = (b0 * ua + b1 * ub + b2 * uc) * z;      /* divide by interpolated 1/z: the perspective fix */
-            float ev = (b0 * eva + b1 * evb + b2 * evc) * z;
+            float uu, ev;
+            if (affine) {                                      /* z is constant: no divide, no multiply by it */
+                uu = b0 * ua + b1 * ub + b2 * uc;
+                ev = b0 * eva + b1 * evb + b2 * evc;
+            } else {
+                uu = (b0 * ua + b1 * ub + b2 * uc) * z;         /* divide by interpolated 1/z: the perspective fix */
+                ev = (b0 * eva + b1 * evb + b2 * evc) * z;
+            }
 #ifdef WU_TEX_DEBUG
             if (y == 60 && (x % 10) == 0) printf("  x %3d  z %.3f  u %.4f  v %.4f\n", x, (double)z, (double)uu, (double)ev);
 #endif
