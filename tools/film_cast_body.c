@@ -91,7 +91,7 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
 static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
 {
     const uint8_t r = col[0], g = col[1], b = col[2];
-    const uint8_t dr = (uint8_t)(r * 74 / 100), dg = (uint8_t)(g * 74 / 100), db = (uint8_t)(b * 78 / 100);
+    const uint8_t dr = (uint8_t)(r * 84 / 100), dg = (uint8_t)(g * 84 / 100), db = (uint8_t)(b * 86 / 100);
     V3 p000 = v3(c.x - half.x, c.y - half.y, c.z - half.z), p111 = v3(c.x + half.x, c.y + half.y, c.z + half.z);
     /* back, left, right, top, bottom */
     mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
@@ -115,10 +115,14 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
             float y0 = c.y - half.y + 2.0f * half.y * (float)iy / (float)NY;
             float y1 = c.y - half.y + 2.0f * half.y * (float)(iy + 1) / (float)NY;
             /* three close values: the crossing bands darkest, the single bands a shade down, the ground full */
-            int band = mix ? (((ix % 6) == 0 && (iy % 5) == 0) ? 2 : (((ix % 6) == 0 || (iy % 5) == 0) ? 1 : 0)) : 0;
+            /* THE LINES ARE THE PATTERN, NOT THE CELLS. The grid is 24x18, but the bands were keyed to %6 and %5, so
+               the eye counted four lines across and three down and read a coarse quilt no matter how fine the cells
+               got — which is why changing NX/NY alone changed nothing on screen. Four and three put the lines a
+               quarter and a third of the way across, and 86% instead of 74% is the value step cloth actually has. */
+            int band = mix ? (((ix % 4) == 0 && (iy % 3) == 0) ? 2 : (((ix % 4) == 0 || (iy % 3) == 0) ? 1 : 0)) : 0;
             uint8_t cr = r, cg = g, cb = b;
             if (band == 2) { cr = dr; cg = dg; cb = db; }
-            else if (band == 1) { cr = (uint8_t)(r * 88 / 100); cg = (uint8_t)(g * 88 / 100); cb = (uint8_t)(b * 90 / 100); }
+            else if (band == 1) { cr = (uint8_t)(r * 94 / 100); cg = (uint8_t)(g * 94 / 100); cb = (uint8_t)(b * 95 / 100); }
             mesh_push(m, quad_make(v3(x0, y0, p111.z), v3(x1, y0, p111.z), v3(x1, y1, p111.z), v3(x0, y1, p111.z),
                                    v3(0, 0, 1), cr, cg, cb));
         }
