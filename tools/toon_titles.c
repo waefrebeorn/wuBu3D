@@ -1,3 +1,6 @@
+/* The inverse build cats this file in front of toon.c, so the POSIX feature macro has to be the first thing
+   any of them says - a define after toon_sky.c has included <math.h> no longer reaches clock_gettime. */
+#define _POSIX_C_SOURCE 200809L
 /* toon_titles.c - see toon_titles.h.
 
    Three devices, one rule: drawn after the tonemap, in pixels, over whatever the renderer produced.

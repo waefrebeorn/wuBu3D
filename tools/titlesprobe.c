@@ -1,0 +1,82 @@
+/* titlesprobe.c - item 25: the title devices, called directly instead of through a film.
+
+   The caption block, the three tag plates and the diagnostic panel left toon.c (621 lines against a 600-line gate,
+   43 of them that block) for toon_titles.c. A move is only a move if the device still paints: this probe draws each
+   into a blank frame and counts the pixels that changed.
+
+   Built twice. The default build has TOON_TAG_PLATES=0 and TOON_HUD_PANEL=0 - the shipped configuration, because the
+   references carry bare captions and no floating labels - so asked for tags it must paint NOTHING. The second build
+   (-DTOON_TAG_PLATES=1 -DTOON_HUD_PANEL=1) is the same call with the switches on, so the off path is proven off and
+   the on path is proven live instead of being dead code nobody compiles.
+*/
+#include "../src/wu_frame.h"
+#include "../src/wu_camera.h"
+#include "../src/wu_math.h"
+#include "toon_titles.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BG_R 12
+#define BG_G 13
+#define BG_B 16
+
+static void blank(Frame *f)
+{
+    for (int i = 0; i < f->w * f->h; ++i) {
+        f->rgb[i * 3] = BG_R; f->rgb[i * 3 + 1] = BG_G; f->rgb[i * 3 + 2] = BG_B;
+    }
+}
+
+static int painted(const Frame *f)
+{
+    int n = 0;
+    for (int i = 0; i < f->w * f->h; ++i) {
+        const uint8_t *p = f->rgb + (size_t)i * 3;
+        if (p[0] != BG_R || p[1] != BG_G || p[2] != BG_B) ++n;
+    }
+    return n;
+}
+
+int main(void)
+{
+    Frame f;
+    memset(&f, 0, sizeof f);
+    if (!frame_alloc(&f, 360, 640, 1)) { printf("titlesprobe: no frame\n"); return 1; }
+
+    /* A two-shot held at chest height, the way a caption frame is framed: both heads on screen, so a plate asked for
+       would land on one of them. */
+    Cam cam = cam_make(v3(0.0f, 1.55f, 2.4f), v3(0.0f, 1.50f, 0.0f), 40.0f, 360, 640);
+
+    ToonTitles q;
+    memset(&q, 0, sizeof q);
+    q.cam = &cam;
+    q.a = v3(-0.35f, 1.62f, 0.0f);
+    q.b = v3( 0.35f, 1.62f, 0.0f);
+    q.c = v3( 0.00f, 1.20f, -0.8f);
+    q.tag_a = "JAMES";
+    q.tag_b = "WUBU";
+    q.tag_c = "SIGNAL";
+    q.panel = "SIGNAL|WHITE = GO|state ok";
+
+    blank(&f); q.cap = NULL;
+    int n_none = toon_titles_draw(&f, &q);
+    int px_none = painted(&f);
+
+    blank(&f); q.cap = "white means go";
+    int n_cap = toon_titles_draw(&f, &q);
+    int px_cap = painted(&f);
+
+    blank(&f); q.cap = NULL;
+    ToonTitles d = q;
+    d.tag_a = d.tag_b = d.tag_c = NULL;
+    d.panel = NULL;
+    int n_dry = toon_titles_draw(&f, &d);
+    int px_dry = painted(&f);
+
+    printf("titlesprobe: caption %d px (%d device), tags+panel %d px (%d devices), empty %d px (%d devices) of %d\n",
+           px_cap, n_cap, px_none, n_none, px_dry, n_dry, f.w * f.h);
+    frame_release(&f);
+    return 0;
+}

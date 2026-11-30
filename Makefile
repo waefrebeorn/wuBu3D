@@ -250,13 +250,19 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
              build/film_sets.o build/film_street.o build/film_street_city.o build/film_street_props.o
 	@sh tools/street_gate.sh
 
+# The toon host, in the four translation units it is actually made of: the staging (toon.c), the screen-space
+# overlays (toon_hud.c), the title devices that left the staging loop in item 25 (toon_titles.c) and the sky plate
+# (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
+# toon.c is one edit here and no edit in fifteen recipes.
+TOONSRC = tools/toon.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c
+
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them
 # in the recipe but, until item 23, not in the prerequisite line. That is not a style point. Item 23's first `make
 # check` compared a `why` relinked from the live session's new tools/film_light.c with a `why_unsplit` built twenty
 # minutes earlier, because make saw no reason to rebuild one side of the comparison; the gate reported "the split
 # changed the picture" when it had compared two different programs. That is a false FAIL, and the same staleness is a
 # false PASS whenever the sources drift the other way. A gate that may compare two different programs is not a gate.
-FILM_HOST_SRCS = tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c \
+FILM_HOST_SRCS = $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c \
                  tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c \
                  tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
                  tools/film_sets_priv.h tools/film_sets.h
@@ -272,17 +278,17 @@ build/unsplit/film_sets_unsplit.o: build/unsplit/film_sets_unsplit.c
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
 why_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
-	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -o $@ tools/toon.c tools/toon_hud.c build/unsplit/film_sets_unsplit.o \
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -o $@ $(TOONSRC) build/unsplit/film_sets_unsplit.o \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 film2_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
-	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"film2_script.h"' -o $@ tools/toon.c tools/toon_hud.c build/unsplit/film_sets_unsplit.o \
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"film2_script.h"' -o $@ $(TOONSRC) build/unsplit/film_sets_unsplit.o \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 toon_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
-	$(CC) $(CFLAGS) -Isrc -Itools -o $@ tools/toon.c tools/toon_hud.c build/unsplit/film_sets_unsplit.o \
+	$(CC) $(CFLAGS) -Isrc -Itools -o $@ $(TOONSRC) build/unsplit/film_sets_unsplit.o \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
@@ -315,9 +321,10 @@ build/unsplit/film_cast_body_unsplit.c: tools/film_cast_body.c tools/film_cast.c
 build/unsplit/film_cast_body_unsplit.o: build/unsplit/film_cast_body_unsplit.c
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
-build/unsplit/toon_hud_unsplit.c: tools/toon_hud.c tools/toon.c tools/toon_hud.h
+build/unsplit/toon_hud_unsplit.c: tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon.c \
+                                   tools/toon_sky.h tools/toon_titles.h tools/toon_hud.h
 	@mkdir -p build/unsplit
-	cat tools/toon_hud.c tools/toon.c > $@
+	cat tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon.c > $@
 
 build/unsplit/toon_hud_unsplit.o: build/unsplit/toon_hud_unsplit.c
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -c $< -o $@
@@ -331,11 +338,19 @@ build/film_cast_body.o: tools/film_cast_body.c tools/film_cast_body.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
-build/toon.o: tools/toon.c tools/toon_hud.h tools/toon_script.h tools/film_cast.h
+build/toon.o: tools/toon.c tools/toon_hud.h tools/toon_titles.h tools/toon_sky.h tools/toon_script.h tools/film_cast.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
 build/toon_hud.o: tools/toon_hud.c tools/toon_hud.h
+	@mkdir -p $(OBJ)
+	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
+
+build/toon_titles.o: tools/toon_titles.c tools/toon_titles.h tools/toon_hud.h
+	@mkdir -p $(OBJ)
+	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
+
+build/toon_sky.o: tools/toon_sky.c tools/toon_sky.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
@@ -354,22 +369,35 @@ hudprobe: $(OBJS) tools/hudprobe.c tools/toon_hud.h
 split_gate: why why_onepiece hudprobe build/film_cast.o build/film_cast_body.o build/toon.o build/toon_hud.o
 	@sh tools/split_gate.sh
 
+# titlesprobe: the caption, the tag plates and the panel, called directly. Built twice - once in the shipped
+# configuration (both switches off) and once with them on - so "the plates are off" and "the plates still work" are
+# two measurements rather than one comment.
+titlesprobe: $(OBJS) tools/titlesprobe.c tools/toon_titles.h tools/toon_hud.h
+	$(CC) $(CFLAGS) -Isrc -Itools -o $@ tools/titlesprobe.c tools/toon_titles.c tools/toon_hud.c $(SHIP_OBJS) -lm
+
+titlesprobe_plates: $(OBJS) tools/titlesprobe.c tools/toon_titles.h tools/toon_hud.h
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_TAG_PLATES=1 -DTOON_HUD_PANEL=1 -o $@ tools/titlesprobe.c tools/toon_titles.c tools/toon_hud.c $(SHIP_OBJS) -lm
+
+.PHONY: titles_gate
+titles_gate: why why_onepiece titlesprobe titlesprobe_plates build/toon.o build/toon_titles.o build/toon_sky.o
+	@sh tools/titles_gate.sh
+
 # propsprobe: item 22's subject, rendered. The split moved the school bus and the 1934 crossing out of
 # film_street.c, and no film in the tree switches the bus on (film 9's script needs a TTS pass to generate), so the
 # published reels cannot prove the bus still draws. This probe is four city shots that differ in nothing but the two
 # prop switches; street_gate renders one frame of each from this build and from the unsplit build.
 propsprobe: $(OBJS) tools/props_probe.h $(FILM_HOST_SRCS)
-	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"props_probe.h"' -o propsprobe tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"props_probe.h"' -o propsprobe $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 propsprobe_unsplit: $(OBJS) tools/props_probe.h build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
-	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"props_probe.h"' -o propsprobe_unsplit tools/toon.c tools/toon_hud.c build/unsplit/film_sets_unsplit.o \
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"props_probe.h"' -o propsprobe_unsplit $(TOONSRC) build/unsplit/film_sets_unsplit.o \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
-build/film2_nostreet: $(OBJS) tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -DWU_NO_STREET_LANE -o $@ tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+build/film2_nostreet: $(OBJS) $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -DWU_NO_STREET_LANE -o $@ $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
@@ -431,77 +459,77 @@ film_med: $(OBJS)
 # renders the shot list that tools/toon_build.py generates from the measured TTS lines.
 .PHONY: toon
 toon: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -o toon tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c \
+	$(CC) $(CFLAGS) -Isrc -o toon $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c \
 	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c $(SHIP_OBJS) -lm
 
 # short: the same host, a different film. tools/short_build.py writes short_script.h from the narrator's own
 # word timings, so the cut lands on the sentence and not on a guessed grid.
 .PHONY: short
 short: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"short_script.h"' -o short tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"short_script.h"' -o short $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # why: the "why X" lane (docs/WHY_LANE.md) — same host, a script whose shots name their own set.
 .PHONY: why
 why: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"why_script.h"' -o why tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"why_script.h"' -o why $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film2: the second MAIN ST film — the town edits a character out of its own cast.
 .PHONY: film2
 film2: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -o film2 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -o film2 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film4: the standard-gauge explainer — the myth is the hook, the mechanism is the film.
 .PHONY: film4
 film4: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film4_script.h"' -o film4 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film4_script.h"' -o film4 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film5: manhole covers — the round/square proof, with the first round props in the engine.
 .PHONY: film5
 film5: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film5_script.h"' -o film5 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film5_script.h"' -o film5 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film6: stop signs — the octagon is the argument.
 .PHONY: film6
 film6: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film6_script.h"' -o film6 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film6_script.h"' -o film6 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film7: hydrant colours — two codes, body and cap.
 .PHONY: film7
 film7: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film7_script.h"' -o film7 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film7_script.h"' -o film7 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film8: the centre line — two inventors, one paint pot.
 .PHONY: film8
 film8: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film8_script.h"' -o film8 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film8_script.h"' -o film8 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film10: crosswalk stripes — the paint is a legal status.
 .PHONY: film10
 film10: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film10_script.h"' -o film10 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film10_script.h"' -o film10 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film9: school-bus yellow — one conference, one colour, one legibility test.
 .PHONY: film9
 film9: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film9_script.h"' -o film9 tools/toon.c tools/toon_hud.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film9_script.h"' -o film9 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
@@ -636,7 +664,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate dof_gate wet_gate flags_gate script_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate dof_gate wet_gate flags_gate script_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

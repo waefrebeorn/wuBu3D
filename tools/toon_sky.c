@@ -1,3 +1,6 @@
+/* The inverse build cats this file in front of toon.c, so the POSIX feature macro has to be the first thing
+   any of them says - a define after toon_sky.c has included <math.h> no longer reaches clock_gettime. */
+#define _POSIX_C_SOURCE 200809L
 /* toon_sky.c - see toon_sky.h.
 
    Every frame is cleared to (34,38,46) - a flat dark blue-grey - and then the set is drawn on top. Whatever the

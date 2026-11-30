@@ -147,3 +147,69 @@ void mk_lathe(Mesh *m, V3 c, const float *prof, int pn, int seg,
         }
     }
 }
+
+/* Rounded box, the shape a cartoon head actually is.
+ *
+ * Every primitive in this file was a box, a sphere, or a solid of revolution, and none of them is the loaf the
+ * reference heads are: wider than tall, flat top, tight but visible corner radius. Starting from a sphere gives a
+ * ball; starting from a box gives the blocky look the platform has and the reference does not.
+ *
+ * A rounded box is the Minkowski sum of a box (half - r) and a sphere of radius r, so every surface point is
+ * p_inner + r * normalise(p_outer - p_inner). Sampled as a grid per face; each cell gets the normal of its centre,
+ * which shades as a soft corner instead of six flat sides meeting at a crease.
+ */
+void mk_rbox(Mesh *m, V3 c, V3 half, float rad, int seg, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (seg < 2) seg = 2;
+    if (seg > 24) seg = 24;
+    float mn = half.x < half.y ? (half.x < half.z ? half.x : half.z) : (half.y < half.z ? half.y : half.z);
+    if (rad > mn * 0.999f) rad = mn * 0.999f;
+    if (rad < 0.0f) rad = 0.0f;
+    V3 inner = {half.x - rad, half.y - rad, half.z - rad};
+
+    static const int ax[6] = {2, 2, 1, 1, 0, 0};
+    static const int sg[6] = {1, -1, 1, -1, 1, -1};
+
+    for (int f = 0; f < 6; ++f) {
+        int a = ax[f], i1 = (a + 1) % 3, i2 = (a + 2) % 3;
+        if (f & 1) { int t = i1; i1 = i2; i2 = t; }
+        float h1 = (&half.x)[i1], h2 = (&half.x)[i2];
+        for (int j = 0; j < seg; ++j) {
+            for (int i = 0; i < seg; ++i) {
+                V3 q[4];
+                float acc[3] = {0, 0, 0};
+                for (int k = 0; k < 4; ++k) {
+                    float u = -1.0f + 2.0f * (float)(i + (k == 1 || k == 2)) / (float)seg;
+                    float v = -1.0f + 2.0f * (float)(j + (k >= 2)) / (float)seg;
+                    V3 po = c, pi, d;
+                    (&po.x)[a] += (float)sg[f] * (&half.x)[a];
+                    (&po.x)[i1] += u * h1;
+                    (&po.x)[i2] += v * h2;
+                    for (int t = 0; t < 3; ++t) {
+                        float x = (&po.x)[t] - (&c.x)[t];
+                        float lim = (&inner.x)[t];
+                        if (x > lim) x = lim;
+                        if (x < -lim) x = -lim;
+                        (&pi.x)[t] = (&c.x)[t] + x;
+                    }
+                    d.x = po.x - pi.x; d.y = po.y - pi.y; d.z = po.z - pi.z;
+                    float L = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+                    if (L > 1e-7f) {
+                        q[k].x = pi.x + rad * d.x / L;
+                        q[k].y = pi.y + rad * d.y / L;
+                        q[k].z = pi.z + rad * d.z / L;
+                        acc[0] += d.x / L; acc[1] += d.y / L; acc[2] += d.z / L;
+                    } else {
+                        q[k] = po;
+                        acc[f / 2] += (float)sg[f];
+                    }
+                }
+                V3 n = {acc[0], acc[1], acc[2]};
+                float nl = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
+                if (nl > 1e-7f) { n.x /= nl; n.y /= nl; n.z /= nl; }
+                else { n = (V3){0, 0, 1}; }
+                mesh_push(m, quad_make(q[0], q[1], q[2], q[3], n, r, g, b));
+            }
+        }
+    }
+}

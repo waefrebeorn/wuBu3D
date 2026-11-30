@@ -246,13 +246,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(2 * hd * 2.04f, 0.026f * u, hd * 1.04f),
            (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
            (uint8_t)(look->shirt[2] * 66 / 100));
-    /* head: 2 studs wide, 1.8 tall, 1 deep — the platform's blocky head is as wide as the torso, and a 1-stud head on
-       a 4-stud shoulder span reads as a slab with a pea on it. */
+    /* Head: the loaf. Widened box with a real corner radius — the reference heads are not spheres and not blocks, and
+       the corner is what makes the silhouette read as a drawn head rather than a crate with a face painted on. */
     const float hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
     const float hcy = o.y + 4 * st + hh - 0.01f * u;
-    mk_box(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp),
-           look->skin[0], look->skin[1], look->skin[2]);
+    mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
+            look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
     else if (look->hair_style == 1) build_hair(m, o, u, look->hair);
     else if (look->hair_style == 2)

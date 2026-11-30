@@ -47,6 +47,33 @@ noise. So what this actually establishes is that *nothing holds still*, not that
 times a second. Separating the two needs the difference measured inside a shot with a static camera, or a
 motion-compensated difference. Until then, treat 93–95% as "no held drawings visible", not as "animated on ones".
 
+## Character construction, read off the frames
+
+Nine frames sampled every four seconds from jizelle_patriot's short, looked at directly. This is what the drawing
+actually is — not what "Roblox style" implies:
+
+- **Head is a rounded box, not a sphere.** Wider than tall, flat top, gently rounded corners — a superellipse. It reads
+  as a *loaf* with soft corners. This is the single biggest difference from an engine that starts with a ball.
+- **There is no neck.** The head sits directly on the torso and overlaps it. Any gap between head and shoulders destroys
+  the read instantly, because the silhouette stops being one shape.
+- **Proportions are ~2.5 heads tall**, with the head about **40% of the figure's height**. Chibi, but squared off, not
+  round-chibi.
+- **The hat does the work.** A dome plus a wide flat elliptical brim that extends well past the head on both sides, and
+  the brim throws a hard shadow band across the top of the face. That band is why the character reads at thumbnail size.
+- **No black line work.** Shapes are separated by flat fills, a subtle darker rim, and a soft occlusion gradient toward
+  the bottom of each form. There are no outlines to fall back on, so the silhouette has to be correct.
+- **Arms are tapered tubes that end in a rounded cap.** A hand appears only when it is holding something (a cigarette);
+  otherwise the arm simply stops. Legs are short stubs — the figure is usually cropped at the waist or knee.
+- **The face is a fixed kit:** two large oval eyes with a black pupil, short thick brow strokes, a single-line mouth,
+  and pink blush discs on some characters. Faces are what vary; the body is reused.
+- **One model, many characters.** The same torso and limbs appear across the cast, differentiated by moustache, glasses,
+  blush and hat. That is model reuse with a face swap, which is why a cast of eight costs one construction.
+- **Value structure is a dark plate with one warm light.** Deep blue-black backgrounds, layered flat silhouettes for
+  depth, and a single warm source (lantern, flame) that falls off across the face and rims the brim.
+- **Framing**: the figure fills 60–90% of frame height in mediums, and head-only close-ups fill the frame; the eyeline
+  sits slightly above centre.
+- **Captions are single words**, bold sans, bottom of frame — "his", "a", "silly", "cigarette." — not full sentences.
+
 ## What is not measured yet
 
 - **pose-to-pose structure** — how many drawings a gesture is built from, and where the extremes sit
