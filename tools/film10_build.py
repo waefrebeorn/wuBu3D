@@ -113,15 +113,27 @@ def main():
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
     total = beats[-1]["end"]
 
-    for bb in beats:
-        frac = bb["frac"] or 0.34
-        d = 1.92 / (2.0 * math.tan(math.radians(FOV) / 2.0) * frac)
+    # THREE set-ups, cycled. One camera for every beat made this film 52 s of the same picture with the panel
+    # changing — the defect that had to be re-rendered out of films 7, 8 and 9.
+    for i, bb in enumerate(beats):
         ax_, az_ = bb["at"]
-        # stand the lens down the road from the crossing, looking along the stripes
         camx = ax_ + (1.9 if ax_ < 0 else -1.9)
-        bb["cam"] = (camx, 1.60, CROSS[1] + 4.30)
-        bb["look"] = (ax_ * 0.55, 0.35, CROSS[1])
-        bb["ayaw"] = math.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        if i % 3 == 0:
+            # A: high, looking down the stripes — the crossing as a graphic
+            bb["cam"] = (ax_ * 0.5 + 0.4, 3.30, CROSS[1] + 3.60)
+            bb["look"] = (ax_ * 0.5, 0.00, CROSS[1] - 1.20)
+            # the narrator is out of this shot: he stood in front of the stripes he is describing
+            bb["at"] = (40.0, 40.0)
+            bb["cross"] = 1          # the stripes ARE this shot: a crossing film with no crossing in frame
+        elif i % 3 == 1:
+            # B: eye level along the road, crossing and characters in the same frame
+            bb["cam"] = (camx, 1.60, CROSS[1] + 4.30)
+            bb["look"] = (ax_ * 0.55, 0.35, CROSS[1])
+        else:
+            # C: close on the presenter, crossing behind him
+            bb["cam"] = (ax_ + 1.20, 1.62, az_ + 2.60)
+            bb["look"] = (ax_ - 0.15, 1.10, az_ - 1.60)
+        bb["ayaw"] = math.atan2(bb["cam"][0] - bb["at"][0], bb["cam"][2] - bb["at"][1])
 
     caps = []
     for bb in beats:

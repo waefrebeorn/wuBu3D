@@ -30,8 +30,10 @@ void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beac
     if (stripes)
         for (int k = 0; k < 7; ++k) {
             float x = -4.05f + 1.35f * (float)k;
-            V3 st[4] = { v3(x, 0.013f, -1.85f), v3(x + 0.62f, 0.013f, -1.85f),
-                         v3(x + 0.62f, 0.013f, -3.30f), v3(x, 0.013f, -3.30f) };
+            /* 0.032, above the strip ground at 0.02: the road is drawn by the generic strip pass and anything painted
+               at 0.012-0.013 sat BENEATH it and was never seen — the crossing film had no crossing for a whole render. */
+            V3 st[4] = { v3(x, 0.032f, -1.85f), v3(x + 0.62f, 0.032f, -1.85f),
+                         v3(x + 0.62f, 0.032f, -3.30f), v3(x, 0.032f, -3.30f) };
             tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
         }
     if (beacons) {

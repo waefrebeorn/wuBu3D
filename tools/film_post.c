@@ -49,7 +49,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        grade, not a relight, so it costs one pass over the pixels and no render time. */
     {
         for (int p2 = 0; p2 < w * h; ++p2) {
-            float r = lin[p2 * 3], g = lin[p2 * 3 + 1], b = lin[p2 * 3 + 2];
+            /* 1.28 gain: every street frame measured 40-60 mean luma against the references' 90-120, so the films read
+               underexposed next to them. Gain first, then the look, so the grade is not fighting the exposure. */
+            float r = lin[p2 * 3] * 1.28f, g = lin[p2 * 3 + 1] * 1.28f, b = lin[p2 * 3 + 2] * 1.28f;
             float L = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             /* shadow tint: cool, with a small lift so black cloth is not a hole */
             float sh = 1.0f - (L < 1.0f ? L : 1.0f);
