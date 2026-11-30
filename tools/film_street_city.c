@@ -111,25 +111,24 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
-    /* TWO LEGS, not one slab. A single 0.30-wide box read as a post from the knees down, and it is the first thing the
-       eye uses to decide whether a background figure is a person. */
-    NP(-0.085f, 0.42f, 0.0f, 0.13f, 0.84f, 0.20f, dark);
-    NP( 0.085f, 0.42f, 0.0f, 0.13f, 0.84f, 0.20f, dark);
-    NP(0.0f, 1.14f, 0.0f, 0.62f, 0.62f, 0.30f, shirt);             /* torso */
-    NP(-0.40f, 1.12f, 0.0f, 0.16f, 0.58f, 0.20f, shirt);           /* arms */
-    NP(0.40f, 1.12f, 0.0f, 0.16f, 0.58f, 0.20f, shirt);
-    NP(-0.40f, 0.83f, 0.0f, 0.15f, 0.14f, 0.18f, skin);            /* hands */
-    NP(0.40f, 0.83f, 0.0f, 0.15f, 0.14f, 0.18f, skin);
-    NP(0.0f, 1.62f, 0.0f, 0.42f, 0.40f, 0.36f, skin);              /* head */
-    NP(0.0f, 1.83f, 0.02f, 0.44f, 0.10f, 0.38f, dark);             /* hair */
-    /* FACE. The comment above has claimed a face plate since this function was written; there was no face on it, and a
-       background figure with a blank head reads as a mannequin at any distance. Eyes, brows and a mouth, all on the front
-       plane (0.185 against a head half-depth of 0.18) so they cannot z-fight the skull. */
-    NP(-0.10f, 1.665f, 0.185f, 0.075f, 0.075f, 0.010f, dark);      /* eyes */
-    NP( 0.10f, 1.665f, 0.185f, 0.075f, 0.075f, 0.010f, dark);
-    NP(-0.10f, 1.725f, 0.185f, 0.095f, 0.020f, 0.010f, dark);      /* brows */
-    NP( 0.10f, 1.725f, 0.185f, 0.095f, 0.020f, 0.010f, dark);
-    NP(0.0f, 1.535f, 0.185f, 0.115f, 0.022f, 0.010f, dark);        /* mouth */
+    /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
+       why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
+       from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */
+    NP(-0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
+    NP( 0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);
+    NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
+    NP(-0.37f, 1.19f, 0.0f, 0.15f, 0.50f, 0.19f, shirt);           /* arms */
+    NP( 0.37f, 1.19f, 0.0f, 0.15f, 0.50f, 0.19f, shirt);
+    NP(-0.37f, 0.90f, 0.0f, 0.14f, 0.13f, 0.17f, skin);            /* hands */
+    NP( 0.37f, 0.90f, 0.0f, 0.14f, 0.13f, 0.17f, skin);
+    NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
+    NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
+    /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
+    NP(-0.082f, 1.665f, 0.155f, 0.060f, 0.060f, 0.010f, dark);     /* eyes */
+    NP( 0.082f, 1.665f, 0.155f, 0.060f, 0.060f, 0.010f, dark);
+    NP(-0.082f, 1.715f, 0.155f, 0.078f, 0.018f, 0.010f, dark);     /* brows */
+    NP( 0.082f, 1.715f, 0.155f, 0.078f, 0.018f, 0.010f, dark);
+    NP(0.0f, 1.575f, 0.155f, 0.095f, 0.020f, 0.010f, dark);        /* mouth */
     #undef NP
 }
 
@@ -428,7 +427,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
     /* THE SIDEWALK ITSELF. Citizens were raised to 0.22 to stand on the pavement, but the pavement was only a paint pass --
        no slab, no kerb -- so they read as hovering 22 cm above the road. This is the geometry that makes the step real. */
-    film_street_box_quads(f, cam, &s->wall_tex, v3(0.0f, 0.11f, -1.35f), v3(24.0f, 0.22f, 3.30f),
+    /* ...and it must sit BEHIND the walking line. Centred at -1.35 with a 3.3 m depth, its front edge reached z=+0.30 --
+       in front of citizens standing at z=-0.95 -- so a 22 cm kerb cut across every pair of legs at the knee and the whole
+       crowd read as hovering. The step belongs behind them: z -4.0..-1.6, which is still a pavement and no longer a wall. */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(0.0f, 0.11f, -2.80f), v3(24.0f, 0.22f, 2.40f),
                           (const float[3]){ 0.46f, 0.45f, 0.43f }, 1);
 
     /* the sidewalk top is 0.22; every citizen stands on it rather than inside it */
@@ -443,7 +445,9 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
        exactly this, and there was no bench in the set at all, only a plank with nobody able to use it. */
     {
-        const float bench_x = -1.55f, bench_z = -0.55f, seat_top = 0.36f;
+        /* clear of the standing crowd and the bin: the sitters were drawn behind a citizen and a green box, so the bench read
+           as empty furniture. Put it where the lens can see it. */
+        const float bench_x = -2.95f, bench_z = -2.45f, seat_top = 0.36f;
         const float wood[3] = { 0.42f, 0.28f, 0.17f };
         film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.46f), wood, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top + 0.52f, bench_z - 0.20f), v3(1.90f, 0.34f, 0.05f), wood, 1);
