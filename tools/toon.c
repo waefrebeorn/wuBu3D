@@ -392,8 +392,12 @@ int main(int argc, char **argv)
         }
 
         /* staging: walk shots interpolate between the two marks, standing shots have them equal */
-        V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, 0.0f, sh->az + (sh->bz - sh->az) * u);
-        V3 pb = v3(sh->cx, 0.0f, sh->cz);
+        /* stand ON the road, not behind it. Road and crossing paint sit at y = 0.02-0.032, the cast was placed at
+           y = 0, so every foot was buried under the surface and the pavement drew in front of it — which reads as
+           the character floating a few centimetres above the street. */
+        const float stand_y = 0.034f;
+        V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, stand_y, sh->az + (sh->bz - sh->az) * u);
+        V3 pb = v3(sh->cx, stand_y, sh->cz);
 
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);

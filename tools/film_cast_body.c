@@ -201,7 +201,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* 1 cm taller than the leg it replaces: the leg top face and the torso bottom face were COPLANAR and the
            same width, so they z-fought along the whole hip line and read as a bar drawn across the character.
            Interpenetrate rather than abut. */
-        mk_box(m, v3(lx, o.y + st + 0.01f * u, o.z), v3(hd, st + 0.01f * u, hd),
+        /* a REAL gap. Two boxes touching at x = 0 with a 3% value difference merged into one navy column: at phone
+           size the character had no legs, just a slab from shoulder to ground. Narrowing each leg to 0.88 of its
+           width opens a seam of background between them, which is what reads as two legs. */
+        mk_box(m, v3(lx, o.y + st + 0.01f * u, o.z), v3(hd * 0.88f, st + 0.01f * u, hd),
                (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                (uint8_t)(look->pants[2] * k / 100));
     }
