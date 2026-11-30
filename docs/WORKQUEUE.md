@@ -22,6 +22,92 @@ Rules:
 
 ## DONE
 
+### 23. The lane outgrew the gate a third time — `tools/film_street.c` was 637 lines, and the city branch moved out — DONE (`5da9eba`)
+
+`OPEN` was empty, so this run took the defect the tree proved: `make size_gate`, the first gate in `make check`, failed
+with `tools/film_street.c` at **637** against the 600-line limit. The box tree and the published tree were both at 637 —
+the live session's road-strip rewrite (one 40 x 18 m quad was rejected as degenerate at the shallow angles these lenses
+use, which is what film 9's "white ground" hole was), the linear-units asphalt tint and the cast-shadow pass had added
+51 lines since item 22's 586. The published `make check` was red before any other gate ran.
+
+**What was built:** `tools/film_street_city.c` (379 lines) — the whole MAIN STREET branch, as
+`film_street_city(f, cam, shot, s, local, extra, extra_pos)`: towers, dressed world, road strips and pavements, kerb,
+centre line, the crossing call, sign and plate, traffic light, stand, stop sign, the bus call, manhole covers, street
+furniture, crowd, car and the cast's shadow map. The five helpers only that branch uses moved with it (`npc`,
+`plate_quad`, `disc_quads`, `ring_quads`, `street_ground`), and so did the per-shot switches only it reads
+(`film_set_car`, `film_set_stand`, `film_set_cover`, `film_set_signmode`, `film_set_hydrant`, `film_set_centre`,
+`film_set_crosswalk`, `film_set_bus`) — a switch and its reader in two translation units is how they start to disagree.
+The rail switches (`film_set_lamp`, `film_set_train`) stayed with the rail branch.
+
+`film_street.c` is **296** and keeps the two shared primitives (`film_street_box_quads`, `film_street_disc_v`), the two
+street-sign tiles, the lane's init/free, the rail branch, and the three-way dispatch. Nothing was copied: the props are
+still defined once, in `film_street_props.c`, and the city TU calls them across the file boundary.
+
+**`street_gate` grew to five claims, every one of which fails on the pre-split tree:**
+
+- sizes for all four files (397 / 296 / 379 / 68, limit 600);
+- the lane's ten entry points are DEFINED and split 5 + 5 — `film_street.o` keeps init, free, draw, `film_set_lamp`,
+  `film_set_train`; `film_street_city.o` defines the five city switches — and `film_sets.o` still defines none;
+- the two props entry points are defined in `film_street_props.o` and in neither other TU, and **the city TU is what
+  references both of them (2 of 2), while `film_street.o` references 0**: the call moved with the branch, which a
+  comment move cannot fake;
+- `film_street.o` references `film_street_city` exactly **once** — the dispatch — and that is where the city's draw
+  comes from;
+- 14 frames byte-identical to the unsplit build (nine reels + five props-probe frames), the bus/beacon pixel counts,
+  and the compiled-out control. The unsplit cat is now `film_street.c`, `film_street_city.c`, `film_street_props.c`,
+  `film_street_dress.c`, `film_sets.c`, in that order.
+
+**Gate (`make street_gate`) on the published tree:**
+```
+  files:   film_sets.c 397 lines, film_street.c 296 lines, film_street_city.c 379 lines, film_street_props.c 68 lines (limit 600)
+  symbols: film_sets.o defines 0 lane entry points, film_street.o 5, film_street_city.o 5 (5 + 5 = 10)
+  props:   film_street_props.o defines 2 of 2 props entry points; film_street.o 0, film_street_city.o 0 (both must be 0)
+  callers: film_street_city.o references 2 of 2 props entry points; film_street.o references 0 of 2 props (must be 0) and calls film_street_city 1 time(s)
+  frame:   why_rail_lamp0 (./why frame 60) a27d921623d66f0352b121ee6b30ad0f  identical to the unsplit build
+  frame:   why_rail_incident (./why frame 450) 73efea89bfb32ef11f1d6856a4f46720  identical to the unsplit build
+  frame:   why_rail_twotrains (./why frame 680) 6d4c2e5145ab8e9dcdede2d9f128a21c  identical to the unsplit build
+  frame:   why_rail_lamp2 (./why frame 1200) 13c7c014cda7e4d796355e68c51ba658  identical to the unsplit build
+  frame:   why_city_wide (./why frame 900) 69680e6baf0fab99c6ae9f2189cc37b2  identical to the unsplit build
+  frame:   why_city_close (./why frame 1550) 4c5a1cd3fc099d128a54cdb1633368ae  identical to the unsplit build
+  frame:   film2_city_car (./film2 frame 250) 7fc9e437a5d0b1a020b78ea9380051e4  identical to the unsplit build
+  frame:   film2_city_wide (./film2 frame 1100) 254f4a84120d41677f2c60dfe674ddd1  identical to the unsplit build
+  frame:   toon_workshop (./toon frame 720) 13cf2e5f0dd4ff1c1826c47e62a6357e  identical to the unsplit build
+  props:   bus_off (frame 15) 7b6307b7628484e43e0d0e1e06ab0ffb  identical to the unsplit build
+  props:   bus_yellow (frame 45) 626bbe27a8912d647c2269074dfff84a  identical to the unsplit build
+  props:   bus_green (frame 75) d967b4096a0869235a60e417a31078f2  identical to the unsplit build
+  props:   beacon_off (frame 105) ebc497c2f87bbaa79ea437462924cc37  identical to the unsplit build
+  props:   beacon_on (frame 135) 397249695ca89a4a30586e578129f667  identical to the unsplit build
+  count:   bus painted 93733 of 518400 px, repaint (yellow -> green) 89301 px, beacons added 24039 px (>16 luma)
+  control: -DWU_NO_STREET_LANE frame 1100 differs in 815953 bytes
+street_gate: PASS (lane in four files all under the limit, 5 lane entry points in film_street.o + 5 in
+             film_street_city.o, the bus and crossing in film_street_props.o called from the city TU, 14 frames
+             byte-identical to the unsplit build of the same sources, the bus repainting 93733 px and the
+             beacons 24039 px, compiled-out control differs)
+```
+
+**Fails without it, replayed on the pre-split file (`23ad99b`):** 637 lines vs 600; `film_street.o` defines **10 of 10**
+lane entry points where the gate wants 5 and references **2 of 2** props where it wants 0; `build/film_street_city.o`
+does not exist, so 0 of 5 switches, 0 of 2 prop references and 0 city dispatches. The two `-Wall -Wextra` warnings the
+moved code carries (`street_ground`'s unused `dv`; the unused `asphalt` tint left after the road became the generic
+strip pass) exist in the pre-split compile too — **2 before, 2 after** — so the move added none.
+
+**The gate's first `make check` was a false FAIL, and that is fixed too.** It compared a `why` relinked from the live
+session's new `tools/film_light.c` against a `why_unsplit` built twenty minutes earlier: the unsplit twins and both
+props probes name their sources in the recipe but not in the prerequisite line, so make rebuilt one side of the
+comparison and not the other. `FILM_HOST_SRCS` is now a prerequisite of all five non-PHONY film binaries
+(`why_unsplit`, `film2_unsplit`, `toon_unsplit`, `propsprobe`, `propsprobe_unsplit`). A gate that may compare two
+different programs is not a gate.
+
+**Verification, from a clean archive of the published tree (`5da9eba`), not the live box:** `make check` **EXIT=0** —
+pedantic **153 translation units / 0 warnings**, `size_gate` PASS with the largest file **`tools/toon.c` 582** (18
+under; next is `film_cast.c` 559), `header_check` 57 headers, `test_census` 49/49, `alloc_check` 597 functions,
+`host_gate` **26 passed**, `lua_gate` **51,094,467 B**, flags_gate **`0a24489f...`**, `script_gate` 11/11,
+`dupcheck` 0. `make wu3d && ./wu3d`: **586 passed, 0 failed**.
+
+**Commits:** the content landed in **`5da9eba`** — a concurrent publish by the live session swept the staged files into
+its own commit, the same way item 22's files went into `2468d57`. This entry is the docs-only record naming it, so
+`git log` can find `film_street_city.c`, the 5 + 5 symbol split and `FILM_HOST_SRCS` by name.
+
 ### 22. The lane outgrew the gate again — `tools/film_street.c` was 610 lines against a 600-line limit — DONE (`2468d57`)
 
 `49a7222` (film 9's bus, film 10's 1934 crossing, the ballast lift) added ~50 lines inline inside `film_street_draw`
