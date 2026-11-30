@@ -315,6 +315,46 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
     return 1;
 }
 
+
+/* HOW MUCH OF THE SUBJECT IS ACTUALLY SEEN.
+
+   Two pixel heuristics failed before this: counting "ground strips wrote 0" called a legible frame world-less, and modal
+   colour share flagged films that plainly render. Both were guessing at what the engine already knows exactly. The depth
+   buffer is that knowledge: rasterise the cast alone to get its depth at every pixel it covers, then compare against the
+   scene's own depth at those same pixels. Where the scene is nearer, something is in front of the actor.
+
+   occ_px is the honest answer to "is the subject occluded", and vis_px/covered is the fraction of the subject a viewer can
+   see. A shot at 0.35 visibility is a shot with a wall across it. */
+int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *scene,
+                    long *vis_px, long *occ_px, float *frac_h)
+{
+    if (!c || !cam || !scene || w < 2 || h < 2) return 0;
+    Frame m;
+    if (!frame_alloc(&m, w, h, 1)) return 0;
+    frame_clear(&m, 0, 0, 0);
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
+
+    long seen = 0, hidden = 0;
+    int lo = -1, hi = -1;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int i = y * w + x;
+            float cz = m.zb[i];
+            if (cz >= 1e29f) continue;
+            if (lo < 0) lo = y;
+            hi = y;
+            if (scene->zb[i] < cz - 1e-3f) hidden++;
+            else seen++;
+        }
+    }
+    frame_release(&m);
+    if (seen + hidden == 0) return 0;
+    if (vis_px) *vis_px = seen;
+    if (occ_px) *occ_px = hidden;
+    if (frac_h) *frac_h = (float)(hi - lo + 1) / (float)h;
+    return 1;
+}
+
 const Mesh *cast_mesh(const FilmCast *c) { return c ? &c->posed : NULL; }
 
 /* ---- the legs, solved -----------------------------------------------------------------------------

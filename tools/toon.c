@@ -560,6 +560,19 @@ int main(int argc, char **argv)
             fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
         actor_draw(A, &f, &c, pa, sh->ayaw, envA);
+        /* SUBJECT VISIBILITY, from the depth buffer after the frame is drawn: exact, and the only signal of the three I have
+           tried that is not a guess. Anything below ~0.75 is a subject that something is standing in front of. */
+        if (getenv("WU_VIS")) {
+            long seen = 0, hidden = 0;
+            float fh = 0.0f;
+            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &fh)) {
+                float vis = (float)seen / (float)(seen + hidden);
+                fprintf(stderr, "vis frame %u shot %d: %.2f visible (%ld/%ld) height %.2f\n",
+                        (unsigned)fr.frame, fr.shot, (double)vis, seen, seen + hidden, (double)fh);
+            } else {
+                fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
+            }
+        }
         actor_draw(B, &f, &c, pb, sh->byaw, envB);
         double pt2 = prof ? wu_now() : 0.0;
 
