@@ -72,6 +72,9 @@ int main(int argc, char **argv)
     if (frames < 2) { printf("frames %ld (too short)\n", frames); return 1; }
 
     long nd = frames - 1;
+    long ndraw = 0;
+    for (long i = 0; i < nd; ++i) if (d[i] > 0.5f) ++ndraw;
+    double draw_rate = nd ? (double)ndraw / (double)nd * fps : 0.0;
     if (nd > MAXCUT) nd = MAXCUT;
     int ncand = 0;
     /* threshold is a parameter, not a constant: 18.0/255 was tuned against 2 fps sampling where consecutive samples
@@ -131,6 +134,8 @@ int main(int argc, char **argv)
     printf("frames %ld  fps %.2f  duration %.3f s\n", frames, fps, (double)frames / fps);
     printf("cuts %d  mean_s %.2f  median_s %.2f  min_s %.2f  max_s %.2f\n", nk, mean, med,
            ns ? shots[0] : 0.0, ns ? shots[ns - 1] : 0.0);
+    printf("motion %.0f%% of frames are new drawings (~%.1f drawings/s at %.0f fps)\n",
+           nd ? 100.0 * (double)ndraw / (double)nd : 0.0, draw_rate, fps);
     printf("luma %.1f  saturation %.3f\n", lum_sum / (double)frames, sat_sum / (double)frames);
     free(cur); free(prv); free(d); free(cand); free(keep); free(shots);
     return 0;
