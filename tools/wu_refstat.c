@@ -79,6 +79,26 @@ int main(int argc, char **argv)
        nothing and reports a film as slow-cutting when it is not. */
     double thr = 18.0;
     if (argc >= 6) thr = atof(argv[5]);
+    /* ADAPTIVE THRESHOLD (pass a negative threshold to enable). A fixed 18.0 is only right for the sampling rate it
+       was chosen at: at 2 fps adjacent samples are 0.5 s apart and every edit clears 18, at 30 fps almost nothing
+       does, and the same film measures 0.70 s or 2.31 s depending on the number. mean + 3 sd is the film's own
+       distribution deciding what a discontinuity is, so a fast-cutting film and a slow one are both judged against
+       their own baseline. Floor of 4 stops a static film (all differences ~0) calling every flicker a cut. */
+    if (thr < 0.0) {
+        /* mean + 3 sd was the first rule and it was wrong here: the distribution is heavy-tailed, because fast motion
+           and actual cuts both produce big differences and the mean is dragged up by the motion, so mean+3sd landed
+           at 30.2 and found 6 cuts in a film that cuts about once a second. The MEDIAN is the robust statistic: it
+           describes the ordinary frame and ignores the tail, so "three times the ordinary change" is a discontinuity
+           that works for both a fast-cutting film and a slow one. */
+        static float srt[400000];
+        for (long i = 0; i < nd; ++i) srt[i] = d[i];
+        qsort(srt, (size_t)nd, sizeof(float), cmpfloat);
+        double med = srt[nd / 2];
+        thr = med * 3.0;
+        if (thr < 4.0) thr = 4.0;
+        fprintf(stderr, "adaptive: median %.2f p90 %.2f p99 %.2f -> threshold %.2f\n",
+                med, srt[(nd * 90) / 100], srt[(nd * 99) / 100], thr);
+    }
     for (long i = 0; i < nd; ++i) if (d[i] > (float)thr) cand[ncand++] = (int)i + 1;   /* python indexes frames 1-based */
 
     /* the merge gap is max(2, fps*0.35) in the python; it is overridable so the two implementations can be compared
