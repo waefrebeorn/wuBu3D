@@ -32,6 +32,7 @@ typedef struct {
     float vignette;         /* 0..1, corner falloff */
     float ca;               /* 0..1, channel displacement at the frame edge */
     float grain;            /* 0..1, amplitude */
+    float saturation;       /* chroma gain about the luma axis; 0 or 1 means "leave it alone" */
     int   seed;
 } PostParams;
 

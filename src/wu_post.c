@@ -87,6 +87,7 @@ void post_defaults(PostParams *p)
     p->vignette = 0.0f;
     p->ca = 0.0f;
     p->grain = 0.0f;
+    p->saturation = 1.0f;
     p->seed = 1;
 }
 
@@ -197,6 +198,18 @@ void post_process(float *rgb, int w, int h, PostParams p)
     float ex = p.exposure > 0.0f ? p.exposure : 1.0f;
     if (ex != 1.0f)
         for (int i = 0; i < n; ++i) rgb[i] *= ex;
+    /* SATURATION. Measured on a delivered short, the film sat at 0.328 mean (max-min)/max against a corpus that lives at
+       0.478 (range 0.354-0.613): below the bottom of the form, and the street's concrete was the reason. Doing it here,
+       in linear light before the tonemap, is the one place a chroma gain is linear in the quantity being measured --
+       after the ACES shoulder the same gain buys less than it costs. */
+    float sat = p.saturation > 0.0f ? p.saturation : 1.0f;
+    if (sat != 1.0f)
+        for (int i = 0; i < n; i += 3) {
+            float l = 0.2126f * rgb[i] + 0.7152f * rgb[i + 1] + 0.0722f * rgb[i + 2];
+            rgb[i]     = l + (rgb[i]     - l) * sat;
+            rgb[i + 1] = l + (rgb[i + 1] - l) * sat;
+            rgb[i + 2] = l + (rgb[i + 2] - l) * sat;
+        }
     for (int i = 0; i < n; ++i)
         rgb[i] = p.tonemap ? post_aces(rgb[i]) : (rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]));
     bloom(rgb, w, h, p.bloom_threshold, p.bloom_strength, p.bloom_radius);

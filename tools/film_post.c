@@ -1,5 +1,6 @@
 /* film_post — see film_post.h for the double-gamma trap this module exists to keep in one place. */
 #include "film_post.h"
+#include <stdlib.h>
 #include "../src/wu_glow.h"
 #include "../src/wu_post.h"
 #include "../src/wu_film.h"
@@ -40,6 +41,20 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     pp.bloom_strength = 0.38f;
     pp.bloom_radius = 10;
     pp.grain = 0.006f;
+    /* SATURATION, calibrated against the corpus rather than by eye. The delivered short measured 0.328 mean
+       (max-min)/max; the reference form lives at 0.478 (range 0.354-0.613). Below the bottom of the range is not a taste
+       question, it is outside the form. 1.0 = untouched; WU_SAT overrides for measuring, the constant is what ships. */
+    /* 1.2, not the 1.9 that would hit the corpus MEAN of 0.478. A pure chroma gain cannot get there: past about 1.8 the
+       statistic stops moving (0.459 at 1.9, 0.458 at 2.1, 0.464 at 2.4) while clipped highlights climb from 5% to 18%,
+       because once max is 255 the ratio is capped by min alone. The street is grey by albedo -- asphalt covers 40% of the
+       frame at (87,75,80), which is a saturation of 0.14 no gain can fix. 1.2 puts the film just inside the form's range
+       (0.361 against a floor of 0.354) at half the highlight cost of 1.35, and the rest has to come from repainting the
+       set. This is the honest half of the fix; the other half is albedo. */
+    pp.saturation = 1.2f;
+    {
+        const char *e = getenv("WU_SAT");
+        if (e && *e) pp.saturation = (float)atof(e);
+    }
     pp.seed = seed;                      /* quantised upstream, or the grain re-rolls on a held frame */
     post_process(lin, w, h, pp);
 
