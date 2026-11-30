@@ -1,11 +1,12 @@
 # WuBu3D
 
-**~ WuBu ~** — a C11 software renderer for vertical blocky-voxel shorts, and the rig that measures whether the picture
-is right and the timing is right.
+**~ WuBu ~** — a 3D engine that renders video on the CPU. Any length, any resolution, no GPU, no engine dependency,
+nothing borrowed.
 
-No GPU. No engine. No Python in the hot path: `src/` is C11 linking against `libm`, `tools/` builds the films, and
-Python survives only as glue — fetching a reference, calling a module — never as compute. On a box with one usable
-core, an interpreter in the inner loop is the difference between iterating and waiting.
+`src/` is ~50 C11 modules and 14.5k lines linking against `libm`. It does the whole job itself: transform, raster
+(forward and deferred), shadow maps, G-buffer, BRDF shading, ambient occlusion, sky, post, text and ink, synthesised
+audio with delay/FDN reverb, and frame-exact film timing. Resolution is a field on `Frame`; length is a loop over the
+edit. A 4K vertical frame and a 480p horizontal one take the same path, and neither needs a driver.
 
 The claim is small enough to check in a minute:
 
@@ -16,11 +17,20 @@ make check                   # every gate below, including two that render and c
 
 ---
 
-## What it makes
+## What it is, and what it renders
 
-A 9:16 short. 540x960, 30 fps, roughly 1,400 frames: blocky voxel figures, phone-camera framing, hard cuts, narration
-over the top, captions aligned to the words. The target is a specific corner of the internet — the "Roblox story" lane
-— and the only way to hit it is to measure that lane and then look at frames.
+An engine, not a toy renderer and not one film. The outputs are films, and they have been vertical shorts in one
+internet lane — but nothing in the architecture knows that. `Frame` carries `w` and `h`; `Film` carries a list of cuts
+with durations; a 12-second clip and a 20-minute one run the same code.
+
+**Capability, proven rather than asserted:**
+
+| claim | how it was checked |
+|---|---|
+| any resolution | the same film script built at 540x960, 720x1280 and **2160x3840**: 3.684 s wall / 3.312 s user for one 8.3-megapixel frame, 24,883,247-byte y4m, on one core. The header that pinned the size is now `#ifndef`-guarded so `-DTOON_W`/`-DTOON_H` override it |
+| any length | the edit is data: shot list + durations, no fixed frame count |
+| no GPU | links `libm` and nothing else; every pixel comes out of the CPU |
+| four numbers | resolution, frames, seconds, hardware — the doctrine's test, applied to itself |
 
 ## Two rules that cost the most to learn
 

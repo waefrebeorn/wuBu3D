@@ -4,8 +4,12 @@
 #define TOON_HAS_COVER 1
 #define TOON_HAS_CROSSWALK 1
 #define TOON_SHOT_N 12
+#ifndef TOON_W
 #define TOON_W 540
+#endif
+#ifndef TOON_H
 #define TOON_H 960
+#endif
 #define TOON_ENV_RATE 60
 #define TOON_TOTAL 46.740f
 #define TOON_ENV_N 0
