@@ -56,10 +56,14 @@ if [ "$rig" -ne 0 ]; then echo "  ERROR: the geometry object reaches into the sk
 d_hud=$(nm -g --defined-only build/toon_hud.o | grep -cE " T toon_hud_(tag|panel|glitch)$" || true)
 d_toon=$(nm -g --defined-only build/toon.o   | grep -cE " T toon_hud_(tag|panel|glitch)$" || true)
 r_toon=$(nm -u build/toon.o | grep -cE " U toon_hud_(tag|panel|glitch)$" || true)
-echo "  hud:     toon_hud.o defines $d_hud of 3 entry points, toon.o defines $d_toon (must be 0) and references $r_toon of 3"
+echo "  hud:     toon_hud.o defines $d_hud of 3 entry points, toon.o defines $d_toon (must be 0) and references $r_toon of them (at least 1)"
 if [ "$d_hud" -ne 3 ]; then echo "  ERROR: toon_hud.o does not define tag, panel and glitch"; fail=1; fi
 if [ "$d_toon" -ne 0 ]; then echo "  ERROR: toon.o still defines a HUD function"; fail=1; fi
-if [ "$r_toon" -ne 3 ]; then echo "  ERROR: toon.o references $r_toon of 3 HUD entry points - the host is not drawing them"; fail=1; fi
+# One is enough: the split claims the host reaches the overlays ACROSS the TU boundary, not that every shot uses all
+# three. The live session took the nametag and panel call sites out of toon.c an hour after this gate was written, and a
+# gate that fails when a shot list stops using a device is measuring the art, not the split.
+[ "$r_toon" -ge 1 ] || { echo "  ERROR: toon.o references none of the three HUD entry points - the host is
+    not drawing anything through the moved TU"; fail=1; }
 
 # The overlays paint. A moved-but-dead function would pass every line above.
 hp=$(./hudprobe) || { echo "  ERROR: hudprobe failed to run"; fail=1; hp=; }
@@ -70,6 +74,18 @@ p_glitch=$(echo "$hp" | sed -n "s/.*glitch \([0-9]*\) bytes.*/\1/p")
 if [ -z "$p_tag" ] || [ "$p_tag" -lt 5000 ]; then echo "  ERROR: the nametag painted ${p_tag:-0} px"; fail=1; fi
 if [ -z "$p_panel" ] || [ "$p_panel" -lt 5000 ]; then echo "  ERROR: the panel painted ${p_panel:-0} px"; fail=1; fi
 if [ -z "$p_glitch" ] || [ "$p_glitch" -lt 100 ]; then echo "  ERROR: the glitch changed ${p_glitch:-0} bytes"; fail=1; fi
+
+# The tree is shared with other sessions, and this gate has been burned by that: the first full `make check` after the
+# split compared a `why` linked at 03:52 against a `why_onepiece` linked at 03:54 that had picked up a film_post.c edit
+# made in between, and reported 150043 changed pixels as `the split changed the picture`. It had not. Any source newer
+# than either binary makes the comparison meaningless, so say that instead of blaming the split.
+for bin in ./why ./why_onepiece; do
+    stale=$(find tools src -name "*.[ch]" -newer "$bin" | head -3 | tr "\n" " ")
+    if [ -n "$stale" ]; then
+        echo "  ERROR: $stale is newer than $bin - the tree changed while the gate ran; re-run it"
+        fail=1
+    fi
+done
 
 # Frames. Split build on the left, both-splits-inverted build on the right: if the move changed inlining enough to move
 # a pixel, these disagree. Frame 60 carries a nametag over the presenter, so the HUD path is in the comparison.

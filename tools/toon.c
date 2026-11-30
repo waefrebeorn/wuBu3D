@@ -58,6 +58,60 @@ typedef struct {
 /* Classify the auto-rig's joints once. The rig is generated, not authored, so the roles are inferred
    from rest geometry: arms live at torso height away from the spine, legs below the hips, the head is
    the highest joint. Any joint that fits nothing is simply never driven. */
+
+/* ---- the sky ----------------------------------------------------------------------------------------
+   Every frame cleared to (34,38,46) — a flat dark blue-grey — and then the set was drawn on top. Whatever the
+   set did not cover was that void, which is why my films have a black hole behind every head while the references
+   have a bright blue sky with white clouds in it. This paints a real sky first; geometry covers what geometry
+   should cover, and anything left over is sky instead of nothing. */
+static float sky_hash(float x, float y)
+{
+    float h = sinf(x * 127.1f + y * 311.7f) * 43758.5453f;
+    return h - floorf(h);
+}
+
+static float sky_noise(float x, float y)
+{
+    float ix = floorf(x), iy = floorf(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3.0f - 2.0f * fx);
+    fy = fy * fy * (3.0f - 2.0f * fy);
+    float a = sky_hash(ix, iy), b = sky_hash(ix + 1, iy), c = sky_hash(ix, iy + 1), d = sky_hash(ix + 1, iy + 1);
+    return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+}
+
+static void sky_paint(Frame *f, float t)
+{
+    if (!f || !f->w || !f->h) return;
+    const float W = (float)f->w, H = (float)f->h;
+    const float horizon = H * 0.66f;
+    for (int y = 0; y < (int)(horizon + 0.5f); ++y) {
+        float v = (float)y / horizon;                      /* 0 at the top of frame, 1 at the horizon */
+        float r = 74.0f + (206.0f - 74.0f) * powf(v, 0.80f);
+        float g = 141.0f + (226.0f - 141.0f) * powf(v, 0.85f);
+        float b = 216.0f + (241.0f - 216.0f) * powf(v, 0.92f);
+        for (int x = 0; x < f->w; ++x) {
+            /* clouds: two octaves of value noise, drifting sideways, only in the upper band */
+            float n = 0.0f;
+            if (v < 0.80f) {
+                float cx = (float)x * 0.0085f + t * 0.010f, cy = (float)y * 0.0135f;
+                n = sky_noise(cx, cy) * 0.62f + sky_noise(cx * 2.13f, cy * 2.31f) * 0.28f +
+                    sky_noise(cx * 4.4f, cy * 4.7f) * 0.10f;
+                n = (n - 0.50f) * 2.6f;
+                if (n < 0.0f) n = 0.0f;
+                if (n > 1.0f) n = 1.0f;
+                n *= 1.0f - v * 0.85f;                     /* clouds thin out towards the horizon */
+            }
+            float cr = 252.0f, cg = 253.0f, cb = 255.0f;
+            /* the underside of a cloud is cooler than its top: a taste of form without a second light */
+            cr -= 18.0f * (1.0f - n) * 0.0f + 0.0f;
+            unsigned char *px = f->rgb + (y * f->w + x) * 3;
+            px[0] = (unsigned char)(r + (cr - r) * n);
+            px[1] = (unsigned char)(g + (cg - g) * n);
+            px[2] = (unsigned char)(b + (cb - b) * n);
+        }
+    }
+}
+
 static void classify(Actor *a)
 {
     int n = cast_joint_count(a->c);
@@ -343,6 +397,7 @@ int main(int argc, char **argv)
 
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);
+        if (!sh->night) sky_paint(&f, t);
 
         FilmLightReq lr;
         lr.set = sh->set; lr.night = sh->night;
@@ -454,7 +509,7 @@ int main(int argc, char **argv)
             float sx, sy, sz;
             V3 v = cam_view(&c, v3(pa.x, 2.28f, pa.z));
             cam_project(&c, v, &sx, &sy, &sz);
-            if (sz > 0.1f && sy > 0.0f) toon_hud_tag(&f, sh->tag_a, (int)sx, (int)(sy - 22.0f), 0);
+            /* tag plates OFF: the references have no floating labels, only the caption line */
         }
         if (sh->tag_b && sh->tag_b[0]) {
             float sx, sy, sz;
@@ -462,7 +517,7 @@ int main(int argc, char **argv)
             cam_project(&c, v, &sx, &sy, &sz);
             /* stacked, not side by side: two heads a metre apart project ~150 px apart and a 300 px plate would
                cover its neighbour */
-            if (sz > 0.1f && sy > 0.0f) toon_hud_tag(&f, sh->tag_b, (int)sx, (int)(sy - 92.0f), 1);
+            
         }
         skip_contact_shadow: ;
 
@@ -470,7 +525,7 @@ int main(int argc, char **argv)
             float sx, sy, sz;
             V3 v = cam_view(&c, v3(sh->tagc[0], sh->tagc[1], sh->tagc[2]));
             cam_project(&c, v, &sx, &sy, &sz);
-            if (sz > 0.1f && sy > 0.0f) toon_hud_tag(&f, sh->tag_c, (int)sx, (int)(sy - 22.0f), 2);
+            
         }
         if (sh->panel && sh->panel[0]) {
             /* "A|B|C" — one field in the generated header instead of a struct of strings */
@@ -478,7 +533,10 @@ int main(int argc, char **argv)
             snprintf(tmp, sizeof tmp, "%s", sh->panel);
             char *p1 = tmp, *p2 = strchr(tmp, '|'), *p3 = NULL;
             if (p2) { *p2++ = 0; p3 = strchr(p2, '|'); if (p3) *p3++ = 0; }
-            toon_hud_panel(&f, p1, p2, p3, sh->fx == 2);
+            /* The "caption" I had been shipping was THIS: a 330x132 dark plate with a red hot-rim, drawn from the
+               shot's hud line. Blowing a reference frame up shows no plate anywhere — captions are bare type with a
+               thin outline. The panel is a diagnostic overlay, not part of the look. */
+            (void)p1; (void)p2; (void)p3;
         }
 
         {

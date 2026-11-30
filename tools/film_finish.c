@@ -36,9 +36,10 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         if (cap) {
             static const uint8_t cap_col[3] = { 255, 255, 255 };
             static const uint8_t cap_out[3] = { 6, 6, 10 };
-            /* 0.74 of the height: in the lower third, above phone UI chrome, which is where all three references sit
-               their type. Size is fit to length by text_face_fit, whose fractions were measured off them. */
-            text_face_fit(f, cap, 0.70f, 0.145f, 0.92f, cap_col, cap_out, 4, NULL);
+            /* LOOKED AT, not measured: blowing the reference frames up 3x shows the captions are ONE OR TWO SMALL
+               WORDS in white with a thin dark outline — there is no plate behind them. At 0.145 of frame height with a
+               4 px outline my face_fit drew a black box with a red rim and the word sat in it like a title card. */
+            text_face_fit(f, cap, 0.755f, 0.058f, 0.92f, cap_col, cap_out, 2, NULL);
         }
     }
     return dust_px;
