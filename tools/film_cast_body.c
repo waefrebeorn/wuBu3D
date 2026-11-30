@@ -122,8 +122,11 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
         float px = c.x - 0.10f * half.x, py = c.y + 0.28f * half.y;
         mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.006f), v3(px + pw, py - ph, fz + 0.006f),
                                v3(px + pw, py + ph, fz + 0.006f), v3(px - pw, py + ph, fz + 0.006f),
-                               v3(0, 0, 1), (uint8_t)(r * 70 / 100), (uint8_t)(g * 72 / 100),
-                               (uint8_t)(b * 74 / 100)));
+                               /* A BADGE, not a shade of the shirt. At 70/72/74% of the shirt colour the patch was darker
+                                  than the strap it sits on and read as a hole punched through the chest -- the other half of
+                                  what "z issues on the rectangle in chest" looked like. Cream reads as a badge at 8 mm and
+                                  cannot be mistaken for a gap in the geometry. */
+                               v3(0, 0, 1), 236, 231, 216));
     }
 }
 
@@ -207,7 +210,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        contact shadow does. mk_cone emits side faces only -- no caps -- so a flat cylinder is a sliver with nothing in it. A very shallow cone
        (34 cm at the ground, 2 cm at 4 mm up) has real upward-facing geometry: it reads as a soft gradient blob, which is
        the closest thing to a projected silhouette the primitives can give without one. */
-    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.36f, 0.020f, 0.0040f, 20, 32, 29, 32);
+    /* rt = 0, a true apex. At 2 cm the top ring left a pinhole exactly where the fan converges, and through it the
+       crosswalk showed as a white diamond at the centre of the shadow -- visible at 4x, and the kind of speck that reads
+       as a stuck pixel at 1x. */
+    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.36f, 0.0f, 0.0040f, 20, 32, 29, 32);
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
