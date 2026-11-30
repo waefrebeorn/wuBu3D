@@ -203,7 +203,12 @@ Scene *bench_scene(void)
 
 void run_bench(int frames, int threads)
 {
-    const int W = 540, H = 960;
+    /* Same rule as the demo: the benchmark must be able to measure the engine at the size somebody is claiming.
+       WU_W/WU_H, defaults to the film resolution. */
+    const char *ew = getenv("WU_W"), *eh = getenv("WU_H");
+    int W = ew ? atoi(ew) : 540, H = eh ? atoi(eh) : 960;
+    if (W < 16) W = 540;
+    if (H < 16) H = 960;
     Scene *s = bench_scene();
     Cam cam = cam_make(v3(0.2f, 1.45f, 2.8f), v3(0.0f, 0.9f, -4.0f), 44.0f, W, H);
 

@@ -26,9 +26,22 @@ static float g_demo_ao;
    colour with the sky itself. */
 static float g_demo_sky;
 
+/* Resolution is a runtime property of the engine, so the demo reads it from the environment instead of pinning it.
+   The four-number doctrine applies to the engine's own demo: WU_W/WU_H lets anyone check a claim like "2160x3840"
+   against the shipped binary without a rebuild. Defaults are the film resolution. */
+static void demo_size(int *w, int *h)
+{
+    const char *ew = getenv("WU_W"), *eh = getenv("WU_H");
+    *w = ew ? atoi(ew) : 540;
+    *h = eh ? atoi(eh) : 960;
+    if (*w < 16) *w = 540;
+    if (*h < 16) *h = 960;
+}
+
 void render_demo(void)
 {
-    const int W = 540, H = 960;
+    int W = 540, H = 960;
+    demo_size(&W, &H);
     Frame f;
     if (!frame_alloc(&f, W, H, 1)) return;      /* deferred: the ink pass needs normals and depth */
     f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
