@@ -18,6 +18,7 @@ CACHE = '/tmp/refs'
 PY = 'python3'
 CC = os.environ.get('CC', 'cc')
 REFSTAT = os.path.join(ROOT, 'build', 'wu_refstat')
+MEASURE_CACHE = os.path.join(ROOT, 'docs', 'MEASURE_CACHE.json')
 ENV = dict(os.environ, PYTHONPATH='/opt/data/shitpost-box/pylibs')
 
 
@@ -51,7 +52,38 @@ def fetch(m):
 # 30 fps, not the 2.0 the study_ref helper defaults to: at 2 fps a cut shorter than 0.5 s is invisible and every shot
 # length comes back as a multiple of 0.5 s, which is what made the corpus mean shot look like 1.44 s when the lane
 # actually cuts at ~1.04 s. The frame rate is a measurement parameter, so it gets stated rather than inherited.
+def _cache_load():
+    try:
+        with open(MEASURE_CACHE) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _cache_save(c):
+    try:
+        with open(MEASURE_CACHE, 'w') as f:
+            json.dump(c, f, separators=(',', ':'))
+    except Exception:
+        pass
+
+
 def measure(path, fps=30.0):
+    """Measure one clip, cached.
+
+    A measurement is a function of the file's bytes, the frame rate and the threshold. Re-decoding a 130 s clip to
+    recompute numbers that cannot have changed cost 95 s of the one core this box has and produced the same JSON every
+    time, so the result is keyed on size+mtime+fps and reused. Delete docs/MEASURE_CACHE.json to force a re-measure."""
+    try:
+        st = os.stat(path)
+        key = '%s|%d|%d|%g' % (os.path.abspath(path), st.st_size, int(st.st_mtime), fps)
+    except OSError:
+        key = None
+    if key:
+        c = _cache_load()
+        if key in c:
+            return c[key]
+
     """Measure through the C tool, streamed.
 
     This used to shell out to tools/study_ref.py, which decodes the whole clip into one numpy array: a 130 s reference at
@@ -92,6 +124,10 @@ def measure(path, fps=30.0):
             d['luma'] = float(t[1]); d['saturation'] = float(t[3])
     if 'cuts' not in d:
         return {'error': 'unparsed output: ' + out.stdout[-200:]}
+    if key:
+        c = _cache_load()
+        c[key] = d
+        _cache_save(c)
     return d
 
 

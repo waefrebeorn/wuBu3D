@@ -18,13 +18,82 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 24. One observation for the next run, not an item: `tools/toon.c` was 602 lines before item 24,
-577 when item 24 published, and **601** by 05:55 — the live lane keeps adding to that host (stills-first workflow,
-HUD tag plates off, the leg-gap pass). `make size_gate` is red on 1 line again. The next device to leave is the
-caption/title block; do it when the lane is quiet, and use `split_gate`'s inverse-build frame comparison as the
-proof that the move changed nothing.)*
+*(empty as of item 25. Largest hand-written file is `tools/film_cut.c` at 538 lines, 62 under the limit. The live lane
+is editing `src/wu_render.c`, `src/wu_shadow.c`, `src/wu_mesh*.c` and `tools/film_cast_body.c` while this queue is read
+— if a gate fails, check whether the tree changed under it before believing the failure.)*
 
 ## DONE
+
+### 25. `toon.c` was 621 lines and stopped every gate behind `size_gate` — the title block and the sky left — DONE (`CONTENT_HASH`)
+
+`OPEN` was empty, so this run took the defect the tree proved. `make size_gate`, the first gate in `make check`, was
+red on `tools/toon.c` at **621** (21 over), so everything after it — pedantic's 161 units through `script_gate` — had
+stopped running. Item 24 left that file at 577 and noted it regrowing under the live lane (601 by 05:55), naming the
+caption/title block as the next device to move. By this run it was 621.
+
+**What was built.** `tools/toon_titles.c` (**92** lines, header 33) — `toon_titles_draw(f, q)` draws the caption line
+and, behind `TOON_TAG_PLATES` / `TOON_HUD_PANEL`, the three nametag plates and the diagnostic panel. It takes anchors and
+strings, not a shot: no `ToonShot`, no `Actor`, no `WuFilm`, which is what makes it a translation unit instead of
+staging. The 43 lines that left `toon.c` were three anchors projected and then discarded (plates off: the references
+carry no floating labels) and the caption itself, the only one of the three that ever drew. `tools/toon_sky.c` (**82**)
+— the sky plate, 68 lines of gradient and three octaves with a one-per-size cache — moved whole; it reads `(w, h)` and
+`t` and nothing else. `tools/toon.c` is **521**.
+
+The Makefile now names the four translation units once, in `TOONSRC`. Nineteen recipes and prerequisite lists used to
+write `tools/toon.c tools/toon_hud.c` by hand, so the next device to leave is one edit and not fifteen.
+
+**Both switches default off**, so the shipped frames are caption-only exactly as they were. `titlesprobe` is built twice
+— once shipped, once with `-DTOON_TAG_PLATES=1 -DTOON_HUD_PANEL=1` — so "the plates are off" and "the plates still
+work" are two measurements instead of one comment.
+
+**`titles_gate` (new; on `make check`):**
+```
+  files:   toon.c 521 lines, toon_titles.c 92 lines, toon_sky.c 82 lines (limit 600)
+  titles:  toon_titles.o defines 1 of 1 entry point; toon.o defines 0 (must be 0), calls it 1 time(s) (must be 1)
+  sky:     toon_sky.o defines 1 of 1 entry point; toon.o calls it 1 time(s) (must be 1)
+  isolate: build/toon_titles.o references 0 shot-list/film/cast/rig symbols (must be 0)
+  isolate: build/toon_sky.o references 0 shot-list/film/cast/rig symbols (must be 0)
+  paint:   titlesprobe: caption 11034 px (1 device), tags+panel 0 px (0 devices), empty 0 px (0 devices) of 230400
+  paint:   titlesprobe: caption 71393 px (5 device), tags+panel 60359 px (4 devices), empty 0 px (0 devices) of 230400
+  frame:   why_sign_tag (why frame 60) 565c59b66a95f4ad5bc41b831e7bd03b  identical to the one-file build
+  frame:   why_city_wide (why frame 900) 947b509ffa0db2485cc3acd3201b538c  identical to the one-file build
+titles_gate: PASS (toon.c 521 + toon_titles.c 92 + toon_sky.c 82, the title device and the sky
+             called across the file boundary exactly once each, neither object touching the staging, the caption
+             painting 11034 px with the plates proven off and on, 2 frames byte-identical to the one-file build)
+```
+**Fails without it**, replayed on the pre-move file: **621** lines; its object defines `toon_titles_draw` **0** times
+and `toon_sky_paint` **0**, references **0** and **0**; neither new file exists.
+
+**The picture did not move** (measured, not asserted): the tree was built to `/tmp/premove/why_premove` before the edit
+and frames 60/450/900/1550 were rendered; after the move the same four frames are byte-identical —
+`451409402e87c5ef688cbd152ca4b81b`, `11bb22f940c400b3c8022c76d3b03bc7`, `090a2fd055efd91584d46adbbd2e28eb`,
+`840045ebd8cdd19cd412a12c62a05c19`. Frame 450 is still the md5 item 24 published; 60/900/1550 differ from item 24's
+figures because the live lane has changed the sky and the mesh since — which is exactly why `titles_gate` compares
+against the inverse build in the same run and never against a stored hash.
+
+**Two traps the gates caught, neither from the move.**
+
+1. `street_gate` produced, live, the false FAIL item 24 warned about twice. `film2` linked at 07:34:01, the live session
+   edited `tools/film_cast_body.c`, `film2_unsplit` linked at 07:35:32 with the new code, and the gate reported "the
+   split changed the picture" on three frames that never came from the same sources. It now refuses: any source newer
+   than either binary of a pair prints `the tree changed while the gate ran; re-run it` and fails on that, not on the
+   split. It fired again two minutes later on `src/wu_shadow.c` — the guard working. For the same reason every
+   verification below ran on a frozen tar snapshot of the tree in `/tmp`: in-place runs failed five times on files the
+   live lane was writing, and one snapshot caught `film_cast_body.c` mid-write (`expected identifier or '(' before '}'`).
+2. `make check` then came back red on `dupcheck`, from the live lane's own crash fix and not from this item. Closing the
+   null-G-buffer crash had given `draw_mesh_forward` and `draw_mesh_deferred` the same guard, and the two 37-token
+   bodies measured **Jaccard 0.85**. They were already the same quad loop with a different last call; it is now one
+   `mesh_quads(f, cam, m, world, two_sided, deferred, unlit)` with a loop-invariant switch, and the two entry points are
+   the guard plus one call. Proven behaviour-neutral: the four `why` frames are byte-identical before and after the
+   refactor (`565c59b6…` at 60, `11bb22f9…` at 450, `947b509f…` at 900, `f32054d5…` at 1550) and `./wu3d` stayed at
+   **586 passed, 0 failed**. `dupcheck` is **0 findings** again.
+
+**Verified** on the frozen snapshot, `make check` **EXIT=0**: pedantic **161 TUs / 0 warnings**; headers; size_gate PASS
+(largest `tools/film_cut.c` 538, **62 under**); test_census 49/49; dead_modules 12 dormant, none new; alloc_check **619**;
+include_check **77**; opaque_check 12/58; host_gate **26**; abi_gate; lua_gate **51,094,467 B**; film_sky_gate; gait_gate
+**365.1 mm** skate on the knee-locked control; street_gate PASS; split_gate PASS (film_cast.c 410 + film_cast_body.c 269,
+toon.c 521 + toon_hud.c 102); titles_gate PASS; dof_gate; wet_gate; flags_gate; script_gate **11/11**; dupcheck **0**.
+`make wu3d && ./wu3d`: **586 passed, 0 failed**.
 
 ### 24. Two files were over the size gate at once - the figure left `film_cast.c` and the HUD left `toon.c` - DONE (`caac333`)
 

@@ -636,8 +636,22 @@ regenerate:
 	python3 tools/split_monolith.py --check
 	python3 tools/split_monolith.py
 
+# clean removes what a build made. clean-all also takes the intermediate trees and the binaries that every probe recipe
+# drops at the root -- 209 MB of tree was 24 renders, an attic, QC screenshots and 497 .o files, and none of it was
+# source. Renders live outside the tree (tools/space_audit.sh states the budget).
 clean:
-	rm -rf $(OBJ) wu3d wu3d_host
+	rm -rf $(OBJ) *.o *.d wu3d wu3d_host
+
+.PHONY: clean-all
+clean-all: clean
+	rm -rf build build_pic dist
+	rm -f why why_unsplit film2 film2_unsplit toon toon_unsplit propsprobe propsprobe_unsplit \
+	      film3 film3_unsplit film9 film9_unsplit film10 film10_unsplit
+
+# lean: strip what ships. Symbols in a published binary are a size cost nobody watching a film ever pays for.
+.PHONY: lean
+lean:
+	@for b in *.y4m; do :; done; 	for b in $$(find . -maxdepth 1 -type f -perm -u+x ! -name '*.sh' ! -name '*.py'); do 	  file "$$b" 2>/dev/null | grep -q ELF && strip "$$b" 2>/dev/null && echo "  stripped $$b"; 	done
 
 # "C11 only" as a gate rather than a claim. Every unit is syntax-checked under -std=c11 -pedantic, and any warning fails
 # the target. It found 52: 47 variadic macros invoked without arguments, 4 GNU statement expressions and one pre-C23

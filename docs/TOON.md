@@ -52,3 +52,18 @@ python3 tools/toon_build.py --build     # TTS + script + compile (needs edge-tts
 ./toon /tmp/toon/final.y4m /tmp/toon/cues.wav
 ffmpeg -i final.y4m -i /tmp/toon/mix.wav -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac out.mp4
 ```
+
+## The host is four files, not one
+
+`tools/toon.c` is the staging — actors, poses, the shot loop, the camera move, the light rig, the contact shadow
+(item 25, 621 → 521 lines). The rest of the host lives beside it, and every one of them was moved out because the
+staging loop had grown a second job:
+
+| file | what it owns | why it can be a file |
+|---|---|---|
+| `tools/toon_hud.c` | nametag plate, system panel, glitch tear | screen-space pixels, no shot list (item 24) |
+| `tools/toon_titles.c` | the caption line, the tag plates, the diagnostic panel | takes anchors and strings, not a `ToonShot` (item 25) |
+| `tools/toon_sky.c` | the sky plate and its one-per-size cache | reads `(w, h)` and `t` only (item 25) |
+
+`TOONSRC` in the Makefile names all four; `make titles_gate` holds the line counts and the cross-TU calls, and
+`split_gate` holds the same kind of claim for the figure and the HUD.
