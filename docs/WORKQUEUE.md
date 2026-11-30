@@ -104,6 +104,8 @@ figures because the live lane has changed the sky, the mesh and the framing sinc
    verified) was restored rather than inventing four fields in `wu_film.h` inside this item: if the camera is to be
    derived from staging in `film_cut`, the record has to carry the staging first, with its own gate. Flagged for the
    lane and for the next run.
+   That file is being edited continuously — 269, 286, 289 lines during this run — so split_gate's count of it is a
+   measurement at one instant, not a promise.
 
 **Verified** on a frozen snapshot of the tree in `/tmp` (`make check` **EXIT=0**): pedantic **161 TUs / 0 warnings**;
 headers; size_gate PASS (largest `tools/toon.c` **550**, 50 under); test_census 49/49; dead_modules 12 dormant, none
