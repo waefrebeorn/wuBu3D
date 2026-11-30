@@ -350,6 +350,23 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
             }
             if (!on_edge) continue;
             edge++;
+            int dbg = getenv("WU_CLUTTER_DEBUG") && edge <= 3;
+            if (dbg) {
+                float nz[4]; float nl[4]; int nvalid[4];
+                for (int k = 0; k < 4; ++k) {
+                    int nx = x + off[k][0], ny = y + off[k][1];
+                    nvalid[k] = 0; nz[k] = 0; nl[k] = 0;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    int j = ny * w + nx;
+                    int bj = j * 3;
+                    nz[k] = scene->zb[j];
+                    nl[k] = 0.299f * scene_rgb[bj] + 0.587f * scene_rgb[bj + 1] + 0.114f * scene_rgb[bj + 2];
+                    nvalid[k] = (m.zb[j] >= 1e29f);
+                }
+                printf("clutter-dbg %d,%d cast z %.2f | L:zb %.2f luma %.0f out %d | R:zb %.2f luma %.0f out %d\n",
+                       x, y, (double)cz, (double)nz[0], (double)nl[0], nvalid[0],
+                       (double)nz[1], (double)nl[1], nvalid[1]);
+            }
             int bi = i * 3;
             float bl = 0.299f * scene_rgb[bi] + 0.587f * scene_rgb[bi + 1] + 0.114f * scene_rgb[bi + 2];
             for (int k = 0; k < 4; ++k) {
@@ -368,6 +385,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
         }
     }
     frame_release(&m);
+    if (getenv("WU_CLUTTER_DEBUG")) printf("clutter-dbg: %ld boundary px, %ld flagged\n", edge, bad);
     if (edge == 0) return 0;
     if (frac) *frac = (float)bad / (float)edge;
     return 1;

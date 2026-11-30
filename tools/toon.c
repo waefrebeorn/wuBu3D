@@ -463,7 +463,10 @@ int main(int argc, char **argv)
            tried that is not a guess. Both actors are measured and the better one counts, because reporting only A made the
            gate cry "subject not in frame" on every shot where B is on stage -- a false alarm that trains a reader to ignore
            the gate. */
-        if (getenv("WU_VIS") && !staged) {
+        /* A row that used the (40,40) placeholder is still DRAWN -- the snap moves it to the look point -- so the measuring
+           branch below runs for every shot. The "no cast staged" report used to take the place of the measurement on exactly
+           the shots that needed it, which is why rail shot 12 read NO CAST STAGED while plainly showing a character. */
+        if (0 && getenv("WU_VIS") && !staged) {
             fprintf(stderr, "vis frame %u shot %d: NO CAST STAGED\n", (unsigned)fr.frame, fr.shot);
         } else if (getenv("WU_VIS")) {
             long seen = 0, hidden = 0, below = 0;
@@ -481,11 +484,20 @@ int main(int argc, char **argv)
                    outrank a properly framed A at 0.90. The subject is the big one. */
                 if ((s2 + h2) > (seen + hidden)) { seen = s2; hidden = h2; below = b2; fh = f2; got = 1; who = 'B'; }
             }
+            /* measure even when the row used the (40,40) placeholder: the snap already moved him to the look point, so he is
+               drawn and must be measured. Gating this on `staged` suppressed exactly the shots that needed the number. */
             /* composition: what is standing right behind his outline */
             {
+                /* the same rule as visibility: measure the actor who is actually on stage. Clutter was reading 0.00
+                   everywhere because it always walked A's silhouette, and A is not staged in most rail shots. */
                 float cf = 0.0f;
-                if (cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf))
-                    fprintf(stderr, "clutter frame %u shot %d: %.2f of silhouette boundary has high-contrast geometry within 1.5 m\n",
+                int okc = cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf);
+                float cf2 = 0.0f;
+                if (B->c && cast_boundary_clutter(B->c, &c, W, H, pb, &f, f.rgb, &cf2)) {
+                    if (!okc || cf2 > cf) { cf = cf2; okc = 1; }
+                }
+                if (okc)
+                    fprintf(stderr, "clutter frame %u shot %d: %.2f of silhouette boundary has high-contrast geometry just behind it\n",
                             (unsigned)fr.frame, fr.shot, (double)cf);
             }
             if (!got || (seen + hidden) == 0) {
