@@ -29,7 +29,8 @@ with durations; a 12-second clip and a 20-minute one run the same code.
 |---|---|
 | any resolution | the same film script built at 540x960, 720x1280 and **2160x3840**: 3.684 s wall / 3.312 s user for one 8.3-megapixel film frame, 24,883,247-byte y4m, one core. The generated header is `#ifndef`-guarded so `-DTOON_W`/`-DTOON_H` override it, and `WU_W`/`WU_H` set the size of the demo and the benchmark at runtime with no rebuild: `WU_W=2160 WU_H=3840 ./wu3d --bench 1 1` → **279.94 ms/frame forward, 195.29 ms/frame deferred** on the 41-primitive bench scene |
 | any length | the edit is data: shot list + durations, no fixed frame count |
-| no GPU | links `libm` and nothing else; every pixel comes out of the CPU |
+| no GPU | `ldd` reports **libm and libc only** (pthread is part of libc on this glibc); no GL, no Vulkan, no driver. Every pixel comes out of the CPU |
+| thread-deterministic | the demo renders **byte-identical at 1, 3 and 4 threads** (md5 `35e2c487dbbf7f43f9c6140efad570fe`), which is what makes `--threads` a measurement knob rather than a source of drift |
 | four numbers | resolution, frames, seconds, hardware — the doctrine's test, applied to itself |
 
 ## Two rules that cost the most to learn

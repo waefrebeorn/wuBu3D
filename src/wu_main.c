@@ -25,6 +25,7 @@ static float g_demo_ao;
    pass that is on by default silently moves the hash every other check is measured against. 1.0 replaces the clear
    colour with the sky itself. */
 static float g_demo_sky;
+static int   g_demo_threads = 4;   /* --threads: the demo has to honour it or thread determinism cannot be tested */
 
 /* Resolution is a runtime property of the engine, so the demo reads it from the environment instead of pinning it.
    The four-number doctrine applies to the engine's own demo: WU_W/WU_H lets anyone check a claim like "2160x3840"
@@ -108,7 +109,7 @@ void render_demo(void)
 
     scene_update(&s);
     Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
-    render_scene_mt(&f, &cam, &s, 4, 1);
+    render_scene_mt(&f, &cam, &s, g_demo_threads, 1);
 
     /* The sky body goes on first, right after shading: it fills exactly the pixels no geometry reached, and the ink
        pass, the grade and the LUT then treat it like any other surface. Applied after them it would be the one part of
@@ -191,6 +192,7 @@ int main(int argc, char **argv)
     int threads = 4;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
+        if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) g_demo_threads = atoi(argv[i + 1]);
         if (strcmp(argv[i], "--ao") == 0 && i + 1 < argc) g_demo_ao = (float)atof(argv[i + 1]);
         if (strncmp(argv[i], "--ao=", 5) == 0) g_demo_ao = (float)atof(argv[i] + 5);
         if (strcmp(argv[i], "--sky") == 0) g_demo_sky = 1.0f;
