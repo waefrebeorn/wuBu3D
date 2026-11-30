@@ -335,59 +335,75 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
     frame_clear(&m, 0, 0, 0);
     draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
 
-    long edge = 0, bad = 0;
-    const int off[4][2] = { { -3, 0 }, { 3, 0 }, { 0, -3 }, { 0, 3 } };
-    for (int y = 1; y < h - 1; ++y) {
-        for (int x = 1; x < w - 1; ++x) {
-            int i = y * w + x;
-            float cz = m.zb[i];
-            if (cz >= 1e29f) continue;
-            int on_edge = 0;
-            for (int k = 0; k < 4; ++k) {
-                int nx = x + off[k][0], ny = y + off[k][1];
-                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                if (m.zb[ny * w + nx] >= 1e29f) { on_edge = 1; break; }
-            }
-            if (!on_edge) continue;
-            edge++;
-            int dbg = getenv("WU_CLUTTER_DEBUG") && edge <= 3;
-            if (dbg) {
-                float nz[4]; float nl[4]; int nvalid[4];
-                for (int k = 0; k < 4; ++k) {
-                    int nx = x + off[k][0], ny = y + off[k][1];
-                    nvalid[k] = 0; nz[k] = 0; nl[k] = 0;
-                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                    int j = ny * w + nx;
-                    int bj = j * 3;
-                    nz[k] = scene->zb[j];
-                    nl[k] = 0.299f * scene_rgb[bj] + 0.587f * scene_rgb[bj + 1] + 0.114f * scene_rgb[bj + 2];
-                    nvalid[k] = (m.zb[j] >= 1e29f);
-                }
-                printf("clutter-dbg %d,%d cast z %.2f | L:zb %.2f luma %.0f out %d | R:zb %.2f luma %.0f out %d\n",
-                       x, y, (double)cz, (double)nz[0], (double)nl[0], nvalid[0],
-                       (double)nz[1], (double)nl[1], nvalid[1]);
-            }
-            int bi = i * 3;
-            float bl = 0.299f * scene_rgb[bi] + 0.587f * scene_rgb[bi + 1] + 0.114f * scene_rgb[bi + 2];
-            for (int k = 0; k < 4; ++k) {
-                int nx = x + off[k][0], ny = y + off[k][1];
-                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                int j = ny * w + nx;
-                if (m.zb[j] < 1e29f) continue;                  /* inside the body, not beside it */
-                float sz = scene->zb[j];
-                if (sz < cz - 0.2f) continue;                    /* in front: that is occlusion, measured elsewhere */
-                if (sz > cz + 4.0f) continue;                    /* far background is scenery, not clutter (1.5 m was a guess
-                                                                     and it returned zero on a frame with a lamp behind the head) */
-                int bj = j * 3;
-                float sl = 0.299f * scene_rgb[bj] + 0.587f * scene_rgb[bj + 1] + 0.114f * scene_rgb[bj + 2];
-                if (fabsf(sl - bl) > 40.0f) { bad++; break; }
-            }
+    /* THE QUESTION IS NOT "WHAT TOUCHES HIS OUTLINE". An edge walk answered that and returned zero on a frame with a lit
+       signal aspect reading as a box balanced on the character's hat, because the lamp was inside the screen area of his
+       silhouette -- showing through the notch between head and shoulders -- not beside it. What matters is the holes:
+       non-cast pixels enclosed by the body inside its own bounding box. Flood from the bbox border across everything that
+       is not the body; whatever the flood cannot reach is a hole, and a hole filled with something much brighter than the
+       actor is scenery wearing him as a frame. */
+    int x0 = w, x1 = -1, y0 = h, y1 = -1;
+    long body = 0;
+    double luma_sum = 0.0;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        int i = y * w + x;
+        if (m.zb[i] >= 1e29f) continue;
+        body++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        int b = i * 3;
+        luma_sum += 0.299 * scene_rgb[b] + 0.587 * scene_rgb[b + 1] + 0.114 * scene_rgb[b + 2];
+    }
+    if (body == 0 || x1 < x0) { frame_release(&m); return 0; }
+    float actor_luma = (float)(luma_sum / (double)body);
+
+    size_t n = (size_t)w * (size_t)h;
+    unsigned char *seen = (unsigned char *)calloc(n, 1);
+    if (!seen) { frame_release(&m); return 0; }
+    /* flood the outside of the body from the bbox border */
+    int *stack = (int *)malloc(n * sizeof(int));
+    if (!stack) { free(seen); frame_release(&m); return 0; }
+    long sp = 0;
+    for (int x = x0; x <= x1; ++x) {
+        int a = y0 * w + x, b = y1 * w + x;
+        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
+        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
+    }
+    for (int y = y0; y <= y1; ++y) {
+        int a = y * w + x0, b = y * w + x1;
+        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
+        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
+    }
+    while (sp > 0) {
+        int i = stack[--sp];
+        int x = i % w, y = i / w;
+        const int dx[4] = { 1, -1, 0, 0 }, dy[4] = { 0, 0, 1, -1 };
+        for (int k = 0; k < 4; ++k) {
+            int nx = x + dx[k], ny = y + dy[k];
+            if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+            int j = ny * w + nx;
+            if (seen[j] || m.zb[j] < 1e29f) continue;
+            seen[j] = 1;
+            stack[sp++] = j;
         }
     }
+    /* holes: inside the bbox, not body, not reachable from the border */
+    long hole = 0, hot = 0;
+    for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
+        int i = y * w + x;
+        if (m.zb[i] < 1e29f || seen[i]) continue;
+        hole++;
+        int b = i * 3;
+        float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
+        if (sl > actor_luma + 45.0f) hot++;
+    }
+    free(stack);
+    free(seen);
     frame_release(&m);
-    if (getenv("WU_CLUTTER_DEBUG")) printf("clutter-dbg: %ld boundary px, %ld flagged\n", edge, bad);
-    if (edge == 0) return 0;
-    if (frac) *frac = (float)bad / (float)edge;
+    if (getenv("WU_CLUTTER_DEBUG"))
+        printf("clutter-dbg: body %ld px, bbox %d..%d x %d..%d, holes %ld, hot %ld, actor luma %.0f\n",
+               body, x0, x1, y0, y1, hole, hot, (double)actor_luma);
+    if (hole == 0) return 0;
+    if (frac) *frac = (float)hot / (float)hole;
     return 1;
 }
 
