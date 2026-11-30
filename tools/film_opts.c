@@ -57,9 +57,13 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         }
         else if (!strncmp(a, "--framing=", 10)) {
             const char *v = a + 10;
-            if (!strcmp(v, "close"))       o->framing = 0.60f;
-            else if (!strcmp(v, "wide"))   o->framing = 0.15f;
-            else if (!strcmp(v, "medium")) o->framing = 0.32f;
+            /* These three numbers were 0.60 / 0.15 / 0.32 and every one of them framed the subject smaller than the
+               form does. Measured off the reference frames, the figure occupies 60-90% of frame height in a medium; a
+               0.32 "medium" put two thirds of the frame on empty road, which is what the vision pass flagged as the
+               weakest thing in the wide shot. Wide is still wide (0.42) -- it is a wider lens, not a smaller subject. */
+            if (!strcmp(v, "close"))       o->framing = 0.82f;
+            else if (!strcmp(v, "wide"))   o->framing = 0.42f;
+            else if (!strcmp(v, "medium")) o->framing = 0.62f;
             else o->framing = (float)atof(v);
         }
         else if (!strncmp(a, "--from=", 7))     o->from = atoi(a + 7);

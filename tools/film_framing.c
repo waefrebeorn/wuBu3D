@@ -3,9 +3,11 @@
 
 #include <math.h>
 
+/* 2.11, measured: WU_ACTOR_DEBUG prints the drawn body at world y 0.03..2.14, so the subject is 2.11 tall. 1.92
+   (and 1.80 before it) were estimates of the hair mass and both framed the figure ~10% smaller than asked. */
 /* 1.92, not 1.80: the head tops out at 1.70 and the hair mass reaches ~1.92, and the silhouette check measured the
    framing 5% high with 1.80 in here (0.338 for a 0.32 target). The constant has to be the object that actually renders. */
-#define SUBJECT_HEIGHT 1.92f
+#define SUBJECT_HEIGHT 2.11f
 #define EYE_HEIGHT     1.55f
 
 Cam framing_cam(V3 subject, float frac, float side, float azimuth, float fov_deg, int w, int h)

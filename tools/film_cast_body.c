@@ -233,7 +233,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* GAP, the same trick that gave the legs a seam: at 3.0*hd with a full hd half-width the arm's inner face met
            the torso's outer face exactly, and coplanar contact with a 18% value split does not read as an arm — it
            reads as a wide shirt. Nudge the centre out and narrow the arm so background shows between them. */
-        float ax = o.x + (float)s2 * 3.14f * hd;
+        /* 2.45, not 3.14. At 3.14 the capsule's inner edge sat 0.56 hd clear of the torso, so the arm was a floating
+           tube with a gap at the shoulder -- visible in every render since the arms became capsules, and the reason they
+           read as handles. At 2.45 the inner edge overlaps the torso by 0.13 hd: attached, still separate in silhouette. */
+        float ax = o.x + (float)s2 * 2.45f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */

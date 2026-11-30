@@ -89,10 +89,10 @@ against the inverse build in the same run and never against a stored hash.
    **586 passed, 0 failed**. `dupcheck` is **0 findings** again.
 
 **Verified** on the frozen snapshot, `make check` **EXIT=0**: pedantic **161 TUs / 0 warnings**; headers; size_gate PASS
-(largest `tools/film_cut.c` 538, **62 under**); test_census 49/49; dead_modules 12 dormant, none new; alloc_check **619**;
+(largest `tools/film_cut.c` 538, **62 under**); test_census 49/49; dead_modules 12 dormant, none new; alloc_check **621**;
 include_check **77**; opaque_check 12/58; host_gate **26**; abi_gate; lua_gate **51,094,467 B**; film_sky_gate; gait_gate
 **365.1 mm** skate on the knee-locked control; street_gate PASS; split_gate PASS (film_cast.c 410 + film_cast_body.c 269,
-toon.c 521 + toon_hud.c 102); titles_gate PASS; dof_gate; wet_gate; flags_gate; script_gate **11/11**; dupcheck **0**.
+toon.c 521 + toon_hud.c 102); titles_gate PASS; dof_gate; wet_gate; flags_gate (baseline `3e863bb7e9cf7756aa46ce93ff53eb28`); script_gate **11/11**; dupcheck **0**.
 `make wu3d && ./wu3d`: **586 passed, 0 failed**.
 
 ### 24. Two files were over the size gate at once - the figure left `film_cast.c` and the HUD left `toon.c` - DONE (`caac333`)

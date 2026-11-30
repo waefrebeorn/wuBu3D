@@ -32,6 +32,7 @@ the failure mode; the envelope is measured, so it does both.
 #include "film_finish.h"
 #include "film_sets.h"
 #include "film_cast.h"
+#include "film_framing.h"
 #include "toon_hud.h"
 #include "toon_titles.h"
 #include "toon_sky.h"
@@ -317,6 +318,28 @@ int main(int argc, char **argv)
         float look[3] = { sh->look[0], sh->look[1], sh->look[2] };
         float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        /* DERIVED FRAMING. The camera the shot list authors framed the figure at about 0.40 of frame height with the
+           bottom half of the frame empty road, and WU_ACTOR_DEBUG showed it was not even aimed at the body (authored eye
+           looking at a spot 1.5 m from where the actor is drawn). A character shot's subject is a fact - where the actor
+           stands and how tall it is - so the camera comes from that and from a framing fraction. 0.62 is the middle of
+           the 60-90% band the reference frames occupy. */
+        {
+            /* Move the camera ALONG ITS AUTHORED RAY until the subject fills the frame. The shot list's angle is a
+               deliberate choice (three-quarter, side, from behind); only the distance was wrong. Calling framing_cam
+               here instead would force azimuth 0 and put the lens inside whatever prop sits on the +z side of the actor --
+               it did exactly that, filling the bottom half of the frame with the inside of a bench. */
+            float frac = 0.62f;
+            V3 subj = v3(0.5f * (sh->ax + sh->bx), 1.05f, 0.5f * (sh->az + sh->bz));
+            V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
+            float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
+            if (dl > 1e-3f) {
+                float want = 2.11f / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * frac);
+                cam[0] = subj.x + d0.x / dl * want;
+                cam[1] = subj.y + d0.y / dl * want;
+                cam[2] = subj.z + d0.z / dl * want;
+                look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+            }
+        }
         if (dist < 0.05f) dist = 0.05f;
         float fx = dx / dist, fy = dy / dist, fz = dz / dist;
         float rx = fz, rz = -fx;                       /* horizontal right vector: cross(fwd, up) with up=+y */
