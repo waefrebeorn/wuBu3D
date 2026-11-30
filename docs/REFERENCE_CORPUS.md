@@ -1,6 +1,6 @@
 # REFERENCE CORPUS — everything measured, in one list
 
-Seventeen films from eight accounts, every one read by `tools/study_ref.py` at 2 fps, 180×320, box-filtered; cuts are
+Eighteen films from eight accounts, every one read by `tools/study_ref.py` at 2 fps, 180×320, box-filtered; cuts are
 mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same settings, every row.
 
 | # | film | account | len s | cuts | mean shot | luma | sat | caption h |
@@ -22,15 +22,16 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 | 14 | You can pause time for 10 seconds | @justblox12 | 71.8 | 52 | 1.36 | 113.9 | 0.441 | — |
 | 15 | Girls in Japan Confess Love With Erasers | @chloewright_5 | 64.6 | 49 | 1.29 | 145.7 | 0.480 | — |
 | 16 | You reincarnated as a pet... | @justblox12 | 480.0 | 296 | 1.62 | 84.6 | 0.585 | — |
+| 17 | I'm Fourth From The Bottom | @brooklyn9_84 | 141.5 | 98 | 1.43 | 107.9 | 0.590 | — |
 
 ## Derived targets
 
-- **mean shot 1.409 s, sd 0.112** (n=17, min 1.25, max 1.69) — seventeen films, eight accounts, 1,404 cuts, and
-  the standard deviation is a tenth of a second. This is the tightest fact in the corpus.
-- **film length: median 100.9 s, mean 119.4** (58.7 – 480.0, one 8-minute outlier) — a minute and a half to two and a
+- **mean shot 1.411 s, sd 0.109** (n=18, min 1.25, max 1.69) — eighteen films, eight accounts, and the standard
+  deviation is a tenth of a second. This is the tightest fact in the corpus.
+- **film length: median 105.3 s, mean 120.7** (58.7 – 480.0, one 8-minute outlier) — a minute and a half to two and a
   half minutes is the norm; I had been shipping 50-second films
-- **saturation 0.458** (0.341 – 0.585)
-- **mean luma 109.5** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range
+- **saturation 0.465** (0.341 – 0.590)
+- **mean luma 109.4** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range
 - captions 0.09 – 0.16 of frame height where a detector could find them; **looked at rather than measured**, they are
   one or two small words in white with a thin dark outline and no plate
 

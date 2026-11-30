@@ -340,13 +340,23 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     npc(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f });
     npc(f, cam, &s->wall_tex,  5.95f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f });
 
-    /* window frames on the nearest tower, so the glass has scale */
-    for (int row = 0; row < 6; ++row)
+    /* WINDOWS WITH A FLOOR LINE. Pale panels on a bare facade read as rectangles floating on a slab: they had no
+       structure to belong to. A spandrel band under each row ties them into storeys, and the glass is now dark with a
+       lit frame, which is what makes it read as glass rather than as paint. */
+    for (int row = 0; row < 6; ++row) {
+        float ybase = 1.4f + 1.55f * (float)row;
+        V3 band[4] = { v3(-13.72f, ybase - 0.20f, -27.84f), v3(-10.28f, ybase - 0.20f, -27.84f),
+                       v3(-10.28f, ybase - 0.04f, -27.84f), v3(-13.72f, ybase - 0.04f, -27.84f) };
+        tex_quad_emit(f, cam, &s->floor_tex, band, v3(0, 0, 1), (const float[3]){ 0.42f, 0.40f, 0.37f }, 1);
         for (int col = 0; col < 6; ++col) {
-            float x = -13.6f + 0.52f * (float)col, y = 1.4f + 1.55f * (float)row;
-            V3 w[4] = { v3(x, y, -27.85f), v3(x + 0.34f, y, -27.85f), v3(x + 0.34f, y + 0.95f, -27.85f), v3(x, y + 0.95f, -27.85f) };
-            tex_quad_emit(f, cam, &s->floor_tex, w, v3(0, 0, 1), (const float[3]){ 0.86f, 0.90f, 0.78f }, 1);
+            float x = -13.6f + 0.52f * (float)col, y = ybase;
+            V3 fr[4] = { v3(x - 0.05f, y - 0.05f, -27.85f), v3(x + 0.39f, y - 0.05f, -27.85f),
+                         v3(x + 0.39f, y + 1.00f, -27.85f), v3(x - 0.05f, y + 1.00f, -27.85f) };
+            tex_quad_emit(f, cam, &s->floor_tex, fr, v3(0, 0, 1), (const float[3]){ 0.62f, 0.62f, 0.60f }, 1);
+            V3 w[4] = { v3(x, y, -27.86f), v3(x + 0.34f, y, -27.86f), v3(x + 0.34f, y + 0.95f, -27.86f), v3(x, y + 0.95f, -27.86f) };
+            tex_quad_emit(f, cam, &s->floor_tex, w, v3(0, 0, 1), (const float[3]){ 0.16f, 0.21f, 0.28f }, 1);
         }
+    }
 
     /* the car, moving on the same clock as everything else */
     {

@@ -223,9 +223,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
         /* same height as the torso, abutting it: abutting coplanar faces side by side do not fight, overlapping ones
            do. The head overhangs both by 4 mm and hides the seam. */
-        mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd),
-               (uint8_t)(look->shirt[0] * 96 / 100), (uint8_t)(look->shirt[1] * 96 / 100),
-               (uint8_t)(look->shirt[2] * 96 / 100));
+        /* 82%, not 96%. At 96% of the shirt colour and flush against the torso the arms were not visible at all: the
+       character read as a wide box with a head, and the silhouette that identifies this style was gone. The value
+       split is what separates the arm from the body when there is no gap and no outline to do it. */
+    mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd),
+               (uint8_t)(look->shirt[0] * 82 / 100), (uint8_t)(look->shirt[1] * 82 / 100),
+               (uint8_t)(look->shirt[2] * 86 / 100));
     }
     /* COLLAR. The torso's top face catches the key light and, with the head only 1 cm into it, showed as a bright
        cyan line running shoulder to shoulder either side of the head — it read as a glowing error, not a shirt. A
