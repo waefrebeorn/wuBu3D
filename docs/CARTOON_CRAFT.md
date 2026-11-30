@@ -86,3 +86,23 @@ actually is — not what "Roblox style" implies:
 
 These are the answers that decide whether what comes out is a cartoon rather than a render of boxes. They get measured
 from the corpus, on frames, by looking — not inferred from a style name.
+
+## Framing: what the shots were actually doing
+
+The shot list carried three named framings — `close` 0.60, `wide` 0.15, `medium` 0.32 — where the number is the
+subject's height as a fraction of frame height. The reference form puts the figure at **60–90%** of frame height in a
+medium. So the engine's "medium" was framing the character at a third of the height the form uses, and its "wide" at a
+quarter of that. Two thirds of the frame was road.
+
+Worse, the camera was aimed at a **constant**: `(-0.55, 0, -2.0)`, while the body was drawn at `(-1.60, 0, -2.90)`.
+`WU_ACTOR_DEBUG=1` prints both (`actor at (...)  world y 0.03..2.14  cam (...)`), which is how that was found — not by
+reading the code, by making the renderer say where it put the actor and where it put the eye. The subject was off-centre
+and the lens distance was computed for a spot nobody stood on.
+
+The fix keeps the authored angle and changes only distance: travel along the shot's own eye→subject ray until a **2.11 m**
+subject fills 0.62 of frame height. 2.11 m is the drawn silhouette's height (`world y 0.03..2.14`), not an estimate — the
+constant in `film_framing.c` had been 1.92, then 1.80 before it, and both framed the figure ~10% smaller than asked.
+
+What not to do, learned by doing it: deriving the camera outright with `framing_cam` forces azimuth 0 and put the lens
+**inside a bench** — the bottom half of the frame became the interior of a yellow box. A shot's angle is a deliberate
+choice (three-quarter, side, from behind); only its distance was wrong.

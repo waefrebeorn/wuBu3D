@@ -398,17 +398,8 @@ int main(int argc, char **argv)
 
         /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
            eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once. */
-        /* Every shot with a character on set derives its camera. This used to require the script to pass --framing=,
-           and the shots that did not kept a hand-tuned eye that framed the figure at ~0.40 of frame height with the
-           bottom half of the frame empty road -- which is what the vision pass flagged. A character shot with no
-           framing named is a medium, and the reference form frames the figure at 60-90% of height. */
-        float fr_use = o.framing > 0.0f ? o.framing : 0.62f;
-        if (cast) {
-            /* Aim at the actor's own staging, not at a constant. The camera was framed on (-0.55, 0, -2.0) while
-               WU_ACTOR_DEBUG reports the body drawn at (-1.60, 0, -2.90): a metre and a half off in x, so the figure sat
-               left of centre and the lens distance was wrong for the height the subject actually has. */
-            V3 subj = v3(0.5f * (sh.ax + sh.bx), 0.0f, 0.5f * (sh.az + sh.bz));
-            cam = framing_cam(subj, fr_use, 0.0f, 0.0f, sh.fov_deg, W, H);
+        if (cast && o.framing > 0.0f) {
+            cam = framing_cam(v3(-0.55f, 0.0f, -2.0f), o.framing, 0.0f, 0.0f, sh.fov_deg, W, H);
             if (k == k0) {
                 /* self-check by silhouette: the framing is a claim about how tall the subject is in frame, so measure the
                    object-ID pass rather than trusting the arithmetic that produced the camera. */
@@ -417,11 +408,11 @@ int main(int argc, char **argv)
                 float got = 0.0f;
                 if (cast_silhouette(cast, &cam, W, H, &t, &b, &px, &got))
                     printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette %d..%d = %.3f of height (%ld px)\n",
-                           (double)fr_use, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z,
+                           (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z,
                            t, b, (double)got, px);
                 else
                     printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette EMPTY (subject off frame)\n",
-                           (double)fr_use, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z);
+                           (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z);
             }
         }
 

@@ -105,15 +105,20 @@ int main(int argc, char **argv)
     for (long i = 0; i < nd; ++i) if (d[i] > (float)thr) cand[ncand++] = (int)i + 1;   /* python indexes frames 1-based */
 
     /* the merge gap is max(2, fps*0.35) in the python; it is overridable so the two implementations can be compared
-       on the same file at the same setting instead of arguing about which default the intake used */
-    int gap = (int)(fps * 0.35);
-    if (argc >= 5) gap = atoi(argv[4]);
-    if (gap < 2) gap = 2;
+       on the same file at the same setting instead of arguing about which default the intake used.
+
+       FLOAT, not int. `(int)(fps * 0.35)` is 10 at 30 fps, and the python compares `i - keep[-1] < 10.5`, which merges a
+       pair of candidates exactly 10 frames apart while the C kept both. That one boundary is the whole of the 33-vs-32
+       disagreement between the two tools on a 53 s film: identical pixels, identical threshold, different rounding of the
+       merge window. The python is the reference implementation here, so the C follows it. */
+    float gapf = fps * 0.35f;
+    if (argc >= 5) gapf = (float)atoi(argv[4]);
+    if (gapf < 2.0f) gapf = 2.0f;
     int *keep = (int *)malloc(sizeof(int) * (size_t)(ncand + 2));
     if (!keep) return 2;
     int nk = 0;
     for (int i = 0; i < ncand; ++i) {
-        if (nk > 0 && cand[i] - keep[nk - 1] < gap) {
+        if (nk > 0 && (float)(cand[i] - keep[nk - 1]) < gapf) {
             if (d[cand[i] - 1] > d[keep[nk - 1] - 1]) keep[nk - 1] = cand[i];
         } else {
             keep[nk++] = cand[i];

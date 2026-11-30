@@ -104,21 +104,24 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     mk_rbox(m, c, half, rad, 5, r, g, b);
 
     if (mix) {
-        float fz = c.z + half.z + 0.002f;
+        /* Two depths, not one. The strap and the patch were 2 mm and 4 mm proud of a surface that the rounded box
+           does not hold flat, so they interpenetrated each other and the torso and read as a folded sheet of card.
+           8 mm and 14 mm are still inside the silhouette and cannot fight. */
+        float fz = c.z + half.z + 0.008f;
         /* the strap: a band from the character's left shoulder to the right hip, kept inside the rounded corner */
         uint8_t lr = (uint8_t)(r + (255 - r) * 22 / 100), lg = (uint8_t)(g + (255 - g) * 22 / 100),
                 lb = (uint8_t)(b + (255 - b) * 22 / 100);
-        float bw = 0.40f * half.x, inset = 0.06f * half.x;
+        float bw = 0.16f * half.x, inset = 0.10f * half.x;   /* a strap is a strap, not half the shirt */
         mesh_push(m, quad_make(v3(c.x - half.x + inset, c.y + half.y - 0.04f * half.y, fz),
                                v3(c.x - half.x + inset + bw, c.y + half.y - 0.04f * half.y, fz),
                                v3(c.x + half.x - inset, c.y - half.y + bw + 0.04f * half.y, fz),
                                v3(c.x + half.x - inset - bw, c.y - half.y + bw + 0.04f * half.y, fz),
                                v3(0, 0, 1), lr, lg, lb));
         /* and the patch: a small square on the strap, at chest height */
-        float pw = 0.28f * half.x, ph = 0.20f * half.y;
+        float pw = 0.13f * half.x, ph = 0.13f * half.y;
         float px = c.x - 0.10f * half.x, py = c.y + 0.28f * half.y;
-        mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.002f), v3(px + pw, py - ph, fz + 0.002f),
-                               v3(px + pw, py + ph, fz + 0.002f), v3(px - pw, py + ph, fz + 0.002f),
+        mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.006f), v3(px + pw, py - ph, fz + 0.006f),
+                               v3(px + pw, py + ph, fz + 0.006f), v3(px - pw, py + ph, fz + 0.006f),
                                v3(0, 0, 1), (uint8_t)(r * 70 / 100), (uint8_t)(g * 72 / 100),
                                (uint8_t)(b * 74 / 100)));
     }
@@ -216,7 +219,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            it is right for a blocky avatar seen cropped at the waist. At full-body framing a rounded tube with nothing
            under it reads as unfinished, and the reference figures that show the ground all stand in something. A shoe is
            0.09 u tall, wider than the leg and pushed forward, which is the whole of it. */
-        mk_rbox(m, v3(lx, o.y + 0.075f * u, o.z + 0.30f * hd), v3(hd * 0.80f, 0.075f * u, hd * 0.95f),
+        mk_rbox(m, v3(lx, o.y + 0.062f * u, o.z + 0.22f * hd), v3(hd * 0.66f, 0.062f * u, hd * 0.74f),
                 hd * 0.30f, 6,
                 (uint8_t)(look->pants[0] * 46 / 100), (uint8_t)(look->pants[1] * 46 / 100),
                 (uint8_t)(look->pants[2] * 50 / 100));
@@ -254,8 +257,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         float ahh = st - arad;
         if (ahh < 0.02f * u) ahh = 0.02f * u;
         mk_capsule(m, v3(ax, o.y + hy, o.z), arad, ahh, 14, 8,
-                   (uint8_t)(look->shirt[0] * 82 / 100), (uint8_t)(look->shirt[1] * 82 / 100),
-                   (uint8_t)(look->shirt[2] * 86 / 100));
+                   (uint8_t)(look->shirt[0] * 97 / 100), (uint8_t)(look->shirt[1] * 97 / 100),
+                   (uint8_t)(look->shirt[2] * 99 / 100));
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms
