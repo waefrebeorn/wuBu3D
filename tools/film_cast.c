@@ -326,7 +326,7 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
    occ_px is the honest answer to "is the subject occluded", and vis_px/covered is the fraction of the subject a viewer can
    see. A shot at 0.35 visibility is a shot with a wall across it. */
 int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *scene,
-                    long *vis_px, long *occ_px, float *frac_h)
+                    long *vis_px, long *occ_px, long *occ_below, float *frac_h)
 {
     if (!c || !cam || !scene || w < 2 || h < 2) return 0;
     Frame m;
@@ -335,6 +335,7 @@ int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *
     draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
 
     long seen = 0, hidden = 0;
+    long seen_lo = 0, hidden_lo = 0;   /* split at the frame's midline: a ground plane in front shows up in the LOWER half */
     int lo = -1, hi = -1;
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
@@ -343,14 +344,15 @@ int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *
             if (cz >= 1e29f) continue;
             if (lo < 0) lo = y;
             hi = y;
-            if (scene->zb[i] < cz - 1e-3f) hidden++;
-            else seen++;
+            if (scene->zb[i] < cz - 1e-3f) { hidden++; if (y >= h / 2) hidden_lo++; }
+            else { seen++; if (y >= h / 2) seen_lo++; }
         }
     }
     frame_release(&m);
     if (seen + hidden == 0) return 0;
     if (vis_px) *vis_px = seen;
     if (occ_px) *occ_px = hidden;
+    if (occ_below) *occ_below = hidden_lo;
     if (frac_h) *frac_h = (float)(hi - lo + 1) / (float)h;
     return 1;
 }

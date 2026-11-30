@@ -563,12 +563,12 @@ int main(int argc, char **argv)
         /* SUBJECT VISIBILITY, from the depth buffer after the frame is drawn: exact, and the only signal of the three I have
            tried that is not a guess. Anything below ~0.75 is a subject that something is standing in front of. */
         if (getenv("WU_VIS")) {
-            long seen = 0, hidden = 0;
+            long seen = 0, hidden = 0, hidden_lo = 0;
             float fh = 0.0f;
-            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &fh)) {
+            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &hidden_lo, &fh)) {
                 float vis = (float)seen / (float)(seen + hidden);
-                fprintf(stderr, "vis frame %u shot %d: %.2f visible (%ld/%ld) height %.2f\n",
-                        (unsigned)fr.frame, fr.shot, (double)vis, seen, seen + hidden, (double)fh);
+                fprintf(stderr, "vis frame %u shot %d: %.2f visible (%ld/%ld) height %.2f, hidden %ld, %ld of it below midline\n",
+                        (unsigned)fr.frame, fr.shot, (double)vis, seen, seen + hidden, (double)fh, hidden, hidden_lo);
             } else {
                 fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
             }
