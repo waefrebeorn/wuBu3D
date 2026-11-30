@@ -26,10 +26,16 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 
 ## Derived targets
 
-- **mean shot 1.411 s, sd 0.109** (n=18, min 1.25, max 1.69) — eighteen films, eight accounts, and the standard
-  deviation is a tenth of a second. This is the tightest fact in the corpus.
-- **film length: median 105.3 s, mean 120.7** (58.7 – 480.0, one 8-minute outlier) — a minute and a half to two and a
-  half minutes is the norm; I had been shipping 50-second films
+- **mean shot 1.444 s** (n=14 story films, min 1.29, max 1.68) — recomputed from `REF_INTAKE.json` with the
+  non-story row excluded; the 18-film hand table said 1.411 ± 0.109 and the two sources still disagree, because six
+  films in the table were never written to the JSON.
+- **film length: median 66.7 s, mean 92.2 s, shortest 53.08 s** — the shortest film moved twice this session (58.7,
+  then 53.08), which is what happens when the sample is small and the lane is wide. Do not treat either number as a
+  hard floor for long.
+- **ONE ROW IS NOT A STORY.** `johannes_fetz/2127177978006118718` is a Jo Engine release clip for the Sega Saturn
+  (320x240, 15 frames at 2 fps, `cuts: 0`, "mean shot" 7.5 s). Included in a naive average it pushes the mean cut
+  rate to 1.848 and the mean duration to 86.0 — it is an engine/lighting reference, not a cut-rate data point, and
+  any statistic that counts it is wrong.
 - **saturation 0.465** (0.341 – 0.590)
 - **mean luma 109.4** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range
 - captions 0.09 – 0.16 of frame height where a detector could find them; **looked at rather than measured**, they are

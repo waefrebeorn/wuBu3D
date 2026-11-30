@@ -106,9 +106,9 @@ def check(p):
         problems.append("mean shot %.3f outside 1.409 +- 0.112" % mean)
     # ONE measured band, because the corpus does not support three. Shortest film 58.7 s, longest 480.0 s, median
     # 100.9 s. Anything outside it is out of the lane regardless of what it calls itself.
-    if total < 58.7:
-        problems.append("total %.1fs is SHORTER than the shortest film in the corpus (58.7 s): add %.1fs of story, "
-                        "not more shots -- the cut rate is already right" % (total, 58.7 - total))
+    if total < 53.08:
+        problems.append("total %.1fs is SHORTER than the shortest film in the corpus (53.08 s): add %.1fs of story, "
+                        "not more shots -- the cut rate is already right" % (total, 53.08 - total))
     elif total > 480.0:
         problems.append("total %.1fs is LONGER than the longest film in the corpus (480.0 s)" % total)
     cams = {s["cam"] for s in e}
