@@ -1,6 +1,7 @@
 /* wu_cut implementation. */
 #include "wu_cut.h"
 #include <stdlib.h>
+#include <string.h>
 
 struct Shot {
     float dur;
@@ -26,7 +27,22 @@ WuCut *cut_new(int cap)
     return c;
 }
 
-void cut_free(WuCut *c)
+
+/* Growth exists so a film's length is not a number somebody had to guess when they called cut_new. The shot list and
+   the cut list must grow together -- the cut is the authority on time, so a shot with no cut (or a cut with no shot)
+   is a desync that renders as a film of the wrong length with nothing reporting it. Allocation failure is the only
+   remaining refusal, and it is loud. */
+int cut_reserve(WuCut *c, int ncap)
+{
+    if (!c || ncap <= c->cap) return 0;
+    struct Shot *ns = (struct Shot *)realloc(c->s, (size_t)ncap * sizeof(*ns));
+    if (!ns) return -1;
+    memset(ns + c->cap, 0, (size_t)(ncap - c->cap) * sizeof(*ns));
+    c->s = ns;
+    c->cap = ncap;
+    return 1;
+}
+ void cut_free(WuCut *c)
 {
     if (!c) return;
     free(c->s);

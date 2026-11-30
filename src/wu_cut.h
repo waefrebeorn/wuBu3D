@@ -28,6 +28,7 @@ void   cut_free(WuCut *c);
 /* Append a shot of dur_s seconds that updates every `hold` frames (1 = on ones, 2 = on twos, 3 = on threes).
    Returns the shot's index, or -1 when full or when dur_s <= 0. */
 int    cut_add(WuCut *c, float dur_s, int hold);
+int    cut_reserve(WuCut *c, int ncap);   /* grow only; 0 = already big enough, 1 = grown, -1 = out of memory */
 int    cut_count(const WuCut *c);
 float  cut_total(const WuCut *c);
 float  cut_duration(const WuCut *c, int i);

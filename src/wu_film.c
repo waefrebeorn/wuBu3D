@@ -61,10 +61,25 @@ int film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot)
 {
     if (!f || !shot) return -1;
     if (f->n >= f->cap) {
-        if (g_film_refused++ == 0)
-            fprintf(stderr, "wu_film: shot %d REFUSED, record capacity %d is full — the film is now silently shorter "
-                            "than the script that built it\n", f->n, f->cap);
-        return -1;
+        /* grow instead of refusing: the length of a film is a property of its script, not of the number somebody
+           passed to film_new. Both lists grow together, cut first — if the cut list cannot grow and the shot list
+           could, the two would disagree about how many shots exist, which is the desync this pairing exists to
+           prevent. */
+        int ncap = f->cap < 4 ? 8 : f->cap * 2;
+        if (cut_reserve(f->cut, ncap) < 0) {
+            if (g_film_refused++ == 0)
+                fprintf(stderr, "wu_film: out of memory growing the record past %d shots\n", f->cap);
+            return -1;
+        }
+        FilmShot *ns = (FilmShot *)realloc(f->shots, (size_t)ncap * sizeof(*ns));
+        if (!ns) {
+            if (g_film_refused++ == 0)
+                fprintf(stderr, "wu_film: out of memory growing the record past %d shots\n", f->cap);
+            return -1;
+        }
+        memset(ns + f->cap, 0, (size_t)(ncap - f->cap) * sizeof(*ns));
+        f->shots = ns;
+        f->cap = ncap;
     }
     /* the cut is the authority on time: if it refuses the duration, the film refuses the shot, so the two lists can
        never disagree about how many shots exist */
