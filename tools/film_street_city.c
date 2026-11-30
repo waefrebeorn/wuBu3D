@@ -111,6 +111,10 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    /* CONTACT. A figure with no shadow under it reads as hovering no matter how exactly its feet meet the ground, and that
+       is what every citizen did -- they were drawn without one. Tight dark blob, flat on the surface, 0.006 above it so it
+       cannot z-fight the road. */
+    film_street_box_quads(f, cam, t, v3(x, 0.026f, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
        why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
        from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */
@@ -145,6 +149,7 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    film_street_box_quads(f, cam, t, v3(x, 0.026f, z + 0.18f), v3(1.30f, 0.004f, 0.80f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);   /* thighs, forward over the seat edge */
     NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);
     NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);   /* shins */
