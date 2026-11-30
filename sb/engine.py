@@ -28,7 +28,9 @@ BEATS = [
     ("Final Image",    "III", 0.12, "the opening image, changed"),
 ]
 
-MEAN_SHOT = 1.409   # measured: 17 films, 8 accounts, sd 0.112
+MEAN_SHOT = 1.04   # measured at 30 fps. The old 1.409 came from a 2 fps sampler (study_ref.py's default) which
+                   # cannot see a cut shorter than 0.5 s, so every shot length in the corpus was quantised to 0.5 s
+                   # steps and the "mean" was an artifact of the sampler. Same film: 1.61 s at 2 fps, 1.04 s at 30.
 # Length bands from the same 17 films. The shortest real film in the corpus is 58.7 s and the median is 100.9 s, so a
 # 46-second short is not "a short film" in this lane — it is outside it. The engine refuses to pretend otherwise.
 BANDS = {"short": (58.7, 95.0), "standard": (94.9, 145.0), "long": (144.9, 480.0)}

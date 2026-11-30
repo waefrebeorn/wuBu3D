@@ -1,23 +1,26 @@
-/* wu_refstat — measure a video's cut rate and grade from a y4m pipe, in C11.
+/* wu_refstat — measure a reference video exactly as tools/study_ref.py does, but in C11.
  *
- * This replaces the python that did the same job: decoding thousands of frames through numpy on a box with one
- * usable core. It reads YUV4MPEG2 straight from stdin, so the whole pipeline is
+ * THE DEFINITIONS ARE COPIED, NOT INVENTED. A faster tool that quietly changes what "mean shot" means would make
+ * every number already in REFERENCE_CORPUS.md incomparable, and nothing would announce it. The first version of
+ * this file invented its own thresholds and got 34 cuts where the python got 32, and a saturation of 0.056 where
+ * the python got 0.403 — the same film, the same frame count, a different quantity. So this reproduces the python:
  *
- *     ffmpeg -v error -i ref.mp4 -f yuv4mpegpipe - | ./wu_refstat
+ *   decode      ffmpeg -vf "fps=F,scale=180:320" -pix_fmt rgb24 -    (180x320, not the source size)
+ *   cut         mean absolute difference of ALL channels between consecutive frames, threshold 18.0
+ *   merge       candidates closer than max(2, fps*0.35) frames collapse to the one with the larger difference
+ *   shot        frames between cuts / fps
+ *   saturation  mean over pixels of (max-min)/max(max,1) in RGB, averaged over frames
+ *   luma        mean of all RGB values 0..255   (NOT the Y plane: the python means the three channels together)
  *
- * and the numbers it prints are the ones REFERENCE_CORPUS.md quotes: cuts, mean shot, luma, saturation.
- *
- * CUT DETECTION. A hard cut is a discontinuity in the frame, not a big motion: measure mean absolute difference of
- * Y over a 4-pixel grid, and call it a cut when that difference clears a threshold. The threshold is adaptive —
- * max(fixed floor, mean + 3 sd of the differences seen so far) — because a film with a fast pan has a high baseline
- * that a fixed number would read as a cut every few frames, and a static dialogue scene has almost none.
- *
- * build: gcc -O2 -o wu_refstat tools/wu_refstat.c -lm
+ * usage:  ffmpeg -v error -i ref.mp4 -vf "fps=30,scale=180:320" -f rawvideo -pix_fmt rgb24 - | wu_refstat 180 320 30
+ * build:  gcc -O2 -o wu_refstat tools/wu_refstat.c -lm
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+#define MAXCUT 400000
 
 static int cmpfloat(const void *a, const void *b)
 {
@@ -25,90 +28,85 @@ static int cmpfloat(const void *a, const void *b)
     return (x < y) ? -1 : (x > y) ? 1 : 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
-    char line[512];
-    int W = 0, H = 0;
-    double fps = 25.0;
-    int full_chroma = 0;   /* C444 vs C420: the film10 writer emits 4:4:4, ffmpeg defaults to 4:2:0 */
-    if (!fgets(line, sizeof line, stdin)) return 2;              /* the YUV4MPEG2 header */
-    for (char *p = line; *p; ++p) {
-        if (p[0] == 'W' && W == 0) W = atoi(p + 1);
-        if (p[0] == 'H' && H == 0) H = atoi(p + 1);
-        if (p[0] == 'F' && fps <= 25.0 && p[1] >= '0' && p[1] <= '9') {
-            int num = 0, den = 1;
-            if (sscanf(p + 1, "%d:%d", &num, &den) == 2 && den > 0) fps = (double)num / (double)den;
+    if (argc < 4) { fprintf(stderr, "use: wu_refstat W H FPS < rawrgb24\n"); return 2; }
+    int W = atoi(argv[1]), H = atoi(argv[2]);
+    double fps = atof(argv[3]);
+    if (W <= 0 || H <= 0 || fps <= 0.0) { fprintf(stderr, "wu_refstat: bad geometry\n"); return 2; }
+
+    size_t fsz = (size_t)W * (size_t)H * 3u;
+    unsigned char *cur = (unsigned char *)malloc(fsz);
+    unsigned char *prv = (unsigned char *)malloc(fsz);
+    float *d = (float *)malloc(sizeof(float) * MAXCUT);
+    int *cand = (int *)malloc(sizeof(int) * MAXCUT);
+    if (!cur || !prv || !d || !cand) { fprintf(stderr, "wu_refstat: out of memory\n"); return 2; }
+
+    long frames = 0;
+    double sat_sum = 0.0, lum_sum = 0.0;
+    while (fread(cur, 1, fsz, stdin) == fsz) {
+        double ss = 0.0, ls = 0.0;
+        size_t px = (size_t)W * (size_t)H;
+        for (size_t i = 0; i < px; ++i) {
+            int r = cur[i * 3], g = cur[i * 3 + 1], b = cur[i * 3 + 2];
+            int mx = r > g ? r : g; if (b > mx) mx = b;
+            int mn = r < g ? r : g; if (b < mn) mn = b;
+            double m = mx > 1 ? (double)mx : 1.0;
+            ss += (double)(mx - mn) / m;
+            ls += (double)r + (double)g + (double)b;
         }
-    }
-    if (strstr(line, "C444") || strstr(line, "C422")) full_chroma = 1;
-    if (W <= 0 || H <= 0) { fprintf(stderr, "wu_refstat: no W/H in header\n"); return 2; }
-
-    long ysz = (long)W * (long)H;
-    long csz = full_chroma ? ysz : ysz / 4;
-    unsigned char *y = (unsigned char *)malloc((size_t)ysz);
-    unsigned char *uv = (unsigned char *)malloc((size_t)csz * 2);
-    unsigned char *prev = (unsigned char *)malloc((size_t)ysz);
-    if (!y || !uv || !prev) { fprintf(stderr, "wu_refstat: out of memory\n"); return 2; }
-
-    float *diffs = (float *)malloc(sizeof(float) * 400000);
-    float *shots = (float *)malloc(sizeof(float) * 400000);
-    if (!diffs || !shots) return 2;
-
-    long frames = 0, cuts = 0, ndiff = 0, nshot = 0;
-    double sum_luma = 0.0, sum_sat = 0.0;
-    double last_cut_frame = 0.0;
-    double dsum = 0.0, dsq = 0.0;
-    int have_prev = 0;
-
-    while (fgets(line, sizeof line, stdin)) {                    /* "FRAME\n" (possibly with tags) */
-        if (strncmp(line, "FRAME", 5) != 0) break;
-        if (fread(y, 1, (size_t)ysz, stdin) != (size_t)ysz) break;
-        if (fread(uv, 1, (size_t)csz * 2, stdin) != (size_t)csz * 2) break;
+        sat_sum += ss / (double)px;
+        lum_sum += ls / (double)(px * 3);
         ++frames;
 
-        /* luma and saturation over the whole frame: one pass, integer sums, no float per pixel */
-        unsigned long long lsum = 0;
-        for (long i = 0; i < ysz; i += 4) lsum += y[i];
-        double luma = (double)lsum / (double)((ysz + 3) / 4);
-        unsigned long long ssum = 0;
-        for (long i = 0; i < csz * 2; i += 4) ssum += (unsigned long long)(uv[i] > 128 ? uv[i] - 128 : 128 - uv[i]);
-        double sat = (double)ssum / (double)((csz * 2 + 3) / 4) / 128.0;
-        sum_luma += luma;
-        sum_sat += sat;
-
-        if (have_prev) {
+        if (frames > 1 && (frames - 2) < MAXCUT) {
             unsigned long long acc = 0;
-            long n = 0;
-            for (long i = 0; i < ysz; i += 4) { int d = (int)y[i] - (int)prev[i]; acc += (unsigned long long)(d < 0 ? -d : d); ++n; }
-            double d = (double)acc / (double)n;
-            if (ndiff < 400000) diffs[ndiff++] = (float)d;
-            dsum += d; dsq += d * d;
-            double mean = dsum / (double)ndiff;
-            double var = dsq / (double)ndiff - mean * mean;
-            double sd = var > 0 ? sqrt(var) : 0.0;
-            double thr = 12.0;
-            if (ndiff > 8 && mean + 3.0 * sd > thr) thr = mean + 3.0 * sd;
-            if (d > thr) {
-                if (nshot < 400000) shots[nshot++] = (float)(((double)frames - last_cut_frame) / fps);
-                last_cut_frame = (double)frames;
-                ++cuts;
+            for (size_t i = 0; i < fsz; ++i) {
+                int v = (int)cur[i] - (int)prv[i];
+                acc += (unsigned long long)(v < 0 ? -v : v);
             }
+            d[frames - 2] = (float)((double)acc / (double)fsz);
         }
-        memcpy(prev, y, (size_t)ysz);
-        have_prev = 1;
+        memcpy(prv, cur, fsz);
     }
-    if (nshot < 400000) shots[nshot++] = (float)(((double)frames - last_cut_frame) / fps);
+    if (frames < 2) { printf("frames %ld (too short)\n", frames); return 1; }
 
-    qsort(shots, (size_t)nshot, sizeof(float), cmpfloat);
-    double ssum2 = 0.0;
-    for (long i = 0; i < nshot; ++i) ssum2 += shots[i];
-    double mean_shot = nshot ? ssum2 / (double)nshot : 0.0;
+    long nd = frames - 1;
+    if (nd > MAXCUT) nd = MAXCUT;
+    int ncand = 0;
+    for (long i = 0; i < nd; ++i) if (d[i] > 18.0f) cand[ncand++] = (int)i + 1;   /* python indexes frames 1-based */
 
-    printf("frames %ld  fps %.2f  duration %.3f s\n", frames, fps, frames / fps);
-    printf("cuts %ld  mean_s %.2f  median_s %.2f  min_s %.2f  max_s %.2f\n", cuts, mean_shot,
-           nshot ? shots[nshot / 2] : 0.0, nshot ? shots[0] : 0.0, nshot ? shots[nshot - 1] : 0.0);
-    printf("luma %.1f  saturation %.3f\n", frames ? sum_luma / (double)frames : 0.0,
-           frames ? sum_sat / (double)frames : 0.0);
-    free(y); free(uv); free(prev); free(diffs); free(shots);
+    /* the merge gap is max(2, fps*0.35) in the python; it is overridable so the two implementations can be compared
+       on the same file at the same setting instead of arguing about which default the intake used */
+    int gap = (int)(fps * 0.35);
+    if (argc >= 5) gap = atoi(argv[4]);
+    if (gap < 2) gap = 2;
+    int *keep = (int *)malloc(sizeof(int) * (size_t)(ncand + 2));
+    if (!keep) return 2;
+    int nk = 0;
+    for (int i = 0; i < ncand; ++i) {
+        if (nk > 0 && cand[i] - keep[nk - 1] < gap) {
+            if (d[cand[i] - 1] > d[keep[nk - 1] - 1]) keep[nk - 1] = cand[i];
+        } else {
+            keep[nk++] = cand[i];
+        }
+    }
+
+    float *shots = (float *)malloc(sizeof(float) * (size_t)(nk + 2));
+    if (!shots) return 2;
+    int ns = 0, prev = 0;
+    for (int i = 0; i < nk; ++i) { shots[ns++] = (float)((double)(keep[i] - prev) / fps); prev = keep[i]; }
+    shots[ns++] = (float)((double)(frames - prev) / fps);
+    qsort(shots, (size_t)ns, sizeof(float), cmpfloat);
+    double sum = 0.0;
+    for (int i = 0; i < ns; ++i) sum += shots[i];
+    double mean = ns ? sum / ns : 0.0;
+    double med = ns ? ((ns % 2) ? shots[ns / 2] : 0.5 * (shots[ns / 2 - 1] + shots[ns / 2])) : 0.0;
+
+    printf("frames %ld  fps %.2f  duration %.3f s\n", frames, fps, (double)frames / fps);
+    printf("cuts %d  mean_s %.2f  median_s %.2f  min_s %.2f  max_s %.2f\n", nk, mean, med,
+           ns ? shots[0] : 0.0, ns ? shots[ns - 1] : 0.0);
+    printf("luma %.1f  saturation %.3f\n", lum_sum / (double)frames, sat_sum / (double)frames);
+    free(cur); free(prv); free(d); free(cand); free(keep); free(shots);
     return 0;
 }

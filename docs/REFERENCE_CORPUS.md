@@ -24,6 +24,24 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 | 16 | You reincarnated as a pet... | @justblox12 | 480.0 | 296 | 1.62 | 84.6 | 0.585 | — |
 | 17 | I'm Fourth From The Bottom | @brooklyn9_84 | 141.5 | 98 | 1.43 | 107.9 | 0.590 | — |
 
+# THE 2 FPS PROBLEM
+
+`tools/study_ref.py` decodes at **2 frames per second by default** — `fps = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0`
+— and `ref_intake.py` never passes a frame rate. So every number in this file was measured on a sampler that cannot
+see a cut shorter than 0.5 s, and every shot length in the corpus is a multiple of 0.5 s.
+
+Evidence, same film, same definitions, both implementations agreeing exactly at fps=2:
+
+    python study_ref.py    frames 106  fps 2.0  cuts 32  mean_s 1.61  median 1.5  min 0.5  max 3.0
+    C11  wu_refstat 2      frames 106  fps 2.00 cuts 32  mean_s 1.61  median 1.50 min 0.50 max 3.00
+
+and the same film at 30 fps:
+
+    C11  wu_refstat 30     frames 1593 fps 30   cuts 50  mean_s 1.04  median 0.10 min 0.07 max 13.77
+
+**The lane cuts at roughly 1.0 s, not 1.44 s.** The 1.44 was a sampler artifact: at 2 fps, a film cutting every 0.3 s
+and a film cutting every 0.5 s produce the same number, and the "sd 0.109" is the quantisation step, not a real spread.
+
 ## Derived targets
 
 Regenerate with `sh tools/corpus_stats.sh` — these are computed from `REF_INTAKE.json`, not copied by hand, because
