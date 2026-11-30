@@ -85,7 +85,11 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
     if (q->cap && q->cap[0]) {
         static const uint8_t cap_col[3] = { 255, 255, 255 };
         static const uint8_t cap_out[3] = { 6, 6, 10 };
-        text_face_fit(f, q->cap, 0.755f, 0.070f, 0.88f, cap_col, cap_out, 3, NULL);
+        /* MEASURED AGAINST A REFERENCE FRAME, side by side at the same scale: theirs is "his" -- about 90 px wide
+           and 40 px tall in a 540-wide frame, mixed case, sitting at 0.65 of the height. Ours was "STOP", 200 px wide
+           and 55 tall, all caps, at 0.755. Twice the width, a tenth of the frame too low, and shouting where they
+           murmur. 0.045 tall, 0.40 of the width, 0.685 down. */
+        text_face_fit(f, q->cap, 0.685f, 0.045f, 0.40f, cap_col, cap_out, 3, NULL);
         drawn += 1;
     }
     return drawn;

@@ -18,11 +18,92 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 25. Largest hand-written file is `tools/film_cut.c` at 538 lines, 62 under the limit. The live lane
-is editing `src/wu_render.c`, `src/wu_shadow.c`, `src/wu_mesh*.c` and `tools/film_cast_body.c` while this queue is read
-— if a gate fails, check whether the tree changed under it before believing the failure.)*
+*(empty as of item 26. Largest hand-written file is `tools/toon.c` at 583 lines, 17 under the limit — grown by the live
+lane during this run, so treat that number as an instant, not a promise. Two things are flagged, not queued: an
+uninitialised automatic in the toon frame path, which makes `street_gate` flaky on frame 720 (item 26 has the evidence;
+the fix is in `tools/toon.c`, not in the gate), and the live lane's derived-framing work in `film_cut`. If a gate fails,
+check whether the tree changed under it before believing the failure.)*
 
 ## DONE
+
+### 26. The mark was in the model, not in the shot: no record could place the cast, and the contact patch sat two metres from his feet — DONE (`CONTENT_HASH`)
+
+`OPEN` was empty again. This run took the defect item 25 named in its watch item — "`film_cut`'s derived-framing change
+needs `FilmShot` to carry staging before it can be redone" — and, proving it, found the measurement that the tree had
+been printing beside a PASS for as long as the derived framing has existed.
+
+**Two defects, one root: the mark was baked into the model.**
+
+- `cast_build_body` emitted the contact patch under the feet at the WORLD origin — `mk_cone(m, v3(0, 0.004, 0.05), …)` —
+  while the body was built at the origin it was handed. `film_cut` builds at (-0.55, 0, -2), so the blob that is supposed
+  to be under his shoes stood **2.12 m away** at the room's centre. Measured on the mesh: built at (-0.55, 0, -2) the
+  cast spanned **x -1.07..0.36, z -2.19..0.41** — 1.43 m wide and 2.60 m deep for a body that is 1.04 × 0.72.
+- No shot could say where its cast stood: the mark was written into `film_cut` twice (the `cast_new` call and the
+  derived-framing call), and the framing's azimuth was hardcoded to 0 (+z), so every staged shot was reframed from the
+  front. The renderer's own self-check had therefore printed **0.479 of frame height for a 0.32 request** since it was
+  written: the silhouette pass counted the stray patch as subject (0.188 at 0.16, 0.660 at 0.64 — the patch, not the
+  body, moved the number).
+
+**Built.** `FilmStage` in `src/wu_film.h` (`on`, `at[3]`; zero = the film's own mark), wired through the Lua binding
+(`stage`, `stage_x`, `stage_y`, `stage_z`), read once in `film_cut` where the mark is chosen, handed to `film_draw` as
+`stage` and to `cast_silhouette` as `place` so the measurement draws the body where the renderer draws it. The cast is now
+built at the ORIGIN and placed by the record's mark — the pattern `toon.c` already used. The framing's azimuth is the
+shot's authored eye-to-mark angle. The contact patch is emitted at `o`, so it travels with the feet.
+
+**`stage_gate`** (new, in `make check`, with `film_lua_nostage` = the same sources with the record's staging compiled out):
+
+```
+  on:      a  film_cut: framing 0.32 -> eye (0.10, 1.55, 3.91); silhouette 120..216 = 0.337 of height (2992 px), centre 0.500 of width
+  on:      b  film_cut: framing 0.32 -> eye (0.07, 1.55, 2.75); silhouette 120..216 = 0.337 of height (2951 px), centre 0.497 of width
+  on:      c  film_cut: framing 0.32 -> eye (-0.21, 1.55, 2.30); silhouette 120..216 = 0.337 of height (2950 px), centre 0.500 of width
+  control: a  film_cut: framing 0.32 -> eye (0.10, 1.55, 3.91); silhouette 120..216 = 0.337 of height (2992 px), centre 0.500 of width
+  control: b  film_cut: framing 0.32 -> eye (0.10, 1.55, 3.91); silhouette 120..216 = 0.337 of height (2992 px), centre 0.500 of width
+  control: c  film_cut: framing 0.32 -> eye (0.10, 1.55, 3.91); silhouette 120..216 = 0.337 of height (2992 px), centre 0.500 of width
+  hash:    on  a 52f3c254fc5b77e3b5836ee38529795b  b 143e29cb97d5f0166b04072d961f9d96  c 9a5753caf358ba79090cf88903b6bfbb
+  hash:    off a 52f3c254fc5b77e3b5836ee38529795b  b 52f3c254fc5b77e3b5836ee38529795b  c 52f3c254fc5b77e3b5836ee38529795b
+  probe:   cast_place_probe: mark ( 0.00, 0.00,  0.00)  bbox x -0.51..0.51  y -0.00..2.10  z -0.32..0.40
+  probe:   cast_place_probe: mark ( 0.00, 0.00, -2.00)  bbox x -0.51..0.51  y -0.00..2.10  z -2.32..-1.60
+  probe:   cast_place_probe: mark (-0.55, 0.00, -2.00)  bbox x -1.06..-0.03  y -0.00..2.10  z -2.32..-1.60
+  probe:   cast_place_probe: PASS (3 marks, every corner within 10 mm of the origin box translated)
+stage_gate: PASS (3 films differing only in the shot's mark -> 3 pictures at 0.32 of height and centred, the
+            staging-compiled-out control -> 1, staging off byte-identical across builds, and the mesh at every
+            mark within 10 mm of the origin mesh translated — the contact patch travels with the feet)
+```
+
+The fraction is **0.337 for a 0.32 request** and the gate says so with a ±0.03 tolerance: `framing_cam`'s
+`d = h / (2 tan(fov/2) frac)` is first-order — it does not account for the camera standing at eye height while the
+subject's feet are 1.55 m below the axis — so the honest claim is "within 5%", not "equal".
+
+**Fails without it.** On the pre-change tree, replayed on the frozen snapshot:
+
+- the same three films, differing only in `stage_x`/`stage_z`, render **one** frame — `50dfc7eb51aeec2c06c9b08dc5c02f4e`
+  for both; the binding had no key to read;
+- `cast_place_probe`'s numbers at (-0.55, 0, -2): **x -1.07..0.36, z -2.19..0.41** (the body plus a patch at the world
+  origin);
+- the framing self-check printed **0.479** for 0.32.
+
+**The picture moved exactly where it should.** With the camera held fixed (a shot authored on the +z axis, so both builds
+derive the same eye): **1454** of 110,592 px change, **472** in the body's rows — 56 of them above |dY|>32, all at
+silhouette edges — and **982** in the two ground bands where the patch was and now is, 814 above |dY|>32. The body did
+not move; the contact patch did.
+
+**Verified.** `make check` on a frozen snapshot: pedantic **161 TUs / 0 warnings**; headers 57; size_gate PASS (largest
+`toon.c` **583**, 17 under — the live lane's growth, not this item's); test_census 49/49; dead_modules 12 dormant;
+alloc_check **623**; include_check **77**; opaque 12/59; host_gate 26; abi_gate; lua_gate **51,094,467 B**;
+film_sky_gate; gait_gate **364.4 mm** skate on the knee-locked control; split_gate PASS (film_cast.c 405 +
+film_cast_body.c 313, toon.c 583 + toon_hud.c 102); titles_gate PASS; **stage_gate PASS**; dof_gate; wet_gate; flags_gate;
+script_gate; dupcheck **0**. `make wu3d && ./wu3d`: **586 passed, 0 failed**. `make film2` links and renders.
+
+**One gate is red, and it is not this item's.** `street_gate` compares `./toon` against `toon_unsplit` on frame 720
+(shot 7, the railway). That frame is **nondeterministic in the split build**: the same binary produced
+`dfa6cf7d…` nine times and `67cca3f8…` five times out of fourteen, differing in a 674-px patch at x 0..35. The
+pre-change snapshot produced `dfa6cf7d…` **20 times out of 20**, and so did a build of this tree with `src/wu_film.h`
+reverted — so the record's 16-byte growth shifted `toon.c`'s stack frame and turned a latent uninitialised read from a
+constant into a varying one. `-ftrivial-auto-var-init=zero` pins the whole toon build to `67cca3f8…` (10/10) and
+`=pattern` is equally stable, which is what identifies the cause as an uninitialised automatic in the toon path rather
+than the split, the record or the raster (toon never calls `render_scene_mt`). It is flagged for the lane: the fix is in
+`tools/toon.c`'s frame, not in the gate, and the gate must not be relaxed to hide it.
+
 
 ### 25. `toon.c` was 621 lines and stopped every gate behind `size_gate` — the title block and the sky left — DONE (`85ebe4c`)
 

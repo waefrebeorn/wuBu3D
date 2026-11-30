@@ -14,9 +14,19 @@
 
 float film_post_exposure(int set, int night, float expo_override)
 {
+    /* WU_EXPO multiplies whatever the shot asked for. Diagnostics only: it is how a set gets its exposure MEASURED
+       against the corpus instead of guessed. The rail set rendered at luma 54.9 against a form floor of 65.1 -- the first
+       genuinely dark shot this engine made, and the first one out of range. */
+    const char *e = getenv("WU_EXPO");
+    float mult = (e && *e) ? (float)atof(e) : 1.0f;
     if (set == WU_SET_WOODS && expo_override == 0.85f)   /* 0.85 is the engine default */
-        return night ? FILM_POST_NIGHT_EXPO : FILM_POST_WOODS_EXPO;
-    return expo_override;
+        return (night ? FILM_POST_NIGHT_EXPO : FILM_POST_WOODS_EXPO) * mult;
+    /* THE RAIL AT DUSK. Measured at luma 54.9 against a form floor of 65.1 -- the only shot this engine has produced that
+       is outside the corpus on the dark side. Measured up the ramp: x1.6 -> 68.6, x2.0 -> 76.9, x2.4 -> 84.7, with
+       clipping flat at 0.3% the whole way (it is dark, so there is nothing to blow out). 2.0 puts it at 76.9, inside the
+       form with headroom, and the saturation rises with it (0.421 -> 0.554), which is the other half of what was wrong. */
+    if (set == WU_SET_RAIL) return expo_override * 2.0f * mult;
+    return expo_override * mult;
 }
 
 void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, float expo, unsigned seed)
