@@ -345,13 +345,30 @@ int main(int argc, char **argv)
             float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
             if (dl > 1e-3f) {
                 float want = 2.11f / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * frac);
-                cam[0] = subj.x + d0.x / dl * want;
-                cam[1] = subj.y + d0.y / dl * want;
-                cam[2] = subj.z + d0.z / dl * want;
-                look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+                float nx = subj.x + d0.x / dl * want;
+                float ny = subj.y + d0.y / dl * want;
+                float nz = subj.z + d0.z / dl * want;
+                /* ...unless the position is inside the stand. A long shot pulled to 0.62 framing landed the eye inside
+                   the stand's own box and a cream card filled a third of the frame; the authored distance is a worse
+                   composition but a legible one, so it wins when the derived one is not clear. */
+                if (!film_set_stand_blocks(nx, ny, nz)) {
+                    cam[0] = nx; cam[1] = ny; cam[2] = nz;
+                    look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+                }
             }
         }
 #endif
+        /* THE LENS CLEARS THE STAND. This did NOT fix frame 1090: the volume test never fires there, so that frame's
+           brown lower half is not the stand at all -- it is the verge/ground plane seen at a grazing angle from a camera
+           authored too low and too far back, with the canopy edge-on to its left. The guard stays because the collision it
+           describes is real (a derived eye inside the canopy filled a third of a frame with yellow earlier today), but the
+           1090 complaint is a bad authored camera and needs a different fix. Walking the eye toward its target is the
+           fallback: closer than authored is a framing choice, a slab of scenery across the subject is not. */
+        for (int guard = 0; guard < 20 && film_set_stand_blocks(cam[0], cam[1], cam[2]); ++guard) {
+            cam[0] += (look[0] - cam[0]) * 0.10f;
+            cam[1] += (look[1] - cam[1]) * 0.10f;
+            cam[2] += (look[2] - cam[2]) * 0.10f;
+        }
         float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (dist < 0.05f) dist = 0.05f;

@@ -115,6 +115,24 @@ static inline int film_dof_ready(const FilmDof *d)
     return d && d->on && d->focus_z > 0.0f && d->band > 0.0f && d->max_radius >= 1.0f;
 }
 
+/* WHERE THE CAST STANDS.
+
+   `film_cut` drew its one character at a mark written into the renderer twice — the `cast_new` call and the
+   derived-framing call — so a shot could not say where its subject was, and the two copies could only disagree by
+   accident. That is the same shape as the exposure and the sky before they moved into the record.
+
+   Zero is OFF: `at` is ignored, the film uses its own mark, and every record written before this field existed renders
+   the same picture. The gate measures that no-op instead of assuming it.
+
+   The mark is where the subject's FEET stand, world metres. Facing is deliberately not in this field: the body faces
+   +z, every shot in the tree shoots from the front, and a mark plus the shot's authored camera axis is the whole
+   placement. A camera placed behind the subject would need a yaw, and a yaw with no caller is the dormant-unit mistake
+   this tree keeps finding — it gets its own field and its own gate the day a shot needs one. */
+typedef struct {
+    int   on;             /* 0 = the film's own mark, exactly as before; 1 = stand the subject at `at` */
+    float at[3];          /* the mark: the subject's feet, world space, metres */
+} FilmStage;
+
 typedef struct {
     int   set;            /* WU_SET_* */
     float cam[3];         /* eye position */
@@ -125,6 +143,7 @@ typedef struct {
     FilmLight light;      /* this shot's exposure */
     FilmSky   sky;        /* this shot's backdrop; zero = the clear colour */
     FilmDof   dof;        /* this shot's focus; zero = sharp from the floor to the wall */
+    FilmStage stage;      /* where the cast stands; zero = the film's own mark */
 } FilmShot;
 
 /* Fill `out` with the rig for shot i: the shot's own strength/distance/colours, or the defaults when unset. Kept out of

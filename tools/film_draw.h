@@ -31,6 +31,7 @@ typedef struct {
     FilmSets *sets;              /* build_set may cache geometry on first use, so not const */
     FilmCast *cast;              /* NULL: no character in frame */
     int cast_walk;               /* 1: the cast walks (it stands on its mark otherwise) */
+    V3  stage;                   /* subject displacement from where the cast was BUILT; zero = its own mark */
     float local, dur;            /* the sub-frame's instant within the shot, and the shot's length */
     const float *glow_gain;      /* 3 floats */
     float t;                     /* wall clock, for the cast's idle pose */

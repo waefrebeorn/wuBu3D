@@ -9,12 +9,16 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
        the mesh before this frame's pose was applied — so the character's shadow was one frame behind his body. At an
        idle's amplitude that is invisible; at a stride it is 2 cm of lag on every frame, and it showed up the moment
        the walk existed to be measured. */
-    V3 shift = v3(0.0f, 0.0f, 0.0f);
+    /* The subject's displacement from the point it was BUILT on: the shot's staging, plus the stride when it walks.
+       ONE number, handed to the shadow pass and to the draw, because a body and its shadow on different marks was a real
+       defect here before the walk existed. A zero displacement is m4_trs(0,0,1) — the identity, bit for bit — so a film
+       that stages nothing takes the arithmetic it has always taken. */
+    V3 shift = r->stage;
     if (r->cast) {
         if (r->cast_walk) {
             GaitFrame gf;
             gait_pose(r->cast, r->local, &gf);
-            shift = gf.body;
+            shift = v3(shift.x + gf.body.x, shift.y + gf.body.y, shift.z + gf.body.z);
         } else {
             cast_pose_idle(r->cast, r->t);
         }
@@ -24,10 +28,7 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
                    r->cast ? cast_mesh(r->cast) : NULL, shift, r->night);
 
     /* drawn after the set, before shading, so the character is lit and shadowed like the ground it stands on */
-    if (r->cast) {
-        if (r->cast_walk) cast_draw_shift(r->cast, f, cam, shift);
-        else               cast_draw(r->cast, f, cam);
-    }
+    if (r->cast) cast_draw_shift(r->cast, f, cam, shift);
 
     shade_pass(f, cam);
 

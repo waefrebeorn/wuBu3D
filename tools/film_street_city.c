@@ -58,6 +58,20 @@ static int g_bus = 0;
    are properties of the shot rather than of the record. */
 void film_set_car(float x)  { g_car_x = x; }
 void film_set_stand(int on) { g_stand_on = on; }
+
+/* Is this point inside the stand? The stand is 3.5 m wide and 2.2 m tall and it sits on the actor's staged side of the
+   street, so a camera pulled toward the subject along its authored ray can end up INSIDE it -- which is what filled a
+   third of frame 1090 with a cream card and an earlier render with the yellow canopy. The derived-framing pass asks this
+   before accepting a position; the box is the stand's own geometry plus a 10 cm margin. */
+int film_set_stand_blocks(float x, float y, float z)
+{
+    if (!g_stand_on) return 0;
+    /* The box is the geometry PLUS a metre. At the geometry's own bounds the test passed positions 10 cm outside it,
+       where the stand's top face still filled the bottom half of the frame -- a camera is not blocked by a wall it is
+       beside, it is blocked by the wall being an arm's length away. */
+    if (x > -4.85f && x < 0.95f && z > -2.85f && z < 1.35f && y < 3.35f) return 1;
+    return 0;
+}
 void film_set_cover(int on) { g_cover_on = on; }
 void film_set_signmode(int m) { g_signmode = m; }
 void film_set_hydrant(int body, int cap) { g_hy_body = body & 3; g_hy_cap = cap & 3; }
@@ -182,11 +196,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* Albedo is in LINEAR units against a daylight rig that delivers ~8 units of irradiance to an upward face, so
        0.12 asphalt rendered at 240/255 (white). 0.017 renders at ~90 — the value a sunlit road actually reads.
        This is why every city frame looked washed: the palette was calibrated for the interior rig. */
-    /* BLUE-ish, not neutral. The road is the largest single surface in these shots (40% of the frame by palette share)
-       and it was (0.016, 0.017, 0.019) -- a chroma of 0.16, which no grade can rescue once it is 40% of the picture. At
-       (0.014, 0.016, 0.026) the same luminance reads as a cool night road at 0.46 chroma, and the wet-asphalt look is
-       what the reference shorts actually have. This is the albedo half of the saturation gap. */
-    const float asphalt[3] = { 0.014f, 0.016f, 0.026f };
+    /* (there was an `asphalt` constant here; the compiler warned it was unused, and it was: the road is the generic
+       strip pass, not this file. Deleting it rather than leaving a plausible-looking albedo that does nothing.) */
     /* WARM, not neutral. The pavement is the largest surface in these shots and it was (0.30, 0.295, 0.285): a chroma of
        0.05, which is a grey card. The alphas of the reference films are not grey -- the concrete in them carries a warm
        cast and the sky a cool one, and that split is most of what makes the palette read at all. 0.31/0.29/0.235 is 0.24

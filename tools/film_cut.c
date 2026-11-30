@@ -49,6 +49,7 @@ to a sign without one of them looking wrong.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 /* g_pass/g_fail used to live here because the old monolith counted assertions. A renderer counts frames, not
    assertions — and defining them meant the tool could not be linked against anything else that kept the counters. */
@@ -254,12 +255,14 @@ int main(int argc, char **argv)
 
     int skip_hold = o.skip_hold;
 
-    /* One character, standing in the room: auto-rigged by wu_skin at startup, posed and skinned per frame. */
+    /* One character, auto-rigged by wu_skin at startup, posed and skinned per frame.
+       Built at the ORIGIN and placed per shot by the record's mark (see the framing block below): the rig's weights are
+       computed from distances between the joints and the vertices, and computing them 2 m from the world origin buys
+       nothing but rounding at large coordinates. Every shot in the tree before item 26 put him on one hardcoded mark,
+       which is why building at that mark looked like the whole story. */
     FilmCast *cast = NULL;
     if (o.cast) {
-        /* On the aim line of the sign shot (look x = -0.35), far enough back to be a figure in a room rather than a
-           torso against the lens: the first placement at (0.55, 0, -1.15) filled the right third of the frame. */
-        cast = cast_new(v3(-0.55f, 0.0f, -2.0f), 1.0f);
+        cast = cast_new(v3(0.0f, 0.0f, 0.0f), 1.0f);
         if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
         printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
     }
@@ -396,20 +399,36 @@ int main(int argc, char **argv)
         rig_apply(rig, &f);
         film_light_after(&f, &cam, set_now, o.night);
 
+        /* WHERE THE CAST STANDS. The shot's own mark when it names one; otherwise the mark this film has always used
+           (on the aim line of the sign shot, far enough back to be a figure in a room rather than a torso against the
+           lens). The cast is built at the origin, so the mark IS the displacement and a shot with staging off draws at
+           exactly the coordinates the old baked-in build produced. The flag is the negative control `make stage_gate`
+           builds: the record still carries its mark and this renderer ignores it, which is what the tree did before the
+           field existed. */
+        V3 mark = v3(-0.55f, 0.0f, -2.0f);
+#ifndef WU_NO_FILM_STAGE
+        if (sh.stage.on) mark = v3(sh.stage.at[0], sh.stage.at[1], sh.stage.at[2]);
+#endif
+        V3 place = mark;
+
         /* When a subject is on set, the camera is DERIVED from the framing rather than taken from the shot's hand-tuned
-           eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once. */
+           eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once.
+           The authored camera says from WHERE; the framing says how FAR. Snapping the azimuth to 0 (+z) threw the
+           authored angle away and reframed every staged shot from the front — the eye-to-mark angle is the shot's. */
         if (cast && o.framing > 0.0f) {
-            cam = framing_cam(v3(-0.55f, 0.0f, -2.0f), o.framing, 0.0f, 0.0f, sh.fov_deg, W, H);
+            float az = atan2f(sh.cam[0] - mark.x, sh.cam[2] - mark.z);
+            cam = framing_cam(mark, o.framing, 0.0f, az, sh.fov_deg, W, H);
             if (k == k0) {
                 /* self-check by silhouette: the framing is a claim about how tall the subject is in frame, so measure the
-                   object-ID pass rather than trusting the arithmetic that produced the camera. */
-                int t = 0, b = 0;
+                   object-ID pass rather than trusting the arithmetic that produced the camera. The centre column is
+                   measured too: a subject at the right height but off the side is not framed, it is cropped. */
+                int t = 0, b = 0, col = 0;
                 long px = 0;
                 float got = 0.0f;
-                if (cast_silhouette(cast, &cam, W, H, &t, &b, &px, &got))
-                    printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette %d..%d = %.3f of height (%ld px)\n",
+                if (cast_silhouette(cast, &cam, W, H, place, &t, &b, &col, &px, &got))
+                    printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette %d..%d = %.3f of height (%ld px), centre %.3f of width\n",
                            (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z,
-                           t, b, (double)got, px);
+                           t, b, (double)got, px, (double)col / (double)W);
                 else
                     printf("film_cut: framing %.2f -> eye (%.2f, %.2f, %.2f); silhouette EMPTY (subject off frame)\n",
                            (double)o.framing, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z);
@@ -427,6 +446,7 @@ int main(int argc, char **argv)
                standing figure — and the closing exterior is the shot with continuous ground, which is the same reason
                item 17 put the backdrop there. So the cast stands in the rooms and walks in the clearing. */
             dr.cast_walk = (cast != NULL) && (set_now == WU_SET_WOODS);
+            dr.stage = place;
             dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);
             dr.sky_st = &sky_st;
             film_draw_subframe(&f, &cam, &dr, lin, W, H);

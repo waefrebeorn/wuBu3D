@@ -237,6 +237,13 @@ static wb_lv_value l_film_shot(wb_lv *L, wb_lv_value *a, int n, void *ud)
     if (t_present(L, t, "dof_band")) s.dof.band = t_num(L, t, "dof_band", 0.0f);
     if (t_present(L, t, "dof_radius")) s.dof.max_radius = t_num(L, t, "dof_radius", 0.0f);
     if (t_present(L, t, "dof_levels")) s.dof.levels = (int)t_num(L, t, "dof_levels", 0);
+    /* STAGING, on the same rule a third time: absent keys mean the film's own mark, `stage = 1` opts in, and
+       stage_x/stage_y/stage_z place the feet. Metres, no unit conversion — a mark is a world position, which is the
+       number an author is already reading off the set. */
+    if (t_present(L, t, "stage"))   s.stage.on    = (int)t_num(L, t, "stage", 0);
+    if (t_present(L, t, "stage_x")) s.stage.at[0] = t_num(L, t, "stage_x", 0.0f);
+    if (t_present(L, t, "stage_y")) s.stage.at[1] = t_num(L, t, "stage_y", 0.0f);
+    if (t_present(L, t, "stage_z")) s.stage.at[2] = t_num(L, t, "stage_z", 0.0f);
     int idx = film_add(g_film, t_num(L, t, "dur", 1.0f), (int)t_num(L, t, "hold", 1), &s);
     return wb_lv_bool(idx >= 0);
 }

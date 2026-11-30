@@ -42,9 +42,6 @@ void      cast_free(FilmCast *);
 /* Idle pose at time t: arms swing about the shoulder, head turns slightly. Returns the number of joints moved. */
 int  cast_pose_idle(FilmCast *c, float t);
 
-/* Draw the posed body. Uses the deferred raster path, so lighting and shadows treat it like any other mesh. */
-int cast_draw(FilmCast *c, Frame *f, Cam *cam);
-
 /* The skinned, posed body in world space — what the shadow pass needs so the character casts instead of floating. */
 const Mesh *cast_mesh(const FilmCast *c);
 
@@ -56,9 +53,12 @@ const Mesh *cast_mesh(const FilmCast *c);
    scratch frame, clears it to the far sentinel, and reads the depth buffer — anything nearer than far is the character,
    whatever colour it happens to be.
 
-   Fills top/bottom row and coverage in pixels. Returns 0 when there is nothing on screen. */
-int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
-                    int *top, int *bottom, long *pixels, float *frac_h);
+   `place` is the displacement from the point the body was BUILT on, so the measurement draws the same body the
+   renderer draws: measuring an unshifted mesh against a shifted camera is how a staged subject reports an empty frame
+   while standing in the middle of it. Fills the top/bottom rows, the horizontal centre column, the coverage and the
+   fraction of frame height. Returns 0 when there is nothing on screen. */
+int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
+                    int *top, int *bottom, int *cx, long *pixels, float *frac_h);
 
 /* Read-back for tests: how many joints the rig found, and how far the hands moved between rest and the current pose. */
 int   cast_joints(const FilmCast *c);

@@ -206,6 +206,26 @@ film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
+# film_lua_nostage: item 26's negative control. The SAME sources with the record's staging compiled out, so the same
+# three shots that differ only in their mark render ONE picture — which is what makes the difference the record's.
+.PHONY: film_lua_nostage
+film_lua_nostage: $(OBJS) wua/wua_engine.c wua/wua_bind.c
+	sh scripts/fetch_wua.sh third_party
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_NO_FILM_STAGE -o film_lua_nostage tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
+
+# stage_gate: item 26. A shot says where its cast stands, and the cast's contact patch is part of the body rather than a
+# blob at the world origin. Four claims: three shots that differ only in their mark render three different pictures at
+# the requested framing; the control (staging compiled out) renders them as ONE picture; a shot with staging off is
+# byte-identical across the two builds (zero is a no-op); and the mesh at each mark is the origin mesh translated.
+.PHONY: stage_gate
+stage_gate: film_lua film_lua_nostage cast_place_probe
+	@sh tools/stage_gate.sh ./film_lua ./film_lua_nostage ./cast_place_probe
+
+.PHONY: cast_place_probe
+cast_place_probe: build/film_cast.o build/film_cast_body.o $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Itools -o cast_place_probe tools/cast_place_probe.c build/film_cast.o build/film_cast_body.o $(SHIP_OBJS) -lm
+
 # film_sky_gate: item 17's gate. The record carries a backdrop per shot; this proves the pass reaches the picture and
 # that the check can fail. film_lua_nosky is the SAME sources with the sky call compiled out — a control that cannot be
 # produced by a flag the gate forgot to pass.
@@ -680,7 +700,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate dof_gate wet_gate flags_gate script_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

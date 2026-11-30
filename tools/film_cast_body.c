@@ -213,7 +213,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* rt = 0, a true apex. At 2 cm the top ring left a pinhole exactly where the fan converges, and through it the
        crosswalk showed as a white diamond at the centre of the shadow -- visible at 4x, and the kind of speck that reads
        as a stuck pixel at 1x. */
-    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.36f, 0.0f, 0.0040f, 20, 32, 29, 32);
+    /* AT `o`, not at the world origin. This line said (0, 0.004, 0.05) and every cast built anywhere else left its
+       contact patch two metres behind: `film_cut` builds at x -0.55, z -2, so the blob sat at the room's centre while
+       the figure stood at the back — and the silhouette probe counted it as part of the subject, which is why the
+       framing self-check printed 0.479 for a 0.32 request for as long as it has existed. Measured on the mesh: built at
+       (0,0,-2) the body spanned z -2.19..0.41 — 2.63 m deep for a 0.72 m body. */
+    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.36f, 0.0f, 0.0040f, 20, 32, 29, 32);
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {

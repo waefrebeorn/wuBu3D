@@ -279,26 +279,28 @@ int cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw)
 
 float cast_scale(const FilmCast *c) { return c ? c->scale : 0.0f; }
 
-int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
-                    int *top, int *bottom, long *pixels, float *frac_h)
+int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
+                    int *top, int *bottom, int *cx, long *pixels, float *frac_h)
 {
     if (!c || !cam || w < 2 || h < 2) return 0;
     Frame m;
     if (!frame_alloc(&m, w, h, 1)) return 0;
     frame_clear(&m, 0, 0, 0);
 
-    M4 id = m4_identity();
-    draw_mesh_deferred(&m, cam, &c->posed, id, 0);
+    /* the SAME transform the draw uses, so a staged subject is measured where it is drawn */
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
 
     /* the far sentinel frame_clear writes: anything nearer is geometry, and the only geometry in this frame is the body */
     long px = 0;
-    int hi = -1, lo = -1;
+    int hi = -1, lo = -1, lx = -1, rx = -1;
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             if (m.zb[y * w + x] < 1e29f) {
                 px++;
                 if (lo < 0) lo = y;
                 hi = y;
+                if (lx < 0 || x < lx) lx = x;
+                if (x > rx) rx = x;
             }
         }
     }
@@ -307,20 +309,13 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h,
     if (px == 0) return 0;
     if (top) *top = lo;
     if (bottom) *bottom = hi;
+    if (cx) *cx = (lx + rx) / 2;      /* bbox centre: a raised arm must not drag the centre off the subject */
     if (pixels) *pixels = px;
     if (frac_h) *frac_h = (float)(hi - lo + 1) / (float)h;
     return 1;
 }
 
 const Mesh *cast_mesh(const FilmCast *c) { return c ? &c->posed : NULL; }
-
-int cast_draw(FilmCast *c, Frame *f, Cam *cam)
-{
-    if (!c || !f || !cam) return 0;
-    M4 id = m4_identity();
-    draw_mesh_deferred(f, cam, &c->posed, id, 0);
-    return c->posed.n;
-}
 
 /* ---- the legs, solved -----------------------------------------------------------------------------
 
