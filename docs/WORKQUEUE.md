@@ -28,7 +28,7 @@ re-measure it rather than route around it.)*
 
 ## DONE
 
-### 27. A character's look was half a struct, and the frame moved between runs — DONE (`COMMIT`)
+### 27. A character's look was half a struct, and the frame moved between runs — DONE (`18ec4d3`)
 
 `OPEN` was empty, so this run took the defect item 26 left in its watch list: "an uninitialised automatic in the toon
 frame path … the fix is in `tools/toon.c`, not in the gate."
