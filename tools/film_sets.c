@@ -182,7 +182,10 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            which is why the road read as the clear colour. */
         /* 0.30, warm: at 0.19 the asphalt rendered 12-30/255 and the bottom half of every frame was a black void the
            viewer read as "floor gone". Asphalt under a daylight key is mid-grey, not near-black. */
-        const float street_tint[3] = { 0.300f, 0.288f, 0.272f };
+        /* NEUTRAL, and 0.62 not 0.30. The tint multiplies the material, so a warm 0.30 over grey asphalt produced an olive
+           mud that read as no road at all. Asphalt is a neutral surface: the warmth in a street photograph comes from the
+           light, not from the pigment. The pavement keeps its own warm tint, which is what makes kerb and road separate. */
+        const float street_tint[3] = { 0.620f, 0.615f, 0.630f };
         const float *gtint = street_set ? street_tint : s->one;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = cam->eye.z - step_m[si];

@@ -237,7 +237,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        0.05, which is a grey card. The alphas of the reference films are not grey -- the concrete in them carries a warm
        cast and the sky a cool one, and that split is most of what makes the palette read at all. 0.31/0.29/0.235 is 0.24
        chroma at the same luminance. */
-    const float walk[3]    = { 0.31f, 0.29f, 0.235f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+    /* CONCRETE, not warm tan. The pavement material is grey asphalt now, and a warm 0.31 tint multiplied it into the olive
+       mud that covered the bottom half of every city frame -- the ground was not dark, it was the wrong colour entirely.
+       Pavement is a neutral surface; the sunlight supplies the warmth. */
+    const float walk[3]    = { 0.52f, 0.51f, 0.49f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                           rendered at 240/255 and read as a white field */
     const float glass[3]   = { 0.30f, 0.44f, 0.62f };
     const float white[3]   = { 0.92f, 0.92f, 0.88f };
