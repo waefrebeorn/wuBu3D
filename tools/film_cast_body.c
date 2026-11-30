@@ -202,10 +202,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        be closed by lowering the projection. A real quad at the feet sidesteps the contract entirely. */
     /* two discs, not a box: a rectangle under the feet read as a plate of black glass. A 16-gon of 1 mm with a smaller
        darker 16-gon on top gives the falloff a projected silhouette would have had, without the 3 cm lift it requires. */
-    /* mk_cone emits side faces only -- no caps -- so a flat cylinder is a sliver with nothing in it. A very shallow cone
+    /* DARK, not grey. A light blob reads as a glow on the dark road and as nothing on the white stripe; a shadow has to be
+       darker than whatever it lands on, so 32/29/32 darkens the crosswalk and disappears into the asphalt the way a real
+       contact shadow does. mk_cone emits side faces only -- no caps -- so a flat cylinder is a sliver with nothing in it. A very shallow cone
        (34 cm at the ground, 2 cm at 4 mm up) has real upward-facing geometry: it reads as a soft gradient blob, which is
        the closest thing to a projected silhouette the primitives can give without one. */
-    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.30f, 0.020f, 0.0040f, 20, 46, 41, 46);
+    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.36f, 0.020f, 0.0040f, 20, 32, 29, 32);
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
