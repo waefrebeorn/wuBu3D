@@ -25,7 +25,9 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
                   b2 = (unsigned char)(hair[2] * 84 / 100);
     /* centred ABOVE the skull line: at top-0.02*hh with a 0.30*hh half-height the mass reached 32% of the head
        height down the forehead and read as an orange helmet over the brows */
-    mk_box(m, v3(o.x, top + 0.11f * hh, o.z - 0.03f * hdp), v3(hw * 1.02f, 0.21f * hh, hdp * 1.06f),
+    /* narrow and taller: at 1.02 hw x 0.21 hh the mass rendered as a flat brim — a hard hat, not hair. A blocky
+       head's hair is a cap that follows the skull and is inset from its corners, so the silhouette steps. */
+    mk_box(m, v3(o.x, top + 0.13f * hh, o.z - 0.02f * hdp), v3(hw * 0.92f, 0.19f * hh, hdp * 1.00f),
            hair[0], hair[1], hair[2]);
     /* a fringe: one shallow box over the brow, not the whole mass */
     mk_box(m, v3(o.x, top + 0.00f * hh, o.z + 0.92f * hdp), v3(hw * 0.94f, 0.07f * hh, 0.10f * hdp),
@@ -102,17 +104,23 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
                            v3(p111.x, p111.y, p111.z), v3(p111.x, p111.y, p000.z), v3(0, 1, 0), r, g, b));
     mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
                            v3(p111.x, p000.y, p111.z), v3(p000.x, p000.y, p111.z), v3(0, -1, 0), r, g, b));
-    /* front, in a grid */
-    const int NX = mix ? 6 : 1, NY = mix ? 5 : 1;
+    /* front, in a grid — a TARTAN, not a chessboard. Six by five squares at 74% contrast read as a quilt: the squares
+       are bigger than anything else on the character and the value swing is double what cloth does. A plaid is two
+       families of thin lines over a ground, so use a fine grid and only two or three close values. */
+    const int NX = mix ? 24 : 1, NY = mix ? 18 : 1;
     for (int iy = 0; iy < NY; ++iy)
         for (int ix = 0; ix < NX; ++ix) {
             float x0 = c.x - half.x + 2.0f * half.x * (float)ix / (float)NX;
             float x1 = c.x - half.x + 2.0f * half.x * (float)(ix + 1) / (float)NX;
             float y0 = c.y - half.y + 2.0f * half.y * (float)iy / (float)NY;
             float y1 = c.y - half.y + 2.0f * half.y * (float)(iy + 1) / (float)NY;
-            int dark = mix ? (((ix + iy) & 1) == 0) : 0;
+            /* three close values: the crossing bands darkest, the single bands a shade down, the ground full */
+            int band = mix ? (((ix % 6) == 0 && (iy % 5) == 0) ? 2 : (((ix % 6) == 0 || (iy % 5) == 0) ? 1 : 0)) : 0;
+            uint8_t cr = r, cg = g, cb = b;
+            if (band == 2) { cr = dr; cg = dg; cb = db; }
+            else if (band == 1) { cr = (uint8_t)(r * 88 / 100); cg = (uint8_t)(g * 88 / 100); cb = (uint8_t)(b * 90 / 100); }
             mesh_push(m, quad_make(v3(x0, y0, p111.z), v3(x1, y0, p111.z), v3(x1, y1, p111.z), v3(x0, y1, p111.z),
-                                   v3(0, 0, 1), dark ? dr : r, dark ? dg : g, dark ? db : b));
+                                   v3(0, 0, 1), cr, cg, cb));
         }
 }
 

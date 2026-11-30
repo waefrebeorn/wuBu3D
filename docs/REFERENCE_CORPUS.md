@@ -1,6 +1,6 @@
 # REFERENCE CORPUS — everything measured, in one list
 
-Fifteen films from seven accounts, every one read by `tools/study_ref.py` at 2 fps, 180×320, box-filtered; cuts are
+Seventeen films from eight accounts, every one read by `tools/study_ref.py` at 2 fps, 180×320, box-filtered; cuts are
 mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same settings, every row.
 
 | # | film | account | len s | cuts | mean shot | luma | sat | caption h |
@@ -10,6 +10,7 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 | 3 | Strongest Man vs My DAD | @Stellan628605 | 125.8 | 95 | 1.31 | 125.3 | 0.341 | 0.132 |
 | 4 | Three Seconds On The Ice | @Stellan628605 | 145.0 | 104 | 1.38 | 87.6 | 0.500 | — |
 | 5 | He Paid Me $1M to Slap Him | @Stellan628605 | 100.9 | 75 | 1.33 | 139.2 | 0.358 | — |
+| 5b | Why Is My Driving Test a Bank Robbery | @Stellan628605 | 145.3 | 105 | 1.37 | 127.8 | 0.375 | — |
 | 6 | He Spilled Tea on Japan's Deadliest Samurai | @emilycarteas | 72.4 | 51 | 1.39 | 135.6 | 0.403 | 0.146 |
 | 7 | when Sword That Couldn't Cut an Apple | @emilycarteas | 77.8 | 56 | 1.37 | 98.4 | 0.544 | 0.091 |
 | 8 | Why Escalator Steps Have Grooves | @Jizelle_patriot | 62.5 | 44 | 1.39 | 101.0 | 0.440 | 0.138 |
@@ -20,20 +21,22 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 | 13 | Part 2: She turns out to be special | @unwuchu | 128.2 | 88 | 1.44 | 132.6 | 0.352 | — |
 | 14 | You can pause time for 10 seconds | @justblox12 | 71.8 | 52 | 1.36 | 113.9 | 0.441 | — |
 | 15 | Girls in Japan Confess Love With Erasers | @chloewright_5 | 64.6 | 49 | 1.29 | 145.7 | 0.480 | — |
+| 16 | You reincarnated as a pet... | @justblox12 | 480.0 | 296 | 1.62 | 84.6 | 0.585 | — |
 
 ## Derived targets
 
-- **mean shot 1.40 s** (n=15, min 1.25, max 1.69, σ small enough that no film escapes the band)
-- **film length ~94 s mean** (58.7 – 145.0) — i.e. one to two and a half minutes, not 50 seconds
-- **saturation 0.455** (0.34 – 0.58)
-- **mean luma 110** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range, every film
-  reaching 130–200 at the top
+- **mean shot 1.409 s, sd 0.112** (n=17, min 1.25, max 1.69) — seventeen films, eight accounts, 1,404 cuts, and
+  the standard deviation is a tenth of a second. This is the tightest fact in the corpus.
+- **film length: median 100.9 s, mean 119.4** (58.7 – 480.0, one 8-minute outlier) — a minute and a half to two and a
+  half minutes is the norm; I had been shipping 50-second films
+- **saturation 0.458** (0.341 – 0.585)
+- **mean luma 109.5** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range
 - captions 0.09 – 0.16 of frame height where a detector could find them; **looked at rather than measured**, they are
   one or two small words in white with a thin dark outline and no plate
 
 ## What the number that is NOT in this table says
 
-Fifteen films, seven accounts, seven different visual styles — 3D Roblox avatars, 2D cut-out animation, painted
+Seventeen films, eight accounts, several visual styles — 3D Roblox avatars, 2D cut-out animation, painted
 backdrops — and the cut rate never leaves 1.25–1.69 s. **Editing is the invariant; art style is not.** That is the
 single most reliable lesson in the corpus and it is the one I got wrong for weeks.
 
