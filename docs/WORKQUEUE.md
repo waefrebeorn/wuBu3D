@@ -18,17 +18,99 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 28. `tools/toon.c` is **598** lines — two under the size gate's 600 — so the next change to it has to
-move something out rather than add to it. The subject-visibility path is the one to watch: `vis_gate` now measures every
-sample (before item 28 its parser matched nothing and it printed its initialiser, "worst 1.0", with zero measurements),
-it fails a shot that stages cast and shows none, and it fails a cast covering 95%+ of the frame because that is the
-camera inside the character. Six samples per film is still a sampler: a film with one bad shot in fifteen can still be
-missed, and `film2` spends three of its six samples on placeholder-mark shots that the renderer reports as NO CAST
-STAGED. If a shot ever reads 0.30-0.50, look at it before moving the floor — the floor is 0.50 because that is the gap
-between the healthy cluster (0.83-1.00) and the failures (0.01-0.28), and item 28's own sweep put every one of `toon`'s
-fifteen shots at 0.83 or better.)*
+*(empty as of item 29. `tools/toon.c` is **599** lines — one under the gate — so anything more in it has to leave first;
+`toon_vis.c` (166) and `film_clutter.c` (166) are where the measurement lives now. Two things this item did NOT settle,
+both worth a run of their own:
+
+1. **The composition fraction has no validated floor.** `clutter` prints the share of the outline with an object >= 45
+   levels brighter behind it: 0.01-0.36 across the fleet. That is a smoke detector, not a verdict — nobody has looked
+   at enough frames to say what number is wrong, and 0.36 on a town street may simply be a white wall. Do not gate it
+   until a human has looked at a high one and a low one side by side. `clutter-dbg` and `clutter-top` print the body,
+   holes, outline and the six brightest neighbours with their depth gap, so the picture can be argued with a pixel.
+2. **`vis_gate` is still a sampler** — six frames of fifteen shots. The sweep that item 29's fix enabled
+   (`WU_CAST_YAW0=1` as a control) would catch a pose mismatch on any frame; run it over all 32 frames of a film before
+   trusting a PASS, and watch `why` shot 1 after any change to the standing-room walk.)*
 
 ## DONE
+
+### 29. The gate measured a body that was not in the frame — twice — DONE (`8d456a0`)
+
+`OPEN` was empty, and the tree proved the defect: `make check` was red at `size_gate` (`tools/toon.c` at 610 lines, and
+`tools/film_cast.c` at 637), the previous run had left an uncommitted composition probe that read an actor luma of exactly
+37.0 on every frame of every film, and item 28's watch row said the visibility path was the one to watch.
+
+**Measured first.** `cast_visibility` and `cast_boundary_clutter` both rasterise the cast into a scratch frame and compare
+it with the scene's depth — and both did it with `m4_trs(place, 0.0f, 1.0f)`, yaw zero, while the host drew the same body
+at `sh->ayaw` / `sh->byaw`. On `./toon`'s shot 14 (yaw 0.42) the mask covered 9511 px of which **5801 sat on the drawn
+body**, and the gate was told **0.67 visible, 3152 hidden** for a pose no frame contained. Measured from the body the lens
+actually drew: **14260/14260 = 1.00**.
+
+**The second half of the same fault.** The block ran between `toon_actor_draw(A)` and `toon_actor_draw(B)`. A mask drawn
+from a body that is not in the depth buffer can only be "seen" — the scene behind him is always further away — so every
+`actor B` reading was `1.00 visible, 0 hidden`. Twelve of fifteen sampled frames of `./toon` reported exactly that; the
+instrument was returning its own assumption.
+
+**Built.** (1) The yaw is an argument to both functions, and `WU_CAST_YAW0=1` restores the old datum as a control.
+(2) The report runs after both casts are drawn. (3) A mask that does not land on the drawn body's own depth is
+**rejected, not believed**: `mask fit` is the share of the mask's unoccluded pixels within 10 cm of the depth buffer's
+surface, and a frame under 0.90 prints `MASK IS NOT THE DRAWN BODY` instead of a number. (4) `toon_vis.c` owns the
+ordering rule and the wording; `film_clutter.c` owns composition — `toon.c` came out at **599** lines, `film_cast.c` at
+481.
+
+**Same frame, same scenery, only the datum changed** — `WU_CAST_YAW0=1` is the pre-item-29 probe, run beside the new
+one in the same binary, so nothing here is a comparison between two trees:
+
+```
+toon  f88  shot 0  yaw0 fit 0.87 -> REJECTED      drawn pose 1.00 (41669/41669), fit 1.00
+toon  f618 shot 6  yaw0 fit 0.63 -> REJECTED      drawn pose 0.99 (87433/88349), fit 1.00
+film2 f1008 shot 12 yaw0 fit 0.65 -> REJECTED     drawn pose 0.90 (34715/38499), fit 1.00
+why   f1201 shot 11 yaw0 fit 0.81 -> REJECTED     drawn pose 0.93 (31284/33718), fit 1.00
+film10 f262 shot 2 yaw0 fit 0.93 -> 0.90 (12890 hidden)   drawn pose 1.00 (135074/135074), fit 1.00
+```
+
+The last row is the one worth keeping: 0.93 clears the fit floor, so the number is printed — and it still reports 12890
+hidden pixels that the drawn body does not have. Fit is a veto, not a correction. Across the 32-frame sweep (eight frames
+of each film) every measurement carries **fit 1.00** and visibility runs **0.87–1.00**, with **19 of 32** frames still
+reporting hidden pixels — the instrument can see an occluder, it just no longer invents one.
+
+**What the corrected instrument found, and had been hiding.** `why` shots 1 and 5 — both rows carrying the `(40,40)`
+placeholder, so the snap put the cast at the look point — stood the character **behind a building**: 0.28 visible, 1942 and
+13682 px hidden, and the best of five orbit angles 0.27. `vis_gate` had passed them for months because the old code
+reported `NO CAST STAGED` and skipped the measurement while the renderer drew a character there anyway. A placeholder mark
+now gets **standing room**: when no angle clears 0.90, the mark walks toward the lens in half-metre steps and takes the
+first spot the lens can see, refusing anything past 95% of frame height and never touching an authored mark.
+
+```
+standing room: shot 1, no angle cleared it; mark moved 2.0 m toward the lens, subject 1.00 visible
+standing room: shot 5, no angle cleared it; mark moved 1.5 m toward the lens, subject 1.00 visible
+```
+
+**Fails without it.** Pre-fix binaries (the tree at `94b86ab`, no yaw, no fit) run against the new gates:
+
+```
+  FAIL film10 frame 116: no mask-fit field -- the number was not checked against the drawn body
+  FAIL why frame 145: subject only 0.28 visible
+vis_gate: FAIL (worst sampled frame 0.28 visible)
+
+  FAIL pose_gate: forcing the mask to yaw 0 changed nothing on any sampled frame
+        -- the yaw is not in the measurement, so the number describes a pose nobody rendered
+pose_gate: FAIL
+```
+
+**Verified.** `make check` **EXIT 0** — pedantic 166 TUs/0 warnings, headers, size_gate PASS (258 files, largest
+`toon.c` **599**), test_census 49/49, dead_modules 12, alloc_check 628, include_check 77, opaque 12/59, host_gate 26, abi,
+lua 51,094,467 B, film_sky, gait 364.4 mm, det_gate, street_gate (14 frames byte-identical to the unsplit build), split_gate
+(`film_cast.c` 481 + `film_cast_body.c` 325, `toon.c` 599 + `toon_hud.c` 102), titles_gate, stage_gate (3 films differing
+only in the mark → 3 pictures at 0.32 of height), dof, wet, flags, script 11/11, **vis_gate PASS (worst 0.89, floor 0.75)**, 
+**pose_gate PASS (16 measured, 1 of 4 yaw-0 controls rejected as phantoms, 9 frames with real occlusion)**, dupcheck 0.
+`./wu3d`: **586 passed, 0 failed**; `./wu3d_host`: **26 passed, 0 failed**. All of it re-run on the tree as it
+stands after the split_gate line above (`/tmp/verify`, a checkout of the published commit).
+
+**Note on the tree.** A second agent session was building in the same worktree during this item (`make -s why -B` under a
+different kernel runner, and a publish that landed the yaw fix first as `a96cd61`). This run moved to a private copy,
+verified there, and published the verified files; the floor-0.75 and rail-lamp work in the commit are the sibling's and
+ride along unchanged. Two writers in one worktree is how a half-staged index happens — the publish script's `flock` is
+the only thing that kept the commits whole.
 
 ### 28. The lens stood 0.3 m from the head, and the gate that measures that never read its own line — DONE (`75c906b`)
 

@@ -192,6 +192,40 @@ were the tell.
 
 ---
 
+## 16. The gate measured a body that was not in the frame — twice
+
+**Symptom:** every number `vis_gate` has ever printed came from a silhouette rasterised at **yaw 0** while the host drew
+the character at `sh->ayaw` / `sh->byaw`, and the second actor was measured **before he was drawn**.
+
+**Measured, before the fix** (one frame from the middle of each shot, `./toon`): shot 14 read 0.67 visible with 3152 px
+hidden, and the mask it read that from covered **9511 px of which 5801 sat on the drawn body**. The 3152 "hidden" pixels
+were the actor's own arm and torso counted as scenery in front of a phantom. From the body the lens actually drew, the
+same frame is **14260/14260 = 1.00** (the frame moves a little between builds as the set changes; the published tree
+reads 1.00 over 95705 px at frame 1340 with the reframe off).
+
+**The second half:** the measurement block ran between `toon_actor_draw(A)` and `toon_actor_draw(B)`. A mask drawn from a
+body that is not in the depth buffer can only be "seen" — the scene behind him is always further away — so every `actor B`
+reading was `1.00 visible, 0 hidden`, by construction. Twelve of the fifteen sampled frames of `./toon` reported exactly
+that.
+
+**Fix:** the yaw is an argument to `cast_visibility` and `cast_boundary_clutter`; the report runs after both draws; and a
+mask that does not land on the drawn body's own depth is **rejected rather than believed**. The fit number is the check:
+of the mask's unoccluded pixels, how many are within 10 cm of the depth buffer's surface. It reads **1.00 on all 32
+sampled frames** after the fix, against 0.61 and 0.01 in the failing cases; the yaw-0 control is rejected outright on 4
+of 5 sampled frames and, where it still clears the floor (fit 0.93), the number it prints is 0.90 with 12890 hidden
+pixels the drawn body does not have. Fit is a veto, not a correction.
+
+**What the corrected instrument then found, and had been hiding:** `why` shots 1 and 5 — both rows that carry the
+`(40,40)` placeholder, so the snap put the cast at the look point — stood the character **behind a building** (0.28
+visible, 1942 and 13682 hidden pixels, best of five orbit angles 0.27). `vis_gate` had passed them for months because the
+old code skipped placeholder rows with `NO CAST STAGED` while the renderer drew a character there anyway. The renderer now
+gives a placeholder mark **standing room**: when no angle clears 0.90 it walks the mark toward the lens in half-metre
+steps and takes the first spot it can see, refusing anything past 95% of frame height and never touching an authored
+mark. Shot 1: 0.28 → **0.98**; shot 5: 0.28 → **1.00**.
+
+The lesson is the one item 15 taught, in a different place: **a number is only a measurement if the thing it measures is
+in the frame.** An instrument that rasterises its own reference cannot tell you what it was pointed at.
+
 ## The systemic fix
 
 One gate was missing, and nine of the thirteen defects above sit behind it:
