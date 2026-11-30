@@ -96,42 +96,31 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
 static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
 {
     const uint8_t r = col[0], g = col[1], b = col[2];
-    const uint8_t dr = (uint8_t)(r * 84 / 100), dg = (uint8_t)(g * 84 / 100), db = (uint8_t)(b * 86 / 100);
-    V3 p000 = v3(c.x - half.x, c.y - half.y, c.z - half.z), p111 = v3(c.x + half.x, c.y + half.y, c.z + half.z);
-    /* back, left, right, top, bottom */
-    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
-                           v3(p111.x, p111.y, p000.z), v3(p000.x, p111.y, p000.z), v3(0, 0, -1), r, g, b));
-    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p000.x, p000.y, p111.z),
-                           v3(p000.x, p111.y, p111.z), v3(p000.x, p111.y, p000.z), v3(-1, 0, 0), r, g, b));
-    mesh_push(m, quad_make(v3(p111.x, p000.y, p000.z), v3(p111.x, p111.y, p000.z),
-                           v3(p111.x, p111.y, p111.z), v3(p111.x, p000.y, p111.z), v3(1, 0, 0), r, g, b));
-    mesh_push(m, quad_make(v3(p000.x, p111.y, p000.z), v3(p000.x, p111.y, p111.z),
-                           v3(p111.x, p111.y, p111.z), v3(p111.x, p111.y, p000.z), v3(0, 1, 0), r, g, b));
-    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
-                           v3(p111.x, p000.y, p111.z), v3(p000.x, p000.y, p111.z), v3(0, -1, 0), r, g, b));
-    /* FRONT: flat cloth, one strap, one patch.
-       This was a plaid for a long time -- a 24x18 grid with bands every fourth and third cell. It was tuned three times
-       (cell size, band key, 74% -> 86% value step) and never stopped reading as a quilt, because the reference torsos
-       are not plaid at all: the frames show a flat uniform, a lighter strap across the chest and a small square patch.
-       The pattern was invented from a misread crop and then optimised instead of questioned. Flat is both correct and
-       cheaper: one quad instead of 432. */
-    mesh_push(m, quad_make(v3(p000.x, p000.y, p111.z), v3(p111.x, p000.y, p111.z),
-                           v3(p111.x, p111.y, p111.z), v3(p000.x, p111.y, p111.z),
-                           v3(0, 0, 1), r, g, b));
+    /* A ROUNDED torso. It was five flat quads and a front, so the character was a curve on a crate: rounded head,
+       rounded arms, rounded legs and then a 90-degree box in the middle. The corner radius is small (0.20 of the half
+       depth) because a torso is a soft-edged slab, not a pill. */
+    float rad = 0.20f * half.z;
+    if (rad > 0.55f * half.y) rad = 0.55f * half.y;
+    mk_rbox(m, c, half, rad, 5, r, g, b);
+
     if (mix) {
-        /* the strap: a band hung from the character's left shoulder down to the right hip */
+        float fz = c.z + half.z + 0.002f;
+        /* the strap: a band from the character's left shoulder to the right hip, kept inside the rounded corner */
         uint8_t lr = (uint8_t)(r + (255 - r) * 22 / 100), lg = (uint8_t)(g + (255 - g) * 22 / 100),
                 lb = (uint8_t)(b + (255 - b) * 22 / 100);
-        float bw = 0.42f * half.x;
-        mesh_push(m, quad_make(v3(p000.x, p111.y, p111.z + 0.002f), v3(p000.x + bw, p111.y, p111.z + 0.002f),
-                               v3(p111.x, p000.y + bw, p111.z + 0.002f), v3(p111.x - bw, p000.y + bw, p111.z + 0.002f),
+        float bw = 0.40f * half.x, inset = 0.06f * half.x;
+        mesh_push(m, quad_make(v3(c.x - half.x + inset, c.y + half.y - 0.04f * half.y, fz),
+                               v3(c.x - half.x + inset + bw, c.y + half.y - 0.04f * half.y, fz),
+                               v3(c.x + half.x - inset, c.y - half.y + bw + 0.04f * half.y, fz),
+                               v3(c.x + half.x - inset - bw, c.y - half.y + bw + 0.04f * half.y, fz),
                                v3(0, 0, 1), lr, lg, lb));
         /* and the patch: a small square on the strap, at chest height */
-        float pw = 0.30f * half.x, ph = 0.22f * half.y;
-        float px = c.x - 0.10f * half.x, py = c.y + 0.30f * half.y;
-        mesh_push(m, quad_make(v3(px - pw, py - ph, p111.z + 0.004f), v3(px + pw, py - ph, p111.z + 0.004f),
-                               v3(px + pw, py + ph, p111.z + 0.004f), v3(px - pw, py + ph, p111.z + 0.004f),
-                               v3(0, 0, 1), (uint8_t)(r * 72 / 100), (uint8_t)(g * 74 / 100), (uint8_t)(b * 76 / 100)));
+        float pw = 0.28f * half.x, ph = 0.20f * half.y;
+        float px = c.x - 0.10f * half.x, py = c.y + 0.28f * half.y;
+        mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.002f), v3(px + pw, py - ph, fz + 0.002f),
+                               v3(px + pw, py + ph, fz + 0.002f), v3(px - pw, py + ph, fz + 0.002f),
+                               v3(0, 0, 1), (uint8_t)(r * 70 / 100), (uint8_t)(g * 72 / 100),
+                               (uint8_t)(b * 74 / 100)));
     }
 }
 
@@ -215,9 +204,22 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* a REAL gap. Two boxes touching at x = 0 with a 3% value difference merged into one navy column: at phone
            size the character had no legs, just a slab from shoulder to ground. Narrowing each leg to 0.88 of its
            width opens a seam of background between them, which is what reads as two legs. */
-        mk_box(m, v3(lx, o.y + st + 0.01f * u, o.z), v3(hd * 0.88f, st + 0.01f * u, hd),
-               (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
-               (uint8_t)(look->pants[2] * k / 100));
+        /* CAPSULE leg, same language as the arm: a limb is a tube with a rounded end, not a slab. The box leg had a
+           hard 90-degree bottom edge that read as the character being cut off at the shin. */
+        float lrad = hd * 0.62f;
+        float lhh = st - lrad;
+        if (lhh < 0.02f * u) lhh = 0.02f * u;
+        mk_capsule(m, v3(lx, o.y + st + 0.01f * u, o.z), lrad, lhh, 14, 8,
+                   (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
+                   (uint8_t)(look->pants[2] * k / 100));
+        /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
+           it is right for a blocky avatar seen cropped at the waist. At full-body framing a rounded tube with nothing
+           under it reads as unfinished, and the reference figures that show the ground all stand in something. A shoe is
+           0.09 u tall, wider than the leg and pushed forward, which is the whole of it. */
+        mk_rbox(m, v3(lx, o.y + 0.075f * u, o.z + 0.30f * hd), v3(hd * 0.80f, 0.075f * u, hd * 0.95f),
+                hd * 0.30f, 6,
+                (uint8_t)(look->pants[0] * 46 / 100), (uint8_t)(look->pants[1] * 46 / 100),
+                (uint8_t)(look->pants[2] * 50 / 100));
     }
     /* torso: 2 wide, 2 tall, 1 deep */
     /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of
@@ -240,17 +242,29 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* 82%, not 96%. At 96% of the shirt colour and flush against the torso the arms were not visible at all: the
        character read as a wide box with a head, and the silhouette that identifies this style was gone. The value
        split is what separates the arm from the body when there is no gap and no outline to do it. */
-    mk_box(m, v3(ax, o.y + hy, o.z), v3(hd * 0.86f, st, hd),
-               (uint8_t)(look->shirt[0] * 82 / 100), (uint8_t)(look->shirt[1] * 82 / 100),
-               (uint8_t)(look->shirt[2] * 86 / 100));
+    /* CAPSULE, not a slab. The arm was a box exactly as tall as the torso and flush to it, so at any size the
+       silhouette was one wide rectangle with a 1-pixel seam -- no shoulder, no taper, no end. The reference arms are
+       tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
+       the old box: narrower reads as a limb, wider reads as part of the shirt. */
+    {
+        float arad = hd * 0.58f;
+        float ahh = st - arad;
+        if (ahh < 0.02f * u) ahh = 0.02f * u;
+        mk_capsule(m, v3(ax, o.y + hy, o.z), arad, ahh, 14, 8,
+                   (uint8_t)(look->shirt[0] * 82 / 100), (uint8_t)(look->shirt[1] * 82 / 100),
+                   (uint8_t)(look->shirt[2] * 86 / 100));
     }
-    /* COLLAR. The torso's top face catches the key light and, with the head only 1 cm into it, showed as a bright
+    }
+    /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms
+       became capsules with background between them, read as a plank driven through the character. Its job is only to
+       hide the torso's lit top face under the head, which it does at 0.94x. */
+    /* The torso's top face catches the key light and, with the head only 1 cm into it, showed as a bright
        cyan line running shoulder to shoulder either side of the head — it read as a glowing error, not a shirt. A
        thin dark box on top of the torso covers that face and reads as a collar. */
     /* OVERSIZED: at 0.99 x the torso and 1.01 x its depth the collar was smaller than the surface it was meant to
        cover, so the lit top face still showed as a bright rim all the way round it. It has to be wider and deeper
        than the torso to hide that face completely. */
-    mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(2 * hd * 2.04f, 0.026f * u, hd * 1.04f),
+    mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(2 * hd * 0.94f, 0.026f * u, hd * 0.94f),
            (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
            (uint8_t)(look->shirt[2] * 66 / 100));
     /* Head: the loaf. Widened box with a real corner radius — the reference heads are not spheres and not blocks, and
