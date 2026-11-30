@@ -34,9 +34,12 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
        probe in toon.c runs after the actor, where self-comparison shows up as a few millimetres and had to be filtered
        out with a 10 cm threshold; here it is exact. */
     if (r->cast && getenv("WU_VIS")) {
-        long seen = 0, hidden = 0, below = 0;
+        long seen = 0, hidden = 0, below = 0, fit = 0;
         float fh = 0.0f;
-        if (cast_visibility(r->cast, cam, w, h, shift, f, &seen, &hidden, &below, &fh)) {
+        /* yaw 0: cast_draw_shift draws at yaw 0, so the mask here IS the body the lens drew. fit_px is unused on this
+           path -- the probe runs before the cast is drawn, on purpose, so the set is the only thing in the depth
+           buffer and the comparison needs no epsilon. */
+        if (cast_visibility(r->cast, cam, w, h, shift, 0.0f, f, &seen, &hidden, &below, &fit, &fh)) {
             fprintf(stderr, "vis frame %d set %d local %.2f: %.2f visible (%ld/%ld) height %.2f, hidden %ld (%ld below midline)\n",
                     (int)r->frame, r->shot->set, (double)r->local,
                     (double)((float)seen / (float)(seen + hidden)), seen, seen + hidden, (double)fh, hidden, below);

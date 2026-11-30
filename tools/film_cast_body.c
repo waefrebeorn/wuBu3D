@@ -71,19 +71,23 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
         float ey = cy + 0.16f * hh;
         /* Oval eye with a round pupil. The reference faces are big white ovals and this was a square: at 540 px a
            square eye is the loudest "modelled toy" cue on the character, louder than the head shape was. */
-        mk_ellipse(m, v3(ex, ey, fz + 0.005f * u), 0.19f * hw, 0.20f * hh, 20,
+        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.19f * hw, 0.20f * hh, 20,
                    white_ink[0], white_ink[1], white_ink[2]);
-        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.010f * u), 0.095f * hw, 0.115f * hh, 16,
+        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.095f * hw, 0.115f * hh, 16,
                    ink[0], ink[1], ink[2]);
         /* one brow, thick enough to read, sitting above the eye */
-        mk_box(m, v3(ex, ey + (0.30f + brow_dy) * hh, fz + 0.007f * u),
+        /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
+           the eye's front face overlapped they z-fought, which is the shimmer across the face. */
+        mk_box(m, v3(ex, ey + (0.30f + brow_dy) * hh, fz + 0.016f * u),
                v3(0.19f * hw, brow_h * hh * 1.6f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
-    mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.012f * u), v3(0.07f * hw, 0.07f * hh, 0.018f * u),
+    /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
+       came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
+    mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.020f * u), v3(0.07f * hw, 0.07f * hh, 0.006f * u),
            (uint8_t)(skin[0] * 84 / 100), (uint8_t)(skin[1] * 80 / 100), (uint8_t)(skin[2] * 78 / 100));
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
-        mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.008f * u),
+        mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.010f * u),
                    mouth_w * hw, mouth_h * hh * 3.2f, 18, ink[0], ink[1], ink[2]);
 }
 
@@ -268,7 +272,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            at 1.00 hd, so the arms hung 0.87 hd -- 15 cm at human scale -- clear of the body. That is the "wings" defect
            visible in every clip, and the previous fix moved it from 3.14 to 2.45, which shortened the gap without closing
            it. Touch needs 1.00 + 0.58 = 1.58 hd; 1.45 overlaps by 0.13 hd as the comment intended all along. */
-        float ax = o.x + (float)s2 * 1.45f * hd;
+        /* 1.62, not 1.45. At 1.45 the arm sat INSIDE the torso silhouette and, being 97% of the shirt colour, vanished --
+           "nobody has arms now". 1.62 puts the inner edge at 1.04 hd, just clear of the torso face at 1.00 hd: touching
+           without a wing gap. The colour drop below is what makes the seam read. */
+        float ax = o.x + (float)s2 * 1.62f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -286,8 +293,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         float ahh = st - arad;
         if (ahh < 0.02f * u) ahh = 0.02f * u;
         mk_capsule(m, v3(ax, o.y + hy, o.z), arad, ahh, 14, 8,
-                   (uint8_t)(look->shirt[0] * 97 / 100), (uint8_t)(look->shirt[1] * 97 / 100),
-                   (uint8_t)(look->shirt[2] * 99 / 100));
+                   (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
+                   (uint8_t)(look->shirt[2] * 88 / 100));
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms

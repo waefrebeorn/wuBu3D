@@ -143,7 +143,10 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            colour was never the bug. */
         const int woods = (shot->set == WU_SET_WOODS);
         const Tex *mat = woods ? (night ? &s->dirt_tex : &s->grass_tex) : &s->floor_tex;
-        const float halfx = woods ? 16.0f : 6.0f;
+        /* 14 m, not 6. At 6 the strips covered only the near ground and everything beyond them was the backdrop, which in
+           the city read as a tan field the characters stood at the edge of. The ground has to reach past the subject before
+           the backdrop can be anything but visible. */
+        const float halfx = woods ? 16.0f : 14.0f;
         static const float step_m[] = { 0.08f, 0.16f, 0.32f, 0.64f, 1.28f, 2.56f, 5.12f, 10.24f, 20.0f, 40.0f };
         /* From the ACTUAL camera, not the shot's authored one: with --framing the eye is derived (10.8 m back for a wide), so
            a ground plane anchored on shot->cam started ahead of the camera and left a hole of sky under it. */

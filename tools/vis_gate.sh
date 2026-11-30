@@ -54,6 +54,11 @@ for bin in film2 why toon film10; do
                     fail=1 ;;
                 *"MASK IS NOT THE DRAWN BODY"*)
                     # A mask rasterised from a pose the frame does not contain measures scenery, not a subject.
+                    # The renderer refuses it (toon_vis.c); a gate that accepted it would trust a phantom.
+                    echo "  FAIL $bin frame $f: $line"
+                    fail=1 ;;
+                *"MASK IS NOT THE DRAWN BODY"*)
+                    # A mask rasterised from a pose the frame does not contain measures scenery, not a subject.
                     # The renderer refuses it (toon_vis.c); a gate that accepted it would be trusting a phantom.
                     echo "  FAIL $bin frame $f: $line"
                     fail=1 ;;
@@ -66,6 +71,18 @@ for bin in film2 why toon film10; do
         # surface. 1.00 means the silhouette measured is the body the lens drew; 0.61 was a body turned by 24
         # degrees that no frame contained. A line without the field was produced by an instrument that never
         # checked, so it is a FAIL rather than an assumption of 1.0.
+        fit=$(printf '%s' "$line" | sed -n -E 's/.*mask fit ([0-9.]+).*/\1/p')
+        if [ -z "${fit:-}" ]; then
+            echo "  FAIL $bin frame $f: no mask-fit field -- the number was not checked against the drawn body"
+            fail=1
+        elif awk -v v="$fit" -v fl="0.90" 'BEGIN{exit !(v<fl)}'; then
+            echo "  FAIL $bin frame $f: the silhouette measured is not the body drawn (mask fit $fit)"
+            fail=1
+        fi
+        # MASK FIT (item 29): the fraction of the mask's unoccluded pixels that land on the depth buffer's own surface.
+        # 1.00 means the silhouette measured is the body the lens drew; 0.61 was a body turned 24 degrees that no frame
+        # contained. A line without the field came from an instrument that never checked, so it fails rather than
+        # being read as 1.0.
         fit=$(printf '%s' "$line" | sed -n -E 's/.*mask fit ([0-9.]+).*/\1/p')
         if [ -z "${fit:-}" ]; then
             echo "  FAIL $bin frame $f: no mask-fit field -- the number was not checked against the drawn body"

@@ -281,6 +281,7 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
 # (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
 # toon.c is one edit here and no edit in fifteen recipes.
 TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c tools/toon_vis.c \
+	  tools/film_clutter.c
 
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them
 # in the recipe but, until item 23, not in the prerequisite line. That is not a style point. Item 23's first `make
@@ -385,7 +386,8 @@ build/toon_sky.o: tools/toon_sky.c tools/toon_sky.h
 why_onepiece: $(OBJS) build/unsplit/toon_hud_unsplit.o build/unsplit/film_cast_body_unsplit.o $(FILM_HOST_SRCS)
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -o $@ build/unsplit/toon_hud_unsplit.o build/unsplit/film_cast_body_unsplit.o \
 	      tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c \
-	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_gait.c tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_gait.c tools/film_framing.c \
+	      tools/toon_vis.c tools/film_clutter.c $(SHIP_OBJS) -lm
 
 # hudprobe: the three overlays called directly, so "moved" and "still paints" are two separate claims.
 hudprobe: $(OBJS) tools/hudprobe.c tools/toon_hud.h
@@ -728,12 +730,19 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate pose_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
 	@python3 tools/dupcheck.py > /tmp/dupcheck.log || { tail -3 /tmp/dupcheck.log; exit 1; }
 	@tail -2 /tmp/dupcheck.log
+
+# pose_gate: the visibility number must come from the body the lens drew, and the pre-item-29 datum (mask at yaw 0)
+# must be REJECTED rather than measured. A negative control that runs inside the binary: revert the yaw argument and the
+# control becomes indistinguishable from the measurement, which is the state the defect was in.
+.PHONY: pose_gate
+pose_gate: why film2 toon film10
+	@sh tools/pose_gate.sh 4
 
 # vis_gate: no shot may hide its subject. The only QA signal in this build that has been checked against frames a human
 # looked at (0.98 legible, 0.25 head-over-a-wall, 0.01 shipped as scenery). It renders through the real binaries, so it also

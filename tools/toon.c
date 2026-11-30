@@ -378,10 +378,9 @@ int main(int argc, char **argv)
 #ifdef TOON_HAS_BUS
         film_set_bus(sh->bus_mode);
 #endif
-        /* The character is NOT put in the shadow map. He is inside his own map, at 512 or 1024 texels, and the result is a
-           blocky self-shadow crawling over his face and shirt — the "all of the shadows look weird" complaint. In this
-           style a character reads better flat-lit with a clean contact shadow on the ground than self-shadowed at
-           shadow-map resolution. NULL here means: cast no shadow, receive none. */
+        /* The character is NOT put in the shadow map: he is inside his own map at 512-1024 texels, and the blocky
+           self-shadow crawling over his face is the "all of the shadows look weird" complaint. NULL means cast none,
+           receive none; a flat-lit figure with a clean contact shadow reads better in this style. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
         /* REFRAME A SHOT THAT HIDES ITS SUBJECT: on the first frame of a shot, if the lens puts him behind scenery, orbit
@@ -411,12 +410,10 @@ int main(int argc, char **argv)
                     if (vis > best_vis) { best_vis = vis; best_a = a; }
                     if (vis >= 0.90f) break;
                 }
-                /* STANDING ROOM. The angle search can fail: why's shot 1 stands the cast behind a building at all
-                   five angles (best 0.27, and the frame is a wall with a head above it). The mark is the other free
-                   variable, so when no angle clears 0.90 and the row carried no mark of its own, walk him toward the
-                   lens in half-metre steps and keep the first spot the lens can see. An authored mark is never
-                   moved -- that is the shot's statement, not the renderer's -- and a spot that makes him taller than
-                   95% of the frame is rejected by the same rule the framing check uses. */
+                /* STANDING ROOM. The angle search can fail: why's shot 1 stands the cast behind a building at all five
+                   angles (best 0.27; the frame is a wall with a head above it). The mark is the other free variable, so
+                   when no angle clears 0.90 and the row carried no mark of its own, walk him toward the lens in half-metre
+                   steps and keep the first spot it can see -- but never move an authored mark, and never past 95% height. */
                 if (best_vis < 0.90f && placeholder) {
                     float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = best_a;
                     float ex = sx + rx0 * cosf(a) - rz0 * sinf(a);

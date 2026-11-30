@@ -49,11 +49,14 @@ for bin in toon film2 why film10; do
                 measured=$(( measured + 1 )) ;;
             *) echo "  FAIL $bin frame $f: no measurement ($line)"; fail=1 ;;
         esac
-        # THE CONTROL: the same frame, mask forced to yaw 0, which is what the probe did before this item.
-        ctl=$(WU_CAST_YAW0=1 WU_VIS=1 ./$bin /tmp/pg.y4m /tmp/pg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis frame')
-        case "$ctl" in
-            *"MASK IS NOT THE DRAWN BODY"*) rejected=$(( rejected + 1 )) ;;
-        esac
+        # THE CONTROL: the same frame, mask forced to yaw 0, which is what the probe did before this item. One frame per
+        # film is enough to prove the datum is live, and the control doubles this gate's render cost.
+        if [ "$i" = 0 ]; then
+            ctl=$(WU_CAST_YAW0=1 WU_VIS=1 ./$bin /tmp/pg.y4m /tmp/pg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis frame')
+            case "$ctl" in
+                *"MASK IS NOT THE DRAWN BODY"*) rejected=$(( rejected + 1 )) ;;
+            esac
+        fi
         i=$(( i + 1 ))
     done
 done
@@ -68,7 +71,7 @@ done
     fail=1; }
 
 if [ "$fail" = 0 ]; then
-    echo "pose_gate: PASS ($measured measured, $rejected pose mismatches caught, $occluded frames with real occlusion, fit floor $FLOOR)"
+    echo "pose_gate: PASS ($measured measured, $rejected of 4 yaw-0 controls rejected as phantoms, $occluded frames with real occlusion, fit floor $FLOOR)"
 else
     echo "pose_gate: FAIL"
 fi

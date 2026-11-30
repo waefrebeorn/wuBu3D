@@ -189,10 +189,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                showing red AND yellow AND green is the single most obvious impossible object in the rail clip, and it was
                visible in every frame of it. A colour-light head displays exactly one aspect; the lenses that are not
                displaying are dark glass. Verified by eye on nine frames, not by a metric. */
-            /* -1.66 keeps the head small and to his right. Set back to -4.20 the BACKING BOARD grew to a black slab beside his
-               head -- worse than the crowding it was meant to fix, which is the second time a set-side move has traded one
-               defect for a bigger one. Checked at full frame both times. */
-            float zz = -1.66f;
+            float zz = -4.20f;   /* set back along the track, not beside the platform edge: at -1.66 the mast crowded the
+                                    subject's shoulder in every rail shot, and moving it outboard only put a black post
+                                    behind his head instead (checked at full frame after a crop lied about it). */
             const float *d = (const float[3]){ 0.09f, 0.09f, 0.10f };      /* unlit lens */
             const float *red   = (const float[3]){ 1.00f, 0.16f, 0.12f };
             const float *amber = (const float[3]){ 1.00f, 0.72f, 0.14f };
