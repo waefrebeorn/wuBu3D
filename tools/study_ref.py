@@ -23,7 +23,11 @@ def decode(path, fps):
     return np.frombuffer(raw[:n * W * H * 3], dtype=np.uint8).reshape(n, H, W, 3), n
 
 
-def find_cuts(arr, fps, thresh=18.0):
+def find_cuts(arr, fps, thresh=12.0):
+    # 12.0, not 18.0. 18 was chosen for 2 fps sampling and undercounts at 30 fps by about 2x. The anchor is a hand
+    # count: 30 frames at 2 fps over the first 15 s of jizelle_patriot's short show 10 distinct setups = 1.5 s mean
+    # shot, and threshold 12 at 30 fps reproduces it (1.56 s). Every other value in the sweep is a guess about what a
+    # cut is; this one is checked against an eye.
     d = np.abs(np.diff(arr.astype(np.int16), axis=0)).reshape(len(arr) - 1, -1).mean(axis=1)
     idx = [i + 1 for i in range(len(d)) if d[i] > thresh]
     keep = []

@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     /* threshold is a parameter, not a constant: 18.0/255 was tuned against 2 fps sampling where consecutive samples
        are half a second apart. At 30 fps neighbouring frames are nearly identical, so the same number fires on almost
        nothing and reports a film as slow-cutting when it is not. */
-    double thr = 18.0;
+    double thr = 12.0;   /* calibrated, not inherited: threshold 12 at 30 fps reproduces the hand-counted 1.5 s mean shot */
     if (argc >= 6) thr = atof(argv[5]);
     /* ADAPTIVE THRESHOLD (pass a negative threshold to enable). A fixed 18.0 is only right for the sampling rate it
        was chosen at: at 2 fps adjacent samples are 0.5 s apart and every edit clears 18, at 30 fps almost nothing
