@@ -26,18 +26,28 @@ mean-absolute frame difference with a 0.35 s cluster guard. Same tool, same sett
 
 ## Derived targets
 
-- **mean shot 1.444 s** (n=14 story films, min 1.29, max 1.68) — recomputed from `REF_INTAKE.json` with the
-  non-story row excluded; the 18-film hand table said 1.411 ± 0.109 and the two sources still disagree, because six
-  films in the table were never written to the JSON.
-- **film length: median 66.7 s, mean 92.2 s, shortest 53.08 s** — the shortest film moved twice this session (58.7,
-  then 53.08), which is what happens when the sample is small and the lane is wide. Do not treat either number as a
-  hard floor for long.
+Regenerate with `sh tools/corpus_stats.sh` — these are computed from `REF_INTAKE.json`, not copied by hand, because
+hand-copied statistics drift silently (this file claimed 18 films and 1.411 s while the JSON held 15 and 1.444).
+
+```
+rows in json      : 15 (1 excluded: no cuts)
+story films       : 14
+mean shot         : 1.444 s   min 1.29  max 1.68  median 1.44
+duration          : mean 92.2 s   min 53.08  max 145.3  median 69.6
+luma              : mean 107.8      min 66.7   max 154.5
+saturation        : mean 0.456    min 0.348   max 0.590
+```
+
+- **The cut rate is the one constant that has survived every new film: 1.44 s, and it has not moved outside 1.29–1.68
+  in fourteen samples.** That is the fact the story engine budgets shots from.
+- **Film length is not a constant.** Shortest moved twice in one session (58.7 → 53.08); median is 69.6 and the mean
+  92.2 is pulled up by a 145 s outlier. Any "the lane is X seconds long" claim is a claim about the sample, not the lane.
 - **ONE ROW IS NOT A STORY.** `johannes_fetz/2127177978006118718` is a Jo Engine release clip for the Sega Saturn
   (320x240, 15 frames at 2 fps, `cuts: 0`, "mean shot" 7.5 s). Included in a naive average it pushes the mean cut
-  rate to 1.848 and the mean duration to 86.0 — it is an engine/lighting reference, not a cut-rate data point, and
-  any statistic that counts it is wrong.
-- **saturation 0.465** (0.341 – 0.590)
-- **mean luma 109.4** (66.7 – 145.7) — a wide band; the constant is not the level but the use of range
+  rate to 1.848 — it is an engine/lighting reference, not a cut-rate data point, and any statistic that counts it is
+  wrong. The script excludes rows with no cuts for exactly this reason.
+- **The hand table and the JSON still disagree** because six films in the table were never written to the JSON.
+  Until they are, the script's output is the only number I will quote.
 - captions 0.09 – 0.16 of frame height where a detector could find them; **looked at rather than measured**, they are
   one or two small words in white with a thin dark outline and no plate
 
