@@ -2,6 +2,18 @@
 #ifndef WU_WU_RASTER_H
 #define WU_WU_RASTER_H
 
+static inline float wu_rsqrt(float x)
+{
+#if defined(__x86_64__) || defined(__i386__)
+    float r;
+    __asm__("rsqrtss %1, %0" : "=x"(r) : "x"(x));   /* SSE1 estimate, ~1e-3; the step below takes it to ~1 ulp */
+    r = r * (1.5f - 0.5f * x * r * r);
+    return r;
+#else
+    return 1.0f / __builtin_sqrtf(x);
+#endif
+}
+
 /* fast reciprocal: hardware estimate refined by one Newton-Raphson step. Error after the step is under 1 ulp of
    float, so depth ordering does not change; the cost is ~5 cycles against ~12 for divss. */
 static inline float wu_rcp(float x)

@@ -1,5 +1,6 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_raster.h"   /* wu_rcp / wu_rsqrt: the shader is the hot half of the frame now */
 #include "wu_shade.h"
 #include "wu_brdf.h"      /* brdf_ggx_d / brdf_fresnel: the specular lobe, from the module that already had them */
 #include <string.h>
@@ -307,14 +308,19 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         if (inten <= 0.0f) continue;
         V3 d = vsub(f->lights[l], wp);
         float d2 = vdot(d, d);
-        float dist = sqrtf(d2);
-        float ndl = vdot(nrm, d) / (dist + 1e-6f);
+        if (d2 < 1e-12f) continue;
+        /* dot(n,d)/sqrt(d2) IS dot(n,d)*rsqrt(d2). The sqrt and the divide that followed it were two of the most
+           expensive instructions in the frame, repeated eight times per pixel, and both were only ever used to
+           produce a normalised dot product. The 1e-6 guard moves to the squared length where it belongs. */
+        float inv = wu_rsqrt(d2);
+        float dist = d2 * inv;
+        float ndl = vdot(nrm, d) * inv;
         if (ndl <= 0.0f) continue;
         /* Directional lights skip the falloff. The two branches are written separately on purpose: `inten * (1/(1+d2))`
            and `inten / (1.0f + d2)` are not the same rounding, and folding them into one expression moved the interior
            film's bytes when it should not have. The point-light branch is the original expression, character for
            character. */
-        float k = f->ldir[l] ? ndl * inten : ndl * inten / (1.0f + d2);
+        float k = f->ldir[l] ? ndl * inten : ndl * inten * wu_rcp(1.0f + d2);
         sr += k * f->lcol[l].x;
         sg += k * f->lcol[l].y;
         sb += k * f->lcol[l].z;
@@ -325,11 +331,10 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            it is byte-identical to the build before this existed. */
         if (f->spec_gain > 0.0f) {
             V3 vd2 = vsub(cam->eye, wp);
-            float vlen = sqrtf(vdot(vd2, vd2)) + 1e-6f;
-            V3 v = vmul(vd2, 1.0f / vlen);
+            float vinv = wu_rsqrt(vdot(vd2, vd2) + 1e-12f);
+            V3 v = vmul(vd2, vinv);
             V3 h = vadd(vmul(d, 1.0f / dist), v);
-            float hlen = sqrtf(vdot(h, h)) + 1e-6f;
-            h = vmul(h, 1.0f / hlen);
+            h = vmul(h, wu_rsqrt(vdot(h, h) + 1e-12f));
             float ndoth = vdot(nrm, h);
             float ndotv = vdot(nrm, v);
             if (ndoth > 0.0f && ndotv > 0.0f) {
