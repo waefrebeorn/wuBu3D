@@ -120,8 +120,10 @@ def main():
         camx = ax_ + (1.9 if ax_ < 0 else -1.9)
         if i % 3 == 0:
             # A: high, looking down the stripes — the crossing as a graphic
-            bb["cam"] = (ax_ * 0.5 + 0.4, 3.30, CROSS[1] + 3.60)
-            bb["look"] = (ax_ * 0.5, 0.00, CROSS[1] - 1.20)
+            # 8 m back and 5 m up: at 3.6/3.3 the stripes filled the frame as four grey slabs and read as an
+            # abstract pattern rather than a crossing. Wide enough to see both kerbs and the road either side.
+            bb["cam"] = (ax_ * 0.3 + 0.4, 5.00, CROSS[1] + 8.20)
+            bb["look"] = (ax_ * 0.3, 0.00, CROSS[1] - 0.60)
             # the narrator is out of this shot: he stood in front of the stripes he is describing
             bb["at"] = (40.0, 40.0)
             bb["cross"] = 1          # the stripes ARE this shot: a crossing film with no crossing in frame

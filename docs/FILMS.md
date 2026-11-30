@@ -95,3 +95,24 @@ What changed for these two films specifically, after ref 20 and ref 21 were stud
   `film_post_frame`; every earlier street frame was neutral, which reads as grey-blue;
 - **bloom is thresholded** — 0.92 with strength 0.38, because a low threshold let the pale sky emit and bled a bright
   row into every dark shape beneath it.
+
+## Delivered set — QC after the 2026-11-30 rebuild
+
+`tools/qc_films.sh renders/*.mp4` on every delivered film. DRIFT is video-duration minus audio-duration; FREEZE is
+the longest `freezedetect` run at n=0.003/d=1.0; FIRST is mean luma of the opening 15 frames.
+
+| film | len | drift | freeze | first | note |
+|---|---|---|---|---|---|
+| main_st.mp4 | 42.47 | 0.00 | 0 | 103 | opens bright |
+| npc_route.mp4 | 59.73 | 0.00 | 0 | 83 | |
+| why_red_amber.mp4 | 58.27 | 0.01 | 0 | 92 | one-word captions, daylight hook |
+| manhole_round.mp4 | 43.43 | 0.00 | 0 | 50 | |
+| stopsign_eight.mp4 | 46.57 | 0.01 | 0 | 97 | |
+| hydrant_colours.mp4 | 50.00 | 0.01 | 0 | 62 | three cycled set-ups |
+| one_cartoon.mp4 | 47.13 | 0.01 | 1.03 | 56 | |
+| bus_yellow.mp4 | 54.23 | 0.01 | 3.33 | 65 | checked cloth, warm grade, gain 1.28 |
+| crosswalk_stripes.mp4 | 52.03 | 0.01 | 1.13 | 50 | stripes above the road, three set-ups |
+
+Freeze is the one number still moving: 0 on the older films, 3.3 s on the bus film where an object-only setup holds
+on the coach flank. A held object shot is legitimate, but 3.3 s is above the lane's 0.5-0.8 s insert length and
+should be cut down on the next pass by cycling the set-up more tightly.
