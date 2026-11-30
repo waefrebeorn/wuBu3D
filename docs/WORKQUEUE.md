@@ -84,7 +84,9 @@ give one hash apiece (60/300/720/900/1200 = `5f31168e`/`7ed87153`/`37d7e982`/`c4
   behind the caller's back; `tools/toon_dial.h` holds the two dials as `static inline` for both TUs that read them.
   `fade()` moved to `film_post_fade()` in `film_post.c`, where the rest of the last picture operation already lives.
   `toon.c` 764 -> **590**.
-- `tools/film_exr.c` (36): the beauty+Z+masked-normal export both render loops call, `film_cut.c` 603 -> **576**.
+- `tools/film_exr.c` (36): the beauty+Z+masked-normal export both render loops call; `film_cut.c` 603 -> **577**.
+  (The content commit's message says 576: the 28th line came after it, `dr.frame` in the `FilmDrawReq`, which the
+  `film_lua` fix below needed. 577 is the measured number, printed by `wc -l`.)
 
 The moved frames: toon 60/300/720/900/1200, why 60/450/1200, film2 250/1100 and props 15/45/105/135 were hashed before
 the split and are byte-identical after it.
