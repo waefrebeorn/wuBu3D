@@ -1,3 +1,5 @@
+/* clock_gettime is POSIX, and -std=c11 hides it unless the feature macro is set before every include. */
+#define _POSIX_C_SOURCE 200809L
 /* toon.c — the cartoon host.
 
 film_cut renders a film whose content is one set, one camera and one character. A cartoon needs
@@ -41,6 +43,7 @@ the failure mode; the envelope is measured, so it does both.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <string.h>
 
 #ifndef TOON_FPS
@@ -288,6 +291,12 @@ static void fade(Frame *f, float k)
     for (size_t i = 0; i < n; ++i) f->rgb[i] = (uint8_t)((float)f->rgb[i] * k);
 }
 
+/* PHASE TIMER. gprof on this binary has twice named a function for time that belonged to inlined code next to
+   it (a stale gmon.out, and an audio mixer that film10 never calls). These are wall-clock numbers taken inside the
+   frame, so they cannot be attributed to the wrong symbol: WU_PROF=1 ./film10 ... prints one line per frame. */
+static double wu_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9; }
+#define WU_PROF_PHASE 1
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "toon.y4m";
@@ -468,7 +477,10 @@ int main(int argc, char **argv)
            blocky self-shadow crawling over his face and shirt — the "all of the shadows look weird" complaint. In this
            style a character reads better flat-lit with a clean contact shadow on the ground than self-shadowed at
            shadow-map resolution. NULL here means: cast no shadow, receive none. */
+        const int prof = getenv("WU_PROF") != NULL;
+        double pt0 = prof ? wu_now() : 0.0;
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
+        double pt1 = prof ? wu_now() : 0.0;
 
         float envA = (sh->talker == 1) ? env : 0.0f;
         float envB = (sh->talker == 2) ? env : 0.0f;
@@ -488,8 +500,10 @@ int main(int argc, char **argv)
         }
         actor_draw(A, &f, &c, pa, sh->ayaw, envA);
         actor_draw(B, &f, &c, pb, sh->byaw, envB);
+        double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
+        double pt3 = prof ? wu_now() : 0.0;
 
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the
            type comes out grey. Dust and AA still belong before it. */
@@ -497,9 +511,15 @@ int main(int argc, char **argv)
         memset(&fq, 0, sizeof fq);
         fq.fl = NULL; fq.t = t; fq.cam = &c; fq.fps = FPS;
         film_finish_frame(&f, &fq);
+        double pt4 = prof ? wu_now() : 0.0;
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
         film_post_frame(&f, lin, W, H, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
+        if (prof) {
+            double pt5 = wu_now();
+            fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",
+                    1000*(pt1-pt0), 1000*(pt2-pt1), 1000*(pt3-pt2), 1000*(pt4-pt3), 1000*(pt5-pt4));
+        }
 
         /* CONTACT SHADOWS. The room sets have no shadow map, so without this both characters hover a
            centimetre above their own floor. A planar projection is the right tool: hard-edged, one pass,

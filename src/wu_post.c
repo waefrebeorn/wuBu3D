@@ -93,17 +93,57 @@ void post_defaults(PostParams *p)
 static void bloom(float *rgb, int w, int h, float threshold, float strength, int radius)
 {
     if (strength <= 0.0f || radius < 1) return;
-    int n = w * h * 3;
-    float *hot = (float *)malloc((size_t)n * sizeof(float));
+    /* BLOOM AT A QUARTER RESOLUTION. A glow is a low-pass signal: it was being computed over 518,400 pixels,
+       three passes each, plus two radius-10 blur passes, allocating 6.2 MB a frame for a field that carries no
+       detail finer than the blur itself. Quarter-res in each axis is 1/16 the pixels; the threshold is max-pooled
+       so a single bright pixel cannot vanish by sharing a 4x4 block with darkness, and the result is upsampled
+       bilinearly on the way back. This is what every game engine does, and for the same reason. */
+    const int S = 4;
+    int sw = w / S, sh = h / S;
+    if (sw < 2) sw = 2;
+    if (sh < 2) sh = 2;
+    float *hot = (float *)calloc((size_t)sw * sh * 3, sizeof(float));
     if (!hot) return;
-    for (int i = 0; i < n; ++i) {
-        float v = rgb[i] - threshold;
-        hot[i] = v > 0.0f ? v : 0.0f;
+    for (int y = 0; y < sh; ++y)
+        for (int x = 0; x < sw; ++x)
+            for (int k = 0; k < 3; ++k) {
+                float m = 0.0f;
+                for (int dy = 0; dy < S; ++dy) {
+                    int yy = y * S + dy;
+                    if (yy >= h) break;
+                    for (int dx = 0; dx < S; ++dx) {
+                        int xx = x * S + dx;
+                        if (xx >= w) break;
+                        float v = rgb[((size_t)yy * w + xx) * 3 + k] - threshold;
+                        if (v > m) m = v;
+                    }
+                }
+                hot[((size_t)y * sw + x) * 3 + k] = m;
+            }
+    int r2 = radius / S;
+    blur_rgb_f32_inplace(hot, sw, sh, r2 < 1 ? 1 : r2, 2);
+    for (int y = 0; y < h; ++y) {
+        float fy = (float)y / (float)S - 0.5f;
+        int y0 = (int)floorf(fy);
+        float ty = fy - (float)y0;
+        if (y0 < 0) { y0 = 0; ty = 0.0f; }
+        int y1 = y0 + 1 < sh ? y0 + 1 : y0;
+        const float *r0 = hot + (size_t)y0 * sw * 3;
+        const float *r1 = hot + (size_t)y1 * sw * 3;
+        for (int x = 0; x < w; ++x) {
+            float fx = (float)x / (float)S - 0.5f;
+            int x0 = (int)floorf(fx);
+            float tx = fx - (float)x0;
+            if (x0 < 0) { x0 = 0; tx = 0.0f; }
+            int x1 = x0 + 1 < sw ? x0 + 1 : x0;
+            float *o = rgb + ((size_t)y * w + x) * 3;
+            for (int k = 0; k < 3; ++k) {
+                float a = r0[x0 * 3 + k] * (1.0f - tx) + r0[x1 * 3 + k] * tx;
+                float b = r1[x0 * 3 + k] * (1.0f - tx) + r1[x1 * 3 + k] * tx;
+                o[k] += (a * (1.0f - ty) + b * ty) * strength;
+            }
+        }
     }
-    /* two passes of the shared blur: a Gaussian to within quantisation, and the same edge behaviour as
-       the depth-of-field pass by construction */
-    blur_rgb_f32_inplace(hot, w, h, radius, 2);
-    for (int i = 0; i < n; ++i) rgb[i] += hot[i] * strength;
     free(hot);
 }
 
