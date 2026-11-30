@@ -120,6 +120,15 @@ static Actor *actor_new(const CastLook *look, float scale)
 enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN };
 
 /* One dial for everything that moves inside a shot: the lens travel, the handheld sway and the body's idle. */
+/* Reframing a shot that hides its subject is ON by default. A fix that only runs when someone remembers an environment
+   variable is not a fix: the 0.01 shot shipped every time nobody set it. WU_NO_AUTOFIX is the escape hatch for gates that
+   need the authored camera exactly (the street gate compares byte-for-byte against an unsplit build, and a reframe that
+   depends on a depth measurement is not byte-stable across build layouts). */
+static int autofix_on(void)
+{
+    return getenv("WU_NO_AUTOFIX") == NULL;
+}
+
 static float motion_dial(void)
 {
     /* 5.0, and the number it buys is the point: 2.86 mean absolute frame difference inside a shot, against a form floor of
@@ -546,7 +555,7 @@ int main(int argc, char **argv)
            subject was visible for one frame in sixty (0.98 then 0.01 on every frame after). */
         static float g_az_fix[128];
         static int g_az_done[128];
-        if (getenv("WU_AUTOFIX") && sets && !g_az_done[fr.shot & 127]) {
+        if (autofix_on() && sets && !g_az_done[fr.shot & 127]) {
             static const float DA[5] = { 0.0f, 0.4363f, -0.4363f, 0.8727f, -0.8727f };   /* 0, +-25, +-50 degrees */
             float best_vis = -1.0f, best_a = 0.0f;
             float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
@@ -581,7 +590,7 @@ int main(int argc, char **argv)
                         fr.shot, (double)(best_a * 57.2958f), (double)best_vis);
             }
         }
-        if (getenv("WU_AUTOFIX") && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
+        if (autofix_on() && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
             float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
             float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = g_az_fix[fr.shot & 127];
             cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
@@ -612,16 +621,33 @@ int main(int argc, char **argv)
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
         actor_draw(A, &f, &c, pa, sh->ayaw, envA);
         /* SUBJECT VISIBILITY, from the depth buffer after the frame is drawn: exact, and the only signal of the three I have
-           tried that is not a guess. Anything below ~0.75 is a subject that something is standing in front of. */
+           tried that is not a guess. Both actors are measured and the better one counts, because reporting only A made the
+           gate cry "subject not in frame" on every shot where B is on stage -- a false alarm that trains a reader to ignore
+           the gate. */
         if (getenv("WU_VIS")) {
-            long seen = 0, hidden = 0, hidden_lo = 0;
+            long seen = 0, hidden = 0, below = 0;
             float fh = 0.0f;
-            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &hidden_lo, &fh)) {
-                float vis = (float)seen / (float)(seen + hidden);
-                fprintf(stderr, "vis frame %u shot %d: %.2f visible (%ld/%ld) height %.2f, hidden %ld, %ld of it below midline\n",
-                        (unsigned)fr.frame, fr.shot, (double)vis, seen, seen + hidden, (double)fh, hidden, hidden_lo);
-            } else {
+            int got = 0;
+            char who = 'A';
+            long s2 = 0, h2 = 0, b2 = 0;
+            float f2 = 0.0f;
+            if (cast_visibility(A->c, &c, W, H, pa, &f, &seen, &hidden, &below, &fh)) got = 1;
+            /* A reading that covers every pixel is not a body, it is a degenerate mesh (B's cast is not built for every
+               shot). Anything claiming more than 95% of the frame is rejected rather than believed. */
+            if (B->c && cast_visibility(B->c, &c, W, H, pb, &f, &s2, &h2, &b2, &f2) &&
+                (s2 + h2) < (long)(0.95 * (double)(W * H))) {
+                float vb = (s2 + h2) ? (float)s2 / (float)(s2 + h2) : 0.0f;
+                float va = (seen + hidden) ? (float)seen / (float)(seen + hidden) : -1.0f;
+                /* Prefer the actor with more pixels, not the higher fraction: a two-pixel speck of B scores 1.00 and would
+                   outrank a properly framed A at 0.90. The subject is the big one. */
+                if ((s2 + h2) > (seen + hidden)) { seen = s2; hidden = h2; below = b2; fh = f2; got = 1; who = 'B'; }
+            }
+            if (!got || (seen + hidden) == 0) {
                 fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
+            } else {
+                float vis = (float)seen / (float)(seen + hidden);
+                fprintf(stderr, "vis frame %u shot %d actor %c: %.2f visible (%ld/%ld) height %.2f, hidden %ld, %ld of it below midline\n",
+                        (unsigned)fr.frame, fr.shot, who, (double)vis, seen, seen + hidden, (double)fh, hidden, below);
             }
         }
         actor_draw(B, &f, &c, pb, sh->byaw, envB);
