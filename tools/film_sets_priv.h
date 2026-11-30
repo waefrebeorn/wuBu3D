@@ -23,6 +23,11 @@ struct FilmSets {
     uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
     uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
     uint8_t dirt_px[8 * 8 * 3];    /* night ground: warm torchlight on green grass goes olive, on dirt it stays warm */
+    /* ROAD: a grey 8x8 with the same kind of deterministic variation as grass and dirt. The street sets were painting
+       their ground with floor_tex -- the ROOM's brown floor -- tinted with a colour meant for asphalt, and the result was a
+       tan field under every city shot. Material and tint have to agree or the tint is just a brown filter on brown wood. */
+    uint8_t road_px[8 * 8 * 3];
+    Tex road_tex;
     Tex dirt_tex;
     Tex grass_tex;
     Tex sign_tex, floor_tex, wall_tex, boxa_tex, boxb_tex;

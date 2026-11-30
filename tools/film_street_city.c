@@ -111,12 +111,25 @@ static void npc(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, c
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
-    NP(0.0f, 0.42f, 0.0f, 0.30f, 0.84f, 0.22f, dark);              /* legs */
+    /* TWO LEGS, not one slab. A single 0.30-wide box read as a post from the knees down, and it is the first thing the
+       eye uses to decide whether a background figure is a person. */
+    NP(-0.085f, 0.42f, 0.0f, 0.13f, 0.84f, 0.20f, dark);
+    NP( 0.085f, 0.42f, 0.0f, 0.13f, 0.84f, 0.20f, dark);
     NP(0.0f, 1.14f, 0.0f, 0.62f, 0.62f, 0.30f, shirt);             /* torso */
     NP(-0.40f, 1.12f, 0.0f, 0.16f, 0.58f, 0.20f, shirt);           /* arms */
     NP(0.40f, 1.12f, 0.0f, 0.16f, 0.58f, 0.20f, shirt);
+    NP(-0.40f, 0.83f, 0.0f, 0.15f, 0.14f, 0.18f, skin);            /* hands */
+    NP(0.40f, 0.83f, 0.0f, 0.15f, 0.14f, 0.18f, skin);
     NP(0.0f, 1.62f, 0.0f, 0.42f, 0.40f, 0.36f, skin);              /* head */
     NP(0.0f, 1.83f, 0.02f, 0.44f, 0.10f, 0.38f, dark);             /* hair */
+    /* FACE. The comment above has claimed a face plate since this function was written; there was no face on it, and a
+       background figure with a blank head reads as a mannequin at any distance. Eyes, brows and a mouth, all on the front
+       plane (0.185 against a head half-depth of 0.18) so they cannot z-fight the skull. */
+    NP(-0.10f, 1.665f, 0.185f, 0.075f, 0.075f, 0.010f, dark);      /* eyes */
+    NP( 0.10f, 1.665f, 0.185f, 0.075f, 0.075f, 0.010f, dark);
+    NP(-0.10f, 1.725f, 0.185f, 0.095f, 0.020f, 0.010f, dark);      /* brows */
+    NP( 0.10f, 1.725f, 0.185f, 0.095f, 0.020f, 0.010f, dark);
+    NP(0.0f, 1.535f, 0.185f, 0.115f, 0.022f, 0.010f, dark);        /* mouth */
     #undef NP
 }
 
@@ -192,7 +205,9 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
             float x0 = xa + (xb - xa) * (float)ix / (float)nx;
             float x1 = xa + (xb - xa) * (float)(ix + 1) / (float)nx;
             V3 q[4] = { v3(x0, y, z0), v3(x1, y, z0), v3(x1, y, z1), v3(x0, y, z1) };
-            int got = tex_quad_uv(f, cam, &s->floor_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
+            /* ROAD MATERIAL, not the room's floor. `tint` has always been an asphalt colour, but it was multiplying a
+               BROWN WOOD material, and brown x asphalt-grey is tan -- the dirt field every city shot stood on. */
+            int got = tex_quad_uv(f, cam, &s->road_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
                                   (x1 - x0) * 0.25f, (z0 - z1) * 0.25f);
             if (getenv("WU_GROUND_DEBUG") && iz == 1 && ix == 3) {
                 V3 a = cam_view(cam, q[0]), b = cam_view(cam, q[1]), c2 = cam_view(cam, q[2]), d2 = cam_view(cam, q[3]);

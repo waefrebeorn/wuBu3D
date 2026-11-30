@@ -95,6 +95,16 @@ FilmSets *film_sets_new(void)
             s->dirt_px[i + 2] = (uint8_t)(78 + v);
         }
     s->dirt_tex.px = s->dirt_px; s->dirt_tex.w = s->dirt_tex.h = 8;
+    /* asphalt: 62/62/64 with +-6 of deterministic grain, so it reads as a surface with texture rather than a flat card */
+    for (int i = 0; i < 64; ++i) {
+        int v = ((i * 37 + (i >> 3) * 11) % 13) - 6;
+        /* 118, not 62. The road tint (0.31) multiplies this, and 62 x 0.31 = 19/255 -- a black void that read as no
+           ground at all. Asphalt under daylight reads ~90 after the key light, which needs a material around 118. */
+        s->road_px[i * 3 + 0] = (uint8_t)(118 + v);
+        s->road_px[i * 3 + 1] = (uint8_t)(118 + v);
+        s->road_px[i * 3 + 2] = (uint8_t)(120 + v);
+    }
+    s->road_tex.px = s->road_px; s->road_tex.w = s->road_tex.h = 8;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
     s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
     s->boxa_tex.px  = s->boxa_px;  s->boxa_tex.w  = s->boxa_tex.h  = 1;
@@ -143,6 +153,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            colour was never the bug. */
         const int woods = (shot->set == WU_SET_WOODS);
         const Tex *mat = woods ? (night ? &s->dirt_tex : &s->grass_tex) : &s->floor_tex;
+        if (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL) mat = &s->road_tex;
         /* 14 m, not 6. At 6 the strips covered only the near ground and everything beyond them was the backdrop, which in
            the city read as a tan field the characters stood at the edge of. The ground has to reach past the subject before
            the backdrop can be anything but visible. */
@@ -161,6 +172,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            snowfield). One ground per set. */
         const int street_set = (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL ||
                                 shot->set == WU_SET_WORKSHOP);
+        /* the street sets paint asphalt, so they must paint on asphalt, not on the room's brown floor */
         float zprev = cam->eye.z - step_m[0];
         const int NX = 9;
         const float xstep = 2.0f * halfx / (float)NX;
