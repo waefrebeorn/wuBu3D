@@ -102,9 +102,12 @@ pose_gate: FAIL
 lua 51,094,467 B, film_sky, gait 364.4 mm, det_gate, street_gate (14 frames byte-identical to the unsplit build), split_gate
 (`film_cast.c` 481 + `film_cast_body.c` 325, `toon.c` 599 + `toon_hud.c` 102), titles_gate, stage_gate (3 films differing
 only in the mark → 3 pictures at 0.32 of height), dof, wet, flags, script 11/11, **vis_gate PASS (worst 0.89, floor 0.75)**, 
-**pose_gate PASS (16 measured, 1 of 4 yaw-0 controls rejected as phantoms, 9 frames with real occlusion)**, dupcheck 0.
-`./wu3d`: **586 passed, 0 failed**; `./wu3d_host`: **26 passed, 0 failed**. All of it re-run on the tree as it
-stands after the split_gate line above (`/tmp/verify`, a checkout of the published commit).
+**pose_gate PASS (16 measured, 3 of 4 yaw-0 controls rejected as phantoms, 8 frames with real occlusion)**, dupcheck 0.
+`./wu3d`: **586 passed, 0 failed**; `./wu3d_host`: **26 passed, 0 failed**. All of it re-run on a clean checkout of the
+content commit (`8d456a0`), and again at the docs commit `8815af9` after the sibling's rail-mast move landed in between:
+build 0, `./wu3d` 586/0, `./wu3d_host` 26/0, size_gate PASS, pedantic 166 TUs/0 warnings, vis_gate PASS (worst 0.90),
+pose_gate PASS. The control count moves with the scenery (1 of 4 at `8d456a0`, 3 of 4 at `8815af9`) because a camera
+angle with less yaw is harder to tell apart; the gate only requires that one frame prove the datum is live.
 
 **Note on the tree.** A second agent session was building in the same worktree during this item (`make -s why -B` under a
 different kernel runner, and a publish that landed the yaw fix first as `a96cd61`). This run moved to a private copy,
