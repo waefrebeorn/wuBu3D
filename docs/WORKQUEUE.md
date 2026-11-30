@@ -26,7 +26,7 @@ check whether the tree changed under it before believing the failure.)*
 
 ## DONE
 
-### 26. The mark was in the model, not in the shot: no record could place the cast, and the contact patch sat two metres from his feet — DONE (`CONTENT_HASH`)
+### 26. The mark was in the model, not in the shot: no record could place the cast, and the contact patch sat two metres from his feet — DONE (`8eb2ee9`)
 
 `OPEN` was empty again. This run took the defect item 25 named in its watch item — "`film_cut`'s derived-framing change
 needs `FilmShot` to carry staging before it can be redone" — and, proving it, found the measurement that the tree had
