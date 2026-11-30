@@ -74,7 +74,12 @@ int main(int argc, char **argv)
     long nd = frames - 1;
     if (nd > MAXCUT) nd = MAXCUT;
     int ncand = 0;
-    for (long i = 0; i < nd; ++i) if (d[i] > 18.0f) cand[ncand++] = (int)i + 1;   /* python indexes frames 1-based */
+    /* threshold is a parameter, not a constant: 18.0/255 was tuned against 2 fps sampling where consecutive samples
+       are half a second apart. At 30 fps neighbouring frames are nearly identical, so the same number fires on almost
+       nothing and reports a film as slow-cutting when it is not. */
+    double thr = 18.0;
+    if (argc >= 6) thr = atof(argv[5]);
+    for (long i = 0; i < nd; ++i) if (d[i] > (float)thr) cand[ncand++] = (int)i + 1;   /* python indexes frames 1-based */
 
     /* the merge gap is max(2, fps*0.35) in the python; it is overridable so the two implementations can be compared
        on the same file at the same setting instead of arguing about which default the intake used */
