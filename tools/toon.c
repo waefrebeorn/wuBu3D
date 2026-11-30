@@ -642,6 +642,13 @@ int main(int argc, char **argv)
                    outrank a properly framed A at 0.90. The subject is the big one. */
                 if ((s2 + h2) > (seen + hidden)) { seen = s2; hidden = h2; below = b2; fh = f2; got = 1; who = 'B'; }
             }
+            /* composition: what is standing right behind his outline */
+            {
+                float cf = 0.0f;
+                if (cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf))
+                    fprintf(stderr, "clutter frame %u shot %d: %.2f of silhouette boundary has high-contrast geometry within 1.5 m\n",
+                            (unsigned)fr.frame, fr.shot, (double)cf);
+            }
             if (!got || (seen + hidden) == 0) {
                 fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
             } else {

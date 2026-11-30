@@ -700,11 +700,18 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
 	@python3 tools/dupcheck.py > /tmp/dupcheck.log || { tail -3 /tmp/dupcheck.log; exit 1; }
 	@tail -2 /tmp/dupcheck.log
+
+# vis_gate: no shot may hide its subject. The only QA signal in this build that has been checked against frames a human
+# looked at (0.98 legible, 0.25 head-over-a-wall, 0.01 shipped as scenery). It renders through the real binaries, so it also
+# proves the default reframing works rather than that the source compiles.
+.PHONY: vis_gate
+vis_gate: why film2 toon film10
+	@sh tools/vis_gate.sh 4
 
 .PHONY: run example clean regenerate pedantic headers check

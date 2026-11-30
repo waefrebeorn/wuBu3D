@@ -57,6 +57,8 @@ const Mesh *cast_mesh(const FilmCast *c);
    renderer draws: measuring an unshifted mesh against a shifted camera is how a staged subject reports an empty frame
    while standing in the middle of it. Fills the top/bottom rows, the horizontal centre column, the coverage and the
    fraction of frame height. Returns 0 when there is nothing on screen. */
+int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const struct Frame *scene,
+                          const uint8_t *scene_rgb, float *frac);
 int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const struct Frame *scene,
                     long *vis_px, long *occ_px, long *occ_below, float *frac_h);
 int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,

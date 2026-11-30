@@ -17,8 +17,8 @@ one() { # one <bin> <from> <to> <name>
 # 1: the street dialogue, cut sequence
 one film10 908 990 A_street
 # 2: the city with the car
-one film2 200 290 B_city
+one film2 240 330 B_city
 # 3: the rail incident
-one why 380 470 C_rail
+one why 1280 1350 C_rail
 
 ls -l "$OUT"/ex_*.mp4

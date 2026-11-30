@@ -316,6 +316,63 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
 }
 
 
+/* COMPOSITION, NOT JUST OCCLUSION.
+
+   Visibility says whether the subject is seen; it says nothing about whether something is standing where he reads. The rail
+   shot measured 0.98 visible and still had a lit green signal aspect directly behind the character's head, which reads as a
+   box balanced on his hat. That is not occlusion -- he is fully visible -- it is a strong-edged object sharing his
+   silhouette boundary at nearly the same depth.
+
+   This walks the boundary of the cast mask and asks, for each pixel: is there something within 1.5 m BEHIND the actor here
+   whose brightness jumps by more than 60 levels against him? Returns the fraction of boundary pixels that qualify. A clean
+   frame sits near zero; a lamp behind a head is a spike. */
+int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *scene,
+                          const uint8_t *scene_rgb, float *frac)
+{
+    if (!c || !cam || !scene || !scene_rgb || w < 4 || h < 4) return 0;
+    Frame m;
+    if (!frame_alloc(&m, w, h, 1)) return 0;
+    frame_clear(&m, 0, 0, 0);
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, 0.0f, 1.0f), 0);
+
+    long edge = 0, bad = 0;
+    const int off[4][2] = { { -3, 0 }, { 3, 0 }, { 0, -3 }, { 0, 3 } };
+    for (int y = 1; y < h - 1; ++y) {
+        for (int x = 1; x < w - 1; ++x) {
+            int i = y * w + x;
+            float cz = m.zb[i];
+            if (cz >= 1e29f) continue;
+            int on_edge = 0;
+            for (int k = 0; k < 4; ++k) {
+                int nx = x + off[k][0], ny = y + off[k][1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                if (m.zb[ny * w + nx] >= 1e29f) { on_edge = 1; break; }
+            }
+            if (!on_edge) continue;
+            edge++;
+            int bi = i * 3;
+            float bl = 0.299f * scene_rgb[bi] + 0.587f * scene_rgb[bi + 1] + 0.114f * scene_rgb[bi + 2];
+            for (int k = 0; k < 4; ++k) {
+                int nx = x + off[k][0], ny = y + off[k][1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                int j = ny * w + nx;
+                if (m.zb[j] < 1e29f) continue;                  /* inside the body, not beside it */
+                float sz = scene->zb[j];
+                if (sz < cz - 0.2f) continue;                    /* in front: that is occlusion, measured elsewhere */
+                if (sz > cz + 4.0f) continue;                    /* far background is scenery, not clutter (1.5 m was a guess
+                                                                     and it returned zero on a frame with a lamp behind the head) */
+                int bj = j * 3;
+                float sl = 0.299f * scene_rgb[bj] + 0.587f * scene_rgb[bj + 1] + 0.114f * scene_rgb[bj + 2];
+                if (fabsf(sl - bl) > 40.0f) { bad++; break; }
+            }
+        }
+    }
+    frame_release(&m);
+    if (edge == 0) return 0;
+    if (frac) *frac = (float)bad / (float)edge;
+    return 1;
+}
+
 /* HOW MUCH OF THE SUBJECT IS ACTUALLY SEEN.
 
    Two pixel heuristics failed before this: counting "ground strips wrote 0" called a legible frame world-less, and modal
