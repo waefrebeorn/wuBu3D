@@ -18,15 +18,106 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 27. Largest hand-written file is `tools/toon.c` at 590 lines, 10 under the limit — the live lane
-regrows that host every session, so treat the number as an instant. The uninitialised read item 26 flagged is fixed and
-gated by `det_gate` (zero- vs pattern-initialised builds of the same sources must render the same pixels); the
-instruments that found it — a static build under Valgrind — cost about fifteen minutes to set up and are worth repeating
-before guessing at the next stack-shaped defect. One lane row is still worth watching: `street_gate`'s bus floor is now
-5,000 px because the coach stands off the probe's axis, and a future move of either the coach or that lens should
-re-measure it rather than route around it.)*
+*(empty as of item 28. `tools/toon.c` is **598** lines — two under the size gate's 600 — so the next change to it has to
+move something out rather than add to it. The subject-visibility path is the one to watch: `vis_gate` now measures every
+sample (before item 28 its parser matched nothing and it printed its initialiser, "worst 1.0", with zero measurements),
+it fails a shot that stages cast and shows none, and it fails a cast covering 95%+ of the frame because that is the
+camera inside the character. Six samples per film is still a sampler: a film with one bad shot in fifteen can still be
+missed, and `film2` spends three of its six samples on placeholder-mark shots that the renderer reports as NO CAST
+STAGED. If a shot ever reads 0.30-0.50, look at it before moving the floor — the floor is 0.50 because that is the gap
+between the healthy cluster (0.83-1.00) and the failures (0.01-0.28), and item 28's own sweep put every one of `toon`'s
+fifteen shots at 0.83 or better.)*
 
 ## DONE
+
+### 28. The lens stood 0.3 m from the head, and the gate that measures that never read its own line — DONE (`PENDINGHASH`)
+
+`OPEN` was empty, so this run took `street_gate`'s watch row plus item 27's note that a stack-shaped defect is worth
+looking for before guessing. What it found was not a stack defect: it was the frame where the camera is inside the
+character, and the gate that exists to catch exactly that had been passing on nothing.
+
+**The measurement.** `vis_gate` printed "worst sampled frame 1.0 visible" in every `make check` for as long as the gate
+has existed. 1.0 was `worst`'s initialiser. The gate's parser was
+
+    sed -n 's/^vis frame [0-9]* shot [0-9]*: \([0-9.]*\) visible.*/\1/p'
+
+and the line the renderer writes is `vis frame 80 shot 1 actor A: 0.90 visible (...)` — the optional ` actor A:` is not
+in the pattern, so no line ever matched, `$vis` was always empty, and every sample fell through the `case` that only
+tested for `NOT IN FRAME` (a WARN) and otherwise did nothing. The gate was not measuring; it was printing its default.
+
+**What the fixed parser found, on ./toon, one frame from the middle of each of the 15 shots:**
+
+- **6 shots (2, 4, 5, 9, 11, 13): `SUBJECT NOT IN FRAME`** — the whole shot, not one frame.
+- **3 shots (3, 8, 10): the cast covered 518400 of 518400 px** — the entire 540x960 frame, which the renderer's own
+  comment two lines above already called "a degenerate mesh, not a body". It was not a mesh: it was the camera inside
+  the actor.
+- 6 shots sound (0.83-1.00 visible).
+
+`WU_ACTOR_DEBUG` named the geometry: in those **nine** shots the eye sat **0.27-0.39 m** from the subject's head; in
+the six sound ones, 3.00-9.37 m.
+
+**Root cause, one cause.** `film_set_stand_blocks` — the test that keeps a derived camera out of the MAIN ST stand — was
+one box, `x -4.85..0.95, z -2.85..1.35, y < 3.35`: 5.8 x 4.2 m and unbounded *downward*, against a stand whose draw
+calls span `x -2.84..-1.06, z -1.23..-0.25`. The actor's own marks, (-0.62,-1.75) and (0.78,-1.90), were **inside the
+collision box**, so every camera that framed him was "in the stand". The guard that clears the lens then ran
+
+    cam += (look - cam) * 0.10        /* toward the subject */
+
+twenty times, could never leave a box that contained both ends, and finished 88% of the way in — 0.3 m from the face
+it was framing. When the actor was A the raster filled the frame (the 518,400 readings); when the look point was B and
+A was off-axis, the shot showed nobody (the NOT IN FRAME readings). `film_set_stand_blocks` also took a point and no
+set, so a rail or woods camera near those coordinates was blocked by a stand that is not drawn there.
+
+**Built.** Three changes, each measured:
+
+1. `film_set_stand_blocks` takes the shot's set and tests the stand's **actual geometry** — counter, canopy, two posts,
+   ten centimetres of clearance — instead of one inflated box. The numbers are the ones in the `box_quads` calls.
+2. The guard steps **away** from the look point (`cam += (cam - look) * 0.10`), the only direction that leaves an
+   occluder standing between eye and subject, and it now reports the eye it started with under `TOON_PROBE`.
+3. Derived framing no longer overrides every authored lens. `toon_framing_holds()` (new, `toon_actor.c`) projects the
+   mark's feet and head through the real camera and asks for both inside the frame with the figure 15-95% of its
+   height; the authored camera is kept when that holds for either actor. Without this, fixing the box made every shot
+   a 0.62-height medium — including shot 0 (authored 0.37) and shot 12 (0.21), the film's establishing wides.
+
+**After, same 15 frames:** all 15 measured, **0.83-1.00 visible**, figure height 0.22-0.88 (the wides keep 0.39, 0.22 and
+0.32), largest cast **240,833 px = 46%** of the frame, eye-to-look **2.15-9.37 m**. Frame 1090, the frame the guard was
+originally written for, measures 1.00 visible at 0.67 height.
+
+**`vis_gate` now has teeth.** Three rules, all of which the pre-fix binaries fail:
+
+- `SUBJECT NOT IN FRAME` from a shot with a real mark is a **FAIL**, not a WARN.
+- a cast covering **95%+ of the frame** is a **FAIL** ("the camera is inside the body").
+- `NO CAST STAGED` — the renderer's new verdict for a shot whose marks are the (40,40) placeholder — is the only skip,
+  and a film with zero measured samples fails.
+
+**Fails without it.** The same gate, run with the pre-fix `toon.c` + `film_street_city.c` linked into all four hosts:
+
+```
+  film2: 6 measured, 0 shot(s) with no cast staged
+  why: 6 measured, 0 shot(s) with no cast staged
+  FAIL toon frame 352: cast covers 518400/518400 px (95%+ of the frame) -- the camera is inside the body
+  FAIL toon frame 824: cast covers 518400/518400 px (95%+ of the frame) -- the camera is inside the body
+  FAIL toon frame 1059: the shot stages cast and shows none: vis frame 11 shot 11: SUBJECT NOT IN FRAME
+  FAIL toon frame 1295: the shot stages cast and shows none: vis frame 62 shot 13: SUBJECT NOT IN FRAME
+vis_gate: FAIL (worst sampled frame 0.56 visible)
+```
+
+Post-fix, from `make check`:
+
+```
+  film2: 3 measured, 3 shot(s) with no cast staged
+  why: 2 measured, 4 shot(s) with no cast staged
+  toon: 6 measured, 0 shot(s) with no cast staged
+  film10: 6 measured, 0 shot(s) with no cast staged
+vis_gate: PASS (worst sampled frame 0.65 visible, floor 0.50; reframing on)
+```
+
+**Verified.** `make check` **EXIT 0**: pedantic 164 TUs/0 warnings; headers 57; size_gate PASS (255 files, largest
+`toon.c` **598**, 2 under); test_census 49/49; dead_modules 12; alloc_check **627**; include_check 77; opaque 12/59;
+host_gate 26; abi; lua 51,094,467 B; film_sky; gait 364.4 mm; det_gate PASS; street_gate PASS; split_gate PASS
+(`toon.c` 598 + `toon_hud.c` 102); titles_gate PASS; stage_gate PASS (3 films differing only in the mark -> 3 pictures at
+0.32 of height); dof; wet; flags; script 11/11; vis_gate PASS; dupcheck 0. `./wu3d`: **586 passed, 0 failed**;
+`./wu3d_host`: **26 passed, 0 failed**.
 
 ### 27. A character's look was half a struct, and the frame moved between runs — DONE (`18ec4d3`)
 

@@ -25,5 +25,8 @@ Actor *toon_actor_new(const CastLook *look, float scale);
 void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion);
 /* Draw the body, then the mouth in the same world transform. */
 void   toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open);
+/* Is the mark (x, z) held by this lens: in front, inside the frame, figure 15-95% of frame height? `frac` gets the
+   measured height fraction whether or not it holds. */
+int    toon_framing_holds(const Cam *cam, float x, float z, float *frac);
 
 #endif /* TOON_ACTOR_H */

@@ -11,26 +11,59 @@
 # without the reframe -- useful when asking whether a shot got better or just moved.
 #
 # usage: sh tools/vis_gate.sh [samples-per-film]
+#
+# TWO VERDICTS THE GATE USED TO IGNORE (item 28). "SUBJECT NOT IN FRAME" was a WARN -- the gate skipped the frame and
+# reported PASS, so a film could hide its subject in six of its fifteen shots and still score 1.0 on the nine that had
+# one. And a reading of seen/total at 518400/518400 was accepted as "1.00 visible" although the renderer's own comment
+# says a cast covering every pixel is a degenerate mesh, not a body -- in that case it is the camera standing inside
+# the character. So: a frame that stages cast and shows none is a FAIL, a reading that covers >=95% of the frame is a
+# FAIL, and only "NO CAST STAGED" -- the renderer's own statement that the shot has no pose to show -- is skipped. A
+# film that yields no real reading at all also fails; "nothing measured" is not "nothing wrong".
 set -u
 N=${1:-6}
 FLOOR=0.50
+COVER=95
 fail=0
 worst=1.0
 for bin in film2 why toon film10; do
     [ -x "./$bin" ] || continue
-    total=$(./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>&1 | sed -n 's/.*, \([0-9]\{1,\}\) frames at.*/\1/p' | head -1)
+    hdr=$(./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>&1)
+    total=$(printf '%s' "$hdr" | sed -n 's/.*, \([0-9]\{1,\}\) frames at.*/\1/p' | head -1)
+    dim=$(printf '%s' "$hdr" | sed -n 's/.*frames at \([0-9]\{1,\}\)x\([0-9]\{1,\}\).*/\1 \2/p' | head -1)
     [ -n "${total:-}" ] || { echo "$bin: no frame count"; fail=1; continue; }
+    [ -n "${dim:-}" ] || { echo "$bin: no frame size"; fail=1; continue; }
+    area=$(( ${dim%% *} * ${dim##* } ))
     i=0
+    measured=0
+    staged_empty=0
     while [ "$i" -lt "$N" ]; do
         f=$(( (i * total / N) + total / (2 * N) ))
         line=$(WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis')
-        vis=$(printf '%s' "$line" | sed -n 's/^vis frame [0-9]* shot [0-9]*: \([0-9.]*\) visible.*/\1/p')
+        # The line carries an optional " actor A:" between the shot and the number, and the first version of this
+        # parser did not allow it -- so it matched nothing, $vis was always empty, and the gate reported
+        # "worst sampled frame 1.0 visible" (the variable's initialiser) without ever measuring a frame. Item 28.
+        vis=$(printf '%s' "$line" | sed -n -E 's/^vis frame [0-9]+ shot [0-9]+( actor [AB])?: ([0-9.]+) visible.*/\2/p')
         if [ -z "$vis" ]; then
             case "$line" in
-                *"NOT IN FRAME"*) echo "  WARN $bin frame $f: no cast in frame (establishing shot, or nothing staged)" ;;
+                *"NO CAST STAGED"*) staged_empty=$(( staged_empty + 1 )) ;;
+                *"SUBJECT NOT IN FRAME"*)
+                    echo "  FAIL $bin frame $f: the shot stages cast and shows none: $line"
+                    fail=1 ;;
+                *) echo "  FAIL $bin frame $f: no visibility line ($line)"
+                   fail=1 ;;
             esac
             i=$(( i + 1 )); continue
         fi
+        seen=$(printf '%s' "$line" | sed -n -E 's/.*visible \(([0-9]+)\/([0-9]+)\).*/\1/p')
+        # seen is the cast's own pixel count and $of is its total; the FRAME is $area. A cast of 518400 px on a
+        # 540x960 frame is the whole picture, which is the camera standing inside the character, not a close-up.
+        if [ -n "${seen:-}" ] && [ "$area" -gt 0 ]; then
+            if awk -v a="$seen" -v b="$area" -v p="$COVER" 'BEGIN{exit !(a * 100 >= b * p)}'; then
+                echo "  FAIL $bin frame $f: cast covers $seen/$area px ($COVER%+ of the frame) -- the camera is inside the body"
+                fail=1
+            fi
+        fi
+        measured=$(( measured + 1 ))
         awk -v v="$vis" -v fl="$FLOOR" 'BEGIN{exit !(v<fl)}' && {
             echo "  FAIL $bin frame $f: subject only ${vis} visible"
             fail=1
@@ -38,6 +71,8 @@ for bin in film2 why toon film10; do
         worst=$(awk -v a="$vis" -v b="$worst" 'BEGIN{print (a<b)?a:b}')
         i=$(( i + 1 ))
     done
+    echo "  $bin: $measured measured, $staged_empty shot(s) with no cast staged"
+    [ "$measured" -gt 0 ] || { echo "  FAIL $bin: $N samples and not one measured a subject"; fail=1; }
 done
 if [ "$fail" = 0 ]; then
     echo "vis_gate: PASS (worst sampled frame ${worst} visible, floor ${FLOOR}; reframing on)"

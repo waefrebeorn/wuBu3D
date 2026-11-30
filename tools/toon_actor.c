@@ -145,3 +145,26 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     m.m[5] = hh / 0.05f;
     draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
 }
+
+/* Does this lens hold a mark? Feet and head are projected through the real camera and the figure has to be in front of
+   the eye, inside the frame, and 15-95% of the frame's height. The bounds are deliberately loose: this answers "is the
+   authored lens a composition, or an accident", not "is the composition good". Item 28: derived framing was re-aiming
+   every shot to 0.62, including the wides the shot list writes on purpose (shot 0 opens at 0.37 of frame height, shot 12
+   at 0.21); asked in that order, the authored lens was never even tried. 0.15-0.95 is wide enough to keep every authored
+   row in ./toon and narrow enough to reject a camera pointed 23 degrees off the subject or standing inside it (height
+   9.4, and 5053 on the frame that framed nobody). */
+int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
+{
+    Cam c = *cam;                                  /* cam_view/cam_project take a non-const Cam */
+    V3 feet = cam_view(&c, v3(x, 0.034f, z));      /* the stand height the staging uses, not y = 0 */
+    V3 head = cam_view(&c, v3(x, 2.110f, z));
+    float fx, fy, fz, hx, hy, hz;
+    cam_project(&c, feet, &fx, &fy, &fz);
+    cam_project(&c, head, &hx, &hy, &hz);
+    float hf = (fy - hy) / (float)c.h;
+    if (frac) *frac = hf;
+    if (fz < 0.4f || hz < 0.4f) return 0;          /* behind the lens, or the eye is inside the body */
+    if (fx < 0.0f || fx > (float)c.w) return 0;
+    if (hx < 0.0f || hx > (float)c.w) return 0;
+    return hf >= 0.15f && hf <= 0.95f;
+}

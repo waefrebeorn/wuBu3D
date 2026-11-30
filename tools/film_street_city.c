@@ -59,17 +59,37 @@ static int g_bus = 0;
 void film_set_car(float x)  { g_car_x = x; }
 void film_set_stand(int on) { g_stand_on = on; }
 
-/* Is this point inside the stand? The stand is 3.5 m wide and 2.2 m tall and it sits on the actor's staged side of the
-   street, so a camera pulled toward the subject along its authored ray can end up INSIDE it -- which is what filled a
-   third of frame 1090 with a cream card and an earlier render with the yellow canopy. The derived-framing pass asks this
-   before accepting a position; the box is the stand's own geometry plus a 10 cm margin. */
-int film_set_stand_blocks(float x, float y, float z)
+/* Is this point inside the stand? The stand is a counter, a canopy on two posts, and it sits on the actor's staged side
+   of the street, so a camera pulled toward the subject can end up INSIDE it -- which is what filled a third of frame
+   1090 with a cream card and an earlier render with the yellow canopy. The derived-framing pass asks this before it
+   accepts a position, and the staging loop asks it before it keeps one.
+
+   THE BOXES ARE THE GEOMETRY, plus ten centimetres. The first version of this test was ONE box, 5.8 m by 4.2 m and
+   unbounded below (`x -4.85..0.95, z -2.85..1.35, y < 3.35`) -- "the geometry plus a metre" written from memory rather
+   than from the box() calls further down this file, and a metre and a half too big on every side. The actor's own
+   standing marks, (-0.62,-1.75) and (0.78,-1.90), are inside it, so every camera that framed him was "in the stand",
+   and the guard that was supposed to walk the eye clear had nowhere clear to walk to. Measured on ./toon: the eye sat
+   0.27-0.39 m from the subject's head in 9 of the 15 shots. A collision box that contains the subject cannot be asked
+   whether the subject is behind scenery. These are the boxes the draw calls below use. */
+static int in_box(float x, float y, float z, float x0, float x1, float y0, float y1, float z0, float z1)
 {
-    if (!g_stand_on) return 0;
-    /* The box is the geometry PLUS a metre. At the geometry's own bounds the test passed positions 10 cm outside it,
-       where the stand's top face still filled the bottom half of the frame -- a camera is not blocked by a wall it is
-       beside, it is blocked by the wall being an arm's length away. */
-    if (x > -4.85f && x < 0.95f && z > -2.85f && z < 1.35f && y < 3.35f) return 1;
+    return x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1;
+}
+
+int film_set_stand_blocks(int set, float x, float y, float z)
+{
+    /* THE STAND IS IN ONE SET. This test used to take a point and no set, so a rail, woods or workshop camera near
+       (-2, 0.6, -0.8) was "inside the stand" that is not drawn there -- the same class of mistake as the oversized
+       box: a test that answers a question about geometry nobody rendered. */
+    if (set != WU_SET_CITY || !g_stand_on) return 0;
+    const float m = 0.10f;   /* clearance: the camera is not blocked by a wall it is beside */
+    /* the counter body: centre (-1.95, 0.63, -0.78), size (1.42, 0.98, 0.62) */
+    if (in_box(x, y, z, -2.66f - m, -1.24f + m, 0.14f - m, 1.12f + m, -1.09f - m, -0.47f + m)) return 1;
+    /* the canopy and its white stripe: centre (-1.95, 2.15, -0.74), size (1.78, 0.09, 0.98) */
+    if (in_box(x, y, z, -2.84f - m, -1.06f + m, 2.105f - m, 2.195f + m, -1.23f - m, -0.25f + m)) return 1;
+    /* the two posts: 0.07 square, y 0.09..2.07, at x -2.52 and -1.38 */
+    if (in_box(x, y, z, -2.555f - m, -2.485f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
+    if (in_box(x, y, z, -1.415f - m, -1.345f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
     return 0;
 }
 void film_set_cover(int on) { g_cover_on = on; }

@@ -38,7 +38,7 @@ void film_set_centre(int mode);
 void film_set_crosswalk(int on, int beacon);
 void film_set_bus(int mode);
 /* 1 if the point is inside the street stand's volume; the derived-framing pass refuses to put the lens there. */
-int  film_set_stand_blocks(float x, float y, float z);             /* body/cap codes, NFPA 291 presets (see docs/FILM7_HYDRANT.md) */
+int  film_set_stand_blocks(int set, float x, float y, float z);   /* is this point inside the MAIN ST stand? (item 28) */
 
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night);

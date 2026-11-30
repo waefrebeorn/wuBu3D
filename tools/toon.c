@@ -172,6 +172,11 @@ int main(int argc, char **argv)
            used. The row is copied once, placeholders are replaced with the shot's own look point, and every later consumer --
            camera, cast, shadow, debug -- sees the same corrected shot. */
         ToonShot shc = TOON_SHOT[fr.shot];
+        /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder, and a shot that writes one stages nobody: the snap
+           below moves it to the look point so the CAMERA does not fly out, not so a character walks on. `staged` is
+           what the visibility line reports, and it is read before the snap overwrites the evidence. */
+        int staged = !(sqrtf(shc.ax * shc.ax + shc.az * shc.az) > 15.0f &&
+                       sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > 15.0f);
         {
             float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
             float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
@@ -201,31 +206,28 @@ int main(int argc, char **argv)
            TOON_NO_CAM_MOTION because its shots are pairs that differ in nothing but one prop switch, and a camera
            derived from the actors moves the bus and the beacons out from under that measurement (measured: the bus
            repainted 181 px instead of its own area). The diagnostic keeps the camera the shot list names. */
-        /* DERIVED FRAMING. The camera the shot list authors framed the figure at about 0.40 of frame height with the
-           bottom half of the frame empty road, and WU_ACTOR_DEBUG showed it was not even aimed at the body (authored eye
-           looking at a spot 1.5 m from where the actor is drawn). A character shot's subject is a fact - where the actor
-           stands and how tall it is - so the camera comes from that and from a framing fraction. 0.62 is the middle of
-           the 60-90% band the reference frames occupy. */
+        /* A LENS THAT ALREADY HOLDS THE SUBJECT IS THE SHOT. Derived framing exists for a camera that does not hold one:
+           it re-aims at the actor and pulls in to 0.62 of frame height, which is what the shot list's own rows measure
+           0.21-0.98 of. Applied unconditionally it overrode the deliberate wides (shot 0 opens at 0.37, shot 12 at 0.21),
+           so the authored lens is measured first -- feet and head projected, both inside the frame, figure 15-95% of its
+           height -- and kept when that holds for either actor. Otherwise: re-aim along the authored ray (the angle is a
+           deliberate three-quarter/side/behind choice; only the distance was wrong) unless the new eye is in the stand. */
         {
-            /* Move the camera ALONG ITS AUTHORED RAY until the subject fills the frame. The shot list's angle is a
-               deliberate choice (three-quarter, side, from behind); only the distance was wrong. Calling framing_cam
-               here instead would force azimuth 0 and put the lens inside whatever prop sits on the +z side of the actor --
-               it did exactly that, filling the bottom half of the frame with the inside of a bench. */
-            float frac = 0.62f;
-            V3 subj = v3(0.5f * (sh->ax + sh->bx), 1.05f, 0.5f * (sh->az + sh->bz));
-            V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
-            float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
-            if (dl > 1e-3f) {
-                float want = 2.11f / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * frac);
-                float nx = subj.x + d0.x / dl * want;
-                float ny = subj.y + d0.y / dl * want;
-                float nz = subj.z + d0.z / dl * want;
-                /* ...unless the position is inside the stand. A long shot pulled to 0.62 framing landed the eye inside
-                   the stand's own box and a cream card filled a third of the frame; the authored distance is a worse
-                   composition but a legible one, so it wins when the derived one is not clear. */
-                if (!film_set_stand_blocks(nx, ny, nz)) {
-                    cam[0] = nx; cam[1] = ny; cam[2] = nz;
-                    look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+            float frac = 0.62f, hf = 0.0f;
+            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
+            V3 subj = v3(sx, 1.05f, sz);
+            Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+            if (!toon_framing_holds(&hold, sx, sz, &hf) && !toon_framing_holds(&hold, sh->cx, sh->cz, &hf)) {
+                V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
+                float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
+                if (dl > 1e-3f) {
+                    float want = 2.11f / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * frac);
+                    float nx = subj.x + d0.x / dl * want, ny = subj.y + d0.y / dl * want,
+                          nz = subj.z + d0.z / dl * want;
+                    if (!film_set_stand_blocks(sh->set, nx, ny, nz)) {
+                        cam[0] = nx; cam[1] = ny; cam[2] = nz;
+                        look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+                    }
                 }
             }
         }
@@ -236,10 +238,13 @@ int main(int argc, char **argv)
            describes is real (a derived eye inside the canopy filled a third of a frame with yellow earlier today), but the
            1090 complaint is a bad authored camera and needs a different fix. Walking the eye toward its target is the
            fallback: closer than authored is a framing choice, a slab of scenery across the subject is not. */
-        for (int guard = 0; guard < 20 && film_set_stand_blocks(cam[0], cam[1], cam[2]); ++guard) {
-            cam[0] += (look[0] - cam[0]) * 0.10f;
-            cam[1] += (look[1] - cam[1]) * 0.10f;
-            cam[2] += (look[2] - cam[2]) * 0.10f;
+        /* BACK OUT ALONG THE VIEW RAY, never toward the look point: stepping at the subject cannot leave an occluder
+           standing between the two. When the box wrongly contained the actor's mark (see film_set_stand_blocks) every
+           step stayed blocked and the eye finished 0.3 m from the head it was framing; backing away exits any box. */
+        for (int guard = 0; guard < 20 && film_set_stand_blocks(sh->set, cam[0], cam[1], cam[2]); ++guard) {
+            cam[0] += (cam[0] - look[0]) * 0.10f;
+            cam[1] += (cam[1] - look[1]) * 0.10f;
+            cam[2] += (cam[2] - look[2]) * 0.10f;
         }
         /* HARD BOUND ON THE EYE (toon host). No camera leaves the world: the rail lane rendered a character on flat indigo
            with the eye 37 m from a set six metres across, and film_build_set answered by drawing nothing. Twenty metres is
@@ -458,7 +463,9 @@ int main(int argc, char **argv)
            tried that is not a guess. Both actors are measured and the better one counts, because reporting only A made the
            gate cry "subject not in frame" on every shot where B is on stage -- a false alarm that trains a reader to ignore
            the gate. */
-        if (getenv("WU_VIS")) {
+        if (getenv("WU_VIS") && !staged) {
+            fprintf(stderr, "vis frame %u shot %d: NO CAST STAGED\n", (unsigned)fr.frame, fr.shot);
+        } else if (getenv("WU_VIS")) {
             long seen = 0, hidden = 0, below = 0;
             float fh = 0.0f;
             int got = 0;
@@ -482,6 +489,7 @@ int main(int argc, char **argv)
                             (unsigned)fr.frame, fr.shot, (double)cf);
             }
             if (!got || (seen + hidden) == 0) {
+                /* A staged mark that shows nobody is a defect, and the line says which shot so a reader can look. */
                 fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
             } else {
                 float vis = (float)seen / (float)(seen + hidden);

@@ -739,7 +739,11 @@ check: pedantic headers size_gate test_census dead_modules alloc_check include_c
 # looked at (0.98 legible, 0.25 head-over-a-wall, 0.01 shipped as scenery). It renders through the real binaries, so it also
 # proves the default reframing works rather than that the source compiles.
 .PHONY: vis_gate
+# Six samples per film, not four: item 28 found the gate had never parsed a line of its own input (the pattern
+# required "shot N:" where the renderer writes "shot N actor A:"), so it was reporting its initialiser -- "worst
+# sampled frame 1.0 visible" -- with zero measurements behind it. With the parser fixed, four samples caught the
+# pre-fix ./toon in four of four; six raise the chance of landing on a broken shot in the other films.
 vis_gate: why film2 toon film10
-	@sh tools/vis_gate.sh 4
+	@sh tools/vis_gate.sh 6
 
 .PHONY: run example clean regenerate pedantic headers check

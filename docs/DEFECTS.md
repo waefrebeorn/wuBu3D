@@ -162,6 +162,34 @@ This is the general answer to the class: **when a function has a precondition, t
 outside the function.** A comment in the header is not observable. A return code nobody checks is not observable.
 A counter that a test reads is.
 
+## 15. The gate never read its own line, so nobody saw the camera standing inside the actor
+
+**Symptom:** `make check` said `vis_gate: PASS (worst sampled frame 1.0 visible)` for as long as the gate has existed.
+1.0 was the variable's initialiser: the `sed` that parses `vis frame N shot K actor A: 0.90 visible (...)` required
+`shot K:` and the renderer writes `shot K actor A:`, so it matched nothing, every sample fell through, and the only
+verdict the gate could ever act on was the WARN it ignored.
+
+**What was behind it,** measured one frame from the middle of each of `./toon`'s 15 shots: 6 shots rendered no cast at
+all, 3 measured the cast over **518400 of 518400 px** — the whole frame, the exact case the renderer's own comment calls
+"a degenerate mesh, not a body" — and 9 of 15 had the lens **0.27-0.39 m from the subject's head**.
+
+**Cause, in two parts.** `film_set_stand_blocks` was one box 5.8 x 4.2 m and unbounded below, around a stand 1.8 m wide,
+so it contained the actor's own marks; and the loop that clears a camera from the stand stepped the eye **toward** the
+look point, twenty times, which cannot leave a box that contains both ends. Two plausible-looking fallbacks (a big
+collision volume, a "move closer to see better" guard) that were each individually reasonable and together put the lens
+in the character's face. It also had no `set` argument: a rail camera near those coordinates was blocked by a stand that
+is not drawn there.
+
+**Gate now:** boxes taken from the draw calls plus 10 cm, the guard backing away along the view ray, derived framing
+only when the authored lens does not already hold the subject (`toon_framing_holds`), and a `vis_gate` that fails
+`SUBJECT NOT IN FRAME`, fails a cast covering 95%+ of the frame, and fails a film with no measured samples. Pre-fix
+binaries: **FAIL**, 4 of 4 sampled `toon` frames (2 full-frame, 2 no-subject). Post-fix: **PASS**, worst 0.65, all 15
+shots 0.83-1.00.
+
+The lesson is the page's own rule turned on the tooling: **a gate that reports a number it never measured is not a gate.**
+`1.0` was not a suspicious *value*, it was the absence of one, and the four previous "worst 1.0" passes in the workqueue
+were the tell.
+
 ---
 
 ## The systemic fix
