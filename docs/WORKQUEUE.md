@@ -30,7 +30,7 @@ fifteen shots at 0.83 or better.)*
 
 ## DONE
 
-### 28. The lens stood 0.3 m from the head, and the gate that measures that never read its own line — DONE (`PENDINGHASH`)
+### 28. The lens stood 0.3 m from the head, and the gate that measures that never read its own line — DONE (`75c906b`)
 
 `OPEN` was empty, so this run took `street_gate`'s watch row plus item 27's note that a stack-shaped defect is worth
 looking for before guessing. What it found was not a stack defect: it was the frame where the camera is inside the
