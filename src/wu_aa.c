@@ -54,7 +54,11 @@ void aa_fxaa(Frame *f, float thresh)
                                          : src[((size_t)(y - 1) * w + x) * 3 + c];
                 int b = edge_is_vertical ? src[((size_t)y * w + x + 1) * 3 + c]
                                          : src[((size_t)(y + 1) * w + x) * 3 + c];
-                o[c] = (uint8_t)((p[c] * 2 + a + b) / 4);
+/* 4/6 own, 1/6 each neighbour, not 2/4 + 1/4 + 1/4. An even blend made every silhouette pixel half its
+                   neighbour's colour, so a teal torso against a bright sky got a 1-pixel CYAN bar along its top edge —
+                   the "weird line over everything" — and a dark object against a light wall got a pale rim.
+                   Weighting the pixel's own colour keeps the edge soft without inventing a lighter contour. */
+                o[c] = (uint8_t)((p[c] * 4 + a + b) / 6);
             }
         }
     free(src);

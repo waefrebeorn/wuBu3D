@@ -1,5 +1,5 @@
 #!/bin/sh
-# street_gate — WORKQUEUE items 19, 20 and 22: the street/rail/workshop lane left film_sets.c, and nothing moved.
+# street_gate — WORKQUEUE items 19, 20, 22 and 23: the street/rail/workshop lane left film_sets.c, and nothing moved.
 #
 # The item was a size-gate failure with a trap in it: `film_sets.c` was 914 lines against a 600-line limit, and the
 # 460 extra were a whole lane the published repo had never seen. Splitting it is only honest if the sets still render
@@ -21,10 +21,17 @@
 # still draws — which is why the props probe below exists. Without item 22 this gate fails on the size line (610) and
 # on the props line (film_street_props.o does not exist, so nothing defines the bus).
 #
-# Four claims, each of which fails on the old tree:
-#   * all three files are under the limit;
-#   * the lane's ten entry points are DEFINED in film_street.o and not in film_sets.o, and the two props entry points
-#     are defined in film_street_props.o and not in film_street.o (a comment move would pass a diff);
+# Item 23 is the third: the live session's road-strip rewrite and the asphalt tint took film_street.c from 586 to 637,
+# and the city branch was 200 of those lines. It now lives in film_street_city.c, calls the bus and the crossing from
+# there, and the switches it reads moved with it. On the pre-split tree this gate fails on the size line (637) and on
+# every city line below (film_street_city.o does not exist).
+#
+# Five claims, each of which fails on the old tree:
+#   * all four files are under the limit;
+#   * the lane's ten entry points are DEFINED, 5 in film_street.o (init, free, draw, lamp, train) and 5 in
+#     film_street_city.o (car, stand, cover, signmode, hydrant), and none in film_sets.o;
+#   * the two props entry points are defined in film_street_props.o and in neither of the other two, and the city TU
+#     — not film_street.c — is what references both of them (a comment move would pass a diff);
 #   * nine reference frames across rail/city/workshop, plus four props-probe frames with the bus and the beacons
 #     switched on, are byte-identical to the unsplit build;
 #   * the props are not a no-op: switching the bus repaints a quarter of the frame and switching the beacons repaints
@@ -38,32 +45,44 @@ mkdir -p "$OUT"
 fail=0
 n_sets=$(wc -l < tools/film_sets.c)
 n_street=$(wc -l < tools/film_street.c)
+n_city=$(wc -l < tools/film_street_city.c)
 n_props=$(wc -l < tools/film_street_props.c)
-echo "  files:   film_sets.c $n_sets lines, film_street.c $n_street lines, film_street_props.c $n_props lines (limit 600)"
+echo "  files:   film_sets.c $n_sets lines, film_street.c $n_street lines, film_street_city.c $n_city lines, film_street_props.c $n_props lines (limit 600)"
 [ "$n_sets"   -le 600 ] || { echo "  ERROR: film_sets.c is $n_sets lines — the lane did not leave"; fail=1; }
-[ "$n_street" -le 600 ] || { echo "  ERROR: film_street.c is $n_street lines — the props were not split"; fail=1; }
+[ "$n_street" -le 600 ] || { echo "  ERROR: film_street.c is $n_street lines — the city branch was not split"; fail=1; }
+[ "$n_city"   -le 600 ] || { echo "  ERROR: film_street_city.c is $n_city lines — the split moved the problem"; fail=1; }
 [ "$n_props"  -le 600 ] || { echo "  ERROR: film_street_props.c is $n_props lines — the split moved the problem"; fail=1; }
 
 LANE_SYMS=' T (film_set_(car|lamp|train|stand|cover|signmode|hydrant)|film_street_(init|free|draw))$'
 in_sets=$(nm -g --defined-only build/film_sets.o | grep -cE "$LANE_SYMS" || true)
 in_street=$(nm -g --defined-only build/film_street.o | grep -cE "$LANE_SYMS" || true)
-echo "  symbols: film_sets.o defines $in_sets lane entry points, film_street.o defines $in_street (of 10)"
+in_city=$(nm -g --defined-only build/film_street_city.o 2>/dev/null | grep -cE "$LANE_SYMS" || true)
+echo "  symbols: film_sets.o defines $in_sets lane entry points, film_street.o $in_street, film_street_city.o $in_city (5 + 5 = 10)"
 [ "$in_sets" -eq 0 ] || { echo "  ERROR: film_sets.o still defines the lane — the move is cosmetic"; fail=1; }
-[ "$in_street" -eq 10 ] || { echo "  ERROR: film_street.o is missing lane entry points"; fail=1; }
+[ "$in_street" -eq 5 ] || { echo "  ERROR: film_street.o must keep init, free, draw, film_set_lamp and film_set_train (5), not $in_street"; fail=1; }
+[ "$in_city" -eq 5 ] || { echo "  ERROR: film_street_city.o must define the five city switches (5), not $in_city — the branch did not move"; fail=1; }
+[ $((in_street + in_city)) -eq 10 ] || { echo "  ERROR: the lane has $((in_street + in_city)) of 10 entry points"; fail=1; }
 
 PROP_SYMS=' T (film_street_(bus|crossing))$'
 p_props=$(nm -g --defined-only build/film_street_props.o | grep -cE "$PROP_SYMS" || true)
 p_street=$(nm -g --defined-only build/film_street.o | grep -cE "$PROP_SYMS" || true)
-echo "  props:   film_street_props.o defines $p_props of 2 props entry points, film_street.o defines $p_street (must be 0)"
+p_city=$(nm -g --defined-only build/film_street_city.o 2>/dev/null | grep -cE "$PROP_SYMS" || true)
+echo "  props:   film_street_props.o defines $p_props of 2 props entry points; film_street.o $p_street, film_street_city.o $p_city (both must be 0)"
 [ "$p_props" -eq 2 ]  || { echo "  ERROR: film_street_props.o does not define film_street_bus and film_street_crossing"; fail=1; }
 [ "$p_street" -eq 0 ] || { echo "  ERROR: the bus or the crossing is still a body in film_street.c"; fail=1; }
+[ "$p_city" -eq 0 ]   || { echo "  ERROR: film_street_city.c defines a prop instead of calling it"; fail=1; }
 
-# And the city branch has to CALL them across the file boundary. The pre-split file drew the bus inline, so it
-# referenced nothing and this line reads 0 of 2 on the old tree even though both pictures were the same that day:
-# the split is only real if the draw comes from the other translation unit.
+# And the translation unit that DRAWS the city has to CALL the props across the file boundary; the bus call lives
+# with the city branch now. The pre-split file drew the bus inline, so it referenced nothing and these lines read
+# 0 of 2 on the old tree even though both pictures were the same that day: the split is only real if the draw comes
+# from the other translation unit, and only the city dispatch can reach it from film_street.c.
+r_city=$(nm -u build/film_street_city.o 2>/dev/null | grep -cE ' U (film_street_(bus|crossing))$' || true)
 r_street=$(nm -u build/film_street.o | grep -cE ' U (film_street_(bus|crossing))$' || true)
-echo "  callers: film_street.o references $r_street of 2 props entry points (called, not defined here)"
-[ "$r_street" -eq 2 ] || { echo "  ERROR: film_street.c does not call into film_street_props.c — the bodies are still here"; fail=1; }
+c_city=$(nm -u build/film_street.o | grep -cE ' U film_street_city$' || true)
+echo "  callers: film_street_city.o references $r_city of 2 props entry points; film_street.o references $r_street of 2 props (must be 0) and calls film_street_city $c_city time(s)"
+[ "$r_city" -eq 2 ]   || { echo "  ERROR: film_street_city.c does not call into film_street_props.c — the bodies are still here"; fail=1; }
+[ "$r_street" -eq 0 ] || { echo "  ERROR: film_street.c still references a prop — the call did not move with the city branch"; fail=1; }
+[ "$c_city" -eq 1 ]   || { echo "  ERROR: film_street.c does not dispatch to film_street_city.c — the branch is still here"; fail=1; }
 
 # Reference frames. Every distinct kind of shot: rail with each lamp state and one/two trains, city by day with the car
 # parked and driving, workshop under its crate wall. Split build on the left, the same sources unsplit on the right.
@@ -145,6 +164,7 @@ else
 fi
 
 if [ "$fail" -ne 0 ]; then echo "street_gate: FAIL"; exit 1; fi
-echo "street_gate: PASS (lane in three files all under the limit, 10 entry points in film_street.o and the bus and"
-echo "             crossing in film_street_props.o, 14 frames byte-identical to the unsplit build of the same sources,"
-echo "             the bus repainting $s_bus px and the beacons $s_beacon px, compiled-out control differs)"
+echo "street_gate: PASS (lane in four files all under the limit, 5 lane entry points in film_street.o + 5 in"
+echo "             film_street_city.o, the bus and crossing in film_street_props.o called from the city TU, 14 frames"
+echo "             byte-identical to the unsplit build of the same sources, the bus repainting $s_bus px and the"
+echo "             beacons $s_beacon px, compiled-out control differs)"

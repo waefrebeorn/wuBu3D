@@ -113,7 +113,7 @@ def main():
     #   B: down the road from behind the narrator, coach filling the far side
     #   C: low front three-quarter, the nose of the bus and its lamps
     set_ups = [
-        ((BUS[0] + 2.05, 1.35, BUS[1] + 2.55), (BUS[0] - 0.35, 1.05, BUS[1])),      # A the flank
+        ((BUS[0] + 4.10, 2.05, BUS[1] + 5.60), (BUS[0] + 0.10, 1.15, BUS[1] + 1.10)),  # A the flank, three-quarter
         (None, None),                                                              # B authored per beat below
         ((BUS[0] + 4.20, 1.05, BUS[1] + 4.60), (BUS[0] + 0.60, 1.15, BUS[1] + 1.40)),  # C the nose
     ]
@@ -190,7 +190,7 @@ def main():
                         bb["at"][0], bb["at"][1], bb["at"][0], bb["at"][1], bb["ayaw"],
                         40.0, 40.0, 0.0,
                         POSES[bb["pose"]], POSES["STAND"], 0,
-                        0.85, 14.0, 1.05,
+                        0.85, 14.0, 0.62,
                         bb["tag_a"], bb["panel"], bb["bus"]))
         f.write("};\n\n")
         f.write("static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };\n")

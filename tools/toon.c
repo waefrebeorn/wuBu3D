@@ -241,7 +241,7 @@ static void draw_tag(Frame *f, const char *s, int cx, int cy, int accent)
 /* the system panel: green terminal type on near-black, with the three lines the reference uses */
 static void draw_panel(Frame *f, const char *line1, const char *line2, const char *line3, int hot)
 {
-    const int W2 = 404, H2 = 176;
+    const int W2 = 330, H2 = 132;
     fill(hudbuf, W2, H2, 8, 12, 10);
     for (int x = 0; x < W2; ++x)
         for (int y = 0; y < 2; ++y) {
@@ -251,10 +251,12 @@ static void draw_panel(Frame *f, const char *line1, const char *line2, const cha
         }
     const uint8_t green[3] = { 120, 255, 150 }, red[3] = { 255, 120, 110 }, dark[3] = { 0, 0, 0 };
     const uint8_t *c = hot ? red : green;
-    if (line1) text_face_to_buffer(hudbuf, W2, H2, line1, 0.09f, 28.0f, c, dark, 1);
-    if (line2) text_face_to_buffer(hudbuf, W2, H2, line2, 0.38f, 28.0f, c, dark, 1);
-    if (line3) text_face_to_buffer(hudbuf, W2, H2, line3, 0.67f, 28.0f, c, dark, 1);
-    blit(f, hudbuf, W2, H2, (f->w - W2) / 2, (int)(f->h * 0.11f));
+    if (line1) text_face_to_buffer(hudbuf, W2, H2, line1, 0.10f, 22.0f, c, dark, 1);
+    if (line2) text_face_to_buffer(hudbuf, W2, H2, line2, 0.40f, 22.0f, c, dark, 1);
+    if (line3) text_face_to_buffer(hudbuf, W2, H2, line3, 0.70f, 22.0f, c, dark, 1);
+    /* 0.04, not 0.11: at 176 px tall and starting an eleventh of the way down, the plate sat on the presenter's
+       head in every panel shot. Smaller and higher clears a head that is centred. */
+    blit(f, hudbuf, W2, H2, (f->w - W2) / 2, (int)(f->h * 0.04f));
 }
 
 /* the glitch: bands of rows shifted sideways, plus a channel split, for a handful of frames */
@@ -348,7 +350,8 @@ int main(int argc, char **argv)
 
     CastLook james, wubu;
     cast_look_default(&james);
-    james.face = 2;                       /* the mouth is the animator's */
+    james.face = 2;
+    james.pattern = 1;                    /* checked cloth: the references all wear printed fabric */                       /* the mouth is the animator's */
     james.shirt[0] = 44; james.shirt[1] = 116; james.shirt[2] = 126;   /* teal: the room's walls are pale violet */
 
     /* WUBU, the agent: aluminium body, a flat cap of a head-top, no hair mass. Identity beyond colour is

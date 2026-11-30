@@ -48,15 +48,23 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                       float local, float dur, const Mesh *extra, V3 extra_pos);
 
 /* The lane's two props primitives, shared so a split does not copy them. `film_street_props.c` (item 22) draws
-   the bus and the crossing out of these two calls; every other prop in film_street.c is made of them as well.
+   the bus and the crossing out of these two calls; every other prop in the lane — rail, city, workshop — is made
+   of them as well.
    They are defined in film_street.c and declared here only because the props TU needs them: a second copy of
    "one box, six textured quads" is how two versions of the same prop start drifting apart. */
 void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided);
 void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
 
-/* The street's moving furniture (item 22): the school bus, and the crossing with its beacons. Two flags each and
-   no state of their own — the per-shot switches live in film_street.c, so the two translation units cannot
-   disagree about which shot is being drawn. `mode` 0 and `stripes`/`beacons` 0 draw nothing. */
+/* MAIN STREET (item 23): the city branch, moved whole out of film_street.c when that file hit 637 lines. The
+   per-shot switches it reads (stand, cover, sign shape, hydrant colours, centre line, crossing, bus, car
+   position) moved with it, so the two translation units cannot disagree about which shot is being drawn. */
+void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
+                      float local, const Mesh *extra, V3 extra_pos);
+
+/* The street's moving furniture (item 22): the school bus, and the crossing with its beacons. Two flags each
+   and no state of their own — the switches are read by their caller (film_street_city.c since item 23), so the
+   translation units cannot disagree about which shot is being drawn. `mode` 0 and `stripes`/`beacons` 0 draw
+   nothing. */
 void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beacons);
 void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode);
 /* the world behind the argument: buildings with windows and doors, trees, lamps, parked cars */

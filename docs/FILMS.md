@@ -75,3 +75,23 @@ available. A partial y4m for film 7 (107 complete frames) is on disk and will be
 - −13 LUFS / TP −1.0 / LRA 2 (`docs/AUDIO_LOUDNESS.md`, from three measured references);
 - one word per caption in the WHY lane, 2–3 word chunks in the story lane;
 - mean shot 3.0–3.5 s with at least one hold over 6 s.
+
+## Film 9 and 10 — production state (2026-11-30)
+
+| film | script | binary | render |
+|---|---|---|---|
+| 9 Why School Buses Are Yellow | 54.24 s, 1627 frames, 32 captions | clean | re-rendering after the rig/light/grade rebuild |
+| 10 Crosswalk (stripes, 1934 beacons) | built, gate clean | clean | queued behind film 9 — first render |
+
+Both now run on the same build: canonical rig, checked cloth front, no cast in the shadow map, planar contact shadow
+at road height, warm daylight grade, bloom threshold 0.92.
+
+What changed for these two films specifically, after ref 20 and ref 21 were studied:
+
+- **the cast is the platform's canonical rig** — one box per limb, flush, torso 2x2x1, head 2 studs wide;
+- **the shirt front is printed** — `mk_torso` pushes a 6x5 grid of abutting quads in two shades, so cloth reads as
+  check without a texture pipeline and without a single coplanar overlap;
+- **the grade is warm** — lift/gamma/gain on linear (cool shadow lift, warm highlights, +16% saturation) applied in
+  `film_post_frame`; every earlier street frame was neutral, which reads as grey-blue;
+- **bloom is thresholded** — 0.92 with strength 0.38, because a low threshold let the pale sky emit and bled a bright
+  row into every dark shape beneath it.

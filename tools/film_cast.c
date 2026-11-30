@@ -99,6 +99,40 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
                ink[0], ink[1], ink[2]);
 }
 
+/* A torso with a CHECKED CLOTH FRONT. The pack of skins in the references wear plaid, tweed and quilting, and a flat
+   tint is the single biggest reason our characters read as toys. This pushes five faces as plain quads and the front as
+   a small grid of abutting quads in two shades — abutting, not overlaid, so there is no coplanar pair to fight and no
+   1-pixel seam to draw. `mix` is 0 for a plain shirt. */
+static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
+{
+    const uint8_t r = col[0], g = col[1], b = col[2];
+    const uint8_t dr = (uint8_t)(r * 74 / 100), dg = (uint8_t)(g * 74 / 100), db = (uint8_t)(b * 78 / 100);
+    V3 p000 = v3(c.x - half.x, c.y - half.y, c.z - half.z), p111 = v3(c.x + half.x, c.y + half.y, c.z + half.z);
+    /* back, left, right, top, bottom */
+    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
+                           v3(p111.x, p111.y, p000.z), v3(p000.x, p111.y, p000.z), v3(0, 0, -1), r, g, b));
+    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p000.x, p000.y, p111.z),
+                           v3(p000.x, p111.y, p111.z), v3(p000.x, p111.y, p000.z), v3(-1, 0, 0), r, g, b));
+    mesh_push(m, quad_make(v3(p111.x, p000.y, p000.z), v3(p111.x, p111.y, p000.z),
+                           v3(p111.x, p111.y, p111.z), v3(p111.x, p000.y, p111.z), v3(1, 0, 0), r, g, b));
+    mesh_push(m, quad_make(v3(p000.x, p111.y, p000.z), v3(p000.x, p111.y, p111.z),
+                           v3(p111.x, p111.y, p111.z), v3(p111.x, p111.y, p000.z), v3(0, 1, 0), r, g, b));
+    mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
+                           v3(p111.x, p000.y, p111.z), v3(p000.x, p000.y, p111.z), v3(0, -1, 0), r, g, b));
+    /* front, in a grid */
+    const int NX = mix ? 6 : 1, NY = mix ? 5 : 1;
+    for (int iy = 0; iy < NY; ++iy)
+        for (int ix = 0; ix < NX; ++ix) {
+            float x0 = c.x - half.x + 2.0f * half.x * (float)ix / (float)NX;
+            float x1 = c.x - half.x + 2.0f * half.x * (float)(ix + 1) / (float)NX;
+            float y0 = c.y - half.y + 2.0f * half.y * (float)iy / (float)NY;
+            float y1 = c.y - half.y + 2.0f * half.y * (float)(iy + 1) / (float)NY;
+            int dark = mix ? (((ix + iy) & 1) == 0) : 0;
+            mesh_push(m, quad_make(v3(x0, y0, p111.z), v3(x1, y0, p111.z), v3(x1, y1, p111.z), v3(x0, y1, p111.z),
+                                   v3(0, 0, 1), dark ? dr : r, dark ? dg : g, dark ? db : b));
+        }
+}
+
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
  *
  * Roblox's own character specification gives the classic rig as: torso 2 x 2 x 1 studs, each arm 1 x 2 x 1, each leg
@@ -134,8 +168,10 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
                (uint8_t)(look->pants[2] * k / 100));
     }
     /* torso: 2 wide, 2 tall, 1 deep */
-    mk_box(m, v3(o.x, o.y + hy, o.z), v3(2 * hd + 0.008f * u, st, hd + 0.006f * u),
-           look->shirt[0], look->shirt[1], look->shirt[2]);
+    /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of
+       two coplanar top faces is a z-fight, and a torso wider than the arms exposes its own top face as a
+       bright strip either side of the head. */
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2 * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -144,6 +180,8 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
+        /* same height as the torso, abutting it: abutting coplanar faces side by side do not fight, overlapping ones
+           do. The head overhangs both by 4 mm and hides the seam. */
         mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd),
                (uint8_t)(look->shirt[0] * 96 / 100), (uint8_t)(look->shirt[1] * 96 / 100),
                (uint8_t)(look->shirt[2] * 96 / 100));

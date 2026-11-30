@@ -81,3 +81,20 @@ kerb and pavements paint over it. One ground routine, proven, instead of two whe
 
 Lesson: when a surface is missing, print the per-quad pixel count before touching a single light value. Three sessions
 of lighting work were spent on geometry that was never drawn.
+
+## Open artefact: the 1-px bright edge at the torso's top face
+
+Visible at the left and right of the head as a thin cyan rim, exactly along the torso's top-front edge.
+
+Ruled out by experiment, not by reasoning:
+
+| ruled out | test |
+|---|---|
+| coplanar arm/torso tops | arm dropped 1.2 cm and shortened 1.2 cm so the torso top overhangs it — line unchanged |
+| lighting contrast (bright top face vs front) | key cut 5.2 -> 3.1, fill 1.75 -> 1.15, ambient flattened 0.34/0.26 -> 0.46/0.40 — line unchanged and the SAME colour, so it is not a lit surface |
+| a coplanar leg/torso seam | head and hip junctions both overhang now and both other seams are gone |
+
+Because the colour does not move with the light, the remaining candidates are an unlit/emissive path or a
+post-process edge (the finish/AA pass or the glow term) writing one row where the mesh silhouette meets the sky.
+The next probe should read the pixel's provenance rather than its value: render with the glow pass disabled, then
+with `film_finish_frame` disabled, and see which one removes the line.
