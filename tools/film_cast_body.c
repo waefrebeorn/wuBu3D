@@ -134,8 +134,8 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
            8 mm and 14 mm are still inside the silhouette and cannot fight. */
         float fz = c.z + half.z + 0.008f;
         /* the strap: a band from the character's left shoulder to the right hip, kept inside the rounded corner */
-        uint8_t lr = (uint8_t)(r + (255 - r) * 22 / 100), lg = (uint8_t)(g + (255 - g) * 22 / 100),
-                lb = (uint8_t)(b + (255 - b) * 22 / 100);
+        uint8_t lr = (uint8_t)(r + (255 - r) * 7 / 100), lg = (uint8_t)(g + (255 - g) * 7 / 100),
+                lb = (uint8_t)(b + (255 - b) * 7 / 100);
         float bw = 0.16f * half.x, inset = 0.10f * half.x;   /* a strap is a strap, not half the shirt */
         mesh_push(m, quad_make(v3(c.x - half.x + inset, c.y + half.y - 0.04f * half.y, fz),
                                v3(c.x - half.x + inset + bw, c.y + half.y - 0.04f * half.y, fz),
@@ -151,7 +151,8 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
                                   than the strap it sits on and read as a hole punched through the chest -- the other half of
                                   what "z issues on the rectangle in chest" looked like. Cream reads as a badge at 8 mm and
                                   cannot be mistaken for a gap in the geometry. */
-                               v3(0, 0, 1), 236, 231, 216));
+                               /* a TAN patch, not paper: 236/231/216 read as a sticker pasted on the chest at 1x */
+                               v3(0, 0, 1), 208, 188, 156));
     }
 }
 
@@ -324,7 +325,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.52f;
+        float arad = hd * 0.46f;   /* slimmer: at 0.52 each arm was 30% of torso width and read as a flipper */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
         float ahh = 0.46f * u;
