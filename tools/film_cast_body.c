@@ -272,10 +272,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            at 1.00 hd, so the arms hung 0.87 hd -- 15 cm at human scale -- clear of the body. That is the "wings" defect
            visible in every clip, and the previous fix moved it from 3.14 to 2.45, which shortened the gap without closing
            it. Touch needs 1.00 + 0.58 = 1.58 hd; 1.45 overlaps by 0.13 hd as the comment intended all along. */
-        /* 1.62, not 1.45. At 1.45 the arm sat INSIDE the torso silhouette and, being 97% of the shirt colour, vanished --
-           "nobody has arms now". 1.62 puts the inner edge at 1.04 hd, just clear of the torso face at 1.00 hd: touching
-           without a wing gap. The colour drop below is what makes the seam read. */
-        float ax = o.x + (float)s2 * 1.62f * hd;
+        /* 2.62 hd, and the arithmetic that matters is the TORSO's: mk_torso takes HALF-EXTENTS and is called with
+           (2*hd, st, hd), so the torso's side face is at 2.0 hd, not 1.0. Every previous value was measured against 1.0:
+           3.14 left a 0.56 hd gap (the "wings"), 2.45 put the arm's inner edge 0.13 hd INSIDE the body (invisible), and
+           1.45/1.62 buried it completely ("nobody has arms"). Touch needs 2.0 + 0.58 = 2.58 hd; 2.62 sits just clear,
+           and the 84% colour split below draws the seam. */
+        float ax = o.x + (float)s2 * 2.62f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
