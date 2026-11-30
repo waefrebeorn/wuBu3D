@@ -22,6 +22,79 @@ Rules:
 
 ## DONE
 
+### 24. Two files were over the size gate at once - the figure left `film_cast.c` and the HUD left `toon.c` - DONE (`caac333`)
+
+`OPEN` was empty, so this run took the defect the tree proved: `make size_gate`, the first gate in `make check`, was
+red on **two** files - `tools/film_cast.c` at **620** lines (20 over) and `tools/toon.c` at **602** (2 over) - so every
+gate after it had stopped running for anyone. Both excesses were the live session's: the mood face and the cloth front
+in film_cast.c, and the per-shot truck/sway/push pass that took toon.c over. Neither file was padded; each held two jobs.
+
+**What was built.** `tools/film_cast_body.c` (**232** lines) holds the figure: `cast_build_body(m, o, s, look)` and the
+four builders only it uses (`build_hair`, `build_face`, `build_hair_style`, `mk_torso`). `film_cast.c` (**410**) keeps
+`struct FilmCast`, the skeleton, the skinning, the posing, the IK legs and the whole cast API; `cast_new` calls
+`cast_build_body` exactly once, across the file boundary. `tools/toon_hud.c` (**102**) holds the screen-space overlays -
+`hudbuf`, `blit`, `fill`, and `toon_hud_tag` / `toon_hud_panel` / `toon_hud_glitch` - and `toon.c` keeps the staging:
+actors, poses, the shot loop (**577** by publish time: the live session added its expressive-face pass to the file while
+this item was in flight, which is exactly the size pressure that opened it). Nothing was copied and nothing was inlined into a header; the props-model rule
+that a file may be split but a definition may not be duplicated holds here too.
+
+**`split_gate` - five claims, all of which fail on the pre-split tree.** Replayed by compiling the pre-split copies:
+620 and 602 lines; `cast_build_body` defined **0** times and referenced **0** times in `film_cast.o`; `toon_hud_*`
+defined **0** and referenced **0** in `toon.o` (no body object, no HUD object existed).
+
+- sizes for all four files;
+- `cast_build_body` is DEFINED in `film_cast_body.o` and called from `film_cast.o` **once** - a cross-TU call, which a
+  comment move cannot fake - and the four figure helpers stay file-local to the body;
+- the body object references **0** skinning/IK symbols: the cut did not go through the rig;
+- the three HUD entry points are defined in `toon_hud.o`, not in `toon.o`, and `toon.o` references them across the file
+  boundary (**1 of 3** at publish time - the glitch; the live session moved the nametag and panel call sites out of
+  `toon.c` after this gate was written, so the claim is `at least one`, and `hudprobe` is what proves all three still
+  paint);
+- four `why` frames byte-identical to `why_onepiece`, which is both splits inverted (`cat film_cast_body.c film_cast.c`,
+  `cat toon_hud.c toon.c`), the same built-not-stored baseline street_gate uses - plus `hudprobe`, which calls the three
+  overlays directly and counts what they paint, so `moved` and `still draws` are two measurements.
+
+**Two traps found by the gates, neither caused by the split.**
+
+1. The first full `make check` after it failed `street_gate` on a pixel **count**, with all 19 frames identical:
+   `switching the bus on hardly changed the frame (37267 px)`. Two causes. The live session's new per-shot camera sway is
+   a function of the global clock, so the props probe's paired shots no longer differ in *nothing but the switch* - the
+   handheld jitter was being counted as bus paint. The probe now builds with `TOON_NO_CAM_MOTION` (the shot camera stays
+   exactly as the shot list names it; the films keep the motion). And with the camera frozen the coach measures **22724**
+   px, not the 93733 the floor of 50000 was calibrated on: the coach was moved from x=-3.10 to x=-6.50 (its own comment:
+   at -3.10 the flank cut across the presenter at chest height), and that floor had been red on a correct picture since.
+   Verified by rebuilding the probe with the coach back at -3.10: **97200** px. The floor is now 15000 - 1.5x the
+   measurement, 75x dither - and the gate says in as many words that it is a floor, not a fingerprint.
+2. `split_gate` then failed once with all four frames reported as changed and every structural claim green. It was
+   comparing a `why` linked at 03:52 against a `why_onepiece` linked at 03:54 that had picked up a `film_post.c` edit made
+   in between: this tree is shared, and the live session was editing the very files being split. The split had changed
+   nothing - the two frames did not even come from the same sources. The gate now refuses to read that as a picture change - any source newer than either binary fails with
+   `the tree changed while the gate ran; re-run it`.
+
+**Gate (`make split_gate`) on the tree as published:**
+```
+  files:   film_cast.c 410 lines, film_cast_body.c 232 lines, toon.c 577 lines, toon_hud.c 102 lines (limit 600)
+  cast:    film_cast_body.o defines 1 of 1 entry point and keeps 4 of 4 figure helpers file-local; film_cast.o defines 0 (must be 0), keeps 0 figure helpers (must be 0) and calls cast_build_body 1 time(s)
+  rig:     film_cast_body.o references 0 skinning/IK symbols (must be 0)
+  hud:     toon_hud.o defines 3 of 3 entry points, toon.o defines 0 (must be 0) and references 1 of them (at least 1)
+  paint:   hudprobe: tag 16800 px, panel 43560 px, glitch 3984 bytes of 691200
+  frame:   why_sign_tag (why frame 60) 6beb2fb22d0872f84f743e933cb0f784  identical to the one-file build
+  frame:   why_incident (why frame 450) 11bb22f940c400b3c8022c76d3b03bc7  identical to the one-file build
+  frame:   why_city_wide (why frame 900) 5d1ee90832dbe42d522df37a5a40ca53  identical to the one-file build
+  frame:   why_city_close (why frame 1550) 97ac3dd0b4f9c9289e62ea8358a8f571  identical to the one-file build
+split_gate: PASS (film_cast.c 410 + film_cast_body.c 232, toon.c 577 + toon_hud.c 102, the body
+             object defines the only geometry entry point and calls no skin, the HUD object defines all three
+             overlays the host references, hudprobe paints tag/panel/glitch, 4 frames byte-identical to the
+             one-file build)
+```
+
+**Verified:** `make check` **EXIT=0**, every gate: pedantic **156 TUs / 0 warnings**; headers 57; size_gate PASS (largest
+`tools/film_cut.c` 538, 62 under); test_census 49/49; dead_modules 12 dormant, none new; alloc_check 602; include_check
+75; opaque_check 12/58; host_gate **26 passed**; abi_gate; lua_gate **51,094,467 B**; film_sky_gate; gait_gate **365.1 /
+365.1 mm** on the knee-locked control; street_gate PASS with the bus repainting **22863 px**, the repaint **14595 px**
+and the beacons **23660 px**; split_gate PASS; dof_gate; wet_gate; flags_gate (**2d17255d67f54bf3cff6e14e0d6d958e**);
+script_gate **11/11**; dupcheck **0**. `make wu3d && ./wu3d`: **586 passed, 0 failed**.
+
 ### 23. The lane outgrew the gate a third time — `tools/film_street.c` was 637 lines, and the city branch moved out — DONE (`5da9eba`)
 
 `OPEN` was empty, so this run took the defect the tree proved: `make size_gate`, the first gate in `make check`, failed
