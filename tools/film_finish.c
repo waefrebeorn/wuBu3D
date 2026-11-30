@@ -38,7 +38,7 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
             static const uint8_t cap_out[3] = { 6, 6, 10 };
             /* 0.74 of the height: in the lower third, above phone UI chrome, which is where all three references sit
                their type. Size is fit to length by text_face_fit, whose fractions were measured off them. */
-            text_face_fit(f, cap, 0.74f, 0.082f, 0.90f, cap_col, cap_out, 3, NULL);
+            text_face_fit(f, cap, 0.70f, 0.145f, 0.92f, cap_col, cap_out, 4, NULL);
         }
     }
     return dust_px;

@@ -58,7 +58,9 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode)
                                  { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
                                  { 0.62f, 0.12f, 0.12f },   /* 2 red */
                                  { 0.16f, 0.42f, 0.24f } }; /* 3 green */
-    V3 b = v3(-3.10f, 1.05f, -4.60f);
+    /* -6.50, not -3.10: at -3.10 the coach's flank filled the left third and cut across the presenter at chest
+       height, so the shot read as a character standing behind a yellow counter rather than a street with a bus in it */
+    V3 b = v3(-6.50f, 1.05f, -4.60f);
     film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 1.05f, 3.60f), body_c[mode & 3], 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.62f, b.z), v3(1.08f, 0.26f, 3.30f),
                           (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);

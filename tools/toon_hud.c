@@ -1,0 +1,102 @@
+/* toon_hud.c - see toon_hud.h. Screen-space overlays: a nametag, a system panel, a glitch tear.
+
+Each is drawn into a small RGB scratch buffer and blitted over the finished frame, after the tonemap, the way the
+captions are - which is why they do not belong in the world renderer and did not need one. Item 24 moved them out
+of toon.c: 602 lines against a 600-line gate, 90 of them this.
+*/
+#include "toon_hud.h"
+
+#include "../src/wu_text.h"
+
+
+
+/* ---- HUD -----------------------------------------------------------------------------------------
+
+   The reference films carry two devices that are not scenery and not captions: a name tag pinned over a
+   character's head, and a system panel floating in the world. Both are screen-space type with a plate
+   behind it, drawn after the tonemap like the captions are, and both are tiny buffers of pixels — a
+   renderer this shape does not need a UI framework to put a nametag over a head. */
+
+static uint8_t hudbuf[512 * 256 * 3];
+
+static void blit(Frame *f, const uint8_t *src, int sw, int sh, int x0, int y0)
+{
+    for (int y = 0; y < sh; ++y) {
+        int dy = y0 + y;
+        if (dy < 0 || dy >= f->h) continue;
+        for (int x = 0; x < sw; ++x) {
+            int dx = x0 + x;
+            if (dx < 0 || dx >= f->w) continue;
+            const uint8_t *s3 = src + ((size_t)y * sw + x) * 3;
+            uint8_t *d3 = f->rgb + ((size_t)dy * f->w + dx) * 3;
+            d3[0] = s3[0]; d3[1] = s3[1]; d3[2] = s3[2];
+        }
+    }
+}
+
+static void fill(uint8_t *buf, int w, int h, int r, int g, int b)
+{
+    for (int i = 0; i < w * h; ++i) { buf[i * 3] = (uint8_t)r; buf[i * 3 + 1] = (uint8_t)g; buf[i * 3 + 2] = (uint8_t)b; }
+}
+
+/* a nametag: dark plate, white type, one accent rule under it */
+void toon_hud_tag(Frame *f, const char *s, int cx, int cy, int accent)
+{
+    if (!s || !s[0]) return;
+    const int W2 = 300, H2 = 56;
+    if (cx - W2 / 2 < 0 || cx + W2 / 2 > f->w) return;   /* a tag cut by the frame edge reads as a mistake */
+    fill(hudbuf, W2, H2, 16, 17, 21);
+    for (int x = 0; x < W2; ++x) {              /* border */
+        for (int y = 0; y < 2; ++y) {
+            hudbuf[((size_t)y * W2 + x) * 3 + accent] = 190;
+            hudbuf[((size_t)(H2 - 1 - y) * W2 + x) * 3 + accent] = 190;
+        }
+    }
+    const uint8_t white[3] = { 246, 248, 250 }, dark[3] = { 10, 10, 12 };
+    text_face_to_buffer(hudbuf, W2, H2, s, 0.16f, 30.0f, white, dark, 2);
+    blit(f, hudbuf, W2, H2, cx - W2 / 2, cy - H2 / 2);
+}
+
+/* the system panel: green terminal type on near-black, with the three lines the reference uses */
+void toon_hud_panel(Frame *f, const char *line1, const char *line2, const char *line3, int hot)
+{
+    const int W2 = 330, H2 = 132;
+    fill(hudbuf, W2, H2, 8, 12, 10);
+    for (int x = 0; x < W2; ++x)
+        for (int y = 0; y < 2; ++y) {
+            uint8_t *p = hudbuf + ((size_t)y * W2 + x) * 3;
+            uint8_t *q = hudbuf + ((size_t)(H2 - 1 - y) * W2 + x) * 3;
+            p[0] = q[0] = hot ? 220 : 90; p[1] = q[1] = hot ? 60 : 220; p[2] = q[2] = hot ? 60 : 120;
+        }
+    const uint8_t green[3] = { 120, 255, 150 }, red[3] = { 255, 120, 110 }, dark[3] = { 0, 0, 0 };
+    const uint8_t *c = hot ? red : green;
+    if (line1) text_face_to_buffer(hudbuf, W2, H2, line1, 0.10f, 22.0f, c, dark, 1);
+    if (line2) text_face_to_buffer(hudbuf, W2, H2, line2, 0.40f, 22.0f, c, dark, 1);
+    if (line3) text_face_to_buffer(hudbuf, W2, H2, line3, 0.70f, 22.0f, c, dark, 1);
+    /* 0.04, not 0.11: at 176 px tall and starting an eleventh of the way down, the plate sat on the presenter's
+       head in every panel shot. Smaller and higher clears a head that is centred. */
+    blit(f, hudbuf, W2, H2, (f->w - W2) / 2, (int)(f->h * 0.04f));
+}
+
+/* the glitch: bands of rows shifted sideways, plus a channel split, for a handful of frames */
+void toon_hud_glitch(Frame *f, unsigned seed)
+{
+    for (int y = 0; y < f->h; ++y) {
+        unsigned h = (unsigned)(y >> 2) * 2654435761u + seed * 2246822519u;
+        if (((h >> 27) & 31) != 0) continue;         /* ~3% of the bands move: a tear, not a broken frame */
+        int dx = (int)((h >> 13) & 15) - 8;
+        if (!dx) continue;
+        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * 3;
+        for (int x = 0; x < f->w; ++x) {
+            int sx = x + dx;
+            if (sx < 0) sx = 0;
+            if (sx >= f->w) sx = f->w - 1;
+            row[x * 3] = row[sx * 3];
+            row[x * 3 + 1] = row[sx * 3 + 1];
+            row[x * 3 + 2] = row[sx * 3 + 2];
+        }
+        /* channel split on the same band */
+        if (((h >> 21) & 7) == 0)
+            for (int x = 1; x < f->w - 1; ++x) row[x * 3] = row[(x + 2) * 3];
+    }
+}

@@ -49,24 +49,28 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        grade, not a relight, so it costs one pass over the pixels and no render time. */
     {
         for (int p2 = 0; p2 < w * h; ++p2) {
-            /* 1.28 gain: every street frame measured 40-60 mean luma against the references' 90-120, so the films read
-               underexposed next to them. Gain first, then the look, so the grade is not fighting the exposure. */
-            float r = lin[p2 * 3] * 1.28f, g = lin[p2 * 3 + 1] * 1.28f, b = lin[p2 * 3 + 2] * 1.28f;
+            /* MEASURED (docs/THE_SAUCE.md): the references sit at mean luma 124-136 and use the full range; my frames measured
+               81-92 after a 1.28 gain. 1.62 is the step that lands in their band. Gain first, then the look. */
+            float r = lin[p2 * 3] * 1.62f, g = lin[p2 * 3 + 1] * 1.62f, b = lin[p2 * 3 + 2] * 1.62f;
             float L = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-            /* shadow tint: cool, with a small lift so black cloth is not a hole */
+            /* shadow tint: WARM. Cool shadows were the single biggest palette miss: measured against ref22 our frames
+               averaged (61,54,67) and (39,35,53) — blue-violet — while the reference's dark tones are (53,47,42) and
+               (14,12,13). Shadows go to a warm brown floor at a 1.00 : 0.89 : 0.79 ratio, which is the reference's. */
             float sh = 1.0f - (L < 1.0f ? L : 1.0f);
-            r += 0.012f * sh * (0.4f - r);
-            g += 0.010f * sh * (0.5f - g);
-            b += 0.022f * sh * (1.0f - b);
+            r += 0.030f * sh * (0.400f - r);
+            g += 0.030f * sh * (0.356f - g);
+            b += 0.030f * sh * (0.316f - b);
             /* highlight warmth */
             float hi = L * L;
             r *= 1.0f + 0.10f * hi;
             g *= 1.0f + 0.03f * hi;
             b *= 1.0f - 0.06f * hi;
             /* saturation */
-            r = L + (r - L) * 1.16f;
-            g = L + (g - L) * 1.16f;
-            b = L + (b - L) * 1.16f;
+            /* 1.42: measured saturation 0.25 against the references' 0.39-0.42. A 16% push cannot close a 60% gap on a
+               grey-blue base; the contrast has to come from the grade because the albedos are shared with other sets. */
+            r = L + (r - L) * 1.42f;
+            g = L + (g - L) * 1.42f;
+            b = L + (b - L) * 1.42f;
             lin[p2 * 3] = r < 0.0f ? 0.0f : r;
             lin[p2 * 3 + 1] = g < 0.0f ? 0.0f : g;
             lin[p2 * 3 + 2] = b < 0.0f ? 0.0f : b;

@@ -34,7 +34,7 @@
 #     — not film_street.c — is what references both of them (a comment move would pass a diff);
 #   * nine reference frames across rail/city/workshop, plus four props-probe frames with the bus and the beacons
 #     switched on, are byte-identical to the unsplit build;
-#   * the props are not a no-op: switching the bus repaints a quarter of the frame and switching the beacons repaints
+#   * the props are not a no-op: switching the bus repaints 22724 px of the frame and switching the beacons repaints
 #     a fifth, so the frames above are of a picture that contains them;
 #   * a build with the lane call compiled out (-DWU_NO_STREET_LANE) renders a different frame, so the comparison
 #     above is of a picture that contains the lane and not of a frame that would look the same without it.
@@ -142,14 +142,18 @@ check_props 105 beacon_off
 check_props 135 beacon_on
 
 # "And the props are actually there": the same binary, two shots that differ in nothing but the switch, counted on
-# the luma plane. A painted body is a quarter of this frame; dither between two frames is two levels.
+# the luma plane. This is a FLOOR, not a fingerprint: it says the switch reaches pixels, not how many pixels the coach
+# should cover. The floor was 50000 because the coach stood at x=-3.10 and filled a quarter of the frame, which is
+# exactly why it was moved - at -3.10 its flank cut across the presenter at chest height (see film_street_bus). At
+# x=-6.50 the same coach measures 22724 px of this 540x960 frame, and the old floor had been red on a correct
+# picture since the move. 15000 keeps a 1.5x margin over the measurement and is still 75x above dither.
 count_diff() { python3 tools/props_diff.py "$1" "$2"; }   # "<strong> <any> <total>"
 s_bus=$(count_diff     "$OUT/props_bus_off.split.y4m"    "$OUT/props_bus_yellow.split.y4m" | cut -d' ' -f1)
 t=$(count_diff         "$OUT/props_bus_off.split.y4m"    "$OUT/props_bus_yellow.split.y4m" | cut -d' ' -f3)
 s_repaint=$(python3 tools/props_diff.py "$OUT/props_bus_yellow.split.y4m" "$OUT/props_bus_green.split.y4m" | cut -d' ' -f1)
 s_beacon=$(python3 tools/props_diff.py "$OUT/props_beacon_off.split.y4m" "$OUT/props_beacon_on.split.y4m" | cut -d' ' -f1)
 echo "  count:   bus painted $s_bus of $t px, repaint (yellow -> green) $s_repaint px, beacons added $s_beacon px (>16 luma)"
-[ "$s_bus"    -gt 50000 ] || { echo "  ERROR: switching the bus on hardly changed the frame ($s_bus px) — the bus is not drawn"; fail=1; }
+[ "$s_bus"    -gt 15000 ] || { echo "  ERROR: switching the bus on hardly changed the frame ($s_bus px) - the bus is not drawn"; fail=1; }
 [ "$s_repaint" -gt 1000 ] || { echo "  ERROR: yellow and green buses render the same pixels — the mode is not connected"; fail=1; }
 [ "$s_beacon" -gt 5000 ] || { echo "  ERROR: switching the beacons on hardly changed the frame ($s_beacon px)"; fail=1; }
 

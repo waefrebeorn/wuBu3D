@@ -77,18 +77,30 @@ static void tree(Frame *f, Cam *cam, FilmSets *s, float x, float z, float h, int
 /* A parked car: body, cabin, four wheels. Reads at 12 m, which is all it has to do. */
 static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const float *paint, int facing)
 {
-    const float glassc[3] = { 0.30f, 0.40f, 0.46f };
-    const float tyre[3]   = { 0.07f, 0.07f, 0.08f };
+    /* A parked car: body, cabin, four wheels, bumpers, hubs. The first version was body+cabin+wheels in near-black
+       on near-black asphalt and came back as "that's not cars" — at phone size a vehicle reads by its LIGHT bands
+       (glass, bumper, hub) and by wheels that are actually darker than the road, not by its outline. */
+    const float glassc[3] = { 0.52f, 0.61f, 0.68f };
+    const float tyre[3]   = { 0.05f, 0.05f, 0.06f };
+    const float hub[3]    = { 0.62f, 0.62f, 0.60f };
+    const float bumper[3] = { 0.70f, 0.70f, 0.68f };
     float L = 4.10f, W = 1.78f;
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.62f, z), v3(W, 0.78f, L), paint, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.18f, z - facing * 0.15f), v3(W * 0.86f, 0.62f, L * 0.46f), glassc, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.50f, z - facing * 0.15f), v3(W * 0.80f, 0.10f, L * 0.42f), paint, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.66f, z), v3(W, 0.72f, L), paint, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.20f, z - facing * 0.15f), v3(W * 0.84f, 0.60f, L * 0.44f), glassc, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.51f, z - facing * 0.15f), v3(W * 0.80f, 0.12f, L * 0.40f), paint, 0);
+    /* bumpers at both ends: the strongest horizontal light line on a car seen from the side */
+    for (int i = 0; i < 2; ++i)
+        film_street_box_quads(f, cam, &s->wall_tex,
+                              v3(x, 0.42f, z + (i ? 1 : -1) * (L * 0.49f)), v3(W * 0.94f, 0.16f, 0.10f), bumper, 0);
     for (int i = 0; i < 4; ++i) {
-        float wx = x + (i & 1 ? 1 : -1) * (W * 0.48f);
-        float wz = z + (i & 2 ? 1 : -1) * (L * 0.32f);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.31f, wz), v3(0.16f, 0.62f, 0.62f), tyre, 0);
+        float wx = x + (i & 1 ? 1 : -1) * (W * 0.50f);
+        float wz = z + (i & 2 ? 1 : -1) * (L * 0.31f);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.30f, wz), v3(0.20f, 0.60f, 0.64f), tyre, 0);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.055f : -0.055f), 0.30f, wz),
+                              v3(0.10f, 0.26f, 0.26f), hub, 0);
     }
 }
+
 
 /* A lamp post with a warm head: the street's only warm light at the top of frame. */
 static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)

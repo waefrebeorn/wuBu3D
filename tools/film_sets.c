@@ -165,7 +165,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            2 cm up so the set's kerb and pavements paint over them. Suppressing them left the near ground to a
            hand-rolled grid whose tiles near the lens project to enormous screen coordinates and rasterise to nothing,
            which is why the road read as the clear colour. */
-        const float street_tint[3] = { 0.19f, 0.195f, 0.21f };
+        /* 0.30, warm: at 0.19 the asphalt rendered 12-30/255 and the bottom half of every frame was a black void the
+           viewer read as "floor gone". Asphalt under a daylight key is mid-grey, not near-black. */
+        const float street_tint[3] = { 0.300f, 0.288f, 0.272f };
         const float *gtint = street_set ? street_tint : s->one;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             float znext = cam->eye.z - step_m[si];

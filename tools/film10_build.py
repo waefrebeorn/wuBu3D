@@ -26,18 +26,18 @@ RATE = 48000
 os.makedirs(TMP, exist_ok=True)
 
 NARRATION = (
-    "The stripes on a crossing are not a decoration. "
-    "Britain had crossings before the paint. Two poles with orange globes. "
-    "Belisha beacons, from the 1934 Road Traffic Act. "
-    "They warned you that people crossed here. They did not make you stop. "
-    "October 1951, Slough High Street. The first zebra crossing in the world. "
-    "Named for the coat. "
-    "The paint is a legal status: on a zebra, the pedestrian goes first. "
-    "Which is why in Britain the stripes only appear where there are no signals. "
-    "Where there are lights, the lights do the telling. "
-    "America paints stripes anywhere, and they may not mean priority at all. "
-    "So the stripes are a law, drawn in white. "
-    "The Abbey Road cover is one of these. Four men, one law, painted down."
+    "Every evening, half past six, he waits at the crossing. "
+    "The bus he waits for stopped running years ago. "
+    "He knows that. He comes anyway. "
+    "The two poles went up before the paint did. "
+    "Orange globes. They only ever warned you. "
+    "Then somebody painted stripes, and the stripes said something else. "
+    "On the stripes, the one on foot goes first. That is the whole of it. "
+    "That is the reason he still comes out in the cold. "
+    "The cars stop. He crosses. He says thank you to nobody. "
+    "Then he walks back to the kerb and waits again. "
+    "It is the only thing in this town that still stops for him. "
+    "Half past six. Tomorrow."
 )
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
@@ -51,29 +51,28 @@ def b(text, name, pose="TALK", at=(-1.60, -2.90), cross=1, beacon=1, panel="", t
 
 
 BEATS = [
-    b("The stripes on a crossing are not a decoration.", "stripes", "POINT", (-1.60, -2.90), 1, 1,
-      tag_a="THE STRIPES"),
-    b("Britain had crossings before the paint. Two poles with orange globes.", "1934", "TALK", (-1.60, -2.90), 0, 1,
-      panel="BEFORE THE PAINT|TWO POLES|ORANGE GLOBES"),
-    b("Belisha beacons, from the 1934 Road Traffic Act.", "beacon", "POINT", (-1.60, -2.90), 0, 1,
-      tag_a="ROAD TRAFFIC ACT 1934"),
-    b("They warned you that people crossed here. They did not make you stop.", "globe", "SHRUG", (-1.60, -2.90), 0, 1,
-      panel="WARNED|DID NOT|COMPEL"),
-    b("October 1951, Slough High Street. The first zebra crossing in the world.", "1951", "TALK", (-1.60, -2.90), 1, 1,
-      panel="SLOUGH|31 OCT 1951|THE FIRST"),
-    b("Named for the coat.", "zebra", "TALK", (-1.60, -2.90), 1, 1, tag_a="ZEBRA"),
-    b("The paint is a legal status: on a zebra, the pedestrian goes first.", "priority", "POINT", (-1.60, -2.90), 1, 1,
-      panel="ON A ZEBRA|PEDESTRIAN|GOES FIRST"),
-    b("Which is why in Britain the stripes only appear where there are no signals.", "only", "TALK",
-      (-1.60, -2.90), 1, 1, panel="NO SIGNALS|NO STRIPES|TOGETHER"),
-    b("Where there are lights, the lights do the telling.", "signals", "POINT", (1.60, -2.90), 1, 0,
-      tag_a="THE LIGHTS TELL"),
-    b("America paints stripes anywhere, and they may not mean priority at all.", "elsewhere", "TALK",
-      (-1.60, -2.90), 1, 0, panel="ANYWHERE|NOT ALWAYS|PRIORITY"),
-    b("So the stripes are a law, drawn in white.", "paint", "POINT", (-1.60, -2.90), 1, 1,
-      panel="A LAW|DRAWN|IN WHITE"),
-    b("The Abbey Road cover is one of these. Four men, one law, painted down.", "road", "TALK", (-1.60, -2.90), 1, 1,
-      tag_a="ABBEY ROAD", frac=0.30),
+    # A STORY, not an entry. The first cut of this film narrated the history of the zebra crossing — beacons, the
+    # 1934 Act, Slough 1951 — and the note that came back was "listens like a wiki article bleh". The references are
+    # not explainers: they are one person, one want, and a turn. The facts were never the point; the crossing is.
+    b("Every evening, half past six, he waits at the crossing.", "waits", "STAND", (-1.60, -2.90), 1, 0,
+      tag_a="HALF PAST SIX"),
+    b("The bus he waits for stopped running years ago.", "bus", "TALK", (-1.60, -2.90), 1, 0,
+      panel="THE BUS|STOPPED|RUNNING"),
+    b("He knows that. He comes anyway.", "knows", "TALK", (-1.60, -2.90), 1, 0, tag_a="ANYWAY"),
+    b("The two poles went up before the paint did.", "poles", "POINT", (-1.60, -2.90), 0, 1,
+      panel="TWO POLES|NO PAINT|NO PROMISE"),
+    b("Orange globes. They only ever warned you.", "globes", "SHRUG", (-1.60, -2.90), 0, 1, tag_a="ONLY WARNED"),
+    b("Then somebody painted stripes, and the stripes said something else.", "paint", "TALK", (-1.60, -2.90), 1, 1,
+      panel="THEN|THE PAINT"),
+    b("On the stripes, the one on foot goes first. That is the whole of it.", "law", "POINT", (-1.60, -2.90), 1, 1,
+      panel="ON FOOT|GOES FIRST"),
+    b("That is the reason he still comes out in the cold.", "reason", "TALK", (-1.60, -2.90), 1, 1,
+      tag_a="THE REASON"),
+    b("The cars stop. He crosses. He says thank you to nobody.", "cross", "WALK", (1.60, -2.90), 1, 1, frac=0.30),
+    b("Then he walks back to the kerb and waits again.", "back", "STAND", (-1.60, -2.90), 1, 1, tag_a="AND WAITS"),
+    b("It is the only thing in this town that still stops for him.", "only", "TALK", (-1.60, -2.90), 1, 1,
+      panel="THE ONLY|THING THAT|STOPS"),
+    b("Half past six. Tomorrow.", "tomorrow", "STAND", (-1.60, -2.90), 1, 1, tag_a="TOMORROW"),
 ]
 
 
@@ -124,8 +123,8 @@ def main():
             # abstract pattern rather than a crossing. Wide enough to see both kerbs and the road either side.
             bb["cam"] = (ax_ * 0.3 + 0.4, 5.00, CROSS[1] + 8.20)
             bb["look"] = (ax_ * 0.3, 0.00, CROSS[1] - 0.60)
-            # the narrator is out of this shot: he stood in front of the stripes he is describing
-            bb["at"] = (40.0, 40.0)
+            # he stays IN shot: moving him off left empty frames with a panel and no subject, which reads as a missing
+            # model rather than a deliberate object shot
             bb["cross"] = 1          # the stripes ARE this shot: a crossing film with no crossing in frame
         elif i % 3 == 1:
             # B: eye level along the road, crossing and characters in the same frame

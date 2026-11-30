@@ -26,6 +26,8 @@
 #define TOON_HAS_HYDRANT 1
 #define TOON_HAS_CROSSWALK 1
 #define TOON_HAS_BUS 1
+/* a probe, not a film: the camera stays exactly where the shot list puts it, so a pair differs only in the switch */
+#define TOON_NO_CAM_MOTION 1
 #define TOON_SHOT_N 5
 #define TOON_W 540
 #define TOON_H 960
