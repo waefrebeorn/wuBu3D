@@ -481,6 +481,9 @@ int main(int argc, char **argv)
                     (double)pa.x, (double)pa.z, (double)cast_scale(A->c), (double)xlo, (double)xhi,
                     (double)ylo, (double)yhi, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z, (double)sh->fov);
         }
+        if (getenv("WU_MOUTH_DEBUG") && (fr.frame % 10) == 0)
+            fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
+                    (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
         actor_draw(A, &f, &c, pa, sh->ayaw, envA);
         actor_draw(B, &f, &c, pb, sh->byaw, envB);
         double pt2 = prof ? wu_now() : 0.0;
