@@ -464,6 +464,22 @@ int main(int argc, char **argv)
             }
         }
 
+        /* HARD BOUND ON THE EYE. Whatever produced it -- a framing fraction, a camera move, a script row -- no camera is
+           allowed to leave the world. The rail shots rendered a character alone on flat indigo with the eye 37 m from a set
+           6 m across, and film_build_set answered by drawing nothing and every strip writing zero pixels. Twenty metres is
+           outside every set in this build and inside the far plane; a camera that wants to be further is a bug, and it gets
+           pulled back along its own view ray rather than silently rendering a void. */
+        {
+            float bx = cam.eye.x - mark.x, by = cam.eye.y - mark.y, bz = cam.eye.z - mark.z;
+            float bd = sqrtf(bx * bx + by * by + bz * bz);
+            if (bd > 20.0f) {
+                float k2 = 20.0f / bd;
+                cam.eye = v3(mark.x + bx * k2, mark.y + by * k2, mark.z + bz * k2);
+                if (getenv("FILM_FRAMING_DEBUG"))
+                    printf("film_cut: eye %.1f m from the mark, clamped to 20 (was %.1f,%.1f,%.1f)\n",
+                           (double)bd, (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z);
+            }
+        }
         FilmShot drawn = sh;
         drawn.set = set_now;                                  /* the override decided above, before the light rig */
         /* Set, cast, shading and post are all film_draw's; the timeline only says which shot at which instant. */

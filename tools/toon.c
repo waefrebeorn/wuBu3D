@@ -369,6 +369,19 @@ int main(int argc, char **argv)
             cam[1] += (look[1] - cam[1]) * 0.10f;
             cam[2] += (look[2] - cam[2]) * 0.10f;
         }
+        /* HARD BOUND ON THE EYE (toon host). No camera leaves the world: the rail lane rendered a character on flat indigo
+           with the eye 37 m from a set six metres across, and film_build_set answered by drawing nothing. Twenty metres is
+           outside every set in this build, so anything further is a bug -- pull it back along its own view ray. */
+        {
+            float bx = cam[0] - look[0], by = cam[1] - look[1], bz = cam[2] - look[2];
+            float bd = sqrtf(bx * bx + by * by + bz * bz);
+            if (bd > 20.0f) {
+                float k3 = 20.0f / bd;
+                cam[0] = look[0] + bx * k3; cam[1] = look[1] + by * k3; cam[2] = look[2] + bz * k3;
+                if (getenv("FILM_FRAMING_DEBUG"))
+                    fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd);
+            }
+        }
         float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (dist < 0.05f) dist = 0.05f;
@@ -418,6 +431,19 @@ int main(int argc, char **argv)
            the character floating a few centimetres above the street. */
         const float stand_y = 0.034f;
         V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, stand_y, sh->az + (sh->bz - sh->az) * u);
+        /* THE ACTOR MUST STAND IN THE WORLD HE IS IN. Several rail shots stage the cast at (40.00, 40.00) -- a placeholder
+           mark, 56 m from a set six metres across -- so the camera followed him out there and the frame was a character on
+           flat indigo with every ground strip writing zero pixels. A mark that far from the set is not a position, it is a
+           missing value; the shot's own look point is the standing room it meant. */
+        {
+            float off = sqrtf(pa.x * pa.x + pa.z * pa.z);
+            if (off > 15.0f) {
+                if (getenv("FILM_FRAMING_DEBUG"))
+                    fprintf(stderr, "toon: actor staged %.0f m from the set at (%.1f,%.1f); moved to the shot's look point\n",
+                            (double)off, (double)pa.x, (double)pa.z);
+                pa.x = sh->cx; pa.z = sh->cz;
+            }
+        }
         V3 pb = v3(sh->cx, stand_y, sh->cz);
 
         frame_clear(&f, 34, 38, 46);
