@@ -24,7 +24,7 @@ is editing `src/wu_render.c`, `src/wu_shadow.c`, `src/wu_mesh*.c` and `tools/fil
 
 ## DONE
 
-### 25. `toon.c` was 621 lines and stopped every gate behind `size_gate` — the title block and the sky left — DONE (`CONTENT_HASH`)
+### 25. `toon.c` was 621 lines and stopped every gate behind `size_gate` — the title block and the sky left — DONE (`85ebe4c`)
 
 `OPEN` was empty, so this run took the defect the tree proved. `make size_gate`, the first gate in `make check`, was
 red on `tools/toon.c` at **621** (21 over), so everything after it — pedantic's 161 units through `script_gate` — had
