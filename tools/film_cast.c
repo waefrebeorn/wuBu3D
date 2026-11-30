@@ -316,154 +316,6 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
 }
 
 
-/* COMPOSITION, NOT JUST OCCLUSION.
-
-   Visibility says whether the subject is seen; it says nothing about whether something is standing where he reads. The rail
-   shot measured 0.98 visible and still had a lit green signal aspect directly behind the character's head, which reads as a
-   box balanced on his hat. That is not occlusion -- he is fully visible -- it is a strong-edged object sharing his
-   silhouette boundary at nearly the same depth.
-
-   This walks the boundary of the cast mask and asks, for each pixel: is there something within 1.5 m BEHIND the actor here
-   whose brightness jumps by more than 60 levels against him? Returns the fraction of boundary pixels that qualify. A clean
-   frame sits near zero; a lamp behind a head is a spike. */
-int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
-                          const uint8_t *scene_rgb, float *frac)
-{
-    if (!c || !cam || !scene || !scene_rgb || w < 4 || h < 4) return 0;
-    if (getenv("WU_CAST_YAW0")) yaw = 0.0f;
-    Frame m;
-    if (!frame_alloc(&m, w, h, 1)) return 0;
-    frame_clear(&m, 0, 0, 0);
-    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
-
-    /* THE QUESTION IS NOT "WHAT TOUCHES HIS OUTLINE". An edge walk answered that and returned zero on a frame with a lit
-       signal aspect reading as a box balanced on the character's hat, because the lamp was inside the screen area of his
-       silhouette -- showing through the notch between head and shoulders -- not beside it. What matters is the holes:
-       non-cast pixels enclosed by the body inside its own bounding box. Flood from the bbox border across everything that
-       is not the body; whatever the flood cannot reach is a hole, and a hole filled with something much brighter than the
-       actor is scenery wearing him as a frame. */
-    int x0 = w, x1 = -1, y0 = h, y1 = -1;
-    long body = 0;
-    double luma_sum = 0.0;
-    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-        int i = y * w + x;
-        if (m.zb[i] >= 1e29f) continue;
-        body++;
-        if (x < x0) x0 = x; if (x > x1) x1 = x;
-        if (y < y0) y0 = y; if (y > y1) y1 = y;
-        int b = i * 3;
-        luma_sum += 0.299 * scene_rgb[b] + 0.587 * scene_rgb[b + 1] + 0.114 * scene_rgb[b + 2];
-    }
-    if (body == 0 || x1 < x0) { frame_release(&m); return 0; }
-    float actor_luma = (float)(luma_sum / (double)body);
-
-    size_t n = (size_t)w * (size_t)h;
-    unsigned char *seen = (unsigned char *)calloc(n, 1);
-    if (!seen) { frame_release(&m); return 0; }
-    /* flood the outside of the body from the bbox border */
-    int *stack = (int *)malloc(n * sizeof(int));
-    if (!stack) { free(seen); frame_release(&m); return 0; }
-    long sp = 0;
-    for (int x = x0; x <= x1; ++x) {
-        int a = y0 * w + x, b = y1 * w + x;
-        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
-        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
-    }
-    for (int y = y0; y <= y1; ++y) {
-        int a = y * w + x0, b = y * w + x1;
-        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
-        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
-    }
-    while (sp > 0) {
-        int i = stack[--sp];
-        int x = i % w, y = i / w;
-        const int dx[4] = { 1, -1, 0, 0 }, dy[4] = { 0, 0, 1, -1 };
-        for (int k = 0; k < 4; ++k) {
-            int nx = x + dx[k], ny = y + dy[k];
-            if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
-            int j = ny * w + nx;
-            if (seen[j] || m.zb[j] < 1e29f) continue;
-            seen[j] = 1;
-            stack[sp++] = j;
-        }
-    }
-    /* BRIGHT THINGS TOUCHING THE OUTLINE FROM BEHIND. The crop of rail frame 1340 settles the geometry: the lit green aspect
-       is not enclosed by the silhouette at all, it sits just above the character's hair with the purple wall behind, which is
-       why every hole-based test returned zero while the frame plainly reads as a lamp balanced on his hat. So the test is
-       adjacency plus brightness: a boundary pixel whose OUTSIDE neighbour is much brighter than the actor and near enough to
-       be an object rather than sky. With the colour buffer fixed (actor luma 100-107, not the constant 37 of the six earlier
-       attempts) this can finally separate a lit lamp from a dusk wall.
-
-       IT DOES NOT. A 32-frame fleet sweep (tools/clutter_sweep.sh) puts the median at 8-11% of the outline with a maximum of
-       32%, and the lamp frame that motivated the whole thing measures 1.1% -- an order of magnitude BELOW a typical frame.
-       The measure responds to bright sky and neon beside the subject, not to objects behind him, and the single validated
-       pair was luck rather than calibration. Left in as a diagnostic; nothing gates on it. */
-    long edge = 0, bright_edge = 0;
-    float top_sl[6] = { 0 }, top_dz[6] = { 0 };
-    int top_x[6] = { 0 }, top_y[6] = { 0 }, top_n = 0;
-    {
-        const int off[4][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } };
-        for (int y = 1; y < h - 1; ++y) for (int x = 1; x < w - 1; ++x) {
-            int i = y * w + x;
-            if (m.zb[i] >= 1e29f) continue;
-            float cz = m.zb[i];
-            for (int k = 0; k < 4; ++k) {
-                int nx = x + off[k][0], ny = y + off[k][1];
-                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                int j = ny * w + nx;
-                if (m.zb[j] < 1e29f) continue;                 /* neighbour is body: not an outline pixel */
-                edge++;
-                float sz = scene->zb[j];
-                if (sz < cz - 0.3f || sz > cz + 5.0f) break;    /* in front (occlusion) or far sky */
-                int b = j * 3;
-                float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
-                if (sl > actor_luma + 45.0f) bright_edge++;
-                /* the six brightest things standing behind the outline, kept so a number can be argued with a
-                   pixel instead of a hedge. Contrast is what a viewer sees; the position names where to look. */
-                if (top_n < 6 || sl > top_sl[5]) {
-                    int q = (top_n < 6) ? top_n++ : 5;
-                    while (q > 0 && top_sl[q - 1] < sl) {
-                        top_sl[q] = top_sl[q - 1]; top_dz[q] = top_dz[q - 1];
-                        top_x[q] = top_x[q - 1]; top_y[q] = top_y[q - 1];
-                        --q;
-                    }
-                    top_sl[q] = sl; top_dz[q] = sz - cz; top_x[q] = nx; top_y[q] = ny;
-                }
-                break;
-            }
-        }
-    }
-
-    /* holes: inside the bbox, not body, not reachable from the border */
-    long hole = 0, hot = 0;
-    for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
-        int i = y * w + x;
-        if (m.zb[i] < 1e29f || seen[i]) continue;
-        hole++;
-        int b = i * 3;
-        float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
-        if (sl > actor_luma + 45.0f) hot++;
-    }
-    free(stack);
-    free(seen);
-    frame_release(&m);
-    if (getenv("WU_CLUTTER_DEBUG"))
-        printf("clutter-dbg: body %ld, bbox %d..%d x %d..%d, holes %ld hot %ld, outline %ld bright %ld, actor luma %.0f\n",
-               body, x0, x1, y0, y1, hole, hot, edge, bright_edge, (double)actor_luma);
-    if (getenv("WU_CLUTTER_TOP"))
-        for (int q = 0; q < top_n; ++q)
-            printf("clutter-top: (%d,%d) scene luma %.0f vs actor %.0f (contrast %+.0f) depth %+.2f m\n",
-                   top_x[q], top_y[q], (double)top_sl[q], (double)actor_luma,
-                   (double)(top_sl[q] - actor_luma), (double)top_dz[q]);
-    /* NO OUTLINE IS NOT NO CLUTTER, and it is not a zero either. The hole measure returns nothing on a body that
-       touches the frame edge -- rail shot 14 is one -- and the old `if (hole == 0) return 0;` made the probe fall
-       silent on exactly the frame it was written for: a lit signal aspect above the head read as clean because
-       nothing was printed. The outline is the primary measure now and it is reported whenever the mask drew a body. */
-    if (body == 0 || edge == 0) return 0;
-    if (frac) *frac = (float)bright_edge / (float)edge;
-    return 1;
-}
-
 /* HOW MUCH OF THE SUBJECT IS ACTUALLY SEEN.
 
    Two pixel heuristics failed before this: counting "ground strips wrote 0" called a legible frame world-less, and modal
@@ -627,3 +479,69 @@ int cast_draw_shift(FilmCast *c, Frame *f, Cam *cam, V3 shift)
     return c->posed.n;
 }
 
+
+/* COMPOSITION DIAGNOSTIC -- and a record of a failure worth keeping.
+ *
+ * Question: is something standing where the subject READS, not merely in front of him? A rail frame measured 0.98 visible
+ * with a lit green signal aspect reading as a box balanced on the character's hat: he was fully seen and badly composed.
+ *
+ * What was tried and what each attempt actually returned:
+ *   - edge walk, far window (5 m):  fleet median 8-11% of the outline "bright", maximum 32%, while the lamp frame that
+ *     motivated it measured 1.1%. It tracked bright sky and neon beside the subject, not objects behind him.
+ *   - holes enclosed by the silhouette: 1.4-1.8k holes on every frame, never a bright one. A 500-px crop showed why --
+ *     the lamp sits ABOVE the hair in open background, not inside a hole.
+ *   - edge walk, near window (1.5 m): lamp frames 0-9 bright pixels, clean control 2. Nothing shares the subject's depth
+ *     except his own shadow, so the window that includes the lamp also includes the sky.
+ *
+ * Root cause of the first six zeros was not the geometry at all: the caller read f->rgb BEFORE shade_pass ran, and the
+ * actor's mean luma came back as exactly 37.0 on every frame of every film. A constant, mistaken for a dark scene.
+ *
+ * RETIRED as a detector; kept because the numbers above are the calibration any future attempt should start from.
+ */
+int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
+                          const uint8_t *scene_rgb, float *frac)
+{
+    if (!c || !cam || !scene || !scene_rgb || w < 4 || h < 4) return 0;
+    Frame m;
+    if (!frame_alloc(&m, w, h, 1)) return 0;
+    frame_clear(&m, 0, 0, 0);
+    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
+
+    long body = 0, edge = 0, bright = 0;
+    double luma_sum = 0.0;
+    for (int i = 0; i < w * h; ++i) {
+        if (m.zb[i] >= 1e29f) continue;
+        body++;
+        int b = i * 3;
+        luma_sum += 0.299 * scene_rgb[b] + 0.587 * scene_rgb[b + 1] + 0.114 * scene_rgb[b + 2];
+    }
+    if (body == 0) { frame_release(&m); return 0; }
+    float actor_luma = (float)(luma_sum / (double)body);
+
+    const int off[4][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } };
+    for (int y = 1; y < h - 1; ++y) for (int x = 1; x < w - 1; ++x) {
+        int i = y * w + x;
+        if (m.zb[i] >= 1e29f) continue;
+        float cz = m.zb[i];
+        for (int k = 0; k < 4; ++k) {
+            int nx = x + off[k][0], ny = y + off[k][1];
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            int j = ny * w + nx;
+            if (m.zb[j] < 1e29f) continue;
+            edge++;
+            float sz = scene->zb[j];
+            if (sz < cz - 0.2f || sz > cz + 1.5f) break;
+            int b = j * 3;
+            float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
+            if (sl > actor_luma + 45.0f) bright++;
+            break;
+        }
+    }
+    frame_release(&m);
+    if (edge == 0) return 0;
+    if (frac) *frac = (float)bright / (float)edge;
+    if (getenv("WU_CLUTTER_DEBUG"))
+        fprintf(stderr, "clutter-dbg: body %ld outline %ld bright %ld actor luma %.0f\n",
+                body, edge, bright, (double)actor_luma);
+    return 1;
+}

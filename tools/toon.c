@@ -173,10 +173,11 @@ int main(int argc, char **argv)
            used. The row is copied once, placeholders are replaced with the shot's own look point, and every later consumer --
            camera, cast, shadow, debug -- sees the same corrected shot. */
         ToonShot shc = TOON_SHOT[fr.shot];
-        /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder, and a shot that writes one stages nobody: the snap
-           below moves it to the look point so the CAMERA does not fly out, not so a character walks on. The old
-           `staged` flag reported that as NO CAST STAGED and skipped the measurement; the row is drawn either way, so
-           the number now comes from the frame (toon_vis.c) rather than from the mark's coordinates. */
+        int placeholder = (sqrtf(shc.ax * shc.ax + shc.az * shc.az) > 15.0f &&
+                           sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > 15.0f);
+        /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder: no mark of the shot's own. The snap below puts the
+           cast at the look point so the camera has a target; `placeholder` says the position is the renderer's, which
+           is what lets the standing-room search move it and forbids it from touching an authored mark. */
         {
             float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
             float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
@@ -383,13 +384,10 @@ int main(int argc, char **argv)
            shadow-map resolution. NULL here means: cast no shadow, receive none. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
-        /* REFRAME A SHOT THAT HIDES ITS SUBJECT. The measurement existed for hours before it changed anything: it reported
-           "why shot 4: 0.01 visible" and a human still had to act. Here the number acts, at the last moment the camera is
-           still adjustable. On the first frame of a shot, if the authored camera puts the subject behind scenery, rotate the
-           eye around him in 25-degree steps and keep the first angle that clears 0.90. Each candidate renders the SET into a
-           scratch frame -- paid once per shot, not per frame. */
-        /* The chosen angle is remembered per shot: measuring on the first frame and applying it only to that frame meant the
-           subject was visible for one frame in sixty (0.98 then 0.01 on every frame after). */
+        /* REFRAME A SHOT THAT HIDES ITS SUBJECT: on the first frame of a shot, if the lens puts him behind scenery, orbit
+           the eye in 25-degree steps and keep the first angle clearing 0.90. Each candidate renders the SET into a scratch
+           frame -- once per shot, not per frame -- and the angle is remembered for the shot, because applying it to one
+           frame made the subject visible for one frame in sixty (0.98, then 0.01 on every frame after). */
         static float g_az_fix[128];
         static int g_az_done[128];
         if (toon_autofix_on() && sets && !g_az_done[fr.shot & 127]) {
@@ -412,6 +410,38 @@ int main(int argc, char **argv)
                     float vis = (float)seen / (float)(seen + hid);
                     if (vis > best_vis) { best_vis = vis; best_a = a; }
                     if (vis >= 0.90f) break;
+                }
+                /* STANDING ROOM. The angle search can fail: why's shot 1 stands the cast behind a building at all
+                   five angles (best 0.27, and the frame is a wall with a head above it). The mark is the other free
+                   variable, so when no angle clears 0.90 and the row carried no mark of its own, walk him toward the
+                   lens in half-metre steps and keep the first spot the lens can see. An authored mark is never
+                   moved -- that is the shot's statement, not the renderer's -- and a spot that makes him taller than
+                   95% of the frame is rejected by the same rule the framing check uses. */
+                if (best_vis < 0.90f && placeholder) {
+                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = best_a;
+                    float ex = sx + rx0 * cosf(a) - rz0 * sinf(a);
+                    float ez = sz + rx0 * sinf(a) + rz0 * cosf(a);
+                    Cam tc = cam_make(v3(ex, cam[1], ez), v3(look[0], look[1], look[2]), sh->fov, W, H);
+                    float dx = ex - pa.x, dz = ez - pa.z, dl = sqrtf(dx * dx + dz * dz);
+                    if (dl > 0.1f) {
+                        dx /= dl; dz /= dl;
+                        for (int si = 1; si <= 7; ++si) {
+                            V3 cand = v3(pa.x + dx * 0.5f * si, pa.y, pa.z + dz * 0.5f * si);
+                            long seen = 0, hid = 0, below = 0, fit = 0;
+                            float fh = 0.0f;
+                            frame_clear(&probe, 0, 0, 0);
+                            film_build_set(&probe, &tc, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, cand, sh->night);
+                            if (!cast_visibility(A->c, &tc, W, H, cand, sh->ayaw, &probe, &seen, &hid, &below, &fit, &fh))
+                                continue;
+                            float vis = (float)seen / (float)(seen + hid);
+                            if (vis >= 0.90f && fh <= 0.95f) {
+                                fprintf(stderr, "standing room: shot %d, no angle cleared it; mark moved %.1f m "
+                                                "toward the lens, subject %.2f visible\n",
+                                        fr.shot, 0.5 * (double)si, (double)vis);
+                                pa = cand; best_vis = vis; break;
+                            }
+                        }
+                    }
                 }
                 frame_release(&probe);
                 g_az_fix[fr.shot & 127] = best_a;
