@@ -27,6 +27,23 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
     film_build_set(f, cam, r->shot, r->sets, r->local, r->dur, r->glow_gain,
                    r->cast ? cast_mesh(r->cast) : NULL, shift, r->night);
 
+    /* SUBJECT VISIBILITY, measured against the SET ONLY -- this runs before the cast is drawn, so the scene depth here
+       contains no part of the actor and the comparison needs no epsilon to compensate for self-intersection. The same
+       probe in toon.c runs after the actor, where self-comparison shows up as a few millimetres and had to be filtered
+       out with a 10 cm threshold; here it is exact. */
+    if (r->cast && getenv("WU_VIS")) {
+        long seen = 0, hidden = 0, below = 0;
+        float fh = 0.0f;
+        if (cast_visibility(r->cast, cam, w, h, shift, f, &seen, &hidden, &below, &fh)) {
+            fprintf(stderr, "vis frame %d set %d local %.2f: %.2f visible (%ld/%ld) height %.2f, hidden %ld (%ld below midline)\n",
+                    (int)r->frame, r->shot->set, (double)r->local,
+                    (double)((float)seen / (float)(seen + hidden)), seen, seen + hidden, (double)fh, hidden, below);
+        } else {
+            fprintf(stderr, "vis frame %d set %d local %.2f: SUBJECT NOT IN FRAME\n",
+                    (int)r->frame, r->shot->set, (double)r->local);
+        }
+    }
+
     /* drawn after the set, before shading, so the character is lit and shadowed like the ground it stands on */
     if (r->cast) cast_draw_shift(r->cast, f, cam, shift);
 
