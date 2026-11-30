@@ -208,23 +208,6 @@ static void actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float o
 
 
 
-/* ONE SUN PER WORLD. The shot table carries light_strength and light_dist per shot, and on the street they drift:
-   0.42/14, 0.50/12, 0.55/11, 0.52/12, 0.55/11 ... 0.40/9. Every one of those is the same afternoon on the same street, so
-   every cut changed the sun -- which is exactly the "odd lighting" a viewer notices without being able to name it. A world
-   has one sun; a shot only chooses where to point the camera at it. Interior sets keep their own values, because a room
-   really does light differently from a street. */
-static float world_light_strength(int set, int night, float authored)
-{
-    if (set != 1) return authored;          /* interiors and other worlds author their own */
-    return night ? 0.42f : 0.52f;
-}
-
-static float world_light_dist(int set, int night, float authored)
-{
-    if (set != 1) return authored;
-    return night ? 14.0f : 12.0f;
-}
-
 static float env_at(const ToonShot *sh, float local)
 {
     if (sh->line < 0 || sh->line >= TOON_ENV_N) return 0.0f;
@@ -443,8 +426,8 @@ int main(int argc, char **argv)
 
         FilmLightReq lr;
         lr.set = sh->set; lr.night = sh->night;
-        lr.strength = world_light_strength(sh->set, sh->night, sh->light_strength);
-        lr.dist = world_light_dist(sh->set, sh->night, sh->light_dist);
+        lr.strength = film_world_light_strength(sh->set, sh->night, sh->light_strength);
+        lr.dist = film_world_light_dist(sh->set, sh->night, sh->light_dist);
         lr.key_gain = 1.0f; lr.bounce = 14.0f; lr.bounce_y = -1.0f;
         /* the key sits in front of whoever is talking, at head height and a little above: a key between two
            people at waist height lights the floor and leaves both faces in shadow, which is what the first

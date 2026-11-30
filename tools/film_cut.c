@@ -417,7 +417,36 @@ int main(int argc, char **argv)
            authored angle away and reframed every staged shot from the front — the eye-to-mark angle is the shot's. */
         if (cast && o.framing > 0.0f) {
             float az = atan2f(sh.cam[0] - mark.x, sh.cam[2] - mark.z);
-            cam = framing_cam(mark, o.framing, 0.0f, az, sh.fov_deg, W, H);
+            /* THE CAMERA MUST SEE ITS SUBJECT, AND THE WORLD BEHIND IT. A framing fraction is a claim about how tall the
+               subject is in frame; at small fractions it puts the eye tens of metres back, and the rail shots rendered a
+               character on flat indigo with the railway 37 m away and every ground strip writing zero pixels. The
+               silhouette test already existed here and only printed. Now it decides: try the authored framing, then
+               tighter ones, and take the first that actually frames the subject. The choice is cached per shot so the
+               camera does not change mid-shot. */
+            static float cached_frac = 0.0f;
+            static float cached_t0 = -1.0f;
+            if (k == k0 || cached_t0 != sh.t0) {
+                static const float tries[4] = { 0.0f, 0.34f, 0.50f, 0.66f };
+                float pick = o.framing;
+                for (int ti = 0; ti < 4; ++ti) {
+                    float f = (ti == 0) ? o.framing : tries[ti];
+                    Cam tc = framing_cam(mark, f, 0.0f, az, sh.fov_deg, W, H);
+                    int t1 = 0, b1 = 0, c1 = 0;
+                    long px1 = 0;
+                    float got1 = 0.0f;
+                    if (cast_silhouette(cast, &tc, W, H, place, &t1, &b1, &c1, &px1, &got1) &&
+                        got1 >= 0.18f && got1 <= 1.10f) {
+                        pick = f;
+                        break;
+                    }
+                }
+                cached_frac = pick;
+                cached_t0 = sh.t0;
+                if (pick != o.framing && getenv("FILM_FRAMING_DEBUG"))
+                    printf("film_cut: framing %.2f does not frame the subject; using %.2f\n",
+                           (double)o.framing, (double)pick);
+            }
+            cam = framing_cam(mark, cached_frac, 0.0f, az, sh.fov_deg, W, H);
             if (k == k0) {
                 /* self-check by silhouette: the framing is a claim about how tall the subject is in frame, so measure the
                    object-ID pass rather than trusting the arithmetic that produced the camera. The centre column is

@@ -185,3 +185,20 @@ int film_light_dof(const FilmShot *shot, DofParams *out)
     out->levels = levels;
     return 1;
 }
+
+/* ONE SUN PER WORLD. The shot table carries light_strength and light_dist per shot, and on the street they drift:
+   0.42/14, 0.50/12, 0.55/11, 0.52/12, 0.55/11 ... 0.40/9. Every one of those is the same afternoon on the same street, so
+   every cut changed the sun -- which is exactly the "odd lighting" a viewer notices without being able to name it. A world
+   has one sun; a shot only chooses where to point the camera at it. Interior sets keep their own values, because a room
+   really does light differently from a street. */
+float film_world_light_strength(int set, int night, float authored)
+{
+    if (set != 1) return authored;          /* interiors and other worlds author their own */
+    return night ? 0.42f : 0.52f;
+}
+
+float film_world_light_dist(int set, int night, float authored)
+{
+    if (set != 1) return authored;
+    return night ? 14.0f : 12.0f;
+}

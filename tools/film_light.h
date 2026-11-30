@@ -41,6 +41,13 @@ typedef struct {
    rig the CALLER owns (rig_free), or NULL. */
 WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r);
 
+/* ONE SUN PER WORLD. A street's shot table drifts its exposure from cut to cut (0.42/14, 0.50/12, 0.55/11 ... 0.40/9)
+   for what is the same afternoon on the same street, so every cut changed the sun. A world has one sun; a shot chooses
+   where to point the camera at it. Interior sets keep their own values, because a room really does light differently.
+   Moved out of toon.c so the rule lives with the rig it feeds; returns `authored` unchanged for every other set. */
+float film_world_light_strength(int set, int night, float authored);
+float film_world_light_dist(int set, int night, float authored);
+
 /* The part that cannot happen before the rig is applied: the exterior's sun is marked directional, which means its
    intensity is a radiance rather than the preset's distance-normalised value, and its position is a direction far away. */
 void film_light_after(Frame *f, const Cam *cam, int set, int night);
