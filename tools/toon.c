@@ -316,8 +316,11 @@ int main(int argc, char **argv)
            picture is always moving even when the actor is standing. */
         float cam[3] = { sh->cam[0], sh->cam[1], sh->cam[2] };
         float look[3] = { sh->look[0], sh->look[1], sh->look[2] };
-        float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
-        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+#ifndef TOON_NO_CAM_MOTION
+        /* GUARDED like the truck and the sway: a probe is not a film. props_probe.h compiles with
+           TOON_NO_CAM_MOTION because its shots are pairs that differ in nothing but one prop switch, and a camera
+           derived from the actors moves the bus and the beacons out from under that measurement (measured: the bus
+           repainted 181 px instead of its own area). The diagnostic keeps the camera the shot list names. */
         /* DERIVED FRAMING. The camera the shot list authors framed the figure at about 0.40 of frame height with the
            bottom half of the frame empty road, and WU_ACTOR_DEBUG showed it was not even aimed at the body (authored eye
            looking at a spot 1.5 m from where the actor is drawn). A character shot's subject is a fact - where the actor
@@ -340,6 +343,9 @@ int main(int argc, char **argv)
                 look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
             }
         }
+#endif
+        float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
+        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (dist < 0.05f) dist = 0.05f;
         float fx = dx / dist, fy = dy / dist, fz = dz / dist;
         float rx = fz, rz = -fx;                       /* horizontal right vector: cross(fwd, up) with up=+y */

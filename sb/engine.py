@@ -28,13 +28,9 @@ BEATS = [
     ("Final Image",    "III", 0.12, "the opening image, changed"),
 ]
 
-MEAN_SHOT = 1.154   # calibrated: 16 films, 30 fps, threshold 12 (docs/REF_CALIBRATED.tsv)   # HAND-COUNTED, 2026-11-30: 30 frames at 2 fps over the first 15 s of jizelle_patriot's short show
-                   # 10 distinct camera setups = 1.5 s per shot. That count is the anchor every detector gets checked
-                   # against. Two earlier values were wrong for opposite reasons: 1.409 came from a 2 fps sampler and
-                   # was right by luck (the shots are longer than the sampler's 0.5 s resolution); 1.04 came from a
-                   # threshold so low it counted motion as edits. Detectors only agree with the eye at ~1.5 s.
-# Length bands from the same 17 films. The shortest real film in the corpus is 58.7 s and the median is 100.9 s, so a
-# 46-second short is not "a short film" in this lane — it is outside it. The engine refuses to pretend otherwise.
+MEAN_SHOT = 1.185   # n=17 films, median 1.180 s, from docs/REF_CALIBRATED.tsv (30 fps, threshold 12,
+                  # merge window fps*0.35 compared as a float). Regenerate with tools/refsweep.sh and
+                  # carry it in with tools/corpus_propagate.py -- do not retype this number.
 BANDS = {"short": (58.7, 95.0), "standard": (94.9, 145.0), "long": (144.9, 480.0)}
 CAMERAS = ["face", "wide", "over_shoulder"]   # the engine never holds one angle for a whole beat
 

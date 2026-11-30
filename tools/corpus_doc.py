@@ -17,10 +17,30 @@ TSV = os.path.join(ROOT, 'docs', 'REF_CALIBRATED.tsv')
 OUT = os.path.join(ROOT, 'docs', 'REFERENCE_CORPUS.md')
 
 
+def excluded():
+    """Films measured but not part of the form, with the reason on record in docs/REF_EXCLUDED.tsv.
+
+    Two clips in this set are not street shorts: an AutoPose rig demo (3 cuts in 29.8 s) and a development log (28 cuts in
+    101.5 s). Averaging them in moved the corpus mean from 1.185 s to 1.636 s -- a 38% shift caused by two clips that are
+    not the thing being measured. Exclusion is a claim, so it lives in a file with a reason per row, not in a constant."""
+    out = set()
+    path = os.path.join(ROOT, 'docs', 'REF_EXCLUDED.tsv')
+    try:
+        with open(path) as f:
+            next(f, None)
+            for line in f:
+                p = line.split('\t')
+                if p and p[0].strip():
+                    out.add(p[0].strip())
+    except OSError:
+        pass
+    return out
+
+
 def main():
     rows = []
     with open(TSV) as f:
-        head = f.readline().split('\t')
+        head = f.readline().rstrip('\n').split('\t')
         for line in f:
             p = line.rstrip('\n').split('\t')
             if len(p) < len(head):
@@ -29,8 +49,9 @@ def main():
             rows.append({'id': r['id'], 'dur': float(r['duration_s']), 'cuts': int(r['cuts']),
                          'mean': float(r['mean_s']), 'luma': float(r['luma']), 'sat': float(r['sat'])})
 
-    used = [r for r in rows if r['cuts'] > 0]
-    dropped = [r for r in rows if r['cuts'] == 0]
+    ex = excluded()
+    used = [r for r in rows if r['cuts'] > 0 and r['id'] not in ex]
+    dropped = [r for r in rows if r['cuts'] == 0 or r['id'] in ex]
     means = [r['mean'] for r in used]
     durs = [r['dur'] for r in used]
     lumas = [r['luma'] for r in used]
