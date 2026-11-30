@@ -26,6 +26,14 @@ the failure mode; the envelope is measured, so it does both.
 #include "../src/wu_y4m.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_text.h"
+
+/* The projected silhouette is OFF by default. It draws the whole body flattened onto the road and, at the near-vertical
+   key these lenses use, the projection is a wide rectangle lying behind the feet -- a grey slab on the pavement, which is
+   what "odd lighting" looked like in the render. The contact blob does the grounding the silhouette was there for, and the
+   set's own shadow map still handles anything with a real footprint. Set to 1 to bring the projection back. */
+static int g_planar_shadow = 0;
+
+
 #include "../src/wu_text.h"
 #include "film_light.h"
 #include "film_post.h"
@@ -485,12 +493,20 @@ int main(int argc, char **argv)
            NOT on the street sets. Those hand the cast mesh to film_build_set and get a real shadow map, so the
            planar pass was a second shadow drawn on top of the first — and at the shallow angles these lenses use
            its projection clipped, leaving a spiked black shape lying across the pavement by the character's hand. */
+        /* The contact blob lives in the cast mesh (film_cast_body.c), not here: shadow_planar refuses to draw a projected
+           surface within 3 cm of its own plane -- 4, 6 and 20 mm all produced zero pixels, 36 mm drew -- so the gap under
+           the shoes cannot be closed by lowering the projection, and a hand-rolled raster through shade_tri_x drew nothing
+           in either winding. A shallow cone at the feet, inside the mesh, is the one path that works. */
         V3 ld = vnorm(v3(0.0f, -1.0f, -0.45f));
         /* The planar contact shadow is back ON for the street sets. It was disabled when the cast also sat in the
             shadow map — two shadows over each other, the planar one clipping into spikes. The cast is out of the map
             now (its self-shadow was the blocky mess), so this is the only shadow he has and it is the thing that
             stops him floating. */
         int outdoor_set = 0; (void)outdoor_set;
+        /* The shadow plane sat 3.6 cm above the road. That lift was there to stop the projected silhouette fighting the
+           pavement, but a shoe is thinner than a shoe-and-a-bit, so the figure stood on a shadow it was not touching:
+           a gap you read instantly as floating even when nothing else is wrong. 4 mm is above the road, below the
+           sole, and the renderer tests depth per pixel, so there is nothing to fight. */
         /* Only an actor the lens can see gets a shadow. A close-up on one of them still had the other's
            silhouette lying across the bottom of the frame, which reads as a hole in the floor. */
         {
@@ -498,11 +514,11 @@ int main(int argc, char **argv)
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.036f, 0.30f);
+                if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.004f, 0.30f);
             V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
             cam_project(&c, vb_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.036f, 0.30f);
+                if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.004f, 0.30f);
         }
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));

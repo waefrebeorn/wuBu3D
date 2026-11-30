@@ -196,6 +196,17 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     const float hy = 1.02f * u;           /* torso / arm centre height: 2 studs up */
     const float hd = 0.17f * u;           /* half a stud: limb half-width and torso half-depth */
 
+    /* CONTACT PATCH. A 2 mm slab of near-black under the feet, inside the cast mesh so it moves with him and depth-tests
+       against the road like every other part of him. shadow_planar will not draw a projected surface within 3 cm of its
+       own plane -- it skipped every attempt at 4, 6 and 20 mm and only drew at 36 mm -- so the gap under the shoes cannot
+       be closed by lowering the projection. A real quad at the feet sidesteps the contract entirely. */
+    /* two discs, not a box: a rectangle under the feet read as a plate of black glass. A 16-gon of 1 mm with a smaller
+       darker 16-gon on top gives the falloff a projected silhouette would have had, without the 3 cm lift it requires. */
+    /* mk_cone emits side faces only -- no caps -- so a flat cylinder is a sliver with nothing in it. A very shallow cone
+       (34 cm at the ground, 2 cm at 4 mm up) has real upward-facing geometry: it reads as a soft gradient blob, which is
+       the closest thing to a projected silhouette the primitives can give without one. */
+    mk_cone(m, v3(0.0f, 0.0040f, 0.05f), 0.30f, 0.020f, 0.0040f, 20, 46, 41, 46);
+
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float lx = o.x + (float)s2 * hd;
