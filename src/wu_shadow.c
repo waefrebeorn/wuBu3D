@@ -102,11 +102,20 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
     if (!f || !cam || !m) return -1;
     if (!m->q || m->n < 1) return 0;      /* nothing to project is not an error */
     float ly = light_dir.y;
-    if (fabsf(ly) < 1e-4f) return 0;                 /* a light parallel to the plane casts no shadow on it */
+    /* A planar shadow is the object projected along the light, so its size scales with 1/ly. At 1e-4 that factor is ten
+       thousand: a knee-high character casts a spike that crosses the frame and reads as a black shard between the legs.
+       It looked like a modelling defect for a long time and was this. A low sun genuinely does cast a long shadow, but
+       an unclipped projection is not a long shadow, it is a runaway one -- so below a grazing angle the shadow is
+       dropped rather than drawn wrong. */
+    if (fabsf(ly) < 0.20f) return 0;
     float d = clampf(darkness, 0.0f, 1.0f);
-    uint8_t col[3] = {(uint8_t)(22.0f * (1.0f - d) + 8.0f * d),
-                      (uint8_t)(24.0f * (1.0f - d) + 9.0f * d),
-                      (uint8_t)(30.0f * (1.0f - d) + 12.0f * d)};
+    /* The old palette interpolated 22 -> 8, so `darkness` moved the shadow between two shades of nearly black: on the
+       film's bright floor (254,236,231) it was a 93% darkening and read as a hole punched in the ground, and lowering
+       darkness changed nothing because both ends of the ramp were dark. A shadow is the floor with the key removed, not
+       a fixed black polygon, so the ramp starts high and darkness pulls it down. */
+    uint8_t col[3] = {(uint8_t)(104.0f * (1.0f - d) + 10.0f * d),
+                      (uint8_t)(106.0f * (1.0f - d) + 11.0f * d),
+                      (uint8_t)(116.0f * (1.0f - d) + 14.0f * d)};
     int drawn = 0;
     for (int i = 0; i < m->n; ++i) {
         V3 p[4];

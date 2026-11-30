@@ -50,6 +50,8 @@ void mk_box(Mesh *, V3 , V3 , uint8_t , uint8_t , uint8_t);
 void mk_sphere(Mesh *, V3 , float , int , int , uint8_t , uint8_t , uint8_t);
 /* Minkowski sum of an inner box and a sphere of radius rad: the loaf shape cartoon heads are built from. */
 void mk_rbox(Mesh *, V3 , V3 , float , int , uint8_t , uint8_t , uint8_t);
+/* Flat ellipse facing +Z: eyes, pupils, mouths -- things a face is drawn with rather than built from. */
+void mk_ellipse(Mesh *, V3 , float , float , int , uint8_t , uint8_t , uint8_t);
 void mk_capsule(Mesh *, V3 , float , float , int , int , uint8_t , uint8_t , uint8_t);
 void mk_cone(Mesh *, V3 , float , float , float , int , uint8_t , uint8_t , uint8_t);
 void mk_torus(Mesh *, V3 , float , float , int , int , uint8_t , uint8_t , uint8_t);

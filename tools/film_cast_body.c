@@ -67,10 +67,12 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ex = o.x + (float)s2 * 0.36f * hw;
         float ey = cy + 0.16f * hh;
-        mk_box(m, v3(ex, ey, fz + 0.004f * u), v3(0.17f * hw, 0.16f * hh, 0.006f * u),
-               white_ink[0], white_ink[1], white_ink[2]);
-        mk_box(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.009f * u),
-               v3(0.09f * hw, 0.12f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        /* Oval eye with a round pupil. The reference faces are big white ovals and this was a square: at 540 px a
+           square eye is the loudest "modelled toy" cue on the character, louder than the head shape was. */
+        mk_ellipse(m, v3(ex, ey, fz + 0.005f * u), 0.19f * hw, 0.20f * hh, 20,
+                   white_ink[0], white_ink[1], white_ink[2]);
+        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.010f * u), 0.095f * hw, 0.115f * hh, 16,
+                   ink[0], ink[1], ink[2]);
         /* one brow, thick enough to read, sitting above the eye */
         mk_box(m, v3(ex, ey + (0.30f + brow_dy) * hh, fz + 0.007f * u),
                v3(0.19f * hw, brow_h * hh * 1.6f, 0.006f * u), ink[0], ink[1], ink[2]);
@@ -78,8 +80,9 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
     mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.012f * u), v3(0.07f * hw, 0.07f * hh, 0.018f * u),
            (uint8_t)(skin[0] * 84 / 100), (uint8_t)(skin[1] * 80 / 100), (uint8_t)(skin[2] * 78 / 100));
     if (with_mouth)
-        mk_box(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.007f * u),
-               v3(mouth_w * hw, mouth_h * hh * 1.8f, 0.006f * u), ink[0], ink[1], ink[2]);
+        /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
+        mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.008f * u),
+                   mouth_w * hw, mouth_h * hh * 3.2f, 18, ink[0], ink[1], ink[2]);
 }
 
 
@@ -104,28 +107,30 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
                            v3(p111.x, p111.y, p111.z), v3(p111.x, p111.y, p000.z), v3(0, 1, 0), r, g, b));
     mesh_push(m, quad_make(v3(p000.x, p000.y, p000.z), v3(p111.x, p000.y, p000.z),
                            v3(p111.x, p000.y, p111.z), v3(p000.x, p000.y, p111.z), v3(0, -1, 0), r, g, b));
-    /* front, in a grid — a TARTAN, not a chessboard. Six by five squares at 74% contrast read as a quilt: the squares
-       are bigger than anything else on the character and the value swing is double what cloth does. A plaid is two
-       families of thin lines over a ground, so use a fine grid and only two or three close values. */
-    const int NX = mix ? 24 : 1, NY = mix ? 18 : 1;
-    for (int iy = 0; iy < NY; ++iy)
-        for (int ix = 0; ix < NX; ++ix) {
-            float x0 = c.x - half.x + 2.0f * half.x * (float)ix / (float)NX;
-            float x1 = c.x - half.x + 2.0f * half.x * (float)(ix + 1) / (float)NX;
-            float y0 = c.y - half.y + 2.0f * half.y * (float)iy / (float)NY;
-            float y1 = c.y - half.y + 2.0f * half.y * (float)(iy + 1) / (float)NY;
-            /* three close values: the crossing bands darkest, the single bands a shade down, the ground full */
-            /* THE LINES ARE THE PATTERN, NOT THE CELLS. The grid is 24x18, but the bands were keyed to %6 and %5, so
-               the eye counted four lines across and three down and read a coarse quilt no matter how fine the cells
-               got — which is why changing NX/NY alone changed nothing on screen. Four and three put the lines a
-               quarter and a third of the way across, and 86% instead of 74% is the value step cloth actually has. */
-            int band = mix ? (((ix % 4) == 0 && (iy % 3) == 0) ? 2 : (((ix % 4) == 0 || (iy % 3) == 0) ? 1 : 0)) : 0;
-            uint8_t cr = r, cg = g, cb = b;
-            if (band == 2) { cr = dr; cg = dg; cb = db; }
-            else if (band == 1) { cr = (uint8_t)(r * 94 / 100); cg = (uint8_t)(g * 94 / 100); cb = (uint8_t)(b * 95 / 100); }
-            mesh_push(m, quad_make(v3(x0, y0, p111.z), v3(x1, y0, p111.z), v3(x1, y1, p111.z), v3(x0, y1, p111.z),
-                                   v3(0, 0, 1), cr, cg, cb));
-        }
+    /* FRONT: flat cloth, one strap, one patch.
+       This was a plaid for a long time -- a 24x18 grid with bands every fourth and third cell. It was tuned three times
+       (cell size, band key, 74% -> 86% value step) and never stopped reading as a quilt, because the reference torsos
+       are not plaid at all: the frames show a flat uniform, a lighter strap across the chest and a small square patch.
+       The pattern was invented from a misread crop and then optimised instead of questioned. Flat is both correct and
+       cheaper: one quad instead of 432. */
+    mesh_push(m, quad_make(v3(p000.x, p000.y, p111.z), v3(p111.x, p000.y, p111.z),
+                           v3(p111.x, p111.y, p111.z), v3(p000.x, p111.y, p111.z),
+                           v3(0, 0, 1), r, g, b));
+    if (mix) {
+        /* the strap: a band hung from the character's left shoulder down to the right hip */
+        uint8_t lr = (uint8_t)(r + (255 - r) * 22 / 100), lg = (uint8_t)(g + (255 - g) * 22 / 100),
+                lb = (uint8_t)(b + (255 - b) * 22 / 100);
+        float bw = 0.42f * half.x;
+        mesh_push(m, quad_make(v3(p000.x, p111.y, p111.z + 0.002f), v3(p000.x + bw, p111.y, p111.z + 0.002f),
+                               v3(p111.x, p000.y + bw, p111.z + 0.002f), v3(p111.x - bw, p000.y + bw, p111.z + 0.002f),
+                               v3(0, 0, 1), lr, lg, lb));
+        /* and the patch: a small square on the strap, at chest height */
+        float pw = 0.30f * half.x, ph = 0.22f * half.y;
+        float px = c.x - 0.10f * half.x, py = c.y + 0.30f * half.y;
+        mesh_push(m, quad_make(v3(px - pw, py - ph, p111.z + 0.004f), v3(px + pw, py - ph, p111.z + 0.004f),
+                               v3(px + pw, py + ph, p111.z + 0.004f), v3(px - pw, py + ph, p111.z + 0.004f),
+                               v3(0, 0, 1), (uint8_t)(r * 72 / 100), (uint8_t)(g * 74 / 100), (uint8_t)(b * 76 / 100)));
+    }
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.

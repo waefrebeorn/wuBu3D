@@ -469,11 +469,11 @@ int main(int argc, char **argv)
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.036f, 0.52f);
+                shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.036f, 0.30f);
             V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
             cam_project(&c, vb_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
-                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.036f, 0.52f);
+                shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.036f, 0.30f);
         }
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));

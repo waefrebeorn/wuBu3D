@@ -213,3 +213,25 @@ void mk_rbox(Mesh *m, V3 c, V3 half, float rad, int seg, uint8_t r, uint8_t g, u
         }
     }
 }
+
+/* Flat ellipse, for the parts of a face that are drawn rather than built: eyes, pupils, mouths.
+ *
+ * A box cannot make an oval and a sphere cannot make a plate. The reference faces are large white ovals with a round
+ * pupil and a single thin mouth line, and every one of those was being faked with a rectangle -- at 540 px a square eye
+ * is the single most "modelled toy" cue on the whole character. Emitted as a triangle fan of degenerate quads (v3 == v2),
+ * which is the engine's existing one-primitive convention from the OBJ loader, so nothing downstream needs to change.
+ */
+void mk_ellipse(Mesh *m, V3 c, float rx, float ry, int seg, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (seg < 6) seg = 6;
+    if (seg > 64) seg = 64;
+    const V3 n = {0, 0, 1};
+    for (int i = 0; i < seg; ++i) {
+        float a0 = 6.28318530718f * (float)i / (float)seg;
+        float a1 = 6.28318530718f * (float)(i + 1) / (float)seg;
+        V3 v0 = v3(c.x, c.y, c.z);
+        V3 v1 = v3(c.x + rx * cosf(a0), c.y + ry * sinf(a0), c.z);
+        V3 v2 = v3(c.x + rx * cosf(a1), c.y + ry * sinf(a1), c.z);
+        mesh_push(m, quad_make(v0, v1, v2, v2, n, r, g, b));
+    }
+}

@@ -84,6 +84,20 @@ echo "  callers: film_street_city.o references $r_city of 2 props entry points; 
 [ "$r_street" -eq 0 ] || { echo "  ERROR: film_street.c still references a prop — the call did not move with the city branch"; fail=1; }
 [ "$c_city" -eq 1 ]   || { echo "  ERROR: film_street.c does not dispatch to film_street_city.c — the branch is still here"; fail=1; }
 
+# Shared tree, the trap item 24 paid for twice: another session edits these sources while a gate runs. Every
+# comparison below reads TWO binaries, and if a source is newer than either one of them, the two programs were not
+# built from the same tree - that is a false FAIL, and this gate has produced it (film2 linked at 07:34:01, then
+# film_cast_body.c was edited, then film2_unsplit linked at 07:35:32 with the new code). Say what happened instead of
+# blaming the split.
+for bin in ./why ./why_unsplit ./film2 ./film2_unsplit ./toon ./toon_unsplit; do
+    [ -x "$bin" ] || continue
+    stale=$(find tools src -name "*.[ch]" -newer "$bin" | head -3 | tr "\n" " ")
+    if [ -n "$stale" ]; then
+        echo "  ERROR: $stale is newer than $bin - the tree changed while the gate ran; re-run it"
+        fail=1
+    fi
+done
+
 # Reference frames. Every distinct kind of shot: rail with each lamp state and one/two trains, city by day with the car
 # parked and driving, workshop under its crate wall. Split build on the left, the same sources unsplit on the right.
 check_frame() { # check_frame <name> <frame> <split-bin> <unsplit-bin>
