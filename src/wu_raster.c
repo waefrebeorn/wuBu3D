@@ -56,7 +56,10 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
             if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;
             if (iz <= 0.0f) continue;
-            float z = 1.0f / iz;
+            /* ONE DIVISION PER PIXEL, replaced by an approximate reciprocal + one Newton step. divss costs ~11-13
+               cycles and is not pipelined; rcpss is 4 and the step brings it back to within an ulp of the same value.
+               At 518k pixels a frame this is the raster's single most repeated expensive instruction. */
+            float z = wu_rcp(iz);
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;
             f->zb[i] = z;

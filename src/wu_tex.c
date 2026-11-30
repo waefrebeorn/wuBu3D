@@ -17,13 +17,22 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
     int x0 = (int)x, y0 = (int)y;
     int x1 = x0 + 1 < t->w ? x0 + 1 : x0;
     int y1 = y0 + 1 < t->h ? y0 + 1 : y0;
-    float fx = x - (float)x0, fy = y - (float)y0;
+    /* FIXED POINT, 8.8 WEIGHTS. The source texels are uint8 and the frame is written as uint8, so the twelve float
+       multiplies and the twelve float->int conversions here were producing a value with eight bits of meaning from a
+       path carrying twenty-four. Eight-bit weights and a 32-bit accumulator are exact for 0..255 inputs (worst case
+       255*256*256 = 16.7M, well inside int), and the single division happens once at the end. */
+    int fx = (int)((x - (float)x0) * 256.0f + 0.5f);
+    int fy = (int)((y - (float)y0) * 256.0f + 0.5f);
+    if (fx < 0) fx = 0; if (fx > 256) fx = 256;
+    if (fy < 0) fy = 0; if (fy > 256) fy = 256;
+    const int ix = 256 - fx, iy = 256 - fy;
     const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * 3u;
     const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * 3u;
     for (int k = 0; k < 3; ++k) {
-        float a = (float)r0[x0 * 3 + k] * (1.0f - fx) + (float)r0[x1 * 3 + k] * fx;
-        float b = (float)r1[x0 * 3 + k] * (1.0f - fx) + (float)r1[x1 * 3 + k] * fx;
-        out[k] = (a * (1.0f - fy) + b * fy) * (1.0f / 255.0f);
+        int a = (int)r0[x0 * 3 + k] * ix + (int)r0[x1 * 3 + k] * fx;
+        int b = (int)r1[x0 * 3 + k] * ix + (int)r1[x1 * 3 + k] * fx;
+        int val = (a * iy + b * fy) >> 16;
+        out[k] = (float)val * (1.0f / 255.0f);
     }
     return 1;
 }

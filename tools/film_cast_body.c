@@ -217,7 +217,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float ax = o.x + (float)s2 * 3.0f * hd;      /* torso edge at 2*hd, arm centre one half-stud further */
+        /* GAP, the same trick that gave the legs a seam: at 3.0*hd with a full hd half-width the arm's inner face met
+           the torso's outer face exactly, and coplanar contact with a 18% value split does not read as an arm — it
+           reads as a wide shirt. Nudge the centre out and narrow the arm so background shows between them. */
+        float ax = o.x + (float)s2 * 3.14f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -226,7 +229,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* 82%, not 96%. At 96% of the shirt colour and flush against the torso the arms were not visible at all: the
        character read as a wide box with a head, and the silhouette that identifies this style was gone. The value
        split is what separates the arm from the body when there is no gap and no outline to do it. */
-    mk_box(m, v3(ax, o.y + hy, o.z), v3(hd, st, hd),
+    mk_box(m, v3(ax, o.y + hy, o.z), v3(hd * 0.86f, st, hd),
                (uint8_t)(look->shirt[0] * 82 / 100), (uint8_t)(look->shirt[1] * 82 / 100),
                (uint8_t)(look->shirt[2] * 86 / 100));
     }
