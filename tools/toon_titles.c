@@ -1,0 +1,89 @@
+/* toon_titles.c - see toon_titles.h.
+
+   Three devices, one rule: drawn after the tonemap, in pixels, over whatever the renderer produced.
+     * the caption line - ALWAYS on; it is the film's dialogue, bare type with an outline;
+     * the nametag plates - off in the films (TOON_TAG_PLATES=0): the references have no floating labels, and a
+       300 px plate over a head that projects 150 px from its neighbour covers the neighbour. The positioning code
+       is kept because the switch is how the diagnostic probes reach it;
+     * the diagnostic panel - off in the films (TOON_HUD_PANEL=0): the 330x132 dark plate with the red hot-rim
+       that I had been shipping AS the caption. A blown-up reference frame shows no plate anywhere.
+   Both switches default to 0, so the shipped frames are caption-only; titlesprobe is built twice, once with both
+   switches on, to prove the off paths are off and the on paths still paint. */
+#include "toon_titles.h"
+#include "toon_hud.h"
+
+#include "../src/wu_text.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#ifndef TOON_TAG_PLATES
+#define TOON_TAG_PLATES 0
+#endif
+#ifndef TOON_HUD_PANEL
+#define TOON_HUD_PANEL 0
+#endif
+
+#if TOON_TAG_PLATES
+/* Project an anchor and say whether it landed on the frame. A plate cut by the edge reads as a mistake, so the
+   caller drops it instead of drawing half a tag. */
+static int anchor(Frame *f, Cam *cam, V3 p, int *cx, int *cy)
+{
+    float sx, sy, sz;
+    V3 v = cam_view(cam, p);
+    cam_project(cam, v, &sx, &sy, &sz);
+    if (sz <= 0.0f) return 0;
+    *cx = (int)(sx + 0.5f); *cy = (int)(sy + 0.5f);
+    return *cx >= 0 && *cx < f->w && *cy >= 0 && *cy < f->h;
+}
+
+/* One plate. Stacked rather than side by side: two heads a metre apart project ~150 px apart and a 300 px plate
+   would cover its neighbour. */
+static int plate(Frame *f, Cam *cam, V3 at, const char *s, int accent)
+{
+    int cx, cy;
+    if (!s || !s[0]) return 0;
+    if (!anchor(f, cam, at, &cx, &cy)) return 0;
+    toon_hud_tag(f, s, cx, cy, accent);
+    return 1;
+}
+#endif
+
+#if TOON_HUD_PANEL
+/* "A|B|C" split in place: three lines of terminal type on the plate. */
+static int panel(Frame *f, const char *spec)
+{
+    char tmp[192];
+    if (!spec || !spec[0]) return 0;
+    snprintf(tmp, sizeof tmp, "%s", spec);
+    char *p1 = tmp, *p2 = strchr(tmp, '|'), *p3 = NULL;
+    if (p2) { *p2++ = 0; p3 = strchr(p2, '|'); if (p3) *p3++ = 0; }
+    toon_hud_panel(f, p1, p2, p3, 0);
+    return 1;
+}
+#endif
+
+int toon_titles_draw(Frame *f, const ToonTitles *q)
+{
+    int drawn = 0;
+    if (!f || !q) return 0;
+
+#if TOON_TAG_PLATES
+    drawn += plate(f, q->cam, q->a, q->tag_a, 0);
+    drawn += plate(f, q->cam, q->b, q->tag_b, 1);
+    drawn += plate(f, q->cam, q->c, q->tag_c, 2);
+#endif
+#if TOON_HUD_PANEL
+    drawn += panel(f, q->panel);
+#endif
+
+    /* The caption is NOT drawn before the tonemap: ACES eats the white and the type comes out grey. 0.755 down the
+       frame clears the mouth of a walking actor, and 0.070 tall is the size the references measure. */
+    if (q->cap && q->cap[0]) {
+        static const uint8_t cap_col[3] = { 255, 255, 255 };
+        static const uint8_t cap_out[3] = { 6, 6, 10 };
+        text_face_fit(f, q->cap, 0.755f, 0.070f, 0.88f, cap_col, cap_out, 3, NULL);
+        drawn += 1;
+    }
+    return drawn;
+}

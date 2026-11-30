@@ -1,0 +1,59 @@
+# What we are making: cartoons
+
+The engine is general. The output is **cartoons** — drawn characters, staged frames, timed motion, sound.
+
+"Roblox story short" is one popular instance of that form, and popularity is not a specification. It is what you get
+when the same construction is repeated often enough by enough accounts; the repetition makes a convention look like a
+rule. The references are evidence about what that convention currently is, not a law about what a cartoon can be.
+Where a reference disagrees with a measurement, the measurement wins. Where a measurement disagrees with the eye, the
+eye wins and the measurement gets fixed.
+
+## What is measured, and what each number changes
+
+| measurement | what it actually tells you about the drawing |
+|---|---|
+| **mean shot length** | the rhythm. It decides how many drawings you owe per minute and how much has to be readable at a glance |
+| **animation cadence** (share of frames that are new drawings) | whether motion is on ones, twos or held — limited animation reads as effort, full animation reads as fluidity, and the choice is a style |
+| **luma** | the value range. A cartoon at 65 is dark and moody; at 110 it is bright and flat |
+| **saturation** | how far the palette is pushed. 0.35 is muted and photographic; 0.61 is poster-like |
+
+## What the calibrated corpus says so far
+
+Measured at **30 fps, threshold 12** — the setting that reproduces the hand-counted 1.5 s mean shot. Frame rate and
+threshold are stated because a number without them is not a measurement; the same films read 1.44 s at 2 fps and
+2.31 s at 30 fps with the old threshold.
+
+| film | duration | cuts | mean shot | luma | sat | new drawings |
+|---|---|---|---|---|---|---|
+| jizelle_patriot | 53.1 s | 33 | 1.56 s | 65.1 | 0.401 | 95% (~28.5/s) |
+| 2126642634718323026 | 71.9 s | 60 | 1.18 s | 107.3 | 0.431 | — |
+| justblox12 | 108.6 s | 83 | 1.29 s | 109.7 | 0.490 | 93% (~28.0/s) |
+| roxisstory | 64.5 s | 49 | 1.29 s | 79.3 | 0.613 | — |
+| emilycarteas | 66.9 s | 66 | 1.00 s | 108.8 | 0.394 | — |
+
+**Mean shot is 1.0–1.6 s, not the 1.44 s the corpus claimed for weeks and not the 1.04 s I "corrected" it to.** The
+spread is real: emilycarteas cuts in a second, jizelle holds for a second and a half.
+
+**Saturation spans 0.39 to 0.61 and luma 65 to 110** — a factor of nearly two in colour push, so there is no single
+"correct" grade, only a range this lane lives inside.
+
+## The cadence number, with its caveat
+
+93–95% of frames differ from the previous one, which reads as ~28 new drawings per second at 30 fps — i.e. not
+limited animation on twos, but continuous change.
+
+**The caveat matters:** a frame-to-frame difference cannot tell a redrawn character from a moving camera or codec
+noise. So what this actually establishes is that *nothing holds still*, not that the characters are being redrawn 28
+times a second. Separating the two needs the difference measured inside a shot with a static camera, or a
+motion-compensated difference. Until then, treat 93–95% as "no held drawings visible", not as "animated on ones".
+
+## What is not measured yet
+
+- **pose-to-pose structure** — how many drawings a gesture is built from, and where the extremes sit
+- **silhouette readability** — whether the figure reads as a shape with the colour removed
+- **staging** — how much of the frame the figure occupies, and where the eyeline sits
+- **camera behaviour inside a shot** — locked off, drift, or move
+- **model construction** — how the character is built: parts, proportions, how the head is jointed
+
+These are the answers that decide whether what comes out is a cartoon rather than a render of boxes. They get measured
+from the corpus, on frames, by looking — not inferred from a style name.

@@ -33,6 +33,7 @@ the failure mode; the envelope is measured, so it does both.
 #include "film_sets.h"
 #include "film_cast.h"
 #include "toon_hud.h"
+#include "toon_titles.h"
 /* The host is one file; the film is a generated header. `make short` compiles the same host against another
    script, which is the whole point of keeping the edit out of the renderer. */
 #ifndef TOON_SCRIPT_FILE
@@ -549,48 +550,19 @@ int main(int argc, char **argv)
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));
 
-        if (sh->tag_a && sh->tag_a[0]) {
-            float sx, sy, sz;
-            V3 v = cam_view(&c, v3(pa.x, 2.28f, pa.z));
-            cam_project(&c, v, &sx, &sy, &sz);
-            /* tag plates OFF: the references have no floating labels, only the caption line */
-        }
-        if (sh->tag_b && sh->tag_b[0]) {
-            float sx, sy, sz;
-            V3 v = cam_view(&c, v3(pb.x, 2.30f, pb.z));
-            cam_project(&c, v, &sx, &sy, &sz);
-            /* stacked, not side by side: two heads a metre apart project ~150 px apart and a 300 px plate would
-               cover its neighbour */
-            
-        }
-        skip_contact_shadow: ;
-
-        if (sh->tag_c && sh->tag_c[0]) {
-            float sx, sy, sz;
-            V3 v = cam_view(&c, v3(sh->tagc[0], sh->tagc[1], sh->tagc[2]));
-            cam_project(&c, v, &sx, &sy, &sz);
-            
-        }
-        if (sh->panel && sh->panel[0]) {
-            /* "A|B|C" — one field in the generated header instead of a struct of strings */
-            char tmp[192];
-            snprintf(tmp, sizeof tmp, "%s", sh->panel);
-            char *p1 = tmp, *p2 = strchr(tmp, '|'), *p3 = NULL;
-            if (p2) { *p2++ = 0; p3 = strchr(p2, '|'); if (p3) *p3++ = 0; }
-            /* The "caption" I had been shipping was THIS: a 330x132 dark plate with a red hot-rim, drawn from the
-               shot's hud line. Blowing a reference frame up shows no plate anywhere — captions are bare type with a
-               thin outline. The panel is a diagnostic overlay, not part of the look. */
-            (void)p1; (void)p2; (void)p3;
-        }
-
+        /* TITLES. Moved to toon_titles.c (item 25): the caption line, the nametag plates and the diagnostic
+           panel. The references carry no plates and no panel, but the positioning lived in this loop; the device
+           now takes the head anchors and the strings and owns the switches. */
         {
+            ToonTitles tq;
             float cap_a = 0.0f;
-            const char *cap = film_caption_at(fl, t, &cap_a);
-            if (cap) {
-                static const uint8_t cap_col[3] = { 255, 255, 255 };
-                static const uint8_t cap_out[3] = { 6, 6, 10 };
-                text_face_fit(&f, cap, 0.755f, 0.070f, 0.88f, cap_col, cap_out, 3, NULL);
-            }
+            memset(&tq, 0, sizeof tq);
+            tq.cam = &c; tq.a = pa; tq.b = pb;
+            tq.c = v3(sh->tagc[0], sh->tagc[1], sh->tagc[2]);
+            tq.tag_a = sh->tag_a; tq.tag_b = sh->tag_b; tq.tag_c = sh->tag_c;
+            tq.panel = sh->panel;
+            tq.cap = film_caption_at(fl, t, &cap_a);
+            toon_titles_draw(&f, &tq);
         }
 
         float fade_in = 0.25f, fade_out = 0.5f;

@@ -1,0 +1,33 @@
+/* toon_titles.h - the title devices toon.c draws after the tonemap: the caption line, the nametag plates and
+   the diagnostic panel.
+
+   These are not scenery and not graphics: they are strings placed relative to the finished picture. The caption is
+   the live one (bare white type with a thin dark outline, 0.755 down the frame, because the references carry no
+   plate); the tag plates and the panel are OFF in the films - the references have no floating labels - but the code
+   that positioned them stayed in the staging loop, projecting three head anchors into an empty block per frame.
+
+   Item 25 moved the block out of toon.c: 621 lines against a 600-line gate, 43 of them this. The device reads no
+   shot list, no actor and no film - it takes the anchors and the strings - which is why it is a translation unit
+   and not another hundred lines of staging. */
+#ifndef TOON_TITLES_H
+#define TOON_TITLES_H
+
+#include "../src/wu_frame.h"
+#include "../src/wu_camera.h"
+#include "../src/wu_math.h"
+
+typedef struct {
+    Cam        *cam;      /* the frame's camera: the tag anchors are projected through it */
+    V3          a, b, c;  /* world anchors: actor A's head, actor B's head, a free tag point */
+    const char *tag_a;    /* NULL or "" when the shot carries no tag */
+    const char *tag_b;
+    const char *tag_c;
+    const char *panel;    /* "A|B|C" - one field in the generated header instead of a struct of strings */
+    const char *cap;      /* the caption line for this frame, from the film's cue list, or NULL */
+} ToonTitles;
+
+/* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and
+   no plates), so a caller can tell "nothing to draw" from "drew something". */
+int toon_titles_draw(Frame *f, const ToonTitles *q);
+
+#endif /* TOON_TITLES_H */
