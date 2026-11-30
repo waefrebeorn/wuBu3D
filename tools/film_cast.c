@@ -386,6 +386,48 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
             stack[sp++] = j;
         }
     }
+    /* BRIGHT THINGS TOUCHING THE OUTLINE FROM BEHIND. The crop of rail frame 1340 settles the geometry: the lit green aspect
+       is not enclosed by the silhouette at all, it sits just above the character's hair with the purple wall behind, which is
+       why every hole-based test returned zero while the frame plainly reads as a lamp balanced on his hat. So the test is
+       adjacency plus brightness: a boundary pixel whose OUTSIDE neighbour is much brighter than the actor and near enough to
+       be an object rather than sky. With the colour buffer fixed (actor luma 100-107, not the constant 37 of the six earlier
+       attempts) this can finally separate a lit lamp from a dusk wall. */
+    long edge = 0, bright_edge = 0;
+    float top_sl[6] = { 0 }, top_dz[6] = { 0 };
+    int top_x[6] = { 0 }, top_y[6] = { 0 }, top_n = 0;
+    {
+        const int off[4][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } };
+        for (int y = 1; y < h - 1; ++y) for (int x = 1; x < w - 1; ++x) {
+            int i = y * w + x;
+            if (m.zb[i] >= 1e29f) continue;
+            float cz = m.zb[i];
+            for (int k = 0; k < 4; ++k) {
+                int nx = x + off[k][0], ny = y + off[k][1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                int j = ny * w + nx;
+                if (m.zb[j] < 1e29f) continue;                 /* neighbour is body: not an outline pixel */
+                edge++;
+                float sz = scene->zb[j];
+                if (sz < cz - 0.3f || sz > cz + 5.0f) break;    /* in front (occlusion) or far sky */
+                int b = j * 3;
+                float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
+                if (sl > actor_luma + 45.0f) bright_edge++;
+                /* the six brightest things standing behind the outline, kept so a number can be argued with a
+                   pixel instead of a hedge. Contrast is what a viewer sees; the position names where to look. */
+                if (top_n < 6 || sl > top_sl[5]) {
+                    int q = (top_n < 6) ? top_n++ : 5;
+                    while (q > 0 && top_sl[q - 1] < sl) {
+                        top_sl[q] = top_sl[q - 1]; top_dz[q] = top_dz[q - 1];
+                        top_x[q] = top_x[q - 1]; top_y[q] = top_y[q - 1];
+                        --q;
+                    }
+                    top_sl[q] = sl; top_dz[q] = sz - cz; top_x[q] = nx; top_y[q] = ny;
+                }
+                break;
+            }
+        }
+    }
+
     /* holes: inside the bbox, not body, not reachable from the border */
     long hole = 0, hot = 0;
     for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
@@ -400,10 +442,16 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, const F
     free(seen);
     frame_release(&m);
     if (getenv("WU_CLUTTER_DEBUG"))
-        printf("clutter-dbg: body %ld px, bbox %d..%d x %d..%d, holes %ld, hot %ld, actor luma %.0f\n",
-               body, x0, x1, y0, y1, hole, hot, (double)actor_luma);
+        printf("clutter-dbg: body %ld, bbox %d..%d x %d..%d, holes %ld hot %ld, outline %ld bright %ld, actor luma %.0f\n",
+               body, x0, x1, y0, y1, hole, hot, edge, bright_edge, (double)actor_luma);
+    if (getenv("WU_CLUTTER_TOP"))
+        for (int q = 0; q < top_n; ++q)
+            printf("clutter-top: (%d,%d) scene luma %.0f vs actor %.0f (contrast %+.0f) depth %+.2f m\n",
+                   top_x[q], top_y[q], (double)top_sl[q], (double)actor_luma,
+                   (double)(top_sl[q] - actor_luma), (double)top_dz[q]);
     if (hole == 0) return 0;
-    if (frac) *frac = (float)hot / (float)hole;
+    /* the outline measure is the one that can see a lamp above a head; holes stay as a secondary signal */
+    if (frac) *frac = edge ? (float)bright_edge / (float)edge : (float)hot / (float)hole;
     return 1;
 }
 

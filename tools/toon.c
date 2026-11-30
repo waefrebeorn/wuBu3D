@@ -487,19 +487,6 @@ int main(int argc, char **argv)
             /* measure even when the row used the (40,40) placeholder: the snap already moved him to the look point, so he is
                drawn and must be measured. Gating this on `staged` suppressed exactly the shots that needed the number. */
             /* composition: what is standing right behind his outline */
-            {
-                /* the same rule as visibility: measure the actor who is actually on stage. Clutter was reading 0.00
-                   everywhere because it always walked A's silhouette, and A is not staged in most rail shots. */
-                float cf = 0.0f;
-                int okc = cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf);
-                float cf2 = 0.0f;
-                if (B->c && cast_boundary_clutter(B->c, &c, W, H, pb, &f, f.rgb, &cf2)) {
-                    if (!okc || cf2 > cf) { cf = cf2; okc = 1; }
-                }
-                if (okc)
-                    fprintf(stderr, "clutter frame %u shot %d: %.2f of silhouette boundary has high-contrast geometry just behind it\n",
-                            (unsigned)fr.frame, fr.shot, (double)cf);
-            }
             if (!got || (seen + hidden) == 0) {
                 /* A staged mark that shows nobody is a defect, and the line says which shot so a reader can look. */
                 fprintf(stderr, "vis frame %u shot %d: SUBJECT NOT IN FRAME\n", (unsigned)fr.frame, fr.shot);
@@ -525,6 +512,19 @@ int main(int argc, char **argv)
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
         film_post_frame(&f, lin, W, H, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
+        /* COMPOSITION, measured AFTER the frame is shaded and graded. Six earlier attempts read rgb before shade_pass ran,
+           which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant, not a
+           scene. The geometry was right all along; the colour was read from a buffer that had not been written yet. */
+        if (getenv("WU_VIS") && f.rgb) {
+            float cf = 0.0f, cf2 = 0.0f;
+            int okc = cast_boundary_clutter(A->c, &c, W, H, pa, &f, f.rgb, &cf);
+            if (B->c && cast_boundary_clutter(B->c, &c, W, H, pb, &f, f.rgb, &cf2)) {
+                if (!okc || cf2 > cf) { cf = cf2; okc = 1; }
+            }
+            if (okc)
+                fprintf(stderr, "clutter frame %u shot %d: %.2f of enclosed silhouette area is much brighter than the actor\n",
+                        (unsigned)fr.frame, fr.shot, (double)cf);
+        }
         if (prof) {
             double pt5 = wu_now();
             fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",
