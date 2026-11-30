@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* wu_film — see wu_film.h. */
 #include "wu_film.h"
 #include "wu_cut.h"
@@ -47,10 +48,24 @@ void film_free(WuFilm *f)
     free(f);
 }
 
+/* A film's shot list is sized at creation and does not grow, so a caller that adds one shot too many gets -1 -- and
+   almost no caller checks it. That is the "reader with no writer" failure in reverse: a *writer that fails* with no
+   reporter looks exactly like a film that simply had fewer shots, and the render comes out short with every assertion
+   passing. Counted and reported once on stderr instead. Growth is the real fix and needs the cut list to grow in step;
+   until then the limit is loud. */
+static int g_film_refused;
+
+int film_refused_shots(void) { return g_film_refused; }
+
 int film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot)
 {
     if (!f || !shot) return -1;
-    if (f->n >= f->cap) return -1;
+    if (f->n >= f->cap) {
+        if (g_film_refused++ == 0)
+            fprintf(stderr, "wu_film: shot %d REFUSED, record capacity %d is full — the film is now silently shorter "
+                            "than the script that built it\n", f->n, f->cap);
+        return -1;
+    }
     /* the cut is the authority on time: if it refuses the duration, the film refuses the shot, so the two lists can
        never disagree about how many shots exist */
     int idx = cut_add(f->cut, dur_s, hold);

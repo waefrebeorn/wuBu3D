@@ -154,6 +154,9 @@ void    film_free(WuFilm *f);
 
 /* Append a shot of dur_s seconds. Returns its index, or -1 when full or when dur_s <= 0. */
 int     film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot);
+/* Shots refused because the record was full. Non-zero means the film is shorter than the script that built it — which
+   used to be invisible, since film_add returned -1 and nearly every caller ignored it. */
+int     film_refused_shots(void);
 int     film_count(const WuFilm *f);
 float   film_duration(const WuFilm *f);
 int     film_fps(const WuFilm *f);
