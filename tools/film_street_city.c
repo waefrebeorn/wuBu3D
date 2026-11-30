@@ -182,8 +182,16 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* Albedo is in LINEAR units against a daylight rig that delivers ~8 units of irradiance to an upward face, so
        0.12 asphalt rendered at 240/255 (white). 0.017 renders at ~90 — the value a sunlit road actually reads.
        This is why every city frame looked washed: the palette was calibrated for the interior rig. */
-    const float asphalt[3] = { 0.016f, 0.017f, 0.019f };
-    const float walk[3]    = { 0.30f, 0.295f, 0.285f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+    /* BLUE-ish, not neutral. The road is the largest single surface in these shots (40% of the frame by palette share)
+       and it was (0.016, 0.017, 0.019) -- a chroma of 0.16, which no grade can rescue once it is 40% of the picture. At
+       (0.014, 0.016, 0.026) the same luminance reads as a cool night road at 0.46 chroma, and the wet-asphalt look is
+       what the reference shorts actually have. This is the albedo half of the saturation gap. */
+    const float asphalt[3] = { 0.014f, 0.016f, 0.026f };
+    /* WARM, not neutral. The pavement is the largest surface in these shots and it was (0.30, 0.295, 0.285): a chroma of
+       0.05, which is a grey card. The alphas of the reference films are not grey -- the concrete in them carries a warm
+       cast and the sky a cool one, and that split is most of what makes the palette read at all. 0.31/0.29/0.235 is 0.24
+       chroma at the same luminance. */
+    const float walk[3]    = { 0.31f, 0.29f, 0.235f };   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                           rendered at 240/255 and read as a white field */
     const float glass[3]   = { 0.30f, 0.44f, 0.62f };
     const float white[3]   = { 0.92f, 0.92f, 0.88f };

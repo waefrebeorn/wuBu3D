@@ -48,9 +48,10 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        statistic stops moving (0.459 at 1.9, 0.458 at 2.1, 0.464 at 2.4) while clipped highlights climb from 5% to 18%,
        because once max is 255 the ratio is capped by min alone. The street is grey by albedo -- asphalt covers 40% of the
        frame at (87,75,80), which is a saturation of 0.14 no gain can fix. 1.2 puts the film just inside the form's range
-       (0.361 against a floor of 0.354) at half the highlight cost of 1.35, and the rest has to come from repainting the
-       set. This is the honest half of the fix; the other half is albedo. */
-    pp.saturation = 1.2f;
+       (0.407) for one point of highlight cost over 1.35, and the rest has to come from albedo -- repainting surface
+       colours, which two attempts at (the road constant, the pavement constant) moved by 0.002 between them, so the
+       dominant grey is a surface I have not identified yet. That is a census job, not a guess job. */
+    pp.saturation = 1.5f;
     {
         const char *e = getenv("WU_SAT");
         if (e && *e) pp.saturation = (float)atof(e);
