@@ -27,8 +27,10 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
        height down the forehead and read as an orange helmet over the brows */
     /* narrow and taller: at 1.02 hw x 0.21 hh the mass rendered as a flat brim — a hard hat, not hair. A blocky
        head's hair is a cap that follows the skull and is inset from its corners, so the silhouette steps. */
-    mk_box(m, v3(o.x, top + 0.13f * hh, o.z - 0.02f * hdp), v3(hw * 0.92f, 0.19f * hh, hdp * 1.00f),
-           hair[0], hair[1], hair[2]);
+    /* Rounded, because the skull is: a box cap on a rounded head shows four square corners hanging over the curve,
+       which is the same barrel-on-a-lid read the head itself had before mk_rbox. */
+    mk_rbox(m, v3(o.x, top + 0.11f * hh, o.z - 0.02f * hdp), v3(hw * 0.94f, 0.20f * hh, hdp * 1.02f),
+            0.17f * hh, 6, hair[0], hair[1], hair[2]);
     /* a fringe: one shallow box over the brow, not the whole mass */
     mk_box(m, v3(o.x, top + 0.00f * hh, o.z + 0.92f * hdp), v3(hw * 0.94f, 0.07f * hh, 0.10f * hdp),
            hair[0], hair[1], hair[2]);
