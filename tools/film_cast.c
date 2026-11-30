@@ -344,7 +344,27 @@ int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, const Frame *
             if (cz >= 1e29f) continue;
             if (lo < 0) lo = y;
             hi = y;
-            if (scene->zb[i] < cz - 1e-3f) { hidden++; if (y >= h / 2) hidden_lo++; }
+            /* TEN CENTIMETRES, not a millimetre. The probe answered the question immediately: every "hidden" pixel on the
+               clean street shot has a depth gap of 0.005-0.047 m, because cast_visibility runs AFTER the actor is drawn --
+               so the scene depth at his own pixels IS him, off by a few millimetres from a different draw path. The 0.61
+               was measuring the cast against itself. A real occluder (a wall, a tree, the stand) stands hundreds of
+               millimetres or metres in front, so 0.10 m separates "self" from "something else" with room on both sides. */
+            if (scene->zb[i] < cz - 0.10f) {
+                hidden++;
+                if (y >= h / 2) hidden_lo++;
+                if (getenv("WU_VIS_PROBE")) {
+                    /* worst offender, in depth terms: one pixel, named, with both numbers. The point of a probe is to be
+                       decisive -- after two guesses at what "hidden above the midline" meant, this prints the pixel and the
+                       two depths so the answer is read rather than reasoned about. */
+                    float dz = cz - scene->zb[i];
+                    static float worst = -1.0f;
+                    if (dz > worst) {
+                        worst = dz;
+                        printf("vis-probe: pixel (%d,%d) cast z %.3f scene z %.3f (gap %.3f) of frame %dx%d\n",
+                               x, y, (double)cz, (double)scene->zb[i], (double)dz, w, h);
+                    }
+                }
+            }
             else { seen++; if (y >= h / 2) seen_lo++; }
         }
     }
