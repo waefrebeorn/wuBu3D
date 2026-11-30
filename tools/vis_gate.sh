@@ -4,8 +4,11 @@
 # The one QA signal in this build validated against frames a human looked at: 0.98 on a legible medium shot, 0.25 on a
 # head-over-a-wall frame, 0.01 on the shot that shipped as scenery with a rumour of a person in it. Healthy shots measure
 # 0.85-0.98 and their hidden pixels are almost entirely below the midline (the ground at the feet); failures measure 0.01-0.28.
-# The threshold is 0.50: far below every healthy shot and far above every real failure, chosen to sit in the empty space
-# between two clusters rather than at their edge.
+# The threshold is 0.75, and it moved because the measurement got honest: the silhouette used to be rasterised UNROTATED
+# (m4_trs(place, 0, 1)), so an actor facing any other way was measured as a different body and healthy frames scored
+# 0.57-0.65. With yaw applied the fleet samples 0.89-1.00 across four films and twelve shots, so 0.75 sits in the gap
+# below the healthy minimum and far above the real failures (0.01-0.28). A floor inherited from the unrotated build would
+# pass a shot where a third of the subject is hidden.
 #
 # Reframing is ON by default, so this gate tests the film as it actually renders. WU_NO_AUTOFIX=1 shows what it would score
 # without the reframe -- useful when asking whether a shot got better or just moved.
@@ -21,7 +24,7 @@
 # film that yields no real reading at all also fails; "nothing measured" is not "nothing wrong".
 set -u
 N=${1:-6}
-FLOOR=0.50
+FLOOR=0.75
 COVER=95
 fail=0
 worst=1.0

@@ -16,7 +16,7 @@ for bin in film2 why toon film10; do
         line=$(WU_VIS=1 ./$bin /tmp/vs.y4m /tmp/vs.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis')
         printf '%-8s %-6s %-6s %s\n' "$bin" "$f" \
             "$(printf '%s' "$line" | sed -n 's/.*shot \([0-9]*\).*/\1/p')" \
-            "$(printf '%s' "$line" | sed -n 's/^vis frame [0-9]* shot [0-9]*: \([0-9.]*\) visible.*/\1/p')"
+            "$(printf '%s' "$line" | sed -n 's/.*: \([0-9.]*\) visible.*/\1/p')"
         i=$(( i + 1 ))
     done
 done
