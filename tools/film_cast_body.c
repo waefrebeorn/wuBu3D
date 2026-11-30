@@ -16,7 +16,10 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
     /* Sits ON the head build_body makes: top face at 4 studs + 2 head halves = 1.96, hair mass centred just under it.
        The old hard-coded 1.52 was the head centre of a model that no longer exists, so the hair rendered as an orange
        block THROUGH the middle of the face — the "nose" the close-up showed was a hair cube. */
-    const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
+    /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
+       wide -- the skull was PHYSICALLY WIDER THAN THE CHEST, which is the bobblehead read the user kept naming. All three
+       builders (hair, face, body) share these constants, so they stay aligned; 0.52 u wide is 76% of the chest. */
+    const float st = 0.34f * u, hw = 0.280f * u, hh = 0.235f * u, hdp = 0.150f * u;
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     /* A MASS with locks, not twelve pebbles. The cluster below was twelve boxes of 0.075 head-heights, nearly all of
        them buried in the skull: at phone size the character read as BALD with an orange sliver on top. Hair is a
@@ -32,7 +35,9 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
     mk_rbox(m, v3(o.x, top + 0.11f * hh, o.z - 0.02f * hdp), v3(hw * 0.94f, 0.20f * hh, hdp * 1.02f),
             0.17f * hh, 6, hair[0], hair[1], hair[2]);
     /* a fringe: one shallow box over the brow, not the whole mass */
-    mk_box(m, v3(o.x, top + 0.00f * hh, o.z + 0.92f * hdp), v3(hw * 0.94f, 0.07f * hh, 0.10f * hdp),
+    /* THE CAP IS A FIXED THICKNESS IN WORLD UNITS. It was 0.07 * hh, so shrinking the skull made the cap a 2 mm sheet
+       that disappeared inside it -- the hero lost his hat the moment his head got smaller. 0.09 u of slab, lifted clear. */
+    mk_box(m, v3(o.x, top + 0.055f * u, o.z + 0.30f * hdp), v3(hw * 1.02f, 0.09f * u, 0.95f * hdp),
            hair[0], hair[1], hair[2]);
     static const float lock[9][3] = {
         {  0.00f, 0.30f,  0.06f }, { -0.40f, 0.20f,  0.10f }, {  0.40f, 0.22f,  0.08f },
@@ -51,7 +56,10 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
 static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin, int mood)
 {
     /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep. */
-    const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
+    /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
+       wide -- the skull was PHYSICALLY WIDER THAN THE CHEST, which is the bobblehead read the user kept naming. All three
+       builders (hair, face, body) share these constants, so they stay aligned; 0.52 u wide is 76% of the chest. */
+    const float st = 0.34f * u, hw = 0.280f * u, hh = 0.235f * u, hdp = 0.150f * u;
     const float cy = o.y + 4 * st + hh - 0.01f * u;
     const float fz = o.z + hdp;
     const unsigned char ink[3] = { 30, 26, 28 };
@@ -152,7 +160,10 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
    wave, a spiky crop, a bob with a cut edge, a shaved skull. One cluster of cubes cannot be any of those. */
 static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3], int style)
 {
-    const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
+    /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
+       wide -- the skull was PHYSICALLY WIDER THAN THE CHEST, which is the bobblehead read the user kept naming. All three
+       builders (hair, face, body) share these constants, so they stay aligned; 0.52 u wide is 76% of the chest. */
+    const float st = 0.34f * u, hw = 0.280f * u, hh = 0.235f * u, hdp = 0.150f * u;
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     unsigned char r = hair[0], g = hair[1], b = hair[2];
     unsigned char r2 = (unsigned char)(r * 82 / 100), g2 = (unsigned char)(g * 82 / 100), b2 = (unsigned char)(b * 82 / 100);
@@ -277,7 +288,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            3.14 left a 0.56 hd gap (the "wings"), 2.45 put the arm's inner edge 0.13 hd INSIDE the body (invisible), and
            1.45/1.62 buried it completely ("nobody has arms"). Touch needs 2.0 + 0.58 = 2.58 hd; 2.62 sits just clear,
            and the 84% colour split below draws the seam. */
-        float ax = o.x + (float)s2 * 2.62f * hd;
+        /* 2.98 hd AND DOWN TO MID-THIGH. At 2.62 the arm's inner edge cleared the torso by 0.04 hd -- about 7 mm, under a
+           pixel at phone size -- and the capsule was only as tall as the torso, so the character rendered as a rounded box
+           with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
+           that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
+           mid-thigh instead of at the waist. */
+        float ax = o.x + (float)s2 * 2.98f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -291,10 +307,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.58f;
-        float ahh = st - arad;
-        if (ahh < 0.02f * u) ahh = 0.02f * u;
-        mk_capsule(m, v3(ax, o.y + hy, o.z), arad, ahh, 14, 8,
+        float arad = hd * 0.52f;
+        /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
+           silhouette read as a person rather than a torso with handles */
+        float ahh = 0.46f * u;
+        mk_capsule(m, v3(ax, o.y + 0.86f * u, o.z), arad, ahh, 14, 8,
                    (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
                    (uint8_t)(look->shirt[2] * 88 / 100));
     }
@@ -323,5 +340,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     else if (look->hair_style == 2)
         mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
-    if (look->face) build_face(m, o, u, look->face == 1, look->skin, look->mood);
+    /* ALWAYS, not only when the look asks for it. `look->face == 0` shipped a completely blank skull on the lead
+       character of film 2 -- the crowd had faces and the hero had none, which is the first thing a viewer notices.
+       A face has no meaningful "off": the flag only ever chose between large eyes and small ones. */
+    build_face(m, o, u, look->face == 1, look->skin, look->mood);
 }

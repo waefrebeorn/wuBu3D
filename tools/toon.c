@@ -315,7 +315,12 @@ int main(int argc, char **argv)
         /* stand ON the road, not behind it. Road and crossing paint sit at y = 0.02-0.032, the cast was placed at
            y = 0, so every foot was buried under the surface and the pavement drew in front of it — which reads as
            the character floating a few centimetres above the street. */
-        const float stand_y = 0.034f;
+        /* THE STREET LANE'S FLOOR IS NOT THE ROOM'S. The city and rail sets paint their near pavement at y = 0.22; the
+           cast has always stood at 0.034, so in every street shot the pavement plane cut the legs off at the knee and the
+           contact cone under the feet sat 19 cm underground -- which is why the hero looked like he was floating while the
+           crowd (drawn by the street module, at the pavement's own height) had contact. Stand on the surface you are in. */
+        const int street_lane = (sh->set == WU_SET_CITY || sh->set == WU_SET_RAIL || sh->set == WU_SET_WORKSHOP);
+        const float stand_y = street_lane ? 0.226f : 0.034f;
         V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, stand_y, sh->az + (sh->bz - sh->az) * u);
         /* THE ACTOR MUST STAND IN THE WORLD HE IS IN. Several rail shots stage the cast at (40.00, 40.00) -- a placeholder
            mark, 56 m from a set six metres across -- so the camera followed him out there and the frame was a character on
