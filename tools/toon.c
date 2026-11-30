@@ -351,6 +351,9 @@ int main(int argc, char **argv)
     CastLook james, wubu;
     cast_look_default(&james);
     james.face = 2;
+#ifdef TOON_MOOD
+    james.mood = TOON_MOOD;               /* per-film emotional register: 1 sad, 2 angry, 3 worried */
+#endif
     james.pattern = 1;                    /* checked cloth: the references all wear printed fabric */                       /* the mouth is the animator's */
     james.shirt[0] = 44; james.shirt[1] = 116; james.shirt[2] = 126;   /* teal: the room's walls are pale violet */
 

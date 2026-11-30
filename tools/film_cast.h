@@ -23,6 +23,8 @@ typedef struct {
     unsigned char shirt[3], pants[3], hair[3], skin[3];
     int hair_style;      /* 0 = none, 1 = curly mass (the protagonist), 2 = flat cap of hair */
     int face;            /* 0 = blank, 1 = eyes and a static mouth, 2 = eyes only (the animator draws the mouth) */
+    int mood;            /* 0 neutral, 1 sad, 2 angry, 3 worried — brow angle and mouth curve. The references are
+                            face close-ups: the expression IS the performance, and a neutral face reads as a mannequin */
     int pattern;         /* 0 = plain, 1 = vertical stripes, 2 = horizontal, 3 = plaid, 4 = check-with-dots
                             Drawn as thin boxes proud of the cloth: the references' charm is printed fabric — plaid,
                             floral, denim — and flat tinted slabs are the single biggest reason ours read as toys. */

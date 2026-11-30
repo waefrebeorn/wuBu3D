@@ -44,6 +44,7 @@ void cast_look_default(CastLook *l)
     memcpy(l->hair, hair, 3);   memcpy(l->skin, skin, 3);
     l->hair_style = 1;
     l->pattern = 0;
+    l->mood = 0;
     l->face = 1;
 }
 
@@ -73,31 +74,55 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
 /* Eyes and mouth as small dark blocks on the head's front face. A painted decal would be a texture; at these sizes a
    pair of 2 cm blocks reads the same and costs four quads. `with_mouth` is 0 when the animator draws a mouth that
    opens: a static block under a talking mouth reads as a second, smaller mouth. */
-static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin)
+static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin, int mood)
 {
-    /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep, top at 5.8 studs.
-       Hard-coding a different head here puts the eyes inside the skull. */
+    /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep. */
     const float st = 0.34f * u, hw = 0.352f * u, hh = 0.30f * u, hdp = 0.178f * u;
     const float cy = o.y + 4 * st + hh - 0.01f * u;
     const float fz = o.z + hdp;
     const unsigned char ink[3] = { 30, 26, 28 };
     const unsigned char white_ink[3] = { 238, 234, 228 };
+    /* MOOD. In the references the whole performance is brows and mouth: a sad brow is up at the inner end, an angry one
+       down at the inner end, and the mouth is a three-piece curve rather than a slot. Those two changes are what turn
+       a mannequin into a character you can read at phone size. */
+    float brow_in  = mood == 1 ? 0.20f : mood == 2 ? -0.16f : mood == 3 ? 0.14f : 0.0f;
+    float brow_out = mood == 1 ? -0.06f : mood == 2 ? 0.06f : mood == 3 ? -0.02f : 0.0f;
+    float mouth_bend = mood == 1 ? -0.045f : mood == 3 ? -0.030f : mood == 2 ? 0.020f : 0.0f;
+    float lid = mood == 1 ? 0.42f : mood == 3 ? 0.30f : mood == 2 ? 0.22f : 0.0f;   /* heavy upper lid */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ex = o.x + (float)s2 * 0.36f * hw;
         float ey = cy + 0.16f * hh;
-        mk_box(m, v3(ex, ey, fz + 0.004f * u), v3(0.16f * hw, 0.15f * hh, 0.006f * u),
+        mk_box(m, v3(ex, ey, fz + 0.004f * u), v3(0.17f * hw, 0.16f * hh, 0.006f * u),
                white_ink[0], white_ink[1], white_ink[2]);
-        mk_box(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.01f * hh, fz + 0.009f * u),
-               v3(0.085f * hw, 0.11f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
-        mk_box(m, v3(ex, ey + 0.26f * hh, fz + 0.006f * u), v3(0.19f * hw, 0.035f * hh, 0.006f * u),
-               ink[0], ink[1], ink[2]);
+        mk_box(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.009f * u),
+               v3(0.09f * hw, 0.12f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        if (lid > 0.0f)
+            mk_box(m, v3(ex, ey + 0.16f * hh * (1.0f - lid), fz + 0.012f * u),
+                   v3(0.175f * hw, 0.16f * hh * lid, 0.006f * u), skin[0], skin[1], skin[2]);
+        /* brow: two boxes per side so the inner and outer ends can sit at different heights */
+        float by = ey + 0.30f * hh;
+        /* the two halves must OVERLAP — butted together they read as two dashes with a gap, not one angled brow */
+        mk_box(m, v3(ex - (float)s2 * 0.055f * hw, by + brow_in * hh, fz + 0.007f * u),
+               v3(0.105f * hw, 0.040f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        mk_box(m, v3(ex + (float)s2 * 0.075f * hw, by + brow_out * hh, fz + 0.006f * u),
+               v3(0.085f * hw, 0.040f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.012f * u), v3(0.07f * hw, 0.07f * hh, 0.018f * u),
            (uint8_t)(skin[0] * 84 / 100), (uint8_t)(skin[1] * 80 / 100), (uint8_t)(skin[2] * 78 / 100));
-    if (with_mouth)
-        mk_box(m, v3(o.x, cy - 0.44f * hh, fz + 0.006f * u), v3(0.20f * hw, 0.075f * hh, 0.006f * u),
-               ink[0], ink[1], ink[2]);
+    if (with_mouth) {
+        /* three-piece mouth: corners at the centre height, the middle offset by the mood */
+        float my = cy - 0.44f * hh;
+        /* corners ride HIGHER than the middle by `bend`, and the middle is the tall piece: three boxes that touch
+           read as a curve, three that do not read as a row of ticks */
+        mk_box(m, v3(o.x - 0.10f * hw, my + mouth_bend + 0.020f * hh, fz + 0.006f * u),
+               v3(0.075f * hw, 0.030f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        mk_box(m, v3(o.x, my - mouth_bend, fz + 0.007f * u),
+               v3(0.075f * hw, 0.060f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+        mk_box(m, v3(o.x + 0.10f * hw, my + mouth_bend + 0.020f * hh, fz + 0.006f * u),
+               v3(0.075f * hw, 0.030f * hh, 0.006f * u), ink[0], ink[1], ink[2]);
+    }
 }
+
 
 /* A torso with a CHECKED CLOTH FRONT. The pack of skins in the references wear plaid, tweed and quilting, and a flat
    tint is the single biggest reason our characters read as toys. This pushes five faces as plain quads and the front as
@@ -197,7 +222,7 @@ static void build_body(Mesh *m, V3 o, float s, const CastLook *look)
     else if (look->hair_style == 2)
         mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
-    if (look->face) build_face(m, o, u, look->face == 1, look->skin);
+    if (look->face) build_face(m, o, u, look->face == 1, look->skin, look->mood);
 }
 
 const char *cast_joint_name(const FilmCast *c, int i)
