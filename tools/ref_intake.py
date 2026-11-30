@@ -46,7 +46,10 @@ def fetch(m):
     return path
 
 
-def measure(path, fps=2.0):
+# 30 fps, not the 2.0 the study_ref helper defaults to: at 2 fps a cut shorter than 0.5 s is invisible and every shot
+# length comes back as a multiple of 0.5 s, which is what made the corpus mean shot look like 1.44 s when the lane
+# actually cuts at ~1.04 s. The frame rate is a measurement parameter, so it gets stated rather than inherited.
+def measure(path, fps=30.0):
     out = subprocess.run([PY, os.path.join(ROOT, 'tools', 'study_ref.py'), path, str(fps)],
                          capture_output=True, text=True, env=ENV)
     if out.returncode != 0:
