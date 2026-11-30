@@ -43,6 +43,8 @@ static int g_planar_shadow = 0;
 #include "film_framing.h"
 #include "toon_hud.h"
 #include "toon_titles.h"
+#include "toon_actor.h"
+#include "toon_dial.h"
 #include "toon_sky.h"
 /* The host is one file; the film is a generated header. `make short` compiles the same host against another
    script, which is the whole point of keeping the edit out of the renderer. */
@@ -62,174 +64,6 @@ static int g_planar_shadow = 0;
 #endif
 #define FPS TOON_FPS
 
-typedef struct {
-    FilmCast *c;
-    Mesh      mouth;
-    float     s;          /* the scale the body was built at */
-    int       arm_l, arm_r, head, spine, leg_l, leg_r;
-} Actor;
-
-/* Classify the auto-rig's joints once. The rig is generated, not authored, so the roles are inferred
-   from rest geometry: arms live at torso height away from the spine, legs below the hips, the head is
-   the highest joint. Any joint that fits nothing is simply never driven. */
-
-static void classify(Actor *a)
-{
-    int n = cast_joint_count(a->c);
-    float best_y = -1.0f;
-    if (a->spine < 0) {
-        int nz = cast_joint_count(a->c);
-        for (int i = 0; i < nz; ++i) {
-            const char *nm = cast_joint_name(a->c, i);
-            if (nm && (strcmp(nm, "UpperTorso") == 0 || strcmp(nm, "Spine") == 0)) { a->spine = i; break; }
-        }
-    }
-    for (int i = 0; i < n; ++i) {
-        V3 r; int p;
-        if (!cast_joint_rest(a->c, i, &r, &p)) continue;
-        float y = r.y / (a->s > 0 ? a->s : 1.0f);
-        float x = r.x / (a->s > 0 ? a->s : 1.0f);
-        if (y > best_y) { best_y = y; a->head = i; }
-        if (y > 0.85f && y < 1.40f) {
-            if (x < -0.28f) a->arm_l = i;
-            else if (x > 0.28f) a->arm_r = i;
-            else a->spine = i;
-        }
-        if (y > 0.05f && y < 0.80f) {
-            if (x < -0.05f) a->leg_l = i;
-            else if (x > 0.05f) a->leg_r = i;
-        }
-    }
-}
-
-static Actor *actor_new(const CastLook *look, float scale)
-{
-    Actor *a = calloc(1, sizeof *a);
-    if (!a) return NULL;
-    a->c = cast_new_look(v3(0, 0, 0), scale, look);
-    if (!a->c) { free(a); return NULL; }
-    a->s = cast_scale(a->c);
-    classify(a);
-    /* one mouth, authored at the origin with a half-height of 0.05 m; the pose scales it. */
-    mesh_init(&a->mouth);
-    mk_box(&a->mouth, v3(0, 0, 0), v3(0.044f * a->s, 0.050f, 0.012f * a->s), 60, 36, 40);
-    return a;
-}
-
-/* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
-enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN };
-
-/* One dial for everything that moves inside a shot: the lens travel, the handheld sway and the body's idle. */
-/* Reframing a shot that hides its subject is ON by default. A fix that only runs when someone remembers an environment
-   variable is not a fix: the 0.01 shot shipped every time nobody set it. WU_NO_AUTOFIX is the escape hatch for gates that
-   need the authored camera exactly (the street gate compares byte-for-byte against an unsplit build, and a reframe that
-   depends on a depth measurement is not byte-stable across build layouts). */
-static int autofix_on(void)
-{
-    return getenv("WU_NO_AUTOFIX") == NULL;
-}
-
-static float motion_dial(void)
-{
-    /* 5.0, and the number it buys is the point: 2.86 mean absolute frame difference inside a shot, against a form floor of
-       2.67 and a median of 6.80. Five is where the picture starts moving like a film instead of a still with a camera on it;
-       ten would reach the median and look like an earthquake, because what moves in the references is the PERFORMANCE --
-       hands, weight shifts, cloth -- not the lens. The remaining gap to 6.8 is animation work, and buying it with camera
-       travel would be gaming my own instrument. */
-    const char *e = getenv("WU_MOTION");
-    return (e && *e) ? (float)atof(e) : 5.0f;
-}
-
-static void pose_actor(Actor *a, int pose, float t, float env)
-{
-    float s = a->s;
-    cast_pose_clear(a->c);
-    float sway = sinf(t * 1.7f) * motion_dial();   /* the body moves at the same dial as the lens */
-    float sway2 = sinf(t * 2.3f + 0.7f) * motion_dial();
-    float breathe = 0.018f * sinf(t * 1.1f);
-    if (pose == P_TALK) {
-        /* the mouth is separate; the body answers to the same envelope so the line reads as effort */
-        float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
-        cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f);
-        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2);
-        cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
-        cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
-        cast_joint_rotate(a->c, a->leg_l, 0.02f * sway, 0);
-        cast_joint_rotate(a->c, a->leg_r, -0.02f * sway, 0);
-    } else if (pose == P_POINT) {
-        /* the right arm comes up and across at the other character: yaw across, pitch up */
-        float k = 0.55f + 0.45f * sinf(t * 1.4f);
-        cast_joint_rotate(a->c, a->spine, 0.05f, -0.03f);
-        cast_joint_rotate(a->c, a->head, 0.05f, 0.02f);
-        cast_joint_rotate(a->c, a->arm_l, 0.06f * sway, -0.10f);
-        /* pitch carries the gesture: a hanging arm rotated about the vertical is a twist, and a twist is invisible
-           at 540x960 — the point read as standing still until this went to 1.30 rad of pitch. */
-        cast_joint_rotate(a->c, a->arm_r, -0.22f * k, -1.30f * k);
-        cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
-        cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
-    } else if (pose == P_SHRUG) {
-        float k = 0.6f + 0.4f * sinf(t * 1.1f);
-        cast_joint_rotate(a->c, a->spine, breathe, -0.05f * k);
-        cast_joint_rotate(a->c, a->head, 0.0f, 0.12f * k);
-        cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
-        cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
-    } else if (pose == P_WALK) {
-        float ph = t * 5.6f;
-        cast_joint_rotate(a->c, a->leg_l, 0.55f * sinf(ph), 0);
-        cast_joint_rotate(a->c, a->leg_r, -0.55f * sinf(ph), 0);
-        cast_joint_rotate(a->c, a->arm_l, -0.40f * sinf(ph), -0.10f);
-        cast_joint_rotate(a->c, a->arm_r, 0.40f * sinf(ph), -0.10f);
-        cast_joint_rotate(a->c, a->spine, 0.03f * sinf(ph * 2.0f), -0.03f);
-        cast_joint_rotate(a->c, a->head, 0.02f * sinf(ph), 0.02f);
-    } else if (pose == P_LEAN) {
-        /* leaning back away from the other one — the whole torso, which the spine joint carries */
-        cast_joint_rotate(a->c, a->spine, 0.02f * sway, 0.20f);
-        cast_joint_rotate(a->c, a->head, 0.02f * sway, -0.10f);
-        cast_joint_rotate(a->c, a->arm_l, 0.12f, -0.05f);
-        cast_joint_rotate(a->c, a->arm_r, -0.12f, -0.05f);
-    } else if (pose == P_LISTEN) {
-        cast_joint_rotate(a->c, a->spine, breathe * 0.5f, -0.02f);
-        cast_joint_rotate(a->c, a->head, 0.06f * sway, 0.05f);
-        cast_joint_rotate(a->c, a->arm_l, 0.03f * sway, -0.03f);
-        cast_joint_rotate(a->c, a->arm_r, -0.03f * sway, -0.03f);
-    } else {
-        cast_joint_rotate(a->c, a->spine, breathe, -0.01f);
-        cast_joint_rotate(a->c, a->head, 0.05f * sway, 0.01f);
-        cast_joint_rotate(a->c, a->arm_l, 0.12f * sway, -0.06f);
-        cast_joint_rotate(a->c, a->arm_r, -0.12f * sway, -0.06f);
-    }
-    (void)s;
-    cast_apply_pose(a->c);
-    if (getenv("WU_DUMP_POSE"))
-        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d\n",
-                pose, t, a->arm_l, a->arm_r, a->spine, a->head);
-}
-
-/* draw the body, then the mouth in the same world transform. The mouth rides the head joint so a
-   tilted head does not leave its mouth behind. */
-static void actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
-{
-    cast_draw_at(a->c, fr, cam, pos, yaw);
-    /* The mouth is placed from the BODY GEOMETRY, not from the rig: the auto-rig puts its head joint at
-       (0.00, 1.61, 0.11), 11 cm behind the face, and anchoring the mouth there floated it in front of the
-       chin. The head box is authored at 1.52 with a half extent of 0.18, so the mouth lives at 1.462 on
-       z = 0.19 — the numbers the face is actually built from. */
-    /* the jaw has to stop at the chin: 0.030 + 0.050 put the open mouth below the head box, which reads as a
-       hole in the neck. 0.026 + 0.034 keeps the lowest edge at 1.338 against a chin at 1.340. */
-    /* Anchored to the head film_cast now builds: 4 studs of torso/legs up (4 x 0.34), a head half-height of 0.30, and
-       the mouth sits 0.44 of a head below its centre on a front face at z = 0.17. The old 1.452 / 0.205 belonged to a
-       head that no longer exists and put the animated mouth at hip height. */
-    float hh = 0.022f + 0.030f * open;
-    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s - hh, 0.181f * a->s);
-    M4 base = m4_trs(pos, yaw, 1.0f);
-    V3 w = m4_point(base, local);
-    M4 m = m4_trs(w, yaw, 1.0f);
-    m.m[5] = hh / 0.05f;
-    draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
-}
-
-
-
 static float env_at(const ToonShot *sh, float local)
 {
     if (sh->line < 0 || sh->line >= TOON_ENV_N) return 0.0f;
@@ -239,16 +73,6 @@ static float env_at(const ToonShot *sh, float local)
     int k = (int)(u * (float)TOON_ENV_RATE);
     if (k < 0 || k >= sp->n) return 0.0f;
     return TOON_ENV[sp->off + k];
-}
-
-/* fade from black in and to black out: a cartoon that cuts from a black frame to a lit one at 30 fps
-   reads as a dropout, not as an opening. */
-static void fade(Frame *f, float k)
-{
-    if (k >= 0.999f) return;
-    if (k < 0.0f) k = 0.0f;
-    size_t n = (size_t)f->w * f->h * 3;
-    for (size_t i = 0; i < n; ++i) f->rgb[i] = (uint8_t)((float)f->rgb[i] * k);
 }
 
 /* PHASE TIMER. gprof on this binary has twice named a function for time that belonged to inlined code next to
@@ -303,7 +127,13 @@ int main(int argc, char **argv)
     if (!lin) return 1;
 
     CastLook james, wubu;
+    /* EVERY LOOK IS BUILT FROM THE DEFAULT, even one that overrides most of it. `wubu` used to be filled field by
+       field and never passed through cast_look_default, so `mood` and `pattern` were whatever was on the stack:
+       build_face read a different brow per process and mk_torso read a different shirt pattern, and frame 720 changed
+       in a 24-px strip from run to run (item 27). A struct that a reader consumes field by field has to be complete
+       before it is handed over. */
     cast_look_default(&james);
+    cast_look_default(&wubu);
     james.face = 2;
 #ifdef TOON_HAIR
     james.hair_style = TOON_HAIR;         /* 1 curly, 3 bob, 4 spiky, 5 side-part */
@@ -322,8 +152,8 @@ int main(int argc, char **argv)
     wubu.skin[0] = 214;  wubu.skin[1] = 218;  wubu.skin[2] = 224;
     wubu.hair_style = 2; wubu.face = 2;
 
-    Actor *A = actor_new(&james, 1.0f);
-    Actor *B = actor_new(&wubu, 1.06f);
+    Actor *A = toon_actor_new(&james, 1.0f);
+    Actor *B = toon_actor_new(&wubu, 1.06f);
     if (!A || !B) { printf("toon: no cast\n"); return 1; }
 
     WuRig *rig = rig_new(4);
@@ -427,7 +257,7 @@ int main(int argc, char **argv)
         float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (dist < 0.05f) dist = 0.05f;
-        float fx = dx / dist, fy = dy / dist, fz = dz / dist;
+        float fx = dx / dist, fz = dz / dist;
         float rx = fz, rz = -fx;                       /* horizontal right vector: cross(fwd, up) with up=+y */
         float rl = sqrtf(rx * rx + rz * rz);
         if (rl < 1e-4f) { rx = 1.0f; rz = 0.0f; rl = 1.0f; }
@@ -436,13 +266,15 @@ int main(int argc, char **argv)
            NOTHING but one prop switch, and a handheld sway that depends on the global clock puts a 1-2 px shift in
            both frames of the pair - measured as a bus that repainted 37267 px of the frame instead of its own area.
            The diagnostic keeps the camera the shot list names; the films keep the motion. */
+        /* The dial is read once, before the camera switch: the BODY's idle uses it too, and a probe that compiles the
+           lens motion out must still get the same performance (the probe's shots differ only in a prop switch). */
+        float motion = toon_motion_dial();
 #ifndef TOON_NO_CAM_MOTION
         /* IN-SHOT MOTION, measured. Across 17 reference clips the mean absolute frame-to-frame difference inside a shot is
            8.32 (median 6.80, minimum 2.67). Our three shipped examples measure 0.85, 1.07 and 0.66 -- an eighth of the form
            and below even its quietest clip. A shot that does not move inside itself reads as a still with a camera on it,
            which is the difference between "a render" and "a film". WU_MOTION scales the travel and the handheld sway until
            the number lands in range; the constant that ships is the measured one. */
-        float motion = motion_dial();
         float truck = 0.12f * motion * dist * (u - 0.5f);   /* travel 12% of the distance across the shot, times the dial */
         float swayx = 0.020f * motion * sinf(6.2831853f * t / 2.70f);
         float swayy = 0.012f * motion * sinf(6.2831853f * t / 3.90f + 1.1f);
@@ -555,7 +387,7 @@ int main(int argc, char **argv)
            subject was visible for one frame in sixty (0.98 then 0.01 on every frame after). */
         static float g_az_fix[128];
         static int g_az_done[128];
-        if (autofix_on() && sets && !g_az_done[fr.shot & 127]) {
+        if (toon_autofix_on() && sets && !g_az_done[fr.shot & 127]) {
             static const float DA[5] = { 0.0f, 0.4363f, -0.4363f, 0.8727f, -0.8727f };   /* 0, +-25, +-50 degrees */
             float best_vis = -1.0f, best_a = 0.0f;
             float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
@@ -590,7 +422,7 @@ int main(int argc, char **argv)
                         fr.shot, (double)(best_a * 57.2958f), (double)best_vis);
             }
         }
-        if (autofix_on() && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
+        if (toon_autofix_on() && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
             float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
             float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = g_az_fix[fr.shot & 127];
             cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
@@ -602,15 +434,17 @@ int main(int argc, char **argv)
 
         float envA = (sh->talker == 1) ? env : 0.0f;
         float envB = (sh->talker == 2) ? env : 0.0f;
-        pose_actor(A, sh->pose_a, t, envA);
-        pose_actor(B, sh->pose_b, t, envB);
+        toon_actor_pose(A, sh->pose_a, t, envA, motion);
+        toon_actor_pose(B, sh->pose_b, t, envB, motion);
         if (getenv("WU_ACTOR_DEBUG")) {
             const Mesh *mm = cast_mesh(A->c);
             float ylo = 1e9f, yhi = -1e9f, xlo = 1e9f, xhi = -1e9f;
             for (int q = 0; q < mm->n; ++q) for (int k = 0; k < 4; ++k) {
                 V3 w = m4_point(m4_trs(pa, sh->ayaw, 1.0f), mm->q[q].v[k]);
-                if (w.y < ylo) ylo = w.y; if (w.y > yhi) yhi = w.y;
-                if (w.x < xlo) xlo = w.x; if (w.x > xhi) xhi = w.x;
+                if (w.y < ylo) ylo = w.y;
+                if (w.y > yhi) yhi = w.y;
+                if (w.x < xlo) xlo = w.x;
+                if (w.x > xhi) xhi = w.x;
             }
             fprintf(stderr, "actor at (%.2f,%.2f) scale=%.3f  world x %.2f..%.2f y %.2f..%.2f  cam (%.2f,%.2f,%.2f) fov %.1f\n",
                     (double)pa.x, (double)pa.z, (double)cast_scale(A->c), (double)xlo, (double)xhi,
@@ -619,7 +453,7 @@ int main(int argc, char **argv)
         if (getenv("WU_MOUTH_DEBUG") && (fr.frame % 10) == 0)
             fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
-        actor_draw(A, &f, &c, pa, sh->ayaw, envA);
+        toon_actor_draw(A, &f, &c, pa, sh->ayaw, envA);
         /* SUBJECT VISIBILITY, from the depth buffer after the frame is drawn: exact, and the only signal of the three I have
            tried that is not a guess. Both actors are measured and the better one counts, because reporting only A made the
            gate cry "subject not in frame" on every shot where B is on stage -- a false alarm that trains a reader to ignore
@@ -636,8 +470,6 @@ int main(int argc, char **argv)
                shot). Anything claiming more than 95% of the frame is rejected rather than believed. */
             if (B->c && cast_visibility(B->c, &c, W, H, pb, &f, &s2, &h2, &b2, &f2) &&
                 (s2 + h2) < (long)(0.95 * (double)(W * H))) {
-                float vb = (s2 + h2) ? (float)s2 / (float)(s2 + h2) : 0.0f;
-                float va = (seen + hidden) ? (float)seen / (float)(seen + hidden) : -1.0f;
                 /* Prefer the actor with more pixels, not the higher fraction: a two-pixel speck of B scores 1.00 and would
                    outrank a properly framed A at 0.90. The subject is the big one. */
                 if ((s2 + h2) > (seen + hidden)) { seen = s2; hidden = h2; below = b2; fh = f2; got = 1; who = 'B'; }
@@ -657,7 +489,7 @@ int main(int argc, char **argv)
                         (unsigned)fr.frame, fr.shot, who, (double)vis, seen, seen + hidden, (double)fh, hidden, below);
             }
         }
-        actor_draw(B, &f, &c, pb, sh->byaw, envB);
+        toon_actor_draw(B, &f, &c, pb, sh->byaw, envB);
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
@@ -734,7 +566,7 @@ int main(int argc, char **argv)
         float fk = 1.0f;
         if (t < fade_in) fk = t / fade_in;
         if (total - t < fade_out) fk = (total - t) / fade_out;
-        fade(&f, fk);
+        film_post_fade(&f, fk);
 
         if (!y4m_frame(&yw, &f)) { printf("toon: frame %d failed\n", k); break; }
         drawn++;
@@ -745,7 +577,7 @@ int main(int argc, char **argv)
     double dt = now_ms() - t0;
     printf("toon: wrote %s (%d frames) and %s in %.0f ms (%.1f ms/frame)\n",
            out, drawn, wav, dt, drawn ? dt / (double)drawn : 0.0);
-    (void)actor_new;
+    (void)toon_actor_new;
     /* The frame, the linear buffer and the record are heap objects and this is the only exit that owns them.
        alloc_check caught the frame (521 functions checked elsewhere; this tool is new in the box tree and not yet
        published), and the same function was dropping the other two: 47 s of frames is not a leak anybody notices

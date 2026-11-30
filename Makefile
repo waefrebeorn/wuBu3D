@@ -203,7 +203,7 @@ tilebench: $(OBJS)
 .PHONY: film_lua
 film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_lua_nostage: item 26's negative control. The SAME sources with the record's staging compiled out, so the same
@@ -211,7 +211,7 @@ film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 .PHONY: film_lua_nostage
 film_lua_nostage: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_NO_FILM_STAGE -o film_lua_nostage tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_NO_FILM_STAGE -o film_lua_nostage tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # stage_gate: item 26. A shot says where its cast stands, and the cast's contact patch is part of the body rather than a
@@ -236,7 +236,7 @@ film_sky_gate: film_lua film_lua_nosky
 .PHONY: film_lua_nosky
 film_lua_nosky: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # gait_gate: item 18's gate. The walk lives in tools/ (film_gait.c), so the unit suite cannot own it — it owns the rig
@@ -265,6 +265,12 @@ build/gait_gate_noik: $(OBJS) tools/gait_gate.c tools/film_cast.c tools/film_cas
 # own inverse — and requires the shipped build and the unsplit build of the same sources to render the reference frames
 # byte for byte. Nothing to re-baseline, and the claim is stronger than the stored hashes ever were: it compares the
 # tree with itself, at every run, including runs after someone else has changed a fog.
+# det_gate: one frame is a pure function of the film and its frame number (item 27). Two builds of the same
+# sources that differ only in how toon.c's automatic variables are initialised must render the same pixels.
+.PHONY: det_gate
+det_gate: toon toon_auto
+	@sh tools/det_gate.sh
+
 .PHONY: street_gate
 street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_nostreet propsprobe propsprobe_unsplit \
              build/film_sets.o build/film_street.o build/film_street_city.o build/film_street_props.o
@@ -274,7 +280,7 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
 # overlays (toon_hud.c), the title devices that left the staging loop in item 25 (toon_titles.c) and the sky plate
 # (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
 # toon.c is one edit here and no edit in fifteen recipes.
-TOONSRC = tools/toon.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c
+TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c
 
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them
 # in the recipe but, until item 23, not in the prerequisite line. That is not a style point. Item 23's first `make
@@ -341,10 +347,10 @@ build/unsplit/film_cast_body_unsplit.c: tools/film_cast_body.c tools/film_cast.c
 build/unsplit/film_cast_body_unsplit.o: build/unsplit/film_cast_body_unsplit.c
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
-build/unsplit/toon_hud_unsplit.c: tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon.c \
-                                   tools/toon_sky.h tools/toon_titles.h tools/toon_hud.h
+build/unsplit/toon_hud_unsplit.c: tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon_actor.c tools/toon.c \
+                                   tools/toon_sky.h tools/toon_titles.h tools/toon_hud.h tools/toon_actor.h
 	@mkdir -p build/unsplit
-	cat tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon.c > $@
+	cat tools/toon_sky.c tools/toon_titles.c tools/toon_hud.c tools/toon_actor.c tools/toon.c > $@
 
 build/unsplit/toon_hud_unsplit.o: build/unsplit/toon_hud_unsplit.c
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -c $< -o $@
@@ -358,7 +364,7 @@ build/film_cast_body.o: tools/film_cast_body.c tools/film_cast_body.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
-build/toon.o: tools/toon.c tools/toon_hud.h tools/toon_titles.h tools/toon_sky.h tools/toon_script.h tools/film_cast.h
+build/toon.o: tools/toon.c tools/toon_hud.h tools/toon_titles.h tools/toon_sky.h tools/toon_actor.h tools/toon_script.h tools/film_cast.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
@@ -431,7 +437,7 @@ dof_gate: film_lua film_lua_nodof
 .PHONY: film_lua_nodof
 film_lua_nodof: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
-	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_DOF -o film_lua_nodof tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_DOF -o film_lua_nodof tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
@@ -440,7 +446,7 @@ film_lua_nodof: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 film_vert: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
-	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	      -o film_vert tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # cmp_y4m: the pixel meter — score = fraction of channel samples within TOL of a reference (docs/METER.md).
@@ -454,7 +460,7 @@ cmp_y4m:
 film_ref: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=216 -DWU_FILM_H=384 -DWU_FILM_FPS=30 \
-	      -o film_ref tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	      -o film_ref tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_full: the target's exact canvas and rate (1080x1920 @ 30), for the streamed meter. Output goes to stdout so
@@ -463,7 +469,7 @@ film_ref: $(OBJS)
 film_full: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=1080 -DWU_FILM_H=1920 -DWU_FILM_FPS=30 \
-	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	      -o film_full tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # film_med: 540x960 @ 30 — the largest canvas whose whole 84 s fits in scratch as a y4m (2,525 x 1.55 MB = 3.9 GB),
@@ -472,15 +478,37 @@ film_full: $(OBJS)
 film_med: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
-	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
+	      -o film_med tools/film_cut.c tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_draw.c tools/film_camera.c tools/film_grade.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c \
 	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WUA)/src/*.o -lm
 
 # toon: the cartoon host. Owns staging (two characters, poses, mouths on the voice envelope) and
 # renders the shot list that tools/toon_build.py generates from the measured TTS lines.
+# The rest of what a toon host links, once: the toon TUs above plus the set, light and finish chain.
+TOON_RENDER_SRCS = $(filter-out tools/toon.c,$(TOONSRC)) tools/film_sets.c tools/film_street.c \
+	      tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c \
+	      tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c \
+	      tools/film_gait.c tools/film_framing.c $(SHIP_OBJS)
+
 .PHONY: toon
 toon: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -o toon $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c \
 	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c $(SHIP_OBJS) -lm
+
+# det_gate's two builds: the SAME sources with toon.c's automatic variables initialised to zero and to a pattern.
+# A deterministic renderer cannot tell them apart; if it can, some local is being read before it is written. That
+# difference is the gate's signal and it is deterministic, unlike repeating one binary and hoping the stack differs.
+.PHONY: toon_auto
+toon_auto: toon_auto_zero toon_auto_pat
+toon_auto_zero: $(OBJS) build/toon_auto_zero.o
+	$(CC) $(CFLAGS) -Isrc -o $@ build/toon_auto_zero.o $(TOON_RENDER_SRCS) -lm
+toon_auto_pat: $(OBJS) build/toon_auto_pat.o
+	$(CC) $(CFLAGS) -Isrc -o $@ build/toon_auto_pat.o $(TOON_RENDER_SRCS) -lm
+build/toon_auto_zero.o: tools/toon.c tools/toon_actor.h tools/toon_dial.h tools/toon_script.h
+	@mkdir -p $(OBJ)
+	$(CC) $(CFLAGS) -Isrc -Itools -ftrivial-auto-var-init=zero -c tools/toon.c -o $@
+build/toon_auto_pat.o: tools/toon.c tools/toon_actor.h tools/toon_dial.h tools/toon_script.h
+	@mkdir -p $(OBJ)
+	$(CC) $(CFLAGS) -Isrc -Itools -ftrivial-auto-var-init=pattern -c tools/toon.c -o $@
 
 # short: the same host, a different film. tools/short_build.py writes short_script.h from the narrator's own
 # word timings, so the cut lands on the sentence and not on a guessed grid.
@@ -700,7 +728,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

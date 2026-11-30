@@ -3,6 +3,8 @@
 #include "film_post.h"
 #include "film_gait.h"
 
+#include <stdio.h>      /* fprintf: the visibility instrument reports through stderr */
+
 void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, int w, int h)
 {
     /* POSED FIRST, then the set. The set builds the shadow map from the mesh it is handed, and it used to be handed

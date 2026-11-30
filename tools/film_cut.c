@@ -29,6 +29,7 @@ to a sign without one of them looking wrong.
 #include "../src/wu_particles.h"
 #include "film_sets.h"
 #include "film_opts.h"
+#include "film_exr.h"
 #include "film_desc.h"
 #include "film_cast.h"
 #include "film_gait.h"
@@ -78,34 +79,6 @@ to a sign without one of them looking wrong.
 #define WU_FILM_FPS 24
 #endif
 #define FPS WU_FILM_FPS
-
-/* Both render loops write frames (the plain path and the shutter path), so the EXR export lives here and is called
-   from each — the first version was pasted into one of them and `--exr=60` silently did nothing because that loop was
-   not the one running. */
-static void maybe_write_exr(Frame *f, int k, int want, int w, int h)
-{
-    if (want < 0 || k != want) return;
-    /* A pixel no geometry touched still carries a normal, because the ink pass needs a unit vector there and dies on a
-       zero one. A compositor needs the opposite: **no data**. So the mask is applied here, at the boundary, rather than
-       forcing one convention on both consumers. */
-    size_t n = (size_t)w * h;
-    float *nrm = (float *)calloc(n * 3, sizeof(float));
-    if (!nrm) { printf("film_cut: no buffer for the normal mask\n"); return; }
-    long covered = 0;
-    for (size_t i = 0; i < n; ++i) {
-        if (f->zb[i] < 1e29f) {                 /* the far sentinel frame_clear writes */
-            nrm[i * 3] = f->gnrm[i * 3];
-            nrm[i * 3 + 1] = f->gnrm[i * 3 + 1];
-            nrm[i * 3 + 2] = f->gnrm[i * 3 + 2];
-            covered++;
-        }
-    }
-    char path[256];
-    snprintf(path, sizeof(path), "renders/film_frame%03d.exr", k);
-    int rc = exr_write_passes(path, f->hdr, f->zb, nrm, w, h);
-    printf("film_cut: exr %s -> %d (%ld of %zu px covered)\n", path, rc, covered, n);
-    free(nrm);
-}
 
 int main(int argc, char **argv)
 {
@@ -291,7 +264,7 @@ int main(int argc, char **argv)
         if (skip_hold && k > 0 && !fr.changed && fr.shot == last_shot) {
             /* A held frame is written without rendering, so an export requested on one has to happen here — that is
                exactly how `--exr=60` produced nothing: 60 is even, the film is on twos, and the frame was held. */
-            maybe_write_exr(&f, k, exr_frame, W, H);
+            film_exr_frame(&f, k, exr_frame, W, H);
             double tw = now_ms();
             int wrote = y4m_frame(&yw, &f);
             t_write += now_ms() - tw;
@@ -424,8 +397,8 @@ int main(int argc, char **argv)
                tighter ones, and take the first that actually frames the subject. The choice is cached per shot so the
                camera does not change mid-shot. */
             static float cached_frac = 0.0f;
-            static float cached_t0 = -1.0f;
-            if (k == k0 || cached_t0 != sh.t0) {
+            static int cached_shot = -1;
+            if (k == k0 || cached_shot != fr.shot) {
                 static const float tries[4] = { 0.0f, 0.34f, 0.50f, 0.66f };
                 float pick = o.framing;
                 for (int ti = 0; ti < 4; ++ti) {
@@ -441,7 +414,7 @@ int main(int argc, char **argv)
                     }
                 }
                 cached_frac = pick;
-                cached_t0 = sh.t0;
+                cached_shot = fr.shot;
                 if (pick != o.framing && getenv("FILM_FRAMING_DEBUG"))
                     printf("film_cut: framing %.2f does not frame the subject; using %.2f\n",
                            (double)o.framing, (double)pick);
@@ -492,6 +465,7 @@ int main(int argc, char **argv)
                item 17 put the backdrop there. So the cast stands in the rooms and walks in the clearing. */
             dr.cast_walk = (cast != NULL) && (set_now == WU_SET_WOODS);
             dr.stage = place;
+            dr.frame = fr.frame;
             dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);
             dr.sky_st = &sky_st;
             film_draw_subframe(&f, &cam, &dr, lin, W, H);
@@ -572,7 +546,7 @@ int main(int argc, char **argv)
 
         rendered++;
 
-        maybe_write_exr(&f, k, exr_frame, W, H);
+        film_exr_frame(&f, k, exr_frame, W, H);
 
         double tw = now_ms();
         int wrote = y4m_frame(&yw, &f);

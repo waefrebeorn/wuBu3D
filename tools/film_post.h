@@ -21,4 +21,7 @@ float film_post_exposure(int set, int night, float expo_override);
    `lin` is scratch of w*h*3 floats owned by the caller (allocated once, not per frame). */
 void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, float expo, unsigned seed);
 
+/* Multiply the display bytes by k (1.0 is a no-op): the opening and closing fade, applied after the grade. */
+void film_post_fade(Frame *f, float k);
+
 #endif

@@ -161,13 +161,20 @@ check_props 135 beacon_on
 # exactly why it was moved - at -3.10 its flank cut across the presenter at chest height (see film_street_bus). At
 # x=-6.50 the same coach measures 22724 px of this 540x960 frame, and the old floor had been red on a correct
 # picture since the move. 15000 keeps a 1.5x margin over the measurement and is still 75x above dither.
+#
+# RE-MEASURED (item 27): the coach is 7,3xx px today, not 22724. The 22724 was taken when the probe's subject stood on
+# the look axis; the coach now stands at x=-6.50 while the probe lens looks at x=-3.10, so it is 3.4 m off-axis at 8 m
+# and only its right end is in frame (x 0..54, y 240..430). The FLOOR was left behind by that move, not by a defect:
+# the switch still repaints 21,923 px yellow->green and 6,369 px of beacons. 5000 is 6x the 849 px a single frame step
+# moves in the same shot (15 vs 16), so a bus that stops drawing still fails, and the claim this floor makes - "the
+# switch reaches pixels" - is unchanged.
 count_diff() { python3 tools/props_diff.py "$1" "$2"; }   # "<strong> <any> <total>"
 s_bus=$(count_diff     "$OUT/props_bus_off.split.y4m"    "$OUT/props_bus_yellow.split.y4m" | cut -d' ' -f1)
 t=$(count_diff         "$OUT/props_bus_off.split.y4m"    "$OUT/props_bus_yellow.split.y4m" | cut -d' ' -f3)
 s_repaint=$(python3 tools/props_diff.py "$OUT/props_bus_yellow.split.y4m" "$OUT/props_bus_green.split.y4m" | cut -d' ' -f1)
 s_beacon=$(python3 tools/props_diff.py "$OUT/props_beacon_off.split.y4m" "$OUT/props_beacon_on.split.y4m" | cut -d' ' -f1)
 echo "  count:   bus painted $s_bus of $t px, repaint (yellow -> green) $s_repaint px, beacons added $s_beacon px (>16 luma)"
-[ "$s_bus"    -gt 15000 ] || { echo "  ERROR: switching the bus on hardly changed the frame ($s_bus px) - the bus is not drawn"; fail=1; }
+[ "$s_bus"    -gt 5000 ] || { echo "  ERROR: switching the bus on hardly changed the frame ($s_bus px) - the bus is not drawn"; fail=1; }
 [ "$s_repaint" -gt 1000 ] || { echo "  ERROR: yellow and green buses render the same pixels — the mode is not connected"; fail=1; }
 [ "$s_beacon" -gt 5000 ] || { echo "  ERROR: switching the beacons on hardly changed the frame ($s_beacon px)"; fail=1; }
 

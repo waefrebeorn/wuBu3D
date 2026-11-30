@@ -18,13 +18,97 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 26. Largest hand-written file is `tools/toon.c` at 583 lines, 17 under the limit — grown by the live
-lane during this run, so treat that number as an instant, not a promise. Two things are flagged, not queued: an
-uninitialised automatic in the toon frame path, which makes `street_gate` flaky on frame 720 (item 26 has the evidence;
-the fix is in `tools/toon.c`, not in the gate), and the live lane's derived-framing work in `film_cut`. If a gate fails,
-check whether the tree changed under it before believing the failure.)*
+*(empty as of item 27. Largest hand-written file is `tools/toon.c` at 590 lines, 10 under the limit — the live lane
+regrows that host every session, so treat the number as an instant. The uninitialised read item 26 flagged is fixed and
+gated by `det_gate` (zero- vs pattern-initialised builds of the same sources must render the same pixels); the
+instruments that found it — a static build under Valgrind — cost about fifteen minutes to set up and are worth repeating
+before guessing at the next stack-shaped defect. One lane row is still worth watching: `street_gate`'s bus floor is now
+5,000 px because the coach stands off the probe's axis, and a future move of either the coach or that lens should
+re-measure it rather than route around it.)*
 
 ## DONE
+
+### 27. A character's look was half a struct, and the frame moved between runs — DONE (`COMMIT`)
+
+`OPEN` was empty, so this run took the defect item 26 left in its watch list: "an uninitialised automatic in the toon
+frame path … the fix is in `tools/toon.c`, not in the gate."
+
+**The measurement first.** `./toon --from=720 --to=720` (shot 7, the workshop) from one binary gave two pictures:
+eight runs produced `37d7e982…` six times and `902877f0…` twice; twelve more produced `37d7e982…` three times and
+`902877f0…` nine times. The two frames differ in **373 luma px of 518,400**, in a 24-px-wide strip **x 6..29,
+y 235..521**, max channel difference **66**, and 4 chroma bytes. `-ftrivial-auto-var-init=zero` applied to `tools/toon.c`
+alone pinned one hash 12/12, `=pattern` pinned the other 4/4 — so the value is a stack automatic in the host.
+
+**Valgrind named it.** Valgrind 3.23 built from source (the distro's stripped `ld.so` needs `libc6-dbg`; the matching
+`2.41-12+deb13u4` debug package came from snapshot.debian.org, and the binary was linked `-static -O1 -g` so the
+redirection does not need the loader at all). Five errors, all
+`Conditional jump or move depends on uninitialised value(s)`:
+
+```
+  at mk_torso   (film_cast_body.c:106)  <- cast_build_body  <- cast_new_look  <- actor_new  <- main
+  at build_face (film_cast_body.c:64, 66) <- cast_build_body <- cast_new_look <- actor_new <- main
+  Uninitialised value was created by a stack allocation at main (toon.c:261)
+```
+
+**Root cause.** `wubu`'s `CastLook` was filled field by field — shirt, pants, hair, skin, `hair_style`, `face` — and
+never passed through `cast_look_default`; `CastLook` also carries `mood` and `pattern`, and `build_face` reads `mood`
+for the brow while `mk_torso` reads `pattern` for the cloth. The default-wearing character was drawn with a random
+shirt and a random face per process. `james` had always been defaulted first; `wubu` had not.
+
+**Built.** `cast_look_default(&wubu)` immediately after `cast_look_default(&james)`, and `film_cast.h` now states the
+rule the API needs: every `CastLook` is complete before it is handed over.
+
+**`det_gate`** (new, in `make check`, with two builds of the same sources that differ only in `toon.c`'s automatic
+initialisation):
+
+```
+  builds:  toon_auto_zero and toon_auto_pat are the same sources; only toon.c's automatic init differs
+  frame 300: zero 7ed87153fa531a6876dbdae6a8408bf3 == pattern 7ed87153fa531a6876dbdae6a8408bf3
+  frame 720: zero 37d7e98266730069feb57ed89e1f692c == pattern 37d7e98266730069feb57ed89e1f692c
+  frame 1200: zero 0f557b5fffd7e846d882e07e9f2cd230 == pattern 0f557b5fffd7e846d882e07e9f2cd230
+  repeat:  frame 720 rendered 6 times -> 1 distinct hash(es): 37d7e98266730069feb57ed89e1f692c
+det_gate: PASS (3 frames identical between zero- and pattern-initialised builds of the same sources,
+           frame 720 identical across 6 renders of one binary)
+```
+
+**Fails without it.** On a copy of this tree with the one call removed, the same gate prints
+`frame 300: zero 7ed87153… != pattern 59c81d41…`, `720: 37d7e982… != 902877f0…`, `1200: 0f557b5f… != bf6333ef…`, and
+`repeat: frame 720 rendered 6 times -> 2 distinct hashes` — `det_gate: FAIL`. Post-fix, 5 frames × 4 renders each all
+give one hash apiece (60/300/720/900/1200 = `5f31168e`/`7ed87153`/`37d7e982`/`c4fbf941`/`0f557b5f`).
+
+**The size gate had to come back first.** Both files over 600 were the live lane's, not this item's: `tools/toon.c`
+764, `tools/film_cut.c` 603. Two honest splits, verified as moves by 14 hashes taken before and after:
+
+- `tools/toon_actor.c` (168) + `toon_actor.h` (29): the character — the `Actor`, the auto-rig's joint roles, the seven
+  poses and the mouth. `toon_actor_pose` now takes the motion dial as an argument instead of reading the environment
+  behind the caller's back; `tools/toon_dial.h` holds the two dials as `static inline` for both TUs that read them.
+  `fade()` moved to `film_post_fade()` in `film_post.c`, where the rest of the last picture operation already lives.
+  `toon.c` 764 -> **590**.
+- `tools/film_exr.c` (36): the beauty+Z+masked-normal export both render loops call, `film_cut.c` 603 -> **576**.
+
+The moved frames: toon 60/300/720/900/1200, why 60/450/1200, film2 250/1100 and props 15/45/105/135 were hashed before
+the split and are byte-identical after it.
+
+**Three pre-existing reds had to be cleared for the chain to run at all, none of them this item's:**
+
+- `tools/film_draw.c` used `fprintf` without `<stdio.h>` — `pedantic` failed on it (the instrument the lane added).
+- `tools/film_cut.c` compared against `sh.t0` and `tools/film_draw.c` printed `r->frame`; neither member exists, so the
+  published tree could not build `film_lua` — `make check` died at its first `WU_HAVE_WUA` target. The per-shot camera
+  cache keys on `fr.shot` now, and `FilmDrawReq` carries the quantised `frame` the visibility report prints.
+- `street_gate`'s bus floor was 15,000 px against a measured **8,089**: the coach stands at x=-6.50 while the probe
+  lens looks at x=-3.10, so only its right end (x 0..54, y 240..430) is in frame; 22,724 belonged to the old -3.10
+  placement. The floor is now **5,000** — six times the 849 px a single frame step moves in that same shot — and the
+  switch still repaints **21,923** px yellow->green and **6,369** px of beacons, so "the switch reaches pixels" is
+  unchanged as a claim.
+
+**Verified.** `make check` **EXIT 0** on the final tree: pedantic **164 TUs / 0 warnings**; headers 57; size_gate PASS
+(255 files, largest `toon.c` **590**, 10 under); test_census 49/49; dead_modules 12; alloc_check **625**; include_check
+77; opaque 12/59; host_gate 26; abi_gate; lua_gate **51,094,467 B**; film_sky_gate; gait_gate **364.4 mm** on the
+knee-locked control; **det_gate PASS**; street_gate PASS (bus **8,089** px, repaint **21,923**, beacons **6,369**, 14
+frames byte-identical to the unsplit build); split_gate PASS (`toon.c 590` + `toon_hud.c 102`); titles_gate PASS;
+stage_gate PASS; dof_gate; wet_gate; flags_gate; script_gate 11/11; vis_gate PASS (worst sampled frame 1.0, floor
+0.50); dupcheck **0**. `make wu3d && ./wu3d`: **586 passed, 0 failed**. `make host && ./wu3d_host`: **26 passed, 0
+failed**.
 
 ### 26. The mark was in the model, not in the shot: no record could place the cast, and the contact patch sat two metres from his feet — DONE (`8eb2ee9`)
 

@@ -30,6 +30,10 @@ typedef struct {
                             floral, denim — and flat tinted slabs are the single biggest reason ours read as toys. */
 } CastLook;
 
+/* EVERY CastLook IS COMPLETE BEFORE IT IS HANDED OVER: call this first, then override. A caller that fills the
+   fields it cares about and leaves the rest is not describing a look, it is handing over its stack — build_face
+   reads `mood` for the brow and mk_torso reads `pattern` for the cloth, and both were being read from a look that
+   was never defaulted (item 27: frame 720 of ./toon changed in a 24-px strip from run to run). */
 void cast_look_default(CastLook *l);
 
 typedef struct FilmCast FilmCast;

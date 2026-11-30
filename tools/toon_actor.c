@@ -1,0 +1,147 @@
+/* toon_actor — see toon_actor.h for why this is its own translation unit. */
+#include "../src/wu_render.h"
+#include "../src/wu_math.h"
+#include "../src/wu_mesh.h"
+#include "film_cast.h"
+#include "toon_actor.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Classify the auto-rig's joints once. The rig is generated, not authored, so the roles are inferred
+   from rest geometry: arms live at torso height away from the spine, legs below the hips, the head is
+   the highest joint. Any joint that fits nothing is simply never driven. */
+
+static void classify(Actor *a)
+{
+    int n = cast_joint_count(a->c);
+    float best_y = -1.0f;
+    if (a->spine < 0) {
+        int nz = cast_joint_count(a->c);
+        for (int i = 0; i < nz; ++i) {
+            const char *nm = cast_joint_name(a->c, i);
+            if (nm && (strcmp(nm, "UpperTorso") == 0 || strcmp(nm, "Spine") == 0)) { a->spine = i; break; }
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        V3 r; int p;
+        if (!cast_joint_rest(a->c, i, &r, &p)) continue;
+        float y = r.y / (a->s > 0 ? a->s : 1.0f);
+        float x = r.x / (a->s > 0 ? a->s : 1.0f);
+        if (y > best_y) { best_y = y; a->head = i; }
+        if (y > 0.85f && y < 1.40f) {
+            if (x < -0.28f) a->arm_l = i;
+            else if (x > 0.28f) a->arm_r = i;
+            else a->spine = i;
+        }
+        if (y > 0.05f && y < 0.80f) {
+            if (x < -0.05f) a->leg_l = i;
+            else if (x > 0.05f) a->leg_r = i;
+        }
+    }
+}
+
+Actor *toon_actor_new(const CastLook *look, float scale)
+{
+    Actor *a = calloc(1, sizeof *a);
+    if (!a) return NULL;
+    a->c = cast_new_look(v3(0, 0, 0), scale, look);
+    if (!a->c) { free(a); return NULL; }
+    a->s = cast_scale(a->c);
+    classify(a);
+    /* one mouth, authored at the origin with a half-height of 0.05 m; the pose scales it. */
+    mesh_init(&a->mouth);
+    mk_box(&a->mouth, v3(0, 0, 0), v3(0.044f * a->s, 0.050f, 0.012f * a->s), 60, 36, 40);
+    return a;
+}
+
+/* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
+void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
+{
+    float s = a->s;
+    cast_pose_clear(a->c);
+    float sway = sinf(t * 1.7f) * motion;   /* the body moves at the same dial as the lens */
+    float sway2 = sinf(t * 2.3f + 0.7f) * motion;
+    float breathe = 0.018f * sinf(t * 1.1f);
+    if (pose == P_TALK) {
+        /* the mouth is separate; the body answers to the same envelope so the line reads as effort */
+        float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
+        cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f);
+        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2);
+        cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
+        cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
+        cast_joint_rotate(a->c, a->leg_l, 0.02f * sway, 0);
+        cast_joint_rotate(a->c, a->leg_r, -0.02f * sway, 0);
+    } else if (pose == P_POINT) {
+        /* the right arm comes up and across at the other character: yaw across, pitch up */
+        float k = 0.55f + 0.45f * sinf(t * 1.4f);
+        cast_joint_rotate(a->c, a->spine, 0.05f, -0.03f);
+        cast_joint_rotate(a->c, a->head, 0.05f, 0.02f);
+        cast_joint_rotate(a->c, a->arm_l, 0.06f * sway, -0.10f);
+        /* pitch carries the gesture: a hanging arm rotated about the vertical is a twist, and a twist is invisible
+           at 540x960 — the point read as standing still until this went to 1.30 rad of pitch. */
+        cast_joint_rotate(a->c, a->arm_r, -0.22f * k, -1.30f * k);
+        cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
+        cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
+    } else if (pose == P_SHRUG) {
+        float k = 0.6f + 0.4f * sinf(t * 1.1f);
+        cast_joint_rotate(a->c, a->spine, breathe, -0.05f * k);
+        cast_joint_rotate(a->c, a->head, 0.0f, 0.12f * k);
+        cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
+        cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
+    } else if (pose == P_WALK) {
+        float ph = t * 5.6f;
+        cast_joint_rotate(a->c, a->leg_l, 0.55f * sinf(ph), 0);
+        cast_joint_rotate(a->c, a->leg_r, -0.55f * sinf(ph), 0);
+        cast_joint_rotate(a->c, a->arm_l, -0.40f * sinf(ph), -0.10f);
+        cast_joint_rotate(a->c, a->arm_r, 0.40f * sinf(ph), -0.10f);
+        cast_joint_rotate(a->c, a->spine, 0.03f * sinf(ph * 2.0f), -0.03f);
+        cast_joint_rotate(a->c, a->head, 0.02f * sinf(ph), 0.02f);
+    } else if (pose == P_LEAN) {
+        /* leaning back away from the other one — the whole torso, which the spine joint carries */
+        cast_joint_rotate(a->c, a->spine, 0.02f * sway, 0.20f);
+        cast_joint_rotate(a->c, a->head, 0.02f * sway, -0.10f);
+        cast_joint_rotate(a->c, a->arm_l, 0.12f, -0.05f);
+        cast_joint_rotate(a->c, a->arm_r, -0.12f, -0.05f);
+    } else if (pose == P_LISTEN) {
+        cast_joint_rotate(a->c, a->spine, breathe * 0.5f, -0.02f);
+        cast_joint_rotate(a->c, a->head, 0.06f * sway, 0.05f);
+        cast_joint_rotate(a->c, a->arm_l, 0.03f * sway, -0.03f);
+        cast_joint_rotate(a->c, a->arm_r, -0.03f * sway, -0.03f);
+    } else {
+        cast_joint_rotate(a->c, a->spine, breathe, -0.01f);
+        cast_joint_rotate(a->c, a->head, 0.05f * sway, 0.01f);
+        cast_joint_rotate(a->c, a->arm_l, 0.12f * sway, -0.06f);
+        cast_joint_rotate(a->c, a->arm_r, -0.12f * sway, -0.06f);
+    }
+    (void)s;
+    cast_apply_pose(a->c);
+    if (getenv("WU_DUMP_POSE"))
+        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d\n",
+                pose, t, a->arm_l, a->arm_r, a->spine, a->head);
+}
+
+/* draw the body, then the mouth in the same world transform. The mouth rides the head joint so a
+   tilted head does not leave its mouth behind. */
+void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
+{
+    cast_draw_at(a->c, fr, cam, pos, yaw);
+    /* The mouth is placed from the BODY GEOMETRY, not from the rig: the auto-rig puts its head joint at
+       (0.00, 1.61, 0.11), 11 cm behind the face, and anchoring the mouth there floated it in front of the
+       chin. The head box is authored at 1.52 with a half extent of 0.18, so the mouth lives at 1.462 on
+       z = 0.19 — the numbers the face is actually built from. */
+    /* the jaw has to stop at the chin: 0.030 + 0.050 put the open mouth below the head box, which reads as a
+       hole in the neck. 0.026 + 0.034 keeps the lowest edge at 1.338 against a chin at 1.340. */
+    /* Anchored to the head film_cast now builds: 4 studs of torso/legs up (4 x 0.34), a head half-height of 0.30, and
+       the mouth sits 0.44 of a head below its centre on a front face at z = 0.17. The old 1.452 / 0.205 belonged to a
+       head that no longer exists and put the animated mouth at hip height. */
+    float hh = 0.022f + 0.030f * open;
+    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s - hh, 0.181f * a->s);
+    M4 base = m4_trs(pos, yaw, 1.0f);
+    V3 w = m4_point(base, local);
+    M4 m = m4_trs(w, yaw, 1.0f);
+    m.m[5] = hh / 0.05f;
+    draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
+}

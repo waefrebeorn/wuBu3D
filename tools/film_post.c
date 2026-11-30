@@ -104,3 +104,14 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     }
     post_encode(lin, f->rgb, w * h);
 }
+
+/* The opening and closing fade, on DISPLAY bytes and after the grade — a cartoon that cuts from a black frame to a
+   lit one at 30 fps reads as a dropout, not as an opening. It lives in the post chain because it is the last thing
+   that touches the picture; the host used to carry a copy beside its loop (item 27). */
+void film_post_fade(Frame *f, float k)
+{
+    if (!f || k >= 0.999f) return;
+    if (k < 0.0f) k = 0.0f;
+    size_t n = (size_t)f->w * f->h * 3;
+    for (size_t i = 0; i < n; ++i) f->rgb[i] = (uint8_t)((float)f->rgb[i] * k);
+}

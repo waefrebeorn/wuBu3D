@@ -33,6 +33,7 @@ typedef struct {
     int cast_walk;               /* 1: the cast walks (it stands on its mark otherwise) */
     V3  stage;                   /* subject displacement from where the cast was BUILT; zero = its own mark */
     float local, dur;            /* the sub-frame's instant within the shot, and the shot's length */
+    int   frame;                 /* quantised frame number, for the WU_VIS report only */
     const float *glow_gain;      /* 3 floats */
     float t;                     /* wall clock, for the cast's idle pose */
     int night;                   /* exterior lit as night */
