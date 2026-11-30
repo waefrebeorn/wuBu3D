@@ -28,7 +28,7 @@ BEATS = [
     ("Final Image",    "III", 0.12, "the opening image, changed"),
 ]
 
-MEAN_SHOT = 1.50   # HAND-COUNTED, 2026-11-30: 30 frames at 2 fps over the first 15 s of jizelle_patriot's short show
+MEAN_SHOT = 1.154   # calibrated: 16 films, 30 fps, threshold 12 (docs/REF_CALIBRATED.tsv)   # HAND-COUNTED, 2026-11-30: 30 frames at 2 fps over the first 15 s of jizelle_patriot's short show
                    # 10 distinct camera setups = 1.5 s per shot. That count is the anchor every detector gets checked
                    # against. Two earlier values were wrong for opposite reasons: 1.409 came from a 2 fps sampler and
                    # was right by luck (the shots are longer than the sampler's 0.5 s resolution); 1.04 came from a

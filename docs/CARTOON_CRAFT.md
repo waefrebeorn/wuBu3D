@@ -31,8 +31,10 @@ threshold are stated because a number without them is not a measurement; the sam
 | roxisstory | 64.5 s | 49 | 1.29 s | 79.3 | 0.613 | — |
 | emilycarteas | 66.9 s | 66 | 1.00 s | 108.8 | 0.394 | — |
 
-**Mean shot is 1.0–1.6 s, not the 1.44 s the corpus claimed for weeks and not the 1.04 s I "corrected" it to.** The
-spread is real: emilycarteas cuts in a second, jizelle holds for a second and a half.
+**Mean shot is 1.154 s across 16 calibrated films** (median 1.165, range 0.80–1.59) — not the 1.44 s the corpus
+claimed for weeks and not the 1.04 s I "corrected" it to. The spread is real: stellan628605 cuts every 0.83 s,
+jizelle holds for 1.56 s. Durations run 53 s to 8 minutes, so this is a *pace*, not a length: a six-minute cartoon
+cuts faster than a one-minute one, not slower.
 
 **Saturation spans 0.39 to 0.61 and luma 65 to 110** — a factor of nearly two in colour push, so there is no single
 "correct" grade, only a range this lane lives inside.

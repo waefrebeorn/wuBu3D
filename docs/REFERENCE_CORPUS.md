@@ -1,3 +1,38 @@
+# The calibrated corpus — generated from `docs/REF_CALIBRATED.tsv`
+
+**Every number in this section comes from `tools/refsweep.sh` at 30 fps with threshold 12**, the setting that
+reproduces the one hand count in the project (ten distinct setups in fifteen seconds of jizelle_patriot's short = 1.5 s
+mean shot, measured 1.56 s). Regenerate with `sh tools/refsweep.sh`; do not hand-edit.
+
+**n = 16 films · mean shot 1.154 s** (median 1.165, range
+0.80–1.59) · **1533 cuts** · duration mean 108.7 s
+(median 66.8, range 53.1–480.0) · luma 104.9
+(65.1–155.6) · saturation 0.485 (0.363–0.613).
+
+The `johannes_fetz` entry is a 7.4 s Sega Saturn engine clip with zero cuts and is excluded from every mean.
+
+| film | duration s | cuts | mean shot s | luma | sat |
+|---|---|---|---|---|---|
+| 2127264743169851821 | 110.2 | 136 | 0.80 | 110.6 | 0.561 |
+| 2127079311958253887 | 110.7 | 132 | 0.83 | 124.5 | 0.405 |
+| 2127083060814647701 | 145.4 | 173 | 0.84 | 126.9 | 0.363 |
+| 2127246120388895202 | 65.9 | 70 | 0.93 | 77.0 | 0.568 |
+| 2127027508835230126 | 141.5 | 144 | 0.98 | 108.6 | 0.563 |
+| 2127245472511520988 | 65.0 | 65 | 0.98 | 88.8 | 0.612 |
+| 2127019746004767054 | 66.9 | 66 | 1.00 | 108.8 | 0.394 |
+| 2127108403034284477 | 64.6 | 55 | 1.15 | 145.3 | 0.482 |
+| 2126642634718323026 | 71.9 | 60 | 1.18 | 107.3 | 0.431 |
+| 2127131720181064064 | 66.5 | 52 | 1.25 | 155.6 | 0.364 |
+| 2126979467872817481 | 108.6 | 83 | 1.29 | 109.7 | 0.490 |
+| 2127002503124549735 | 64.5 | 49 | 1.29 | 79.3 | 0.613 |
+| 2127043822261788720 | 66.8 | 49 | 1.34 | 65.2 | 0.570 |
+| 2127209526869049364 | 480.0 | 331 | 1.45 | 88.3 | 0.575 |
+| 2126491569096397160 | 53.1 | 33 | 1.56 | 65.1 | 0.401 |
+| 2127133389224612013 | 57.2 | 35 | 1.59 | 116.8 | 0.374 |
+
+**This supersedes the 1.444 s figure and the 1.04 s figure.** Both were produced by instruments that had not been
+calibrated: 2 fps cannot see a cut shorter than half a second, and threshold 18 at 30 fps misses roughly half of them.
+
 # REFERENCE CORPUS — everything measured, in one list
 
 Eighteen films from eight accounts, every one read by `tools/study_ref.py` at 2 fps, 180×320, box-filtered; cuts are

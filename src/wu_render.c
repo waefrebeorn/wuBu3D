@@ -25,7 +25,7 @@ static void warn_path(const char *fn, const char *why)
 
 void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int unlit)
 {
-    if (f->deferred) warn_path("draw_mesh_forward", "a deferred frame");
+    if (f->deferred) { warn_path("draw_mesh_forward", "a deferred frame"); return; }
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
         V3 w[4];
@@ -40,7 +40,9 @@ void draw_mesh_forward(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int
 
 void draw_mesh_deferred(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided)
 {
-    if (!f->deferred) warn_path("draw_mesh_deferred", "a forward frame");
+    /* warn_path() recorded the mismatch and then the draw went ahead into a frame with no G-buffer, writing through a
+       null pointer and taking the whole suite down with it. A warning that does not stop the operation is decoration. */
+    if (!f->deferred) { warn_path("draw_mesh_deferred", "a forward frame"); return; }
     for (int i = 0; i < m->n; ++i) {
         Quad q = m->q[i];
         V3 w[4];
