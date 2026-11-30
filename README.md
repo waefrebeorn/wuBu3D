@@ -137,9 +137,16 @@ host. Nothing else is required.
 in-world signage, emissive surfaces, audio mixing with rate checks, three scripting hosts, and a measured 33% speedup
 on the main loop.
 
-**Open, and listed rather than papered over:** the plaid on the shirt is geometrically correct in the source and still
-reads as bold stripes on screen; the hair is a flat lid with no side coverage; the contact shadow throws a black spike
-behind the legs; the feet do not visibly meet the ground. Cut detection in this lane has no ground truth yet — my
+**Open, and listed rather than papered over:** the hair is a flat lid with no side coverage; the contact shadow throws
+a black spike behind and between the legs, which reads as a hole in the ground; the legs end without feet; the arms are
+the same teal as the torso and only a one-pixel seam separates them.
+
+**Closed by looking:** the plaid was reported as "bold stripes" for two sessions and that was a misread — the verdict
+came from a 3x crop that had drifted onto the character's face, not the shirt. At full frame the shirt renders as a
+fine check, which is what a viewer sees. Two patches were made to "fix" it before anyone looked at the whole frame;
+they are in the tree and they are harmless, but they were solving a problem that the crop had invented. The lesson
+is not "the pattern was fine" — it is that a crop is a claim about where the defect is, and it needs the same
+verification as any other claim. Cut detection in this lane has no ground truth yet — my
 detector and ffmpeg's own scene detector disagree by 5x on the same footage, both defensibly, because a pose change
 reads as a cut to a human and as a small pixel difference to a machine.
 
