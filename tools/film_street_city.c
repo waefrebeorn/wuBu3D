@@ -183,10 +183,14 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
     film_street_box_quads(f, cam, t, v3(x, 0.226f, z + 0.18f), v3(1.30f, 0.004f, 0.80f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
-    NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);   /* thighs, forward over the seat edge */
-    NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, dark);
-    NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);   /* shins */
-    NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, dark);
+    /* THIGHS AND SHINS IN TROUSER COLOUR, NOT `dark`. At 0.16 grey they were the same value as the shadow under the seat
+       bench, so the horizontal thigh merged into the shadow line and the figure read as STANDING BEHIND the bench rather
+       than sitting on it -- the user's original complaint, still true in the render despite correct geometry. */
+    const float pants[3] = { 0.27f, 0.31f, 0.42f };
+    NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);   /* thighs, forward over the seat edge */
+    NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
+    NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);   /* shins */
+    NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);
     NS(0.0f, seat_top + 0.31f, 0.02f, 0.62f, 0.62f, 0.30f, shirt);     /* torso */
     NS(-0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);   /* arms */
     NS( 0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);
@@ -536,13 +540,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            rail at crowd eye height. -4.55 puts it clear of the lane he stands in while staying on the pavement. */
         const float bench_x = -4.55f, bench_z = -2.45f, seat_top = 0.36f;
         const float wood[3] = { 0.42f, 0.28f, 0.17f };
-        film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.46f), wood, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.62f), wood, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top + 0.52f, bench_z - 0.20f), v3(1.90f, 0.34f, 0.05f), wood, 1);
         for (int bi = -1; bi <= 1; bi += 2) {
             film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x + 0.82f * (float)bi, GY + 0.22f, bench_z), v3(0.08f, 0.44f, 0.42f), (const float[3]){ 0.20f, 0.20f, 0.22f }, 1);
         }
-        npc_seated(f, cam, &s->wall_tex, bench_x - 0.42f, bench_z + 0.02f, 0.0f, (const float[3]){ 0.55f, 0.30f, 0.55f }, GY, seat_top);
-        npc_seated(f, cam, &s->wall_tex, bench_x + 0.48f, bench_z + 0.02f, 0.0f, (const float[3]){ 0.30f, 0.45f, 0.62f }, GY, seat_top);
+        npc_seated(f, cam, &s->wall_tex, bench_x - 0.42f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.55f, 0.30f, 0.55f }, GY, seat_top);
+        npc_seated(f, cam, &s->wall_tex, bench_x + 0.48f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.30f, 0.45f, 0.62f }, GY, seat_top);
     }
 
     /* WINDOWS WITH A FLOOR LINE. Pale panels on a bare facade read as rectangles floating on a slab: they had no
