@@ -133,8 +133,10 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
        depth) because a torso is a soft-edged slab, not a pill. */
     /* A LOFT, not a rounded box: half-width tapers to 0.84 at the waist over one continuous surface, so there are no
        junctions and therefore no ledges. The box-stacking attempts both failed for exactly that reason. */
-    mk_loft(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, v3(half.x * 0.84f, 0, half.z),
-            v3(half.x, 0, half.z), 24, 6, r, g, b, r, g, b);
+    /* PROFILE: narrow at the collar, widest at the chest, narrower at the waist. Sloped shoulders and a waist from one
+       continuous surface. */
+    static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.72f, 0.90f } };
+    mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 24, 7, r, g, b);
 
     if (mix) {
         /* Two depths, not one. The strap and the patch were 2 mm and 4 mm proud of a surface that the rounded box

@@ -86,6 +86,50 @@ void mk_loft(Mesh *m, V3 base, float h, V3 half_lo, V3 half_hi, int sides, int r
     }
 }
 
+/* mk_loft_prof -- the same loft with a PROFILE instead of two ends. `prof` is a list of (t, sx, sz) control points,
+   piecewise-linear in t, so a body can be narrow at the neck, widest at the chest and narrower again at the waist.
+   Two ends cannot express that: a monotonic taper either flares at the shoulders or never reaches the chest, which is why
+   the shoulders stayed a hard horizontal shelf after the first loft. */
+void mk_loft_prof(Mesh *m, V3 base, float h, const float (*prof)[3], int nprof,
+                  float hx, float hz, int sides, int rings, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (sides < 6) sides = 6;
+    if (rings < 2) rings = 2;
+    if (rings > 32) rings = 32;
+    if (nprof < 2) return;
+    V3 ring[32][64];
+    for (int j = 0; j < rings; ++j) {
+        float t = (float)j / (float)(rings - 1);
+        int k = 0;
+        while (k + 2 < nprof && t > prof[k + 1][0]) ++k;
+        float t0 = prof[k][0], t1 = prof[k + 1][0];
+        float f = (t1 > t0) ? (t - t0) / (t1 - t0) : 0.0f;
+        if (f < 0) f = 0;
+        if (f > 1) f = 1;
+        float sx = prof[k][1] + (prof[k + 1][1] - prof[k][1]) * f;
+        float sz = prof[k][2] + (prof[k + 1][2] - prof[k][2]) * f;
+        for (int i = 0; i < sides; ++i) {
+            float a = (float)i / (float)sides * TAU;
+            float ca = cosf(a), sa = sinf(a);
+            float px = copysignf(powf(fabsf(ca), 1.0f / 3.0f), ca) * hx * sx;
+            float pz = copysignf(powf(fabsf(sa), 1.0f / 3.0f), sa) * hz * sz;
+            ring[j][i] = v3(base.x + px, base.y + h * t, base.z + pz);
+        }
+    }
+    for (int j = 0; j + 1 < rings; ++j)
+        for (int i = 0; i < sides; ++i) {
+            int i1 = (i + 1) % sides;
+            V3 a = ring[j][i], b2 = ring[j][i1], c = ring[j + 1][i1], d = ring[j + 1][i];
+            mesh_push(m, quad_make(a, b2, c, d, vnorm(vcross(vsub(b2, a), vsub(d, a))), r, g, b));
+        }
+    for (int i = 0; i < sides; ++i) {
+        int i1 = (i + 1) % sides;
+        V3 cb0 = v3(base.x, base.y, base.z), ct0 = v3(base.x, base.y + h, base.z);
+        mesh_push(m, quad_make(cb0, ring[0][i1], ring[0][i], cb0, v3(0, -1, 0), r, g, b));
+        mesh_push(m, quad_make(ct0, ring[rings - 1][i], ring[rings - 1][i1], ct0, v3(0, 1, 0), r, g, b));
+    }
+}
+
 void mk_sphere(Mesh *m, V3 c, float rad, int seg, int rings,
                       uint8_t cr, uint8_t cg, uint8_t cb)
 {
