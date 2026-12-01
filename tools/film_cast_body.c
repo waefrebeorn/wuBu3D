@@ -358,15 +358,21 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            radius. */
         float ahh = 0.22f * u;   /* hands at the hip, not the knee: 2*ahh+2*arad is the arm length */
         mk_capsule(m, v3(ax, o.y + 1.00f * u, o.z), arad, ahh, 14, 8,
-                   /* 70%, NOT 84%: at 84 a sleeve is the same value as the torso and the arms read as panels of the body. */
-                   (uint8_t)(look->shirt[0] * 70 / 100), (uint8_t)(look->shirt[1] * 70 / 100),
-                   (uint8_t)(look->shirt[2] * 76 / 100));
+                   /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
+                      does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
+                      86 is the same shirt with a shading break. */
+                   (uint8_t)(look->shirt[0] * 86 / 100), (uint8_t)(look->shirt[1] * 86 / 100),
+                   (uint8_t)(look->shirt[2] * 90 / 100));
         /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
         /* a BOX, not a capsule: at 10 segments a hand-sized capsule renders as a jagged cluster of facets, which read as
            claws. A rounded box at this scale reads as a mitten, which is what a cartoon hand is. */
+        /* SKIN AT 62%. The mitten's top face takes the key light square on, so at full skin albedo every channel clips and the
+           hand renders (255,255,233) -- near white -- next to a face that is (255,236,104). Same colour, different normal,
+           different result. 62% keeps the hue and cannot clip. */
         mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.45f, o.z), v3(arad * 1.00f, arad * 0.52f, arad * 1.00f),
-                arad * 0.30f, 4, look->skin[0], look->skin[1], look->skin[2]);
+                arad * 0.30f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
+                (uint8_t)(look->skin[2] * 62 / 100));
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms
