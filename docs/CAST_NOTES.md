@@ -90,3 +90,57 @@ So the second reading is not evidence, and the "red handrail crossing the crowd 
 brow height" that I reported is not established: on this street a distant facade,
 a near post and a real rail all land in the same band of pixels. Until the picker
 reads the depth buffer, treat its output as a candidate list, not an answer.
+
+## The picker ladder: four versions, three of them lied
+
+A red rectangle behind the lead's mitten got six names in one session: tree canopy,
+green shop sign, floating hair mass, awning, distant pedestrian, and finally **the
+car**. Only the last was true, and only the last came from a coordinate.
+
+| version | what it read | what it got right | what it got wrong |
+|---|---|---|---|
+| 1 | quad screen **bounding box** | near props | a 25 m backdrop "covered" every pixel asked about |
+| 2 | fragment that **won the depth test** (textured path) | props, ground | blind to characters — they are drawn deferred |
+| 3 | same, **mesh path** (`shade_tri_x`) | forward meshes | still blind to `draw_mesh_deferred` |
+| 4 | **resolved G-buffer** after the frame (`f->alb`, `f->zb`, `f->gwp`) | everything | — |
+
+The lesson is not "build a picker". It is that a probe which reports a *colour*
+invites interpretation, and interpretation produced six wrong answers. A probe that
+reports a **world position** ends the argument in one grep:
+
+```
+PICK gbuf alb 168 40 36 z 9.591 world -2.00 0.21 -5.05
+```
+
+Height 0.21 m rules out an awning (2.58 m) and a torso (1.1 m). z −5.05 with the car
+drawn at `m4_trs(v3(carx, 0.0f, -7.10), ...)` and a body half-depth around 2 m names
+it: the car, mid-crossing, seen through the gap between the lead and actor B.
+
+**Rule:** any new probe prints a world position or it is not finished.
+
+## Offsets smaller than the body draw nothing
+
+Three separate "the limbs are missing" bugs had one cause:
+
+- hero arms at `2.62 hd` against a torso face at `2.0 hd` → 7 mm of clearance, under a
+  pixel at phone size
+- crowd arms at `x 0.37` with a `0.15` half-width inside a torso of `0.58` → entirely
+  inside the shirt box; every background figure was a coloured rectangle
+- seated eyes at `0.16` grey on `0.72` skin → the same value once the key light fell
+  off, so the eye was absent from the image
+
+Before moving anything, compute the two edges and subtract. If the difference is
+smaller than a pixel, the object is not drawn, whatever the code says.
+
+## Staging collisions, not broken props
+
+The canopy behind the lead's head, the red rail at crowd eye height, the bench
+backrest across his hips: none of those objects were wrong. Each was correct
+geometry placed where the camera sees it cut. The fix is placement — clearance
+around the subject — not more detail on the prop.
+
+## Value that survives falling light
+
+A face is not contrast on dark. Eyes, mouths and brows must keep their value when
+the key light falls away, which means light sclera with a dark pupil, not a dark
+feature on mid skin. Learned three times: lead, standing crowd, seated crowd.
