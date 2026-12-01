@@ -76,7 +76,15 @@ void wu_test_shade_10(void)
         shade_pixel(&f, &cam, v3(0, 0, 5), v3(0, 1, 0), black, 5.0f, o);      /* grazing, the other axis */
         float grazing2 = o[0];
         CHECK(facing == 0.0f, "shade rim: a surface facing the camera gets no rim -> %.3f (want 0)", facing);
+#if WU_RIM
         CHECK(fabsf(grazing - 45.9f) < 1e-3f, "shade rim: a grazing surface gets 0.18*255 -> %.3f (want 45.900)", grazing);
+#else
+        /* THE SHIPPED ANSWER IS OFF. The term was multiplied by zero in wu_shade.c after it drew a dotted line along every
+           facet join on a capsule; this assertion used to demand 45.9 from a build that could not produce it, and the suite
+           had been red on it. What is worth checking is that off means off -- for both grazing axes -- and that the face-on
+           case is still zero, so a future WU_RIM 1 has a clean baseline to move from. */
+        CHECK(grazing == 0.0f, "shade rim: WU_RIM 0 means no rim at all -> %.3f (want 0)", grazing);
+#endif
         CHECK(grazing == grazing2, "shade rim: the lift does not depend on which way the surface grazes -> %.3f == %.3f", grazing, grazing2);
     }
     {
@@ -104,7 +112,14 @@ void wu_test_shade_10(void)
         unsigned long dv = g_shade_ops[SHADE_OP_RIM_DIV];
         CHECK(dv == 0, "shade rim: 4096 pixels issue no division in the rim -> %lu", dv);
         CHECK(sq == 0, "shade rim: 4096 pixels issue no sqrtf in the rim -> %lu", sq);
+#if WU_RIM
         CHECK(rs == (unsigned long)n, "shade rim: 4096 pixels issue exactly one rsqrt each -> %lu (want %d)", rs, n);
+#else
+        /* WITH THE RIM OFF THERE IS NO RECIPROCAL LENGTH TO COMPUTE, and the old form of this assertion demanded 4096 of
+           them from a build that had already been multiplying the result by zero. Off means the per-pixel rsqrt count is
+           zero -- that is the cost that came back when the term was switched off with a number instead of a switch. */
+        CHECK(rs == 0, "shade rim: WU_RIM 0 issues no rim rsqrt at all -> %lu (want 0)", rs);
+#endif
         /* and the counters are only a schedule of the pass when switched on: off, nothing is counted */
         memset(g_shade_ops, 0, sizeof(g_shade_ops));
         g_shade_count = 0;

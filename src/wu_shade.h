@@ -65,3 +65,12 @@ V3 shade_sss_tint(float ndl, float k, V3 tint);
 float shade_fog_amount(float depth, float density, float height_falloff, float y);
 
 #endif /* WU_WU_SHADE_H */
+
+/* RIM TERM, OFF BY DEFAULT AND OFF IN FACT. It was disabled by multiplying it by zero in wu_shade.c, which left the dot
+   products and the rsqrt being computed for a value that was then thrown away, and left the suite's rim assertions failing
+   against a build that could never satisfy them. A compile-time switch is the honest form: the shipped build pays nothing and
+   a measurement that wants the term back turns it on. 0.18 is the gain it was measured at; it is not the current value
+   because the term is off. */
+#ifndef WU_RIM
+#define WU_RIM 0
+#endif

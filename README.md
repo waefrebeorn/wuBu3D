@@ -3,7 +3,7 @@
 **~ WuBu ~** — a 3D engine that renders video on the CPU. Any length, any resolution, no GPU, no engine dependency,
 nothing borrowed.
 
-`src/` is ~50 C11 modules and 14.5k lines linking against `libm`. It does the whole job itself: transform, raster
+`src/` is 55 C11 modules — 8.7k lines of C and 5.5k of headers — linking against `libm`. It does the whole job itself: transform, raster
 (forward and deferred), shadow maps, G-buffer, BRDF shading, ambient occlusion, sky, post, text and ink, synthesised
 audio with delay/FDN reverb, and frame-exact film timing. Resolution is a field on `Frame`; length is a loop over the
 edit. A 4K vertical frame and a 480p horizontal one take the same path, and neither needs a driver.
@@ -11,7 +11,7 @@ edit. A 4K vertical frame and a 480p horizontal one take the same path, and neit
 The claim is small enough to check in a minute:
 
 ```bash
-make wu3d && ./wu3d          # 409 assertions, 0 failed, no warnings with -Wall -Wextra
+make wu3d && ./wu3d          # 606 assertions, 0 failed, no warnings with -Wall -Wextra
 make check                   # every gate below, including two that render and compare bytes
 ```
 
@@ -73,7 +73,9 @@ That distinction is the whole discipline — a change that cannot be shown to he
   the original Python **field for field** (106 frames, 32 cuts, mean 1.61, sat 0.403 at fps=2), and takes the frame
   rate, the merge gap and the threshold as arguments instead of inheriting them.
 - `tools/corpus_stats.sh` — the corpus statistics, computed from `docs/REF_INTAKE.json`.
-- `WU_PROF=1 ./film10 out.y4m cues.wav --from=300 --to=339` — per-frame phase timing: set, actor, shade, finish, post.
+- `WU_PROF=1 ./film10 out.y4m cues.wav --from=300 --to=339` — per-frame phase timing: clear+sky+light, set, actor,
+  shade, finish, post, write. The first and last were added after a profile summed to 136 ms of a 370 ms frame: what is not
+  timed is where the time hides.
 
 ## A film is a shot record
 

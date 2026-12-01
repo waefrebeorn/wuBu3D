@@ -358,6 +358,8 @@ int main(int argc, char **argv)
                 c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
             }
         }
+        const int profL = getenv("WU_PROF") != NULL;
+        double pl0 = profL ? wu_now() : 0.0;
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);
         if (!sh->night) toon_sky_paint(&f, t);
@@ -382,6 +384,7 @@ int main(int argc, char **argv)
         rig = film_light_build(&f, &c, &lr);
         rig_apply(rig, &f);
         film_light_after(&f, &c, sh->set, sh->night);
+        if (profL) fprintf(stderr, "PROF clear+sky+light %6.1f ms\n", 1000*(wu_now()-pl0));
 
         /* The character is NOT put in the shadow map: he is inside his own map at 512-1024 texels, and the blocky
            self-shadow crawling over his face is the "all of the shadows look weird" complaint. NULL means cast none,
@@ -537,7 +540,11 @@ int main(int argc, char **argv)
                 }
             wfr = &fo;
         }
+        /* THE WRITE WAS THE LARGEST PHASE AND IT WAS NOT IN THE PROFILE. set/actor/shade/finish/post summed to ~136 ms of a
+           370 ms frame: the other 230 ms were the y4m encode, the audio mix and the per-frame script, none of them timed. */
+        double pt5b = prof ? wu_now() : 0.0;
         if (!y4m_frame(&yw, wfr)) { printf("toon: frame %d failed\n", k); break; }
+        if (prof) fprintf(stderr, "PROF write %6.1f ms\n", 1000*(wu_now()-pt5b));
         drawn++;
         if ((k % 60) == 0) printf("toon: frame %d/%d\n", k, frames);
     }
