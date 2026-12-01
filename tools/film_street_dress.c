@@ -126,8 +126,16 @@ static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
     film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.02f, z + 0.72f), v3(0.26f, 0.08f, 0.34f),
                           (const float[3]){ 1.00f, 0.86f, 0.58f }, 1);
     /* bin, because a lamp post on its own looks like a lollipop */
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x + 0.62f, 0.42f, z + 0.10f), v3(0.46f, 0.84f, 0.46f),
+    /* BIN WITH A LID, A BASE AND A SHADOW. As one green box it read as a shipping container standing in the street: no lid,
+       no base, and nothing under it. Three boxes and a contact patch read as a bin at any distance. */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x + 0.62f, 0.40f, z + 0.10f), v3(0.42f, 0.80f, 0.42f),
                           (const float[3]){ 0.20f, 0.30f, 0.24f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + 0.62f, 0.82f, z + 0.10f), v3(0.46f, 0.05f, 0.46f),
+                          (const float[3]){ 0.14f, 0.22f, 0.18f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + 0.62f, 0.05f, z + 0.10f), v3(0.38f, 0.05f, 0.38f),
+                          (const float[3]){ 0.11f, 0.12f, 0.11f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + 0.62f, 0.006f, z + 0.10f), v3(0.62f, 0.006f, 0.62f),
+                          (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
 }
 
 void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)

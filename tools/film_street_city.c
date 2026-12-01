@@ -492,7 +492,14 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        occlusion and something for the eye to walk along. */
     film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 0.90f, -1.05f), v3(0.42f, 1.05f, 0.38f), (const float[3]){ 0.20f, 0.34f, 0.62f }, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 1.47f, -1.05f), v3(0.46f, 0.08f, 0.42f), (const float[3]){ 0.14f, 0.24f, 0.46f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.62f, -1.15f), v3(0.50f, 0.86f, 0.50f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 1);
+    /* THE BIN, WITH A LID, A BASE AND A CONTACT PATCH. It was one 1.0 x 1.72 x 1.0 box -- taller and wider than a person's
+       shoulders at this camera -- and read as a shipping container standing in the lane. The probe named it: albedo 24 38 30
+       at world (-5.59, 0.68, -0.90), which is this line and not the lamp-post bin in the dress module, where I had just
+       added a lid for nothing. Body 0.86 wide, lid proud of it, dark plinth, shadow on the pavement. */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.58f, -1.15f), v3(0.40f, 0.78f, 0.40f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 1.40f, -1.15f), v3(0.45f, 0.06f, 0.45f), (const float[3]){ 0.12f, 0.21f, 0.16f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.06f, -1.15f), v3(0.36f, 0.06f, 0.36f), (const float[3]){ 0.10f, 0.11f, 0.10f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.60f, 0.232f, -1.15f), v3(0.62f, 0.004f, 0.62f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.42f, -1.12f), v3(0.24f, 0.52f, 0.24f), HY_BODY[g_hy_body], 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(3.02f, 0.70f, -1.12f), v3(0.30f, 0.08f, 0.30f), HY_CAP[g_hy_cap], 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(-4.62f, 0.52f, -1.40f), v3(1.30f, 0.09f, 0.44f), (const float[3]){ 0.50f, 0.34f, 0.22f }, 1);
