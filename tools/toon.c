@@ -511,7 +511,18 @@ int main(int argc, char **argv)
             }
         }
         toon_actor_draw(A, &f, &c, pa, ayaw, envA);
-        toon_actor_draw(B, &f, &c, pb, sh->byaw, envB);
+        /* THE SECOND ACTOR NEEDED THE SAME RULE. Only the lead was turned to the lens, so the other figure in a two-shot
+           could stand with its back to the camera for the whole scene and render as a pale, faceless slab -- the grey
+           mannequin at frame right. The pixel picker proved it was mesh-drawn, not a textured prop, because it reported the
+           facade 27 m BEHIND that figure rather than the figure. */
+        float byaw = sh->byaw;
+        {
+            float fx = sinf(byaw), fy = cosf(byaw);
+            float dx = c.eye.x - pb.x, dz = c.eye.z - pb.z;
+            float dl = sqrtf(dx * dx + dz * dz);
+            if (dl > 1e-4f && (fx * dx + fy * dz) / dl < -0.15f) byaw = atan2f(dx, dz);
+        }
+        toon_actor_draw(B, &f, &c, pb, byaw, envB);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
            0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,
