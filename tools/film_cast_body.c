@@ -300,10 +300,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            it is right for a blocky avatar seen cropped at the waist. At full-body framing a rounded tube with nothing
            under it reads as unfinished, and the reference figures that show the ground all stand in something. A shoe is
            0.09 u tall, wider than the leg and pushed forward, which is the whole of it. */
-        mk_rbox(m, v3(lx, o.y + 0.062f * u, o.z + 0.22f * hd), v3(hd * 0.66f, 0.062f * u, hd * 0.74f),
-                hd * 0.30f, 6,
-                (uint8_t)(look->pants[0] * 46 / 100), (uint8_t)(look->pants[1] * 46 / 100),
-                (uint8_t)(look->pants[2] * 50 / 100));
+        /* A SNEAKER, NOT A DARK STUB. At 46% of the trouser colour the shoe was a small dark block barely wider than the leg,
+           so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
+           neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
+        mk_rbox(m, v3(lx, o.y + 0.075f * u, o.z + 0.26f * hd), v3(hd * 0.76f, 0.075f * u, hd * 0.98f),
+                hd * 0.34f, 6, 196, 198, 204);
+        mk_rbox(m, v3(lx, o.y + 0.020f * u, o.z + 0.26f * hd), v3(hd * 0.80f, 0.020f * u, hd * 1.02f),
+                hd * 0.16f, 6, 138, 141, 148);
     }
     /* torso: 2 wide, 2 tall, 1 deep */
     /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of
