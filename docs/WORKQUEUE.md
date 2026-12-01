@@ -18,28 +18,149 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 31. Three things items 30 and 31 did NOT settle, each worth its own run:*
+*(empty as of item 41. Three things this run measured and did not take, each worth its own run:*
 
-*1. **Mask fit is a veto per body, so a two-actor overlap still costs one reading.** The report falls back to the
-smaller body when the larger one's mask does not fit (that is what saved film2 shot 2), and the solver now picks with
-the same rule, but a frame where neither mask fits -- two bodies crossing within 10 cm of each other -- is still
-discarded rather than measured. Nobody has found one since the yaw fix; a `WU_VIS_PROBE` run over the plan would say
-whether any exist.*
+*1. **`make check` is about 35 minutes, and 30 of them are `vis_gate` + `subject_gate`.** Both gates render the same
+201 planned frames with the same `WU_VIS=1 ./film --frames=...` command and then parse stderr differently; each is a
+full fleet render, so the pair costs two of everything. One pass writing the vis lines to a file both gates read would
+halve it with no loss of coverage -- and unlike the "rotating tenth" idea, it changes no claim.*
 
-*2. **`make check` takes about 35 minutes now, 30 of them `vis_gate` and `subject_gate`.** The two sweeps render 201
-frames each -- and since item 31 each solve also draws both bodies into its probe, three samples per shot per angle --
-one at a time on one core. A plan that renders only the shots whose previous run failed, plus a rotating tenth of the
-rest, would keep the coverage claim and cost a fifth of the time; so would letting the two gates share one pass.*
+*2. **`subject_gate` is RED on `why` shots 7 and 12, and it is not item 41's.** Both shots print "the solver protected
+actor A and the frame names actor B (0.99 vs 1.00)". Measured on the published HEAD and reproduced on a pristine
+`b7a0a8c` build with item 41's files absent, so it arrived with item 38's placement change, which moved the pair apart
+along the camera's right vector and therefore changed which body is larger at the solver's worst sample. `vis_gate`
+passes all 67 shots, so the frames are legible; what disagrees is which body the two instruments name.*
 
-*3. **Two reds belong to the session that owns `film_street_city.c` and `wu_shade.c`, not to an item.**
-`tools/film_street_city.c` is **610** lines against the 600-line gate (it grew from 601 while item 31 was written), so
-`make check` stops at `size_gate` before any visibility gate runs; and `./wu3d` is **605 passed, 1 failed** because
-`shade_pixel` multiplies the rim by `0.0f` ("OFF. At 0.06 it still drew a dotted cyan line wherever two facets meet")
-while twelve checks in `wu_tests_shade_10.c` still assert the 0.18 gain (0.000 against a wanted 45.900). Either the
-file splits and the rim comes back at a gain that does not stitch, or the checks retire with the decision written
-down; neither can be fixed mechanically, which is why two runs have left them.)*
+*3. **A timing assertion in `wu_tests_ao_30.c` is a load meter.** Beside the other session's build, `./wu3d` printed
+"605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms = 829.6 ns/px"; alone it is 621/0. This is
+the same defect item 32-37 recorded as "a performance alarm that was a measurement", still live in the suite: a
+wall-clock threshold in a unit test fails on a busy box and says nothing about the shader.)*
 
 ## DONE
+
+### 41. The overlap fix was published, then a mirror publish deleted it; the queue still said DONE — DONE (`__DOCSHA__`)
+
+**The defect was not in the engine. It was in the record.** `OPEN` was empty, so this run looked for a defect the tree
+proves. The tree proved one immediately: item 32's work is not in the published tree at all.
+
+```
+$ git diff --stat 6506f63 b7a0a8c
+ tools/film_cast.c     | 122 ++++++++++++++++---------------------
+ tools/film_cast.h     |  40 ------------
+ tools/overlap_gate.sh |  44 -------------
+ tools/overlap_probe.c | 173 --------------------------------------------------
+ tools/toon_vis.c      |  56 ++++-------------
+ tools/toon_vis.h      |   9 +--
+ Makefile              |  24 ++-----
+ 7 files changed, 60 insertions(+), 408 deletions(-)
+
+$ make overlap_gate          # at b7a0a8c
+make: *** No rule to make target 'overlap_gate'.  Stop.
+$ grep '^check:' Makefile  # ends at pose_gate; overlap_gate is not in make check
+```
+
+Items 38-40 were published from a tree that predated `6506f63`, and the publish script MIRRORS the box tree over the
+clone -- so the mirror deleted the second mask, the attribution counts, the probe, the gate and the `make check`
+membership that would have noticed. The DONE entry for 32-37 stayed in the queue, describing an instrument the
+published tree did not contain. This is the failure the publish script's own comment warns about ("a publish that
+starts from a stale clone silently reverts whatever someone else pushed"); this time it hit the commit that added the
+check, not a renderer.
+
+**Restored, and moved where it can be tested.** The pixel rule is the engine's now: `src/wu_mask.c/h` owns
+`wu_mask_attribute()`, a pure function over three depth buffers, and `tools/film_cast.c`'s `cast_mask_fit()` is a thin
+door to it (`WU_OVL_FLAT` is read at the door, so the control is a property of the build). `CastMask` is `typedef
+WuMask` -- one struct, not two with the same fields. `toon_vis_measure()` draws both masks and gives each body the
+other's; the report appends `, N of the occlusion is the other body` after every field the gates parse.
+
+**Measured, on this tree.** The probe stages real FilmCast bodies through the real deferred path; the control runs
+inside the same binary:
+
+```
+overlap_probe                      A                                 | B
+apart 2 m      1.00 visible fit 1.00 over 0 touch 0 stray 0         | 1.00 fit 1.00 over 0 touch 0 stray 0
+clear 0.55 m   0.46 visible fit 1.00 over 11621                     | 1.00 fit 1.00 over 0
+band  0.06 m   0.90 visible fit 1.00 over 2160 touch 12             | 0.94 fit 1.00 over 1252 touch 10
+touch 0.005 m  0.92 visible fit 1.00 over 1607 touch 21             | 0.94 fit 1.00 over 1380 touch 385
+
+WU_OVL_FLAT=1 (single-mask arithmetic), same four stagings:
+apart 1.00/1.00 | clear A 0.46 over 0 | band A 0.93, B 1.00, over 0/0 | touch A 0.98, B 0.96, over 0/0
+  => 3 control failures (clear: over 0; band: over 0/0; touch: over 0/0)
+```
+
+**The unit test, and the build that fails it.** `wu_test_mask_41` is fifteen checks over synthetic depth buffers -- 6 cm,
+5 mm, 0.55 m, the same body drawn twice, a phantom mask, the midline split, an empty mask -- and it runs BOTH
+arithmetic through `wu_mask_attribute`, so the flat path's 1.00 at 6 cm is asserted next to the attributed 0.50.
+Compiled with the `other_z` argument ignored (the fix removed, in one line), the suite prints:
+
+```
+621 passed, 6 failed
+FAIL  mask: 6 cm behind, the back body loses the 64 px the front body owns -> over 0 hidden 0 seen 128
+FAIL  mask: 6 cm behind is not a clear view -> 1.00 visible
+FAIL  mask: the attribution changes the verdict at 6 cm (over 0 vs flat 0)
+FAIL  mask: 5 mm is reported as touching, not as an occlusion -> touch 0 over 0 hidden 0
+FAIL  mask: 0.55 m behind is hidden by the body in front -> over 0 hidden 64
+FAIL  mask: at 0.55 m both paths see the occlusion (64 px), and only the attribution names the body (over 0 vs flat 0)
+```
+
+With the line restored: **621 passed, 0 failed**.
+
+**What it does to the fleet today: nothing, measured.** Item 32 changed two film2 lines (f343, 1676 px attributed to the
+other body; f1684, 522). Item 38 then separated the pair along the camera's right vector, so those overlaps no longer
+exist: f343 is now `1.00 visible (155983/156068), hidden 85` and f1684 `1.00 (88440/88511), hidden 71`, with no
+other-body pixels at all. Rendering film2's whole plan (69 frames) twice, once attributed and once with
+`WU_OVL_FLAT=1`, gives byte-identical stderr -- `md5sum 1a350dae4f4ca598a9f21de9502c3886` both times, 0 of 69 lines
+different. The restore is inert on today's films and is a floor for the two-shot that overlaps again, which is what the
+probe and the gate stage.
+
+**Gates, all run on this tree:**
+
+```
+make overlap_gate     PASS (4 stagings; the control fails on 3 checks)
+make vis_gate         PASS (67 shots in 4 films, worst shot median 0.966, worst frame 0.953, floor 0.75)
+make subject_gate     65 of 67 shots agree; why 7 and 12 disagree (0.99 vs 1.00) -- RED AT HEAD b7a0a8c TOO,
+                      reproduced on a pristine build without this item's files (OPEN 2)
+make pose_gate        PASS (16 measured, 2 of 4 yaw-0 controls rejected as phantoms, 11 frames with real occlusion)
+./wu3d                621 passed, 0 failed   (606 + 15 in wu_tests_mask_41)
+./wu3d_host           26 passed, 0 failed
+make pedantic         clean -- 173 translation units, 0 warnings
+size_gate PASS (largest 9 under) | alloc_check PASS (660) | dupcheck 0 | include_check 80
+opaque_check 12/60 | headers 58 | test_census 51/51 | dead_modules 12
+```
+
+**Caveats.** (1) Another session was building and running its own `subject_gate`/`pose_gate` in the shared worktree
+throughout this run; every number above was produced in a private copy of the published tree (`b7a0a8c`, `/tmp/wu41`)
+so the two could not render into each other's measurements. (2) The gates that render art (`det_gate`, `street_gate`,
+`split_gate` and the rest) were NOT re-run: this item touches measurement and the Makefile, not a renderer. That is an
+argument, not a printed number, and the queue's rule is to say so. (3) `make check` still cannot be green at HEAD for
+OPEN 2.
+
+### 38-40. Blocking, parking, and a sleeve with a floor — DONE (`026bd10`, `7a1a5ab`, `b7a0a8c`)
+
+**38. Two bodies, one silhouette** (`026bd10`). Frame 1700 rendered as one actor's back with the other's cap and a
+single yellow hand sticking out of him. The placement rule both the render loop and the reframe solver call
+(`toon_cast_place`) separated the pair along world +x when their marks coincided -- which film2's generated table makes
+the normal case, because a beat with no mark of its own gets the look point for both -- and +x is side by side only
+from a camera looking down -z. The separation is now computed along the camera's own right vector, and the authored side
+is kept when the shot asked for one. It belongs in that function and not in the loop: the solver measures with the same
+rule, and a second copy of the arithmetic is how the frame and its verdict came to disagree before.
+
+**39. The car was parked on him** (`7a1a5ab`). A beat that names no mark puts the cast at the LOOK POINT, so shot 21 --
+which looks at the parked car -- placed the lead at x -2.20 inside a car spanning -3.59..-1.61 at the same z. The car
+now parks at -3.60, the same clearance the beat before it already had, and its name tag moved with it. I first wrote a
+guard for what I assumed the `40.000f` in the generated table meant ("no actor here"); `WU_SHOTDBG` showed the marks
+arrive substituted with the look point, so the guard was dead and I reverted it rather than ship a comment describing
+behaviour the tree does not have. `WU_SHOTDBG` is now a permanent switch that prints a shot's three marks and camera.
+
+**40. A percentage has no floor** (`b7a0a8c`). The cast's sleeve is 78/78/82% of the shirt, which is what separates an
+arm from a torso with no gap and no outline -- but 78% of a dark garment is a dark garment. `sleeve_step()` tests the
+shirt's brightest channel and either keeps the percentage or lifts every channel by 26/255. First version flattened the
+blue channel to 78 with the others and shifted every sleeve pixel 12/255 in blue on frame 1700; the shipped split is
+deliberately 78/78/82 because dropping blue pulls teal toward green. With the percentages passed per channel, frame 1700
+is byte-identical to the render before the change: the guard is inert on every character in film2 today, and it is a
+floor for the dark shirt that will exist, not a repair.
+
+**Also closed this stretch.** `src/wu_tex.c` compiles with zero warnings under `-Wall -Wextra -Wpedantic` -- the stale
+"two warnings in a fresh clone" note in the queue was already fixed in the source and nobody had re-run the check.
 
 ### 32-37. Six things the frame said, and one claim I have to take back — DONE (`3ba951d`, `f6537bb`, `92dfca7`, `de73266`, `7ae7ed8`, `32795e9`, `7602e71`)
 

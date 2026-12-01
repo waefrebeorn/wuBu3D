@@ -16,6 +16,7 @@
 #include "../src/wu_frame.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_math.h"
+#include "../src/wu_mask.h"   /* the pixel-attribution rule lives in the engine, where the suite can test it */
 
 /* What makes one character read as that character in these films: hair mass, face, and clothing colour. The body is the
    same six boxes for everyone (as in the references, where every character shares one body type). */
@@ -65,6 +66,38 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
                           const uint8_t *scene_rgb, float *frac);
 int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const struct Frame *scene,
                     long *vis_px, long *occ_px, long *occ_below, long *fit_px, float *frac_h);
+
+/* THE MASK ON ITS OWN, because one scratch frame and one tolerance cannot tell two bodies apart. cast_visibility
+   rasterises this body and then throws the buffer away; a caller holding both bodies needs the two depth buffers side
+   by side to say which of them owns a pixel. `m` must be allocated at w x h. The yaw is an argument for the reason item
+   29 measured: at yaw 0 the mask is a body the lens never drew. Returns 1 when the buffer was filled -- the pixel
+   counts in CastMask say whether the body landed in the frame. */
+int cast_mask_depth(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, Frame *m);
+
+/* ONE BODY, ATTRIBUTED.
+
+   WHY A SECOND MASK AND NOT A BIGGER TOLERANCE. The +-10 cm band in cast_visibility exists because the mask and the
+   body in the scene are the same mesh drawn into two buffers, and they disagree by a few millimetres (0.005-0.047 m
+   measured on the street shot: a different draw path, not a different body). BETWEEN TWO BODIES that band is a blind
+   spot of exactly its own width: at 5 cm of separation the body in front sits inside the tolerance, so the body behind
+   claims the front body's pixels as its own and both read 1.00 visible. The frame is not discarded -- it is measured
+   wrongly, which a gate cannot see.
+
+   With both masks the owner of a pixel is decided by the geometry instead of by the band: whichever body's surface is
+   nearer at that pixel owns it, and a separation under TOUCH_EPS is counted as `touch` rather than being silently
+   rounded into visibility. `over` is the part of `hidden` that is the OTHER body, so a report can say whose occlusion
+   it is. `stray` is the part of `seen` that agrees with no surface at all -- a phantom mask, which is the only thing
+   that can invalidate a reading, and seen = fit + stray is the arithmetic item 29 built the veto on. */
+/* The counts are the engine's WuMask, not a second struct with the same fields: the film's veto and the unit test
+   must read one implementation, or one of them is a copy that will drift. */
+typedef WuMask CastMask;
+#define CAST_FIT_EPS   WU_MASK_FIT_EPS     /* the same 10 cm the veto has always used: two draws of one body */
+#define CAST_TOUCH_EPS WU_MASK_TOUCH_EPS   /* closer than this and the depth buffer cannot say which body owns it */
+
+/* `mask` is this body's own depth (cast_mask_depth), `other` the other body's mask or NULL, `scene` the frame that was
+   drawn. Returns 1 when the mask covered at least one pixel. WU_OVL_FLAT=1 ignores `other` and restores the
+   single-mask arithmetic, so a gate can run the defect and the fix in one binary. */
+int cast_mask_fit(const Frame *mask, const Frame *other, const Frame *scene, int w, int h, CastMask *out);
 int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
                     int *top, int *bottom, int *cx, long *pixels, float *frac_h);
 

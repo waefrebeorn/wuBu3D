@@ -40,6 +40,7 @@ below is the original's plus the modules added since, in one place, which is whe
 #include "wu_ink.h"
 #include "wu_render.h"
 #include "wu_check.h"
+#include "wu_mask.h"
 
 /* added after this header was first written: one list, not an ad-hoc include per test block */
 #include "wu_dof.h"
@@ -99,5 +100,6 @@ void wu_test_hierarchy_0_tail(void);
 void wu_test_caption_2_tail(void);
 void wu_test_mesh_4_tail(void);
 void wu_test_plan_35(void);   /* item 30: the sampling plan comes out of the cut */
+void wu_test_mask_41(void);   /* item 41: who owns a mask pixel when two bodies are in one frame */
 
 #endif /* WU_WU_TESTS_H */
