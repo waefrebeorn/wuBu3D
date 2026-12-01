@@ -270,6 +270,29 @@ void toon_actor_look(Actor *a, float add_yaw, float add_pitch)
    at 0.21); asked in that order, the authored lens was never even tried. 0.15-0.95 is wide enough to keep every authored
    row in ./toon and narrow enough to reject a camera pointed 23 degrees off the subject or standing inside it (height
    9.4, and 5053 on the frame that framed nobody). */
+/* IS THE HEAD IN THE PICTURE? head 1.58..2.11, both ears (0.30 m) inside with a 2% margin. Nothing here says the feet
+   are, because in a close-up they are not meant to be. */
+int toon_head_framed(const Cam *cam, float x, float z)
+{
+    Cam c = *cam;
+    for (int end = 0; end < 2; ++end) {
+        float y = end ? 2.11f : 1.58f;
+        V3 p = cam_view(&c, v3(x, y, z));
+        float px, py, pz;
+        cam_project(&c, p, &px, &py, &pz);
+        if (pz < 0.4f) return 0;
+        if (py < (float)c.h * 0.02f || py > (float)c.h * 0.98f) return 0;
+        for (int side = -1; side <= 1; side += 2) {
+            V3 e = cam_view(&c, v3(x + 0.30f * (float)side, y, z));
+            float ex, ey, ez;
+            cam_project(&c, e, &ex, &ey, &ez);
+            if (ez < 0.4f) return 0;
+            if (ex < (float)c.w * 0.02f || ex > (float)c.w * 0.98f) return 0;
+        }
+    }
+    return 1;
+}
+
 int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
 {
     Cam c = *cam;                                  /* cam_view/cam_project take a non-const Cam */

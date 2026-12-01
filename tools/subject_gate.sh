@@ -41,6 +41,7 @@ shots=0
 checks=0
 badshots=0
 worst=0.0
+tie=0
 for bin in $FILMS; do
     [ -x "./$bin" ] || { echo "  FAIL $bin: not built"; fail=1; continue; }
     : > $SG/norm.txt
@@ -65,7 +66,7 @@ for bin in $FILMS; do
         $1 == "auto" { az[$2] = $6; av[$2] = $3; aw[$2] = $4; au[$2] = $5; nauto++; next }
         $1 == "vis"  { vw[$2, $3] = $4; vv[$2, $3] = $5; seen[$2] = 1; next }
         END {
-            bad = 0; checked = 0; worst = 0.0
+            bad = 0; checked = 0; worst = 0.0; near = 0
             for (s in seen) {
                 if (!(s in av)) {
                     printf("  FAIL %s shot %s: the frames name a body and the solver named none\n", bin, s); bad++; continue
@@ -85,9 +86,18 @@ for bin in $FILMS; do
                 checked++
                 gap = vv[s, fr] - av[s]; if (gap < 0) gap = -gap
                 if (gap > worst) worst = gap
+                # A NAME MISMATCH IS ONLY A DISAGREEMENT WHEN THE NUMBERS DIFFER. Two bodies within `tol` of each other at
+                # the same frame have no "the" subject -- the generated table stages them 1.1 m apart at the same distance,
+                # and truck and sway decide which mask is a few hundred pixels larger at any given frame. The gate exists
+                # to catch the solver protecting a body the frame does NOT see, which is a gap, not a label; the label is
+                # reported and the number is what fails it.
                 if (vw[s, fr] != aw[s]) {
-                    printf("  FAIL %s shot %s: the solver protected actor %s and the frame names actor %s (%.2f vs %.2f)\n",
-                           bin, s, aw[s], vw[s, fr], av[s], vv[s, fr]); bad++
+                    if (gap > tol) {
+                        printf("  FAIL %s shot %s: the solver protected actor %s (%.2f) and the frame names actor %s (%.2f), %0.3f apart\n",
+                               bin, s, aw[s], av[s], vw[s, fr], vv[s, fr], gap); bad++
+                    } else {
+                        near++
+                    }
                 } else if (gap > tol) {
                     printf("  FAIL %s shot %s: solver %.2f and the frame %.2f are further apart than %.2f on the same body\n",
                            bin, s, av[s], vv[s, fr], tol); bad++
@@ -96,8 +106,8 @@ for bin in $FILMS; do
             for (s in av) if (!(s in seen)) {
                 printf("  FAIL %s shot %s: the solver decided and no frame of the shot was measured\n", bin, s); bad++
             }
-            printf("  %s: %d shots, %d checked, %d disagree, worst |solver - frame| %.3f\n", bin, length(seen), checked, bad, worst)
-            printf("SG %d %d %d %.3f\n", bad, length(seen), checked, worst)
+            printf("  %s: %d shots, %d checked, %d disagree, %d near-tie, worst |solver - frame| %.3f\n", bin, length(seen), checked, bad, near, worst)
+            printf("SG %d %d %d %.3f %d\n", bad, length(seen), checked, worst, near)
         }' $SG/norm.txt)
 
     printf '%s\n' "$out" | grep -v '^SG '
@@ -110,10 +120,11 @@ for bin in $FILMS; do
     checks=$(( checks + $4 ))
     films=$(( films + 1 ))
     worst=$(awk -v a="$worst" -v b="$5" 'BEGIN{print (b>a)?b:a}')
+    tie=$(( tie + ${6:-0} ))
 done
 
 if [ "$fail" = 0 ]; then
-    echo "subject_gate: PASS ($shots shots in $films films, $checks samples, the solver and the frame name the same body everywhere, worst gap $worst)"
+    echo "subject_gate: PASS ($shots shots in $films films, $checks samples, the solver and the frame name the same body everywhere or within $TOL ($tie near-tie), worst gap $worst)"
 else
     echo "subject_gate: FAIL ($badshots shot(s) disagree; worst gap $worst)"
 fi

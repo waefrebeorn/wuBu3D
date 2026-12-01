@@ -80,3 +80,26 @@ of the villagers standing on plinths, lightning striking a tower, a crowd on a b
 
 **Adoptable here:** additive god-ray cones for any exterior hero shot; lightning polyline with bloom; a stone material
 variant of the cast (same mesh, grey albedo, no specular) for statues and monuments in the town.
+
+---
+
+## 2026-12-01 — "In this town, on the first day of every month, cows start dancing" (Divine Ishimwe, X, #robloxstories)
+
+The hook is one sentence and it contains all four things in order: **a place** ("this town"), **a rule with a clock**
+("the first day of every month"), **an absurd subject** ("cows"), and **an action that breaks the rule** ("start
+dancing"). 30 likes, 3 replies. Our film2 hook — "At 9:14 I stopped walking." — is the same shape with the clock first,
+which is why it works; the difference is that this one's absurd subject is not a person.
+
+What it asks of the engine, and what it does not:
+
+1. **A non-human cast.** Every rig in this tree is a person: torso, two arms, two legs, a head with a face. A cow is a
+   body on four legs with a head that is mostly muzzle, and none of the cast's proportions transfer. This is the first
+   reference that needs a *creature* builder rather than a pose of the human one.
+2. **A mass event, cheaply.** The joke is not one dancing cow, it is a town of them, so the creature has to be cheap
+   enough to draw eight or ten times in one frame — boxes and one gait cycle, not a skinned mesh.
+3. **The clock is diegetic.** "First day of every month" is stated once and never shown; the caption grammar carries it.
+   Same lesson as every other reference: one word, yellow fill, black outline.
+
+**Adoptable here:** a box critter (body, four legs, neck, muzzle, horns, tail) with a shared walk and a shared
+"dance" cycle, drawn through the same cast path as the crowd so it inherits contact shadows and occlusion; and the
+four-part hook (place, clock, subject, break) as the generator's opening beat shape.

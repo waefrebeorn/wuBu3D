@@ -41,5 +41,10 @@ void   toon_actor_outline(Frame *fr, Cam *cam, Actor *a, V3 pos, float yaw, floa
 /* Is the mark (x, z) held by this lens: in front, inside the frame, figure 15-95% of frame height? `frac` gets the
    measured height fraction whether or not it holds. */
 int    toon_framing_holds(const Cam *cam, float x, float z, float *frac);
+/* A CLOSE-UP CROPS THE BODY ON PURPOSE. toon_framing_holds insists the figure is whole -- both feet and both shoulders
+   inside -- which makes a close-up impossible at eye level: at 0.88 of the frame height the picture is 2.18 m of world
+   and the figure is 2.08 m of it, so one end is always outside. Every shot in film2 therefore framed a whole body and
+   the film had no coverage. This asks the question a close-up actually has to answer: is the HEAD inside, with margin. */
+int    toon_head_framed(const Cam *cam, float x, float z);
 
 #endif /* TOON_ACTOR_H */

@@ -150,6 +150,17 @@ def main():
     # keeps the 1.28 eye.
     LOW = {"v1", "me", "back"}   # "Stand." (the order), "Then me." (erased), "The town put me back." -- the three beats
     # the lead is the subject of, not a bystander in; a LOW shot on a beat he is not in would just be a floor shot
+    # THE CYCLE COUNTS CLOSE BEATS, NOT BEATS. Indexing the ladder by the beat's position in the film meant the class a
+    # beat got depended on which other beats came before it: after the modulo was fixed, one class appeared twice and
+    # the close-up appeared once in twenty-three shots. Counting the beats that actually use the ladder is what makes
+    # the four classes land evenly -- and `WU_SHOTSIZE=1` prints the landed size of every shot, so this is checkable
+    # rather than intended.
+    _ci = 0
+    # THE CLASS THE SCRIPT ASKED FOR, CARRIED TO THE SHOT TABLE. align_beats splits a beat into more than one shot
+    # when the voice lands two sentences inside it, so a shot's index is not a beat's index (the film has 23 shots of
+    # 20 beats) and the ladder cannot be read back by position. Writing the ask into the table is what lets a gate
+    # compare it with the size the frame actually got instead of inferring one from the other.
+    WANT = {}
     for _bi, bb in enumerate(BEATS):
         ax_, az_, _ = (bb["a"][0][0], bb["a"][0][2], 0) if isinstance(bb["a"][0], tuple) else (bb["a"][0], bb["a"][1], 0)
         if ax_ > 35.0:
@@ -164,16 +175,42 @@ def main():
         # THREE DISTANCES AND A SWING, so consecutive beats are not the same shot twice. The film is 23 medium shots of
         # one man on one street; at least the coverage can move. frac cycles 0.45 / 0.62 / 0.75 and the azimuth swings
         # +-32 degrees off the authored line, which changes the background behind him without moving him out of the lane.
-        _CYC = (0.45, 0.62, 0.75)
-        frac = _CYC[_bi % 3] if bb["name"] in CLOSE else 0.34
+        # FOUR SIZES, not three medium ones. With the lens arithmetic right, the cycle is what decides whether the film
+        # ever cuts to a face: 0.88 is a close-up (the guard's own ceiling is 0.92 on a 2.11 m figure), 0.72 a tight
+        # medium, 0.58 a medium and 0.42 the widest the street allows before the guard calls it a floor shot.
+        # SIX CLASSES, WEIGHTED TOWARD FACES. A four-class cycle spent a quarter of the close beats on a wide, and
+        # measured that gave the film two close-ups in twenty-three shots -- a film about a man being erased by his
+        # town, in which the town is never seen on his face. The reference shorts cut to the face on the line that
+        # matters; this cycle keeps all four sizes and gives the two close-ups two slots each.
+        _CYC = (0.88, 0.58, 0.42, 0.72, 0.88, 0.58)
+        # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
+        # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
+        # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere
+        # in the picture.
+        frac = _CYC[_ci % len(_CYC)] if bb["name"] in CLOSE else 0.34
+        _ci += 1 if bb["name"] in CLOSE else 0
         if bb["name"] in LOW:
             frac = 0.56
-        d = 1.92 / (2.0 * _m.tan(_m.radians(58.0) / 2.0) * frac)
+        # AFTER the LOW override, not before it: the three LOW beats are asked for 0.56 and the first version of this
+        # record wrote 0.34 for them, which reads as a 0.22 misframe on three shots that framed exactly what they asked.
+        WANT[bb["name"]] = frac
+        # THE LENS THE FILM ACTUALLY USES. This formula was written for a 58 degree lens and the shots are emitted at
+        # FOV = 40: every figure came out 1.47x larger than the class asked for, so 0.45 and 0.75 both rendered near
+        # 0.66, failed the framing guard's composition test, and were re-aimed to the guard's own 0.62 -- which is why
+        # one frame per shot measured 0.60 on fourteen of twenty-three shots with nothing outside 0.53..0.62. The
+        # authored variety was real and the arithmetic was measuring a wider lens than the one on the camera.
+        # 2.11, THE HEIGHT THE FRAMING GUARD MEASURES. This formula used a 1.92 m figure while toon_framing_holds
+        # projects 0.034..2.110, so every class rendered 1.099x bigger than it asked for: a 0.88 close-up reached 0.97,
+        # failed the guard's 0.92 ceiling, and was re-aimed to the guard's own 0.62 -- which is why every CLOSE beat in
+        # film2 measured 0.60 whatever the cycle said. One constant, and it is the one the guard uses.
+        d = 2.11 / (2.0 * _m.tan(_m.radians(FOV) / 2.0) * frac)
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
         if bb["name"] in CLOSE:
             az += (0.56 if (_bi % 2) else -0.56)   # 32 degrees, alternating side
         eye_y = 0.92 if bb["name"] in LOW else 1.28
         look_y = 1.46 if bb["name"] in LOW else 1.26
+        if __import__("os").environ.get("F2DBG"):
+            print("beat %-8s class=%s frac=%.2f d=%.2f" % (bb["name"], "CLOSE" if bb["name"] in CLOSE else ("LOW" if bb["name"] in LOW else "-"), frac, d))
         bb["cam"] = (ax_ + _m.sin(az) * d, eye_y, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the
             # lens sat above his chest and put the horizon high, which filled the bottom 40% of every portrait frame with empty
             # pavement. Lowering the eye drops the horizon and trades that dead foreground for buildings behind him.
@@ -285,13 +322,16 @@ def main():
     with open(os.path.join(HERE, "film2_script.h"), "w") as f:
         f.write("/* GENERATED by tools/film2_build.py — do not edit. */\n#ifndef FILM2_SCRIPT_H\n#define FILM2_SCRIPT_H\n\n")
         f.write(f"#define TOON_SHOT_N {len(beats)}\n#define TOON_W {W_}\n#define TOON_H {H_}\n#define TOON_ENV_RATE 60\n")
-        f.write(f"#define TOON_TOTAL {total:.3f}f\n#define TOON_ENV_N {len(env_spans)}\n\n")
+        f.write(f"#define TOON_TOTAL {total:.3f}f\n#define TOON_ENV_N {len(env_spans)}\n")
+        # the shot table carries the class the script asked for (see WANT), and toon.c prints it only where the table
+        # has one -- the other films' tables are older and do not, and toon.c is shared by all of them.
+        f.write("#define TOON_SHOT_WANT 1\n\n")
         f.write("typedef struct {\n    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
                 "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
                 "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
                 "    float light_strength, light_dist, expo;\n"
                 "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
-                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n} ToonShot;\n\n")
+                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n} ToonShot;\n\n")
         f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
         f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
         f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))
@@ -301,7 +341,7 @@ def main():
             f.write('    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, '
                     '%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, '
                     '%d, %d, %d, %d, 0.000f, 0, %.3ff, %.1ff, 0.660f, '
-                    '"%s", "%s", "%s", %d, 0, 0, 0, "%s", {%.3ff,%.3ff,%.3ff}, %.3ff, %d },\n' % (
+                    '"%s", "%s", "%s", %d, 0, 0, 0, "%s", {%.3ff,%.3ff,%.3ff}, %.3ff, %d, %.3ff },\n' % (
                         SETS["CITY"], b["end"] - b["start"],
                         b["cam"][0], b["cam"][1], b["cam"][2], b["look"][0], b["look"][1], b["look"][2], FOV,
                         a_[0], a_[2], a_[0], a_[2], ayaw,
@@ -309,7 +349,7 @@ def main():
                         POSES[b["pa"]], POSES[b["pb"]], env_talk[bi], bi,
                         0.85, 14.0,
                         b["tag_a"], b["tag_b"], b["panel"], b["fx"],
-                        b["tag_c"] or "", *b["tagc"], b["car_x"], b["stand_on"]))
+                        b["tag_c"] or "", *b["tagc"], b["car_x"], b["stand_on"], WANT.get(b["name"], 0.0)))
         f.write("};\n\n")
         f.write("static const ToonEnvSpan TOON_ENV_SPAN[%d] = {\n" % len(env_spans))
         for (off, n) in env_spans:

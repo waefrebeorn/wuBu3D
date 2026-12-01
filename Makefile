@@ -637,9 +637,15 @@ lua_gate: film_lua
 	 (echo "lua_gate: FAIL — the C record and examples/film.lua are different films"; false)
 
 # size_gate: "no monolithic files" as a number. Fails on any hand-written file over 600 lines and prints the largest.
+# In C now (tools/size_gate.c): it is a directory walk and a sort, and `make check` runs it on every pass on a box with
+# one slow core where a Python start is the gate's whole cost. Output is byte-identical to the Python it replaced --
+# `tools/size_gate.py` is still in the tree for that comparison and is not what the gate runs.
 .PHONY: size_gate
-size_gate:
-	@python3 tools/size_gate.py
+size_gate: size_gate_tool
+	@./size_gate .
+
+size_gate_tool: tools/size_gate.c
+	$(CC) $(CFLAGS) -o size_gate tools/size_gate.c
 
 # test_census: every test file on disk must be reachable from test_all(). A test that is compiled and never called
 # contributes nothing while the reported total still reads like it does.
@@ -731,7 +737,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
@@ -783,5 +789,17 @@ overlap_probe: build/film_cast.o build/film_cast_body.o $(OBJS)
 
 overlap_gate: overlap_probe
 	@sh tools/overlap_gate.sh
+
+
+# framing_gate: the size the shot table asks for must be the size the frame gets, and a film must have more than one
+# size. item 43 measured 23 shots of film2 landing 0.302..0.884 but in an uneven ladder with the 0.72 class missing
+# entirely and three close-ups collapsed to 0.60, because the guard re-aimed every rejected shot to a hard 0.62. The
+# gate reads the binary's own per-shot size line and is run with WU_GUARD_FIXED=1 as its control, which must fail.
+.PHONY: framing_gate framingctl
+framing_gate: film2
+	@sh tools/framing_gate.sh film2
+
+framingctl: film2
+	@WU_GUARD_FIXED=1 sh tools/framing_gate.sh film2
 
 .PHONY: run example clean regenerate pedantic headers check

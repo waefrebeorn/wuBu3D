@@ -16,6 +16,8 @@
 #define TOON_LENS_H
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "../src/wu_camera.h"
 #include "../src/wu_math.h"
@@ -68,13 +70,48 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
                                   int W, int H, int verbose)
 {
 #ifndef TOON_NO_CAM_MOTION
-    float frac = 0.62f, hf = 0.0f;
+    float frac = 0.62f;
+    /* THE GUARD PRESERVES THE ASK, IT DOES NOT SUBSTITUTE ITS OWN. The re-aim below targets `frac`, and `frac` was a
+       constant 0.62 -- so every shot the guard rejected landed at 0.62 of frame height whatever size the beat asked
+       for, and a four-class ladder arrived as one size. The ask is recoverable from the authored lens: the generator
+       placed the eye at 2.11 / (2 tan(fov/2) frac) on the horizontal, so the same formula read backwards gives the
+       class back. Only a number inside the range the guard can actually draw is accepted; anything else keeps 0.62. */
+    {
+        float dx0 = cam[0] - sx, dz0 = cam[2] - sz;
+        float d0 = sqrtf(dx0 * dx0 + dz0 * dz0);
+        if (d0 > 1e-3f) {
+            float ask = 2.11f / (2.0f * tanf(fov * 3.14159265f / 360.0f) * d0);
+            if (ask >= 0.15f && ask <= 0.92f) frac = ask;
+        }
+        /* THE OLD GUARD, RESTORED FOR THE CONTROL. tools/framing_gate.sh runs the film a second time with this set and
+           requires it to FAIL: a gate that passes with the defect put back is not measuring the fix. */
+        if (getenv("WU_GUARD_FIXED")) frac = 0.62f;
+    }
     V3 subj = v3(sx, 1.05f, sz);
     Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), fov, W, H);
     /* ||, NOT &&. Reframing only when BOTH the subject and the look point fall outside the frame means one of them can be
        cropped by the edge while the shot passes -- which is what frame 900 shipped: actor B half out of frame at the right
        edge, composition test satisfied because it was only ever asked about the subject. Either body outside is a reframe. */
-    if (!toon_framing_holds(&hold, sx, sz, &hf) || !toon_framing_holds(&hold, cx, cz, &hf)) {
+    /* A CLOSE-UP IS A SHOT THAT CROPS, so the whole-figure test cannot be the only door. hf is filled in even when the
+       test fails, and a figure larger than 0.72 of the frame is a close-up by definition: it passes on its head instead.
+       0.92 was the first threshold and it never fired, because a 0.88 class puts the figure at 0.88 -- under the line --
+       and the feet, not the head, are what is outside.
+       Without this every 0.88 class in film2 was re-aimed to the guard's own 0.62 and the film shipped 23 whole-body
+       shots, one frame each measured at 0.60. */
+    float hfa = 0.0f, hfb = 0.0f;
+    int ok_a = toon_framing_holds(&hold, sx, sz, &hfa);
+    /* THE THIRD MARK IS NOT ALWAYS A BODY. film2's generated table writes 40.000 for a mark a beat does not use, and 40 m
+       behind the lens is not a subject: the test projected it at 28518 and reported "framing broke", so every shot with an
+       unused third mark -- which is most of them -- was re-aimed to the guard's 0.62 no matter what size the beat asked
+       for. Past the 15 m placeholder guard there is no body to protect. */
+    int ok_b = (cx * cx + cz * cz) < 225.0f ? toon_framing_holds(&hold, cx, cz, &hfb) : 1;
+    if (!ok_a && hfa >= 0.70f) ok_a = toon_head_framed(&hold, sx, sz);
+    if (!ok_b && hfb >= 0.70f) ok_b = toon_head_framed(&hold, cx, cz);
+    if (getenv("WU_CAMDBG"))
+        fprintf(stderr, "camdbg subj(%.2f,%.2f) hfa %.3f hfb %.3f ok_a %d ok_b %d cam(%.2f,%.2f,%.2f)\n",
+                (double)sx, (double)sz, (double)hfa, (double)hfb, ok_a, ok_b,
+                (double)cam[0], (double)cam[1], (double)cam[2]);
+    if (!ok_a || !ok_b) {
         V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
         float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
         if (dl > 1e-3f) {

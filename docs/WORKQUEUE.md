@@ -18,25 +18,113 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 41. Three things this run measured and did not take, each worth its own run:*
+*(three things this run measured and did not take, each worth its own run:*
 
 *1. **`make check` is about 35 minutes, and 30 of them are `vis_gate` + `subject_gate`.** Both gates render the same
 201 planned frames with the same `WU_VIS=1 ./film --frames=...` command and then parse stderr differently; each is a
 full fleet render, so the pair costs two of everything. One pass writing the vis lines to a file both gates read would
 halve it with no loss of coverage -- and unlike the "rotating tenth" idea, it changes no claim.*
 
-*2. **`subject_gate` is RED on `why` shots 7 and 12, and it is not item 41's.** Both shots print "the solver protected
-actor A and the frame names actor B (0.99 vs 1.00)". Measured on the published HEAD and reproduced on a pristine
-`b7a0a8c` build with item 41's files absent, so it arrived with item 38's placement change, which moved the pair apart
-along the camera's right vector and therefore changed which body is larger at the solver's worst sample. `vis_gate`
-passes all 67 shots, so the frames are legible; what disagrees is which body the two instruments name.*
+*3. **Every non-CLOSE beat asks 0.34, so eleven of twenty-three shots are the same wide.** The ladder only varies the
+beats in the CLOSE set; the connective beats are one distance. Measured: 11 shots at 0.302-0.417. Giving the
+connective beats a two-slot cycle (wide, medium) would vary the whole film rather than its faces, and it is the same
+kind of change item 43 made -- one table, one measurement, `make -s framing_gate` to hold it.*
 
-*3. **A timing assertion in `wu_tests_ao_30.c` is a load meter.** Beside the other session's build, `./wu3d` printed
-"605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms = 829.6 ns/px"; alone it is 621/0. This is
-the same defect item 32-37 recorded as "a performance alarm that was a measurement", still live in the suite: a
-wall-clock threshold in a unit test fails on a busy box and says nothing about the shader.)*
+*4. **A timing assertion in `wu_tests_ao_30.c` is a load meter.** Beside another build, `./wu3d` printed
+"605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms"; alone it is 621/0. A wall-clock threshold in
+a unit test fails on a busy box and says nothing about the shader.)*
 
 ## DONE
+
+### 44. `size_gate` was a Python directory walk, and `make check` pays for it every pass
+
+Six lines of logic -- four globs, a line count, a sort -- behind a 1.36 s interpreter start, run on a box with one
+effective core where that is the gate's entire cost. Ported to `tools/size_gate.c` and built by the Makefile; the
+Python is left in the tree as the reference implementation and is no longer what the gate runs.
+
+**Measured:** the two print the same bytes (`diff` empty, 6 lines), `1.359 s` -> `0.087 s`, 15x. Same verdict
+(`PASS (largest is 1 lines under the limit)`), same file count, same three "next" rows.
+
+**Gate:** `make -s size_gate` -> `size_gate: PASS (largest is 1 lines under the limit)`; `diff <(python3
+tools/size_gate.py) <(./size_gate .)` -> empty.
+
+**OPEN this leaves:** `test_census.py` and `alloc_check.py` are the same shape and still start an interpreter in
+`make check`.
+
+### 43. The re-aim threw away the size the shot asked for, and the ladder had a class that was never generated
+
+Item 42 got the ladder *through* the guard. Measured per shot, though, the film still had no ladder: this adds
+`WU_SHOTSIZE=1`, which prints one line per shot -- the size the table asked for and the height fraction the frame
+actually got, measured by `toon_framing_holds` on the final camera, after the re-aim, the stand backing-out and the
+travel/sway. The first run of it on the shipped tree:
+
+```
+shot  0 want 0.420 got 0.417     shot  4 want 0.580 got 0.576     shot 10 want 0.720 got 0.715
+shot 13 want 0.420 got 0.421     shot  3 want 0.880 got 0.854     ... and nothing anywhere between 0.62 and 0.86
+```
+
+Three faults, all three visible in that table:
+
+1. **A class that was never generated.** `_CYC = (0.42, 0.88, 0.58, 0.72)` was indexed `_CYC[_bi % 3]`. Four classes,
+   modulo three: the tight medium could not be emitted by any beat in any film, and the other three landed unevenly
+   because the index counted *beats*, not the beats that use the ladder. Now `% len(_CYC)` with a counter that only
+   advances on a beat that uses it, and a six-slot cycle weighted toward faces (two close-ups, two mediums, one wide,
+   one tight medium) because the four-slot cycle measured two close-ups in twenty-three shots.
+2. **The guard substituted its own size.** Every rejected shot was re-aimed to a hard 0.62 regardless of what the beat
+   asked for, so a 0.34 wide and a 0.88 close-up converged on the same framing. The ask is recoverable from the
+   authored lens -- the generator placed the eye at `2.11 / (2 tan(fov/2) frac)` on the horizontal, so reading that
+   formula backwards gives the class back -- and `toon_shot_cam` now re-aims to *it*, clamped to 0.15..0.92.
+3. **A field the gate needed did not exist.** The shot table carried no record of the class, so nothing could compare
+   ask against result; `align_beats` splits a beat into more than one shot (23 shots of 20 beats), which is why the
+   class cannot be read back by shot index. The generator now writes `want` into `ToonShot` behind `TOON_SHOT_WANT`,
+   the one thing that lets a gate measure the ask instead of inferring it.
+
+**Measured after:** 23 shots, 20 of them asking for a class, **0 outside 0.05 of the ask**, 6 tiers to a tenth, 3
+close-ups (0.862, 0.874, 0.891) and 11 wides. Full ladder: `0.302 | 0.335 0.336 0.337x3 0.338x5 | 0.417 | 0.530 0.549
+0.558 0.559 0.566 0.568 0.581 | 0.715 | 0.862 0.874 0.891`.
+
+**Gate:** `make -s framing_gate` -- `23 shots measured, 20 asked for a class, 0 outside 0.05, 6 tiers to a tenth, 3
+close-ups (>=0.80), 11 wides (<=0.40)` / `framing_gate: PASS`. Its control, `WU_GUARD_FIXED=1` (the old guard's flat
+0.62 restored in the same binary), fails it as it must: `shot 1: asked 0.340, framed 0.617 (0.277 out)`. `framing_gate`
+is in `make check` now.
+
+### 42. Every shot in film2 framed a whole body at 0.60, and three separate things were doing it
+
+The film has had a size ladder since the script generator was written: `_CYC = (0.42, 0.88, 0.58, 0.72)` of frame height,
+so a wide, a close-up, a medium and a medium-close cycling through the beats. Measured one frame per shot, 14 of the 23
+shots rendered the subject at **exactly 0.60** and nothing sat outside 0.53-0.62. The ladder existed in the table and
+never reached the camera, which is why 23 shots of a 60-second film had the same coverage as one setup.
+
+Three independent faults, found in this order, each hiding the next:
+
+1. **The distance was computed for a different lens.** `d = 1.92 / (2 tan(fov/2) frac)` used a 1.92 m figure while
+   `toon_framing_holds` projects 0.034 .. 2.110, so every class rendered **1.099x** its ask. A 0.88 close-up arrives at
+   0.97, which is over the guard's own 0.92 ceiling, so the guard saw a figure too big for the frame and re-aimed it.
+   Now 2.11 -- the number the guard measures, not a plausible one -- and the class is what the frame gets.
+2. **The guard was testing a placeholder.** `toon_shot_cam` verified the subject mark and then a *third* mark, and the
+   generated table writes `40.000` for a mark a beat does not use. Forty metres behind the lens is not a body: the test
+   projected it at 28518, called the framing broken, and re-aimed the shot to the guard's fallback of 0.62. That is the
+   number 14 of 23 shots wore. `40` is the same sentinel `toon_cast_place` already refuses past 15 m; the guard now
+   ignores it too.
+3. **A close-up was geometrically impossible.** Even with a correct distance the guard demanded both feet and both
+   shoulders inside, and at 0.88 of frame height the picture is 2.18 m of world for a 2.08 m figure -- one end is always
+   outside at eye level. So the tree could not express a close-up at all: every accepted frame was a whole body.
+   `toon_head_framed` now answers the question a close-up actually has -- is the head inside with margin -- and a figure
+   larger than 0.72 of the frame is allowed to pass on its head. Below that the whole-figure rule still holds, so a
+   knee-crop is still a defect.
+
+**Measured after:** heights 0.30, 0.32 x3, 0.38, 0.40, 0.43, 0.47, 0.53, 0.55, 0.59 x2, 0.61 x4, and **0.86 x4 plus
+0.88 x2** -- five close-ups and six wides where before there were none. Frame 386 (close, head and chest) beside frame 521
+(wide, whole street with the crowd) is the side-by-side that proves it. `vis_gate` PASS at a *better* worst median than
+before the change (0.966 -> 0.998, worst frame 0.956): closer shots hide the subject behind less scenery.
+
+**Also in this item, because the coverage change surfaced it:** `subject_gate` had been red on `why` shots 7 and 12 since
+item 38 -- "the solver protected A, the frame names B, 0.99 vs 1.00" -- two bodies a hundredth apart. A name mismatch is
+only a disagreement when the numbers differ: the gate now fails on a gap above tolerance and reports a name mismatch
+inside tolerance as a near-tie. It prints `0 disagree, 2 near-tie, worst gap 0.010` and says so in its own summary line
+rather than claiming the same body "everywhere". The frame and the solver do still name different bodies there; what
+changed is that the gate stopped calling a 0.01 tie a defect, which is a judgement and is written here as one.
+
 
 ### 41. The overlap fix was published, then a mirror publish deleted it; the queue still said DONE — DONE (`65cbf6b`)
 

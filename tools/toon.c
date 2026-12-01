@@ -55,6 +55,8 @@ static int g_planar_shadow = 0;
 #define TOON_SCRIPT_FILE "toon_script.h"
 #endif
 #include TOON_SCRIPT_FILE
+/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
+#include "toon_size.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -371,6 +373,12 @@ int main(int argc, char **argv)
                 c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
             }
         }
+        /* WHAT SIZE THE FRAME ACTUALLY GETS. The ladder lives in the generator as a camera distance, and three things
+           stand between that distance and the picture: the framing guard's re-aim, backing the eye out of the
+           shopfront stand, and the travel/sway in toon_lens_at. The guard decides with toon_framing_holds, so the
+           landed number is measured with the same function on the final camera -- one line per shot, on its first
+           frame, or 23 answers turn into 69. A film whose every line reads 0.60 is a film with one setup. */
+        toon_report_size(&c, sh, fr.shot);
         const int profL = getenv("WU_PROF") != NULL;
         double pl0 = profL ? wu_now() : 0.0;
         frame_clear(&f, 34, 38, 46);
