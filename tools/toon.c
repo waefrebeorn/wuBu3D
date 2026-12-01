@@ -92,7 +92,15 @@ int main(int argc, char **argv)
     int k0 = 0, k1 = -1, fr_list[512];
     int nfr = toon_vis_args(argc, argv, &k0, &k1, fr_list, 512);   /* --from, --to, --frames */
 
-    const int W = TOON_W, H = TOON_H;
+    /* --w and --h: the film is authored at 540x960, but the engine is a renderer for any resolution, and a claim like that
+       has to be verifiable or it is marketing. These override the generated size for the render path only -- the shot table,
+       the captions and the lens fractions are all normalised, so a bigger frame is the same film with more samples in it. */
+    int arg_w = 0, arg_h = 0;
+    for (int ai = 1; ai + 1 < argc; ++ai) {
+        if (!strcmp(argv[ai], "--w")) arg_w = atoi(argv[ai + 1]);
+        if (!strcmp(argv[ai], "--h")) arg_h = atoi(argv[ai + 1]);
+    }
+    const int W = arg_w > 0 ? arg_w : TOON_W, H = arg_h > 0 ? arg_h : TOON_H;
     /* SUPERSAMPLING. There is no anti-aliasing anywhere in this renderer -- every edge in every film is a stair step,
        which is the loudest "cheap" tell left now that the bodies are right (critic 23 FAILed on it at 540 px). WU_SSAA=2
        renders at twice the width and height and box-filters down: an edge becomes the average of four samples. Cost is
