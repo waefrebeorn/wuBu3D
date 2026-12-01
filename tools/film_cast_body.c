@@ -442,8 +442,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 0.90f * u + LIFT - ahh - arad * 0.62f, o.z + arad * 0.20f),
-                v3(arad * 0.98f, arad * 0.62f, arad * 0.88f),
+        mk_rbox(m, v3(ax, o.y + 0.90f * u + LIFT - ahh - arad * 0.85f, o.z + arad * 0.20f),
+                v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
                 arad * 0.10f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
         /* A HAND, NOT A SHOVEL. It was 1.50 x 0.85 x 1.15 of the sleeve radius for one build, which is a hand twice the width of
@@ -451,7 +451,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
            so there is no wrist band, 0.20 arad forward so it hangs in front of the wrist, and a thumb at 0.30 on the inner
            face. If it needs to be bigger than this to read, the arm is what is wrong, not the hand. */
-        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.90f * u + LIFT - ahh - arad * 0.68f, o.z + arad * 0.42f),
+        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.90f * u + LIFT - ahh - arad * 0.92f, o.z + arad * 0.42f),
                 v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
                 (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
                 (uint8_t)(look->skin[2] * 58 / 100));

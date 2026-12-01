@@ -180,3 +180,17 @@ immediately, while the same box at 2.0 cm was fine. There are no `isnan` guards
 anywhere in `src/`, and clipping is per-pass and ad-hoc, so the likely path is a
 degenerate quad producing inf through a `w` division and then a wild scanline.
 Not yet fixed, and worth fixing: any authored prop can hit it.
+
+## Framing: the solver measures visibility, not composition
+
+The reframe solver scores a shot by how much of the subject survives the
+foreground, and it scores every sampled shot 1.00 — correctly, the subject is
+never hidden. But two of eight sampled frames from the full render are cropped
+at the knee with the head near the top edge, which reads as an accident even
+though nothing is occluded.
+
+Visibility and composition are different tests. A shot can have 1.00 of its
+subject visible and still be framed like a phone dropped on the pavement. The
+next change to the solver should score the subject's bounding box against the
+frame (head clearance at top, no crop through a joint) and not only the fraction
+of body pixels that survive.

@@ -166,5 +166,11 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
     if (fz < 0.4f || hz < 0.4f) return 0;          /* behind the lens, or the eye is inside the body */
     if (fx < 0.0f || fx > (float)c.w) return 0;
     if (hx < 0.0f || hx > (float)c.w) return 0;
-    return hf >= 0.15f && hf <= 0.95f;
+    /* COMPOSITION, NOT ONLY SIZE. hf in [0.15, 0.95] tests how big the figure is and nothing about where it sits, so a
+       shot passed with the head at the top edge and the feet below the bottom one -- the figure was cropped through the
+       knees in two of eight sampled frames of a full render, while this function reported the framing held. A figure has
+       to be inside the frame at both ends to be framed. */
+    if (fy > (float)c.h * 0.98f) return 0;
+    if (hy < (float)c.h * 0.02f) return 0;
+    return hf >= 0.15f && hf <= 0.92f;
 }
