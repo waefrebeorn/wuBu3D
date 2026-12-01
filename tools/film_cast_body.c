@@ -353,8 +353,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
                    (uint8_t)(look->shirt[2] * 76 / 100));
         /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
-        mk_capsule(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.30f, o.z), arad * 1.05f, arad * 0.55f, 10, 6,
-                   look->skin[0], look->skin[1], look->skin[2]);
+        /* a BOX, not a capsule: at 10 segments a hand-sized capsule renders as a jagged cluster of facets, which read as
+           claws. A rounded box at this scale reads as a mitten, which is what a cartoon hand is. */
+        mk_rbox(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.45f, o.z), v3(arad * 1.00f, arad * 0.52f, arad * 1.00f),
+                arad * 0.30f, 4, look->skin[0], look->skin[1], look->skin[2]);
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms
@@ -377,6 +379,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
     const float hcy = o.y + 4 * st + hh - 0.01f * u;
+    /* A NECK. Without one the head sits on the torso's top face like a box on a box, and the collar had to be widened to
+       hide the seam. A short skin cylinder at the junction costs one capsule and gives the head something to turn on. */
+    mk_capsule(m, v3(o.x, o.y + 4 * st - 0.03f * u, o.z), 0.088f * u, 0.045f * u, 10, 6,
+               look->skin[0], look->skin[1], look->skin[2]);
     mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
             look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
