@@ -363,12 +363,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* A SNEAKER, NOT A DARK STUB. At 46% of the trouser colour the shoe was a small dark block barely wider than the leg,
            so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
            neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
-        mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.20f * hd), v3(hd * 0.68f, 0.072f * u, hd * 0.86f),
-                hd * 0.34f, 6, 196, 198, 204);   /* narrower and less forward: at 0.76 x 0.98 the sneaker was 1.5x the
+        mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.20f * hd), v3(hd * 0.52f, 0.072f * u, hd * 0.86f),
+                0.018f, 4, 196, 198, 204);   /* 0.018 and 4 segments: the old radius was 0.34 of a half-width on a
+                                                  0.072 half-height, which is a full capsule -- the sneakers rendered as
+                                                  white pebbles. A shoe is a box with a soft edge. */   /* narrower and less forward: at 0.76 x 0.98 the sneaker was 1.5x the
                                                     leg's width and stuck out past it on both sides, which read as clown
                                                     shoes on a body that is now all boxes */
-        mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.20f * hd), v3(hd * 0.71f, 0.014f * u, hd * 0.90f),
-                hd * 0.16f, 6, 138, 141, 148);
+        mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.20f * hd), v3(hd * 0.56f, 0.014f * u, hd * 0.91f),
+                0.010f, 4, 138, 141, 148);
     }
     /* torso: 2 wide, 2 tall, 1 deep */
     /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of
