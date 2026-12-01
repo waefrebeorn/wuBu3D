@@ -1,4 +1,6 @@
 /* wu_glow — see wu_glow.h for why emission is not a bright albedo. */
+#include <stdio.h>
+#include <stdlib.h>
 #include "wu_glow.h"
 
 void glow_clear(Frame *f)
@@ -84,12 +86,20 @@ int glow_quad(Frame *f, Cam *cam, const V3 c[4], V3 n, V3 colour, float gain, in
 int glow_add(const Frame *f, float *linear, int n)
 {
     if (!f || !f->emis || !linear) return 0;      /* no buffer means this step does not exist, byte for byte */
-    int touched = 0;
+    int touched = 0, skipped = 0;
     for (int i = 0; i < n; ++i) {
+        /* RE-TEST AGAINST THE FINISHED DEPTH BUFFER. The set is drawn before the cast, so a glow drawn behind an actor had
+           already passed its depth test before the actor existed and was then composited over him -- a sign's lettering
+           across a character's chest. Anything now nearer than the emitter kills the glow at that pixel. */
+        /* i COUNTS FLOATS, NOT PIXELS -- glow_add is called with n = w*h*3. Indexing the depth buffer with it read three
+           times past the end of emis_z and the occlusion test was noise; the flat buffer is indexed at i/3. */
+        const int pi = i / 3;
+        if (f->emis_z && f->emis_z[pi] != 0.0f && f->emis_z[pi] > f->zb[pi] + 1e-3f) { f->emis[i] = 0.0f; skipped++; continue; }
         if (f->emis[i] != 0.0f) {
             linear[i] += f->emis[i];
             touched++;
         }
     }
+    if (getenv("WU_GLOW_DBG")) printf("glow: added %d px, occluded %d px, emis_z %s\n", touched / 3, skipped, f->emis_z ? "on" : "NULL");
     return touched / 3;
 }

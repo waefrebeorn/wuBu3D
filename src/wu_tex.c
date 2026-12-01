@@ -149,6 +149,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (!tex_sample(t, uu, ev, s)) return;
             if (emit) {
                 for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += s[k] * tint[k];
+                if (f->emis_z && (f->emis_z[i] == 0.0f || z < f->emis_z[i])) f->emis_z[i] = z;
                 (*written)++;
                 continue;                                  /* an emitter is not a surface: no depth write */
             }

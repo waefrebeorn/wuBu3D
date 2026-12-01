@@ -58,15 +58,16 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->alb = deferred ? (uint8_t *)malloc(n * 3) : NULL;
     f->gnrm = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
     f->gwp = deferred ? (float *)malloc(n * 3 * sizeof(float)) : NULL;
-    f->emis = deferred ? (float *)calloc(n * 3, sizeof(float)) : NULL;   /* calloc: "nothing glows" is the default */
+    f->emis = deferred ? (float *)calloc(n * 3, sizeof(float)) : NULL;
+    f->emis_z = deferred ? (float *)calloc(n, sizeof(float)) : NULL;   /* calloc: "nothing glows" is the default */
     f->inkm = (uint8_t *)calloc(n, 1);                                   /* "no ink" is the default */
-    if (!f->rgb || !f->zb || !f->inkm || (deferred && (!f->alb || !f->gnrm || !f->gwp || !f->emis))) return 0;
+    if (!f->rgb || !f->zb || !f->inkm || (deferred && (!f->alb || !f->gnrm || !f->gwp || !f->emis || !f->emis_z))) return 0;
     frame_clear(f, 26, 30, 40);
     return 1;
 }
 void frame_release(Frame *f)
 {
-    free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp); free(f->emis);
+    free(f->rgb); free(f->zb); free(f->nbuf); free(f->alb); free(f->gnrm); free(f->gwp); free(f->emis); free(f->emis_z);
     free(f->hdr);
     free(f->inkm);
     /* smap is allocated by shadow_build, not frame_alloc, so it survived every release: LeakSanitizer

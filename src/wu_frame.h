@@ -76,6 +76,12 @@ typedef struct Frame {
        albedo is multiplied by light and this must not be — a lit sign reads black at night, and a self-lit sign
        has to read at 4.0 linear so the tonemap shoulder and the bloom can see it. NULL until something glows. */
     float *emis;
+    /* DEPTH OF THE NEAREST EMITTER AT THIS PIXEL, and why it has to exist. An emitter writes no depth (an emitter is not a
+       surface) and is added to f->emis during the set pass; the cast is drawn AFTER the set. So the emitter's depth test can
+       only see geometry that existed when it was drawn, and the glow of a sign behind an actor was composited over the actor
+       -- "THE ROOM" lettering painted across his chest. Storing the emitter's own z lets the composite re-test against the
+       FINAL depth buffer. 0 means no emitter here. */
+    float *emis_z;
     int deferred;
     /* Alpha test: a fragment is discarded when its quad's alpha is below this. 0 disables cutting, which
        is the default — a renderer that silently drops geometry at alpha 0 is worse than one that draws it. */
