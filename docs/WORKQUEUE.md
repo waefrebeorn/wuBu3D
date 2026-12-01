@@ -37,7 +37,7 @@ coverage claim and cost a fifth of the time.)*
 
 ## DONE
 
-### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`SHA_PLACEHOLDER`)
+### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`2140a13`)
 
 `OPEN` was empty, so this run took the item-29 note that named the next instrument defect: *"`vis_gate` is still a
 sampler — six frames of fifteen shots"*. Extending it to every shot was the whole item, and the sweep immediately
