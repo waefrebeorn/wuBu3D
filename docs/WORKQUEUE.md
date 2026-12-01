@@ -70,6 +70,33 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 48. A crowd figure could stand inside the lens, and a failed build made the first three measurements describe code that was not there
+
+The crowd marks in `film_street_crowd.c` are fixed street coordinates; the camera goes wherever the framing puts it.
+The one clearance rule in the file was 1.55 m around the LEAD, added for a shoulder intersecting the subject, and
+there was no rule around the eye. A wide that backs up through the crowd lands the lens 0.4 m from a citizen's chest:
+half the frame is a teal wall, the head is off the top edge, and the shot's subject is behind it (seen on film2 shot 1
+of the 23-shot edit).
+
+**The fix:** `npc_at` refuses any citizen within 2.20 m of `cam->eye` (`WU_NPC_NEAR_OFF` reinstates the defect;
+`WU_NPC_NEAR_D` moves the radius so the gate can see the guard work without waiting for an edit to back into a crowd).
+
+**THE MEASUREMENT ALMOST LIED.** Three runs -- film2, why, toon, all plan frames -- reported `culled=0`, which reads
+as "the guard never fires". The guard never fired because the binary did not contain it: an earlier `make -s film2 |
+tail -3` had failed and the pipe hid the exit code, so the old binary stayed and every run after it measured old
+code. `rm -f build/film_street_crowd.o && make -s film2` rebuilt it and the same frame culled 32. RULE: never pipe a
+build into `tail` without checking `$?`; a failed build leaves the previous binary in place and every number after it
+is about code that does not exist. (The film targets are `.PHONY` and always recompile the tools sources, so once the
+build actually succeeds the edit is in the binary.)
+
+**Gate:** `make npc_near_gate` -- three checks, and the third is what makes the first two mean anything:
+radius 2.20 -> 0 culled (nothing is inside the lens on the current 29-shot edit); radius 40.0 -> 32 culled (the guard
+the film runs is the guard that culls); radius 40.0 + `WU_NPC_NEAR_OFF` -> 0 culled (the control does not). PASS.
+
+**Honest note:** on the current edit no citizen comes within 2.20 m, so this is insurance against a framing that backs
+into the crowd rather than a fix for a frame the current film draws. The frame that showed it belongs to the 23-shot
+edit, and the 29-shot edit's wider classes no longer put the eye there.
+
 ### 47. The film held one frame for 4.7 s, because a beat was also a shot
 
 Item 46 measured the edit against the reference and both numbers were bad: film2 held a single frame **4.74 s**, why

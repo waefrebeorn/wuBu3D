@@ -8,6 +8,10 @@
 */
 #include "film_sets_priv.h"
 
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 
@@ -22,6 +26,29 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
        1.55 m of the lead is not drawn: a crowd is a background, and a background that intersects the subject is a bug. */
     if (g_lead_on && fabsf(x - g_lead_pos.x) < 1.55f && fabsf(z - g_lead_pos.z) < 1.55f) return;
+    /* CLEARANCE AROUND THE LENS, the other half of the same rule. The crowd marks are fixed street coordinates and the
+       camera stands wherever the framing put it, so a wide that backs up eight metres lands the lens 0.4 m from a
+       citizen's shoulder: half the frame is a teal wall, the head is off the top edge and what the shot is about is
+       behind it. Measured on film2 shot 1 (frame 119). A body that close is not background, it is the picture, so the
+       citizen is not drawn. WU_NPC_NEAR_OFF puts the defect back for the gate's control. */
+    {
+        float cdx = x - cam->eye.x, cdz = z - cam->eye.z;
+        float cd = sqrtf(cdx * cdx + cdz * cdz);
+        /* the radius is 2.20 m; WU_NPC_NEAR_D moves it so a gate can prove the guard fires without waiting for a
+           camera to back into a crowd that no longer exists in the edit */
+        static float near_d = -1.0f;
+        if (near_d < 0.0f) {
+            const char *nd = getenv("WU_NPC_NEAR_D");
+            near_d = nd ? (float)atof(nd) : 2.20f;
+        }
+        if (cd < near_d) {
+            if (!getenv("WU_NPC_NEAR_OFF")) {
+                if (getenv("WU_NPCDBG")) fprintf(stderr, "npc culled dist %.2f at %.2f,%.2f\n", cd, x, z);
+                return;
+            }
+            if (getenv("WU_NPCDBG")) fprintf(stderr, "npc kept dist %.2f at %.2f,%.2f\n", cd, x, z);
+        }
+    }
     /* FACE THE LENS. The same bug the lead had: an NPC placed with its yaw turned away renders the back of a blank skull, and
        from the camera that is a faceless slab -- the grey mannequin at frame right. A citizen whose facing disagrees with the
        direction to the eye by more than a right angle is turned to face the camera. */

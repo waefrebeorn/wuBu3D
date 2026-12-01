@@ -654,6 +654,10 @@ size_gate_tool: tools/size_gate.c
 pace_tool: tools/pace.c
 	$(CC) $(CFLAGS) -o pace tools/pace.c
 
+.PHONY: npc_near_gate
+npc_near_gate:
+	@sh tools/npc_near_gate.sh film2 119
+
 .PHONY: pace pace_all
 pace: pace_tool
 	@./pace tools/film2_script.h
