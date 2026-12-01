@@ -48,8 +48,9 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
     /* a fringe: one shallow box over the brow, not the whole mass */
     /* THE CAP IS A FIXED THICKNESS IN WORLD UNITS. It was 0.07 * hh, so shrinking the skull made the cap a 2 mm sheet
        that disappeared inside it -- the hero lost his hat the moment his head got smaller. 0.09 u of slab, lifted clear. */
-    mk_rbox(m, v3(o.x, top + 0.050f * u, o.z + 0.10f * hdp), v3(hw * 0.92f, 0.055f * u, 0.78f * hdp),
-            0.030f * u, 6, hair[0], hair[1], hair[2]);   /* a ROUNDED crown: as a flat box the cap was a red plate lying
+    mk_rbox(m, v3(o.x, top - 0.030f * u, o.z), v3(hw * 1.02f, 0.090f * u, 1.02f * hdp),   /* A SHELL OVER THE SKULL, not a slab on it: centred 3 cm below the head's top and 2% larger in both spans, so it wraps the top quarter of the skull like a cap and nothing yellow shows above or behind it */   /* centred, and 96% of the skull in both spans: at 0.78 deep and pushed 10% forward the crown covered the forehead and left the back of the head bare yellow */
+            0.045f * u, 10, hair[0], hair[1], hair[2]);   /* 0.068 tall with 10 segments: at 0.055 and 6 the crown was a
+                                                              faceted plate, and the hair tufts poked out above it */   /* a ROUNDED crown: as a flat box the cap was a red plate lying
                                                             on the skull, with a hard corner all the way round. 3 cm of
                                                             radius turns the same slab into a cap. */
     /* A BRIM, so the thing on his head is a cap and not a headband. 1.4 cm thick on purpose: this is the box that used to
@@ -57,9 +58,12 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
     mk_box(m, v3(o.x, top + 0.018f * u, o.z + 0.74f * hdp), v3(hw * 0.88f, 0.020f * u, 0.62f * hdp),
            (uint8_t)(hair[0] * 78 / 100), (uint8_t)(hair[1] * 78 / 100), (uint8_t)(hair[2] * 78 / 100));
     static const float lock[9][3] = {
-        {  0.00f, 0.30f,  0.06f }, { -0.40f, 0.20f,  0.10f }, {  0.40f, 0.22f,  0.08f },
-        { -0.22f, 0.34f, -0.20f }, {  0.24f, 0.32f, -0.18f }, {  0.00f, 0.18f,  0.42f },
-        { -0.16f, 0.14f,  0.44f }, {  0.18f, 0.12f,  0.42f }, {  0.00f, 0.10f, -0.46f },
+        /* TUFTED DOWN. As authored these sat 0.10 to 0.34 of the head's half-height ABOVE the skull, which put nine
+           loose boxes on top of the cap that the crown could not cover -- the red slab on the head was half cap and half
+           floating hair. They hug the skull now and the cap encloses them. */
+        {  0.00f, 0.12f,  0.06f }, { -0.40f, 0.08f,  0.10f }, {  0.40f, 0.09f,  0.08f },
+        { -0.22f, 0.14f, -0.20f }, {  0.24f, 0.13f, -0.18f }, {  0.00f, 0.07f,  0.42f },
+        { -0.16f, 0.06f,  0.44f }, {  0.18f, 0.05f,  0.42f }, {  0.00f, 0.04f, -0.46f },
     };
     for (int i = 0; i < 9; ++i)
         mk_box(m, v3(o.x + lock[i][0] * hw, top + lock[i][1] * hh, o.z + lock[i][2] * hdp),
@@ -123,13 +127,13 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
        read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
-    mk_box(m, v3(o.x, cy + 0.070f * hh, fz + 0.026f * u), v3(0.135f * hw, 0.085f * hh, 0.011f * u),
+    mk_box(m, v3(o.x, cy + 0.085f * hh, fz + 0.024f * u), v3(0.078f * hw, 0.060f * hh, 0.010f * u),
            (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
-    mk_box(m, v3(o.x, cy + 0.002f * hh, fz + 0.018f * u), v3(0.150f * hw, 0.030f * hh, 0.008f * u),
+    mk_box(m, v3(o.x, cy + 0.032f * hh, fz + 0.017f * u), v3(0.090f * hw, 0.022f * hh, 0.007f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
-        mk_box(m, v3(o.x + (float)n2 * 0.085f * hw, cy + 0.018f * hh, fz + 0.020f * u),
-               v3(0.030f * hw, 0.020f * hh, 0.007f * u), 34, 30, 30);
+        mk_box(m, v3(o.x + (float)n2 * 0.040f * hw, cy + 0.045f * hh, fz + 0.019f * u),
+               v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
         mk_ellipse(m, v3(o.x, cy - 0.34f * hh + mouth_dy * hh, fz + 0.010f * u),
