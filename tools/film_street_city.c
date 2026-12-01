@@ -111,6 +111,12 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    /* WHITE EYES WITH PUPILS, because dark eyes disappear. On the shadow side of the face the key light falls off and a
+       0.16 grey box against 0.72 skin drops to the same value -- the left eye and brow simply were not there at crowd
+       distance. A white sclera keeps its value in shadow and gives the pupil something to sit on. Same construction as the
+       hero in film_cast_body.c, so the crowd and the lead finally look like the same species. */
+    const float sclera[3] = { 0.93f, 0.91f, 0.87f };
+    const float pupil[3]  = { 0.10f, 0.09f, 0.10f };
     /* CONTACT. A figure with no shadow under it reads as hovering no matter how exactly its feet meet the ground, and that
        is what every citizen did -- they were drawn without one. Tight dark blob, flat on the surface, 0.006 above it so it
        cannot z-fight the road. */
@@ -131,8 +137,10 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* EYES AND BROWS WERE TOUCHING. Eyes at 1.665 with a 0.060 half-height reached 1.725, and the brows at 1.715 started
        inside them, so the four boxes fused into one dark band 13 cm tall across the face -- a blindfold, from every angle.
        Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
-    NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);     /* eyes */
-    NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);
+    NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);   /* eyes: white, so they survive the shadow side */
+    NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);
+    NP(-0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);    /* pupils */
+    NP( 0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);
     /* BROWS 0.045 WIDE, NOT 0.072. Each brow was 0.144 m across on a head 0.34 m wide, and the pair left a 2 cm gap at the
        centre line, so the two brows read as ONE continuous bar -- the band across the face was never a prop and never the
        eyes. The pixel picker named it: a dark box at world (-5.31, 1.75, -0.98), which is this line. */
