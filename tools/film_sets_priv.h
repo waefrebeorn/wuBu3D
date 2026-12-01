@@ -76,3 +76,9 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode);
 void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot);
 
 #endif
+
+/* THE SKY AND THE CROWD live in their own files (the city branch passed the 600-line gate). Both are drawn from
+   film_street_city, both take the camera's own axes or the lead's mark, and neither owns state the other needs. */
+void film_street_sky(Frame *f, Cam *cam, const Tex *t);
+void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy);
+void film_street_crowd_lead(V3 p);

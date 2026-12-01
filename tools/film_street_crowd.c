@@ -1,0 +1,194 @@
+/* film_street_crowd.c -- the people in the street: the crowd figures, the walkers and the bench.
+
+   OUT OF film_street_city.c, which passed the 600-line size gate. A move, not a rewrite: every coordinate, tint and comment
+   is the text that ran inline there. The lead's mark came with them because every one of these functions refuses to draw a
+   citizen inside the person the shot is about, and that test needs to know where he is -- film_street_city hands it in once
+   per frame through film_street_crowd_lead(), so the crowd keeps one copy of the clearance rule rather than a second, looser
+   one.
+*/
+#include "film_sets_priv.h"
+
+#include "../src/wu_math.h"
+#include "../src/wu_tex.h"
+
+/* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
+   dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
+static V3 g_lead_pos;
+static int g_lead_on;
+
+static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy, float walk_ph)
+{
+    /* CLEARANCE AROUND THE LEAD. Crowd figures were placed at fixed coordinates, so a shoulder drawn at x -2.6 could stand
+       inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
+       1.55 m of the lead is not drawn: a crowd is a background, and a background that intersects the subject is a bug. */
+    if (g_lead_on && fabsf(x - g_lead_pos.x) < 1.55f && fabsf(z - g_lead_pos.z) < 1.55f) return;
+    /* FACE THE LENS. The same bug the lead had: an NPC placed with its yaw turned away renders the back of a blank skull, and
+       from the camera that is a faceless slab -- the grey mannequin at frame right. A citizen whose facing disagrees with the
+       direction to the eye by more than a right angle is turned to face the camera. */
+    {
+        float fx = sinf(yaw), fz = cosf(yaw);
+        float dx = cam->eye.x - x, dz = cam->eye.z - z;
+        if (fx * dx + fz * dz < 0.0f) yaw = atan2f(dx, dz);
+    }
+    float cy = cosf(yaw), sy = sinf(yaw);
+    #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
+        float wx = x + (ox) * cy + (oz) * sy; \
+        float wz = z - (ox) * sy + (oz) * cy; \
+        film_street_box_quads(f, cam, t, v3(wx, (oy), wz), v3((sx), (sy2), (sz)), (tint), 1); \
+    } while (0)
+    const float skin[3] = { 0.72f, 0.58f, 0.44f };
+    const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    /* WHITE EYES WITH PUPILS, because dark eyes disappear. On the shadow side of the face the key light falls off and a
+       0.16 grey box against 0.72 skin drops to the same value -- the left eye and brow simply were not there at crowd
+       distance. A white sclera keeps its value in shadow and gives the pupil something to sit on. Same construction as the
+       hero in film_cast_body.c, so the crowd and the lead finally look like the same species. */
+    const float sclera[3] = { 0.93f, 0.91f, 0.87f };
+    const float pupil[3]  = { 0.10f, 0.09f, 0.10f };
+    /* CONTACT. A figure with no shadow under it reads as hovering no matter how exactly its feet meet the ground, and that
+       is what every citizen did -- they were drawn without one. Tight dark blob, flat on the surface, 0.006 above it so it
+       cannot z-fight the road. */
+    film_street_box_quads(f, cam, t, v3(x, 0.226f, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
+       why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
+       from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */
+    /* THE LEG SWING IS THE WHOLE DIFFERENCE between a citizen standing and a citizen walking, and at crowd distance it is the
+       only part of a walk you can see: 0.17 m of alternating offset along the facing axis. walk_ph 0 is a stand, so every
+       existing caller is unchanged. Without it a translated figure slides, which is worse than a static one. */
+    const float sw = sinf(walk_ph) * 0.17f;
+    NP(-0.080f, 0.46f,  sw, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
+    NP( 0.080f, 0.46f, -sw, 0.12f, 0.92f, 0.20f, dark);
+    NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
+    /* ARMS OUTSIDE THE TORSO. At x 0.37 with a 0.15 half-width the arm spanned 0.22..0.52, entirely INSIDE the torso's
+       0.58 half-width -- so every crowd figure in every shot was a shirt-coloured box with a head, and the arms, hands and
+       shoulders existed only inside it. Same failure as the lead's arms, found the same way. At 0.70 they clear the torso
+       by 0.12 and still overlap the shoulder. */
+    NP(-0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);          /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
+                                                                    39 cm clear of the body on each side, so every citizen read as a
+                                                                    torso with two sticks hanging in the air beside it. 0.355 is the
+                                                                    torso's half-width plus half an arm. */
+    NP( 0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);
+    NP(-0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);           /* hands */
+    NP( 0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);
+    NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
+    NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
+    /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
+    /* EYES AND BROWS WERE TOUCHING. Eyes at 1.665 with a 0.060 half-height reached 1.725, and the brows at 1.715 started
+       inside them, so the four boxes fused into one dark band 13 cm tall across the face -- a blindfold, from every angle.
+       Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
+    NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);   /* eyes: white, so they survive the shadow side */
+    NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);
+    NP(-0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);    /* pupils */
+    NP( 0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);
+    /* BROWS 0.045 WIDE, NOT 0.072. Each brow was 0.144 m across on a head 0.34 m wide, and the pair left a 2 cm gap at the
+       centre line, so the two brows read as ONE continuous bar -- the band across the face was never a prop and never the
+       eyes. The pixel picker named it: a dark box at world (-5.31, 1.75, -0.98), which is this line. */
+    NP(-0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);     /* brows */
+    NP( 0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);
+    NP(0.0f, 1.575f, 0.155f, 0.095f, 0.020f, 0.010f, dark);        /* mouth */
+    #undef NP
+}
+
+/* A seated citizen. Thighs forward, shins down, torso upright on the seat: without this the crowd stands inside the
+   benches, which is the second half of the same complaint. Seat top is passed in so the body sits ON it. */
+static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3],
+                       float gy, float seat_top)
+{
+    float cy = cosf(yaw), sy = sinf(yaw);
+    #define NS(ox, oy, oz, sx, sy2, sz, tint) do { \
+        float wx = x + (ox) * cy + (oz) * sy; \
+        float wz = z - (ox) * sy + (oz) * cy; \
+        film_street_box_quads(f, cam, t, v3(wx, (oy) + gy, wz), v3((sx), (sy2), (sz)), (tint), 1); \
+    } while (0)
+    const float skin[3] = { 0.72f, 0.58f, 0.44f };
+    const float dark[3] = { 0.16f, 0.16f, 0.18f };
+    film_street_box_quads(f, cam, t, v3(x, 0.226f, z + 0.18f), v3(1.30f, 0.004f, 0.80f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    /* THIGHS AND SHINS IN TROUSER COLOUR, NOT `dark`. At 0.16 grey they were the same value as the shadow under the seat
+       bench, so the horizontal thigh merged into the shadow line and the figure read as STANDING BEHIND the bench rather
+       than sitting on it -- the user's original complaint, still true in the render despite correct geometry. */
+    const float pants[3] = { 0.27f, 0.31f, 0.42f };
+    NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);   /* thighs, forward over the seat edge */
+    NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
+    NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);   /* shins */
+    NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);
+    NS(0.0f, seat_top + 0.34f, 0.02f, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
+                                                                          square box with a head on it */
+    NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);  /* arms, against the torso */
+    NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);
+    NS(-0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
+    NS( 0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);
+    NS(0.0f, seat_top + 0.84f, 0.02f, 0.40f, 0.38f, 0.34f, skin);      /* head */
+    NS(0.0f, seat_top + 1.04f, 0.04f, 0.42f, 0.10f, 0.36f, dark);      /* hair */
+    /* SAME EYES AS THE STANDING CROWD. These were two 0.16 grey boxes on 0.72 skin, so on the shadow side the eye met the
+       skin value and vanished -- the seated figure read as faceless at every camera angle, which is what the user saw. White
+       sclera with a pupil keeps its value in falling light, and the brows are separate so they cannot fuse into a band. */
+    {
+        const float sclera[3] = { 0.93f, 0.91f, 0.87f };
+        const float pupil[3]  = { 0.10f, 0.09f, 0.10f };
+        NS(-0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
+        NS( 0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
+        NS(-0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
+        NS( 0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
+        NS(-0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
+        NS( 0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
+    }
+    NS(0.0f, seat_top + 0.705f, 0.205f, 0.115f, 0.022f, 0.010f, dark);
+    #undef NS
+}
+
+/* THE LEAD'S MARK, for the clearance test. */
+void film_street_crowd_lead(V3 p)
+{
+    g_lead_pos = p;
+    g_lead_on = 1;
+}
+
+void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
+{
+    const float GY = gy;
+    /* 1.50 m and 1.60 m of spacing, up from 0.95 m. Two citizens at 0.95 m on the same z, seen down a shallow street
+       angle, project on top of each other -- "two people inside each other" -- because the pavement is a line and the
+       lens compresses it. A crowd needs a metre and a half between bodies to stay two bodies at street depth. */
+    npc_at(f, cam, t, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY, 0.0f);
+    npc_at(f, cam, t, -4.80f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY, 0.0f);
+    npc_at(f, cam, t,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY, 0.0f);
+    npc_at(f, cam, t,  6.50f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY, 0.0f);
+    /* WALKERS. The street was a photograph: nothing moved in the background but the one authored car, and a town where nobody
+       walks its route is a matte painting. Four citizens on the pavement, translating along z with a real leg swing, phase
+       derived from the shot-local clock so they are continuous inside a cut (and re-seeded at every cut, which the camera
+       change hides). They come toward the lens because npc_at turns any figure that faces away from the camera -- a walker
+       moonwalking away would be worse than no walker. */
+    for (int i = 0; i < 4; ++i) {
+        static const float wtint[4][3] = { { 0.72f, 0.34f, 0.30f }, { 0.24f, 0.40f, 0.62f },
+                                           { 0.52f, 0.50f, 0.22f }, { 0.30f, 0.52f, 0.44f } };
+        /* IN THE LENS, NOT ON THE STREET. The first lanes were x +-4.3 to +-6.1, which is the pavement but far outside a 40 deg
+           frame at 2.4 m -- four walkers drew and not one was in shot. They walk the lead's own lane at +-2.4 and +-3.3, well
+           behind him (z -13 to -2), so they read as the town going about its route behind the man who stopped. */
+        const float path = 11.0f, sp = 0.80f, ph = 1.90f * (float)i;
+        const float walk = fmodf(local * sp + ph * 2.0f, path);
+        const float wz = -13.0f + walk;
+        /* OUTBOARD OF THE BENCH. At +-2.4 the lanes ran straight through the bench at x -4.55 and a walker rendered standing
+           inside its backrest, which reads as a man sitting on a bench that is inside him. +-3.7 and +-4.6 are still inside a
+           40 deg frame at the depths these lanes use (the frame is 4.4 m half-wide at 12 m) and they clear the bench. */
+        const float lane = 3.70f + 0.90f * (float)(i >> 1);
+        const float wx = (i & 1) ? lane : -lane;
+        npc_at(f, cam, t, wx, wz, (i & 1) ? 3.14159265f : 0.0f, wtint[i], GY, local * 5.2f + ph);
+    }
+    /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
+       exactly this, and there was no bench in the set at all, only a plank with nobody able to use it. */
+    {
+        /* clear of the standing crowd and the bin: the sitters were drawn behind a citizen and a green box, so the bench read
+           as empty furniture. Put it where the lens can see it. */
+        /* BENCH MOVED OFF THE LEAD'S LINE. At x -2.95 the backrest sat directly behind the lead's hips in shot 2 and painted
+           a red band across his waist that read as red shorts -- the same staging fault as the canopy behind his head and the
+           rail at crowd eye height. -4.55 puts it clear of the lane he stands in while staying on the pavement. */
+        const float bench_x = -4.55f, bench_z = -2.45f, seat_top = 0.36f;
+        const float wood[3] = { 0.42f, 0.28f, 0.17f };
+        film_street_box_quads(f, cam, t, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.62f), wood, 1);
+        film_street_box_quads(f, cam, t, v3(bench_x, GY + seat_top + 0.52f, bench_z - 0.20f), v3(1.90f, 0.34f, 0.05f), wood, 1);
+        for (int bi = -1; bi <= 1; bi += 2) {
+            film_street_box_quads(f, cam, t, v3(bench_x + 0.82f * (float)bi, GY + 0.22f, bench_z), v3(0.08f, 0.44f, 0.42f), (const float[3]){ 0.20f, 0.20f, 0.22f }, 1);
+        }
+        npc_seated(f, cam, t, bench_x - 0.42f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.55f, 0.30f, 0.55f }, GY, seat_top);
+        npc_seated(f, cam, t, bench_x + 0.48f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.30f, 0.45f, 0.62f }, GY, seat_top);
+    }
+}

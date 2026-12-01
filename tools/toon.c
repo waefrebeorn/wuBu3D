@@ -551,6 +551,11 @@ int main(int argc, char **argv)
        alloc_check caught the frame (521 functions checked elsewhere; this tool is new in the box tree and not yet
        published), and the same function was dropping the other two: 47 s of frames is not a leak anybody notices
        until a batch run does. */
+    /* THE SUPERSAMPLING TARGET IS OURS TOO. `fo` is the full-size frame the render path draws into when WU_SSAA > 1 and the
+       box filter reads back from; it was allocated per render and never released, so every batch run held one full-size
+       frame (plus its depth, ink and normal buffers) until exit. alloc_check named it: main() allocates fo with no matching
+       release. */
+    if (SS > 1) frame_release(&fo);   /* frame_free does not exist; the release is frame_release */
     free(lin);
     frame_release(&f);
     film_sets_free(sets);
