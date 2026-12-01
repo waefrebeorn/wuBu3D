@@ -61,7 +61,7 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        so there is no gap to tuck a lid into and a translated lid would either paint the forehead or half-close the eye.
        Squashing it is the shape a lid actually makes. */
     mesh_init(&a->lid);
-    mk_box(&a->lid, v3(0, 0, 0), v3(0.054f, 0.058f, 0.005f), look ? look->skin[0] : 205,
+    mk_box(&a->lid, v3(0, 0, 0), v3(0.054f, 0.064f, 0.005f), look ? look->skin[0] : 205,
             look ? look->skin[1] : 168, look ? look->skin[2] : 130);
     return a;
 }
@@ -157,7 +157,12 @@ static float blink_at(float t, float phase)
     float k = p - period * floorf(p / period);
     if (k >= dur) return 0.0f;
     float x = k / dur;
-    return x < 0.4f ? x / 0.4f : (1.0f - x) / 0.6f;
+    /* A SHORT PLATEAU, because a blink that only passes through 1.0 has no frame that is fully closed: 0.14 s is 4.2 frames at
+       30 fps and the peak lands between two of them, so every "closed" frame was 87% and left a white sliver under the lid --
+       a sleepy look, not a blink. Fully shut from 0.35 to 0.55 of the duration puts at least one rendered frame at 1.0. */
+    if (x < 0.35f) return x / 0.35f;
+    if (x < 0.55f) return 1.0f;
+    return (1.0f - x) / 0.45f;
 }
 
 void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
@@ -168,12 +173,13 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
         if (bl > 0.02f) {
             M4 baseL = m4_trs(pos, yaw, a->s);
             for (int s2 = -1; s2 <= 1; s2 += 2) {
-                V3 lp = v3((float)s2 * 0.090f, 1.63f + 0.18f * 0.28f, 0.198f);
-                M4 m = baseL;
-                m.m[5] = bl;                       /* squash: a shutter closing over the eye */
+                V3 lp = v3((float)s2 * 0.090f, 1.63f + 0.18f * 0.28f, 0.205f);
                 V3 wl = m4_point(baseL, lp);
-                m = m4_trs(wl, yaw, a->s);
-                m.m[5] = bl;
+                M4 m = m4_trs(wl, yaw, a->s);
+                /* bl * s, not bl. m4_trs has already put the actor's scale in m[5]; assigning bl there alone threw the scale
+                   away, and on a character whose cast_scale is not exactly 1.0 the lid closed 6% short of the eye's rim and
+                   left a white sliver under it -- a squint instead of a blink. */
+                m.m[5] = bl * a->s;
                 draw_mesh_deferred(fr, cam, &a->lid, m, 0);
             }
         }
