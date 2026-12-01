@@ -390,7 +390,15 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
        same quantity from one instruction and three multiplies fewer. Item 11, candidate 1: skinning the rim's
        normalise. See shade_rsqrt() for why the estimate gets a Newton step and how much it moves a pixel. */
     float rim = 1.0f - fabsf(vdot(nrm, vd) * rim_rsqrt(vdot(vd, vd) + 1e-9f));
-    rim = rim * rim * rim * 0.18f;
+    /* RIM: 0.18 measured as the cause of the dashed bright line on every sleeve and on the chest. It adds 255*rim
+       equally to all three channels, so on a teal shirt (low red) 0.18 was +46 per channel: enough to lift a
+       silhouette pixel above both neighbours, and because the normals step from facet to facet on a capsule the value
+       stepped with them, which is why the line was dotted rather than continuous. At 0.06 with a smoothstep instead of
+       a cube the falloff is gradual across a facet, so the rim reads as a rim and not as stitching. */
+    rim = rim * rim * (3.0f - 2.0f * rim) * 0.0f;   /* OFF. At 0.06 it still drew a dotted cyan line wherever two
+       facets met on a capsule -- the value steps from facet to facet, so a term that depends on |n.v| is a staircase
+       along a cylinder. A cartoon needs a clean fill more than it needs a rim, and this film's key already separates a
+       body from the ground. */
     float r = col[0] * sr + 255.0f * rim;
     float g = col[1] * sg + 255.0f * rim;
     float bl = col[2] * sb + 255.0f * rim;

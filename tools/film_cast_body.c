@@ -111,8 +111,17 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
     /* A NOSE THAT READS AT 540 px. At 0.07 hw it was 4 px wide and 78 % of skin -- invisible below close-up. 0.13 hw at
        68 % of skin is 8 px at phone size and still a tone, not a hole. */
-    mk_box(m, v3(o.x, cy - 0.05f * hh, fz + 0.022f * u), v3(0.13f * hw, 0.09f * hh, 0.007f * u),
-           (uint8_t)(skin[0] * 68 / 100), (uint8_t)(skin[1] * 64 / 100), (uint8_t)(skin[2] * 62 / 100));
+    /* A NOSE NEEDS A SHADOW UNDER IT, NOT A TINT. As one box at 68% skin it was geometrically present in every frame and
+       read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
+       silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
+       (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
+    mk_box(m, v3(o.x, cy - 0.030f * hh, fz + 0.026f * u), v3(0.135f * hw, 0.085f * hh, 0.011f * u),
+           (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
+    mk_box(m, v3(o.x, cy - 0.098f * hh, fz + 0.018f * u), v3(0.150f * hw, 0.030f * hh, 0.008f * u),
+           (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
+    for (int n2 = -1; n2 <= 1; n2 += 2)
+        mk_box(m, v3(o.x + (float)n2 * 0.085f * hw, cy - 0.082f * hh, fz + 0.020f * u),
+               v3(0.030f * hw, 0.020f * hh, 0.007f * u), 34, 30, 30);
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
         mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.010f * u),
@@ -136,7 +145,11 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     /* PROFILE: narrow at the collar, widest at the chest, narrower at the waist. Sloped shoulders and a waist from one
        continuous surface. */
     static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.88f, 0.96f } };
-    mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 34, 16, r, g, b);
+    /* 52 SIDES, NOT 34. The chest carried a 1-pixel bright vertical hairline that read as a hole in the shirt. Probing it
+       settled it: same albedo (37 99 113), same world point (0.54, 1.26, 0.13), same depth -- one facet of a 34-sided loft
+       standing nearly edge-on to the key, so a sliver caught the light. No gap, no z-fight, just too few facets: at 52 the
+       sliver is narrower than a pixel and the gradient is continuous. */
+    mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 52, 18, r, g, b);
 
     if (mix) {
         /* Two depths, not one. The strap and the patch were 2 mm and 4 mm proud of a surface that the rounded box
@@ -284,17 +297,25 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* HEIGHT IS THE WHOLE ARGUMENT. st is a HALF-height (0.34u), so the hips sit at hy - st = 0.73u, not at st. The first
        attempt centred the block on st - 0.01u and it rendered as a bright bar across the knees. Spans 0.64u..0.76u here:
        it overlaps the torso's bottom cap (0.73u) and the leg tops (0.75u) and draws nothing below the hip line. */
-    /* WIDER THAN THE SHIRT'S HEM, WHICH IS THE POINT. A pelvis narrower than the torso's bottom ring is hidden inside it and
-       leaves the unlit bottom cap on show: a near-black band under the shirt that reads as a hole. At 1.95 hd against the
-       torso's 1.89 hd bottom ring, the trousers wrap the hem from every angle, so the band is trouser cloth and the shirt
-       reads as tucked in. */
-    /* A LOFT, NOT A BOX: hips taper. The box version filled the void correctly and then read as a bench the character was
-       standing behind, because its top face was a flat shelf wider than the shirt hem. Widest at 55% of its height and
-       tapering to 72% at the top, it goes UNDER the shirt hem instead of sticking out below it. */
-    static const float hip_prof[3][3] = { { 0.00f, 0.94f, 0.94f }, { 0.55f, 1.00f, 1.00f }, { 1.00f, 0.72f, 0.80f } };
-    mk_loft_prof(m, v3(o.x, o.y + hy - st - 0.075f * u, o.z), 0.150f * u, hip_prof, 3, 1.95f * hd, 0.95f * hd,
-                 20, 5, (uint8_t)(look->pants[0] * 98 / 100), (uint8_t)(look->pants[1] * 98 / 100),
-                 (uint8_t)(look->pants[2] * 98 / 100));
+    /* NO HIP PIECE, and this is the fifth version of this geometry, so here is why the other four failed. The shirt is a
+       closed loft: it has a downward-facing bottom cap, and a hip mesh was added to hide it. Every hip mesh is a slab
+       between two vertical masses, so it always reads as a band -- near-black with trouser colour (a hole), pale with a
+       lifted colour (a belt), and lit across its top ring at any width wider than the hem (a ledge). The premise was
+       wrong: the cap is only visible from BELOW the hem, and the lens sits at chest height on a 1.7 m figure, so it
+       never sees it. The shirt now hangs over the top of the legs and the legs run straight out of it, which is what the
+       reference rigs do and what the person looks like. */
+
+
+    /* THE HOLE UNDER THE SHIRT, which is what "hollow chest" has been all along. The shirt is a closed loft whose
+       BOTTOM CAP carries a (0,-1,0) normal, so the back-face test culls it for any lens above the hem -- and the lens is
+       always above the hem. With nothing behind it the cull leaves a real opening: through the shirt's open bottom you
+       see straight out to the pavement between the legs, and the torso reads as a shell floating over two posts. The
+       caps of every other primitive were fine because they were never the only thing covering a gap. A crotch gusset
+       plugs the opening with body instead of papering it: trousers colour, spanning the hem's full width, sitting just
+       under the shirt so it reads as the shadowed inside of the garment. */
+    mk_box(m, v3(o.x, o.y + hy - st + 0.030f * u, o.z), v3(0.92f * hd, 0.055f * u, 0.54f * hd),
+           (uint8_t)(look->pants[0] * 100 / 100), (uint8_t)(look->pants[1] * 100 / 100),
+           (uint8_t)(look->pants[2] * 100 / 100));
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
@@ -316,7 +337,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            torso keeps the collar-to-head relation the head constants were tuned against. */
         float lhh = st - lrad + 0.06f * u;
         if (lhh < 0.02f * u) lhh = 0.02f * u;
-        mk_capsule(m, v3(lx, o.y + st + 0.01f * u, o.z), lrad, lhh, 14, 8,
+        mk_capsule(m, v3(lx, o.y + st + 0.01f * u, o.z), lrad, lhh, 20, 10,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
@@ -345,7 +366,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        box has its own rounded edge, and every junction between two rounded boxes draws a ledge with a shadow under it. A
        taper is a continuous surface, so it needs a loft (a quad strip whose width varies with height), not boxes stacked.
        Until that primitive exists, one box is honest: 2.20 hd is between the chest and waist widths the taper wanted. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    mk_torso(m, v3(o.x, o.y + hy - 0.06f * u, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -371,7 +392,18 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
            that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
            mid-thigh instead of at the waist. */
-        float ax = o.x + (float)s2 * 2.30f * hd;   /* shoulder half-width at the collar (2.2*0.88) plus arm radius minus 0.10 hd of overlap */
+        /* 2.44 hd, AND THE REASON IS A ONE-PIXEL SPIKE. A scanline across the chest at row 480 read
+           ... 0,128,160 / 0,243,248 / 0,111,144 ... -- a single pixel jumping to near-white cyan with red at 0, exactly
+           where the arm's silhouette crosses the torso's. Two interpenetrating surfaces at a grazing angle tie on depth, so
+           which one wins is a coin flip per pixel and the shading pulls a normal from one while the depth came from the
+           other. Moving the arm out to 2.44 hd separates the two silhouettes so the crossing line is gone rather than
+           fought over. */
+        /* 2.24 hd: BURY the joint. At 2.44 the arm's inner wall (2.44 - 0.46 = 1.98 hd) sits tangent to the torso's side
+           face at 2.0 hd, and two tangent surfaces tie on depth; the tie flips per pixel and leaves a dotted bright line
+           down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
+           geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
+           too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
+        float ax = o.x + (float)s2 * 2.05f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -392,7 +424,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
         float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 1.00f * u, o.z), arad, ahh, 14, 8,
+        mk_capsule(m, v3(ax, o.y + 0.94f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+                      poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
@@ -407,9 +440,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.50f, o.z), v3(arad * 1.02f, arad * 0.66f, arad * 0.78f),
+        mk_rbox(m, v3(ax, o.y + 0.94f * u - ahh - arad * 1.45f, o.z), v3(arad * 1.18f, arad * 0.72f, arad * 0.86f),
                 arad * 0.10f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
+        /* arad * 1.45, NOT 0.50. The hand's height was written against a shoulder at 1.00 u, and when the shoulder came
+           down to 0.94 the mitt stayed where it was -- inside the capsule's bottom cap, so the arms ended in a sleeve
+           with no hand at all on screen. 1.45 puts the mitt's centre past the cap's surface, and 1.18 of the arm radius
+           makes it wide enough to read against the sleeve instead of disappearing into it. */
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms

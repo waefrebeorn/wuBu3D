@@ -93,10 +93,26 @@ void film_street_init(FilmSets *s)
     /* One car, reused by every street shot. Its own mesh so the street can be busy without a second animation system:
        the set draws it at a position derived from the shot clock, which is the same clock the rest of the cut uses. */
     mesh_init(&s->car);
-    mk_box(&s->car, v3(0.00f, 0.34f, 0.00f), v3(0.92f, 0.34f, 2.05f), 168, 40, 36);
-    mk_box(&s->car, v3(0.00f, 0.72f, -0.10f), v3(0.76f, 0.26f, 1.02f), 148, 34, 32);
-    mk_box(&s->car, v3(0.00f, 0.74f, -0.10f), v3(0.70f, 0.18f, 0.92f), 38, 44, 56);
-    mk_box(&s->car, v3(0.86f, 0.34f, 0.60f), v3(0.10f, 0.10f, 0.14f), 250, 236, 190);   /* headlight */
+    /* THE CAR WAS A RED SLAB ON THE GROUND. Body, cabin and a dark box that was supposed to be a windscreen, sitting
+       with its underside at y = 0: at close range in shot 22 it read as a red wedge lying on the road, which is what
+       "the chest shirt is transparent or bad z face" was sitting next to. No wheels of any kind. Now: body lifted to
+       clear four wheels, a glazing band that reads as windows from the side, and a headlight and tail light. Wheels are
+       rounded boxes rather than cylinders because the mesh kit has no X-axis cylinder and a lathe is Y-axis; at film
+       scale the rounded square reads as a tyre, and it is the difference between a car and a slab. */
+    mk_box(&s->car, v3(0.00f, 0.46f, 0.00f), v3(0.92f, 0.26f, 2.05f), 168, 40, 36);      /* body */
+    mk_box(&s->car, v3(0.00f, 0.86f, -0.12f), v3(0.74f, 0.22f, 1.00f), 148, 34, 32);      /* cabin */
+    mk_box(&s->car, v3(0.00f, 0.90f, -0.12f), v3(0.70f, 0.15f, 0.94f), 38, 44, 56);       /* glazing band */
+    mk_box(&s->car, v3(-0.76f, 0.90f, -0.62f), v3(0.05f, 0.15f, 0.30f), 60, 70, 86);      /* side window, near */
+    mk_box(&s->car, v3(0.76f, 0.90f, -0.62f), v3(0.05f, 0.15f, 0.30f), 60, 70, 86);       /* side window, far */
+    mk_box(&s->car, v3(0.86f, 0.50f, 1.92f), v3(0.10f, 0.09f, 0.08f), 250, 236, 190);     /* headlight */
+    mk_box(&s->car, v3(-0.86f, 0.50f, -1.98f), v3(0.10f, 0.09f, 0.06f), 150, 30, 28);     /* tail light */
+    for (int wx = -1; wx <= 1; wx += 2)
+        for (int wz = -1; wz <= 1; wz += 2) {
+            mk_rbox(&s->car, v3((float)wx * 0.90f, 0.30f, (float)wz * 1.32f),
+                    v3(0.09f, 0.30f, 0.30f), 0.10f, 6, 26, 26, 30);
+            mk_rbox(&s->car, v3((float)wx * 0.97f, 0.30f, (float)wz * 1.32f),
+                    v3(0.03f, 0.13f, 0.13f), 0.05f, 6, 196, 198, 204);   /* hub, and it catches the key */
+        }
 }
 
 void film_street_free(FilmSets *s)
