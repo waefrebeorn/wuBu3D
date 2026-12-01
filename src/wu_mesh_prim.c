@@ -106,8 +106,10 @@ void mk_loft_prof(Mesh *m, V3 base, float h, const float (*prof)[3], int nprof,
         float f = (t1 > t0) ? (t - t0) / (t1 - t0) : 0.0f;
         if (f < 0) f = 0;
         if (f > 1) f = 1;
-        float sx = prof[k][1] + (prof[k + 1][1] - prof[k][1]) * f;
-        float sz = prof[k][2] + (prof[k + 1][2] - prof[k][2]) * f;
+        /* smoothstep WITHIN each profile segment, so the curvature does not step at a knot */
+        float fs = f * f * (3.0f - 2.0f * f);
+        float sx = prof[k][1] + (prof[k + 1][1] - prof[k][1]) * fs;
+        float sz = prof[k][2] + (prof[k + 1][2] - prof[k][2]) * fs;
         for (int i = 0; i < sides; ++i) {
             float a = (float)i / (float)sides * TAU;
             float ca = cosf(a), sa = sinf(a);

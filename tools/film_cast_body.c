@@ -136,7 +136,7 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     /* PROFILE: narrow at the collar, widest at the chest, narrower at the waist. Sloped shoulders and a waist from one
        continuous surface. */
     static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.80f, 0.94f } };
-    mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 24, 7, r, g, b);
+    mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 34, 16, r, g, b);
 
     if (mix) {
         /* Two depths, not one. The strap and the patch were 2 mm and 4 mm proud of a surface that the rounded box
