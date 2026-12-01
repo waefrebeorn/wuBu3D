@@ -30,7 +30,7 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
        the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
        the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
        that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.290f * u, hh = 0.300f * u, hdp = 0.178f * u;
+    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     /* A MASS with locks, not twelve pebbles. The cluster below was twelve boxes of 0.075 head-heights, nearly all of
        them buried in the skull: at phone size the character read as BALD with an orange sliver on top. Hair is a
@@ -74,7 +74,7 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
        the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
        the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
        that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.290f * u, hh = 0.300f * u, hdp = 0.178f * u;
+    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     const float cy = o.y + 4 * st + hh - 0.01f * u;
     /* MIRRORED to -hdp: with features on +z the lead of film 2 rendered a completely blank skull while the crowd, built
        the same way, showed faces -- so the head is turned such that the lens sees its -z side. Drawing on -z puts the
@@ -193,7 +193,7 @@ static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3]
        the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
        the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
        that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.290f * u, hh = 0.300f * u, hdp = 0.178f * u;
+    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     unsigned char r = hair[0], g = hair[1], b = hair[2];
     unsigned char r2 = (unsigned char)(r * 82 / 100), g2 = (unsigned char)(g * 82 / 100), b2 = (unsigned char)(b * 82 / 100);
@@ -374,7 +374,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* SAME CONSTANTS AS THE HAIR AND FACE BUILDERS. This line declared its own head size, so when those two were
        shrunk the skull stayed at 0.352/0.30/0.178 and the features were drawn 2.8 cm INSIDE it -- a blank head from
        every angle, with the face geometry buried in the skull. One number, three builders, or they drift. */
-    const float hw = 0.290f * u, hh = 0.300f * u, hdp = 0.178f * u;
+    const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
     const float hcy = o.y + 4 * st + hh - 0.01f * u;
     mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
