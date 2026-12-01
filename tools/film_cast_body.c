@@ -300,7 +300,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* SHOULDERS TWICE THE HEAD, not 1.17x. At 2*hd the torso was 0.68 u against a 0.58 u skull, so the figure read as a
        fridge: a box on a box of nearly the same width. Real shoulders are close to two head widths; 2.7*hd gives 1.84x and
        the arms then have somewhere to hang from. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.35f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    /* A TAPER, NOT A SLAB. One box of uniform half-extent gives square shoulders and a waist as wide as the chest, which is
+       why the figure kept reading as a fridge however the arms were placed. Two stacked boxes: chest at 2.35 hd, waist at
+       1.90 hd, overlapping by 0.2 st so there is no seam to draw. */
+    /* ONE BOX, 2.20 hd. The taper was tried twice -- two stacked slabs, then three -- and both read as ARMOUR PLATING: each
+       box has its own rounded edge, and every junction between two rounded boxes draws a ledge with a shadow under it. A
+       taper is a continuous surface, so it needs a loft (a quad strip whose width varies with height), not boxes stacked.
+       Until that primitive exists, one box is honest: 2.20 hd is between the chest and waist widths the taper wanted. */
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -346,8 +353,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
-        float ahh = 0.30f * u;
-        mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 14, 8,
+        float ahh = 0.22f * u;   /* hands at the hip, not the knee: 2*ahh+2*arad is the arm length */
+        mk_capsule(m, v3(ax, o.y + 1.00f * u, o.z), arad, ahh, 14, 8,
                    /* 70%, NOT 84%: at 84 a sleeve is the same value as the torso and the arms read as panels of the body. */
                    (uint8_t)(look->shirt[0] * 70 / 100), (uint8_t)(look->shirt[1] * 70 / 100),
                    (uint8_t)(look->shirt[2] * 76 / 100));
@@ -355,7 +362,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
         /* a BOX, not a capsule: at 10 segments a hand-sized capsule renders as a jagged cluster of facets, which read as
            claws. A rounded box at this scale reads as a mitten, which is what a cartoon hand is. */
-        mk_rbox(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.45f, o.z), v3(arad * 1.00f, arad * 0.52f, arad * 1.00f),
+        mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.45f, o.z), v3(arad * 1.00f, arad * 0.52f, arad * 1.00f),
                 arad * 0.30f, 4, look->skin[0], look->skin[1], look->skin[2]);
     }
     }
