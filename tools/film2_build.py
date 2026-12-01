@@ -182,7 +182,15 @@ def main():
         # measured that gave the film two close-ups in twenty-three shots -- a film about a man being erased by his
         # town, in which the town is never seen on his face. The reference shorts cut to the face on the line that
         # matters; this cycle keeps all four sizes and gives the two close-ups two slots each.
-        _CYC = (0.88, 0.58, 0.42, 0.72, 0.88, 0.58)
+        # ONE CLASS IS A CROP. Everything above is a whole figure at a distance: at 0.88 of frame height the 2.11 m
+        # subject still fits inside 960 px, so the film's "close-up" is a big whole body and nothing in it is ever
+        # cropped -- measured on the sheet, five sizes and not one cut at the chest. 1.15 is a figure taller than the
+        # frame with the head inside, which is what the reference shorts cut to on a line that matters.
+        # THE CROP IS 1.45, NOT 2.20. 2.20 is the arithmetic for a true face crop (a 0.96 m frame, head at 0.55 of the
+        # height) and it rendered a flat teal wall: the eye has to stand 1.31 m off the subject to draw it, and the
+        # street set puts a shopfront in that space, so the near plane cuts through the wall and the head is not in
+        # the picture at all. 1.45 crops at the chest, keeps the head with headroom, and the set can stand it.
+        _CYC = (1.45, 0.88, 1.15, 0.58, 1.45, 0.72, 0.42, 0.88)
         # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
         # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
         # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere
@@ -209,6 +217,11 @@ def main():
             az += (0.56 if (_bi % 2) else -0.56)   # 32 degrees, alternating side
         eye_y = 0.92 if bb["name"] in LOW else 1.28
         look_y = 1.46 if bb["name"] in LOW else 1.26
+        if frac > 1.05:
+            # A CROP LOOKS AT THE FACE, NOT AT THE CHEST. Aimed at 1.26 a 1.15 figure puts the head above the top edge
+            # and the guard's head test refuses it -- correctly, because that is a crop through the skull, not a
+            # close-up. At 1.70 the head is inside with headroom and the feet are what leaves the frame.
+            eye_y, look_y = 1.52, 1.70
         if __import__("os").environ.get("F2DBG"):
             print("beat %-8s class=%s frac=%.2f d=%.2f" % (bb["name"], "CLOSE" if bb["name"] in CLOSE else ("LOW" if bb["name"] in LOW else "-"), frac, d))
         bb["cam"] = (ax_ + _m.sin(az) * d, eye_y, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the

@@ -36,6 +36,62 @@ a unit test fails on a busy box and says nothing about the shader.)*
 
 ## DONE
 
+### 45. The film had a size ladder and no close-up: every "close" was a whole body at a distance
+
+The ladder item 43 fixed reaches 0.874 and stops, and 0.874 is not a close-up -- at 0.88 of frame height the 2.11 m
+subject still fits inside 960 px, so nothing in the film is ever cropped. The sheet at `coverage43.png` shows five
+sizes and not one cut at the chest, which is what every reference short cuts to when a line matters.
+
+A crop is a figure taller than the frame with the head still inside, and the geometry is unforgiving: the lens has to
+pitch up at the face (aim 1.70, eye 1.52) or a 1.15 figure puts the head above the top edge and the guard's head test
+refuses it -- correctly, because that is a crop through the skull.
+
+**Two things were also true about the ask, and both were measured rather than reasoned:**
+
+1. The analytic distance `2.11 / (2 tan(fov/2) ask)` is exact only for a subject plane square to the lens and centred
+   in it. A crop pitches the eye up at a face and the projection stops being linear: asked 2.20, shot 0 framed 2.253
+   and shot 13 framed 2.411 -- a 0.16 spread the gate caught as 0.211 outside 0.05. The guard now places the eye with
+   the formula and then CORRECTS IT BY MEASUREMENT, up to six steps of `distance *= measured / asked`, taken after the
+   back-out loop (that loop moves the camera too, and a correction taken before it corrects a camera the film does not
+   draw). A step the stand refuses is retried at half and a quarter.
+2. First pass of that loop moved every shot the wrong way -- a figure measuring 0.49 of its ask went to 0.167 -- because
+   the fraction goes as 1/d and the step was written as `(ratio - 1)` instead of `(1 - ratio)`. The measurement caught
+   it in one run.
+
+**2.20 IS NOT ACHIEVABLE IN THIS SET, and that is the finding.** A 2.20 face crop puts the eye 1.31 m off the subject;
+the street puts a shopfront in that space, the near plane cuts through the wall, and the frame renders a flat teal
+wall with no head in it (`crop46.png`, left half). The class is 1.45: chest crop, head with headroom, and the set can
+stand it. Getting a real face close-up needs either a set that leaves 1.3 m of clear air or a near-plane test that
+refuses the shot instead of clipping through a wall -- recorded here, not fixed here.
+
+**Gate:** `framing_gate` now counts crops and fails when there are none: "23 shots, 20 asked for a class, 0 outside
+0.05, 8 tiers to a tenth, 4 close-ups (>=0.80), 3 of them crops (>1.00), 11 wides (<=0.40)" -> PASS. A crop gets a
+tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m away and the sway moves it several
+centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
+that does not sway.
+
+### 46. Shot length was never measured, and the tree cuts at a third of the reference rate
+
+`tools/pace.c` reads the shot table out of the generated header (not the binary, so it measures what the generator
+wrote) and prints mean, median, longest hold and how many shots run past 3 s. First run:
+
+    film2   23 shots, 59.720 s, mean 2.597 s, median 2.700 s, longest 4.740 s, 6 over 3 s
+    why     17 shots, 58.260 s, mean 3.427 s, median 3.520 s, longest 5.660 s, 9 over 3 s
+    toon    15 shots, 47.121 s, mean 3.141 s, median 3.000 s, longest 5.830 s, 7 over 3 s
+    film10  12 shots, 46.740 s, mean 3.895 s, median 3.700 s, longest 5.980 s, 12 over 3 s
+
+The reference (a Roblox-Blender animation skill, 5 s opening cut into 4 shots with a reason per cut) is 1.25 s a shot.
+Every film here is 2.1x to 3.1x slower and every one holds a single frame 4.7-6.0 s somewhere. First draft of the tool
+matched rows by shape alone and read 46 "shots" in film2 with a 284 s hold -- those were the captions, which share the
+`{ <int>, <float>f,` shape; it now reads only between `TOON_SHOT[` and its `};`.
+
+`make pace` measures film2 and `make pace_all` every film, with the limits the reference implies (mean 2.60 s,
+longest 4.00 s) built into the tool. film2 fails the hold limit only; the other three fail both. It is not in
+`check` yet: a gate that fails on every run until an edit lands is noise, not a gate.
+
+**OPEN:** the fix is an edit, not a gate -- split any beat past 3 s at its midpoint, second half taking the next class
+from the ladder. Not done yet.
+
 ### 44. `size_gate` was a Python directory walk, and `make check` pays for it every pass
 
 Six lines of logic -- four globs, a line count, a sort -- behind a 1.36 s interpreter start, run on a box with one

@@ -71,6 +71,7 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
 {
 #ifndef TOON_NO_CAM_MOTION
     float frac = 0.62f;
+    int have_ask = 0;   /* 1 when `frac` was recovered from the authored lens rather than left at the fallback */
     /* THE GUARD PRESERVES THE ASK, IT DOES NOT SUBSTITUTE ITS OWN. The re-aim below targets `frac`, and `frac` was a
        constant 0.62 -- so every shot the guard rejected landed at 0.62 of frame height whatever size the beat asked
        for, and a four-class ladder arrived as one size. The ask is recoverable from the authored lens: the generator
@@ -81,11 +82,11 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
         float d0 = sqrtf(dx0 * dx0 + dz0 * dz0);
         if (d0 > 1e-3f) {
             float ask = 2.11f / (2.0f * tanf(fov * 3.14159265f / 360.0f) * d0);
-            if (ask >= 0.15f && ask <= 0.92f) frac = ask;
+            if (ask >= 0.15f && ask <= 2.60f) { frac = ask; have_ask = 1; }
         }
         /* THE OLD GUARD, RESTORED FOR THE CONTROL. tools/framing_gate.sh runs the film a second time with this set and
            requires it to FAIL: a gate that passes with the defect put back is not measuring the fix. */
-        if (getenv("WU_GUARD_FIXED")) frac = 0.62f;
+        if (getenv("WU_GUARD_FIXED")) { frac = 0.62f; have_ask = 0; }
     }
     V3 subj = v3(sx, 1.05f, sz);
     Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), fov, W, H);
@@ -112,6 +113,12 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
                 (double)sx, (double)sz, (double)hfa, (double)hfb, ok_a, ok_b,
                 (double)cam[0], (double)cam[1], (double)cam[2]);
     if (!ok_a || !ok_b) {
+        /* AIM BY MEASURING, NOT BY ARITHMETIC. The analytic distance d = 2.11 / (2 tan(fov/2) ask) is exact only for a
+           subject plane square to the lens and centred in it. A tight crop pitches the eye up at the face, and the
+           projection stops being linear: asked for 2.20 the film framed 2.41 at one shot and 2.16 at another, a 0.21
+           spread the gate caught as "outside 0.05". So place the eye with the formula and then CORRECT IT by what the
+           camera measures -- up to four steps, each one scaling the eye's distance by measured/asked, because the
+           height fraction goes as 1/d. The loop refuses a step the stand blocks, which is the only reason to stop early. */
         V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
         float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
         if (dl > 1e-3f) {
@@ -132,6 +139,33 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
         cam[0] += (cam[0] - look[0]) * 0.10f;
         cam[1] += (cam[1] - look[1]) * 0.10f;
         cam[2] += (cam[2] - look[2]) * 0.10f;
+    }
+    /* EVERY SHOT THAT ASKED FOR A CLASS IS AIMED BY MEASUREMENT, and it is measured HERE -- after the eye has been
+       backed out of the shopfront stand, because that loop moves the camera too and a correction taken before it is
+       correcting a camera the film does not draw. The analytic distance is only exact for a subject plane square to
+       the lens; a 2.20 crop pitches up at a face and framed 2.41. Each step scales the eye's distance by
+       measured/asked (the fraction goes as 1/d); a step the stand refuses is retried at half and then a quarter, so a
+       wall narrows the correction instead of cancelling it. */
+    if (have_ask) {
+        for (int it = 0; it < 6; ++it) {
+            Cam probe = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), fov, W, H);
+            float got = 0.0f;
+            toon_framing_holds(&probe, sx, sz, &got);
+            if (got < 0.02f) break;
+            float ratio = got / frac;
+            if (ratio > 0.985f && ratio < 1.015f) break;
+            float ex = subj.x - cam[0], ey = subj.y - cam[1], ez = subj.z - cam[2];
+            float el = sqrtf(ex * ex + ey * ey + ez * ez);
+            if (el < 1e-3f) break;
+            float step = 1.0f - ratio;
+            int moved = 0;
+            for (int try = 0; try < 3 && !moved; ++try) {
+                float k = step * (try == 0 ? 1.0f : (try == 1 ? 0.5f : 0.25f));
+                float tx = cam[0] + ex * k, ty = cam[1] + ey * k, tz = cam[2] + ez * k;
+                if (!film_set_stand_blocks(set, tx, ty, tz)) { cam[0] = tx; cam[1] = ty; cam[2] = tz; moved = 1; }
+            }
+            if (!moved) break;
+        }
     }
     (void)verbose;
     return toon_lens_at(cam, look, u, t, motion);

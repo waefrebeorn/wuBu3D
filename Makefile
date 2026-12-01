@@ -647,6 +647,21 @@ size_gate: size_gate_tool
 size_gate_tool: tools/size_gate.c
 	$(CC) $(CFLAGS) -o size_gate tools/size_gate.c
 
+# pace: how long a shot lasts, read out of the generated shot table. The reference shorts cut at 1.25 s a shot; every
+# film in this tree cuts at 2.1x-3.1x that and holds a frame for up to 6 s. `pace` measures, `pace_all` measures every
+# film. The limits are the reference's, so this FAILS today by design -- it is the number the edit has to move, and it
+# joins `check` when the hold limit lands.
+pace_tool: tools/pace.c
+	$(CC) $(CFLAGS) -o pace tools/pace.c
+
+.PHONY: pace pace_all
+pace: pace_tool
+	@./pace tools/film2_script.h
+
+pace_all: pace_tool
+	@for h in tools/film2_script.h tools/why_script.h tools/toon_script.h tools/film10_script.h; do \
+	  if [ -f "$$h" ]; then ./pace "$$h" || true; fi; done
+
 # test_census: every test file on disk must be reachable from test_all(). A test that is compiled and never called
 # contributes nothing while the reported total still reads like it does.
 .PHONY: test_census

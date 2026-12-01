@@ -103,3 +103,27 @@ What it asks of the engine, and what it does not:
 **Adoptable here:** a box critter (body, four legs, neck, muzzle, horns, tail) with a shared walk and a shared
 "dance" cycle, drawn through the same cast path as the crowd so it inherits contact shadows and occlusion; and the
 four-part hook (place, clock, subject, break) as the generator's opening beat shape.
+
+## 2026-12-01 — a Roblox-Blender animation skill: 5 seconds cut into 4 shots (Shlcy, X, @CY160909)
+
+A Chinese-language post describing a skill that does writer, script review, art direction and cinematography in order.
+The worked example is the useful part: **a 5-second opening is split into 4 shots**, each with a stated duration and a
+stated reason for the cut. 1.25 s a shot.
+
+That is a number this tree can be measured against, and measured it was (`tools/pace.c`, which reads the shot table
+out of the generated header):
+
+    film2   23 shots, 59.720 s, mean 2.597 s, median 2.700 s, longest 4.740 s, 6 over 3 s
+    why     17 shots, 58.260 s, mean 3.427 s, median 3.520 s, longest 5.660 s, 9 over 3 s
+    toon    15 shots, 47.121 s, mean 3.141 s, median 3.000 s, longest 5.830 s, 7 over 3 s
+    film10  12 shots, 46.740 s, mean 3.895 s, median 3.700 s, longest 5.980 s, 12 over 3 s
+
+Every film in the tree cuts at half to a third of the reference rate, and every one of them holds a single frame for
+four to six seconds somewhere. The reference is not a different genre: it is the same vertical, the same boxy cast,
+the same caption grammar. It is cut faster because a hold that long stops being a shot and becomes a pause for the
+viewer to leave on.
+
+**Adoptable here:** a hold limit in the generator. A beat that runs past 3 s gets cut into two shots at its own
+midpoint, the second one taking the next class from the ladder, so a long beat becomes a long *sequence* instead of a
+long freeze. The reason-per-cut is the other half: our table carries a framing class and no why, and the reference
+carries the why.

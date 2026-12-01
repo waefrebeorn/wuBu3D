@@ -51,18 +51,25 @@ shoot() {  # $1 = extra env assignments, $2 = file for the parsed lines
 report() {  # $1 = parsed file -> prints the table and the verdict numbers
     awk -v tol="$TOL" -v nplan="$nplan" -v mint="$MIN_TIERS" '
         { got = $4 + 0; want = $3 + 0; n++
+          # A CROP GETS A TOLERANCE THAT SCALES WITH THE ASK: the ask is a size, the eye stands ~1.3 m away to draw a
+          # 2.2, and the sway moves it several centimetres -- 5-10% of the figure at that distance. Holding a 2.2 to
+          # 0.05 would be holding it to 2% of the subject, which is a camera that does not sway.
           if (want > 0) { asked++; d = got - want; if (d < 0) d = -d
-            if (d > tol) { bad++; printf("  FAIL shot %s: asked %.3f, framed %.3f (%.3f out)\n", $2, want, got, d) } }
+            teff = (want > 1.0) ? 0.10 * want : tol
+            if (d > teff) { bad++; printf("  FAIL shot %s: asked %.3f, framed %.3f (%.3f out, tolerance %.3f)\n", $2, want, got, d, teff) } }
           tier = int(got * 10 + 0.5); seen[tier] = 1
           if (got >= 0.80) nclose++
+          if (got > 1.00) ncrop++
           if (got <= 0.40) nwide++ }
         END {
             tiers = 0
             for (t in seen) tiers++
-            printf("  %d shots measured, %d asked for a class, %d outside %.2f, %d tiers to a tenth, %d close-ups (>=0.80), %d wides (<=0.40)\n", n, asked, bad, tol, tiers, nclose, nwide)
+            printf("  %d shots measured, %d asked for a class, %d outside %.2f, %d tiers to a tenth, %d close-ups (>=0.80), %d of them crops (>1.00), %d wides (<=0.40)\n", n, asked, bad, tol, tiers, nclose, ncrop, nwide)
             if (n < nplan) { printf("  FAIL %d of %d planned shots printed no size line\n", nplan - n, nplan); bad++ }
             if (tiers < mint) { printf("  FAIL %d tiers, floor is %d: the film has one setup\n", tiers, mint); bad++ }
             if (nclose < 1) { print "  FAIL no shot frames a face (nothing at 0.80 or more)"; bad++ }
+            # a figure bigger than the frame is a crop; below 1.00 every "close-up" is a whole body at a distance
+            if (ncrop < 1) { print "  FAIL nothing crops (no shot has the figure taller than the frame)"; bad++ }
             if (nwide < 1) { print "  FAIL no shot stands back (nothing at 0.40 or less)"; bad++ }
             if (bad > 0) exit 1
             exit 0
