@@ -165,8 +165,13 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
        thing itself -- a rounded box has a ring of bevel faces inset from every edge, and the key hits that ring at a
        different angle than the front face, so the front face is *outlined* no matter the radius. The reference shirts are
        hard-edged boxes. A 1 cm radius (0.035) keeps the edges from cutting the eye and stops outlining the chest. */
-    mk_rbox(m, v3(c.x, (top + bot) * 0.5f, c.z), v3(half.x, (top - bot) * 0.5f, half.z),
-            0.035f * half.y, 4, col[0], col[1], col[2]);
+    /* A PLAIN BOX, NOT A ROUNDED ONE. mk_rbox subdivides every face into seg x seg quads and averages a normal per quad; on
+       the front face those normals are not quite identical, and the toon ramp is a step function, so the face splits into
+       two flat values along whichever quad row crosses the threshold -- at 2x supersampling the shirt showed a hard vertical
+       line down the middle, half bright, half dark. A box has one normal per face and cannot do that, and the reference
+       shirts are hard-edged anyway. */
+    mk_box(m, v3(c.x, (top + bot) * 0.5f, c.z), v3(half.x, (top - bot) * 0.5f, half.z),
+           col[0], col[1], col[2]);
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
