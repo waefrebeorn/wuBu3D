@@ -242,6 +242,18 @@ static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3]
     }
 }
 
+/* ONE VALUE STEP, WITH A FLOOR. A dark garment cannot be separated by a percentage of itself: 78% of (26,41,77) is
+   6/255 away from it and invisible at every size. Brightest-channel test, then either the usual darkening or an
+   absolute lift of 26/255, so the sleeve is always a readable step from the shirt it hangs on. */
+static inline uint8_t sleeve_step(uint8_t c, uint8_t shirt_max, int pct)
+{ return (uint8_t)(shirt_max < 80 ? (c + 26 > 255 ? 255 : c + 26) : c * pct / 100); }
+/* THE BLUE CHANNEL KEEPS ITS 82. The shipped split is 78/78/82 -- not a rounding artefact: dropping blue by 78 like the
+   others pulls a teal sleeve toward green, and a first version of this helper did exactly that to every frame of film2.
+   The percentages are passed in, so the guard changes only the garments that need a floor. */
+#define SLEEVE_R(c) sleeve_step((c), shirt_max, 78)
+#define SLEEVE_G(c) sleeve_step((c), shirt_max, 78)
+#define SLEEVE_B(c) sleeve_step((c), shirt_max, 82)
+
 void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
 {
     mesh_init(m);
@@ -458,14 +470,23 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            anywhere. The reference arms are rectangular tubes that hang straight off a rectangular torso. Same extents, so
            every other number here still holds: the top is 1.44, five centimetres under the shirt's 1.49 shoulder line, and
            the sleeve now starts where the shoulder ends. */
+        const uint8_t shirt_max = (uint8_t)(look->shirt[0] > look->shirt[1]
+                                   ? (look->shirt[0] > look->shirt[2] ? look->shirt[0] : look->shirt[2])
+                                   : (look->shirt[1] > look->shirt[2] ? look->shirt[1] : look->shirt[2]));
         mk_box(m, v3(ax, o.y + 1.17f * u, o.z), v3(arad, ahh + arad, arad),
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
-                   (uint8_t)(look->shirt[0] * 78 / 100), (uint8_t)(look->shirt[1] * 78 / 100),
-                   (uint8_t)(look->shirt[2] * 82 / 100));   /* 88, not 96: with a solid box torso the arm overlaps 0.35 hd
-                      into a flat wall, so there is no geometric separation left at the top -- the value split IS the
-                      separation. At 96 the arms vanished into the box and the figure read as a slab with hands. */
+                   SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
+        /* AND ON A DARK SHIRT THE SLEEVE IS LIGHTER, NOT DARKER. 78% of navy is navy: the second character's shirt is
+           (26,41,77), so his sleeve is (20,31,63) -- a 6/255 step that no film frame shows, and he stood in shot 21 as a
+           head on a slab with two hands floating beside him. A percentage has no floor, so below a threshold the split
+           goes the other way and gets an absolute lift instead: the arm is still a different value, which is the whole
+           job. The threshold is on the shirt's brightest channel, not its average, so a dark garment with one hot channel
+           is not flipped by accident. */
+        /* 88, not 96: with a solid box torso the arm overlaps 0.35 hd into a flat wall, so there is no geometric
+           separation left at the top -- the value split IS the separation. At 96 the arms vanished into the box and the
+           figure read as a slab with hands. */
         /* THE SEAM BOX IS GONE. A dark strip at the join was meant to read as a bevel and instead drew two vertical
            braces down the front of the shirt: the box sat 2 cm proud of the chest, so it was not in the join at all, it was
            a stripe painted on the garment. The separation this needed was a value, not a box -- the sleeve is 78% of the
