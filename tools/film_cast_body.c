@@ -89,7 +89,7 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
     float mouth_h = mood == 1 ? 0.030f : mood == 2 ? 0.022f : 0.026f;
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ex = o.x + (float)s2 * 0.36f * hw;
-        float ey = cy + 0.16f * hh;
+        float ey = cy + 0.08f * hh;   /* was 0.16: the features sat high and left a huge empty forehead */
         /* Oval eye with a round pupil. The reference faces are big white ovals and this was a square: at 540 px a
            square eye is the loudest "modelled toy" cue on the character, louder than the head shape was. */
         mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.19f * hw, 0.20f * hh, 20,
@@ -99,7 +99,7 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
         /* one brow, thick enough to read, sitting above the eye */
         /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
            the eye's front face overlapped they z-fought, which is the shimmer across the face. */
-        mk_box(m, v3(ex, ey + (0.30f + brow_dy) * hh, fz + 0.016f * u),
+        mk_box(m, v3(ex, ey + (0.26f + brow_dy) * hh, fz + 0.016f * u),
                v3(0.19f * hw, brow_h * hh * 1.6f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
@@ -143,7 +143,10 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
                                v3(c.x + half.x - inset - bw, c.y - half.y + bw + 0.04f * half.y, fz),
                                v3(0, 0, 1), lr, lg, lb));
         /* and the patch: a small square on the strap, at chest height */
-        float pw = 0.13f * half.x, ph = 0.13f * half.y;
+        /* NO PATCH. Three attempts to make it read as fabric (70% shade, cream, tan) all landed as a light rectangle on the
+           chest, and at 1x it is the loudest mark on the character. The references' shirts are plain; the strap alone gives
+           the shirt a seam. */
+        float pw = 0.0f * half.x, ph = 0.0f * half.y;
         float px = c.x - 0.10f * half.x, py = c.y + 0.28f * half.y;
         mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.006f), v3(px + pw, py - ph, fz + 0.006f),
                                v3(px + pw, py + ph, fz + 0.006f), v3(px - pw, py + ph, fz + 0.006f),
@@ -311,7 +314,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
            that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
            mid-thigh instead of at the waist. */
-        float ax = o.x + (float)s2 * 2.62f * hd;   /* attached at the shoulder, separated below it by hanging past the torso */
+        float ax = o.x + (float)s2 * 2.25f * hd;  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -325,11 +328,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.46f;   /* slimmer: at 0.52 each arm was 30% of torso width and read as a flipper */
+        float arad = hd * 0.38f;   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
         float ahh = 0.46f * u;
-        mk_capsule(m, v3(ax, o.y + 0.86f * u, o.z), arad, ahh, 14, 8,
+        mk_capsule(m, v3(ax, o.y + 0.88f * u, o.z), arad, ahh, 14, 8,
                    (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
                    (uint8_t)(look->shirt[2] * 88 / 100));
     }
