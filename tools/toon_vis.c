@@ -37,43 +37,16 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
                      Actor *A, V3 pa, float ayaw, Actor *B, V3 pb, float byaw, ToonVisBody out[2])
 {
     memset(out, 0, 2 * sizeof out[0]);
-    /* TWO MASKS, NOT TWO PASSES. Each body is rasterised into its own depth buffer, and cast_mask_fit is told what the
-       other body covers -- that is what turns "the scene is nearer than my mask here" into "my co-star owns this
-       pixel". Both buffers are released before returning; the readings are counts, not frames. */
-    Frame ma, mb;
-    int ha = (A && A->c && frame_alloc(&ma, W, H, 1)) ? 1 : 0;
-    int hb = (B && B->c && frame_alloc(&mb, W, H, 1)) ? 1 : 0;
-    if (ha) cast_mask_depth(A->c, c, W, H, pa, ayaw, &ma);
-    if (hb) cast_mask_depth(B->c, c, W, H, pb, byaw, &mb);
-    CastMask ca, cb;
-    int oka = ha && cast_mask_fit(&ma, hb ? &mb : NULL, f, W, H, &ca);
-    int okb = hb && cast_mask_fit(&mb, ha ? &ma : NULL, f, W, H, &cb);
-    if (ha) frame_release(&ma);
-    if (hb) frame_release(&mb);
-    if (oka) {
-        out[0].seen = ca.seen; out[0].hidden = ca.hidden; out[0].below = ca.below; out[0].fit = ca.fit;
-        out[0].over = ca.over; out[0].stray = ca.stray; out[0].touch = ca.touch; out[0].fh = ca.fh;
+    int drawn = 0;
+    if (A && A->c && cast_visibility(A->c, c, W, H, pa, ayaw, f, &out[0].seen, &out[0].hidden,
+                                     &out[0].below, &out[0].fit, &out[0].fh))
         out[0].ok = 1;
-    }
     /* A reading that covers every pixel is not a body, it is a degenerate mesh -- the camera inside the actor.
        Anything claiming 95% of the frame is rejected rather than believed. */
-    if (okb && (cb.seen + cb.hidden) < (long)(0.95 * (double)(W * H))) {
-        out[1].seen = cb.seen; out[1].hidden = cb.hidden; out[1].below = cb.below; out[1].fit = cb.fit;
-        out[1].over = cb.over; out[1].stray = cb.stray; out[1].touch = cb.touch; out[1].fh = cb.fh;
+    if (B && B->c && cast_visibility(B->c, c, W, H, pb, byaw, f, &out[1].seen, &out[1].hidden,
+                                     &out[1].below, &out[1].fit, &out[1].fh) &&
+        (out[1].seen + out[1].hidden) < (long)(0.95 * (double)(W * H)))
         out[1].ok = 1;
-    }
-    /* BOTH READINGS, on demand: the veto's denominator (seen) and the attribution counts are what a reader needs to
-       tell "occluded by the set" from "occluded by the co-star" from "this mask is not the drawn body". cast_visibility
-       prints the same line for callers with one body; this is the two-body form, so the film's own frames and the
-       solver's probes cannot print different formats for the same question. */
-    if (getenv("WU_VIS_FIT"))
-        fprintf(stderr, "mask-fit: A %ld of %ld unoccluded px (%.2f), over %ld, touch %ld | B %ld of %ld (%.2f), "
-                        "over %ld, touch %ld\n",
-                oka ? ca.fit : 0, oka ? ca.seen : 0, oka && ca.seen ? (double)((float)ca.fit / (float)ca.seen) : 0.0,
-                oka ? ca.over : 0, oka ? ca.touch : 0,
-                okb ? cb.fit : 0, okb ? cb.seen : 0, okb && cb.seen ? (double)((float)cb.fit / (float)cb.seen) : 0.0,
-                okb ? cb.over : 0, okb ? cb.touch : 0);
-    int drawn = 0;
     for (int i = 0; i < 2; ++i)
         if (out[i].ok && out[i].seen + out[i].hidden > 0) drawn++;
     return drawn;
@@ -129,21 +102,10 @@ int toon_vis_report(const Frame *f, Cam *c, int W, int H, ToonVisId id,
     }
 
     float vis = toon_vis_value(v);
-    /* WHOSE OCCLUSION IT IS, when the frame has an answer. `over` is a body in the frame, not a tolerance: a report
-       that says "hidden 21000" cannot tell a wall from the co-star, and the two want different fixes (a camera move
-       versus staging). Appended after the fields every gate already parses, so a new sentence does not move a number. */
-    char who[200];
-    who[0] = '\0';
-    if (v->over > 0)
-        snprintf(who + strlen(who), sizeof who - strlen(who), ", %ld of the occlusion is the other body", v->over);
-    if (v->touch > 0)
-        snprintf(who + strlen(who), sizeof who - strlen(who), ", %ld px touching it", v->touch);
-    if (v->stray > 0)
-        snprintf(who + strlen(who), sizeof who - strlen(who), ", %ld px of the mask agree with no surface", v->stray);
     fprintf(stderr, "vis frame %u shot %d actor %c: %.2f visible (%ld/%ld) height %.2f, hidden %ld, "
-                    "%ld of it below midline, mask fit %.2f%s\n",
+                    "%ld of it below midline, mask fit %.2f\n",
             id.frame, id.shot, WHO[pick], (double)vis, v->seen, v->seen + v->hidden, (double)v->fh, v->hidden,
-            v->below, (double)fitf, who);
+            v->below, (double)fitf);
     return 1;
 }
 

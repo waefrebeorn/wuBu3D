@@ -2,6 +2,7 @@
 #include "../src/wu_render.h"
 #include "../src/wu_math.h"
 #include "../src/wu_mesh.h"
+#include "../src/wu_ink.h"
 #include "film_cast.h"
 #include "toon_actor.h"
 
@@ -61,6 +62,7 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        so there is no gap to tuck a lid into and a translated lid would either paint the forehead or half-close the eye.
        Squashing it is the shape a lid actually makes. */
     mesh_init(&a->lid);
+    mesh_init(&a->hull);
     mk_box(&a->lid, v3(0, 0, 0), v3(0.054f, 0.064f, 0.005f), look ? look->skin[0] : 205,
             look ? look->skin[1] : 168, look ? look->skin[2] : 130);
     return a;
@@ -69,11 +71,54 @@ Actor *toon_actor_new(const CastLook *look, float scale)
 /* NOBODY OWNED THESE. `toon_actor_new` builds a rigged body, a mouth mesh and a lid mesh, and the film binary freed none of
    the three at exit -- the process was about to end, so nothing broke, but every one of them is a heap object with an owner
    written down. This is that owner. */
+/* AN OUTLINE IS WHAT SEPARATES A SLEEVE FROM A TORSO. The cast is built from boxes and the sleeve is 78% of the shirt's
+   albedo, which survives as a darker panel but not as a separate limb: in a 1080-wide frame the arms read as the edges of
+   one wide slab. ink_hull draws the edge instead of looking for it -- it rasterises the mesh's back faces pushed out along
+   the normal by a device-pixel width, so the shell pokes past the silhouette and the depth test hides everything inside.
+   It wants world-space vertices, and `cast_mesh` hands back the posed body around its own origin, so this copies it into
+   the actor's own scratch and transforms that (the scratch is the actor's, so the mesh has an owner). */
+void toon_actor_outline(Frame *fr, Cam *cam, Actor *a, V3 pos, float yaw, float width_px)
+{
+    const Mesh *src;
+    if (!fr || !cam || !a || !(width_px > 0.0f)) return;
+    src = cast_mesh(a->c);
+    if (!src || src->n <= 0) return;
+    a->hull.n = 0;
+    for (int i = 0; i < src->n; ++i) mesh_push(&a->hull, src->q[i]);
+    mesh_transform(&a->hull, m4_trs(pos, yaw, 1.0f));
+    ink_hull(fr, cam, &a->hull, width_px, v3(0.045f, 0.045f, 0.060f));
+}
+
+/* THE SECOND ACTOR NEEDED THE SAME RULE as the lead: only the lead was turned to the lens, so the other figure in a
+   two-shot could stand with its back to the camera for a whole scene and render as a pale, faceless slab. Both heads then
+   turn toward the other mark -- 55% of the angle, clamped to 31 degrees, and only when the other person is within 92
+   degrees of where the body already faces: past that a real person turns their body, and the staging already did that
+   when it pointed them at the lens. */
+void toon_look_pair(Actor *a, V3 pa, float ayaw, Actor *b, V3 pb, float byaw)
+{
+    if (!a || !b) return;
+    for (int who = 0; who < 2; ++who) {
+        V3 self = who ? pb : pa, other = who ? pa : pb;
+        float body = who ? byaw : ayaw;
+        float dx = other.x - self.x, dz = other.z - self.z;
+        if (dx * dx + dz * dz < 0.25f) continue;      /* under half a metre apart there is nothing to look at */
+        float want = atan2f(dx, dz) - body;
+        while (want > 3.14159265f) want -= 6.2831853f;
+        while (want < -3.14159265f) want += 6.2831853f;
+        if (fabsf(want) > 1.6f) continue;
+        float amt = 0.55f * want;
+        if (amt > 0.55f) amt = 0.55f;
+        if (amt < -0.55f) amt = -0.55f;
+        toon_actor_look(who ? b : a, amt, 0.0f);
+    }
+}
+
 void toon_actor_free(Actor *a)
 {
     if (!a) return;
     mesh_free(&a->mouth);
     mesh_free(&a->lid);
+    mesh_free(&a->hull);
     cast_free(a->c);
     free(a);
 }

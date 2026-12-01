@@ -19,6 +19,7 @@ the failure mode; the envelope is measured, so it does both.
 #include "../src/wu_film.h"
 #include "../src/wu_light.h"
 #include "../src/wu_frame.h"
+#include "toon_ink.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_mesh.h"
 #include "../src/wu_math.h"
@@ -106,6 +107,9 @@ int main(int argc, char **argv)
        renders at twice the width and height and box-filters down: an edge becomes the average of four samples. Cost is
        four times the raster, 0.85 s a frame to about 3.4 s, and it is off unless asked for, so nothing that already
        renders changes. */
+    /* Outline width in DEVICE pixels -- 1.6 is a drawn line at 540 and at 1080, because ink_hull scales the extrusion by
+       z/f. WU_INK=0 turns it off. */
+    const float INK_W = toon_ink_width();
     const int SS = getenv("WU_SSAA") ? (atoi(getenv("WU_SSAA")) < 1 ? 1 : (atoi(getenv("WU_SSAA")) > 3 ? 3 : atoi(getenv("WU_SSAA")))) : 1;
     const int RW = W * SS, RH = H * SS;
     WuFilm *fl = film_new(TOON_SHOT_N + 4, (float)FPS);
@@ -427,32 +431,13 @@ int main(int argc, char **argv)
         if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
             fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
                     (double)((ayaw - sh->ayaw) * 57.2958f));
-        /* THE SECOND ACTOR NEEDED THE SAME RULE as the lead: only the lead was turned to the lens, so the other figure in a
-           two-shot could stand with its back to the camera for a whole scene and render as a pale, faceless slab. */
+        /* the second actor's facing: the lead's rule, applied to him too */
         float byaw = toon_yaw_to_lens(sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
-        /* HEAD TURNS TOWARD THE OTHER PERSON. Both actors used to stare down their own facing vector, so in a two-shot the
-           listener looked past the speaker's ear and the scene had two people delivering lines at a wall. A head cannot
-           swivel 180 degrees: the turn is 55% of the angle to the other mark, clamped to 31 degrees, and only applied when
-           the other person is within 92 degrees of where the body already faces -- beyond that a person turns their body,
-           and the staging already did that when it pointed them at the lens. */
-        if (pb.x != pa.x || pb.z != pa.z) {
-            for (int who = 0; who < 2; ++who) {
-                V3 self = who ? pb : pa, other = who ? pa : pb;
-                float byaw_ = who ? byaw : ayaw;
-                float dx = other.x - self.x, dz = other.z - self.z;
-                if (dx * dx + dz * dz < 0.25f) continue;         /* under half a metre apart there is nothing to look at */
-                float want = atan2f(dx, dz) - byaw_;
-                while (want > 3.14159265f) want -= 6.2831853f;
-                while (want < -3.14159265f) want += 6.2831853f;
-                if (fabsf(want) > 1.6f) continue;
-                float amt = 0.55f * want;
-                if (amt > 0.55f) amt = 0.55f;
-                if (amt < -0.55f) amt = -0.55f;
-                toon_actor_look(who ? B : A, amt, 0.0f);
-            }
-        }
+        toon_look_pair(A, pa, ayaw, B, pb, byaw);
         toon_actor_draw(A, &f, &c, pa, ayaw, envA);
+        toon_actor_outline(&f, &c, A, pa, ayaw, INK_W);
         toon_actor_draw(B, &f, &c, pb, byaw, envB);
+        toon_actor_outline(&f, &c, B, pb, byaw, INK_W);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
            0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,
@@ -466,6 +451,7 @@ int main(int argc, char **argv)
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
+        toon_ink_interior(&f);
         double pt3 = prof ? wu_now() : 0.0;
 
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the
@@ -505,6 +491,7 @@ int main(int argc, char **argv)
             now (its self-shadow was the blocky mess), so this is the only shadow he has and it is the thing that
             stops him floating. */
         int outdoor_set = 0; (void)outdoor_set;
+        double ptv = prof ? wu_now() : 0.0;   /* overlay: planar shadows, titles, captions, fade */
         /* The shadow plane sat 3.6 cm above the road. That lift was there to stop the projected silhouette fighting the
            pavement, but a shoe is thinner than a shoe-and-a-bit, so the figure stood on a shadow it was not touching:
            a gap you read instantly as floating even when nothing else is wrong. 4 mm is above the road, below the
@@ -545,6 +532,8 @@ int main(int argc, char **argv)
         if (t < fade_in) fk = t / fade_in;
         if (total - t < fade_out) fk = (total - t) / fade_out;
         film_post_fade(&f, fk);
+        if (prof) fprintf(stderr, "PROF overlay %6.1f ms\n", 1000*(wu_now()-ptv));
+        double pts = prof ? wu_now() : 0.0;
 
         const Frame *wfr = &f;
         if (SS > 1) {
@@ -563,6 +552,7 @@ int main(int argc, char **argv)
                 }
             wfr = &fo;
         }
+        if (prof) fprintf(stderr, "PROF ssaa %6.1f ms\n", 1000*(wu_now()-pts));
         /* THE WRITE WAS THE LARGEST PHASE AND IT WAS NOT IN THE PROFILE. set/actor/shade/finish/post summed to ~136 ms of a
            370 ms frame: the other 230 ms were the y4m encode, the audio mix and the per-frame script, none of them timed. */
         double pt5b = prof ? wu_now() : 0.0;

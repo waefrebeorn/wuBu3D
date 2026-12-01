@@ -34,7 +34,7 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
         float wx = x + (ox) * cy + (oz) * sy; \
         float wz = z - (ox) * sy + (oz) * cy; \
-        film_street_box_quads(f, cam, t, v3(wx, (oy), wz), v3((sx), (sy2), (sz)), (tint), 1); \
+        film_street_box_quads(f, cam, t, v3(wx, (oy) + gy, wz), v3((sx), (sy2), (sz)), (tint), 1); \
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
@@ -47,7 +47,11 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* CONTACT. A figure with no shadow under it reads as hovering no matter how exactly its feet meet the ground, and that
        is what every citizen did -- they were drawn without one. Tight dark blob, flat on the surface, 0.006 above it so it
        cannot z-fight the road. */
-    film_street_box_quads(f, cam, t, v3(x, 0.226f, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    /* GY IS THE SIDEWALK, and it was a parameter nobody read. Every caller passed 0.22 and every citizen was drawn with its
+       feet at 0, so the whole crowd stood 22 cm inside the pavement -- legs ending in the slab, no shoes, a torso on the
+       ground. The contact shadow was authored at 0.226, i.e. WITH the sidewalk in mind, which is how the mismatch survived:
+       the shadow was right and the body was not. */
+    film_street_box_quads(f, cam, t, v3(x, 0.006f + gy, z), v3(0.72f, 0.004f, 0.72f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
     /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
        why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
        from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */

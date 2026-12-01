@@ -15,6 +15,7 @@ typedef struct {
     FilmCast *c;
     Mesh      mouth;
     Mesh      lid;        /* one eyelid, authored at the eye's centre and squashed to blink; drawn twice */
+    Mesh      hull;       /* world-space copy of the posed body, extruded by ink_hull for the outline */
     float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */
     float     blink_phase;
     float     s;          /* the scale the body was built at */
@@ -30,8 +31,13 @@ void   toon_actor_free(Actor *a);
 void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion);
 /* Draw the body, then the mouth in the same world transform. */
 void   toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open);
+/* Two actors in one shot look at each other: 55% of the angle, clamped to 31 degrees, only inside 92 degrees of
+   where each body already faces. */
+void   toon_look_pair(Actor *a, V3 pa, float ayaw, Actor *b, V3 pb, float byaw);
 /* Turn this actor's head by (yaw, pitch) on top of the pose it is already in. */
 void   toon_actor_look(Actor *a, float add_yaw, float add_pitch);
+/* Draw a device-pixel-constant outline around this actor. Call after toon_actor_draw, before shading. */
+void   toon_actor_outline(Frame *fr, Cam *cam, Actor *a, V3 pos, float yaw, float width_px);
 /* Is the mark (x, z) held by this lens: in front, inside the frame, figure 15-95% of frame height? `frac` gets the
    measured height fraction whether or not it holds. */
 int    toon_framing_holds(const Cam *cam, float x, float z, float *frac);
