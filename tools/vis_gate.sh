@@ -48,7 +48,7 @@ tot_films=0
 tot_shots=0
 worst_med=1.0
 worst_frame=1.0
-# PER-RUN SCRATCH, in a directory of its own. These paths used to be fixed ($VG/vis.txt and friends), and the box
+# PER-RUN SCRATCH, in a directory of its own. These paths used to be fixed (/tmp/vg_vis.txt and friends), and the box
 # routinely has two sessions in it: two gates running at once wrote each other's file, and the second printed
 # "film10: 33 frames measured, 11 shots of 12" plus "no reframe decision to compare (batch '')" on a film that measures
 # 36/12 and 12/12 when it runs alone. A gate that cannot run beside itself reports the other run, not the film.
