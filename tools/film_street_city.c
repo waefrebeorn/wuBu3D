@@ -237,7 +237,12 @@ static void plate_quad(Frame *f, Cam *cam, FilmSets *s, V3 c, float w, float h)
         q[0] = v3(c.x - w * 0.5f, c.y - h * 0.5f, z); q[1] = v3(c.x + w * 0.5f, c.y - h * 0.5f, z);
         q[2] = v3(c.x + w * 0.5f, c.y + h * 0.5f, z); q[3] = v3(c.x - w * 0.5f, c.y + h * 0.5f, z);
     }
-    tex_quad_uv(f, cam, &s->st_tex2, q, v3(0, 0, front ? 1.0f : -1.0f), s->one, 1, 0, 0, 1.0f, 1.0f);
+    /* DARKENED, BECAUSE THE SIGN WAS WINNING THE EYE. Critic 3: the first thing a viewer looks at in frame 600 was the
+       saturated green plate, not the face -- a background element brighter than the subject. The texture is unchanged; the
+       quad is tinted to 0.70/0.76/0.72, which drops it a quarter in value and pulls the saturation back, so the sign still
+       reads as a street sign and the face gets the first look. */
+    const float plate_tint[3] = { 0.70f, 0.76f, 0.72f };
+    tex_quad_uv(f, cam, &s->st_tex2, q, v3(0, 0, front ? 1.0f : -1.0f), plate_tint, 1, 0, 0, 1.0f, 1.0f);
 }
 
 /* A disc, built from the existing quad primitive: each wedge is a quad whose last two vertices are the same
