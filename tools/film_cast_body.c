@@ -339,8 +339,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         float arad = hd * 0.38f;   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
-        float ahh = 0.46f * u;
-        mk_capsule(m, v3(ax, o.y + 0.88f * u, o.z), arad, ahh, 14, 8,
+        /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
+           column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
+           radius. */
+        float ahh = 0.30f * u;
+        mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 14, 8,
                    (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
                    (uint8_t)(look->shirt[2] * 88 / 100));
     }

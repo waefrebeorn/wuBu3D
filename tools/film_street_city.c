@@ -127,10 +127,14 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     NP(-0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
     NP( 0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);
     NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
-    NP(-0.37f, 1.19f, 0.0f, 0.15f, 0.50f, 0.19f, shirt);           /* arms */
-    NP( 0.37f, 1.19f, 0.0f, 0.15f, 0.50f, 0.19f, shirt);
-    NP(-0.37f, 0.90f, 0.0f, 0.14f, 0.13f, 0.17f, skin);            /* hands */
-    NP( 0.37f, 0.90f, 0.0f, 0.14f, 0.13f, 0.17f, skin);
+    /* ARMS OUTSIDE THE TORSO. At x 0.37 with a 0.15 half-width the arm spanned 0.22..0.52, entirely INSIDE the torso's
+       0.58 half-width -- so every crowd figure in every shot was a shirt-coloured box with a head, and the arms, hands and
+       shoulders existed only inside it. Same failure as the lead's arms, found the same way. At 0.70 they clear the torso
+       by 0.12 and still overlap the shoulder. */
+    NP(-0.70f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);           /* arms */
+    NP( 0.70f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);
+    NP(-0.70f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);            /* hands */
+    NP( 0.70f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
     NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
     /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */

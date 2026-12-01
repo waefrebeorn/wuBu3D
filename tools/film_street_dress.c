@@ -35,6 +35,10 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
     if (rows > 3) rows = 3;
     for (int r = 0; r < rows; ++r) {
         float wy = 2.95f + r * 2.35f;
+        /* STRING COURSE: a trim band across the whole facade at every sill line. Without it the windows were framed
+           rectangles pasted on a flat wall with nothing to stand on -- the eye could not tell which floor it was looking
+           at, so the row read as wallpaper. One band per storey, 4 cm proud, and the windows sit above it. */
+        film_street_box_quads(f, cam, &s->floor_tex, v3(x, wy - 0.86f, zf + 0.045f), v3(w * 0.94f, 0.10f, 0.09f), trim, 1);
         for (int c = 0; c < 3; ++c) {
             float wx = x + (c - 1) * (w * 0.30f);
             /* frame then glass, 4 cm proud of the wall */
