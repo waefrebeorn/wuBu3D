@@ -143,7 +143,9 @@ def main():
         frac = 0.62 if bb["name"] in CLOSE else 0.34
         d = 1.92 / (2.0 * _m.tan(_m.radians(58.0) / 2.0) * frac)
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
-        bb["cam"] = (ax_ + _m.sin(az) * d, 1.55, az_ + _m.cos(az) * d)
+        bb["cam"] = (ax_ + _m.sin(az) * d, 1.28, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the
+            # lens sat above his chest and put the horizon high, which filled the bottom 40% of every portrait frame with empty
+            # pavement. Lowering the eye drops the horizon and trades that dead foreground for buildings behind him.
         bb["look"] = (ax_, 1.26, az_)
 
     beats = W.align_beats(BEATS, words)
