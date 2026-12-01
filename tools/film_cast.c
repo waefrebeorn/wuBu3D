@@ -335,69 +335,105 @@ int cast_silhouette(FilmCast *c, Cam *cam, int w, int h, V3 place,
 
    occ_px is the honest answer to "is the subject occluded", and vis_px/covered is the fraction of the subject a viewer can
    see. A shot at 0.35 visibility is a shot with a wall across it. */
-int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
-                    long *vis_px, long *occ_px, long *occ_below, long *fit_px, float *frac_h)
+int cast_mask_depth(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, Frame *m)
 {
-    if (!c || !cam || !scene || w < 2 || h < 2) return 0;
+    if (!c || !cam || !m || w < 2 || h < 2) return 0;
     /* THE MASK IS THE BODY THE LENS DREW, and until item 29 it was not: every probe here rasterised the cast at yaw 0
        while the film draws it at sh->ayaw / sh->byaw. On a shot with a turned character the measured silhouette was a
        body standing in a different direction -- not visible in any render, and the number it produced gated all four
        films. The yaw is now an argument. WU_CAST_YAW0=1 restores the old datum as a control: if the numbers do not move
        when the pose does, the yaw is not in the measurement. */
     if (getenv("WU_CAST_YAW0")) yaw = 0.0f;
-    Frame m;
-    if (!frame_alloc(&m, w, h, 1)) return 0;
-    frame_clear(&m, 0, 0, 0);
-    draw_mesh_deferred(&m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
+    frame_clear(m, 0, 0, 0);
+    draw_mesh_deferred(m, cam, &c->posed, m4_trs(place, yaw, 1.0f), 0);
+    return 1;
+}
 
-    long seen = 0, hidden = 0, fit = 0;
-    long seen_lo = 0, hidden_lo = 0;   /* split at the frame's midline: a ground plane in front shows up in the LOWER half */
-    int lo = -1, hi = -1;
+int cast_mask_fit(const Frame *mask, const Frame *other, const Frame *scene, int w, int h, CastMask *out)
+{
+    if (!mask || !scene || !out || w < 2 || h < 2) return 0;
+    memset(out, 0, sizeof *out);
+    const float *mb = mask->zb, *sb = scene->zb;
+    /* THE CONTROL, read once: WU_OVL_FLAT restores the arithmetic that had one body at a time, where a pixel the other
+       body stood in front of was inside the 10 cm band and therefore the measured body's own. */
+    const float *ob = (other && !getenv("WU_OVL_FLAT")) ? other->zb : NULL;
+    const int probe = getenv("WU_VIS_PROBE") != NULL;
+    int lo = -1, hi = -1, wx = -1, wy = -1;
+    float wgap = -1.0f;
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             int i = y * w + x;
-            float cz = m.zb[i];
+            float cz = mb[i];
             if (cz >= 1e29f) continue;
             if (lo < 0) lo = y;
             hi = y;
-            /* TEN CENTIMETRES, not a millimetre. The probe answered the question immediately: every "hidden" pixel on the
-               clean street shot has a depth gap of 0.005-0.047 m, because cast_visibility runs AFTER the actor is drawn --
-               so the scene depth at his own pixels IS him, off by a few millimetres from a different draw path. The 0.61
-               was measuring the cast against itself. A real occluder (a wall, a tree, the stand) stands hundreds of
-               millimetres or metres in front, so 0.10 m separates "self" from "something else" with room on both sides. */
-            /* MASK FIT. The scene's depth at a mask pixel is the ground truth for where the body is, because the body
-               has been drawn. A mask pixel whose own depth is within 10 cm of the scene is a pixel of the body; one that
-               is metres away is a phantom -- the silhouette of a pose the lens does not contain. */
-            if (scene->zb[i] < 1e29f && scene->zb[i] > cz - 0.10f && scene->zb[i] < cz + 0.10f) fit++;
-            if (scene->zb[i] < cz - 0.10f) {
-                hidden++;
-                if (y >= h / 2) hidden_lo++;
-                if (getenv("WU_VIS_PROBE")) {
-                    /* worst offender, in depth terms: one pixel, named, with both numbers. The point of a probe is to be
-                       decisive -- after two guesses at what "hidden above the midline" meant, this prints the pixel and the
-                       two depths so the answer is read rather than reasoned about. */
-                    float dz = cz - scene->zb[i];
-                    static float worst = -1.0f;
-                    if (dz > worst) {
-                        worst = dz;
-                        printf("vis-probe: pixel (%d,%d) cast z %.3f scene z %.3f (gap %.3f) of frame %dx%d\n",
-                               x, y, (double)cz, (double)scene->zb[i], (double)dz, w, h);
-                    }
+            if (ob && ob[i] < 1e29f) {
+                float d = cz - ob[i];
+                if (d > CAST_TOUCH_EPS) {
+                    /* THE OTHER BODY OWNS THIS PIXEL. Not "something is in front" -- the one thing in the frame that
+                       can be named, measured from its own depth buffer rather than inferred from a tolerance. */
+                    out->hidden++;
+                    out->over++;
+                    if (y >= h / 2) out->below++;
+                    continue;
                 }
+                if (d > 0.0f) out->touch++;
             }
-            else { seen++; if (y >= h / 2) seen_lo++; }
+            if (sb[i] < cz - CAST_FIT_EPS) {
+                out->hidden++;
+                if (y >= h / 2) out->below++;
+                if (probe && cz - sb[i] > wgap) { wgap = cz - sb[i]; wx = x; wy = y; }
+                continue;
+            }
+            out->seen++;
+            if (sb[i] < cz + CAST_FIT_EPS) out->fit++;
+            else out->stray++;
         }
     }
+    out->fh = lo >= 0 ? (float)(hi - lo + 1) / (float)h : 0.0f;
+    if (probe && wx >= 0)
+        /* worst offender, in depth terms: one pixel, named, with both numbers. The point of a probe is to be decisive
+           -- after two guesses at what "hidden above the midline" meant, this prints the pixel and the two depths so
+           the answer is read rather than reasoned about. */
+        printf("vis-probe: pixel (%d,%d) cast z %.3f scene z %.3f (gap %.3f) of frame %dx%d\n",
+               wx, wy, (double)(mb[wy * w + wx]), (double)sb[wy * w + wx], (double)wgap, w, h);
+    return out->seen + out->hidden > 0;
+}
+
+/* HOW MUCH OF THE SUBJECT IS ACTUALLY SEEN.
+
+   Two pixel heuristics failed before this: counting "ground strips wrote 0" called a legible frame world-less, and modal
+   colour share flagged films that plainly render. Both were guessing at what the engine already knows exactly. The depth
+   buffer is that knowledge: rasterise the cast alone to get its depth at every pixel it covers, then compare against the
+   scene's own depth at those same pixels. Where the scene is nearer, something is in front of the actor.
+
+   occ_px is the honest answer to "is the subject occluded", and vis_px/covered is the fraction of the subject a viewer can
+   see. A shot at 0.35 visibility is a shot with a wall across it.
+
+   This is cast_mask_fit with no second body, so there is ONE set of pixel rules -- a caller inside a film that has two
+   bodies calls cast_mask_depth twice and cast_mask_fit with both, and the two answers cannot drift apart. */
+int cast_visibility(FilmCast *c, Cam *cam, int w, int h, V3 place, float yaw, const Frame *scene,
+                    long *vis_px, long *occ_px, long *occ_below, long *fit_px, float *frac_h)
+{
+    if (!c || !cam || !scene || w < 2 || h < 2) return 0;
+    Frame m;
+    if (!frame_alloc(&m, w, h, 1)) return 0;
+    cast_mask_depth(c, cam, w, h, place, yaw, &m);
+    CastMask r;
+    int ok = cast_mask_fit(&m, NULL, scene, w, h, &r);
     frame_release(&m);
+    if (!ok) return 0;
     if (getenv("WU_VIS_FIT"))
-        fprintf(stderr, "mask-fit: %ld of %ld mask px agree with the drawn body (%.2f), yaw %.3f\n",
-                fit, seen + hidden, (double)((double)fit / (double)(seen + hidden)), (double)yaw);
-    if (seen + hidden == 0) return 0;
-    if (vis_px) *vis_px = seen;
-    if (occ_px) *occ_px = hidden;
-    if (occ_below) *occ_below = hidden_lo;
-    if (fit_px) *fit_px = fit;
-    if (frac_h) *frac_h = (float)(hi - lo + 1) / (float)h;
+        /* THE DENOMINATOR IS `seen`, the one the veto divides by. It used to be seen+hidden, so a body 93% occluded
+           printed "mask fit 0.07" on the same line as a verdict reading "mask fit 1.00", and a reader could not tell an
+           occluded body from a phantom without knowing which loop had produced which number. */
+        fprintf(stderr, "mask-fit: %ld of %ld unoccluded px agree with the drawn body (%.2f), hidden %ld, yaw %.3f\n",
+                r.fit, r.seen, (double)(r.seen > 0 ? (float)r.fit / (float)r.seen : 0.0f), r.hidden, (double)yaw);
+    if (vis_px) *vis_px = r.seen;
+    if (occ_px) *occ_px = r.hidden;
+    if (occ_below) *occ_below = r.below;
+    if (fit_px) *fit_px = r.fit;
+    if (frac_h) *frac_h = r.fh;
     return 1;
 }
 

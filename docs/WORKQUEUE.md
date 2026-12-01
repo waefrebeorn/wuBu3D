@@ -18,28 +18,138 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 31. Three things items 30 and 31 did NOT settle, each worth its own run:*
+*(empty as of item 32. Three things items 30-32 did NOT settle, each worth its own run:*
 
-*1. **Mask fit is a veto per body, so a two-actor overlap still costs one reading.** The report falls back to the
-smaller body when the larger one's mask does not fit (that is what saved film2 shot 2), and the solver now picks with
-the same rule, but a frame where neither mask fits -- two bodies crossing within 10 cm of each other -- is still
-discarded rather than measured. Nobody has found one since the yaw fix; a `WU_VIS_PROBE` run over the plan would say
-whether any exist.*
-
-*2. **`make check` takes about 35 minutes now, 30 of them `vis_gate` and `subject_gate`.** The two sweeps render 201
+*1. **`make check` takes about 35 minutes now, 30 of them `vis_gate` and `subject_gate`.** The two sweeps render 201
 frames each -- and since item 31 each solve also draws both bodies into its probe, three samples per shot per angle --
 one at a time on one core. A plan that renders only the shots whose previous run failed, plus a rotating tenth of the
 rest, would keep the coverage claim and cost a fifth of the time; so would letting the two gates share one pass.*
 
-*3. **Two reds belong to the session that owns `film_street_city.c` and `wu_shade.c`, not to an item.**
-`tools/film_street_city.c` is **610** lines against the 600-line gate (it grew from 601 while item 31 was written), so
-`make check` stops at `size_gate` before any visibility gate runs; and `./wu3d` is **605 passed, 1 failed** because
-`shade_pixel` multiplies the rim by `0.0f` ("OFF. At 0.06 it still drew a dotted cyan line wherever two facets meet")
-while twelve checks in `wu_tests_shade_10.c` still assert the 0.18 gain (0.000 against a wanted 45.900). Either the
-file splits and the rim comes back at a gain that does not stitch, or the checks retire with the decision written
-down; neither can be fixed mechanically, which is why two runs have left them.)*
+*2. **`CAST_TOUCH_EPS` is 1 cm, and the street set's draw-path residue is 5-47 mm (item 29).** A body 3 cm behind
+another on that set would be reported as `touch` rather than hidden, because the depth buffer cannot separate the two
+draw paths at that distance. Nothing stages it today -- `film10` draws no second body on any planned frame, and the
+overlap probe's two bodies go through one path, so its residue is zero. A two-shot on the street set is the case that
+would say whether 1 cm is the right number or whether the residue has to be measured per frame and the band carried in
+the reading.*
+
+*3. **`tools/toon.c` is at 596 of the 600-line gate.** The actor work that landed while item 32 was written took it
+from 571 to 596, so the next change in that file has to move something out first -- the same overage that cost item 30 a
+split. And **`make check` has not been run end to end since the other session's last two commits.** That session closed the
+old note 3: `tools/film_street_city.c` is 491 lines (it was 610), and the rim in `wu_shade.c` is a compile switch
+(`WU_RIM`, shipped 0) with the twelve assertions in `wu_tests_shade_10.c` retired to "off means off" -- so `./wu3d` is
+606/0 and `size_gate` passes. Item 32 ran every target it quotes one at a time, but not the whole `check` chain in one
+process, and `make check` is still the only thing that would catch a target neither run touched.)*
 
 ## DONE
+
+### 32. Two bodies 5 cm apart both read 1.00 visible — the fit band was a blind spot, not a veto — DONE (`CODEHASH`)
+
+`OPEN`'s first note named the overlap case and predicted the *wrong* failure: *"a frame where neither mask fits -- two
+bodies crossing within 10 cm of each other -- is still discarded rather than measured. Nobody has found one since the
+yaw fix; a `WU_VIS_PROBE` run over the plan would say whether any exist."* So the note's own instrument ran first over
+the whole fleet, and it refuses the premise before anything was written.
+
+**The probe the note asked for, over the plan.** Four films, cut plan, authored camera, both bodies measured
+(`WU_NO_AUTOFIX=1 WU_VIS=1 WU_VIS_FIT=1`, one line per frame with both masks):
+
+```
+film2 69 frames   why 51   toon 45   film10 36                      201 frames, 268 drawn mask readings (67 of them the second body)
+fit, of the pixels nothing occludes:  min 1.00   readings below 0.90: 0
+frames where NEITHER mask fits the drawn depth: 0
+```
+
+That is not luck. A body's mask pixel can only disagree with the frame's depth if the frame does not contain that body
+at that pixel: the mask and the scene's body are the same mesh through the same `cast_draw_at` path, so the +-10 cm
+band only ever absorbs the *set's* draw-path residue (0.005-0.047 m, item 29). An overlap cannot make a mask a phantom.
+**The frame was never being discarded.** What an overlap does produce is worse for a gate, because nothing throws:
+
+**Measured, before and after.** `tools/overlap_probe.c` stages two bodies whose silhouettes overlap and sweeps the
+separation through the band. `WU_OVL_FLAT=1` runs the old single-mask arithmetic in the same binary, so both columns
+are the same build:
+
+```
+                        single mask (WU_OVL_FLAT=1)                    both masks
+clear 0.55 m    A 0.46 visible (over 0)                     A 0.46 visible (over 11621)
+band  0.06 m    A 0.93 visible (over 0)  B 1.00 (over 0)    A 0.90 (over 2160)   B 0.94 (over 1252)
+touch 0.005 m   A 0.98 visible (over 0)  B 0.96 (over 0)    A 0.92 (over 1607)   B 0.94 (over 1380, touch 385)
+apart 2 m       A 1.00  B 1.00  over 0 both                 A 1.00  B 1.00  over 0 both
+```
+
+The 6 cm row is the defect in one line: the body a nose behind another reads **0.93**, its co-star **1.00**, and
+nothing in either number says they are in each other's way. The 10 cm band that exists to absorb *one* body drawn
+twice is the same band that swallows *two* bodies — and the farther body claims the nearer one's pixels as its own.
+The 5 mm row is the honest edge of the instrument: two surfaces closer than a centimetre are not separable by a depth
+buffer, so the count says `touch` instead of rounding it into visibility.
+
+**What was built.** Four pieces, all of them one measurement where there used to be two of the same measurement:
+
+1. **`cast_mask_depth()`** (`film_cast.c`) — the mask itself, handed back instead of thrown away. `cast_visibility`
+   keeps its old arithmetic by calling it and then `cast_mask_fit` with no second body, so there is ONE set of pixel
+   rules; the two answers a film and a probe get cannot drift apart.
+2. **`cast_mask_fit()`** — one body, attributed. Per mask pixel: the other body's own depth is nearer by more than
+   `CAST_TOUCH_EPS` (1 cm) -> `hidden` and `over` (the other actor); the scene is nearer by more than the 10 cm band
+   -> `hidden` (the set); the scene agrees -> `seen` and `fit`; nothing agrees -> `stray`, which is a phantom mask and
+   the only thing that can invalidate a reading. `seen = fit + stray` is item 29's veto, unchanged.
+3. **`toon_vis_measure()`** builds both masks and passes each the other, so the report and the reframe solver share
+   the attribution exactly as they share the pick.
+4. **The report names it**: `..., mask fit 1.00, 1674 of the occlusion is the other body`. Appended after the fields
+   every gate parses, so a new sentence cannot move a number.
+
+**A diagnostic that had been lying for two items.** `WU_VIS_FIT` printed `fit / (seen + hidden)` while the veto
+divides by `seen`, so a body 93% behind a wall printed "mask fit 0.07" on the same frame whose verdict read "mask fit
+1.00" -- an occluded body and a phantom looked identical to a reader. One denominator now, both bodies, one line.
+
+**Fails without it.** `WU_OVL_FLAT=1` restores the single-mask arithmetic and the gate fails on three checks:
+
+```
+$ WU_OVL_FLAT=1 ./overlap_probe
+overlap: clear 0.55 m   A 0.46 visible (fit 1.00, over 0, touch 0) | B 1.00 visible (over 0)
+  FAIL clear: the body behind is not hidden by the body in front (over 0, 0.46 visible)
+overlap: band 0.06 m    A 0.93 visible (over 0) | B 1.00 visible (over 0)
+  FAIL band 0.06 m: the pair is reported as unrelated -- over 0/0, touch 0/0. At this separation the 10 cm band
+       swallows the other body.
+overlap: touch 0.005 m  A 0.98 visible (over 0) | B 0.96 visible (over 0)
+  FAIL touch 0.005 m: ...
+overlap_probe: FAIL
+```
+
+**Gate output** (`make overlap_gate`):
+
+```
+overlap_gate: measurement
+overlap: apart 2 m      A 1.00 visible (fit 1.00, over 0, touch 0, stray 0) | B 1.00 visible (fit 1.00, over 0, touch 0, stray 0)
+overlap: clear 0.55 m   A 0.46 visible (fit 1.00, over 11621, touch 0, stray 0) | B 1.00 visible (fit 1.00, over 0, touch 0, stray 0)
+overlap: band 0.06 m    A 0.90 visible (fit 1.00, over 2160, touch 12, stray 0) | B 0.94 visible (fit 1.00, over 1252, touch 10, stray 0)
+overlap: touch 0.005 m  A 0.92 visible (fit 1.00, over 1607, touch 21, stray 0) | B 0.94 visible (fit 1.00, over 1380, touch 385, stray 0)
+overlap_probe: PASS (4 stagings: an overlap never costs fit; 0.55 m hides the body behind and only that body; 6 cm and 5 mm are reported as an overlap at all; 2 m is reported as nothing)
+overlap_gate: control (WU_OVL_FLAT=1, the single-mask arithmetic)
+  PASS the control fails as it must:
+    control failures: 3
+overlap_gate: PASS (4 stagings; 0.55 m hides the body behind and only that body, 6 cm and 5 mm are reported as an overlap at all, 2 m is nothing; the control fails on 3 checks)
+```
+
+**The fleet is unchanged, and that is measured, not assumed.** Every vis line of `why` (51), `toon` (45) and `film10`
+(36) is byte-identical to the build this run started from (the box tree before the change); `film2`'s 69 differ on exactly two lines, each gaining the new clause
+and no number:
+
+```
+film2 f343  A: 0.99 visible (154394/156068), hidden 1674 ... , 1674 of the occlusion is the other body
+film2 f1684 A: 0.55 visible (48459/88511), hidden 40052 ... , 522 of the occlusion is the other body
+```
+
+Across the 201 frames, 15 carry a co-star inside some body's mask and only 2 inside the *picked* body's -- every one
+of them already beyond the band, so the numbers were right and only the sentence was missing. The defect lives where
+the fleet has never gone: under 10 cm.
+
+**Also run, same tree:** `make vis_gate` **PASS** (67 shots in 4 films, worst shot median 0.966, worst frame 0.953,
+floor 0.75); `make subject_gate` **PASS** (67 shots, 67 samples, worst gap 0.010); `make pose_gate` **PASS** (16
+measured, 2 of 4 yaw-0 controls rejected as phantoms); `./wu3d` **606 passed, 0 failed**; `./wu3d_host` **26 passed, 0
+failed**; `size_gate` PASS (largest `tools/toon.c` 596, four lines under the gate), `alloc_check` PASS (654 functions), `dupcheck` PASS (0
+findings), `include_check` PASS (79), `opaque_check` PASS (12/59), `headers` 57, `test_census` 50/50, `dead_modules`
+12.
+
+**Commit:** `CODEHASH`. Files: `tools/film_cast.c` `tools/film_cast.h` `tools/toon_vis.c` `tools/toon_vis.h`
+`tools/overlap_probe.c` (new) `tools/overlap_gate.sh` (new) `Makefile` `docs/WORKQUEUE.md`.
 
 ### 31. The solver protected actor A while the gate graded actor B — DONE (`5a5c580`)
 

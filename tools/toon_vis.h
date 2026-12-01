@@ -32,13 +32,20 @@ typedef struct { unsigned frame; int shot; } ToonVisId;
    frame's midline, how much of the mask landed on the drawn body, and its height as a fraction of the frame. */
 typedef struct {
     long  seen, hidden, below, fit;
+    long  over, stray, touch; /* hidden behind the OTHER body / agreeing with no surface / touching it */
     float fh;
     int   ok;                 /* the cast drew something, and it did not cover the whole frame */
 } ToonVisBody;
 
 /* Measure both actors in one finished frame, at the yaw each was drawn at, from the marks they were drawn at.
    Returns how many bodies were drawn. The report and the reframe solver both call this, so the instrument that
-   scores a shot and the instrument that grades it cannot disagree about what was staged. */
+   scores a shot and the instrument that grades it cannot disagree about what was staged.
+
+   BOTH MASKS GO IN, so a pixel that one body stands in front of is attributed to that body rather than to a
+   tolerance: each body's own depth buffer says which of them owns the pixel (cast_mask_fit). Before that, two people
+   5 cm apart each claimed the other's pixels -- the 10 cm band that absorbs "the same body drawn twice" swallowed
+   both -- and both read 1.00 visible while one stood in front of the other. `over` names the occlusion; `touch`
+   counts the pixels where the two surfaces are closer than a depth buffer can separate. */
 int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
                      Actor *A, V3 pa, float ayaw, Actor *B, V3 pb, float byaw, ToonVisBody out[2]);
 
