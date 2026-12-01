@@ -598,10 +598,17 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     for (int i = 0; i < 4; ++i) {
         static const float wtint[4][3] = { { 0.72f, 0.34f, 0.30f }, { 0.24f, 0.40f, 0.62f },
                                            { 0.52f, 0.50f, 0.22f }, { 0.30f, 0.52f, 0.44f } };
-        const float path = 13.0f, sp = 0.80f, ph = 1.90f * (float)i;
+        /* IN THE LENS, NOT ON THE STREET. The first lanes were x +-4.3 to +-6.1, which is the pavement but far outside a 40 deg
+           frame at 2.4 m -- four walkers drew and not one was in shot. They walk the lead's own lane at +-2.4 and +-3.3, well
+           behind him (z -13 to -2), so they read as the town going about its route behind the man who stopped. */
+        const float path = 11.0f, sp = 0.80f, ph = 1.90f * (float)i;
         const float walk = fmodf(local * sp + ph * 2.0f, path);
-        const float wz = -8.0f + walk;
-        const float wx = (i & 1) ? (4.30f + 0.60f * (float)(i >> 1)) : (-5.50f - 0.60f * (float)(i >> 1));
+        const float wz = -13.0f + walk;
+        /* OUTBOARD OF THE BENCH. At +-2.4 the lanes ran straight through the bench at x -4.55 and a walker rendered standing
+           inside its backrest, which reads as a man sitting on a bench that is inside him. +-3.7 and +-4.6 are still inside a
+           40 deg frame at the depths these lanes use (the frame is 4.4 m half-wide at 12 m) and they clear the bench. */
+        const float lane = 3.70f + 0.90f * (float)(i >> 1);
+        const float wx = (i & 1) ? lane : -lane;
         npc_at(f, cam, &s->wall_tex, wx, wz, (i & 1) ? 3.14159265f : 0.0f, wtint[i], GY, local * 5.2f + ph);
     }
     /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
