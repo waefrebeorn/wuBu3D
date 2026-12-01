@@ -13,8 +13,13 @@ character is doing. Item 24: film_cast.c was 620 lines against a 600-line gate a
 
 /* Curly hair as a deterministic cluster of small boxes around the crown: a single box reads as a helmet, and the
    reference's silhouette is a lumpy mass. Offsets come from an index, not a random seed, so two builds are identical. */
-static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair[3])
+static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
 {
+    /* HAIR RENDERS DARKER THAN ITS ALBEDO. Red hair at 200/40/60 arrives as a magenta slab: the key light plus the 1.5
+       saturation lift pushes the red channel to clip while green and blue stay low, and the result is pink. 0.74 keeps the
+       hue and stops the clip. */
+    unsigned char hair[3] = { (unsigned char)(hair_in[0] * 74 / 100), (unsigned char)(hair_in[1] * 74 / 100),
+                              (unsigned char)(hair_in[2] * 74 / 100) };
     /* Sits ON the head build_body makes: top face at 4 studs + 2 head halves = 1.96, hair mass centred just under it.
        The old hard-coded 1.52 was the head centre of a model that no longer exists, so the hair rendered as an orange
        block THROUGH the middle of the face — the "nose" the close-up showed was a hair cube. */
@@ -288,7 +293,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of
        two coplanar top faces is a z-fight, and a torso wider than the arms exposes its own top face as a
        bright strip either side of the head. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2 * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    /* SHOULDERS TWICE THE HEAD, not 1.17x. At 2*hd the torso was 0.68 u against a 0.58 u skull, so the figure read as a
+       fridge: a box on a box of nearly the same width. Real shoulders are close to two head widths; 2.7*hd gives 1.84x and
+       the arms then have somewhere to hang from. */
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.7f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -314,7 +322,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
            that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
            mid-thigh instead of at the waist. */
-        float ax = o.x + (float)s2 * 2.25f * hd;  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
+        float ax = o.x + (float)s2 * 2.95f * hd;  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */

@@ -1,9 +1,8 @@
 /* wu_tex — see wu_tex.h for why bilinear-and-clamped and why 1/z. */
 #include "wu_raster.h"
 #include "wu_tex.h"
-#ifdef WU_TEX_DEBUG
+#include <stdlib.h>
 #include <stdio.h>
-#endif
 
 int tex_sample(const Tex *t, float u, float v, float out[3])
 {
@@ -70,6 +69,28 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
     if (y0 < band_y0(f)) y0 = band_y0(f);
     if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
     if (x0 > x1 || y0 > y1) return;
+
+    /* PIXEL PICKER. `WU_PICK=x,y` reports every textured quad whose screen box covers that pixel, with its tint,
+       its centroid depth and its world centroid, so "what is that green box" is answered by the renderer instead of by
+       squinting at a crop. This exists because three separate props were misnamed by eye in one sitting -- a mast, a
+       backing board and a green box that got called a tree, a sign and a hair mass. */
+    {
+        static int pick_x = -1, pick_y = -1;
+        if (pick_x == -1) {
+            const char *e = getenv("WU_PICK");
+            pick_x = pick_y = -2;
+            if (e && sscanf(e, "%d,%d", &pick_x, &pick_y) != 2) pick_x = pick_y = -2;
+        }
+        if (pick_x >= 0 && pick_x >= x0 && pick_x <= x1 && pick_y >= y0 && pick_y <= y1)
+            fprintf(stderr,
+                    "PICK tex %dx%d tint %.2f %.2f %.2f z %.2f centroid %.2f %.2f %.2f box %d..%d x %d..%d\n",
+                    t ? t->w : 0, t ? t->h : 0, (double)tint[0], (double)tint[1], (double)tint[2],
+                    (double)((az + bz + cz) / 3.0f),
+                    (double)((w[0].x + w[1].x + w[2].x) / 3.0f),
+                    (double)((w[0].y + w[1].y + w[2].y) / 3.0f),
+                    (double)((w[0].z + w[1].z + w[2].z) / 3.0f),
+                    x0, x1, y0, y1);
+    }
 
     float inv = 1.0f / area;
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;

@@ -137,7 +137,18 @@ void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
     static const float wid[6] = { 6.2f, 5.4f, 6.6f, 5.8f, 6.0f, 6.4f };
     float x0 = -17.0f;
     for (int i = 0; i < 6; ++i) {
-        building(f, cam, s, x0, -21.5f, wid[i], hgt[i], facade[i], cornice[i], 1);
+        /* AERIAL PERSPECTIVE, 25 m out. These facades sat at the same value and saturation as the characters standing in
+           front of them, so a painted-teal wall 25 m away merged with a cap 4 m away and read as a hedge behind the lead's
+           head -- three separate attempts to name that object came back "tree", "sign" and "hair" before the pixel picker
+           said paint on z = -21.5. Distance now lightens and desaturates toward the haze, which separates the row from the
+           cast and gives the street a back plane instead of one flat collage. */
+        const float haze[3] = { 0.62f, 0.70f, 0.78f };
+        float fx[3], cx[3];
+        for (int k = 0; k < 3; ++k) {
+            fx[k] = facade[i][k] * 0.74f + haze[k] * 0.26f;
+            cx[k] = cornice[i][k] * 0.80f + haze[k] * 0.20f;
+        }
+        building(f, cam, s, x0, -21.5f, wid[i], hgt[i], fx, cx, 1);
         x0 += wid[i] + 0.55f;
     }
 
