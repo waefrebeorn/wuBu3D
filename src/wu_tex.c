@@ -48,8 +48,13 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
        255*256*256 = 16.7M, well inside int), and the single division happens once at the end. */
     int fx = (int)((x - (float)x0) * 256.0f + 0.5f);
     int fy = (int)((y - (float)y0) * 256.0f + 0.5f);
-    if (fx < 0) fx = 0; if (fx > 256) fx = 256;
-    if (fy < 0) fy = 0; if (fy > 256) fy = 256;
+    /* ONE STATEMENT PER LINE. These two were written as `if (a) x; if (b) y;` on a single line each, which is what it does --
+       but -Wall -Wextra reads the second `if` as misleadingly indented, as though it were guarded by the first, and the README
+       claims a warning-free build. Same instructions, one per line. */
+    if (fx < 0) fx = 0;
+    if (fx > 256) fx = 256;
+    if (fy < 0) fy = 0;
+    if (fy > 256) fy = 256;
     const int ix = 256 - fx, iy = 256 - fy;
     const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * 3u;
     const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * 3u;
