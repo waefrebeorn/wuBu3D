@@ -4,6 +4,16 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+/* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
+static int pick_x_px = -1, pick_y_px = -1;
+static void pick_parse(void)
+{
+    if (pick_x_px != -1) return;
+    pick_x_px = pick_y_px = -2;
+    const char *e = getenv("WU_PICK");
+    if (e && sscanf(e, "%d,%d", &pick_x_px, &pick_y_px) != 2) pick_x_px = pick_y_px = -2;
+}
+
 int tex_sample(const Tex *t, float u, float v, float out[3])
 {
     if (!t || !t->px || t->w < 1 || t->h < 1) return 0;
@@ -70,28 +80,6 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
     if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
     if (x0 > x1 || y0 > y1) return;
 
-    /* PIXEL PICKER. `WU_PICK=x,y` reports every textured quad whose screen box covers that pixel, with its tint,
-       its centroid depth and its world centroid, so "what is that green box" is answered by the renderer instead of by
-       squinting at a crop. This exists because three separate props were misnamed by eye in one sitting -- a mast, a
-       backing board and a green box that got called a tree, a sign and a hair mass. */
-    {
-        static int pick_x = -1, pick_y = -1;
-        if (pick_x == -1) {
-            const char *e = getenv("WU_PICK");
-            pick_x = pick_y = -2;
-            if (e && sscanf(e, "%d,%d", &pick_x, &pick_y) != 2) pick_x = pick_y = -2;
-        }
-        if (pick_x >= 0 && pick_x >= x0 && pick_x <= x1 && pick_y >= y0 && pick_y <= y1)
-            fprintf(stderr,
-                    "PICK tex %dx%d tint %.2f %.2f %.2f z %.2f centroid %.2f %.2f %.2f box %d..%d x %d..%d\n",
-                    t ? t->w : 0, t ? t->h : 0, (double)tint[0], (double)tint[1], (double)tint[2],
-                    (double)((az + bz + cz) / 3.0f),
-                    (double)((w[0].x + w[1].x + w[2].x) / 3.0f),
-                    (double)((w[0].y + w[1].y + w[2].y) / 3.0f),
-                    (double)((w[0].z + w[1].z + w[2].z) / 3.0f),
-                    x0, x1, y0, y1);
-    }
-
     float inv = 1.0f / area;
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     /* u/z and v/z at each vertex: the pair that interpolates linearly in screen space */
@@ -150,6 +138,16 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                 continue;                                  /* an emitter is not a surface: no depth write */
             }
             f->zb[i] = z;
+            /* PIXEL PICKER, EXACT. Reports only the fragment that WON the depth test at this pixel, with the fragment's
+               own depth and its interpolated world position -- not the quad's bounding box and centroid, which is what
+               the first version reported and why it named a 25 m backdrop panel as the object 5 m from the camera.
+               `WU_PICK=x,y`. */
+            if (pick_x_px >= 0 && x == pick_x_px && y == pick_y_px)
+                fprintf(stderr, "PICK tex %dx%d tint %.2f %.2f %.2f z %.3f world %.2f %.2f %.2f\n",
+                        t ? t->w : 0, t ? t->h : 0, (double)tint[0], (double)tint[1], (double)tint[2], (double)z,
+                        (double)(b0 * w[0].x + b1 * w[1].x + b2 * w[2].x),
+                        (double)(b0 * w[0].y + b1 * w[1].y + b2 * w[2].y),
+                        (double)(b0 * w[0].z + b1 * w[1].z + b2 * w[2].z));
             f->alb[i * 3] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
             f->alb[i * 3 + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
             f->alb[i * 3 + 2] = (uint8_t)(s[2] * tint[2] * 255.0f + 0.5f);
@@ -170,6 +168,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
 static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3],
                          int two_sided, int emit, float u0, float v0, float du, float dv)
 {
+    pick_parse();
     if (!f || !f->zb || !f->alb || !cam || !t || !c) return 0;
     V3 nn = vnorm(n);
     V3 cen = vmul(vadd(vadd(c[0], c[1]), vadd(c[2], c[3])), 0.25f);
