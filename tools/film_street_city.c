@@ -110,6 +110,14 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
        1.55 m of the lead is not drawn: a crowd is a background, and a background that intersects the subject is a bug. */
     if (g_lead_on && fabsf(x - g_lead_pos.x) < 1.55f && fabsf(z - g_lead_pos.z) < 1.55f) return;
+    /* FACE THE LENS. The same bug the lead had: an NPC placed with its yaw turned away renders the back of a blank skull, and
+       from the camera that is a faceless slab -- the grey mannequin at frame right. A citizen whose facing disagrees with the
+       direction to the eye by more than a right angle is turned to face the camera. */
+    {
+        float fx = sinf(yaw), fz = cosf(yaw);
+        float dx = cam->eye.x - x, dz = cam->eye.z - z;
+        if (fx * dx + fz * dz < 0.0f) yaw = atan2f(dx, dz);
+    }
     float cy = cosf(yaw), sy = sinf(yaw);
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
         float wx = x + (ox) * cy + (oz) * sy; \
