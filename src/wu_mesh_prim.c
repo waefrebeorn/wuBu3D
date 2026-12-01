@@ -35,6 +35,57 @@ void mk_box(Mesh *m, V3 c, V3 half, uint8_t r, uint8_t g, uint8_t b)
         mesh_push(m, quad_make(p[f[i][0]], p[f[i][1]], p[f[i][2]], p[f[i][3]], nn[i], r, g, b));
 }
 
+
+/* mk_loft -- a LOFTED BODY: one continuous quad strip whose cross-section changes from bottom to top.
+   This is the primitive the cast was missing. Every attempt to make a tapered torso out of stacked rounded boxes read as
+   armour plating, because mk_rbox rounds each slab independently and every junction draws a ledge: a taper is a
+   continuous surface, not a stack. `n = 6` superellipse gives a soft rectangle rather than an ellipse, so a torso keeps
+   flat front and back faces and rounds only at the corners. `half_lo`/`half_hi` are the half-extents at the two ends;
+   x and z are interpolated, y is the loft axis. */
+void mk_loft(Mesh *m, V3 base, float h, V3 half_lo, V3 half_hi, int sides, int rings,
+             uint8_t r0, uint8_t g0, uint8_t b0, uint8_t r1, uint8_t g1, uint8_t b1)
+{
+    if (sides < 6) sides = 6;
+    if (sides > 64) sides = 64;
+    if (rings < 2) rings = 2;
+    if (rings > 32) rings = 32;
+    V3 ring[32][64];
+    uint8_t cr[32], cg[32], cb[32];
+    for (int j = 0; j < rings; ++j) {
+        float t = (float)j / (float)(rings - 1);
+        float ts = t * t * (3.0f - 2.0f * t);                  /* smoothstep: no crease at either end */
+        float hx = half_lo.x + (half_hi.x - half_lo.x) * ts;
+        float hz = half_lo.z + (half_hi.z - half_lo.z) * ts;
+        cr[j] = (uint8_t)(r0 + (int)((int)r1 - (int)r0) * ts);
+        cg[j] = (uint8_t)(g0 + (int)((int)g1 - (int)g0) * ts);
+        cb[j] = (uint8_t)(b0 + (int)((int)b1 - (int)b0) * ts);
+        for (int i = 0; i < sides; ++i) {
+            float a = (float)i / (float)sides * TAU;
+            float ca = cosf(a), sa = sinf(a);
+            /* superellipse exponent 2/n: n = 6 keeps the sides flat and the corners round */
+            float px = copysignf(powf(fabsf(ca), 1.0f / 3.0f), ca) * hx;
+            float pz = copysignf(powf(fabsf(sa), 1.0f / 3.0f), sa) * hz;
+            ring[j][i] = v3(base.x + px, base.y + h * t, base.z + pz);
+        }
+    }
+    for (int j = 0; j + 1 < rings; ++j) {
+        for (int i = 0; i < sides; ++i) {
+            int i1 = (i + 1) % sides;
+            V3 a = ring[j][i], b = ring[j][i1], c = ring[j + 1][i1], d = ring[j + 1][i];
+            V3 nrm = vnorm(vcross(vsub(b, a), vsub(d, a)));
+            mesh_push(m, quad_make(a, b, c, d, nrm, cr[j], cg[j], cb[j]));
+        }
+    }
+    /* caps: a fan of quads, each with one repeated corner so it rasterises as a triangle */
+    for (int i = 0; i < sides; ++i) {
+        int i1 = (i + 1) % sides;
+        V3 cb0 = v3(base.x, base.y, base.z), ct0 = v3(base.x, base.y + h, base.z);
+        mesh_push(m, quad_make(cb0, ring[0][i1], ring[0][i], cb0, v3(0, -1, 0), cr[0], cg[0], cb[0]));
+        mesh_push(m, quad_make(ct0, ring[rings - 1][i], ring[rings - 1][i1], ct0, v3(0, 1, 0),
+                               cr[rings - 1], cg[rings - 1], cb[rings - 1]));
+    }
+}
+
 void mk_sphere(Mesh *m, V3 c, float rad, int seg, int rings,
                       uint8_t cr, uint8_t cg, uint8_t cb)
 {

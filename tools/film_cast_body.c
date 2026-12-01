@@ -131,9 +131,10 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     /* A ROUNDED torso. It was five flat quads and a front, so the character was a curve on a crate: rounded head,
        rounded arms, rounded legs and then a 90-degree box in the middle. The corner radius is small (0.20 of the half
        depth) because a torso is a soft-edged slab, not a pill. */
-    float rad = 0.20f * half.z;
-    if (rad > 0.55f * half.y) rad = 0.55f * half.y;
-    mk_rbox(m, c, half, rad, 5, r, g, b);
+    /* A LOFT, not a rounded box: half-width tapers to 0.84 at the waist over one continuous surface, so there are no
+       junctions and therefore no ledges. The box-stacking attempts both failed for exactly that reason. */
+    mk_loft(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, v3(half.x * 0.84f, 0, half.z),
+            v3(half.x, 0, half.z), 24, 6, r, g, b, r, g, b);
 
     if (mix) {
         /* Two depths, not one. The strap and the patch were 2 mm and 4 mm proud of a surface that the rounded box
