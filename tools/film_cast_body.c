@@ -141,7 +141,9 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
         /* the strap: a band from the character's left shoulder to the right hip, kept inside the rounded corner */
         uint8_t lr = (uint8_t)(r + (255 - r) * 7 / 100), lg = (uint8_t)(g + (255 - g) * 7 / 100),
                 lb = (uint8_t)(b + (255 - b) * 7 / 100);
-        float bw = 0.16f * half.x, inset = 0.10f * half.x;   /* a strap is a strap, not half the shirt */
+        /* NO STRAP. A single 7 %-lighter quad running shoulder to hip on a flat face does not read as a strap -- it reads as
+           a scratch across a screen, and on a rounded box it is the only straight edge in the silhouette. Plain shirt. */
+        float bw = 0.0f * half.x, inset = 0.10f * half.x;
         mesh_push(m, quad_make(v3(c.x - half.x + inset, c.y + half.y - 0.04f * half.y, fz),
                                v3(c.x - half.x + inset + bw, c.y + half.y - 0.04f * half.y, fz),
                                v3(c.x + half.x - inset, c.y - half.y + bw + 0.04f * half.y, fz),
@@ -296,7 +298,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* SHOULDERS TWICE THE HEAD, not 1.17x. At 2*hd the torso was 0.68 u against a 0.58 u skull, so the figure read as a
        fridge: a box on a box of nearly the same width. Real shoulders are close to two head widths; 2.7*hd gives 1.84x and
        the arms then have somewhere to hang from. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.7f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.35f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -322,7 +324,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
            that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
            mid-thigh instead of at the waist. */
-        float ax = o.x + (float)s2 * 2.95f * hd;  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
+        float ax = o.x + (float)s2 * 2.42f * hd;  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -336,7 +338,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.38f;   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
+        float arad = hd * 0.44f;   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a

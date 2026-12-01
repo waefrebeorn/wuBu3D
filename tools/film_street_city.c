@@ -338,6 +338,20 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        takes the entire pavement with it */
     float nz0 = cam->eye.z + 0.60f > 3.20f ? 3.20f : cam->eye.z + 0.60f;
     int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, nz0, -1.60f, 0.22f, 8, 3, 0.4f);
+    /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
+       lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
+       the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
+    {
+        const float joint[3] = { 0.20f, 0.22f, 0.26f };
+        for (int i = -10; i <= 10; ++i) {
+            float jx = (float)i * 1.2f;
+            film_street_box_quads(f, cam, &s->floor_tex, v3(jx, 0.2225f, -0.75f), v3(0.030f, 0.002f, 2.10f), joint, 1);
+        }
+        for (int k = 0; k < 3; ++k) {
+            float jz = -1.85f + (float)k * 1.10f;
+            film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.2226f, jz), v3(24.0f, 0.002f, 0.030f), joint, 1);
+        }
+    }
     V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, 0.14f, -1.60f), v3(-12, 0.14f, -1.60f) };
     tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
     street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, 0.14f, 8, 4, 0.25f);
