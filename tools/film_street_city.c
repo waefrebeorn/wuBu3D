@@ -128,10 +128,13 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
     NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
     /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
-    NP(-0.082f, 1.665f, 0.155f, 0.060f, 0.060f, 0.010f, dark);     /* eyes */
-    NP( 0.082f, 1.665f, 0.155f, 0.060f, 0.060f, 0.010f, dark);
-    NP(-0.082f, 1.715f, 0.155f, 0.078f, 0.018f, 0.010f, dark);     /* brows */
-    NP( 0.082f, 1.715f, 0.155f, 0.078f, 0.018f, 0.010f, dark);
+    /* EYES AND BROWS WERE TOUCHING. Eyes at 1.665 with a 0.060 half-height reached 1.725, and the brows at 1.715 started
+       inside them, so the four boxes fused into one dark band 13 cm tall across the face -- a blindfold, from every angle.
+       Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
+    NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);     /* eyes */
+    NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);
+    NP(-0.082f, 1.752f, 0.155f, 0.072f, 0.014f, 0.010f, dark);     /* brows */
+    NP( 0.082f, 1.752f, 0.155f, 0.072f, 0.014f, 0.010f, dark);
     NP(0.0f, 1.575f, 0.155f, 0.095f, 0.020f, 0.010f, dark);        /* mouth */
     #undef NP
 }
