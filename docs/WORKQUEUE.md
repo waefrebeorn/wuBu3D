@@ -90,16 +90,17 @@ apart 1.00/1.00 | clear A 0.46 over 0 | band A 0.93, B 1.00, over 0/0 | touch A 
 **The unit test, and the build that fails it.** `wu_test_mask_41` is fifteen checks over synthetic depth buffers -- 6 cm,
 5 mm, 0.55 m, the same body drawn twice, a phantom mask, the midline split, an empty mask -- and it runs BOTH
 arithmetic through `wu_mask_attribute`, so the flat path's 1.00 at 6 cm is asserted next to the attributed 0.50.
-Compiled with the `other_z` argument ignored (the fix removed, in one line), the suite prints:
+Compiled with the `other_z` argument ignored (the fix removed, in one line), the suite prints `614 passed, 7 failed`:
 
 ```
-621 passed, 6 failed
+614 passed, 7 failed
 FAIL  mask: 6 cm behind, the back body loses the 64 px the front body owns -> over 0 hidden 0 seen 128
 FAIL  mask: 6 cm behind is not a clear view -> 1.00 visible
 FAIL  mask: the attribution changes the verdict at 6 cm (over 0 vs flat 0)
 FAIL  mask: 5 mm is reported as touching, not as an occlusion -> touch 0 over 0 hidden 0
 FAIL  mask: 0.55 m behind is hidden by the body in front -> over 0 hidden 64
 FAIL  mask: at 0.55 m both paths see the occlusion (64 px), and only the attribution names the body (over 0 vs flat 0)
+FAIL  mask: an occlusion in the lower half is counted below the midline -> over 0 below 0
 ```
 
 With the line restored: **621 passed, 0 failed**.
