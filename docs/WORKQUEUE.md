@@ -70,6 +70,44 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 50. THE CARDS DID NOT SPELL THE SENTENCE, and the type was 2.8% of the frame
+
+The user's words: "you are writing these in a very way that they don't make a lot of sense and you also aren't
+properly spacing and writing things". Two separate faults, both measured.
+
+**The cards.** One card per word was copied from the reference's one-word rule, but that rule works because those
+lines are written for it. Read off the sheet, this film played `AT` / `9:14 I` / `STOPPED` / `WALKING` / `THE` /
+`STREET` / `KEPT` / `GOING` -- a ticker, not a line. Fixed three-word cards were no better: `THE STREET KEPT` /
+`GOING WITHOUT ME` puts the verb on the wrong card. The film now emits `TOON_SCRIPT_TEXT` -- the sentence it is
+saying -- and the cards break at the source's punctuation or **before a function word** (THE/A/IN/AND/SO/TO/MY...),
+capped at two words and thirteen characters. 46 cards of 125 words, then 68.
+
+**The type.** Measured on film2 frame 60: ink **27 px on a 960 px frame = 2.8% of the height**, and doubling
+`max_frac_h` changed nothing, because the clamp that was setting the size was `max_frac_w 0.40` -- every card wider
+than 40% of the frame was being shrunk to fit. Now `0.075` height and `0.84` width: the same frame measures **62 px
+= 6.46%**, which is where the reference shorts sit. At 0.92 the longest card ran to 86% of the width with its outline
+70 px from the edge; 0.84 keeps a margin.
+
+**Gate:** `tools/caption_gate.sh` -> `68 cards, 125 script words, 125 card words`, the joined cards equal
+`TOON_SCRIPT_TEXT`, no card over 26 characters, PASS. Control (one card deleted with awk) -> FAIL naming the missing
+`without / me`. `make caption_gate`.
+
+### 51. THERE WAS NO SHEET TO APPROVE BEFORE A RENDER
+
+A reference posted to this box (@Yarad_ai, the "animate" skill) gates its own render on three review artifacts --
+beat table, style frames, storyboard -- and every defect this session was visible on a sheet: a film with no
+close-up, a 4.7 s freeze, cards that do not spell the sentence, cards at 2.8% of the height. None of them needed a
+render to find, and all of them were found after one.
+
+`tools/storyboard.sh <film>` renders one frame per shot from the film's own cut plan, tiles them into a grid, and
+writes `docs/STORYBOARD_<film>.md`: shot, time, length, the size class asked for, and the card that plays on it.
+29 shots, 59.72 s, mean 2.06 s, matching `pace`.
+
+**What the sheet showed that no gate was asking about:** 29 shots, and nearly all of them are the same man, at the
+same stand, from the same side of the same street. Two cells are distinct. There is no insert (the clock, the stand,
+the name tag), no reverse, no reaction, no second location. The film is a talking head with 29 angles on it. That is
+the next item, and it is not a caption problem.
+
 ### 49. EVERY DELIVERED VIDEO WAS SILENT, and no gate could see it
 
 The film binary writes its own `.wav` beside the y4m. That file is **digital silence**: the voice, the bed and the sfx

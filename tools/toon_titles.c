@@ -92,7 +92,14 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            and 40 px tall in a 540-wide frame, mixed case, sitting at 0.65 of the height. Ours was "STOP", 200 px wide
            and 55 tall, all caps, at 0.755. Twice the width, a tenth of the frame too low, and shouting where they
            murmur. 0.045 tall, 0.40 of the width, 0.685 down. */
-        text_face_fit(f, q->cap, 0.780f, 0.045f, 0.40f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
+        /* THE CARD WAS WIDTH-CLAMPED, NOT SIZED. max_frac_w 0.40 meant every card wider than 40% of the frame was
+           scaled down until it fit: measured on film2 frame 60, ink 27 px on a 960 frame (2.8% of the height), and
+           doubling max_frac_h changed NOTHING because the clamp, not the height, was setting the size. The reference
+           shorts set a card at 6-8% of the height and let it run most of the width. Now 0.075 height, 0.92 width: a
+           thirteen-character card measures ~0.55 of the width and 62 px tall. The width cap is 0.84, not 0.92: at
+           0.92 the longest card ran to 86% of the frame and its outline sat 70 px from the edge, which is a card
+           touching the frame rather than a card in it. */
+        text_face_fit(f, q->cap, 0.745f, 0.075f, 0.84f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */
         drawn += 1;
