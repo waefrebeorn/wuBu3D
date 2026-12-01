@@ -133,8 +133,11 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
     NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);     /* eyes */
     NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, dark);
-    NP(-0.082f, 1.752f, 0.155f, 0.072f, 0.014f, 0.010f, dark);     /* brows */
-    NP( 0.082f, 1.752f, 0.155f, 0.072f, 0.014f, 0.010f, dark);
+    /* BROWS 0.045 WIDE, NOT 0.072. Each brow was 0.144 m across on a head 0.34 m wide, and the pair left a 2 cm gap at the
+       centre line, so the two brows read as ONE continuous bar -- the band across the face was never a prop and never the
+       eyes. The pixel picker named it: a dark box at world (-5.31, 1.75, -0.98), which is this line. */
+    NP(-0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);     /* brows */
+    NP( 0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);
     NP(0.0f, 1.575f, 0.155f, 0.095f, 0.020f, 0.010f, dark);        /* mouth */
     #undef NP
 }
