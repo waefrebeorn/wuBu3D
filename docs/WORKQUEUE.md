@@ -42,7 +42,7 @@ process, and `make check` is still the only thing that would catch a target neit
 
 ## DONE
 
-### 32. Two bodies 5 cm apart both read 1.00 visible — the fit band was a blind spot, not a veto — DONE (`CODEHASH`)
+### 32. Two bodies 5 cm apart both read 1.00 visible — the fit band was a blind spot, not a veto — DONE (`6506f63`)
 
 `OPEN`'s first note named the overlap case and predicted the *wrong* failure: *"a frame where neither mask fits -- two
 bodies crossing within 10 cm of each other -- is still discarded rather than measured. Nobody has found one since the
@@ -148,7 +148,7 @@ failed**; `size_gate` PASS (largest `tools/toon.c` 596, four lines under the gat
 findings), `include_check` PASS (79), `opaque_check` PASS (12/59), `headers` 57, `test_census` 50/50, `dead_modules`
 12.
 
-**Commit:** `CODEHASH`. Files: `tools/film_cast.c` `tools/film_cast.h` `tools/toon_vis.c` `tools/toon_vis.h`
+**Commit:** `6506f63` -- code, gate and this entry in one commit (the literal placeholder this line first carried was replaced in the docs-only commit after it). Files: `tools/film_cast.c` `tools/film_cast.h` `tools/toon_vis.c` `tools/toon_vis.h`
 `tools/overlap_probe.c` (new) `tools/overlap_gate.sh` (new) `Makefile` `docs/WORKQUEUE.md`.
 
 ### 31. The solver protected actor A while the gate graded actor B — DONE (`5a5c580`)
