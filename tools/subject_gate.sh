@@ -1,0 +1,116 @@
+#!/bin/sh
+# subject_gate: the body the reframe solver protects must be the body the frame's verdict names.
+#
+# THE DEFECT (item 31). The reframe solver took ONE Actor -- the lead, A -- and scored every shot on his visibility
+# for its whole length. The verdict (toon_vis_report) takes the LARGER body whose mask fits the drawn depth, and on a
+# two-shot those are frequently different people. Measured on the published binary, three samples per shot:
+#
+#   why   shot 3   solver "subject 0.93" (A)   frames name B 1.00, B 1.00, A 0.94
+#   why   shot 4   solver "subject 0.93" (A)   frames name B 1.00, B 1.00, A 0.94
+#   toon  shot 14  solver "subject 0.00" (A)   frames name B 1.00, B 1.00, B 1.00
+#
+# The last row is the one that cannot be argued with: the search printed ZERO for a shot whose every measured frame
+# read 1.00, because the character it was staring at is not the character in the frame. And the camera paid for it --
+# `why` shot 3 and 4 were orbited 25 and 50 degrees to rescue a body the gate was not grading.
+#
+# WHAT THIS GATE ASSERTS. For every shot of every film, at the sample the solver scored WORST (the autofix line now
+# prints which body and which u), the frame at that progress must name the same actor, with the same visibility within
+# tolerance. The pair is (autofix line, vis line at the nearest planned frame):
+#
+#   autofix shot 7: chose 25 deg, subject 0.97 visible (actor A at u 0.00, ...)
+#   vis frame 671 shot 7 actor A: 0.97 visible (55065/56904) ...
+#
+# A gate cannot check that the solver's idea of the cast is the loop's, but it can check that the two instruments
+# agree about the frame, which is what fails when they do not.
+#
+# THE CONTROL. WU_RF_BODYA=1 restores item 30's solver inside the same binary (measure A, ignore B). It must FAIL this
+# gate -- a shot whose verdict names B then reads A, or reads 0.00 for a shot that shows somebody.
+#
+# usage: sh tools/subject_gate.sh [samples-per-shot]        (default 3: first, middle and last frame of every shot)
+set -u
+PER=${1:-3}
+TOL=${WU_SUBJECT_TOL:-0.05}
+FILMS=${WU_VIS_FILMS:-"film2 why toon film10"}
+fail=0
+films=0
+shots=0
+checks=0
+badshots=0
+worst=0.0
+for bin in $FILMS; do
+    [ -x "./$bin" ] || { echo "  FAIL $bin: not built"; fail=1; continue; }
+    : > /tmp/sg_norm.txt
+    plan=$(WU_SHOT_PLAN=$PER ./$bin /tmp/sg.y4m /tmp/sg.wav --from=0 --to=0 2>/dev/null)
+    frames=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot [0-9]\{1,\}$/\1/p' | paste -sd, -)
+    nplan=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' | wc -l)
+    if [ -z "${frames:-}" ] || [ "$nplan" -eq 0 ]; then
+        echo "  FAIL $bin: the binary printed no sampling plan (WU_SHOT_PLAN=$PER)"; fail=1; continue
+    fi
+    printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' >> /tmp/sg_norm.txt
+
+    WU_VIS=1 ./$bin /tmp/sg.y4m /tmp/sg.wav --frames=$frames >/dev/null 2>/tmp/sg_raw.txt
+    sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\) actor \([AB]\): \([0-9.]*\) visible.*/vis \2 \1 \3 \4/p' \
+        /tmp/sg_raw.txt >> /tmp/sg_norm.txt
+    sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([-0-9]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \
+        /tmp/sg_raw.txt >> /tmp/sg_norm.txt
+    # a solver that prints nothing is a shot it refused; those are counted against the film below
+    grep -q '^autofix' /tmp/sg_raw.txt || echo "  note $bin: no autofix line at all (WU_NO_AUTOFIX?)"
+
+    out=$(awk -v bin="$bin" -v tol="$TOL" -v per="$PER" '
+        $1 == "plan" { s = $2; np[s]++; pf[s, np[s]] = $3; next }
+        $1 == "auto" { az[$2] = $6; av[$2] = $3; aw[$2] = $4; au[$2] = $5; nauto++; next }
+        $1 == "vis"  { vw[$2, $3] = $4; vv[$2, $3] = $5; seen[$2] = 1; next }
+        END {
+            bad = 0; checked = 0; worst = 0.0
+            for (s in seen) {
+                if (!(s in av)) {
+                    printf("  FAIL %s shot %s: the frames name a body and the solver named none\n", bin, s); bad++; continue
+                }
+                # the sample the solver scored worst, mapped to the planned frame nearest that progress
+                best = 1; bd = 9
+                for (i = 1; i <= np[s]; ++i) {
+                    nu = (np[s] > 1) ? (i - 1) / (np[s] - 1) : 0
+                    d = nu - au[s]; if (d < 0) d = -d
+                    if (d < bd) { bd = d; best = i }
+                }
+                fr = pf[s, best]
+                if (!((s, fr) in vw)) {
+                    printf("  FAIL %s shot %s: no visibility reading at frame %d, the sample the solver scored\n",
+                           bin, s, fr); bad++; continue
+                }
+                checked++
+                gap = vv[s, fr] - av[s]; if (gap < 0) gap = -gap
+                if (gap > worst) worst = gap
+                if (vw[s, fr] != aw[s]) {
+                    printf("  FAIL %s shot %s: the solver protected actor %s and the frame names actor %s (%.2f vs %.2f)\n",
+                           bin, s, aw[s], vw[s, fr], av[s], vv[s, fr]); bad++
+                } else if (gap > tol) {
+                    printf("  FAIL %s shot %s: solver %.2f and the frame %.2f are further apart than %.2f on the same body\n",
+                           bin, s, av[s], vv[s, fr], tol); bad++
+                }
+            }
+            for (s in av) if (!(s in seen)) {
+                printf("  FAIL %s shot %s: the solver decided and no frame of the shot was measured\n", bin, s); bad++
+            }
+            printf("  %s: %d shots, %d checked, %d disagree, worst |solver - frame| %.3f\n", bin, length(seen), checked, bad, worst)
+            printf("SG %d %d %d %.3f\n", bad, length(seen), checked, worst)
+        }' /tmp/sg_norm.txt)
+
+    printf '%s\n' "$out" | grep -v '^SG '
+    sg=$(printf '%s\n' "$out" | grep '^SG ')
+    set -- $sg
+    [ "${1:-x}" = SG ] || { echo "  FAIL $bin: the verdict pass produced nothing"; fail=1; continue; }
+    [ "$2" -eq 0 ] || fail=1
+    badshots=$(( badshots + $2 ))
+    shots=$(( shots + $3 ))
+    checks=$(( checks + $4 ))
+    films=$(( films + 1 ))
+    worst=$(awk -v a="$worst" -v b="$5" 'BEGIN{print (b>a)?b:a}')
+done
+
+if [ "$fail" = 0 ]; then
+    echo "subject_gate: PASS ($shots shots in $films films, $checks samples, the solver and the frame name the same body everywhere, worst gap $worst)"
+else
+    echo "subject_gate: FAIL ($badshots shot(s) disagree; worst gap $worst)"
+fi
+exit $fail

@@ -32,6 +32,11 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
     /* alpha test: foliage, hair cards and chain-link are "a quad with holes". Without the discard every
        one of them renders as a sheet of paper. alpha_ref 0 disables it. */
     if (f->alpha_ref > 0 && alpha < f->alpha_ref) return;
+    /* NON-FINITE SCREEN COORDS. A degenerate quad -- a box with a 1.4 cm half-height did it -- can produce inf or NaN
+       through a w division, and (int)floorf(NaN) is undefined: the scanline bounds become arbitrary ints and the inner loop
+       writes outside the framebuffer. That is a SIGSEGV from a prop, which is how this was found. Reject the triangle
+       before the bounds are cast, in both rasterisers. */
+    if (!isfinite(ax) || !isfinite(ay) || !isfinite(bx) || !isfinite(by) || !isfinite(cx) || !isfinite(cy)) return;
     float inv = 1.0f / area;
 
     int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
@@ -136,6 +141,11 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
         return;
     }
 
+    /* NON-FINITE SCREEN COORDS. A degenerate quad -- a box with a 1.4 cm half-height did it -- can produce inf or NaN
+       through a w division, and (int)floorf(NaN) is undefined: the scanline bounds become arbitrary ints and the inner loop
+       writes outside the framebuffer. That is a SIGSEGV from a prop, which is how this was found. Reject the triangle
+       before the bounds are cast, in both rasterisers. */
+    if (!isfinite(ax) || !isfinite(ay) || !isfinite(bx) || !isfinite(by) || !isfinite(cx) || !isfinite(cy)) return;
     float inv = 1.0f / area;
     int gx0 = (int)floorf(fminf(ax, fminf(bx, cx))), gx1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
     int gy0 = (int)floorf(fminf(ay, fminf(by, cy))), gy1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));

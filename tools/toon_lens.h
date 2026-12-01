@@ -113,4 +113,39 @@ static inline float toon_yaw_to_lens(float yaw, float ex, float ez, float mx, fl
     return yaw;
 }
 
+
+/* WHERE THE TWO BODIES STAND AT u, as one pure function.
+
+   A walks his authored path (ax,az)->(bx,bz); B stands on the shot's look point (cx,cz); the reframe decision may
+   shift the mark of the body it protects; and B is then kept a shoulder's width from A, because two bodies inside
+   1.10 m of each other read as one broken body (item 25's "multiple people are inside one person").
+
+   WHY THIS IS A FUNCTION AND NOT A BLOCK IN THE LOOP. The reframe solver has to measure the frames the film draws,
+   and until item 31 it measured A at A's mark and never placed B at all -- so on `why` shot 3 it scored the shot
+   0.93 on A while the frame's verdict measured B at 1.00, and orbited the camera -25 degrees to rescue a body the
+   gate was not scoring. A solver with its own copy of the placement would measure a cast the loop had not staged,
+   which is the same class of defect as the two-marks / yaw / camera drifts this tree has already paid for.
+
+   `who` names the body the standing-room offset is applied to (0 = A, 1 = B); off_x/off_z are metres, and zero
+   means "no standing room". The >15 m placeholder snap lives here too: an interpolated mark that lands outside the
+   set is a missing value, not a position (see the loop's note on (40,40)). */
+static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx, float bz, float u,
+                                   float cx, float cz, float stand_y, int who, float off_x, float off_z)
+{
+    pa->x = ax + (bx - ax) * u;  pa->y = stand_y;  pa->z = az + (bz - az) * u;
+    pb->x = cx;                  pb->y = stand_y;  pb->z = cz;
+    if (pa->x * pa->x + pa->z * pa->z > 225.0f) { pa->x = cx; pa->z = cz; }   /* 15 m: the placeholder guard */
+    if (who == 0) { pa->x += off_x; pa->z += off_z; }
+    if (who == 1) { pb->x += off_x; pb->z += off_z; }
+    /* B IS KEPT A SHOULDER'S WIDTH FROM A, last, so the separation survives whichever mark the reframe moved. */
+    float dx = pb->x - pa->x, dz = pb->z - pa->z;
+    float d = sqrtf(dx * dx + dz * dz);
+    const float need = 1.10f;
+    if (d < need) {
+        if (d < 1e-3f) { dx = 1.0f; dz = 0.0f; d = 1.0f; }
+        pb->x = pa->x + dx * (need / d);
+        pb->z = pa->z + dz * (need / d);
+    }
+}
+
 #endif /* TOON_LENS_H */

@@ -730,7 +730,7 @@ headers:
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate pose_gate
+check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
@@ -756,5 +756,17 @@ pose_gate: why film2 toon film10
 # the same reframe angle, because a shot's camera must not depend on which frame was asked for first.
 vis_gate: why film2 toon film10
 	@sh tools/vis_gate.sh 3
+
+# subject_gate: the reframe solver must protect the body the frame's verdict names. Until item 31 it took one Actor
+# and scored every shot on the lead's visibility, so `toon` shot 14 printed "subject 0.00" for a shot whose every
+# measured frame read actor B at 1.00, and `why` shots 3 and 4 were orbited 25 and 50 degrees to rescue a body the
+# gate was not grading. The autofix line prints the body and the sample now; this gate holds it to the vis line at
+# that same frame. WU_RF_BODYA=1 is the control and must fail it.
+.PHONY: subject_gate subjectctl
+subject_gate: why film2 toon film10
+	@sh tools/subject_gate.sh 3
+
+subjectctl: why film2 toon film10
+	@WU_RF_BODYA=1 sh tools/subject_gate.sh 3
 
 .PHONY: run example clean regenerate pedantic headers check

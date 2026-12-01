@@ -144,3 +144,39 @@ around the subject — not more detail on the prop.
 A face is not contrast on dark. Eyes, mouths and brows must keep their value when
 the key light falls away, which means light sclera with a dark pupil, not a dark
 feature on mid skin. Learned three times: lead, standing crowd, seated crowd.
+
+## The torso: seven fixes, one rule
+
+The "hollow chest" was chased through a loft, a top cap, a bottom cap, a strap
+quad, a patch quad, a hip loft and a crotch plug. Each piece existed to hide a
+face the previous one had exposed, and each left its own defect on screen — a
+lit ledge, a dark band, a bright bib, a strip of pavement. The rule that ended
+it:
+
+**A closed convex solid cannot be seen through from any camera position.** Not
+because its faces are lucky, but because no line of sight from outside a convex
+body enters and exits it. The loft's hole was not a bad cap; it was that the
+camera could look *under* the hem and out through the back wall's culled
+interior. A solid has no interior to look through.
+
+Everything that followed from that rule:
+
+- A taper needs a *closed* loft with both caps and outward normals. Stacked
+  boxes always draw a ledge where they meet, and a ledge at the waist is a belt.
+  Four builds produced four different belts before this was accepted.
+- Bury a joint by at least 0.3 of the smaller radius. A 0.16 hd overlap is a
+  grazing intersection and leaves a visible strip of background.
+- Separate coplanar faces by at least 2 cm at street distance. 5 mm is inside
+  the depth buffer's precision: the hub fought the tyre and the sole fought the
+  shoe, and both read as white speckle.
+- When a limb overlaps a flat wall there is no geometric separation left, so a
+  value split is the separation (sleeve 88% of the shirt).
+- If a hand has to be wider than the wrist to read, the arm is what is wrong.
+
+## Open defect: thin boxes crash the rasteriser
+
+A box with a 1.4 cm half-height added to the head crashed `film2` with SIGSEGV
+immediately, while the same box at 2.0 cm was fine. There are no `isnan` guards
+anywhere in `src/`, and clipping is per-pass and ad-hoc, so the likely path is a
+degenerate quad producing inf through a `w` division and then a wild scanline.
+Not yet fixed, and worth fixing: any authored prop can hit it.

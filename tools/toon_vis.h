@@ -22,6 +22,35 @@ This is also where toon.c's overage went -- the block was 55 of the 610 lines th
 /* Which shot of which film is being measured, so a failing line names the frame a reader has to look at. */
 typedef struct { unsigned frame; int shot; } ToonVisId;
 
+/* A MASK THAT DOES NOT LAND ON THE DRAWN BODY IS A PHANTOM. 0.90 leaves room for antialiased edges and the
+   millimetre-scale difference between two draw paths into one depth buffer; the observed failures sit at 0.61 and
+   0.01, so the threshold is nowhere near either cluster. One constant, because the report's veto and the solver's
+   veto have to be the same veto -- otherwise the search optimises a body the verdict would have discarded. */
+#define TOON_VIS_FIT_FLOOR 0.90f
+
+/* One measured body: what the mask covered, what the depth buffer hid, how much of the hidden part sat below the
+   frame's midline, how much of the mask landed on the drawn body, and its height as a fraction of the frame. */
+typedef struct {
+    long  seen, hidden, below, fit;
+    float fh;
+    int   ok;                 /* the cast drew something, and it did not cover the whole frame */
+} ToonVisBody;
+
+/* Measure both actors in one finished frame, at the yaw each was drawn at, from the marks they were drawn at.
+   Returns how many bodies were drawn. The report and the reframe solver both call this, so the instrument that
+   scores a shot and the instrument that grades it cannot disagree about what was staged. */
+int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
+                     Actor *A, V3 pa, float ayaw, Actor *B, V3 pb, float byaw, ToonVisBody out[2]);
+
+/* WHOSE VISIBILITY A NUMBER DESCRIBES. The larger drawn body, because a two-pixel speck of the other actor scores
+   1.00 and would outrank a properly framed subject -- but fit is a VETO per body, not on the frame: a body whose
+   mask lands on the scenery is not a candidate, and the other body is taken when only it fits. Returns 0 or 1 (the
+   index into the two bodies), or -1 when neither body can be believed. */
+int toon_vis_pick(const ToonVisBody b[2]);
+
+/* Body's visibility, 0 when nothing was drawn. */
+float toon_vis_value(const ToonVisBody *b);
+
 /* WHAT IS SEEN. Both actors are measured at the yaw the lens drew them at, after both are in the depth buffer;
    the larger body counts, because a two-pixel speck of B scores 1.00 and would outrank a properly framed A.
    A reading whose mask does not agree with the drawn body's depth is printed as invalid and NOT as a number:
@@ -66,11 +95,22 @@ int toon_vis_wanted(const int *list, int n, int frame);
    The decision is a property of the SHOT now. solve() measures the first, middle and last frame of the shot for each
    orbit angle and keeps the first angle that clears 0.90 at ALL THREE; when none does it walks the mark toward the
    lens in half-metre steps (placeholder marks only) and measures again. out->az and out->off_x/off_z are then
-   applied to every frame of the shot, so the answer no longer depends on render order. */
+   applied to every frame of the shot, so the answer no longer depends on render order.
+
+   WHICH BODY IS PROTECTED. Item 30's solver took one Actor and protected him for the whole shot, while the verdict
+   takes the larger body that fits the frame. On `why` shot 3 that meant the solver scored A at 0.93 and orbited the
+   camera -25 degrees, while every frame's verdict named B at 1.00 -- the camera moved 25 degrees to rescue a body the
+   gate was not grading, and the number the autofix line printed described nobody in the report. The solver now
+   places both bodies (toon_cast_place), measures both per sample (toon_vis_measure) and scores the sample with the
+   same pick the report uses (toon_vis_pick), so the number it prints is the number the frame will be graded on.
+   out->who names the body it protected, and the standing-room offset is applied to THAT body's mark. */
 typedef struct {
     const FilmShot *shot;        /* the shot's authored record (camera, fov, set) */
     const FilmSets *sets;
-    Actor *actor;                /* the cast whose visibility is being protected */
+    Actor *actor;                /* the lead (A): walks his authored path */
+    Actor *actor_b;              /* the second body (B), standing on the shot's look point */
+    int   pose_b;                /* the pose B is drawn in */
+    float byaw;                  /* the yaw B is authored at */
     int   index, W, H;
     int   placeholder;           /* the row carried the (40,40) mark: standing room may move it */
     int   pose;                  /* the pose the shot draws the protected actor in (toon_actor_pose) */
@@ -91,6 +131,9 @@ typedef struct {
     float vis;                   /* worst-case visibility over the shot's samples */
     int   samples;               /* samples measured per candidate (0 = the shot had no cast) */
     int   room;                  /* half-metre steps the mark was moved */
+    char  who;                   /* 0 = A's mark carries the standing-room offset, 1 = B's (placement) */
+    char  vis_who;               /* 0 = the printed number is A's visibility, 1 = B's */
+    float worst_u;               /* shot-local progress of the sample the worst number came from */
 } ToonReframe;
 
 /* Returns 1 when a decision was made (out is complete), 0 when the shot had no cast to measure and the caller must

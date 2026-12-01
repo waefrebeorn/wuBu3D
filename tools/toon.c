@@ -254,44 +254,93 @@ int main(int argc, char **argv)
            crowd (drawn by the street module, at the pavement's own height) had contact. Stand on the surface you are in. */
         const int street_lane = (sh->set == WU_SET_CITY || sh->set == WU_SET_RAIL || sh->set == WU_SET_WORKSHOP);
         const float stand_y = street_lane ? 0.226f : 0.034f;
-        V3 pa = v3(sh->ax + (sh->bx - sh->ax) * u, stand_y, sh->az + (sh->bz - sh->az) * u);
+        V3 pa, pb;
+        /* WHERE THE CAST STANDS, from the one rule the solver also measures with (toon_cast_place): A on his
+           authored path, B on the shot's look point, no standing-room offset yet (the decision is made a few lines
+           down), then B kept a shoulder's width from A. Moving a mark 56 m off the set is a missing value, not a
+           staging choice, and the rule snaps it to the look point. */
+        toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y, 0, 0.0f, 0.0f);
         if (getenv("WU_YAW_DEBUG") && k == k0)
             fprintf(stderr, "shot %d ayaw %.2f rad (%.0f deg) az %.2f cam z %.2f  facing %s\n", (int)fr.shot,
                     (double)sh->ayaw, (double)(sh->ayaw * 57.2958f), (double)sh->az, (double)c.eye.z,
                     cosf(sh->ayaw) > 0 ? "AWAY from camera" : "TOWARD camera");
-        /* THE ACTOR MUST STAND IN THE WORLD HE IS IN. Several rail shots stage the cast at (40.00, 40.00) -- a placeholder
-           mark, 56 m from a set six metres across -- so the camera followed him out there and the frame was a character on
-           flat indigo with every ground strip writing zero pixels. A mark that far from the set is not a position, it is a
-           missing value; the shot's own look point is the standing room it meant. */
-        {
-            float off = sqrtf(pa.x * pa.x + pa.z * pa.z);
-            if (off > 15.0f) {
-                if (getenv("FILM_FRAMING_DEBUG"))
-                    fprintf(stderr, "toon: actor staged %.0f m from the set at (%.1f,%.1f); moved to the shot's look point\n",
-                            (double)off, (double)pa.x, (double)pa.z);
-                pa.x = sh->cx; pa.z = sh->cz;
-            }
-        }
-        V3 pb = v3(sh->cx, stand_y, sh->cz);
-        /* TWO ACTORS CANNOT SHARE A SPOT. A walks from (ax,az) toward (bx,bz) and B stands on the shot's look point, so
-           whenever the walk crosses the look point the two figures occupy the same square metre -- and at that overlap the
-           only thing that shows through the lead is a slab of the other one's skin at the neckline, plus a second pair of
-           shoulders inside the first. That is "multiple people are inside one person". A metre and a bit is
-           shoulder-to-shoulder for this rig: inside that, two bodies read as one broken body. */
-        {
-            float dx = pb.x - pa.x, dz = pb.z - pa.z;
-            float d = sqrtf(dx * dx + dz * dz);
-            const float need = 1.10f;
-            if (d < need) {
-                if (d < 1e-3f) { dx = 1.0f; dz = 0.0f; d = 1.0f; }
-                pb.x = pa.x + dx * (need / d);
-                pb.z = pa.z + dz * (need / d);
-                if (getenv("FILM_FRAMING_DEBUG"))
-                    fprintf(stderr, "toon: B inside A by %.2f m; moved to %.2f m\n",
-                            (double)d, (double)need);
-            }
-        }
 
+        FilmShot drawn_shot = fs;
+        film_set_lamp(sh->lamp);
+        film_set_train(sh->train_x10, sh->train_two);
+        film_set_car(sh->car_x);
+        film_set_stand(sh->stand_on);
+#ifdef TOON_HAS_COVER
+        film_set_cover(sh->cover_on);
+        film_set_signmode(sh->signmode);
+#endif
+#ifdef TOON_HAS_HYDRANT
+        film_set_hydrant(sh->hy_body, sh->hy_cap);
+#endif
+#ifdef TOON_HAS_CENTRE
+        film_set_centre(sh->centre_mode);
+#endif
+#ifdef TOON_HAS_CROSSWALK
+        film_set_crosswalk(sh->cross_on, sh->beacon_on);
+#endif
+#ifdef TOON_HAS_BUS
+        film_set_bus(sh->bus_mode);
+#endif
+        /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
+           first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
+           --from=110 --to=110` chose one angle for shot 0 and a full render chose another, so the same frame was two
+           different pictures depending on what was asked for first, and an angle that rescued the opening could
+           abandon the ending. toon_vis.c measures the first, middle and last frame of the shot for each candidate and
+           owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
+        static ToonReframe g_rf[128];
+        static int g_rf_done[128];
+        if (toon_autofix_on() && sets && !g_rf_done[fr.shot & 127]) {
+            ToonReframeReq rq;
+            memset(&rq, 0, sizeof rq);
+            rq.shot = &fs; rq.sets = sets;
+            /* BOTH BODIES. The solver protects the body the frame's verdict will name (toon_vis_pick), so it has to
+               have both to pick between -- before item 31 it was handed A and measured A for the whole shot, and on
+               ./toon shot 14 it scored a shot "0.00 visible" while every frame's verdict named B at 1.00. */
+            rq.actor = A; rq.actor_b = B; rq.pose_b = sh->pose_b; rq.byaw = sh->byaw;
+            rq.index = fr.shot; rq.W = W; rq.H = H;
+            rq.placeholder = placeholder; rq.night = sh->night; rq.pose = sh->pose_a;
+            rq.dur = sh->dur; rq.t0 = t - fr.local;
+            rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
+            rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.motion = motion;
+            rq.glow_gain = glow_gain;
+            if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
+                const ToonReframe *rf = &g_rf[fr.shot & 127];
+                if (rf->room)
+                    fprintf(stderr, "standing room: shot %d, no angle cleared it; %c's mark moved %.1f m toward the "
+                                    "lens, subject %.2f visible over %d sample(s)\n",
+                            fr.shot, rf->who ? 'B' : 'A', 0.5 * (double)rf->room, (double)rf->vis, rf->samples);
+                /* THE BODY AND THE SAMPLE ARE PRINTED, not just the number: the number is the worst sample's
+                   visibility OF ONE BODY, and a reader (or a gate) that does not know which body cannot tell whether
+                   the search and the verdict are talking about the same character. */
+                fprintf(stderr, "autofix shot %d: chose %.0f deg, subject %.2f visible (actor %c at u %.2f, worst of "
+                                "%d sample(s))\n",
+                        fr.shot, (double)(rf->az * 57.2958f), (double)rf->vis, rf->vis_who ? 'B' : 'A',
+                        (double)rf->worst_u, rf->samples);
+                g_rf_done[fr.shot & 127] = 1;
+            }
+        }
+        if (toon_autofix_on() && g_rf_done[fr.shot & 127]) {
+            const ToonReframe *rf = &g_rf[fr.shot & 127];
+            /* THE MARK THAT MOVES IS THE ONE THE SOLVER PROTECTED. Standing room used to shift A unconditionally, so a
+               shot whose subject was B would have walked the background actor toward the lens. The pair is re-placed
+               by the rule the solver measured with, so the separation is recomputed from the moved mark rather than
+               left where the other body used to be. */
+            if (rf->off_x != 0.0f || rf->off_z != 0.0f)
+                toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y,
+                                rf->who, rf->off_x, rf->off_z);
+            if (rf->az != 0.0f) {
+                float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
+                float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;
+                cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
+                cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
+                c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+            }
+        }
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);
         if (!sh->night) toon_sky_paint(&f, t);
@@ -317,72 +366,11 @@ int main(int argc, char **argv)
         rig_apply(rig, &f);
         film_light_after(&f, &c, sh->set, sh->night);
 
-        FilmShot drawn_shot = fs;
-        film_set_lamp(sh->lamp);
-        film_set_train(sh->train_x10, sh->train_two);
-        film_set_car(sh->car_x);
-        film_set_stand(sh->stand_on);
-#ifdef TOON_HAS_COVER
-        film_set_cover(sh->cover_on);
-        film_set_signmode(sh->signmode);
-#endif
-#ifdef TOON_HAS_HYDRANT
-        film_set_hydrant(sh->hy_body, sh->hy_cap);
-#endif
-#ifdef TOON_HAS_CENTRE
-        film_set_centre(sh->centre_mode);
-#endif
-#ifdef TOON_HAS_CROSSWALK
-        film_set_crosswalk(sh->cross_on, sh->beacon_on);
-#endif
-#ifdef TOON_HAS_BUS
-        film_set_bus(sh->bus_mode);
-#endif
         /* The character is NOT put in the shadow map: he is inside his own map at 512-1024 texels, and the blocky
            self-shadow crawling over his face is the "all of the shadows look weird" complaint. NULL means cast none,
            receive none; a flat-lit figure with a clean contact shadow reads better in this style. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
-        /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
-           first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
-           --from=110 --to=110` chose one angle for shot 0 and a full render chose another, so the same frame was two
-           different pictures depending on what was asked for first, and an angle that rescued the opening could
-           abandon the ending. toon_vis.c measures the first, middle and last frame of the shot for each candidate and
-           owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
-        static ToonReframe g_rf[128];
-        static int g_rf_done[128];
-        if (toon_autofix_on() && sets && !g_rf_done[fr.shot & 127]) {
-            ToonReframeReq rq;
-            memset(&rq, 0, sizeof rq);
-            rq.shot = &fs; rq.sets = sets; rq.actor = A;
-            rq.index = fr.shot; rq.W = W; rq.H = H;
-            rq.placeholder = placeholder; rq.night = sh->night; rq.pose = sh->pose_a;
-            rq.dur = sh->dur; rq.t0 = t - fr.local;
-            rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
-            rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.motion = motion;
-            rq.glow_gain = glow_gain;
-            if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
-                const ToonReframe *rf = &g_rf[fr.shot & 127];
-                if (rf->room)
-                    fprintf(stderr, "standing room: shot %d, no angle cleared it; mark moved %.1f m toward the lens, "
-                                    "subject %.2f visible over %d sample(s)\n",
-                            fr.shot, 0.5 * (double)rf->room, (double)rf->vis, rf->samples);
-                fprintf(stderr, "autofix shot %d: chose %.0f deg, subject %.2f visible (worst of %d sample(s))\n",
-                        fr.shot, (double)(rf->az * 57.2958f), (double)rf->vis, rf->samples);
-                g_rf_done[fr.shot & 127] = 1;
-            }
-        }
-        if (toon_autofix_on() && g_rf_done[fr.shot & 127]) {
-            const ToonReframe *rf = &g_rf[fr.shot & 127];
-            if (rf->off_x != 0.0f || rf->off_z != 0.0f) { pa.x += rf->off_x; pa.z += rf->off_z; }
-            if (rf->az != 0.0f) {
-                float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
-                float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;
-                cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
-                cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
-                c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
-            }
-        }
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
         double pt1 = prof ? wu_now() : 0.0;
 

@@ -48,8 +48,14 @@ static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
     /* a fringe: one shallow box over the brow, not the whole mass */
     /* THE CAP IS A FIXED THICKNESS IN WORLD UNITS. It was 0.07 * hh, so shrinking the skull made the cap a 2 mm sheet
        that disappeared inside it -- the hero lost his hat the moment his head got smaller. 0.09 u of slab, lifted clear. */
-    mk_box(m, v3(o.x, top + 0.050f * u, o.z + 0.10f * hdp), v3(hw * 0.92f, 0.055f * u, 0.78f * hdp),
-           hair[0], hair[1], hair[2]);
+    mk_rbox(m, v3(o.x, top + 0.050f * u, o.z + 0.10f * hdp), v3(hw * 0.92f, 0.055f * u, 0.78f * hdp),
+            0.030f * u, 6, hair[0], hair[1], hair[2]);   /* a ROUNDED crown: as a flat box the cap was a red plate lying
+                                                            on the skull, with a hard corner all the way round. 3 cm of
+                                                            radius turns the same slab into a cap. */
+    /* A BRIM, so the thing on his head is a cap and not a headband. 1.4 cm thick on purpose: this is the box that used to
+       SIGSEGV the rasteriser, and it stays in as the regression case for the non-finite guard in wu_raster.c. */
+    mk_box(m, v3(o.x, top + 0.018f * u, o.z + 0.74f * hdp), v3(hw * 0.88f, 0.020f * u, 0.62f * hdp),
+           (uint8_t)(hair[0] * 78 / 100), (uint8_t)(hair[1] * 78 / 100), (uint8_t)(hair[2] * 78 / 100));
     static const float lock[9][3] = {
         {  0.00f, 0.30f,  0.06f }, { -0.40f, 0.20f,  0.10f }, {  0.40f, 0.22f,  0.08f },
         { -0.22f, 0.34f, -0.20f }, {  0.24f, 0.32f, -0.18f }, {  0.00f, 0.18f,  0.42f },
