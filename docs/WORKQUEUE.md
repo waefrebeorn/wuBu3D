@@ -37,7 +37,7 @@ coverage claim and cost a fifth of the time.)*
 
 ## DONE
 
-### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`2140a13`)
+### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`725ef76`)
 
 `OPEN` was empty, so this run took the item-29 note that named the next instrument defect: *"`vis_gate` is still a
 sampler — six frames of fifteen shots"*. Extending it to every shot was the whole item, and the sweep immediately
@@ -113,6 +113,15 @@ coverage rule fails it.
 600-line gate — the reframe solver, the camera derivation and the plan printing moved out (toon.c **519**, toon_vis.c
 297, toon_lens.h 96); and `dupcheck` failed on an identical 13-token `WU_PICK` parser in wu_tex.c and wu_raster.c
 (Jaccard 1.00) — one parser now, `wu_pick_xy()`, asked by both draw paths.
+
+**Note on the tree, the same hazard as item 29.** A second agent session was committing to the same repository during
+this item (`4f0a7ec`, "the torso was a SHELL", landed at 05:06). The private copy this run verified was taken at 03:16, so
+mirroring it published a commit (`2140a13`) that carried the item-30 work AND silently reverted six files of theirs it
+predated. That commit is fixed by `725ef76`, which is `4f0a7ec`'s repo plus only the item-30 files; `git diff 4f0a7ec
+725ef76` touches nothing else. The lesson is the script's own warning read the other way round: fetch-before-commit
+protects the remote from a stale LOCAL branch, and does nothing about a stale SOURCE TREE. One file is still red in the
+published tree and it is not this item's: `tools/film_street_city.c` is **601** lines against the 600-line gate, grown
+past it by the live session's city work; the box tree is mid-edit on it.
 
 **Verified.** `make check` EXIT 0: pedantic 167 TUs/0 warnings, size_gate PASS (260 files, largest film_street_city.c 598), test_census 50/50, dead_modules 12, alloc_check 640, include_check 79, opaque 12/59, host_gate 26, abi, lua 51,094,467 B, film_sky, gait 364.1 mm, det_gate, street_gate, split_gate (toon.c 519 + toon_hud.c 102), titles_gate, stage_gate, dof, wet, flags, script 11/11, **vis_gate PASS (67 shots, worst shot median 0.944, worst frame 0.887)**, pose_gate PASS (16 measured, 2 of 4 yaw-0 controls rejected), dupcheck 0; `./wu3d` **606 passed, 0 failed** (586 + 20 plan checks in
 `src/wu_tests_plan_35.c`), `./wu3d_host` **26 passed, 0 failed**, dupcheck 0 findings.
