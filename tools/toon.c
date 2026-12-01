@@ -334,6 +334,10 @@ int main(int argc, char **argv)
             rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
             rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.motion = motion;
             rq.glow_gain = glow_gain;
+            if (getenv("WU_SHOTDBG"))
+                fprintf(stderr, "shot %d marks a(%.2f,%.2f) b(%.2f,%.2f) c(%.2f,%.2f) cam(%.2f,%.2f,%.2f)\n",
+                        fr.shot, (double)sh->ax, (double)sh->az, (double)sh->bx, (double)sh->bz,
+                        (double)sh->cx, (double)sh->cz, (double)sh->cam[0], (double)sh->cam[1], (double)sh->cam[2]);
             if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
                 const ToonReframe *rf = &g_rf[fr.shot & 127];
                 if (rf->room)

@@ -99,8 +99,12 @@ BEATS = [
     beat("I sell hot dogs on Main Street.", "sell", (0.75, 1.58, 5.40), (0.05, 1.15, -0.60),
          a=(WUBU, 0.25), tag_a="CITIZEN  [NPC 3]"),
     beat("The car came back at 9:15.", "came", (1.90, 1.35, -2.60), (-1.20, 0.85, -7.10), car_x=-2.60),
-    beat("It has a name tag now.", "cartag", (1.40, 1.30, -3.20), (-2.20, 1.05, -7.10), car_x=-2.60,
-         tag_c="TRAFFIC  [NPC 3]", tagc=(-2.20, 1.55, -7.10)),
+    # THE CAR PARKS BESIDE HIM, NOT ON HIM. A beat that names no mark of its own puts the cast at the look point, and
+    # this beat looks at the car: car_x -2.60 with the look at x -2.20 put the lead's body inside the parked car, and
+    # frame 1700 read as a red car crossing him at hip height. 3.60 along the kerb is the same clearance the beat before
+    # it already had, and the name tag goes with the car, because it is the car's tag.
+    beat("It has a name tag now.", "cartag", (1.40, 1.30, -3.20), (-2.20, 1.05, -7.10), car_x=-3.60,
+         tag_c="TRAFFIC  [NPC 3]", tagc=(-3.60, 1.55, -7.10)),
     beat("So do I.", "sodo", (0.30, 1.42, 2.20), (0.20, 1.30, -1.60),
          a=(WUBU, 0.10), tag_a="CITIZEN  [NPC 3]"),
 ]

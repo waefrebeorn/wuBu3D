@@ -179,6 +179,7 @@ static void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w,
 static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], float xa, float xb,
                          float za, float zb, float y, int nx, int nz, float dv)
 {
+    (void)dv;   /* the step is authored by the caller's grid, not by this leaf */
     int px = 0;
     for (int iz = 0; iz < nz; ++iz) {
         float z0 = za + (zb - za) * (float)iz / (float)nz;
