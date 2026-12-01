@@ -93,6 +93,13 @@ int main(int argc, char **argv)
     int nfr = toon_vis_args(argc, argv, &k0, &k1, fr_list, 512);   /* --from, --to, --frames */
 
     const int W = TOON_W, H = TOON_H;
+    /* SUPERSAMPLING. There is no anti-aliasing anywhere in this renderer -- every edge in every film is a stair step,
+       which is the loudest "cheap" tell left now that the bodies are right (critic 23 FAILed on it at 540 px). WU_SSAA=2
+       renders at twice the width and height and box-filters down: an edge becomes the average of four samples. Cost is
+       four times the raster, 0.85 s a frame to about 3.4 s, and it is off unless asked for, so nothing that already
+       renders changes. */
+    const int SS = getenv("WU_SSAA") ? (atoi(getenv("WU_SSAA")) < 1 ? 1 : (atoi(getenv("WU_SSAA")) > 3 ? 3 : atoi(getenv("WU_SSAA")))) : 1;
+    const int RW = W * SS, RH = H * SS;
     WuFilm *fl = film_new(TOON_SHOT_N + 4, (float)FPS);
     if (!fl) { printf("toon: no film\n"); return 1; }
     for (int i = 0; i < TOON_SHOT_N; ++i) {
@@ -123,13 +130,15 @@ int main(int argc, char **argv)
     }
 
     Frame f;
-    if (!frame_alloc(&f, W, H, 1)) { printf("toon: no frame\n"); return 1; }
+    if (!frame_alloc(&f, RW, RH, 1)) { printf("toon: no frame\n"); return 1; }
+    Frame fo;
+    if (SS > 1 && !frame_alloc(&fo, W, H, 0)) { printf("toon: no down-frame\n"); return 1; }
     Y4mWriter yw;
     if (!y4m_open(&yw, out, W, H, FPS, 1)) { printf("toon: cannot open %s\n", out); return 1; }
     FilmSets *sets = film_sets_new();
     if (!sets) { printf("toon: no set\n"); return 1; }
     float glow_gain[3] = { 1.5f, 0.95f, 0.92f };
-    float *lin = malloc((size_t)W * H * 3 * sizeof(float));
+    float *lin = malloc((size_t)RW * RH * 3 * sizeof(float));
     if (!lin) return 1;
 
     CastLook james, wubu;
@@ -218,10 +227,10 @@ int main(int argc, char **argv)
            the shot at 1.00 and shipped a frame reading SUBJECT NOT IN FRAME. */
         float motion = toon_motion_dial();
         float bd0 = toon_shot_cam(cam, look, 0.5f * (sh->ax + sh->bx), 0.5f * (sh->az + sh->bz), sh->cx, sh->cz,
-                                  sh->fov, sh->set, u, t, motion, W, H, 1);
+                                  sh->fov, sh->set, u, t, motion, RW, RH, 1);
         if (bd0 > 20.0f && getenv("FILM_FRAMING_DEBUG"))
             fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
-        Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+        Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
         float env = env_at(sh, fr.local);
         /* TIMELINE DUMP. The frame numbers in this file have been quoted in reports while the engine's own shot index and
@@ -240,7 +249,7 @@ int main(int argc, char **argv)
             cam_project(&c, v0, &sx0, &sy0, &sz0);
             cam_project(&c, v1, &sx1, &sy1, &sz1);
             printf("toon: shot %d feet y=%.1f head y=%.1f of %d (frac %.2f) dist %.2f\n",
-                   fr.shot, (double)sy0, (double)sy1, H, (double)((sy0 - sy1) / (double)H),
+                   fr.shot, (double)sy0, (double)sy1, RH, (double)((sy0 - sy1) / (double)RH),
                    (double)vlen(vsub(v3(sh->ax, 1.0f, sh->az), c.eye)));
         }
 
@@ -302,7 +311,7 @@ int main(int argc, char **argv)
                have both to pick between -- before item 31 it was handed A and measured A for the whole shot, and on
                ./toon shot 14 it scored a shot "0.00 visible" while every frame's verdict named B at 1.00. */
             rq.actor = A; rq.actor_b = B; rq.pose_b = sh->pose_b; rq.byaw = sh->byaw;
-            rq.index = fr.shot; rq.W = W; rq.H = H;
+            rq.index = fr.shot; rq.W = RW; rq.H = RH;
             rq.placeholder = placeholder; rq.night = sh->night; rq.pose = sh->pose_a;
             rq.dur = sh->dur; rq.t0 = t - fr.local;
             rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
@@ -338,7 +347,7 @@ int main(int argc, char **argv)
                 float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;
                 cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
                 cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
-                c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+                c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
             }
         }
         frame_clear(&f, 34, 38, 46);
@@ -419,7 +428,7 @@ int main(int argc, char **argv)
            number cannot tell a reader which frame failed. */
         ToonVisId vid = { (unsigned)k, fr.shot };
         if (getenv("WU_VIS"))
-            toon_vis_report(&f, &c, W, H, vid, A, pa, ayaw, B, pb, byaw);
+            toon_vis_report(&f, &c, RW, RH, vid, A, pa, ayaw, B, pb, byaw);
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
@@ -434,12 +443,12 @@ int main(int argc, char **argv)
         double pt4 = prof ? wu_now() : 0.0;
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
-        film_post_frame(&f, lin, W, H, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
+        film_post_frame(&f, lin, RW, RH, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
         /* COMPOSITION, measured AFTER the frame is shaded and graded. Six earlier attempts read rgb before shade_pass
            ran, which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant,
            not a scene. It reads the graded buffer here, before titles and fades, so a caption is not counted as scenery. */
         if (getenv("WU_VIS"))
-            toon_clutter_report(&f, &c, W, H, vid, A, pa, ayaw, B, pb, byaw);
+            toon_clutter_report(&f, &c, RW, RH, vid, A, pa, ayaw, B, pb, byaw);
         if (prof) {
             double pt5 = wu_now();
             fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",
@@ -472,11 +481,11 @@ int main(int argc, char **argv)
             float sx, sy, sz;
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
-            if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
+            if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f)
                 if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.004f, 0.30f);
             V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
             cam_project(&c, vb_, &sx, &sy, &sz);
-            if (sz > 0.0f && sx > -40.0f && sx < (float)W + 40.0f && sy > -40.0f && sy < (float)H + 40.0f)
+            if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f)
                 if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.004f, 0.30f);
         }
 
@@ -503,7 +512,24 @@ int main(int argc, char **argv)
         if (total - t < fade_out) fk = (total - t) / fade_out;
         film_post_fade(&f, fk);
 
-        if (!y4m_frame(&yw, &f)) { printf("toon: frame %d failed\n", k); break; }
+        const Frame *wfr = &f;
+        if (SS > 1) {
+            /* BOX FILTER, one pass. Four samples per output pixel at SS=2 means each output channel is the mean of a
+               2x2 block in the framebuffer; there is no kernel and no ringing. */
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x) {
+                    int acc[3] = { 0, 0, 0 };
+                    for (int sy = 0; sy < SS; ++sy)
+                        for (int sx2 = 0; sx2 < SS; ++sx2) {
+                            const uint8_t *q = f.rgb + ((size_t)(y * SS + sy) * RW + (x * SS + sx2)) * 3;
+                            acc[0] += q[0]; acc[1] += q[1]; acc[2] += q[2];
+                        }
+                    uint8_t *o = fo.rgb + ((size_t)y * W + x) * 3;
+                    o[0] = (uint8_t)(acc[0] / (SS * SS)); o[1] = (uint8_t)(acc[1] / (SS * SS)); o[2] = (uint8_t)(acc[2] / (SS * SS));
+                }
+            wfr = &fo;
+        }
+        if (!y4m_frame(&yw, wfr)) { printf("toon: frame %d failed\n", k); break; }
         drawn++;
         if ((k % 60) == 0) printf("toon: frame %d/%d\n", k, frames);
     }
