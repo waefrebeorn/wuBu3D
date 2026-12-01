@@ -415,10 +415,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
-                   (uint8_t)(look->shirt[0] * 88 / 100), (uint8_t)(look->shirt[1] * 88 / 100),
-                   (uint8_t)(look->shirt[2] * 91 / 100));   /* 88, not 96: with a solid box torso the arm overlaps 0.35 hd
+                   (uint8_t)(look->shirt[0] * 78 / 100), (uint8_t)(look->shirt[1] * 78 / 100),
+                   (uint8_t)(look->shirt[2] * 82 / 100));   /* 88, not 96: with a solid box torso the arm overlaps 0.35 hd
                       into a flat wall, so there is no geometric separation left at the top -- the value split IS the
                       separation. At 96 the arms vanished into the box and the figure read as a slab with hands. */
+        /* THE SEAM BOX IS GONE. A dark strip at the join was meant to read as a bevel and instead drew two vertical
+           braces down the front of the shirt: the box sat 2 cm proud of the chest, so it was not in the join at all, it was
+           a stripe painted on the garment. The separation this needed was a value, not a box -- the sleeve is 78% of the
+           shirt now, which is enough for the eye to read a limb against a wall. */
         /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
         /* a BOX, not a capsule: at 10 segments a hand-sized capsule renders as a jagged cluster of facets, which read as
