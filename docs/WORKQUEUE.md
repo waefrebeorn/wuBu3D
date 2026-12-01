@@ -81,9 +81,15 @@ their voice track is a narrator, not the character, and a moving mouth under a v
    the hot dog counter was a blue box with a head because his sleeve was his shirt's own colour with the counter hiding
    everything else (`f6537bb`, one value step down fixed it).
 
+**A performance alarm that was a measurement.** Mid-session `film2` profiled at 644 ms `clear+sky+light`, 477 `set` and
+401 `post`, and the binary reported 1941.9 ms/frame. All of it was CPU contention: a `vis_gate` run was rendering the
+`why` film in the same box at the same time. With the box quiet the same binary does **13 frames in 2746 ms, 211.3
+ms/frame**, with `set` 40-76, `post` 43, `shade` 26-33. The whole 1792-frame film is a six-minute render, so a
+performance item here would have optimised a number that only existed because two processes were fighting for one core.
+Print the load average next to any timing that is about to become a work item.
+
 **Still open.** The 2.0 m sign shot still has its actor in front of the sign; the seated NPC reads closer to a squat than
-a sit; `film2` renders at ~1.9 s/frame at 540x960 with `set` 477 ms and `post` 401 ms of it, which is the next real
-performance target; and the interior ink width has been checked at 1080 and 540 only.
+a sit; and the interior ink width has been checked at 1080 and 540 only.
 
 
 ### 31. The solver protected actor A while the gate graded actor B — DONE (`5a5c580`)
