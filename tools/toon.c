@@ -284,7 +284,8 @@ int main(int argc, char **argv)
            authored path, B on the shot's look point, no standing-room offset yet (the decision is made a few lines
            down), then B kept a shoulder's width from A. Moving a mark 56 m off the set is a missing value, not a
            staging choice, and the rule snaps it to the look point. */
-        toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y, 0, 0.0f, 0.0f);
+        toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y, 0, 0.0f, 0.0f,
+                        c.eye.x, c.eye.z);
         if (getenv("WU_YAW_DEBUG") && k == k0)
             fprintf(stderr, "shot %d ayaw %.2f rad (%.0f deg) az %.2f cam z %.2f  facing %s\n", (int)fr.shot,
                     (double)sh->ayaw, (double)(sh->ayaw * 57.2958f), (double)sh->az, (double)c.eye.z,
@@ -357,7 +358,7 @@ int main(int argc, char **argv)
                left where the other body used to be. */
             if (rf->off_x != 0.0f || rf->off_z != 0.0f)
                 toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y,
-                                rf->who, rf->off_x, rf->off_z);
+                                rf->who, rf->off_x, rf->off_z, c.eye.x, c.eye.z);
             if (rf->az != 0.0f) {
                 float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
                 float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;

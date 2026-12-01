@@ -133,21 +133,31 @@ static inline float toon_yaw_to_lens(float yaw, float ex, float ez, float mx, fl
    means "no standing room". The >15 m placeholder snap lives here too: an interpolated mark that lands outside the
    set is a missing value, not a position (see the loop's note on (40,40)). */
 static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx, float bz, float u,
-                                   float cx, float cz, float stand_y, int who, float off_x, float off_z)
+                                   float cx, float cz, float stand_y, int who, float off_x, float off_z,
+                                   float ex, float ez)
 {
     pa->x = ax + (bx - ax) * u;  pa->y = stand_y;  pa->z = az + (bz - az) * u;
     pb->x = cx;                  pb->y = stand_y;  pb->z = cz;
     if (pa->x * pa->x + pa->z * pa->z > 225.0f) { pa->x = cx; pa->z = cz; }   /* 15 m: the placeholder guard */
     if (who == 0) { pa->x += off_x; pa->z += off_z; }
     if (who == 1) { pb->x += off_x; pb->z += off_z; }
-    /* B IS KEPT A SHOULDER'S WIDTH FROM A, last, so the separation survives whichever mark the reframe moved. */
+    /* B IS KEPT A SHOULDER'S WIDTH FROM A, last, so the separation survives whichever mark the reframe moved.
+       AND ACROSS THE LENS, NOT ALONG IT. When the two marks coincide -- which they do in every shot of film2's
+       generated table, b defaults to a -- the fallback direction was world +x. From a camera looking down -z that is
+       side by side and fine; from a camera looking down +-x it puts B directly behind A, and frame 1700 rendered as one
+       actor's back with the other's cap and one yellow hand poking out of it. The camera's own right vector is the axis
+       that always works: two people standing next to each other are separated across the picture whatever the angle. */
     float dx = pb->x - pa->x, dz = pb->z - pa->z;
     float d = sqrtf(dx * dx + dz * dz);
     const float need = 1.10f;
     if (d < need) {
-        if (d < 1e-3f) { dx = 1.0f; dz = 0.0f; d = 1.0f; }
-        pb->x = pa->x + dx * (need / d);
-        pb->z = pa->z + dz * (need / d);
+        float vx = pa->x - ex, vz = pa->z - ez;
+        float vl = sqrtf(vx * vx + vz * vz);
+        float rx = 1.0f, rz = 0.0f, side = 1.0f;
+        if (vl > 1e-3f) { rx = -vz / vl; rz = vx / vl; }
+        if (d > 1e-3f && dx * rx + dz * rz < 0.0f) side = -1.0f;   /* keep the side the shot asked for */
+        pb->x = pa->x + rx * side * need;
+        pb->z = pa->z + rz * side * need;
     }
 }
 
