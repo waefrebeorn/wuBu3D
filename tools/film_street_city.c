@@ -101,8 +101,15 @@ void film_set_bus(int mode) { g_bus = mode & 3; }
 
 /* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
    dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
+static V3 g_lead_pos;
+static int g_lead_on;
+
 static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy)
 {
+    /* CLEARANCE AROUND THE LEAD. Crowd figures were placed at fixed coordinates, so a shoulder drawn at x -2.6 could stand
+       inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
+       1.55 m of the lead is not drawn: a crowd is a background, and a background that intersects the subject is a bug. */
+    if (g_lead_on && fabsf(x - g_lead_pos.x) < 1.55f && fabsf(z - g_lead_pos.z) < 1.55f) return;
     float cy = cosf(yaw), sy = sinf(yaw);
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
         float wx = x + (ox) * cy + (oz) * sy; \
@@ -276,6 +283,8 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
 void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        float local, const Mesh *extra, V3 extra_pos)
 {
+    g_lead_pos = extra_pos;
+    g_lead_on = 1;
     /* MAIN STREET. The reference's street is the film's whole world, so it has to survive being shot from six
        different angles: a road that recedes, a sidewalk with a step you can see, glass towers with a window
        grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
