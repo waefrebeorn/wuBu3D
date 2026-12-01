@@ -109,8 +109,10 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
-    mk_box(m, v3(o.x, cy - 0.04f * hh, fz + 0.020f * u), v3(0.07f * hw, 0.07f * hh, 0.006f * u),
-           (uint8_t)(skin[0] * 84 / 100), (uint8_t)(skin[1] * 80 / 100), (uint8_t)(skin[2] * 78 / 100));
+    /* A NOSE THAT READS AT 540 px. At 0.07 hw it was 4 px wide and 78 % of skin -- invisible below close-up. 0.13 hw at
+       68 % of skin is 8 px at phone size and still a tone, not a hole. */
+    mk_box(m, v3(o.x, cy - 0.05f * hh, fz + 0.022f * u), v3(0.13f * hw, 0.09f * hh, 0.007f * u),
+           (uint8_t)(skin[0] * 68 / 100), (uint8_t)(skin[1] * 64 / 100), (uint8_t)(skin[2] * 62 / 100));
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
         mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.010f * u),
@@ -346,8 +348,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            radius. */
         float ahh = 0.30f * u;
         mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 14, 8,
-                   (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
-                   (uint8_t)(look->shirt[2] * 88 / 100));
+                   /* 70%, NOT 84%: at 84 a sleeve is the same value as the torso and the arms read as panels of the body. */
+                   (uint8_t)(look->shirt[0] * 70 / 100), (uint8_t)(look->shirt[1] * 70 / 100),
+                   (uint8_t)(look->shirt[2] * 76 / 100));
         /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
         mk_capsule(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.30f, o.z), arad * 1.05f, arad * 0.55f, 10, 6,
