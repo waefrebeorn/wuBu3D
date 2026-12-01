@@ -70,6 +70,30 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 47. The film held one frame for 4.7 s, because a beat was also a shot
+
+Item 46 measured the edit against the reference and both numbers were bad: film2 held a single frame **4.74 s**, why
+5.66, toon 5.83, film10 5.98. A beat is one line of the voice, and the shot table was one row per beat, so a long line
+became a long freeze; the reference cuts a 5 s opening into four shots.
+
+**The fix is an edit, not a gate.** A beat whose SHOT runs past 3 s is cut at its own midpoint into two shots: same
+line, same place, same axis, second half at 0.78 of the distance -- a push-in, the cheapest cut that reads as a cut.
+The second half takes its own class in `WANT` (`<name>#2`, ask = first ask / 0.78, clamped 2.60) so the framing gate
+still compares an emitted ask with the size the frame got, and the word list is split at the same midpoint so the
+two halves do not re-caption the same words.
+
+**The first version of it cut one shot out of twenty-three.** It tested `t1 - t0` -- the VOICE span -- while the shot
+is `end - start`, and the gap to the next line belongs to the shot: a 2.0 s line routinely made a 4.0 s hold. The
+limit is on the shot span now.
+
+**Measured after:** `pace: 29 shots, 59.720 s total, mean 2.059 s, median 2.020 s, longest 2.960 s, 0 over 3 s` ->
+PASS (was 23 shots, mean 2.597, longest 4.740). `framing_gate`: 29 shots, 26 asked for a class, 0 outside 0.05,
+9 tiers, 5 close-ups (4 of them crops), 11 wides -> PASS, control fails as it must. det/size/script/overlap/pace PASS.
+
+**Still slower than the reference** (2.06 s against 1.25 s), and the difference is now the minimum shot length, not a
+hold: the shortest shot is 0.45 s and the p90 is 2.80, so the film is even rather than fast. Cutting to 1.25 s means
+cutting mid-sentence on beats that are not long -- a different edit, recorded as OPEN.
+
 ### 46. Shot length was never measured, and the tree cuts at a third of the reference rate
 
 `tools/pace.c` reads the shot table out of the generated header (not the binary, so it measures what the generator

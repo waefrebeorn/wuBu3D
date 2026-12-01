@@ -231,6 +231,7 @@ def main():
 
     beats = W.align_beats(BEATS, words)
 
+
     for i, b in enumerate(beats):
         b["start"] = 0.0 if i == 0 else b["t0"] - 0.18
         b["end"] = (beats[i + 1]["t0"] - 0.18) if i + 1 < len(beats) else (b["t1"] + 1.40)
@@ -240,6 +241,44 @@ def main():
         if i > 0:
             b["start"] = max(b["start"], beats[i - 1]["start"] + 0.45)
         b["end"] = max(b["end"], b["start"] + 0.45)
+    # THE HOLD LIMIT. A beat is one line of the voice, and a line can run five seconds; the film then holds one still
+    # frame for five seconds, which is where a short stops being cut and becomes a pause for the viewer to leave on.
+    # Measured with tools/pace.c: this film held 4.74 s, why 5.66, toon 5.83, film10 5.98, against a reference that
+    # cuts 5 s into four shots. So a beat past 3 s is CUT AT ITS OWN MIDPOINT into two shots: same line, same place,
+    # second half 0.78 of the distance -- a push-in on the same axis, which is the cheapest cut that reads as a cut
+    # and does not need a new camera. The second half gets its own class in WANT so the framing gate still compares
+    # the ask it emitted with the size the frame got.
+    # (ON SHOT SPAN, NOT VOICE SPAN: the first version cut where t1 - t0 passed 3 s, and the shot is end - start --
+    #  the gap to the next line belongs to this shot, so a 2.0 s line can still be a 4.0 s hold. One cut out of 23.)
+    HOLD = 3.0
+    PUSH = 0.78
+    cut_beats = []
+    for b in beats:
+        span = b["end"] - b["start"]
+        if span <= HOLD:
+            cut_beats.append(b)
+            continue
+        mid = b["start"] + span * 0.5
+        ws = b["text"].split()
+        half = max(1, len(ws) // 2)
+        a = dict(b)
+        a["end"] = mid
+        a["t1"] = min(b["t1"], mid)
+        a["text"] = " ".join(ws[:half])
+        c = dict(b)
+        c["start"] = mid
+        c["t0"] = max(b["t0"], mid)
+        c["text"] = " ".join(ws[half:])
+        c["wi"] = b["wi"] + half
+        c["wn"] = max(0, b["wn"] - half)
+        lx, ly, lz = b["look"]
+        c["cam"] = (lx + (b["cam"][0] - lx) * PUSH, b["cam"][1], lz + (b["cam"][2] - lz) * PUSH)
+        w0 = WANT.get(b["name"], 0.0)
+        if w0 > 0.0:
+            c["name"] = b["name"] + "#2"
+            WANT[c["name"]] = min(2.60, w0 / PUSH)
+        cut_beats += [a, c]
+    beats = cut_beats
     total = beats[-1]["end"]
 
     caps = []
