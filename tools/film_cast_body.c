@@ -153,7 +153,10 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     (void)mix;
     const float bury = 0.22f * half.y;              /* how far the garment hangs past the hip, over the trouser tops */
     mk_rbox(m, v3(c.x, c.y - bury * 0.5f, c.z), v3(half.x, half.y + bury * 0.5f, half.z),
-            0.20f * half.y, 6, col[0], col[1], col[2]);
+            0.09f * half.y, 6, col[0], col[1], col[2]);   /* 0.09, down from 0.20: a 9 cm corner radius made a visibly
+                                                            darker teal panel down the middle of the chest -- the rounded
+                                                            corner faces catch the key at a different angle from the front
+                                                            face, and at 20 it read as a bib. */
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
@@ -233,8 +236,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        invisible chair, because the torso and the legs are both 2*st and the hem covers the top 0.10 u of the leg, so only
        37% of the height was leg against a human 48%. Everything above the hip moves up by the same 0.06 u the legs gain, so
        the head-to-shoulder relation that was tuned constant by constant is untouched -- this is a lift, not a re-proportion. */
-    const float LIFT = 0.06f * u;
-    const float hy = 1.07f * u + LIFT;           /* +0.05: the collar must rise INTO the head, or a sliver of background shows between the skull and the shoulders */
+    const float LIFT = 0.12f * u;   /* 0.12: 0.06 left the legs shorter than the torso (0.72 of it, measured in frame 400) and the
+                                   figure still squatted; half the lift goes into each end of the leg capsule, so the feet stay planted */
+    const float hy = 1.07f * u + LIFT;
+    /* TORSO HALF-HEIGHT, SEPARATE FROM st. st drives where the legs start and the torso is half of the figure; one constant
+       for both means the leg-to-torso ratio cannot be changed at all, and it measured 0.72 (legs shorter than torso) in
+       frame 400 however far the pelvis was lifted. 0.30 against st's 0.34 shortens the shirt by 8 cm and leaves the legs
+       where they are -- the head comes down with the collar so the figure loses height at the top, not at the feet. */
+    const float tst = 0.30f * u;           /* +0.05: the collar must rise INTO the head, or a sliver of background shows between the skull and the shoulders */
     const float hd = 0.17f * u;           /* half a stud: limb half-width and torso half-depth */
 
     /* CONTACT PATCH. A 2 mm slab of near-black under the feet, inside the cast mesh so it moves with him and depth-tests
@@ -343,7 +352,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        was 2.1 heads across and the character read as a slab with paddles hung on it -- the "bad proportions" read, and the
        single biggest thing between this and the reference rigs, where the chest is about 1.5 heads. At 1.85 the chest is
        1.55 heads and the arms can hang from a shoulder instead of from a wall. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(1.85f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(1.85f * hd, tst, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -421,7 +430,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
         mk_rbox(m, v3(ax, o.y + 0.90f * u + LIFT - ahh - arad * 0.85f, o.z + arad * 0.20f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
-                arad * 0.10f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
+                arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
         /* A HAND, NOT A SHOVEL. It was 1.50 x 0.85 x 1.15 of the sleeve radius for one build, which is a hand twice the width of
            the arm it is on -- the note that fixed the cuff read overshot into boxing gloves. A hand is about the width of the
@@ -447,7 +456,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* OVERSIZED: at 0.99 x the torso and 1.01 x its depth the collar was smaller than the surface it was meant to
        cover, so the lit top face still showed as a bright rim all the way round it. It has to be wider and deeper
        than the torso to hide that face completely. */
-    mk_box(m, v3(o.x, o.y + hy + st + 0.010f * u, o.z), v3(1.68f * hd, 0.026f * u, hd * 0.94f),
+    mk_box(m, v3(o.x, o.y + hy + tst + 0.010f * u, o.z), v3(1.68f * hd, 0.026f * u, hd * 0.94f),
            (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
            (uint8_t)(look->shirt[2] * 66 / 100));
     /* Head: the loaf. Widened box with a real corner radius — the reference heads are not spheres and not blocks, and
@@ -457,7 +466,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        every angle, with the face geometry buried in the skull. One number, three builders, or they drift. */
     const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
-    const float hcy = o.y + 4 * st + hh - 0.01f * u + LIFT;
+    const float hcy = o.y + 4 * st + hh - 0.01f * u + LIFT - (st - tst);
     /* NO NECK CAPSULE. Three sizes tried -- 0.088, then 0.062 half-radius -- and every one reads as a yellow drip hanging
        over the collar, because a capsule centred between two boxes always shows its round side above the shirt line. This
        blocky style does not need a neck: the head sits on the collar, which is what the reference characters do. */
