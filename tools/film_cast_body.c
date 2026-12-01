@@ -348,6 +348,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 14, 8,
                    (uint8_t)(look->shirt[0] * 84 / 100), (uint8_t)(look->shirt[1] * 84 / 100),
                    (uint8_t)(look->shirt[2] * 88 / 100));
+        /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
+           something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
+        mk_capsule(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.30f, o.z), arad * 1.05f, arad * 0.55f, 10, 6,
+                   look->skin[0], look->skin[1], look->skin[2]);
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms
