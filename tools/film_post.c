@@ -67,8 +67,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        blur bled it one row into every dark shape below the horizon. Threshold up, strength down: highlights still
        glow, silhouettes stay clean. */
     pp.bloom_threshold = 0.92f;
-    pp.bloom_strength = 0.38f;   /* 1.25/0.30 was tried while chasing the chest dashes; it changed the picture and did not
-                                    remove them, so it is reverted rather than kept as an unverified change. */
+    pp.bloom_strength = 0.38f;
     pp.bloom_radius = 10;
     pp.grain = 0.006f;
     /* SATURATION, calibrated against the corpus rather than by eye. The delivered short measured 0.328 mean

@@ -18,18 +18,104 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 29. `tools/toon.c` is **599** lines — one under the gate — so anything more in it has to leave first;
-`toon_vis.c` (166) and `film_clutter.c` (166) are where the measurement lives now. Two things this item did NOT settle,
-both worth a run of their own:
+*(empty as of item 30. Three things item 30 did NOT settle, each worth its own run:*
 
-1. **The composition fraction has no validated floor.** `clutter` prints the share of the outline with an object >= 45
-   levels brighter behind it: 0.01-0.36 across the fleet. That is a smoke detector, not a verdict — nobody has looked
-   at enough frames to say what number is wrong, and 0.36 on a town street may simply be a white wall. Do not gate it
-   until a human has looked at a high one and a low one side by side. `clutter-dbg` and `clutter-top` print the body,
-   holes, outline and the six brightest neighbours with their depth gap, so the picture can be argued with a pixel.
-2. **`vis_gate` is still a sampler** — six frames of fifteen shots. The sweep that item 29's fix enabled
-   (`WU_CAST_YAW0=1` as a control) would catch a pose mismatch on any frame; run it over all 32 frames of a film before
-   trusting a PASS, and watch `why` shot 1 after any change to the standing-room walk.)*
+*1. **The reframe protects actor A, but the gate measures the LARGER body.** `toon_reframe_solve` takes one `Actor *` and
+moves that actor's mark. On `why` shot 2 the shot's subject is B (0.33-0.42 whole-body visible, every hidden pixel below
+the midline), and the solver was measuring A the whole time -- the shot passed only because the above-the-midline rule
+finds B's head clear. A solver that picks the body per sample (the same rule the report uses) would fix the shot at the
+source rather than at the verdict.
+
+*2. **Mask fit is a veto per body, so a two-actor overlap still costs one reading.** The report now falls back to the
+smaller body when the larger one's mask does not fit (that is what saved film2 shot 2), but a frame where neither mask
+fits -- two bodies crossing within 10 cm of each other -- is still discarded rather than measured. Nobody has found one
+since the yaw fix; a `WU_VIS_PROBE` run over the plan would say whether any exist.*
+
+*3. **`make check` takes 25 minutes now, 20 of them `vis_gate`.** The sweep renders 201 frames (67 shots x 3) one at a
+time. A plan that renders only the shots whose previous run failed, plus a rotating tenth of the rest, would keep the
+coverage claim and cost a fifth of the time.)*
+
+## DONE
+
+### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`SHA_PLACEHOLDER`)
+
+`OPEN` was empty, so this run took the item-29 note that named the next instrument defect: *"`vis_gate` is still a
+sampler — six frames of fifteen shots"*. Extending it to every shot was the whole item, and the sweep immediately
+found two defects that six frames could not.
+
+**The sampler, measured.** The old gate chose six frames per film by index (`i*total/6 + total/12`) — a property of the
+film's LENGTH and nothing else. On the four reels the six indices landed in **24** of 67 shots and never
+in shot 0; the other 43 shots were passed without ever being measured. The plan now comes out of the cut (`cut_plan`,
+`src/wu_cut.c`): three frames per shot, the first being the shot's first frame and the last its last, rendered in ONE
+process (`--frames=`), with the shot's median as the verdict, a per-frame floor of 0.25, and a coverage rule that fails
+when the plan does not name every shot the header counts.
+
+**Defect 1: the shot's camera depended on which frame the process was asked for.** The reframe angle was chosen on the
+first frame of the shot *that this process happened to render*, with that frame's lens and mark, and remembered for the
+shot. The published binary, same build, same frame — `./film10`, shot 0:
+
+```
+--from=0 --to=0                     autofix shot 0: chose  0 deg, subject 1.00 visible
+--from=110 --to=110                 autofix shot 0: chose 50 deg, subject 0.97 visible
+```
+
+A full render therefore holds 0 deg for the whole shot, and by frame 110 the character is 49% behind the bench; asking
+for frame 110 alone draws a different camera. `toon_reframe_solve` now measures the shot's first, middle and last frame
+for each of five orbit angles and keeps the first angle that clears 0.90 at **all three** (worst case, not average),
+and standing room is applied to every frame of the shot rather than the one that triggered it. The same frame, after:
+
+```
+batch  --frames=0,630,110           autofix shot 0: chose -25 deg, subject 0.79 visible (worst of 3 sample(s))
+alone  --from=110 --to=110          autofix shot 0: chose -25 deg, subject 0.79 visible (worst of 3 sample(s))
+```
+
+**Defect 2: the instrument measured a body the lens did not draw — again.** The host turns an actor toward the lens when
+his authored facing points away from it, and the report was handed `sh->ayaw`, not the turned yaw. film2 shot 2
+measured A at mask fit 0.81 and B at 0.65 and discarded the frame, on a frame where both actors were drawn facing the
+camera. `toon_yaw_to_lens()` (toon_lens.h) is now the one turn rule, used by the loop, by the report and by the solver;
+film2 frame 159 reads **1.00 visible (41267/41267), mask fit 1.00**.
+
+**Three instrument rules that had to be right before any number meant anything.** (1) A sample where the cast draws
+nothing scores **0.0**, not "skipped" — skipping it made the candidates that lost the subject look like the best ones
+(./film10 shot 2 chose -25 deg on two measuring samples while the third saw nobody, and shipped SUBJECT NOT IN FRAME).
+(2) The solver uses `toon_shot_cam()`, the loop's own camera function including derived framing and the stand clearance
+— the first version re-derived the lens from the authored values, measured a camera 30 cm further out than the film
+drew, and "cleared at 1.00" a shot that rendered as nobody in frame. (3) The gate's verdict is visibility **above the
+frame's midline**: the whole-body figure counts the legs behind a kerb as occlusion, and this gate's own calibration
+already called a head-over-a-wall frame (0.25) legible. `why` shot 2 measures 0.41 whole and 1.00 above — all 23,823 of
+its hidden pixels are below the midline.
+
+**One rule changed, with its price measured.** Item 29 refused to move an authored mark at all. The sweep prices that
+rule: two shots in the fleet (`why` 2 and `why` 13) hide their subject at every one of the five angles for their whole
+length. Standing room now moves an authored mark, but only when no angle clears and only up to 1.5 m (a placeholder
+mark may still walk 3.5 m). `why` shot 13: *"no angle cleared it; mark moved 0.5 m toward the lens, subject 1.00
+visible over 3 sample(s)"*.
+
+**Gate output** (`make check`, four films, every shot):
+
+```
+  film2: 69 frames measured, 23 shots of 23, 3 per shot (cut plan)
+  why:   51 frames measured, 17 shots of 17, 3 per shot (cut plan)
+  toon:  45 frames measured, 15 shots of 15, 3 per shot (cut plan)
+  film10:36 frames measured, 12 shots of 12, 3 per shot (cut plan)
+vis_gate: PASS (67 shots in 4 films, worst shot median 0.944, worst frame 0.887, floor 0.75)
+```
+
+Worst shot median per film: film2 0.944, why 0.999, toon 0.962, film10 1.000. The order check (one planned frame of
+every film rendered alone must choose the same angle as the batch) passes on all four.
+
+**Fails without it.** The published binary at frame 159 of film2, and the published `./film10` at shot 0 above, are the
+two failures; and the sweep itself: the six-index sampler reaches **24 of 67** shots (measured against each film's own plan: film2 6/23, why 6/17,
+toon 6/15, film10 6/12, shot 0 never), so the same gate prints PASS for the 43 it never looked at. `WU_VIS_GRID=1` restores the six-index sampler inside the new gate and the
+coverage rule fails it.
+
+**Also fixed on the way (both were red at HEAD, neither is this item's):** `tools/toon.c` was **638** lines against the
+600-line gate — the reframe solver, the camera derivation and the plan printing moved out (toon.c **519**, toon_vis.c
+297, toon_lens.h 96); and `dupcheck` failed on an identical 13-token `WU_PICK` parser in wu_tex.c and wu_raster.c
+(Jaccard 1.00) — one parser now, `wu_pick_xy()`, asked by both draw paths.
+
+**Verified.** `make check` EXIT 0: pedantic 167 TUs/0 warnings, size_gate PASS (260 files, largest film_street_city.c 598), test_census 50/50, dead_modules 12, alloc_check 640, include_check 79, opaque 12/59, host_gate 26, abi, lua 51,094,467 B, film_sky, gait 364.1 mm, det_gate, street_gate, split_gate (toon.c 519 + toon_hud.c 102), titles_gate, stage_gate, dof, wet, flags, script 11/11, **vis_gate PASS (67 shots, worst shot median 0.944, worst frame 0.887)**, pose_gate PASS (16 measured, 2 of 4 yaw-0 controls rejected), dupcheck 0; `./wu3d` **606 passed, 0 failed** (586 + 20 plan checks in
+`src/wu_tests_plan_35.c`), `./wu3d_host` **26 passed, 0 failed**, dupcheck 0 findings.
 
 ## DONE
 

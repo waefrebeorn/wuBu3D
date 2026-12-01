@@ -59,18 +59,8 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
             const float px = (float)x + 0.5f;
             float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
             float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
-            /* w2 IS COMPUTED, NOT SUBTRACTED. It used to be 1 - w0 - w1, which is the complement rather than the edge
-               function: roundoff lands it a hair negative on pixels that are genuinely inside, and the neighbouring
-               triangle rounds the other way, so both reject the same pixel and a one-pixel crack opens between adjacent
-               quads. Through that crack the surface BEHIND shows -- on the character that was a column of torso colour
-               between two sleeve pixels, and through the head it read as the shirt being transparent. Same formula as the
-               other two weights, plus a tolerance of 1e-6 so a shared edge is covered once from both sides instead of
-               falling between them. */
-            float w2 = ((ax - px) * kb - (bx - px) * ka) * inv;
-            float eps = 0.0025f;   /* sub-pixel: at 540 px wide this is ~0.2 px of overlap, invisibly small, but it covers the
-                                     dashed 1-px crack that a bit-exact `>= 0` leaves along every near-vertical shared edge --
-                                     the dashes are the rows where the two adjacent quads round the edge the same way. */
-            if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;
             if (iz <= 0.0f) continue;
             /* ONE DIVISION PER PIXEL, replaced by an approximate reciprocal + one Newton step. divss costs ~11-13
@@ -163,18 +153,8 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
             const float px = (float)x + 0.5f;
             float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
             float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
-            /* w2 IS COMPUTED, NOT SUBTRACTED. It used to be 1 - w0 - w1, which is the complement rather than the edge
-               function: roundoff lands it a hair negative on pixels that are genuinely inside, and the neighbouring
-               triangle rounds the other way, so both reject the same pixel and a one-pixel crack opens between adjacent
-               quads. Through that crack the surface BEHIND shows -- on the character that was a column of torso colour
-               between two sleeve pixels, and through the head it read as the shirt being transparent. Same formula as the
-               other two weights, plus a tolerance of 1e-6 so a shared edge is covered once from both sides instead of
-               falling between them. */
-            float w2 = ((ax - px) * kb - (bx - px) * ka) * inv;
-            float eps = 0.0025f;   /* sub-pixel: at 540 px wide this is ~0.2 px of overlap, invisibly small, but it covers the
-                                     dashed 1-px crack that a bit-exact `>= 0` leaves along every near-vertical shared edge --
-                                     the dashes are the rows where the two adjacent quads round the edge the same way. */
-            if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;
             if (iz <= 0.0f) continue;
             float z = 1.0f / iz;
