@@ -115,14 +115,22 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
        bench, so the horizontal thigh merged into the shadow line and the figure read as STANDING BEHIND the bench rather
        than sitting on it -- the user's original complaint, still true in the render despite correct geometry. */
     const float pants[3] = { 0.27f, 0.31f, 0.42f };
-    NS(-0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);   /* thighs, forward over the seat edge */
-    NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
-    NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);   /* shins */
-    NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);
+    /* THE THIGHS WERE UNDER THE SEAT. seat_top is the bench slab's CENTRE and the thighs were authored at seat_top - 0.07
+       with a 0.13 height, so they began 0.135 below the seat and ended 0.005 below it: the slab was drawn OVER his lap and
+       the only thing a camera could see was a torso resting on a bench, i.e. a squat. A thigh goes ON the seat (seat_top +
+       0.055, 0.13 tall, so its underside is inside the slab and its top is 4 cm proud of it, which is a person's weight on
+       a slat), and the shin hangs from that knee to the pavement: 0.02 to 0.40 is seat_top - 0.15 with a 0.38 height. At
+       seat_top - 0.30 with a 0.34 height the shins started 11 cm UNDER the pavement. */
+    NS(-0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);  /* thighs, on the seat, forward over its edge */
+    NS( 0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
+    NS(-0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);   /* shins, knee to pavement */
+    NS( 0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);
     NS(0.0f, seat_top + 0.34f, 0.02f, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
                                                                           square box with a head on it */
-    NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);  /* arms, against the torso */
-    NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);
+    /* the same one-value-step sleeve the standing crowd got: arms in the torso's own colour are not arms */
+    const float sle2[3] = { shirt[0] * 0.88f, shirt[1] * 0.88f, shirt[2] * 0.88f };
+    NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);   /* arms, against the torso */
+    NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);
     NS(-0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
     NS( 0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);
     NS(0.0f, seat_top + 0.84f, 0.02f, 0.40f, 0.38f, 0.34f, skin);      /* head */
