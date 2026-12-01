@@ -38,7 +38,7 @@ wall-clock threshold in a unit test fails on a busy box and says nothing about t
 
 ## DONE
 
-### 41. The overlap fix was published, then a mirror publish deleted it; the queue still said DONE — DONE (`__DOCSHA__`)
+### 41. The overlap fix was published, then a mirror publish deleted it; the queue still said DONE — DONE (`65cbf6b`)
 
 **The defect was not in the engine. It was in the record.** `OPEN` was empty, so this run looked for a defect the tree
 proves. The tree proved one immediately: item 32's work is not in the published tree at all.
@@ -337,7 +337,7 @@ tools/vis_gate.sh       per-run scratch directory
 Makefile                subject_gate + subjectctl
 ```
 
-Commit: `__DOCSHA__` (docs and the above fixes). The item's code first landed as `5a5c580`.
+Commit: `65cbf6b` (docs and the above fixes). The item's code first landed as `5a5c580`.
 
 ### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`2140a13`)
 
