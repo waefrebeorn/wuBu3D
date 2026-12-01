@@ -167,7 +167,7 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     {
         const float y0 = c.y - half.y - 0.10f * half.y;          /* hem, below the trouser tops */
         const float hgt = 2.0f * half.y + 0.10f * half.y;        /* top stays where the collar expects it */
-        const float prof[4][3] = { { 0.00f, 0.80f, 0.86f }, { 0.55f, 0.94f, 0.97f },
+        const float prof[4][3] = { { 0.00f, 0.94f, 0.97f }, { 0.55f, 0.98f, 0.99f },
                                    { 0.80f, 1.00f, 1.00f }, { 1.00f, 0.98f, 0.99f } };
         mk_loft_prof(m, v3(c.x, y0, c.z), hgt, prof, 4, half.x, half.z, 20, 5, col[0], col[1], col[2]);
     }
@@ -246,7 +246,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mesh_init(m);
     const float u = s;
     const float st = 0.34f * u;           /* one stud */
-    const float hy = 1.07f * u;           /* +0.05: the collar must rise INTO the head, or a sliver of background shows between the skull and the shoulders */
+    /* THE PELVIS SITS 6 cm HIGHER THAN THE OLD RIG. Measured on the contact sheet: every figure read as squatting on an
+       invisible chair, because the torso and the legs are both 2*st and the hem covers the top 0.10 u of the leg, so only
+       37% of the height was leg against a human 48%. Everything above the hip moves up by the same 0.06 u the legs gain, so
+       the head-to-shoulder relation that was tuned constant by constant is untouched -- this is a lift, not a re-proportion. */
+    const float LIFT = 0.06f * u;
+    const float hy = 1.07f * u + LIFT;           /* +0.05: the collar must rise INTO the head, or a sliver of background shows between the skull and the shoulders */
     const float hd = 0.17f * u;           /* half a stud: limb half-width and torso half-depth */
 
     /* CONTACT PATCH. A 2 mm slab of near-black under the feet, inside the cast mesh so it moves with him and depth-tests
@@ -320,9 +325,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            torso's bottom cap sat at hy - st = 0.73u: a 0.04u band of background and shadow straight across the hips, which
            reads as the body having vanished between shirt and trousers. Extending the leg upward rather than dropping the
            torso keeps the collar-to-head relation the head constants were tuned against. */
-        float lhh = st - lrad - 0.04f * u;
+        float lhh = st - lrad - 0.04f * u + LIFT * 0.5f;   /* half the lift each way: the capsule's bottom stays on the ground */
         if (lhh < 0.02f * u) lhh = 0.02f * u;
-        mk_capsule(m, v3(lx, o.y + st - 0.02f * u, o.z), lrad, lhh, 20, 10,
+        mk_capsule(m, v3(lx, o.y + st - 0.02f * u + LIFT * 0.5f, o.z), lrad, lhh, 20, 10,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
@@ -413,7 +418,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
         float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+        mk_capsule(m, v3(ax, o.y + 0.90f * u + LIFT, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
                       poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
@@ -431,7 +436,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.62f, o.z + arad * 0.20f),
+        mk_rbox(m, v3(ax, o.y + 0.90f * u + LIFT - ahh - arad * 0.62f, o.z + arad * 0.20f),
                 v3(arad * 0.98f, arad * 0.62f, arad * 0.88f),
                 arad * 0.10f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
@@ -440,7 +445,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
            so there is no wrist band, 0.20 arad forward so it hangs in front of the wrist, and a thumb at 0.30 on the inner
            face. If it needs to be bigger than this to read, the arm is what is wrong, not the hand. */
-        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.90f * u - ahh - arad * 0.68f, o.z + arad * 0.42f),
+        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.90f * u + LIFT - ahh - arad * 0.68f, o.z + arad * 0.42f),
                 v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
                 (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
                 (uint8_t)(look->skin[2] * 58 / 100));
@@ -469,7 +474,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        every angle, with the face geometry buried in the skull. One number, three builders, or they drift. */
     const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
-    const float hcy = o.y + 4 * st + hh - 0.01f * u;
+    const float hcy = o.y + 4 * st + hh - 0.01f * u + LIFT;
     /* NO NECK CAPSULE. Three sizes tried -- 0.088, then 0.062 half-radius -- and every one reads as a yellow drip hanging
        over the collar, because a capsule centred between two boxes always shows its round side above the shirt line. This
        blocky style does not need a neck: the head sits on the collar, which is what the reference characters do. */
