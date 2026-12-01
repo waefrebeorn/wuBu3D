@@ -277,6 +277,25 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
     mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
 
+    /* PELVIS. The torso's bottom cap faces straight down, so it takes no key light and renders near-black: a dark band
+       under the shirt that reads as the body having vanished at the waist. The leg capsules cannot cover it -- the torso is
+       2.20 hd wide and the legs are two 1.24 hd cylinders with air outside them. A trouser-coloured block fills the band
+       with cloth, so the eye sees shirt, then trousers, then legs, with no void between. */
+    /* HEIGHT IS THE WHOLE ARGUMENT. st is a HALF-height (0.34u), so the hips sit at hy - st = 0.73u, not at st. The first
+       attempt centred the block on st - 0.01u and it rendered as a bright bar across the knees. Spans 0.64u..0.76u here:
+       it overlaps the torso's bottom cap (0.73u) and the leg tops (0.75u) and draws nothing below the hip line. */
+    /* WIDER THAN THE SHIRT'S HEM, WHICH IS THE POINT. A pelvis narrower than the torso's bottom ring is hidden inside it and
+       leaves the unlit bottom cap on show: a near-black band under the shirt that reads as a hole. At 1.95 hd against the
+       torso's 1.89 hd bottom ring, the trousers wrap the hem from every angle, so the band is trouser cloth and the shirt
+       reads as tucked in. */
+    /* A LOFT, NOT A BOX: hips taper. The box version filled the void correctly and then read as a bench the character was
+       standing behind, because its top face was a flat shelf wider than the shirt hem. Widest at 55% of its height and
+       tapering to 72% at the top, it goes UNDER the shirt hem instead of sticking out below it. */
+    static const float hip_prof[3][3] = { { 0.00f, 0.94f, 0.94f }, { 0.55f, 1.00f, 1.00f }, { 1.00f, 0.72f, 0.80f } };
+    mk_loft_prof(m, v3(o.x, o.y + hy - st - 0.075f * u, o.z), 0.150f * u, hip_prof, 3, 1.95f * hd, 0.95f * hd,
+                 20, 5, (uint8_t)(look->pants[0] * 98 / 100), (uint8_t)(look->pants[1] * 98 / 100),
+                 (uint8_t)(look->pants[2] * 98 / 100));
+
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float lx = o.x + (float)s2 * hd;
@@ -291,7 +310,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* CAPSULE leg, same language as the arm: a limb is a tube with a rounded end, not a slab. The box leg had a
            hard 90-degree bottom edge that read as the character being cut off at the shin. */
         float lrad = hd * 0.62f;
-        float lhh = st - lrad;
+        /* +0.06u, SO THE LEG ENTERS THE TORSO. With lhh = st - lrad the leg's top sat at 2*st + 0.01u = 0.69u while the
+           torso's bottom cap sat at hy - st = 0.73u: a 0.04u band of background and shadow straight across the hips, which
+           reads as the body having vanished between shirt and trousers. Extending the leg upward rather than dropping the
+           torso keeps the collar-to-head relation the head constants were tuned against. */
+        float lhh = st - lrad + 0.06f * u;
         if (lhh < 0.02f * u) lhh = 0.02f * u;
         mk_capsule(m, v3(lx, o.y + st + 0.01f * u, o.z), lrad, lhh, 14, 8,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
