@@ -6,6 +6,21 @@
 
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
 static int pick_x_px = -1, pick_y_px = -1;
+/* THE PICK PIXEL, ONCE. wu_raster.c had its own copy of this parser for the mesh path, which dupcheck scored as an
+   identical body -- 13 tokens, Jaccard 1.00 -- and two copies of a lazily-parsed environment variable is two answers
+   to "is a pick active". The textured path owns the state; the mesh path asks. */
+int wu_pick_xy(int *x, int *y)
+{
+    if (pick_x_px == -1) {
+        pick_x_px = pick_y_px = -2;
+        const char *e = getenv("WU_PICK");
+        if (e && sscanf(e, "%d,%d", &pick_x_px, &pick_y_px) != 2) pick_x_px = pick_y_px = -2;
+    }
+    if (pick_x_px < 0) return 0;
+    if (x) *x = pick_x_px;
+    if (y) *y = pick_y_px;
+    return 1;
+}
 static void pick_parse(void)
 {
     if (pick_x_px != -1) return;

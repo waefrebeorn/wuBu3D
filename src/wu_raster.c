@@ -1,27 +1,19 @@
 /* wu_raster implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_raster.h"
+#include "wu_tex.h"
 #include <stdlib.h>
 #include <stdio.h>
 
-/* `WU_PICK=x,y` for the MESH path. The textured path has had this since it identified a facade 25 m away; the mesh path --
-   cast bodies, box meshes, anything drawn as triangles -- did not, so picking inside a red panel returned the road BEHIND it
-   and the panel stayed unidentified. */
-static int pick_x_px = -1, pick_y_px = -1;
-static void pick_parse_r(void)
-{
-    if (pick_x_px != -1) return;
-    pick_x_px = pick_y_px = -2;
-    const char *e = getenv("WU_PICK");
-    if (e && sscanf(e, "%d,%d", &pick_x_px, &pick_y_px) != 2) pick_x_px = pick_y_px = -2;
-}
+/* WU_PICK for the MESH path. The parser and the state live in wu_tex.c (wu_pick_xy): a second copy of it here was an
+   identical body -- dupcheck scored it 13 tokens, Jaccard 1.00 -- and two copies of a lazily-parsed variable can
+   disagree about whether a pick is active. */
 #include <string.h>
 
 
 void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t col[3], int alpha,
                         int two_sided, int flat)
 {
-    pick_parse_r();
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
     if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
     float ax, ay, bx, by, cx, cy, az, bz, cz;
@@ -88,7 +80,8 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;
             f->zb[i] = z;
-            if (pick_x_px >= 0 && x == pick_x_px && y == pick_y_px)
+            int pkx = 0, pky = 0;
+            if (wu_pick_xy(&pkx, &pky) && x == pkx && y == pky)
                 fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
                         col[0], col[1], col[2], (double)z,
                         (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
@@ -188,7 +181,8 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;
             f->zb[i] = z;
-            if (pick_x_px >= 0 && x == pick_x_px && y == pick_y_px)
+            int pkx = 0, pky = 0;
+            if (wu_pick_xy(&pkx, &pky) && x == pkx && y == pky)
                 fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
                         col[0], col[1], col[2], (double)z,
                         (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),

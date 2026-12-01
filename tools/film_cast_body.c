@@ -306,6 +306,17 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        reference rigs do and what the person looks like. */
 
 
+    /* THE HOLE UNDER THE SHIRT, which is what "hollow chest" has been all along. The shirt is a closed loft whose
+       BOTTOM CAP carries a (0,-1,0) normal, so the back-face test culls it for any lens above the hem -- and the lens is
+       always above the hem. With nothing behind it the cull leaves a real opening: through the shirt's open bottom you
+       see straight out to the pavement between the legs, and the torso reads as a shell floating over two posts. The
+       caps of every other primitive were fine because they were never the only thing covering a gap. A crotch gusset
+       plugs the opening with body instead of papering it: trousers colour, spanning the hem's full width, sitting just
+       under the shirt so it reads as the shadowed inside of the garment. */
+    mk_box(m, v3(o.x, o.y + hy - st + 0.030f * u, o.z), v3(0.92f * hd, 0.055f * u, 0.54f * hd),
+           (uint8_t)(look->pants[0] * 100 / 100), (uint8_t)(look->pants[1] * 100 / 100),
+           (uint8_t)(look->pants[2] * 100 / 100));
+
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float lx = o.x + (float)s2 * hd;
@@ -392,7 +403,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.24f * hd;
+        float ax = o.x + (float)s2 * 2.05f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */

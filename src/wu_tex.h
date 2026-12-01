@@ -60,4 +60,8 @@ int tex_quad_uv(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const flo
    (6, 1.8, 1.3) makes the lit texels 6x white and the dark field stay dark. One interpolator serves both modes. */
 int tex_quad_emit(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, const float tint[3], int two_sided);
 
+/* The WU_PICK=x,y pixel, parsed once: 1 when a pick is active (x,y filled), 0 otherwise. One parser and one state for
+   both draw paths -- the textured one here and the mesh one in wu_raster.c. */
+int wu_pick_xy(int *x, int *y);
+
 #endif /* WU_WU_TEX_H */
