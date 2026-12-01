@@ -99,19 +99,23 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
     const float hub[3]    = { 0.44f, 0.45f, 0.46f };   /* 0.44, down from 0.62: at 0.62 the hubcap was the brightest thing on the
                                                        vehicle and read as a marshmallow stuck to the wheel. A wheel is mostly tyre. */
     const float bumper[3] = { 0.70f, 0.70f, 0.68f };
-    float L = 4.10f, W = 1.78f;
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.66f, z), v3(W, 0.72f, L), paint, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.20f, z - facing * 0.15f), v3(W * 0.84f, 0.60f, L * 0.44f), glassc, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.51f, z - facing * 0.15f), v3(W * 0.80f, 0.12f, L * 0.40f), paint, 0);
+    /* A CAR IS 1.5 m TALL AND THIS ONE WAS 0.72. The extents here are FULL, not half, so body height 0.72 with a 0.60 cabin
+       on top of it made a 1.32 m slab whose roof sat at the driver's chest -- it read as a red bench with wheels, which is
+       what "the car looks odd" meant. Real hatchback: body 0.80 over the sills, cabin 0.58 above that, roof to 1.52, wheels
+       0.62 with the hub 0.19. Length 4.20, width 1.78, wheelbase 2.60. */
+    float L = 4.20f, W = 1.78f;
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.60f, z), v3(W, 0.80f, L), paint, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.19f, z - facing * 0.15f), v3(W * 0.84f, 0.58f, L * 0.45f), glassc, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.47f, z - facing * 0.15f), v3(W * 0.82f, 0.10f, L * 0.42f), paint, 0);
     /* bumpers at both ends: the strongest horizontal light line on a car seen from the side */
     for (int i = 0; i < 2; ++i)
         film_street_box_quads(f, cam, &s->wall_tex,
                               v3(x, 0.42f, z + (i ? 1 : -1) * (L * 0.49f)), v3(W * 0.94f, 0.16f, 0.10f), bumper, 0);
     for (int i = 0; i < 4; ++i) {
-        float wx = x + (i & 1 ? 1 : -1) * (W * 0.50f);
+        float wx = x + (i & 1 ? 1 : -1) * (W * 0.48f);
         float wz = z + (i & 2 ? 1 : -1) * (L * 0.31f);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.30f, wz), v3(0.20f, 0.60f, 0.64f), tyre, 0);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.085f : -0.085f), 0.30f, wz),
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.31f, wz), v3(0.22f, 0.62f, 0.62f), tyre, 0);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.095f : -0.095f), 0.31f, wz),
                               v3(0.06f, 0.19f, 0.19f), hub, 0);   /* 2 cm proud of the tyre face, not 5 mm: at 12 m a 5 mm
                                                                      gap is inside the depth buffer's precision and the hub
                                                                      and the tyre fought pixel by pixel -- the white speckle

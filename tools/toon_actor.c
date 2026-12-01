@@ -176,11 +176,15 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
        passed while half its shoulders hung outside -- frame 900 shipped actor B cropped down his right side for exactly
        this. 0.42 m is half a shoulder span at this rig's scale; both edges have to be inside too. */
     for (int side = -1; side <= 1; side += 2) {
-        V3 edge = cam_view(&c, v3(x + 0.42f * (float)side, 1.05f, z));
+        /* 0.48 m AT 1.25 m UP, NOT 0.42 m AT 1.05. The widest thing on this rig is not the hips, it is the two box sleeves, which
+           reach 0.50 m from the centre line at chest height -- so the old probe tested the narrow part of the body and passed
+           shots where the sleeve was cut. 0.42 m at 1.05 m is a bare torso; the actor wears arms. Slack cut from 12% to 6%
+           as well: frame 720 shipped with his right sleeve outside the frame on a 12% graze. */
+        V3 edge = cam_view(&c, v3(x + 0.48f * (float)side, 1.25f, z));
         float ex, ey, ez;
         cam_project(&c, edge, &ex, &ey, &ez);
         if (ez < 0.4f) return 0;
-        if (ex < (float)c.w * -0.12f || ex > (float)c.w * 1.12f) return 0;   /* 12% of slack: a body may graze the edge, it may not lose a third of itself */
+        if (ex < (float)c.w * -0.06f || ex > (float)c.w * 1.06f) return 0;   /* 6%: a body may graze the edge, it may not lose a sleeve */
     }
     return hf >= 0.15f && hf <= 0.92f;
 }
