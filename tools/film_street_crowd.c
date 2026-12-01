@@ -66,11 +66,16 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        0.58 half-width -- so every crowd figure in every shot was a shirt-coloured box with a head, and the arms, hands and
        shoulders existed only inside it. Same failure as the lead's arms, found the same way. At 0.70 they clear the torso
        by 0.12 and still overlap the shoulder. */
-    NP(-0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);          /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
+    /* ARMS IN A SLEEVE, NOT IN THE SHIRT. The geometry was right and the arms still did not exist on screen: a citizen
+       behind the hot dog stand's counter showed as a blue box with a head, because the sleeve was the torso's own colour
+       and the counter hid the only part that would have broken the silhouette. 88% of the shirt is one value step down --
+       it does not read as a different garment, it reads as a limb that turns the corner. */
+    const float sleeve[3] = { shirt[0] * 0.88f, shirt[1] * 0.88f, shirt[2] * 0.88f };
+    NP(-0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
                                                                     39 cm clear of the body on each side, so every citizen read as a
                                                                     torso with two sticks hanging in the air beside it. 0.355 is the
                                                                     torso's half-width plus half an arm. */
-    NP( 0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, shirt);
+    NP( 0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, sleeve);
     NP(-0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);           /* hands */
     NP( 0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
