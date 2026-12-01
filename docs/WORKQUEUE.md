@@ -18,24 +18,154 @@ Rules:
 
 ## OPEN
 
-*(empty as of item 30. Three things item 30 did NOT settle, each worth its own run:*
+*(empty as of item 31. Three things items 30 and 31 did NOT settle, each worth its own run:*
 
-*1. **The reframe protects actor A, but the gate measures the LARGER body.** `toon_reframe_solve` takes one `Actor *` and
-moves that actor's mark. On `why` shot 2 the shot's subject is B (0.33-0.42 whole-body visible, every hidden pixel below
-the midline), and the solver was measuring A the whole time -- the shot passed only because the above-the-midline rule
-finds B's head clear. A solver that picks the body per sample (the same rule the report uses) would fix the shot at the
-source rather than at the verdict.
+*1. **Mask fit is a veto per body, so a two-actor overlap still costs one reading.** The report falls back to the
+smaller body when the larger one's mask does not fit (that is what saved film2 shot 2), and the solver now picks with
+the same rule, but a frame where neither mask fits -- two bodies crossing within 10 cm of each other -- is still
+discarded rather than measured. Nobody has found one since the yaw fix; a `WU_VIS_PROBE` run over the plan would say
+whether any exist.*
 
-*2. **Mask fit is a veto per body, so a two-actor overlap still costs one reading.** The report now falls back to the
-smaller body when the larger one's mask does not fit (that is what saved film2 shot 2), but a frame where neither mask
-fits -- two bodies crossing within 10 cm of each other -- is still discarded rather than measured. Nobody has found one
-since the yaw fix; a `WU_VIS_PROBE` run over the plan would say whether any exist.*
+*2. **`make check` takes about 35 minutes now, 30 of them `vis_gate` and `subject_gate`.** The two sweeps render 201
+frames each -- and since item 31 each solve also draws both bodies into its probe, three samples per shot per angle --
+one at a time on one core. A plan that renders only the shots whose previous run failed, plus a rotating tenth of the
+rest, would keep the coverage claim and cost a fifth of the time; so would letting the two gates share one pass.*
 
-*3. **`make check` takes 25 minutes now, 20 of them `vis_gate`.** The sweep renders 201 frames (67 shots x 3) one at a
-time. A plan that renders only the shots whose previous run failed, plus a rotating tenth of the rest, would keep the
-coverage claim and cost a fifth of the time.)*
+*3. **Two reds belong to the session that owns `film_street_city.c` and `wu_shade.c`, not to an item.**
+`tools/film_street_city.c` is **610** lines against the 600-line gate (it grew from 601 while item 31 was written), so
+`make check` stops at `size_gate` before any visibility gate runs; and `./wu3d` is **605 passed, 1 failed** because
+`shade_pixel` multiplies the rim by `0.0f` ("OFF. At 0.06 it still drew a dotted cyan line wherever two facets meet")
+while twelve checks in `wu_tests_shade_10.c` still assert the 0.18 gain (0.000 against a wanted 45.900). Either the
+file splits and the rim comes back at a gain that does not stitch, or the checks retire with the decision written
+down; neither can be fixed mechanically, which is why two runs have left them.)*
 
 ## DONE
+
+### 31. The solver protected actor A while the gate graded actor B — DONE (`5a5c580`)
+
+`OPEN` was empty, and its first note named this exact defect: *"the reframe protects actor A, but the gate measures
+the LARGER body ... A solver that picks the body per sample (the same rule the report uses) would fix the shot at the
+source rather than at the verdict."* The note was right, and the damage was larger than it could see: the solver was
+scoring the wrong person on **24 of the fleet's 67 shots**, and on one of them printing **0.00** for a frame its own
+verdict read 1.00.
+
+**Measured before anything was built.** Three samples per shot (the cut plan), the published binary, the autofix
+line beside the vis line of the same frame:
+
+```
+why  shot 3    chose -25 deg, subject 0.93    frames: B 1.00, B 1.00, A 0.94
+why  shot 4    chose -50 deg, subject 0.93    frames: B 1.00, B 1.00, A 0.94
+toon shot 5    chose -50 deg, subject 1.00    frames: B 1.00, B 1.00, B 1.00
+toon shot 13   chose -50 deg, subject 1.00    frames: B 1.00, B 1.00, B 1.00
+toon shot 14   chose   0 deg, subject 0.00    frames: B 1.00, B 1.00, B 1.00
+```
+
+The last row cannot be argued with: `./toon` shot 14's search printed ZERO visible for a shot whose every measured
+frame read actor B at 1.00. The body it was staring at is not the body in the frame. The camera paid for it too:
+seven `toon` shots kept a 50-degree orbit (0, 2, 4, 5, 9, 11, 13) whose subject was already fully visible, because
+the search was solving for the other character.
+
+**What was built.** Four rules, each an existing answer moved to where both instruments can use it:
+
+1. **`toon_vis_measure()`** measures BOTH bodies in one finished frame (the two `cast_visibility` calls and the 95%
+   "camera inside the body" cap), and **`toon_vis_pick()`** is the rule that says whose number a verdict describes:
+   the larger drawn body, fit as a veto per body, the smaller one when only it fits. Report and solver call the same
+   two functions, so they cannot pick different people for the same frame.
+2. **`toon_cast_place()`** (`toon_lens.h`) is the loop's staging as a pure function: A on his authored path, B on the
+   shot's look point, the standing-room offset on the protected body's mark, B kept a shoulder's width from A, and the
+   >15 m placeholder snap. The solver had never placed B at all.
+3. **The solver's probe is now the frame the film draws.** It used to be a set with no cast in it: the mask-fit check
+   had no body to agree with (so the pick's phantom fallback could never fire there), and one actor's silhouette
+   counted as visible where the other body stood in front. Both bodies are drawn into the probe at the yaw the lens
+   will draw them; that is also why solver and frame now agree to 0.01 instead of 0.06.
+4. **The decision is applied to the cast the solver measured.** `out->who` names the body whose mark carries the
+   standing-room offset; `out->vis_who` names the body the printed number belongs to. They are different facts
+   whenever the walked body is not the worst sample's pick (`toon` shot 7 walks B and scores A at u 0.00), and
+   conflating them was a live bug in the first version of this fix: the loop moved A's mark while the solver had
+   measured B's, and one frame read 0.97 from the search and 1.00 from the report.
+
+**Fails without it.** The control runs inside the same binary: `WU_RF_BODYA=1` restores item 30's solver (measure A,
+ignore B) and keeps the new print, so the gate fails on the disagreement rather than on a changed format.
+
+```
+$ make subjectctl      # WU_RF_BODYA=1 sh tools/subject_gate.sh 3
+  FAIL toon shot 6: the solver protected actor A and the frame names actor B (1.00 vs 1.00)
+  FAIL toon shot 5: ...
+  ... 10 of 15 toon shots ...
+  toon: 15 shots, 15 checked, 10 disagree, worst |solver - frame| 0.000
+subject_gate: FAIL (10 shot(s) disagree; worst gap 0.0)
+```
+
+**Gate output** (`make subject_gate`, four films, every shot, three samples per shot):
+
+```
+  film2: 23 shots, 23 checked, 0 disagree, worst |solver - frame| 0.010
+  why:   17 shots, 17 checked, 0 disagree, worst |solver - frame| 0.000
+  toon:  15 shots, 15 checked, 0 disagree, worst |solver - frame| 0.000
+  film10:12 shots, 12 checked, 0 disagree, worst |solver - frame| 0.010
+subject_gate: PASS (67 shots in 4 films, 67 samples, the solver and the frame name the same body everywhere, worst gap 0.010)
+```
+
+**What the fleet looks like after it.** The solver's body and the frame's body are the same on **67 of 67** shots,
+worst disagreement **0.010**. The authored camera comes back on **seven `toon` shots**; `toon` shot 7 is the one orbit
+that grows (0 -> +25 deg), because the body it protects is the second actor and 25 degrees is what clears him, and its
+0.94 becomes 0.97. `why` shots 1 and 5 change angle (1 gains a 50-degree orbit on B's mark, 5 loses 25), and `why`
+1, 5 and 6 now walk the SECOND actor's mark instead of the lead's, which is what "the subject is B" means for standing
+room. film2 and film10 keep every camera they had; film2 shot 9's number drops 0.93 -> 0.76 because the search now
+measures the body that is actually occluded there (the frame had been saying 0.75 all along).
+
+`vis_gate` improves with the same frames in the same order: **worst shot median 1.000 (was 0.944)**, worst frame
+0.842 (film2 shot 9), and every shot median at 1.000 in all four films.
+
+**A second defect the sweep found in this fix itself.** The first version of `rf_worst()` carried "nobody was drawn
+in this sample" as `who = -1` and also used `who_worst < 0` to mean "no worst recorded yet", so the next sample --
+any next sample -- overwrote a legitimate ZERO. On the published tree that made `film10` shot 2 choose -25 degrees on
+a sample that showed nobody and ship frames 205 and 527 reading **SUBJECT NOT IN FRAME**; with the `recorded` flag it
+chooses +25 at 0.90 and frame 205 reads `actor A: 1.00 visible (92895/92895)`. The gate caught it, which is what the
+gate is for: the same shot passed on the tree this item was written against and failed on the tree it shipped into.
+
+**A third, in the gate itself.** `vis_gate.sh` used fixed scratch paths (`/tmp/vg_vis.txt` and friends). Two runs of
+the gate on this box at once -- a second session's and this one's -- wrote each other's file, and the run that lost
+printed `film10: 33 frames measured, 11 shots of 12` and `no reframe decision to compare (batch '')` for a film that
+measures 36 frames and 12 shots when it runs alone. Both gates now take a per-run directory (`${TMPDIR:-/tmp}/vg.$$`,
+`sg.$$`) and delete it on exit; a gate that cannot run beside itself reports the other run, not the film.
+
+**Also true of the tree, and not this item's:** `tools/film_street_city.c` is **610** lines against the 600-line gate
+(it grew from 601 while this item was being written), so `make check` stops at `size_gate` before any visibility gate
+runs; and `./wu3d` is **605 passed, 1 failed** because `shade_pixel` multiplies the rim by `0.0f` ("OFF. At 0.06 it
+still drew a dotted cyan line") while twelve checks still assert the 0.18 gain. Both are the other session's files and
+both are written into OPEN below rather than papered over here.
+
+**Verified** on the published HEAD (`5a5c580`) plus this item's fixes, in a private copy:
+
+```
+make vis_gate: PASS (67 shots in 4 films, worst shot median 1.0, worst frame 0.842, floor 0.75)
+make subject_gate: PASS (67 shots in 4 films, 67 samples, the solver and the frame name the same body
+   everywhere, worst gap 0.010)
+make pose_gate: PASS (16 measured, 2 of 4 yaw-0 controls rejected as phantoms, 1 frames with real occlusion)
+./wu3d: 605 passed, 1 failed (the rim, see OPEN 3);  ./wu3d_host: 26 passed, 0 failed.
+```
+`make check` cannot be EXIT 0 at this HEAD for a reason that is not this item's (`size_gate`, above): every target
+before `size_gate` passes -- pedantic 167 TUs/0 warnings, headers 57 -- and every visibility/pose target after it was
+run on its own with the output above.
+
+**Note on the tree.** Another session was building in the shared worktree during this item (`make -s film2 -B` and a
+`./film2` render at 06:58-07:22, `src/wu_raster.c` rewritten at 07:22), and its publish `5a5c580` swept this item's
+working files into its own commit -- the five files below were already on origin, byte-identical, when this run went
+to publish. The verification above is therefore against the published tree, and what this run adds on top is the
+`rf_worst` fix, the two per-run gate scratch directories, and this entry:
+
+```
+tools/toon.c            the decision moved above the light rig; rq carries both actors; the print names body and sample
+tools/toon_vis.c        toon_vis_measure/pick, both bodies in the probe, who vs vis_who, the recorded-zero fix
+tools/toon_vis.h        the body struct, the pick rule, the fit floor, who/vis_who/worst_u
+tools/toon_lens.h       toon_cast_place
+tools/subject_gate.sh   the gate (new), with the control in the binary (WU_RF_BODYA)
+tools/vis_gate.sh       per-run scratch directory
+Makefile                subject_gate + subjectctl
+```
+
+Commit: `__DOCSHA__` (docs and the above fixes). The item's code first landed as `5a5c580`.
 
 ### 30. The gate sampled six frames; sweeping every shot found the camera depended on render order — DONE (`2140a13`)
 

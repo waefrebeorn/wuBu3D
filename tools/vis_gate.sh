@@ -48,12 +48,18 @@ tot_films=0
 tot_shots=0
 worst_med=1.0
 worst_frame=1.0
-rm -f /tmp/vg_lines.txt
-: > /tmp/vg_summary.txt
+# PER-RUN SCRATCH, in a directory of its own. These paths used to be fixed ($VG/vis.txt and friends), and the box
+# routinely has two sessions in it: two gates running at once wrote each other's file, and the second printed
+# "film10: 33 frames measured, 11 shots of 12" plus "no reframe decision to compare (batch '')" on a film that measures
+# 36/12 and 12/12 when it runs alone. A gate that cannot run beside itself reports the other run, not the film.
+VG=${TMPDIR:-/tmp}/vg.$$
+mkdir -p "$VG"
+trap 'rm -rf "$VG"' EXIT
+: > "$VG/summary.txt"
 
 for bin in $FILMS; do
     [ -x "./$bin" ] || continue
-    hdr=$(./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>&1)
+    hdr=$(./$bin $VG/v.y4m $VG/v.wav --from=0 --to=0 2>&1)
     total=$(printf '%s' "$hdr" | sed -n 's/.*, \([0-9]\{1,\}\) frames at.*/\1/p' | head -1)
     dim=$(printf '%s' "$hdr" | sed -n 's/.*frames at \([0-9]\{1,\}\)x\([0-9]\{1,\}\).*/\1 \2/p' | head -1)
     nshots=$(printf '%s' "$hdr" | sed -n 's/^toon: \([0-9]\{1,\}\) shots.*/\1/p' | head -1)
@@ -77,7 +83,7 @@ for bin in $FILMS; do
     else
         # --from=0 --to=0 so a binary that does not know WU_SHOT_PLAN renders ONE frame and answers nothing, instead of
         # quietly rendering the whole film.
-        plan=$(WU_SHOT_PLAN=$PER ./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>/dev/null)
+        plan=$(WU_SHOT_PLAN=$PER ./$bin $VG/v.y4m $VG/v.wav --from=0 --to=0 2>/dev/null)
         frames=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot [0-9]\{1,\}$/\1/p' | paste -sd, -)
         pshots=$(printf '%s\n' "$plan" | sed -n 's/^plan frame [0-9]\{1,\} shot \([0-9]\{1,\}\)$/\1/p' | sort -n -u | wc -l)
         plannote="cut plan"
@@ -92,18 +98,18 @@ for bin in $FILMS; do
     fi
 
     # ONE PROCESS renders the whole plan. WU_VIS=1 puts one line per frame on stderr.
-    WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --frames=$frames >/dev/null 2>/tmp/vg_vis.txt
-    grep -E '^(vis|autofix|standing)' /tmp/vg_vis.txt >> /tmp/vg_lines.txt
+    WU_VIS=1 ./$bin $VG/v.y4m $VG/v.wav --frames=$frames >/dev/null 2>$VG/vis.txt
+    grep -E '^(vis|autofix|standing)' $VG/vis.txt >> $VG/lines.txt
 
     report=$(awk -v bin="$bin" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
                  -v area="$area" -v want="$nshots" -v per="$PER" -v planner="$plannote" \
-                 -f tools/vis_gate.awk /tmp/vg_vis.txt)
+                 -f tools/vis_gate.awk $VG/vis.txt)
     printf '%s\n' "$report" | grep -v '^VG '
     vg=$(printf '%s\n' "$report" | grep '^VG ')
     set -- $vg
     [ "${1:-x}" = VG ] || { echo "  FAIL $bin: the measurement pass produced no verdict"; fail=1; continue; }
     [ "$2" -eq 0 ] || fail=1
-    printf '%s %s %s %s\n' "$bin" "$2" "$3" "$4" >> /tmp/vg_summary.txt
+    printf '%s %s %s %s\n' "$bin" "$2" "$3" "$4" >> $VG/summary.txt
     tot_films=$(( tot_films + 1 ))
     tot_shots=$(( tot_shots + $3 ))
     worst_med=$(awk -v a="$worst_med" -v b="$4" 'BEGIN{print (b<a)?b:a}')
@@ -111,9 +117,9 @@ for bin in $FILMS; do
 
     # THE ORDER CHECK: one planned frame of this shot rendered BY ITSELF must choose the same angle as the batch.
     last=$(printf '%s' "$frames" | awk -F, '{print $NF}')
-    batch=$(grep '^autofix' /tmp/vg_vis.txt | tail -1 | sed -n 's/.*chose \([-0-9]*\) deg.*/\1/p')
-    bshot=$(grep '^autofix' /tmp/vg_vis.txt | tail -1 | sed -n 's/^autofix shot \([0-9]*\):.*/\1/p')
-    solo=$(WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --from=$last --to=$last 2>&1 |
+    batch=$(grep '^autofix' $VG/vis.txt | tail -1 | sed -n 's/.*chose \([-0-9]*\) deg.*/\1/p')
+    bshot=$(grep '^autofix' $VG/vis.txt | tail -1 | sed -n 's/^autofix shot \([0-9]*\):.*/\1/p')
+    solo=$(WU_VIS=1 ./$bin $VG/v.y4m $VG/v.wav --from=$last --to=$last 2>&1 |
            grep -m1 "^autofix" | sed -n 's/.*chose \([-0-9]*\) deg.*/\1/p')
     if [ -z "${batch:-}" ] || [ -z "${solo:-}" ]; then
         echo "  FAIL $bin: no reframe decision to compare (batch '${batch:-}', single '${solo:-}')"

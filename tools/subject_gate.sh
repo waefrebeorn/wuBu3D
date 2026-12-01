@@ -31,6 +31,10 @@ set -u
 PER=${1:-3}
 TOL=${WU_SUBJECT_TOL:-0.05}
 FILMS=${WU_VIS_FILMS:-"film2 why toon film10"}
+# PER-RUN SCRATCH, for the same reason vis_gate has it: two sessions on one box must not write each other's file.
+SG=${TMPDIR:-/tmp}/sg.$$
+mkdir -p "$SG"
+trap 'rm -rf "$SG"' EXIT
 fail=0
 films=0
 shots=0
@@ -39,22 +43,22 @@ badshots=0
 worst=0.0
 for bin in $FILMS; do
     [ -x "./$bin" ] || { echo "  FAIL $bin: not built"; fail=1; continue; }
-    : > /tmp/sg_norm.txt
-    plan=$(WU_SHOT_PLAN=$PER ./$bin /tmp/sg.y4m /tmp/sg.wav --from=0 --to=0 2>/dev/null)
+    : > $SG/norm.txt
+    plan=$(WU_SHOT_PLAN=$PER ./$bin $SG/g.y4m $SG/g.wav --from=0 --to=0 2>/dev/null)
     frames=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot [0-9]\{1,\}$/\1/p' | paste -sd, -)
     nplan=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' | wc -l)
     if [ -z "${frames:-}" ] || [ "$nplan" -eq 0 ]; then
         echo "  FAIL $bin: the binary printed no sampling plan (WU_SHOT_PLAN=$PER)"; fail=1; continue
     fi
-    printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' >> /tmp/sg_norm.txt
+    printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' >> $SG/norm.txt
 
-    WU_VIS=1 ./$bin /tmp/sg.y4m /tmp/sg.wav --frames=$frames >/dev/null 2>/tmp/sg_raw.txt
+    WU_VIS=1 ./$bin $SG/g.y4m $SG/g.wav --frames=$frames >/dev/null 2>$SG/raw.txt
     sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\) actor \([AB]\): \([0-9.]*\) visible.*/vis \2 \1 \3 \4/p' \
-        /tmp/sg_raw.txt >> /tmp/sg_norm.txt
+        $SG/raw.txt >> $SG/norm.txt
     sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([-0-9]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \
-        /tmp/sg_raw.txt >> /tmp/sg_norm.txt
+        $SG/raw.txt >> $SG/norm.txt
     # a solver that prints nothing is a shot it refused; those are counted against the film below
-    grep -q '^autofix' /tmp/sg_raw.txt || echo "  note $bin: no autofix line at all (WU_NO_AUTOFIX?)"
+    grep -q '^autofix' $SG/raw.txt || echo "  note $bin: no autofix line at all (WU_NO_AUTOFIX?)"
 
     out=$(awk -v bin="$bin" -v tol="$TOL" -v per="$PER" '
         $1 == "plan" { s = $2; np[s]++; pf[s, np[s]] = $3; next }
@@ -94,7 +98,7 @@ for bin in $FILMS; do
             }
             printf("  %s: %d shots, %d checked, %d disagree, worst |solver - frame| %.3f\n", bin, length(seen), checked, bad, worst)
             printf("SG %d %d %d %.3f\n", bad, length(seen), checked, worst)
-        }' /tmp/sg_norm.txt)
+        }' $SG/norm.txt)
 
     printf '%s\n' "$out" | grep -v '^SG '
     sg=$(printf '%s\n' "$out" | grep '^SG ')

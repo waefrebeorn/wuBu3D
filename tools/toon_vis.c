@@ -293,6 +293,7 @@ static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float of
 {
     static const float U[RF_SAMPLES] = { 0.0f, 0.5f, 1.0f };
     float worst = 1.0f;
+    int recorded = 0;
     *samples = 0;
     *tallest = 0.0f;
     *who_worst = -1;
@@ -306,11 +307,16 @@ static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float of
            did measure, so it won the search and shipped a frame reading SUBJECT NOT IN FRAME. */
         if (!rf_measure(rq, probe, U[si], az, off_x, off_z, who_off, &vis, &fh, &who)) {
             (*samples)++;
-            if (0.0f < worst) { worst = 0.0f; *who_worst = -1; *u_worst = U[si]; }
+            /* A ZERO IS A READING, so it is recorded as one and a later sample cannot outrank it. The first version
+               of this carried the "nobody drawn" case as who = -1 and tested `*who_worst < 0` to mean "nothing
+               recorded yet", which is also who = -1 -- so the NEXT sample, any next sample, overwrote the zero.
+               Measured: film10 shot 2 at -25 degrees lost the cast entirely at u=0 and scored itself 1.00 on the two
+               samples that did measure, chose the angle, and shipped frames 205 and 527 reading SUBJECT NOT IN FRAME. */
+            if (!recorded || 0.0f < worst) { worst = 0.0f; *who_worst = -1; *u_worst = U[si]; recorded = 1; }
             continue;
         }
         (*samples)++;
-        if (vis < worst || *who_worst < 0) { worst = vis; *who_worst = who; *u_worst = U[si]; }
+        if (!recorded || vis < worst) { worst = vis; *who_worst = who; *u_worst = U[si]; recorded = 1; }
         if (fh > *tallest) *tallest = fh;
     }
     return worst;

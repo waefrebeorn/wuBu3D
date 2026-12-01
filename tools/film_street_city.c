@@ -312,6 +312,31 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
     return px;
 }
 
+/* CLOUDS. Every exterior in this film had an empty sky -- a flat gradient with nothing in it -- and none of the three
+   reference shorts ever shows an empty sky; the sky is half the frame in a 9:16 shot. A cloud is five or six flattened
+   rounded boxes in two whites, not a sprite: it takes the light, it sits behind the buildings so their rooflines cut its
+   base, and it costs six quads. Placed off the camera's own forward axis rather than in world space, because the street
+   is shot from six directions and a world-fixed cloud is only in frame from one of them. */
+static void cloud_puff(Frame *f, Cam *cam, const Tex *t, float side, float out, float up_y, float scale, const float tint[3])
+{
+    /* TIGHT, OVERLAPPING, UNEVEN. The first shape spread six puffs 0.85 scale apart, so they read as a row of bricks with
+       gaps and each box showed its own dark underside. A cloud is one mass: offsets inside 0.5 scale and sizes from 0.55 to
+       0.95 of the cluster, so the boxes interpenetrate and only the outline is made of steps. */
+    static const float off[7][4] = {
+        {  0.00f,  0.00f, 0.95f }, { -0.42f, -0.06f, 0.80f }, {  0.44f, -0.04f, 0.74f },
+        {  0.16f,  0.14f, 0.66f }, { -0.18f,  0.12f, 0.62f }, {  0.02f, -0.14f, 0.72f },
+        { -0.62f,  0.02f, 0.55f },
+    };
+    const float cx = cam->eye.x + cam->fwd.x * out + cam->right.x * side;
+    const float cz = cam->eye.z + cam->fwd.z * out + cam->right.z * side;
+    for (int i = 0; i < 7; ++i) {
+        float k = scale * off[i][2];
+        film_street_box_quads(f, cam, t,
+            v3(cx + off[i][0] * scale, up_y + off[i][1] * scale, cz),
+            v3(0.62f * k, 0.30f * k, 0.46f * k), tint, 1);
+    }
+}
+
 void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        float local, const Mesh *extra, V3 extra_pos)
 {
@@ -342,6 +367,21 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     const float white[3]   = { 0.92f, 0.92f, 0.88f };
     const float yellow[3]  = { 0.96f, 0.80f, 0.24f };
     const float u4 = 0.25f;
+    /* sky: two sheets of depth, so the rooflines are cut by cloud and the cloud behind it is a shade cooler */
+    {
+        /* FACE NORTH-WEST AND BRIGHT. As 0.97 white against a blue sky the clouds rendered lilac -- the ambient is sky-blue and
+           a white surface takes it whole, so they read as dirty. 1.15 in the tint multiplies the tile up instead: the lit faces
+           clip to white and the shadowed arms stay pale grey-blue, which is what a cloud does. */
+        const float cloud_near[3] = { 1.15f, 1.13f, 1.08f };
+        const float cloud_far[3]  = { 0.98f, 0.97f, 1.00f };
+        /* HEIGHTS AND SIDES ARE IN THE LENS, NOT IN THE SKY. The first placement put them at 17-23 m up and ±19 m out, which
+           at 25 m distance is above the top edge of a portrait frame -- four clouds drew and none was in shot. At 22-30 m
+           the top edge is about 14 m, so these sit at 9-13 m and within ±15 m. */
+        cloud_puff(f, cam, &s->floor_tex,  -7.0f, 24.0f, 10.5f, 3.0f, cloud_near);
+        cloud_puff(f, cam, &s->floor_tex,   5.0f, 28.0f, 13.0f, 4.0f, cloud_near);
+        cloud_puff(f, cam, &s->floor_tex,  14.0f, 22.0f,  9.0f, 2.4f, cloud_far);
+        cloud_puff(f, cam, &s->floor_tex, -15.0f, 30.0f, 12.5f, 3.4f, cloud_far);
+    }
 
     /* towers behind everything: a front face and one side, because a single quad reads as a painted flat */
     static const float tw[8][3] = { { -13.5f, 11.0f, -30.0f }, { -9.2f, 15.0f, -26.0f }, { -5.4f, 9.5f, -31.0f },
@@ -599,10 +639,18 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             node_add(sh.root, n);
         }
         scene_update(&sh);
-        f->shadow.pcf = 2;
-        f->shadow.pcf_texels = 1.0f;
-        f->shadow_radius = 0.0f;   /* hard shadow: a PCF radius on this map turns flat box faces into a screen-door checkerboard */
-        shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.2f, 0.0f), 1024, 14.0f, 0.090f);
+        /* SOFT EDGES, BUT ONLY 2.5 CM OF THEM. A PCF radius on this map used to turn flat box faces into a screen-door
+           checkerboard, so it was pinned to 0 and every shadow in the film became a stencil -- the cap's shadow on the chest
+           was a hard-edged rectangle that read as a shirt panel. The radius is world-space: the map is 1024 over 14 m, so
+           one texel is 13.7 mm and 0.025 m is less than two texels. Enough to break the stencil, too little to open the
+           gaps that made the checkerboard. Trial, not settled: frames 100, 600 and 1300 are the check. */
+        f->shadow.pcf = 4;
+        f->shadow.pcf_texels = 1.5f;
+        f->shadow_radius = 0.025f;
+        shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.2f, 0.0f), 1024, 14.0f, 0.090f);   /* bias is NOT the chest band: 0.130 changed nothing, and the band survives a sun at 96 degrees of
+                elevation, so it is not a shadow at all -- sampling a column of the shirt shows the toon ramp stepping
+                230 -> 188 -> 167 -> 100 in four flat bands. That is the shading ramp quantising across the rounded box's
+                front face, not a defect to fix with bias. */
         node_free(sh.root);
     } else if (sh.root) {
         node_free(sh.root);
