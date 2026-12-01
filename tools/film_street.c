@@ -99,20 +99,32 @@ void film_street_init(FilmSets *s)
        clear four wheels, a glazing band that reads as windows from the side, and a headlight and tail light. Wheels are
        rounded boxes rather than cylinders because the mesh kit has no X-axis cylinder and a lathe is Y-axis; at film
        scale the rounded square reads as a tyre, and it is the difference between a car and a slab. */
-    mk_box(&s->car, v3(0.00f, 0.46f, 0.00f), v3(0.92f, 0.26f, 2.05f), 168, 40, 36);      /* body */
-    mk_box(&s->car, v3(0.00f, 0.86f, -0.12f), v3(0.74f, 0.22f, 1.00f), 148, 34, 32);      /* cabin */
-    mk_box(&s->car, v3(0.00f, 0.90f, -0.12f), v3(0.70f, 0.15f, 0.94f), 38, 44, 56);       /* glazing band */
-    mk_box(&s->car, v3(-0.76f, 0.90f, -0.62f), v3(0.05f, 0.15f, 0.30f), 60, 70, 86);      /* side window, near */
-    mk_box(&s->car, v3(0.76f, 0.90f, -0.62f), v3(0.05f, 0.15f, 0.30f), 60, 70, 86);       /* side window, far */
-    mk_box(&s->car, v3(0.86f, 0.50f, 1.92f), v3(0.10f, 0.09f, 0.08f), 250, 236, 190);     /* headlight */
-    mk_box(&s->car, v3(-0.86f, 0.50f, -1.98f), v3(0.10f, 0.09f, 0.06f), 150, 30, 28);     /* tail light */
+    /* MEASURED, NOT DRAWN BY EYE. The old car was 1.84 x 1.08 x 4.10 with the cabin sitting on the body like a second box and
+       one huge glazing slab for windows, so at close range the side read as a red rectangle with a dark square in it. These are
+       the numbers of a small hatchback next to a 1.9 m character: 1.72 wide, 4.00 long, 1.30 to the roof, a 0.50 tall glass
+       band, wheels of 0.62 diameter sitting on the axle line at 0.31, 1.05 of bonnet ahead of the screen and 0.75 of boot
+       behind it. Every part is a separate solid so a missing one shows up as a missing part and not as a different shape. */
+    mk_rbox(&s->car, v3(0.00f, 0.56f, 0.00f), v3(0.86f, 0.25f, 2.00f), 0.12f, 6, 168, 40, 36);   /* body, sits on the axles */
+    mk_rbox(&s->car, v3(0.00f, 1.05f, -0.15f), v3(0.79f, 0.25f, 1.10f), 0.10f, 6, 168, 40, 36);  /* cabin, set back */
+    mk_box(&s->car, v3(0.795f, 1.06f, -0.15f), v3(0.010f, 0.16f, 0.92f), 38, 44, 56);            /* side glass, near */
+    mk_box(&s->car, v3(-0.795f, 1.06f, -0.15f), v3(0.010f, 0.16f, 0.92f), 38, 44, 56);           /* side glass, far */
+    mk_box(&s->car, v3(0.00f, 1.06f, 0.951f), v3(0.68f, 0.15f, 0.010f), 38, 44, 56);             /* windscreen */
+    mk_box(&s->car, v3(0.00f, 1.06f, -1.251f), v3(0.62f, 0.14f, 0.010f), 38, 44, 56);            /* backlight */
+    mk_box(&s->car, v3(0.00f, 0.46f, 2.010f), v3(0.86f, 0.10f, 0.05f), 44, 46, 52);              /* front bumper */
+    mk_box(&s->car, v3(0.00f, 0.46f, -2.010f), v3(0.86f, 0.10f, 0.05f), 44, 46, 52);             /* rear bumper */
+    mk_box(&s->car, v3(0.62f, 0.62f, 2.020f), v3(0.16f, 0.07f, 0.02f), 250, 236, 190);           /* headlight, near */
+    mk_box(&s->car, v3(-0.62f, 0.62f, 2.020f), v3(0.16f, 0.07f, 0.02f), 250, 236, 190);          /* headlight, far */
+    mk_box(&s->car, v3(0.62f, 0.66f, -2.020f), v3(0.13f, 0.08f, 0.02f), 170, 30, 28);            /* tail light, near */
+    mk_box(&s->car, v3(-0.62f, 0.66f, -2.020f), v3(0.13f, 0.08f, 0.02f), 170, 30, 28);           /* tail light, far */
     for (int wx = -1; wx <= 1; wx += 2)
         for (int wz = -1; wz <= 1; wz += 2) {
-            mk_rbox(&s->car, v3((float)wx * 0.90f, 0.30f, (float)wz * 1.32f),
-                    v3(0.09f, 0.30f, 0.30f), 0.10f, 6, 26, 26, 30);
-            mk_rbox(&s->car, v3((float)wx * 0.97f, 0.30f, (float)wz * 1.32f),
-                    v3(0.03f, 0.13f, 0.13f), 0.05f, 6, 196, 198, 204);   /* hub, and it catches the key */
-        }
+            mk_rbox(&s->car, v3((float)wx * 0.80f, 0.31f, (float)wz * 1.30f),
+                    v3(0.10f, 0.31f, 0.31f), 0.10f, 8, 26, 26, 30);      /* tyre, 0.62 across, on the axles */
+            mk_rbox(&s->car, v3((float)wx * 0.93f, 0.31f, (float)wz * 1.30f),
+                    v3(0.03f, 0.13f, 0.13f), 0.05f, 8, 196, 198, 204);   /* 0.93, not 0.87: the hub's outer face was exactly
+                                                                              coplanar with the tyre's at 0.90 and the two fought. */   /* hub, and it catches the key */
+            mk_box(&s->car, v3((float)wx * 0.795f, 0.36f, (float)wz * 1.30f),
+                   v3(0.012f, 0.30f, 0.36f), 96, 22, 22);                /* arch shadow, so the tyre reads against the body */    }
 }
 
 void film_street_free(FilmSets *s)

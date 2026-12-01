@@ -321,9 +321,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* A SNEAKER, NOT A DARK STUB. At 46% of the trouser colour the shoe was a small dark block barely wider than the leg,
            so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
            neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
-        mk_rbox(m, v3(lx, o.y + 0.075f * u, o.z + 0.26f * hd), v3(hd * 0.76f, 0.075f * u, hd * 0.98f),
+        mk_rbox(m, v3(lx, o.y + 0.084f * u, o.z + 0.26f * hd), v3(hd * 0.76f, 0.072f * u, hd * 0.98f),
                 hd * 0.34f, 6, 196, 198, 204);
-        mk_rbox(m, v3(lx, o.y + 0.020f * u, o.z + 0.26f * hd), v3(hd * 0.80f, 0.020f * u, hd * 1.02f),
+        mk_rbox(m, v3(lx, o.y + 0.020f * u, o.z + 0.26f * hd), v3(hd * 0.80f, 0.014f * u, hd * 1.02f),
                 hd * 0.16f, 6, 138, 141, 148);
     }
     /* torso: 2 wide, 2 tall, 1 deep */
@@ -420,9 +420,20 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 0.94f * u - ahh - arad * 1.45f, o.z), v3(arad * 1.18f, arad * 0.72f, arad * 0.86f),
-                arad * 0.10f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
+        mk_rbox(m, v3(ax, o.y + 0.88f * u - ahh - arad * 0.55f, o.z + arad * 0.30f),
+                v3(arad * 1.50f, arad * 0.85f, arad * 1.15f),
+                arad * 0.12f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
+        /* A THUMB, SO THE HAND IS NOT A CUFF. At 1.18 x 0.72 x 0.86 of the sleeve radius and sitting directly under it, the
+           mitt was the same width as the sleeve with a flat top: on screen it read as a yellow cuff band at the end of the
+           arm, which is exactly what "hands look like cuffs" means. Three changes make it a hand -- wider than the sleeve
+           (1.50), set forward of the sleeve's axis (z + 0.30 arad, a hand hangs in front of a wrist), and telescoped UP into
+           the sleeve by 0.55 arad so there is no gap to read as a wrist band. The thumb is on the inner face, where a hand
+           hanging at rest has it. */
+        mk_rbox(m, v3(ax - (float)s2 * arad * 0.85f, o.y + 0.88f * u - ahh - arad * 0.62f, o.z + arad * 0.55f),
+                v3(arad * 0.42f, arad * 0.52f, arad * 0.42f), arad * 0.05f, 4,
+                (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
+                (uint8_t)(look->skin[2] * 58 / 100));
         /* arad * 1.45, NOT 0.50. The hand's height was written against a shoulder at 1.00 u, and when the shoulder came
            down to 0.94 the mitt stayed where it was -- inside the capsule's bottom cap, so the arms ended in a sleeve
            with no hand at all on screen. 1.45 puts the mitt's centre past the cap's surface, and 1.18 of the arm radius

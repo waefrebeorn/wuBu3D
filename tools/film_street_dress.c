@@ -96,7 +96,8 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
        (glass, bumper, hub) and by wheels that are actually darker than the road, not by its outline. */
     const float glassc[3] = { 0.52f, 0.61f, 0.68f };
     const float tyre[3]   = { 0.05f, 0.05f, 0.06f };
-    const float hub[3]    = { 0.62f, 0.62f, 0.60f };
+    const float hub[3]    = { 0.44f, 0.45f, 0.46f };   /* 0.44, down from 0.62: at 0.62 the hubcap was the brightest thing on the
+                                                       vehicle and read as a marshmallow stuck to the wheel. A wheel is mostly tyre. */
     const float bumper[3] = { 0.70f, 0.70f, 0.68f };
     float L = 4.10f, W = 1.78f;
     film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.66f, z), v3(W, 0.72f, L), paint, 0);
@@ -110,8 +111,11 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
         float wx = x + (i & 1 ? 1 : -1) * (W * 0.50f);
         float wz = z + (i & 2 ? 1 : -1) * (L * 0.31f);
         film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.30f, wz), v3(0.20f, 0.60f, 0.64f), tyre, 0);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.055f : -0.055f), 0.30f, wz),
-                              v3(0.10f, 0.26f, 0.26f), hub, 0);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.085f : -0.085f), 0.30f, wz),
+                              v3(0.06f, 0.19f, 0.19f), hub, 0);   /* 2 cm proud of the tyre face, not 5 mm: at 12 m a 5 mm
+                                                                     gap is inside the depth buffer's precision and the hub
+                                                                     and the tyre fought pixel by pixel -- the white speckle
+                                                                     inside every dark wheel in the film. */
     }
 }
 
