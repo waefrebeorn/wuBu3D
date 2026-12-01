@@ -100,7 +100,9 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
     float mouth_h = mood == 1 ? 0.030f : mood == 2 ? 0.022f : 0.026f;
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ex = o.x + (float)s2 * 0.36f * hw;
-        float ey = cy + 0.08f * hh;   /* was 0.16: the features sat high and left a huge empty forehead */
+        float ey = cy + 0.18f * hh;   /* USER: "face is low". Eyes were at 0.08 of the head's half-height -- 54% up the skull --
+                                        leaving a forehead the height of the whole face above them and a chin below the mouth the
+                                        eye read as a jaw. 0.18 puts the eyeline at 59% and takes the empty band off the top. */
         /* Oval eye with a round pupil. The reference faces are big white ovals and this was a square: at 540 px a
            square eye is the loudest "modelled toy" cue on the character, louder than the head shape was. */
         mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.19f * hw, 0.20f * hh, 20,
@@ -121,16 +123,16 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
        read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
-    mk_box(m, v3(o.x, cy - 0.030f * hh, fz + 0.026f * u), v3(0.135f * hw, 0.085f * hh, 0.011f * u),
+    mk_box(m, v3(o.x, cy + 0.070f * hh, fz + 0.026f * u), v3(0.135f * hw, 0.085f * hh, 0.011f * u),
            (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
-    mk_box(m, v3(o.x, cy - 0.098f * hh, fz + 0.018f * u), v3(0.150f * hw, 0.030f * hh, 0.008f * u),
+    mk_box(m, v3(o.x, cy + 0.002f * hh, fz + 0.018f * u), v3(0.150f * hw, 0.030f * hh, 0.008f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
-        mk_box(m, v3(o.x + (float)n2 * 0.085f * hw, cy - 0.082f * hh, fz + 0.020f * u),
+        mk_box(m, v3(o.x + (float)n2 * 0.085f * hw, cy + 0.018f * hh, fz + 0.020f * u),
                v3(0.030f * hw, 0.020f * hh, 0.007f * u), 34, 30, 30);
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
-        mk_ellipse(m, v3(o.x, cy - 0.44f * hh + mouth_dy * hh, fz + 0.010f * u),
+        mk_ellipse(m, v3(o.x, cy - 0.34f * hh + mouth_dy * hh, fz + 0.010f * u),
                    mouth_w * hw, mouth_h * hh * 3.2f, 18, ink[0], ink[1], ink[2]);
 }
 
@@ -142,21 +144,20 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
    1-pixel seam to draw. `mix` is 0 for a plain shirt. */
 static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
 {
-    /* ONE SOLID BOX. Five builds tried to be clever here and every one produced a garment that grew: a hip loft, a stacked
-       skirt, a closed loft with a taper (twice, with different profiles), and each time the shirt came back on screen
-       longer than the hips, ending somewhere around the hands. The shape that read as a cartoon was the plain rounded box
-       with the trouser tops buried in it, and this function is that shape and nothing else.
+    /* ONE BOX AGAIN, AND THE WAIST IS IN THE SILHOUETTE.
+       Two stacked boxes gave a real step at the waist and a fake bib on the chest: the shoulder box stands proud of the
+       body box, so the body's front face is framed by a 1% lip, and the brim's shadow lands on the shoulder box and not
+       on the body, leaving a bright rectangle with a hard edge down the middle of the shirt. That rectangle is the bib
+       this film has grown and deleted four times. A garment with a seam across the chest will always paint one.
 
-       It is deliberately forbidden from growing: the top is fixed by `half.y` above `c`, the bottom is fixed by 0.22 of
-       `half.y` below `c`, and the only geometry in here is one mk_rbox. If a future change wants a taper, it goes in a new
-       function with its own name and its own frame to prove it, not in this one. */
+       The waist the user asked for is the OUTLINE, not a ledge: the shirt is full width top to hem, and the legs below it
+       are narrower (lrad 0.60 hd against a shirt 1.85 hd wide), so the silhouette steps in at the hem. Same read, no seam,
+       no bib, and still exactly one box with a fixed top and a fixed hem. */
     (void)mix;
-    const float bury = 0.22f * half.y;              /* how far the garment hangs past the hip, over the trouser tops */
-    mk_rbox(m, v3(c.x, c.y - bury * 0.5f, c.z), v3(half.x, half.y + bury * 0.5f, half.z),
-            0.09f * half.y, 6, col[0], col[1], col[2]);   /* 0.09, down from 0.20: a 9 cm corner radius made a visibly
-                                                            darker teal panel down the middle of the chest -- the rounded
-                                                            corner faces catch the key at a different angle from the front
-                                                            face, and at 20 it read as a bib. */
+    const float top = c.y + half.y;
+    const float bot = c.y - half.y;
+    mk_rbox(m, v3(c.x, (top + bot) * 0.5f, c.z), v3(half.x, (top - bot) * 0.5f, half.z),
+            0.14f * half.y, 10, col[0], col[1], col[2]);
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
@@ -316,14 +317,24 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            width opens a seam of background between them, which is what reads as two legs. */
         /* CAPSULE leg, same language as the arm: a limb is a tube with a rounded end, not a slab. The box leg had a
            hard 90-degree bottom edge that read as the character being cut off at the shin. */
-        float lrad = hd * 0.66f;   /* 0.66: 0.74 was too far the other way and gave two sausages; 0.62 read as sticks under a box. */
+        float lrad = hd * 0.60f;   /* 0.60, from 0.66: the hips have to be visibly narrower than the shirt hem or the waist\n                                      disappears into the fabric. 0.66 filled the hip line edge to edge. */
         /* +0.06u, SO THE LEG ENTERS THE TORSO. With lhh = st - lrad the leg's top sat at 2*st + 0.01u = 0.69u while the
            torso's bottom cap sat at hy - st = 0.73u: a 0.04u band of background and shadow straight across the hips, which
            reads as the body having vanished between shirt and trousers. Extending the leg upward rather than dropping the
            torso keeps the collar-to-head relation the head constants were tuned against. */
-        float lhh = st - lrad - 0.04f * u + LIFT * 0.5f;   /* half the lift each way: the capsule's bottom stays on the ground */
+        /* DRAWN TO THE SHIRT, NOT TO A GUESS. Measured with the probe: the leg's top was at 0.740 and the shirt's hem at
+           1.124 -- a 38 cm hole straight through the character, and with the old full-width torso the arms and the width of
+           the shirt happened to sit in front of it, so it read as a shadow. Narrowing the body exposed it immediately.
+           The leg is now built from the hem down: capsule top == mk_torso's bottom, capsule bottom == the ground, and the
+           centre follows. Neither end is a constant. */
+        const float torso_bot = o.y + hy - tst;                  /* the shirt's hem: mk_torso's c.y - half.y */
+        float lhh = 0.5f * (torso_bot - o.y) - lrad;
         if (lhh < 0.02f * u) lhh = 0.02f * u;
-        mk_capsule(m, v3(lx, o.y + st - 0.02f * u + LIFT * 0.5f, lz), lrad, lhh, 20, 10,
+        const float leg_cy = o.y + lrad + lhh;
+        if (getenv("TORSO_DEBUG"))
+            fprintf(stderr, "leg: centre %.3f half %.3f r %.3f -> top %.3f (torso_bot %.3f)\n",
+                    (double)leg_cy, (double)lhh, (double)lrad, (double)(leg_cy + lhh + lrad), (double)torso_bot);
+        mk_capsule(m, v3(lx, leg_cy, lz), lrad, lhh, 20, 10,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
@@ -413,8 +424,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
-        float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 0.92f * u + LIFT, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+        float ahh = 0.151f * u;   /* 2*(ahh+arad) is the arm length. 0.34 made it 0.92 u -- shoulder 1.44 down to 0.52,
+                                     which is the knee: the hands hung beside the shins. 0.151 puts the sleeve's end on the
+                                     hem at 0.89 and the mitts at 0.89 with them. */
+        mk_capsule(m, v3(ax, o.y + 1.17f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
                       poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
@@ -436,7 +449,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 0.92f * u + LIFT - ahh - arad * 0.85f, o.z + arad * 0.20f),
+        mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad * 0.95f, o.z + arad * 0.06f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
                 arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
@@ -445,7 +458,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
            so there is no wrist band, 0.20 arad forward so it hangs in front of the wrist, and a thumb at 0.30 on the inner
            face. If it needs to be bigger than this to read, the arm is what is wrong, not the hand. */
-        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.92f * u + LIFT - ahh - arad * 0.92f, o.z + arad * 0.42f),
+        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 1.17f * u - ahh - arad * 1.18f, o.z + arad * 0.42f),
                 v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
                 (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
                 (uint8_t)(look->skin[2] * 58 / 100));
