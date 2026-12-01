@@ -70,3 +70,23 @@ already moved a mast and hidden a backing board in this project.
 - A staging dump per shot: actor yaw, position, camera position, and the angle
   between the actor's facing and the lens.
 - `WU_FACE_DEBUG=1` already counts face quads and reports turns-to-lens.
+
+## The picker's known limitation
+
+`WU_PICK=x,y` reports a quad if the pixel falls inside the quad's **screen bounding
+box**, not if that quad won the depth test at that pixel. For a near prop this is
+accurate; for a big backdrop quad covering half the frame it produces false hits,
+and the z it prints is the centroid depth of the quad, not the fragment.
+
+Two picks that show the trap:
+
+- `180,392` → tint `0.16 0.16 0.18`, centroid `(-5.30, 1.75, -0.98)`: a dark iron
+  post at head height, 5 m away. Plausible and probably correct.
+- `227,392` → tint `0.30 0.44 0.62`, centroid `(-1.77, 8.67, -24.90)`, box
+  `194..297 x 81..480`: a backdrop panel 25 m back, 8.7 m up, whose box happens to
+  cover the pixel. Almost certainly *not* what painted there.
+
+So the second reading is not evidence, and the "red handrail crossing the crowd at
+brow height" that I reported is not established: on this street a distant facade,
+a near post and a real rail all land in the same band of pixels. Until the picker
+reads the depth buffer, treat its output as a candidate list, not an answer.
