@@ -381,7 +381,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.05f * hd;   /* 0.35 hd buried in the box, 0.75 hd proud: a deep overlap is what keeps the joint solid, a shallow one leaves a background strip where the surfaces meet */
+        float ax = o.x + (float)s2 * 2.15f * hd;   /* 0.35 hd buried in the box, 0.75 hd proud: a deep overlap is what keeps the joint solid, a shallow one leaves a background strip where the surfaces meet */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -395,14 +395,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.55f;   /* 0.55, up from 0.46: a solid box torso is flat-sided, so a narrow arm disappears into it */   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
+        float arad = hd * 0.70f;   /* 0.70, up from 0.55. At 0.55 the sleeve was a thin strip inside the box's silhouette and read as one of the box's side panels. An arm has to be thick enough to be a limb at film scale */   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
         float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 0.88f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+        mk_capsule(m, v3(ax, o.y + 0.90f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
                       poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
@@ -420,18 +420,17 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 0.88f * u - ahh - arad * 0.55f, o.z + arad * 0.30f),
-                v3(arad * 1.50f, arad * 0.85f, arad * 1.15f),
-                arad * 0.12f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
+        mk_rbox(m, v3(ax, o.y + 0.90f * u - ahh - arad * 0.62f, o.z + arad * 0.20f),
+                v3(arad * 0.98f, arad * 0.62f, arad * 0.88f),
+                arad * 0.10f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
-        /* A THUMB, SO THE HAND IS NOT A CUFF. At 1.18 x 0.72 x 0.86 of the sleeve radius and sitting directly under it, the
-           mitt was the same width as the sleeve with a flat top: on screen it read as a yellow cuff band at the end of the
-           arm, which is exactly what "hands look like cuffs" means. Three changes make it a hand -- wider than the sleeve
-           (1.50), set forward of the sleeve's axis (z + 0.30 arad, a hand hangs in front of a wrist), and telescoped UP into
-           the sleeve by 0.55 arad so there is no gap to read as a wrist band. The thumb is on the inner face, where a hand
-           hanging at rest has it. */
-        mk_rbox(m, v3(ax - (float)s2 * arad * 0.85f, o.y + 0.88f * u - ahh - arad * 0.62f, o.z + arad * 0.55f),
-                v3(arad * 0.42f, arad * 0.52f, arad * 0.42f), arad * 0.05f, 4,
+        /* A HAND, NOT A SHOVEL. It was 1.50 x 0.85 x 1.15 of the sleeve radius for one build, which is a hand twice the width of
+           the arm it is on -- the note that fixed the cuff read overshot into boxing gloves. A hand is about the width of the
+           wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
+           so there is no wrist band, 0.20 arad forward so it hangs in front of the wrist, and a thumb at 0.30 on the inner
+           face. If it needs to be bigger than this to read, the arm is what is wrong, not the hand. */
+        mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 0.90f * u - ahh - arad * 0.68f, o.z + arad * 0.42f),
+                v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
                 (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
                 (uint8_t)(look->skin[2] * 58 / 100));
         /* arad * 1.45, NOT 0.50. The hand's height was written against a shoulder at 1.00 u, and when the shoulder came
