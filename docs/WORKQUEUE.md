@@ -70,6 +70,36 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 49. EVERY DELIVERED VIDEO WAS SILENT, and no gate could see it
+
+The film binary writes its own `.wav` beside the y4m. That file is **digital silence**: the voice, the bed and the sfx
+are mixed by `tools/film2_build.py` into `/tmp/<film>/mix_final.wav`, and the C side has no path to it. Every clip
+this box has handed over was muxed against the binary's wav, so every one of them shipped at **-91 dB** while the
+generator printed `mix peak 0.717 rms 0.088` -- the numbers described a mix the deliverable did not contain. The
+user's words: "all of the videos are silent".
+
+Confirmed by measurement, not by listening:
+
+    /tmp/ex.wav               (the binary's wav)   mean -91.0 dB  max -91.0 dB  <- silence
+    /tmp/film2/mix_final.wav  (the generator mix)  mean -21.2 dB  max  -2.9 dB  <- the film's audio
+
+**The fix is a delivery step that measures the file it is about to hand over**, because nothing in the render path
+can know which wav is the film: `tools/ship_film.sh <film> <from> <to> <out.mp4>` renders, muxes `/tmp/<film>/mix_final.wav`
+(and says so, loudly, if that file is missing), then runs `volumedetect` on the OUTPUT and fails if the audio is silent
+(-50 dB is not a taste call: silence reads -91, a real mix sits near -20) or if the duration does not match the frame
+range. `--check <file>` runs the same test on anything already on disk.
+
+**Gate:** `sh tools/ship_film.sh --check <file>` -> FAIL on the silent excerpt (`-91.0 dB`), PASS on the re-muxed one
+(`-20.2 dB`); full path on frames 0..29 -> `1.000000s, audio audio, mean -18.1 dB, PASS`.
+
+**Why every other gate stayed green:** vis_gate, subject_gate, pose_gate, framing_gate and pace all measure the frame
+or the shot table. None of them opens the wav. A film can be perfectly framed, correctly cut, and mute.
+
+**OPEN, named by the user in the same message:** the writing. "you are writing these in a very way that they don't
+make a lot of sense and you also aren't properly spacing and writing things" -- the caption sequence reads as chopped
+fragments (`STOPPED` / `DELETES` / `MY` / `ROUTE`) rather than a sentence, and the cards are set with no space before
+the outlined word. That is the next item: the caption grammar, measured against the reference shorts.
+
 ### 48. A crowd figure could stand inside the lens, and a failed build made the first three measurements describe code that was not there
 
 The crowd marks in `film_street_crowd.c` are fixed street coordinates; the camera goes wherever the framing puts it.

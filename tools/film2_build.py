@@ -190,7 +190,10 @@ def main():
         # height) and it rendered a flat teal wall: the eye has to stand 1.31 m off the subject to draw it, and the
         # street set puts a shopfront in that space, so the near plane cuts through the wall and the head is not in
         # the picture at all. 1.45 crops at the chest, keeps the head with headroom, and the set can stand it.
-        _CYC = (1.45, 0.88, 1.15, 0.58, 1.45, 0.72, 0.42, 0.88)
+        # 1.90 IS THE FACE. 1.45 crops the chest and the head sits with a hand of headroom; 1.90 puts the face at the
+        # top of the frame with a finger of air over the cap -- the cut the reference shorts make on a line ((checked by
+        # forcing the class with WU_FORCE_FRAC and looking: at 2.20 the cap touches the top edge, at 1.90 it does not).
+        _CYC = (1.90, 1.45, 0.88, 1.90, 0.58, 0.72, 0.42, 0.88)
         # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
         # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
         # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere
