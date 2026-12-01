@@ -127,6 +127,7 @@ const char *film_caption_at(const WuFilm *f, float t, float *alpha)
 }
 
 int   film_count(const WuFilm *f) { return f ? f->n : 0; }
+const WuCut *film_cut(const WuFilm *f) { return f ? f->cut : NULL; }
 float film_duration(const WuFilm *f) { return f ? cut_total(f->cut) : 0.0f; }
 int   film_fps(const WuFilm *f) { return f ? (int)(f->fps + 0.5f) : 0; }
 

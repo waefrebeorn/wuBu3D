@@ -1,0 +1,116 @@
+/* toon_lens — the shot's camera at a time inside the shot, as one pure function.
+
+   The host derives the lens in three steps: the authored eye and look point, a travel across the shot plus a
+   handheld sway, and a gentle push. That derivation lived inline in the render loop, which was fine while the only
+   caller was the loop. The reframe solver (toon_vis.c) needs the same lens at times the loop is not currently
+   rendering -- the start, middle and end of a shot -- and a second hand-written copy of the arithmetic would be a
+   second opinion about where the camera is, which is exactly the kind of drift this tree keeps deleting.
+
+   `u` is the shot-local progress 0..1, `t` the absolute film time (the sway is on the global clock), and `motion`
+   the dial. The return value is the authored eye-to-look distance BEFORE the 20 m clamp, so the caller can report a
+   shot that was pulled back.
+
+   TOON_NO_CAM_MOTION compiles the motion out for the props probes, whose shot pairs differ in nothing but a prop
+   switch; it must switch off travel, sway and push here for the same reason it did in the loop. */
+#ifndef TOON_LENS_H
+#define TOON_LENS_H
+
+#include <math.h>
+
+#include "../src/wu_camera.h"
+#include "../src/wu_math.h"
+#include "film_framing.h"
+#include "film_sets.h"
+
+static inline float toon_lens_at(float cam[3], float look[3], float u, float t, float motion)
+{
+    float bx = cam[0] - look[0], by = cam[1] - look[1], bz = cam[2] - look[2];
+    float bd = sqrtf(bx * bx + by * by + bz * bz);
+    if (bd > 20.0f) {
+        float k = 20.0f / bd;
+        cam[0] = look[0] + bx * k; cam[1] = look[1] + by * k; cam[2] = look[2] + bz * k;
+    }
+    float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
+    float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (dist < 0.05f) dist = 0.05f;
+    float fx = dx / dist, fz = dz / dist;
+    float rx = fz, rz = -fx;                       /* horizontal right vector: cross(fwd, up) with up=+y */
+    float rl = sqrtf(rx * rx + rz * rz);
+    if (rl < 1e-4f) { rx = 1.0f; rz = 0.0f; rl = 1.0f; }
+    rx /= rl; rz /= rl;
+#ifndef TOON_NO_CAM_MOTION
+    float truck = 0.12f * motion * dist * (u - 0.5f);
+    float swayx = 0.020f * motion * sinf(6.2831853f * t / 2.70f);
+    float swayy = 0.012f * motion * sinf(6.2831853f * t / 3.90f + 1.1f);
+    cam[0] += rx * truck + swayx;  cam[1] += swayy;  cam[2] += rz * truck;
+    look[0] += rx * truck * 0.45f; look[1] += swayy * 0.35f; look[2] += rz * truck * 0.45f;
+    cam[0] += dx * 0.02f * u; cam[1] += dy * 0.02f * u; cam[2] += dz * 0.02f * u;
+#else
+    (void)u; (void)t; (void)motion; (void)rx; (void)rz;
+#endif
+    return bd;
+}
+
+/* THE SHOT'S CAMERA AT u, guards included.
+
+   The render loop does not use the authored eye directly: it first asks whether the authored lens holds either actor
+   (toon_framing_holds) and, if not, re-aims along the authored ray at a fixed figure height unless the new eye stands
+   in the shopfront stand; then it backs the eye out of the stand along its own view ray; then it applies the travel,
+   the sway and the 20 m bound (toon_lens_at). Every one of those steps changes where the camera is, so a reframe
+   solver that re-derived the lens from the authored values alone would measure a camera the film never draws -- which
+   is what happened on the first version of item 30's fix: the solver cleared a shot at 1.00 and the rendered frame
+   came back "SUBJECT NOT IN FRAME" because the render's camera had been pulled 30 cm further in by the derived-framing
+   step the solver never ran.
+
+   One function, called by the loop and by the solver, so there is one answer. verbose prints the 20 m clamp. */
+static inline float toon_shot_cam(float cam[3], float look[3], float sx, float sz, float cx, float cz,
+                                  float fov, int set, float u, float t, float motion,
+                                  int W, int H, int verbose)
+{
+#ifndef TOON_NO_CAM_MOTION
+    float frac = 0.62f, hf = 0.0f;
+    V3 subj = v3(sx, 1.05f, sz);
+    Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), fov, W, H);
+    if (!toon_framing_holds(&hold, sx, sz, &hf) && !toon_framing_holds(&hold, cx, cz, &hf)) {
+        V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
+        float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
+        if (dl > 1e-3f) {
+            float want = 2.11f / (2.0f * tanf(fov * 3.14159265f / 360.0f) * frac);
+            float nx = subj.x + d0.x / dl * want, ny = subj.y + d0.y / dl * want, nz = subj.z + d0.z / dl * want;
+            if (!film_set_stand_blocks(set, nx, ny, nz)) {
+                cam[0] = nx; cam[1] = ny; cam[2] = nz;
+                look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
+            }
+        }
+    }
+#else
+    (void)sx; (void)sz; (void)cx; (void)cz; (void)fov; (void)W; (void)H;
+#endif
+    /* BACK OUT OF THE STAND ALONG THE VIEW RAY, never toward the look point: stepping at the subject cannot leave an
+       occluder standing between the two. */
+    for (int guard = 0; guard < 20 && film_set_stand_blocks(set, cam[0], cam[1], cam[2]); ++guard) {
+        cam[0] += (cam[0] - look[0]) * 0.10f;
+        cam[1] += (cam[1] - look[1]) * 0.10f;
+        cam[2] += (cam[2] - look[2]) * 0.10f;
+    }
+    (void)verbose;
+    return toon_lens_at(cam, look, u, t, motion);
+}
+
+
+/* THE YAW THE LENS ACTUALLY DRAWS. A character whose facing disagrees with the direction to the eye by more than a
+   right angle is turned to the lens, because a shot staged at 143 degrees put the back of a blank skull in frame for
+   its whole length. That correction lived inside the render loop, so every measurement that was handed `sh->ayaw`
+   built its silhouette from a body facing somewhere the frame does not contain: film2 shot 2 measured A at fit 0.81
+   and B at 0.65 -- both below the 0.90 veto -- for a frame in which both actors were drawn facing the camera. The
+   correction is a function of the yaw, the eye and the mark, so it lives here and both the loop and the solver use it. */
+static inline float toon_yaw_to_lens(float yaw, float ex, float ez, float mx, float mz)
+{
+    float fx = sinf(yaw), fy = cosf(yaw);
+    float dx = ex - mx, dz = ez - mz;
+    float dl = sqrtf(dx * dx + dz * dz);
+    if (dl > 1e-4f && (fx * dx + fy * dz) / dl < -0.15f) return atan2f(dx, dz);
+    return yaw;
+}
+
+#endif /* TOON_LENS_H */

@@ -54,4 +54,23 @@ int    cut_changed(const WuCut *c, float t, float fps);
 int    cut_set_duration(WuCut *c, int i, float dur_s);
 int    cut_set_hold(WuCut *c, int i, int hold);
 
+/* THE FRAMES TO LOOK AT, FROM THE CUT ITSELF.
+
+   A sampler that picks its own indices measures the shots it happens to land in and no others. `vis_gate` took six
+   uniform frames per film -- i/6 + 1/12 of the length -- which touched 24 of the fleet's 67 shots, never sampled shot
+   0 in any film, and printed PASS for the other 43. The frame arithmetic belongs to the module that owns time, so the
+   plan comes out of the cut: `per_shot` frames in every shot, the first being the shot's own first frame and the last
+   its last, so a camera that only comes right at the end of a dolly is still seen.
+
+   `cut_shot_first` returns the first frame of shot i, or -1 when the shot covers no frame at all (a duration shorter
+   than one frame interval is a shot the renderer can never show, and the plan must not invent a frame for it).
+   `cut_shot_frames` returns how many frames it covers, 0 out of range. Both decide with cut_index_at -- the same
+   function the renderer calls -- so a plan cannot disagree with the film about where a shot starts.
+
+   cut_plan writes at most `max` frames into `out`, in increasing order, and returns how many it wrote (-1 on bad
+   arguments). A one-frame shot yields one sample, never the same frame twice. */
+int    cut_shot_first(const WuCut *c, float fps, int i);
+int    cut_shot_frames(const WuCut *c, float fps, int i);
+int    cut_plan(const WuCut *c, float fps, int per_shot, int *out, int max);
+
 #endif

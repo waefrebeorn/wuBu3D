@@ -46,6 +46,7 @@ static int g_planar_shadow = 0;
 #include "toon_vis.h"
 #include "toon_actor.h"
 #include "toon_dial.h"
+#include "toon_lens.h"
 #include "toon_sky.h"
 /* The host is one file; the film is a generated header. `make short` compiles the same host against another
    script, which is the whole point of keeping the edit out of the renderer. */
@@ -88,11 +89,8 @@ int main(int argc, char **argv)
     const char *wav = argc > 2 ? argv[2] : "toon_cues.wav";
     /* --from=k --to=k renders a frame range: checking one still per shot is how a shot list is judged,
        and re-rendering 47 s for one bad camera is how an afternoon disappears. */
-    int k0 = 0, k1 = -1;
-    for (int i = 3; i < argc; ++i) {
-        if (!strncmp(argv[i], "--from=", 7)) k0 = atoi(argv[i] + 7);
-        else if (!strncmp(argv[i], "--to=", 5)) k1 = atoi(argv[i] + 5);
-    }
+    int k0 = 0, k1 = -1, fr_list[512];
+    int nfr = toon_vis_args(argc, argv, &k0, &k1, fr_list, 512);   /* --from, --to, --frames */
 
     const int W = TOON_W, H = TOON_H;
     WuFilm *fl = film_new(TOON_SHOT_N + 4, (float)FPS);
@@ -116,6 +114,13 @@ int main(int argc, char **argv)
     const float total = film_duration(fl);
     const int frames = (int)(total * FPS + 0.5f);
     printf("toon: %d shots, %.2f s, %d frames at %dx%d/%d fps\n", film_count(fl), (double)total, frames, W, H, FPS);
+
+    /* WHICH FRAMES, FROM THE CUT. A gate that picks its own indices measures the shots it happens to land in; the plan
+       names the first, middle and last frame of every shot and a shell gate renders exactly those in one process. */
+    if (getenv("WU_SHOT_PLAN")) {
+        toon_vis_plan(film_cut(fl), (float)FPS, atoi(getenv("WU_SHOT_PLAN")), frames);
+        return 0;
+    }
 
     Frame f;
     if (!frame_alloc(&f, W, H, 1)) { printf("toon: no frame\n"); return 1; }
@@ -166,6 +171,7 @@ int main(int argc, char **argv)
 
     if (k1 < 0 || k1 >= frames) k1 = frames - 1;
     for (int k = k0; k <= k1; ++k) {
+        if (nfr > 0 && !toon_vis_wanted(fr_list, nfr, k)) continue;
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(fl, t);
         if (fr.shot < 0) break;
@@ -205,92 +211,16 @@ int main(int argc, char **argv)
            picture is always moving even when the actor is standing. */
         float cam[3] = { sh->cam[0], sh->cam[1], sh->cam[2] };
         float look[3] = { sh->look[0], sh->look[1], sh->look[2] };
-#ifndef TOON_NO_CAM_MOTION
-        /* GUARDED like the truck and the sway: a probe is not a film. props_probe.h compiles with
-           TOON_NO_CAM_MOTION because its shots are pairs that differ in nothing but one prop switch, and a camera
-           derived from the actors moves the bus and the beacons out from under that measurement (measured: the bus
-           repainted 181 px instead of its own area). The diagnostic keeps the camera the shot list names. */
-        /* A LENS THAT ALREADY HOLDS THE SUBJECT IS THE SHOT. Derived framing exists for a camera that does not hold one:
-           it re-aims at the actor and pulls in to 0.62 of frame height, which is what the shot list's own rows measure
-           0.21-0.98 of. Applied unconditionally it overrode the deliberate wides (shot 0 opens at 0.37, shot 12 at 0.21),
-           so the authored lens is measured first -- feet and head projected, both inside the frame, figure 15-95% of its
-           height -- and kept when that holds for either actor. Otherwise: re-aim along the authored ray (the angle is a
-           deliberate three-quarter/side/behind choice; only the distance was wrong) unless the new eye is in the stand. */
-        {
-            float frac = 0.62f, hf = 0.0f;
-            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
-            V3 subj = v3(sx, 1.05f, sz);
-            Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
-            if (!toon_framing_holds(&hold, sx, sz, &hf) && !toon_framing_holds(&hold, sh->cx, sh->cz, &hf)) {
-                V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
-                float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
-                if (dl > 1e-3f) {
-                    float want = 2.11f / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * frac);
-                    float nx = subj.x + d0.x / dl * want, ny = subj.y + d0.y / dl * want,
-                          nz = subj.z + d0.z / dl * want;
-                    if (!film_set_stand_blocks(sh->set, nx, ny, nz)) {
-                        cam[0] = nx; cam[1] = ny; cam[2] = nz;
-                        look[0] = subj.x; look[1] = subj.y; look[2] = subj.z;
-                    }
-                }
-            }
-        }
-#endif
-        /* THE LENS CLEARS THE STAND. This did NOT fix frame 1090: the volume test never fires there, so that frame's
-           brown lower half is not the stand at all -- it is the verge/ground plane seen at a grazing angle from a camera
-           authored too low and too far back, with the canopy edge-on to its left. The guard stays because the collision it
-           describes is real (a derived eye inside the canopy filled a third of a frame with yellow earlier today), but the
-           1090 complaint is a bad authored camera and needs a different fix. Walking the eye toward its target is the
-           fallback: closer than authored is a framing choice, a slab of scenery across the subject is not. */
-        /* BACK OUT ALONG THE VIEW RAY, never toward the look point: stepping at the subject cannot leave an occluder
-           standing between the two. When the box wrongly contained the actor's mark (see film_set_stand_blocks) every
-           step stayed blocked and the eye finished 0.3 m from the head it was framing; backing away exits any box. */
-        for (int guard = 0; guard < 20 && film_set_stand_blocks(sh->set, cam[0], cam[1], cam[2]); ++guard) {
-            cam[0] += (cam[0] - look[0]) * 0.10f;
-            cam[1] += (cam[1] - look[1]) * 0.10f;
-            cam[2] += (cam[2] - look[2]) * 0.10f;
-        }
-        /* HARD BOUND ON THE EYE (toon host). No camera leaves the world: the rail lane rendered a character on flat indigo
-           with the eye 37 m from a set six metres across, and film_build_set answered by drawing nothing. Twenty metres is
-           outside every set in this build, so anything further is a bug -- pull it back along its own view ray. */
-        {
-            float bx = cam[0] - look[0], by = cam[1] - look[1], bz = cam[2] - look[2];
-            float bd = sqrtf(bx * bx + by * by + bz * bz);
-            if (bd > 20.0f) {
-                float k3 = 20.0f / bd;
-                cam[0] = look[0] + bx * k3; cam[1] = look[1] + by * k3; cam[2] = look[2] + bz * k3;
-                if (getenv("FILM_FRAMING_DEBUG"))
-                    fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd);
-            }
-        }
-        float dx = look[0] - cam[0], dy = look[1] - cam[1], dz = look[2] - cam[2];
-        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (dist < 0.05f) dist = 0.05f;
-        float fx = dx / dist, fz = dz / dist;
-        float rx = fz, rz = -fx;                       /* horizontal right vector: cross(fwd, up) with up=+y */
-        float rl = sqrtf(rx * rx + rz * rz);
-        if (rl < 1e-4f) { rx = 1.0f; rz = 0.0f; rl = 1.0f; }
-        rx /= rl; rz /= rl;
-        /* A probe is not a film: props_probe.h defines TOON_NO_CAM_MOTION, because its shots are pairs that differ in
-           NOTHING but one prop switch, and a handheld sway that depends on the global clock puts a 1-2 px shift in
-           both frames of the pair - measured as a bus that repainted 37267 px of the frame instead of its own area.
-           The diagnostic keeps the camera the shot list names; the films keep the motion. */
-        /* The dial is read once, before the camera switch: the BODY's idle uses it too, and a probe that compiles the
-           lens motion out must still get the same performance (the probe's shots differ only in a prop switch). */
+        /* THE LENS AT u, guards included, in one place (toon_lens.h): derived framing, the stand clearance, the travel,
+           the sway, the gentle push and the 20 m bound. The reframe solver needs the same camera at times the loop is
+           not rendering, and two hand-written copies of this arithmetic is two opinions about where the camera is --
+           measured: the first version of item 30's fix measured a camera 30 cm further out than the film drew, cleared
+           the shot at 1.00 and shipped a frame reading SUBJECT NOT IN FRAME. */
         float motion = toon_motion_dial();
-#ifndef TOON_NO_CAM_MOTION
-        /* IN-SHOT MOTION, measured. Across 17 reference clips the mean absolute frame-to-frame difference inside a shot is
-           8.32 (median 6.80, minimum 2.67). Our three shipped examples measure 0.85, 1.07 and 0.66 -- an eighth of the form
-           and below even its quietest clip. A shot that does not move inside itself reads as a still with a camera on it,
-           which is the difference between "a render" and "a film". WU_MOTION scales the travel and the handheld sway until
-           the number lands in range; the constant that ships is the measured one. */
-        float truck = 0.12f * motion * dist * (u - 0.5f);   /* travel 12% of the distance across the shot, times the dial */
-        float swayx = 0.020f * motion * sinf(6.2831853f * t / 2.70f);
-        float swayy = 0.012f * motion * sinf(6.2831853f * t / 3.90f + 1.1f);
-        cam[0] += rx * truck + swayx;  cam[1] += swayy;  cam[2] += rz * truck;
-        look[0] += rx * truck * 0.45f; look[1] += swayy * 0.35f; look[2] += rz * truck * 0.45f;
-        cam[0] += dx * 0.02f * u; cam[1] += dy * 0.02f * u; cam[2] += dz * 0.02f * u;   /* and a gentle push */
-#endif
+        float bd0 = toon_shot_cam(cam, look, 0.5f * (sh->ax + sh->bx), 0.5f * (sh->az + sh->bz), sh->cx, sh->cz,
+                                  sh->fov, sh->set, u, t, motion, W, H, 1);
+        if (bd0 > 20.0f && getenv("FILM_FRAMING_DEBUG"))
+            fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
 
         float env = env_at(sh, fr.local);
@@ -395,83 +325,45 @@ int main(int argc, char **argv)
            receive none; a flat-lit figure with a clean contact shadow reads better in this style. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
-        /* REFRAME A SHOT THAT HIDES ITS SUBJECT: on the first frame of a shot, if the lens puts him behind scenery, orbit
-           the eye in 25-degree steps and keep the first angle clearing 0.90. Each candidate renders the SET into a scratch
-           frame -- once per shot, not per frame -- and the angle is remembered for the shot, because applying it to one
-           frame made the subject visible for one frame in sixty (0.98, then 0.01 on every frame after). */
-        static float g_az_fix[128];
-        static int g_az_done[128];
-        if (toon_autofix_on() && sets && !g_az_done[fr.shot & 127]) {
-            static const float DA[5] = { 0.0f, 0.4363f, -0.4363f, 0.8727f, -0.8727f };   /* 0, +-25, +-50 degrees */
-            float best_vis = -1.0f, best_a = 0.0f;
-            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
-            Frame probe;
-            if (frame_alloc(&probe, W, H, 1)) {
-                for (int ti = 0; ti < 5; ++ti) {
-                    float a = DA[ti];
-                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
-                    float rx = rx0 * cosf(a) - rz0 * sinf(a);
-                    float rz = rx0 * sinf(a) + rz0 * cosf(a);
-                    Cam tc = cam_make(v3(sx + rx, cam[1], sz + rz), v3(look[0], look[1], look[2]), sh->fov, W, H);
-                    frame_clear(&probe, 0, 0, 0);
-                    film_build_set(&probe, &tc, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
-                    long seen = 0, hid = 0, below = 0, fit = 0;
-                    float fh = 0.0f;
-                    if (!cast_visibility(A->c, &tc, W, H, pa, sh->ayaw, &probe, &seen, &hid, &below, &fit, &fh)) continue;
-                    float vis = (float)seen / (float)(seen + hid);
-                    if (vis > best_vis) { best_vis = vis; best_a = a; }
-                    if (vis >= 0.90f) break;
-                }
-                /* STANDING ROOM. The angle search can fail: why's shot 1 stands the cast behind a building at all five
-                   angles (best 0.27; the frame is a wall with a head above it). The mark is the other free variable, so
-                   when no angle clears 0.90 and the row carried no mark of its own, walk him toward the lens in half-metre
-                   steps and keep the first spot it can see -- but never move an authored mark, and never past 95% height. */
-                if (best_vis < 0.90f && placeholder) {
-                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = best_a;
-                    float ex = sx + rx0 * cosf(a) - rz0 * sinf(a);
-                    float ez = sz + rx0 * sinf(a) + rz0 * cosf(a);
-                    Cam tc = cam_make(v3(ex, cam[1], ez), v3(look[0], look[1], look[2]), sh->fov, W, H);
-                    float dx = ex - pa.x, dz = ez - pa.z, dl = sqrtf(dx * dx + dz * dz);
-                    if (dl > 0.1f) {
-                        dx /= dl; dz /= dl;
-                        for (int si = 1; si <= 7; ++si) {
-                            V3 cand = v3(pa.x + dx * 0.5f * si, pa.y, pa.z + dz * 0.5f * si);
-                            long seen = 0, hid = 0, below = 0, fit = 0;
-                            float fh = 0.0f;
-                            frame_clear(&probe, 0, 0, 0);
-                            film_build_set(&probe, &tc, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, cand, sh->night);
-                            if (!cast_visibility(A->c, &tc, W, H, cand, sh->ayaw, &probe, &seen, &hid, &below, &fit, &fh))
-                                continue;
-                            float vis = (float)seen / (float)(seen + hid);
-                            if (vis >= 0.90f && fh <= 0.95f) {
-                                fprintf(stderr, "standing room: shot %d, no angle cleared it; mark moved %.1f m "
-                                                "toward the lens, subject %.2f visible\n",
-                                        fr.shot, 0.5 * (double)si, (double)vis);
-                                pa = cand; best_vis = vis; break;
-                            }
-                        }
-                    }
-                }
-                frame_release(&probe);
-                g_az_fix[fr.shot & 127] = best_a;
-                g_az_done[fr.shot & 127] = 1;
-                if (0) {
-                    float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
-                    float rx = rx0 * cosf(best_a) - rz0 * sinf(best_a);
-                    float rz = rx0 * sinf(best_a) + rz0 * cosf(best_a);
-                    cam[0] = sx + rx; cam[2] = sz + rz;
-                    c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
-                }
-                fprintf(stderr, "autofix shot %d: chose %.0f deg, subject %.2f visible\n",
-                        fr.shot, (double)(best_a * 57.2958f), (double)best_vis);
+        /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
+           first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
+           --from=110 --to=110` chose one angle for shot 0 and a full render chose another, so the same frame was two
+           different pictures depending on what was asked for first, and an angle that rescued the opening could
+           abandon the ending. toon_vis.c measures the first, middle and last frame of the shot for each candidate and
+           owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
+        static ToonReframe g_rf[128];
+        static int g_rf_done[128];
+        if (toon_autofix_on() && sets && !g_rf_done[fr.shot & 127]) {
+            ToonReframeReq rq;
+            memset(&rq, 0, sizeof rq);
+            rq.shot = &fs; rq.sets = sets; rq.actor = A;
+            rq.index = fr.shot; rq.W = W; rq.H = H;
+            rq.placeholder = placeholder; rq.night = sh->night; rq.pose = sh->pose_a;
+            rq.dur = sh->dur; rq.t0 = t - fr.local;
+            rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
+            rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.motion = motion;
+            rq.glow_gain = glow_gain;
+            if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
+                const ToonReframe *rf = &g_rf[fr.shot & 127];
+                if (rf->room)
+                    fprintf(stderr, "standing room: shot %d, no angle cleared it; mark moved %.1f m toward the lens, "
+                                    "subject %.2f visible over %d sample(s)\n",
+                            fr.shot, 0.5 * (double)rf->room, (double)rf->vis, rf->samples);
+                fprintf(stderr, "autofix shot %d: chose %.0f deg, subject %.2f visible (worst of %d sample(s))\n",
+                        fr.shot, (double)(rf->az * 57.2958f), (double)rf->vis, rf->samples);
+                g_rf_done[fr.shot & 127] = 1;
             }
         }
-        if (toon_autofix_on() && g_az_done[fr.shot & 127] && g_az_fix[fr.shot & 127] != 0.0f) {
-            float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
-            float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = g_az_fix[fr.shot & 127];
-            cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
-            cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
-            c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+        if (toon_autofix_on() && g_rf_done[fr.shot & 127]) {
+            const ToonReframe *rf = &g_rf[fr.shot & 127];
+            if (rf->off_x != 0.0f || rf->off_z != 0.0f) { pa.x += rf->off_x; pa.z += rf->off_z; }
+            if (rf->az != 0.0f) {
+                float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
+                float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;
+                cam[0] = sx + rx0 * cosf(a) - rz0 * sinf(a);
+                cam[2] = sz + rx0 * sinf(a) + rz0 * cosf(a);
+                c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, W, H);
+            }
         }
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
         double pt1 = prof ? wu_now() : 0.0;
@@ -497,42 +389,31 @@ int main(int argc, char **argv)
         if (getenv("WU_MOUTH_DEBUG") && (fr.frame % 10) == 0)
             fprintf(stderr, "frame %u shot %d talker %d line %d local %.2f env %.3f envA %.3f\n",
                     (unsigned)fr.frame, fr.shot, sh->talker, sh->line, (double)fr.local, (double)env, (double)envA);
-        /* A TALKING CHARACTER MUST NOT HAVE HIS BACK TO THE LENS. Shot 2 staged the lead at yaw -143 deg with the camera
-           at +z, so his local +z -- the face -- pointed away from the camera and every frame of that shot showed the back
-           of a blank skull. The face was in the mesh the whole time; the geometry was 90 quads that were simply behind his
-           head. If his facing disagrees with the direction to the eye by more than a right angle, turn him to the lens. */
-        float ayaw = sh->ayaw;
-        {
-            float fx = sinf(ayaw), fy = cosf(ayaw);
-            float dx = c.eye.x - pa.x, dz = c.eye.z - pa.z;
-            float dl = sqrtf(dx * dx + dz * dz);
-            if (dl > 1e-4f && (fx * dx + fy * dz) / dl < -0.15f) {
-                ayaw = atan2f(dx, dz);
-                if (getenv("WU_FACE_DEBUG"))
-                    fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
-                            (double)((ayaw - sh->ayaw) * 57.2958f));
-            }
-        }
+        /* A TALKING CHARACTER MUST NOT HAVE HIS BACK TO THE LENS -- and the MEASUREMENT must use the yaw that was
+           drawn. The turn is a function of the yaw, the eye and the mark (toon_lens.h), so the solver can apply it at
+           the times it measures; passing sh->ayaw to the report measured a body facing somewhere the frame does not
+           contain (film2 shot 2: mask fit 0.81 for A, 0.65 for B, both discarded). */
+        float ayaw = toon_yaw_to_lens(sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z);
+        if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
+            fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
+                    (double)((ayaw - sh->ayaw) * 57.2958f));
         toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         /* THE SECOND ACTOR NEEDED THE SAME RULE. Only the lead was turned to the lens, so the other figure in a two-shot
            could stand with its back to the camera for the whole scene and render as a pale, faceless slab -- the grey
            mannequin at frame right. The pixel picker proved it was mesh-drawn, not a textured prop, because it reported the
            facade 27 m BEHIND that figure rather than the figure. */
-        float byaw = sh->byaw;
-        {
-            float fx = sinf(byaw), fy = cosf(byaw);
-            float dx = c.eye.x - pb.x, dz = c.eye.z - pb.z;
-            float dl = sqrtf(dx * dx + dz * dz);
-            if (dl > 1e-4f && (fx * dx + fy * dz) / dl < -0.15f) byaw = atan2f(dx, dz);
-        }
+        float byaw = toon_yaw_to_lens(sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
         toon_actor_draw(B, &f, &c, pb, byaw, envB);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
            0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,
            1.00 for the body the lens drew). toon_vis.c owns the rule and the reasoning; this loop only says when. */
-        ToonVisId vid = { (unsigned)fr.frame, fr.shot };
+        /* THE GLOBAL FRAME, not the shot-local one. fr.frame restarts at 0 in every shot, so a report reading
+           "vis frame 0 shot 2" named fifteen different frames of the film -- and a gate that samples a plan by frame
+           number cannot tell a reader which frame failed. */
+        ToonVisId vid = { (unsigned)k, fr.shot };
         if (getenv("WU_VIS"))
-            toon_vis_report(&f, &c, W, H, vid, A, pa, sh->ayaw, B, pb, sh->byaw);
+            toon_vis_report(&f, &c, W, H, vid, A, pa, ayaw, B, pb, byaw);
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
@@ -552,7 +433,7 @@ int main(int argc, char **argv)
            ran, which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant,
            not a scene. It reads the graded buffer here, before titles and fades, so a caption is not counted as scenery. */
         if (getenv("WU_VIS"))
-            toon_clutter_report(&f, &c, W, H, vid, A, pa, sh->ayaw, B, pb, sh->byaw);
+            toon_clutter_report(&f, &c, W, H, vid, A, pa, ayaw, B, pb, byaw);
         if (prof) {
             double pt5 = wu_now();
             fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",

@@ -153,3 +153,58 @@ int cut_set_hold(WuCut *c, int i, int hold)
     c->s[i].hold = hold < 1 ? 1 : hold;
     return 1;
 }
+
+/* ---------------------------------------------------------------- the sampling plan
+
+   The frame arithmetic here goes through cut_index_at instead of open-coding floor(start * fps) + k. A plan that
+   repeats the boundary rule by hand is a second opinion about which frame belongs to which shot, and the one bug
+   this module exists to prevent is exactly a half-open interval written the wrong way round. The estimate is only
+   ever wrong by float rounding at a boundary, so a couple of correction steps settle it and the result is checked
+   with the same function the renderer calls. */
+
+static long cut_frames_total(const WuCut *c, float fps)
+{
+    long n = (long)(c->total * fps + 0.5f);
+    return n > 0 ? n : 0;
+}
+
+int cut_shot_first(const WuCut *c, float fps, int i)
+{
+    if (!c || !(fps > 0.0f) || i < 0 || i >= c->n) return -1;
+    long last = cut_frames_total(c, fps);
+    int f = (int)(c->s[i].start * fps + 0.5f);
+    if (f < 0) f = 0;
+    for (int g = 0; g < 4 && f > 0 && cut_index_at(c, (float)(f - 1) / fps) == i; ++g) --f;
+    for (int g = 0; g < 4 && (long)f < last && cut_index_at(c, (float)f / fps) != i; ++g) ++f;
+    if ((long)f >= last || cut_index_at(c, (float)f / fps) != i) return -1;
+    return f;
+}
+
+int cut_shot_frames(const WuCut *c, float fps, int i)
+{
+    int f = cut_shot_first(c, fps, i);
+    if (f < 0) return 0;
+    long last = cut_frames_total(c, fps);
+    int n = 0;
+    while ((long)(f + n) < last && cut_index_at(c, (float)(f + n) / fps) == i) ++n;
+    return n;
+}
+
+int cut_plan(const WuCut *c, float fps, int per_shot, int *out, int max)
+{
+    if (!c || !out || max <= 0 || per_shot < 1 || !(fps > 0.0f)) return -1;
+    int n = 0;
+    for (int i = 0; i < c->n && n < max; ++i) {
+        int first = cut_shot_first(c, fps, i);
+        int nf = cut_shot_frames(c, fps, i);
+        if (first < 0 || nf <= 0) continue;          /* a shot with no frame cannot be sampled */
+        int take = per_shot < nf ? per_shot : nf;
+        for (int j = 0; j < take && n < max; ++j) {
+            /* spread over the shot with both ends included: take == 1 lands in the middle, where a shot is most
+               itself, and take == nf is every frame, in order */
+            int idx = take == 1 ? nf / 2 : (int)((long)j * (long)(nf - 1) / (long)(take - 1));
+            out[n++] = first + idx;
+        }
+    }
+    return n;
+}

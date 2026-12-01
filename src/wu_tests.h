@@ -98,5 +98,6 @@ void wu_test_ramp_6_tail(void);
 void wu_test_hierarchy_0_tail(void);
 void wu_test_caption_2_tail(void);
 void wu_test_mesh_4_tail(void);
+void wu_test_plan_35(void);   /* item 30: the sampling plan comes out of the cut */
 
 #endif /* WU_WU_TESTS_H */

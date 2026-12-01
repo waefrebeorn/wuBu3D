@@ -25,6 +25,9 @@ names one of a handful of stages. When the stages need to be dynamic, that is a 
 #define WU_WU_FILM_H
 
 typedef struct WuFilm WuFilm;
+/* The film owns a cut and this header does not include wu_cut.h: the record must stay small enough to read, and a
+   reader that only wants "which shot, what set" should not pay for the timeline. Forward-declared for the accessor. */
+typedef struct WuCut WuCut;
 
 /* The stages a shot can be set in. Adding one is a line here and a case in the renderer, which is the cost of keeping
    the record small enough to read. */
@@ -186,6 +189,9 @@ int     film_hold_of(const WuFilm *f, int i);
 
 /* Read back a shot: 1 on success, 0 when i is out of range. */
 int     film_shot(const WuFilm *f, int i, FilmShot *out);
+/* The schedule itself, read-only. A gate that wants the frames of every shot asks the cut, not the film's length:
+   cut_plan() is the only arithmetic that agrees with film_at() about where a shot starts. */
+const WuCut *film_cut(const WuFilm *f);
 
 /* Add a caption cue covering [t0, t0+dur). Text is copied; returns the cue index, or -1 when full/invalid.
    Overlapping cues are allowed and draw together — the reference films show two words of one phrase at a cut. */

@@ -1,119 +1,128 @@
 #!/bin/sh
-# vis_gate: no shot may hide its subject.
+# vis_gate: every shot must show its subject -- and every shot must be looked at.
 #
-# The one QA signal in this build validated against frames a human looked at: 0.98 on a legible medium shot, 0.25 on a
-# head-over-a-wall frame, 0.01 on the shot that shipped as scenery with a rumour of a person in it. Healthy shots measure
-# 0.85-0.98 and their hidden pixels are almost entirely below the midline (the ground at the feet); failures measure 0.01-0.28.
-# The threshold is 0.75, and it moved because the measurement got honest: the silhouette used to be rasterised UNROTATED
-# (m4_trs(place, 0, 1)), so an actor facing any other way was measured as a different body and healthy frames scored
-# 0.57-0.65. With yaw applied the fleet samples 0.89-1.00 across four films and twelve shots, so 0.75 sits in the gap
-# below the healthy minimum and far above the real failures (0.01-0.28). A floor inherited from the unrotated build would
-# pass a shot where a third of the subject is hidden.
+# THE DEFECT (item 30). This gate chose six frames per film by index, i/6 + 1/12 of the length. On the four reels
+# those six indices landed in 24 of the fleet's 67 shots, never once in shot 0, so 43 shots -- 64% -- were never
+# measured while the gate printed PASS on the strength of the six it happened to hit. A gate that samples a film
+# cannot answer for the film.
 #
-# Reframing is ON by default, so this gate tests the film as it actually renders. WU_NO_AUTOFIX=1 shows what it would score
-# without the reframe -- useful when asking whether a shot got better or just moved.
+# WHAT IT DOES NOW. It asks the binary for its PLAN (WU_SHOT_PLAN=<n>), which cut_plan() derives from the film's own
+# cut: n frames inside every shot, the first being the shot's first frame and the last its last, so a camera that only
+# comes right at the end of a dolly is still seen. It renders exactly those frames in ONE process (--frames=...) and
+# requires:
 #
-# usage: sh tools/vis_gate.sh [samples-per-film]
+#   * the plan names every shot the header counts -- measured coverage, not the hope of landing in one;
+#   * every planned frame produced a reading (a plan of 45 that yields 40 lines is a run that stopped without saying);
+#   * THE SHOT, NOT THE FRAME, is what can be hidden: a shot fails when the MEDIAN of its samples is below 0.75. A
+#     bench crossing one frame at 0.73 is an occlusion; a character behind a building for the whole shot is a shot
+#     nobody can read. Measuring a median needs more than one frame per shot, which is the other half of the fix;
+#   * no single reading may fall below 0.25 -- the band the confirmed failures occupy (0.01-0.28): a disappearance,
+#     not an occlusion;
+#   * a cast covering >= 95% of the frame fails: that is the camera inside the body;
+#   * a reading whose mask does not fit the drawn body (item 29) fails rather than being believed;
+#   * SUBJECT NOT IN FRAME fails: the renderer prints it when a shot stages cast and measures nothing.
 #
-# TWO VERDICTS THE GATE USED TO IGNORE (item 28). "SUBJECT NOT IN FRAME" was a WARN -- the gate skipped the frame and
-# reported PASS, so a film could hide its subject in six of its fifteen shots and still score 1.0 on the nine that had
-# one. And a reading of seen/total at 518400/518400 was accepted as "1.00 visible" although the renderer's own comment
-# says a cast covering every pixel is a degenerate mesh, not a body -- in that case it is the camera standing inside
-# the character. So: a frame that stages cast and shows none is a FAIL, a reading that covers >=95% of the frame is a
-# FAIL, and only "NO CAST STAGED" -- the renderer's own statement that the shot has no pose to show -- is skipped. A
-# film that yields no real reading at all also fails; "nothing measured" is not "nothing wrong".
+# THE ORDER CHECK. The reframe angle used to be chosen on whatever frame of the shot this process rendered FIRST, so
+# `./film10 --from=110 --to=110` and frame 110 of a full render were two different pictures. The gate re-renders one
+# planned frame of every film by itself and requires the same angle the batch chose. That is the rule that makes a
+# sampled reading mean anything: the frame a gate measures must be the frame the film renders.
+#
+# WU_NO_AUTOFIX=1 shows what a film scores without the reframe. WU_VIS_GRID=1 is the CONTROL: it restores the six-index
+# sampler this gate used to be, and the coverage rule fails it -- "the plan names 6 of 12 shots".
+#
+# usage: sh tools/vis_gate.sh [samples-per-shot]        (default 3: first, middle and last frame of every shot)
 set -u
-N=${1:-6}
+PER=${1:-3}
 FLOOR=0.75
+HIDDEN=0.25
 COVER=95
+FIT=0.90
+FILMS=${WU_VIS_FILMS:-"film2 why toon film10"}
 fail=0
-worst=1.0
-for bin in film2 why toon film10; do
+tot_films=0
+tot_shots=0
+worst_med=1.0
+worst_frame=1.0
+rm -f /tmp/vg_lines.txt
+: > /tmp/vg_summary.txt
+
+for bin in $FILMS; do
     [ -x "./$bin" ] || continue
     hdr=$(./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>&1)
     total=$(printf '%s' "$hdr" | sed -n 's/.*, \([0-9]\{1,\}\) frames at.*/\1/p' | head -1)
     dim=$(printf '%s' "$hdr" | sed -n 's/.*frames at \([0-9]\{1,\}\)x\([0-9]\{1,\}\).*/\1 \2/p' | head -1)
-    [ -n "${total:-}" ] || { echo "$bin: no frame count"; fail=1; continue; }
-    [ -n "${dim:-}" ] || { echo "$bin: no frame size"; fail=1; continue; }
+    nshots=$(printf '%s' "$hdr" | sed -n 's/^toon: \([0-9]\{1,\}\) shots.*/\1/p' | head -1)
+    if [ -z "${total:-}" ] || [ -z "${dim:-}" ] || [ -z "${nshots:-}" ]; then
+        echo "  FAIL $bin: no frame count, frame size or shot count in its header"
+        fail=1; continue
+    fi
     area=$(( ${dim%% *} * ${dim##* } ))
-    i=0
-    measured=0
-    staged_empty=0
-    while [ "$i" -lt "$N" ]; do
-        f=$(( (i * total / N) + total / (2 * N) ))
-        line=$(WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis')
-        # The line carries an optional " actor A:" between the shot and the number, and the first version of this
-        # parser did not allow it -- so it matched nothing, $vis was always empty, and the gate reported
-        # "worst sampled frame 1.0 visible" (the variable's initialiser) without ever measuring a frame. Item 28.
-        vis=$(printf '%s' "$line" | sed -n -E 's/^vis frame [0-9]+ shot [0-9]+( actor [AB])?: ([0-9.]+) visible.*/\2/p')
-        if [ -z "$vis" ]; then
-            case "$line" in
-                *"NO CAST STAGED"*) staged_empty=$(( staged_empty + 1 )) ;;
-                *"SUBJECT NOT IN FRAME"*)
-                    echo "  FAIL $bin frame $f: the shot stages cast and shows none: $line"
-                    fail=1 ;;
-                *"MASK IS NOT THE DRAWN BODY"*)
-                    # A mask rasterised from a pose the frame does not contain measures scenery, not a subject.
-                    # The renderer refuses it (toon_vis.c); a gate that accepted it would trust a phantom.
-                    echo "  FAIL $bin frame $f: $line"
-                    fail=1 ;;
-                *"MASK IS NOT THE DRAWN BODY"*)
-                    # A mask rasterised from a pose the frame does not contain measures scenery, not a subject.
-                    # The renderer refuses it (toon_vis.c); a gate that accepted it would be trusting a phantom.
-                    echo "  FAIL $bin frame $f: $line"
-                    fail=1 ;;
-                *) echo "  FAIL $bin frame $f: no visibility line ($line)"
-                   fail=1 ;;
-            esac
-            i=$(( i + 1 )); continue
-        fi
-        # MASK FIT (item 29): the fraction of the mask's unoccluded pixels that land on the depth buffer's own
-        # surface. 1.00 means the silhouette measured is the body the lens drew; 0.61 was a body turned by 24
-        # degrees that no frame contained. A line without the field was produced by an instrument that never
-        # checked, so it is a FAIL rather than an assumption of 1.0.
-        fit=$(printf '%s' "$line" | sed -n -E 's/.*mask fit ([0-9.]+).*/\1/p')
-        if [ -z "${fit:-}" ]; then
-            echo "  FAIL $bin frame $f: no mask-fit field -- the number was not checked against the drawn body"
-            fail=1
-        elif awk -v v="$fit" -v fl="0.90" 'BEGIN{exit !(v<fl)}'; then
-            echo "  FAIL $bin frame $f: the silhouette measured is not the body drawn (mask fit $fit)"
-            fail=1
-        fi
-        # MASK FIT (item 29): the fraction of the mask's unoccluded pixels that land on the depth buffer's own surface.
-        # 1.00 means the silhouette measured is the body the lens drew; 0.61 was a body turned 24 degrees that no frame
-        # contained. A line without the field came from an instrument that never checked, so it fails rather than
-        # being read as 1.0.
-        fit=$(printf '%s' "$line" | sed -n -E 's/.*mask fit ([0-9.]+).*/\1/p')
-        if [ -z "${fit:-}" ]; then
-            echo "  FAIL $bin frame $f: no mask-fit field -- the number was not checked against the drawn body"
-            fail=1
-        elif awk -v v="$fit" -v fl="0.90" 'BEGIN{exit !(v<fl)}'; then
-            echo "  FAIL $bin frame $f: the silhouette measured is not the body drawn (mask fit $fit)"
-            fail=1
-        fi
-        seen=$(printf '%s' "$line" | sed -n -E 's/.*visible \(([0-9]+)\/([0-9]+)\).*/\1/p')
-        # seen is the cast's own pixel count and $of is its total; the FRAME is $area. A cast of 518400 px on a
-        # 540x960 frame is the whole picture, which is the camera standing inside the character, not a close-up.
-        if [ -n "${seen:-}" ] && [ "$area" -gt 0 ]; then
-            if awk -v a="$seen" -v b="$area" -v p="$COVER" 'BEGIN{exit !(a * 100 >= b * p)}'; then
-                echo "  FAIL $bin frame $f: cast covers $seen/$area px ($COVER%+ of the frame) -- the camera is inside the body"
-                fail=1
-            fi
-        fi
-        measured=$(( measured + 1 ))
-        awk -v v="$vis" -v fl="$FLOOR" 'BEGIN{exit !(v<fl)}' && {
-            echo "  FAIL $bin frame $f: subject only ${vis} visible"
-            fail=1
-        }
-        worst=$(awk -v a="$vis" -v b="$worst" 'BEGIN{print (a<b)?a:b}')
-        i=$(( i + 1 ))
-    done
-    echo "  $bin: $measured measured, $staged_empty shot(s) with no cast staged"
-    [ "$measured" -gt 0 ] || { echo "  FAIL $bin: $N samples and not one measured a subject"; fail=1; }
+
+    if [ "${WU_VIS_GRID:-0}" = 1 ]; then
+        # THE CONTROL: the pre-item-30 sampler, six uniform indices, one process per frame exactly as it was.
+        frames=""
+        i=0
+        while [ "$i" -lt 6 ]; do
+            f=$(( i * total / 6 + total / 12 ))
+            frames="${frames:+$frames,}$f"
+            i=$(( i + 1 ))
+        done
+        pshots=0
+        plannote="uniform grid (control)"
+    else
+        # --from=0 --to=0 so a binary that does not know WU_SHOT_PLAN renders ONE frame and answers nothing, instead of
+        # quietly rendering the whole film.
+        plan=$(WU_SHOT_PLAN=$PER ./$bin /tmp/vg.y4m /tmp/vg.wav --from=0 --to=0 2>/dev/null)
+        frames=$(printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot [0-9]\{1,\}$/\1/p' | paste -sd, -)
+        pshots=$(printf '%s\n' "$plan" | sed -n 's/^plan frame [0-9]\{1,\} shot \([0-9]\{1,\}\)$/\1/p' | sort -n -u | wc -l)
+        plannote="cut plan"
+    fi
+    if [ -z "${frames:-}" ]; then
+        echo "  FAIL $bin: the binary printed no sampling plan (WU_SHOT_PLAN=$PER) -- this gate cannot name a frame"
+        fail=1; continue
+    fi
+    if [ "${WU_VIS_GRID:-0}" != 1 ] && [ "$pshots" -ne "$nshots" ]; then
+        echo "  FAIL $bin: the plan names $pshots of $nshots shots -- a shot nobody sampled is a shot nobody checked"
+        fail=1
+    fi
+
+    # ONE PROCESS renders the whole plan. WU_VIS=1 puts one line per frame on stderr.
+    WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --frames=$frames >/dev/null 2>/tmp/vg_vis.txt
+    grep -E '^(vis|autofix|standing)' /tmp/vg_vis.txt >> /tmp/vg_lines.txt
+
+    report=$(awk -v bin="$bin" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
+                 -v area="$area" -v want="$nshots" -v per="$PER" -v planner="$plannote" \
+                 -f tools/vis_gate.awk /tmp/vg_vis.txt)
+    printf '%s\n' "$report" | grep -v '^VG '
+    vg=$(printf '%s\n' "$report" | grep '^VG ')
+    set -- $vg
+    [ "${1:-x}" = VG ] || { echo "  FAIL $bin: the measurement pass produced no verdict"; fail=1; continue; }
+    [ "$2" -eq 0 ] || fail=1
+    printf '%s %s %s %s\n' "$bin" "$2" "$3" "$4" >> /tmp/vg_summary.txt
+    tot_films=$(( tot_films + 1 ))
+    tot_shots=$(( tot_shots + $3 ))
+    worst_med=$(awk -v a="$worst_med" -v b="$4" 'BEGIN{print (b<a)?b:a}')
+    worst_frame=$(awk -v a="$worst_frame" -v b="$5" 'BEGIN{print (b<a)?b:a}')
+
+    # THE ORDER CHECK: one planned frame of this shot rendered BY ITSELF must choose the same angle as the batch.
+    last=$(printf '%s' "$frames" | awk -F, '{print $NF}')
+    batch=$(grep '^autofix' /tmp/vg_vis.txt | tail -1 | sed -n 's/.*chose \([-0-9]*\) deg.*/\1/p')
+    bshot=$(grep '^autofix' /tmp/vg_vis.txt | tail -1 | sed -n 's/^autofix shot \([0-9]*\):.*/\1/p')
+    solo=$(WU_VIS=1 ./$bin /tmp/vg.y4m /tmp/vg.wav --from=$last --to=$last 2>&1 |
+           grep -m1 "^autofix" | sed -n 's/.*chose \([-0-9]*\) deg.*/\1/p')
+    if [ -z "${batch:-}" ] || [ -z "${solo:-}" ]; then
+        echo "  FAIL $bin: no reframe decision to compare (batch '${batch:-}', single '${solo:-}')"
+        fail=1
+    elif [ "$batch" != "$solo" ]; then
+        echo "  FAIL $bin: shot ${bshot:-?} chose ${batch} deg in the batch and ${solo} deg alone at frame $last"
+        echo "        -- the shot's camera depends on which frame was rendered first"
+        fail=1
+    fi
 done
+
 if [ "$fail" = 0 ]; then
-    echo "vis_gate: PASS (worst sampled frame ${worst} visible, floor ${FLOOR}; reframing on)"
+    echo "vis_gate: PASS ($tot_shots shots in $tot_films films, worst shot median $worst_med, worst frame $worst_frame, floor $FLOOR)"
 else
-    echo "vis_gate: FAIL (worst sampled frame ${worst} visible)"
+    echo "vis_gate: FAIL (worst shot median $worst_med, worst frame $worst_frame)"
 fi
 exit $fail

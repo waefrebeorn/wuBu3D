@@ -266,7 +266,16 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        the figure stood at the back — and the silhouette probe counted it as part of the subject, which is why the
        framing self-check printed 0.479 for a 0.32 request for as long as it has existed. Measured on the mesh: built at
        (0,0,-2) the body spanned z -2.19..0.41 — 2.63 m deep for a 0.72 m body. */
-    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.36f, 0.0f, 0.0040f, 20, 32, 29, 32);
+    /* COOL, NOT NEUTRAL. 32/29/32 is neutral on paper and rendered BROWN, because the key light here is warm and multiplies
+       whatever the material is: a neutral albedo times a warm key lands on the warm side of grey, so every contact patch in
+       all 23 shots read as a mud puddle with the character standing over a hole. Biasing the albedo blue (16/22/38) cancels
+       the key and lands the patch where a shadow belongs -- darker AND cooler than the pavement it sits on. */
+    /* THREE PATCHES, NOT ONE ELLIPSE. A single 0.34 disc reads as a hole no matter what colour it is, because a real contact
+       shadow is darkest where the feet are and fades outward. A broad faint patch plus two darker ones under the feet gives
+       that falloff with the primitives available: the eye reads two feet touching the ground, not a puddle. */
+    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.30f, 0.0f, 0.0040f, 24, 26, 30, 46);
+    mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
+    mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {

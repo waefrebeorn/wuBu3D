@@ -748,11 +748,13 @@ pose_gate: why film2 toon film10
 # looked at (0.98 legible, 0.25 head-over-a-wall, 0.01 shipped as scenery). It renders through the real binaries, so it also
 # proves the default reframing works rather than that the source compiles.
 .PHONY: vis_gate
-# Six samples per film, not four: item 28 found the gate had never parsed a line of its own input (the pattern
-# required "shot N:" where the renderer writes "shot N actor A:"), so it was reporting its initialiser -- "worst
-# sampled frame 1.0 visible" -- with zero measurements behind it. With the parser fixed, four samples caught the
-# pre-fix ./toon in four of four; six raise the chance of landing on a broken shot in the other films.
+# Three samples per SHOT, and every shot. Item 28 found the parser had never read a line of its own input; item 30
+# found the sampler: six uniform indices per film landed in 24 of the fleet's 67 shots and never once in shot 0, so 64%
+# of the film was passed on the strength of the 36% that happened to be hit. The plan comes from the cut now
+# (cut_plan, src/wu_cut.c): first, middle and last frame of every shot, rendered in one process, with the shot's
+# median as the verdict and the frame's own floor as the veto. It also re-renders one planned frame alone and requires
+# the same reframe angle, because a shot's camera must not depend on which frame was asked for first.
 vis_gate: why film2 toon film10
-	@sh tools/vis_gate.sh 6
+	@sh tools/vis_gate.sh 3
 
 .PHONY: run example clean regenerate pedantic headers check
