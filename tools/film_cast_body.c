@@ -142,41 +142,18 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
    1-pixel seam to draw. `mix` is 0 for a plain shirt. */
 static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
 {
-    /* DELETED AND REBUILT AS A SOLID. The old torso was a loft: rings, a top cap, a bottom cap, plus a strap quad and a
-       patch quad that were "disabled" by giving them zero width. Every one of those decisions created a face that had to
-       be hidden by a second piece of geometry -- the top cap by a collar box, the bottom cap by a hip loft, the strap by
-       nothing at all -- and every one of those patches produced its own defect: a lit ledge, a dark band, a bright bib, a
-       strip of pavement where two surfaces met at a grazing angle. A stack of faces each covering the last one's
-       mistake is not a mannequin, it is a game of whack-a-mole with a mesh.
+    /* ONE SOLID BOX. Five builds tried to be clever here and every one produced a garment that grew: a hip loft, a stacked
+       skirt, a closed loft with a taper (twice, with different profiles), and each time the shirt came back on screen
+       longer than the hips, ending somewhere around the hands. The shape that read as a cartoon was the plain rounded box
+       with the trouser tops buried in it, and this function is that shape and nothing else.
 
-       So: one solid, closed, convex rounded box. A closed convex solid cannot be seen through from ANY camera position --
-       not because its faces are lucky, but because there is no line of sight from outside a convex body that enters and
-       exits it. That is the property the loft never had, and it is the one that matters, because the frame showed the
-       street THROUGH the chest.
-
-       Two things follow, both deliberate:
-         - it extends 22% below the nominal hem, so the tops of the trousers are buried inside the shirt instead of meeting
-           it edge to edge. The gap under a hem was the other half of "hollow".
-         - it has no waist taper and no checked front. A rounded box is wider at the waist than a loft was. That is a real
-           loss of silhouette and I am accepting it, because a correct solid with a slightly boxy waist beats a tapered
-           surface with a hole in it. If the taper comes back it comes back as a second solid ring pushed up INSIDE the
-           box, not as a loft with caps.
-       `mix` is kept in the signature so every call site still compiles; there is no pattern to mix any more. */
+       It is deliberately forbidden from growing: the top is fixed by `half.y` above `c`, the bottom is fixed by 0.22 of
+       `half.y` below `c`, and the only geometry in here is one mk_rbox. If a future change wants a taper, it goes in a new
+       function with its own name and its own frame to prove it, not in this one. */
     (void)mix;
-    /* A TAPER, AS A CLOSED LOFT WITH BOTH CAPS -- not as stacked boxes. The stacked version lasted one build and came back
-       as a teal slab across the hips: two rounded boxes always draw a ledge where they meet, and a ledge at the waist is a
-       belt, which is the artefact this file has now produced four different ways. The difference between this loft and the
-       one that was deleted is that this one is closed and convex: both caps exist with outward normals, so there is no
-       interior to see, and the surface is continuous, so there is no junction to draw. Taper 1.00 at the shoulder to 0.80
-       at the hem, 20 sides, 5 rings.
-       The hem still extends 0.10 u below the nominal bottom so the trouser tops are buried inside the garment. */
-    {
-        const float y0 = c.y - half.y - 0.10f * half.y;          /* hem, below the trouser tops */
-        const float hgt = 2.0f * half.y + 0.10f * half.y;        /* top stays where the collar expects it */
-        const float prof[4][3] = { { 0.00f, 0.94f, 0.97f }, { 0.55f, 0.98f, 0.99f },
-                                   { 0.80f, 1.00f, 1.00f }, { 1.00f, 0.98f, 0.99f } };
-        mk_loft_prof(m, v3(c.x, y0, c.z), hgt, prof, 4, half.x, half.z, 20, 5, col[0], col[1], col[2]);
-    }
+    const float bury = 0.22f * half.y;              /* how far the garment hangs past the hip, over the trouser tops */
+    mk_rbox(m, v3(c.x, c.y - bury * 0.5f, c.z), v3(half.x, half.y + bury * 0.5f, half.z),
+            0.20f * half.y, 6, col[0], col[1], col[2]);
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
