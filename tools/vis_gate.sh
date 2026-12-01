@@ -16,6 +16,11 @@
 #   * THE SHOT, NOT THE FRAME, is what can be hidden: a shot fails when the MEDIAN of its samples is below 0.75. A
 #     bench crossing one frame at 0.73 is an occlusion; a character behind a building for the whole shot is a shot
 #     nobody can read. Measuring a median needs more than one frame per shot, which is the other half of the fix;
+#   * THE NUMBER IS VISIBILITY ABOVE THE FRAME'S MIDLINE. The whole-body figure counts the legs behind a pavement, a kerb
+#     or the ground at his feet as occlusion, and this gate's own calibration already called a head-over-a-wall frame
+#     (0.25) legible. why shot 2 measures 0.41 whole and 1.00 above: every one of its 23823 hidden pixels is below the
+#     midline -- the character's own legs behind the kerb. A wall in front of a standing figure hides the head too, so
+#     it still fails. The whole-body number keeps its own floor (below);
 #   * no single reading may fall below 0.25 -- the band the confirmed failures occupy (0.01-0.28): a disappearance,
 #     not an occlusion;
 #   * a cast covering >= 95% of the frame fails: that is the camera inside the body;

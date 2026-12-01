@@ -300,7 +300,13 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
        An authored mark is never moved. */
     float off_x = 0.0f, off_z = 0.0f;
     int room = 0, samples = best_samples;
-    if (best_worst < RF_CLEAR && rq->placeholder) {
+    /* HOW FAR THE MARK MAY MOVE. A placeholder mark is not a staging choice, it is a missing value, so it may walk up
+       to 3.5 m; an AUTHORED mark is the director's staging and moves at most 1.5 m, and only when no angle clears the
+       shot at all. Item 29 refused to touch an authored mark outright, and the price of that rule is now measured: two
+       of the fleet's 67 shots (why 2 and why 13) hide their subject for their whole length at every angle, and a shot
+       nobody can see is not a staging choice either. */
+    const int room_steps = rq->placeholder ? 7 : 3;
+    if (best_worst < RF_CLEAR) {
         float sx = 0.5f * (rq->ax + rq->bx), sz = 0.5f * (rq->az + rq->bz);
         float cam[3] = { rq->shot->cam[0], rq->shot->cam[1], rq->shot->cam[2] };
         float look[3] = { rq->shot->look[0], rq->shot->look[1], rq->shot->look[2] };
@@ -313,7 +319,7 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
         float dx = ex - mx, dz = ez - mz, dl = sqrtf(dx * dx + dz * dz);
         if (dl > 0.1f) {
             dx /= dl; dz /= dl;
-            for (int si = 1; si <= 7; ++si) {
+            for (int si = 1; si <= room_steps; ++si) {
                 float ox = dx * 0.5f * (float)si, oz = dz * 0.5f * (float)si;
                 float tallest = 0.0f;
                 int s2 = 0;

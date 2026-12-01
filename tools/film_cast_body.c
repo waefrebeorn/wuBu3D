@@ -390,7 +390,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            which one wins is a coin flip per pixel and the shading pulls a normal from one while the depth came from the
            other. Moving the arm out to 2.44 hd separates the two silhouettes so the crossing line is gone rather than
            fought over. */
-        float ax = o.x + (float)s2 * 2.44f * hd;
+        /* 2.24 hd: BURY the joint. At 2.44 the arm's inner wall (2.44 - 0.46 = 1.98 hd) sits tangent to the torso's side
+           face at 2.0 hd, and two tangent surfaces tie on depth; the tie flips per pixel and leaves a dotted bright line
+           down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
+           geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
+           too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
+        float ax = o.x + (float)s2 * 2.24f * hd;
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -411,7 +416,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
         float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 1.00f * u, o.z), arad, ahh, 20, 10,
+        mk_capsule(m, v3(ax, o.y + 0.94f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+                      poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
@@ -426,9 +432,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.50f, o.z), v3(arad * 1.02f, arad * 0.66f, arad * 0.78f),
+        mk_rbox(m, v3(ax, o.y + 0.94f * u - ahh - arad * 1.45f, o.z), v3(arad * 1.18f, arad * 0.72f, arad * 0.86f),
                 arad * 0.10f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
+        /* arad * 1.45, NOT 0.50. The hand's height was written against a shoulder at 1.00 u, and when the shoulder came
+           down to 0.94 the mitt stayed where it was -- inside the capsule's bottom cap, so the arms ended in a sleeve
+           with no hand at all on screen. 1.45 puts the mitt's centre past the cap's surface, and 1.18 of the arm radius
+           makes it wide enough to read against the sleeve instead of disappearing into it. */
     }
     }
     /* COLLAR, now narrower than the torso. At 2.04x the torso width it hung past both shoulders and, once the arms

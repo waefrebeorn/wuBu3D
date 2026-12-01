@@ -10,10 +10,10 @@ function flush(   i, j, t, m) {
     m = (nv % 2) ? w[(nv + 1) / 2] : 0.5 * (w[nv / 2] + w[nv / 2 + 1])
     shots++
     if (m < floor) {
-        printf("  FAIL %s shot %d: median %.3f visible over %d frames (worst %.3f) -- the shot hides its subject\n",
+        printf("  FAIL %s shot %d: median %.3f visible above the midline over %d frames (worst %.3f) -- the shot hides its subject\n",
                bin, cur, m, nv, wmin); bad++
     }
-    printf("  %s shot %d: median %.3f, worst %.3f over %d frames\n", bin, cur, m, wmin, nv)
+    printf("  %s shot %d: median %.3f above the midline, worst %.3f, over %d frames\n", bin, cur, m, wmin, nv)
     if (shots == 1 || m < wm) wm = m
     if (shots == 1 || wmin < wf) wf = wmin
 }
@@ -27,7 +27,25 @@ BEGIN { bad = 0; cur = -1; nv = 0; shots = 0; lines = 0; wm = 1.0; wf = 1.0 }
     }
     if ($6 != "actor") { printf("  FAIL %s: unparsed visibility line: %s\n", bin, $0); bad++; next }
     f = $3 + 0; s = $5 + 0; vis = $8 + 0
-    cov = $9; gsub(/[()]/, "", cov); split(cov, ab, "/")
+    # FIELD 10, NOT 9: the line reads "0.33 visible (11769/35592)", so $9 is the word and $10 the counts. The first
+    # version of this pass read $9, split the word "visible" into nothing, and left the cast-covers-the-frame rule
+    # comparing 0 against the frame -- a rule that could never fire.
+    cov = $10; gsub(/[()]/, "", cov); split(cov, ab, "/")
+    # ABOVE THE MIDLINE IS THE NUMBER THAT ANSWERS "can you see the character". The whole-body figure counts the legs
+    # behind a pavement, a kerb or the ground at his feet as occlusion -- and the gate's own calibration says a
+    # head-over-a-wall frame (0.25) is legible. why shot 2 measures 0.41 whole and 1.00 above: every hidden pixel of
+    # it is below the midline, which is the character's own legs behind the kerb. A wall in front of a standing figure
+    # hides the head too, so it still fails. The whole-body number is still printed and still has its floor.
+    up = vis
+    if (match($0, /hidden [0-9]+, [0-9]+ of it below midline/)) {
+        n = split(substr($0, RSTART, RLENGTH), hw, /[ ,]+/)
+        if (n >= 4) {
+            hid_px = hw[2] + 0; below_px = hw[3] + 0
+            # (seen + hidden-below-the-midline) / TOTAL: the pixels behind the subject above the midline are the ones
+            # that hide him. ab[2] is the total, ab[1] the seen -- dividing by (seen+total) was the first version of this line.
+            if (ab[2] > 0) up = (ab[1] + below_px) / ab[2]
+        }
+    }
     if (area > 0 && ab[1] * 100 >= area * cover) {
         printf("  FAIL %s frame %d (shot %d): cast covers %d/%d px -- the camera is inside the body\n", bin, f, s, ab[1], area); bad++
     }
@@ -36,8 +54,8 @@ BEGIN { bad = 0; cur = -1; nv = 0; shots = 0; lines = 0; wm = 1.0; wf = 1.0 }
                bin, f, s, vis, hid); bad++
     }
     if (s != cur) { flush(); cur = s; nv = 0; wmin = 1.0 }
-    v[++nv] = vis
-    if (vis < wmin) wmin = vis
+    v[++nv] = up
+    if (up < wmin) wmin = up
     lines++
 }
 END {
