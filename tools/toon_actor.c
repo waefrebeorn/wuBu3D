@@ -194,7 +194,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
        the mouth sits 0.44 of a head below its centre on a front face at z = 0.17. The old 1.452 / 0.205 belonged to a
        head that no longer exists and put the animated mouth at hip height. */
     float hh = 0.022f + 0.030f * open;
-    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s - hh, 0.181f * a->s);
+    /* THE MOUTH SAT ON THE JAW LINE. Measured in the 1080-wide street frame 598: the jaw's lower edge is at y 575 and the
+       animated mouth's dark box ran 560..585, so its bottom three pixels were over the collar and the whole feature read as a
+       slot cut in the chin rather than a mouth on a face. The anchor was authored against a head that has since been rebuilt
+       (head half-height 0.280, depth 0.178); the box hangs DOWN from its top edge, which the old numbers did not account for.
+       0.045 is the measured miss at 1080, in actor metres. */
+    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s + 0.045f * a->s - hh, 0.181f * a->s);
     M4 base = m4_trs(pos, yaw, 1.0f);
     V3 w = m4_point(base, local);
     M4 m = m4_trs(w, yaw, 1.0f);
