@@ -159,7 +159,10 @@ void film_light_after(Frame *f, const Cam *cam, int set, int night)
     if (set == WU_SET_CITY) {
         /* the street's sun is higher and further left: a city canyon throws the shadow of a tower across the road,
            and at 45 degrees the car and the stand sat in one flat pool of light */
-        f->lint[0] = 0.95f;
+        /* 1.12, from 0.95: the street was lit at the same radiance as the interior rig and every surface sat in the middle
+           of its range -- pavement, facade and shirt all within a few percent of each other, which is what "flat" means. A
+           sun 18% hotter against the same sky ambient gives the ground a key and the shadow sides a reason to be dark. */
+        f->lint[0] = 1.12f;
         f->lights[0] = vadd(cam->eye, v3(-30.0f, 62.0f, 14.0f));
     }
 }
