@@ -297,17 +297,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* HEIGHT IS THE WHOLE ARGUMENT. st is a HALF-height (0.34u), so the hips sit at hy - st = 0.73u, not at st. The first
        attempt centred the block on st - 0.01u and it rendered as a bright bar across the knees. Spans 0.64u..0.76u here:
        it overlaps the torso's bottom cap (0.73u) and the leg tops (0.75u) and draws nothing below the hip line. */
-    /* WIDER THAN THE SHIRT'S HEM, WHICH IS THE POINT. A pelvis narrower than the torso's bottom ring is hidden inside it and
-       leaves the unlit bottom cap on show: a near-black band under the shirt that reads as a hole. At 1.95 hd against the
-       torso's 1.89 hd bottom ring, the trousers wrap the hem from every angle, so the band is trouser cloth and the shirt
-       reads as tucked in. */
-    /* A LOFT, NOT A BOX: hips taper. The box version filled the void correctly and then read as a bench the character was
-       standing behind, because its top face was a flat shelf wider than the shirt hem. Widest at 55% of its height and
-       tapering to 72% at the top, it goes UNDER the shirt hem instead of sticking out below it. */
-    static const float hip_prof[3][3] = { { 0.00f, 0.94f, 0.94f }, { 0.55f, 1.00f, 1.00f }, { 1.00f, 0.72f, 0.80f } };
-    mk_loft_prof(m, v3(o.x, o.y + hy - st - 0.075f * u, o.z), 0.150f * u, hip_prof, 3, 1.95f * hd, 0.95f * hd,
-                 20, 5, (uint8_t)(look->pants[0] * 98 / 100), (uint8_t)(look->pants[1] * 98 / 100),
-                 (uint8_t)(look->pants[2] * 98 / 100));
+    /* NO HIP PIECE, and this is the fifth version of this geometry, so here is why the other four failed. The shirt is a
+       closed loft: it has a downward-facing bottom cap, and a hip mesh was added to hide it. Every hip mesh is a slab
+       between two vertical masses, so it always reads as a band -- near-black with trouser colour (a hole), pale with a
+       lifted colour (a belt), and lit across its top ring at any width wider than the hem (a ledge). The premise was
+       wrong: the cap is only visible from BELOW the hem, and the lens sits at chest height on a 1.7 m figure, so it
+       never sees it. The shirt now hangs over the top of the legs and the legs run straight out of it, which is what the
+       reference rigs do and what the person looks like. */
+
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
@@ -358,7 +355,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        box has its own rounded edge, and every junction between two rounded boxes draws a ledge with a shadow under it. A
        taper is a continuous surface, so it needs a loft (a quad strip whose width varies with height), not boxes stacked.
        Until that primitive exists, one box is honest: 2.20 hd is between the chest and waist widths the taper wanted. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    mk_torso(m, v3(o.x, o.y + hy - 0.06f * u, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */

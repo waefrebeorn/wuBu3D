@@ -526,10 +526,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        22 cm UNDER it -- the legs were not hovering, they were cut off at the knee by the ground plane, which looks exactly
        like hovering in a still. */
     const float GY = 0.22f;
+    /* 1.50 m and 1.60 m of spacing, up from 0.95 m. Two citizens at 0.95 m on the same z, seen down a shallow street
+       angle, project on top of each other -- "two people inside each other" -- because the pavement is a line and the
+       lens compresses it. A crowd needs a metre and a half between bodies to stay two bodies at street depth. */
     npc_at(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY);
-    npc_at(f, cam, &s->wall_tex, -5.35f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY);
+    npc_at(f, cam, &s->wall_tex, -4.80f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY);
     npc_at(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY);
-    npc_at(f, cam, &s->wall_tex,  5.95f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY);
+    npc_at(f, cam, &s->wall_tex,  6.50f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY);
     /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
        exactly this, and there was no bench in the set at all, only a plank with nobody able to use it. */
     {
