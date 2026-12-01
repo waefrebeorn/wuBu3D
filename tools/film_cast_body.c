@@ -319,7 +319,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* A STANCE, NOT A MIRROR. Both legs at the same offset with shoes at the same 0.26 hd put the figure in a perfect
            mirror and he read as a mannequin on a stand -- critics 16 and 17 (no line of action, no weight). One leg 2 cm
            wider and 3 cm further forward breaks the symmetry the way people actually stand, and it costs two numbers. */
-        float lx = o.x + (float)s2 * (s2 < 0 ? hd * 1.02f : hd * 0.97f);
+        float lx = o.x + (float)s2 * (s2 < 0 ? hd * 1.20f : hd * 1.15f);   /* 1.20/1.15, from 1.02/0.97: at the old
+                                      spacing the two legs' inner faces were 0.14 m apart and read as ONE navy column with a seam
+                                      drawn on it. Two legs need a gap you can see sky through. */
         float lz = o.z + (s2 < 0 ? 0.030f * u : -0.012f * u);
         /* 3% apart, so the centre seam reads without drawing a line: two identical flush boxes merge into one column */
         int k = s2 < 0 ? 100 : 96;
@@ -348,7 +350,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         if (getenv("TORSO_DEBUG"))
             fprintf(stderr, "leg: centre %.3f half %.3f r %.3f -> top %.3f (torso_bot %.3f)\n",
                     (double)leg_cy, (double)lhh, (double)lrad, (double)(leg_cy + lhh + lrad), (double)torso_bot);
-        mk_capsule(m, v3(lx, leg_cy, lz), lrad, lhh, 20, 10,
+        /* BOX LEGS, MATCHING THE BOX SLEEVES AND TORSO. Capsules read as soft trousers under a hard shirt and were the last
+           round thing on a body that is otherwise all boxes. The old objection -- a box leg's 90-degree bottom edge reads as
+           the character cut off at the shin -- is gone: there is a shoe there now to end the limb. */
+        mk_box(m, v3(lx, leg_cy, lz), v3(lrad, lhh + lrad, lrad),
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
@@ -358,9 +363,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* A SNEAKER, NOT A DARK STUB. At 46% of the trouser colour the shoe was a small dark block barely wider than the leg,
            so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
            neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
-        mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.26f * hd), v3(hd * 0.76f, 0.072f * u, hd * 0.98f),
-                hd * 0.34f, 6, 196, 198, 204);
-        mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.26f * hd), v3(hd * 0.80f, 0.014f * u, hd * 1.02f),
+        mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.20f * hd), v3(hd * 0.68f, 0.072f * u, hd * 0.86f),
+                hd * 0.34f, 6, 196, 198, 204);   /* narrower and less forward: at 0.76 x 0.98 the sneaker was 1.5x the
+                                                    leg's width and stuck out past it on both sides, which read as clown
+                                                    shoes on a body that is now all boxes */
+        mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.20f * hd), v3(hd * 0.71f, 0.014f * u, hd * 0.90f),
                 hd * 0.16f, 6, 138, 141, 148);
     }
     /* torso: 2 wide, 2 tall, 1 deep */
