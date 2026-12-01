@@ -194,13 +194,14 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     NS( 0.085f, seat_top - 0.07f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
     NS(-0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);   /* shins */
     NS( 0.085f, seat_top - 0.30f, 0.32f, 0.12f, 0.34f, 0.12f, pants);
-    NS(0.0f, seat_top + 0.31f, 0.02f, 0.62f, 0.62f, 0.30f, shirt);     /* torso */
-    NS(-0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);   /* arms */
-    NS( 0.40f, seat_top + 0.29f, 0.02f, 0.16f, 0.56f, 0.20f, shirt);
-    NS(-0.40f, seat_top + 0.02f, 0.02f, 0.15f, 0.14f, 0.18f, skin);    /* hands on the thighs */
-    NS( 0.40f, seat_top + 0.02f, 0.02f, 0.15f, 0.14f, 0.18f, skin);
-    NS(0.0f, seat_top + 0.79f, 0.02f, 0.42f, 0.40f, 0.36f, skin);      /* head */
-    NS(0.0f, seat_top + 1.00f, 0.04f, 0.44f, 0.10f, 0.38f, dark);      /* hair */
+    NS(0.0f, seat_top + 0.34f, 0.02f, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
+                                                                          square box with a head on it */
+    NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);  /* arms, against the torso */
+    NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, shirt);
+    NS(-0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
+    NS( 0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);
+    NS(0.0f, seat_top + 0.84f, 0.02f, 0.40f, 0.38f, 0.34f, skin);      /* head */
+    NS(0.0f, seat_top + 1.04f, 0.04f, 0.42f, 0.10f, 0.36f, dark);      /* hair */
     /* SAME EYES AS THE STANDING CROWD. These were two 0.16 grey boxes on 0.72 skin, so on the shadow side the eye met the
        skin value and vanished -- the seated figure read as faceless at every camera angle, which is what the user saw. White
        sclera with a pupil keeps its value in falling light, and the brows are separate so they cannot fuse into a band. */
