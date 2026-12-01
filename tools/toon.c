@@ -180,6 +180,10 @@ int main(int argc, char **argv)
 
     Actor *A = toon_actor_new(&james, 1.0f);
     Actor *B = toon_actor_new(&wubu, 1.06f);
+    /* PHASE, NOT A SHARED CLOCK. Two characters blinking on the same frame read as one mechanism; 1.7 s apart they read as two
+       people. A is the film's lead and blinks on the beat the audience is already watching. */
+    if (A) A->blink_phase = 0.0f;
+    if (B) B->blink_phase = 1.70f;
     if (!A || !B) { printf("toon: no cast\n"); return 1; }
 
     WuRig *rig = rig_new(4);
@@ -562,7 +566,9 @@ int main(int argc, char **argv)
        box filter reads back from; it was allocated per render and never released, so every batch run held one full-size
        frame (plus its depth, ink and normal buffers) until exit. alloc_check named it: main() allocates fo with no matching
        release. */
-    if (SS > 1) frame_release(&fo);   /* frame_free does not exist; the release is frame_release */
+    if (SS > 1) frame_release(&fo);
+    toon_actor_free(A);   /* the rigged body, the mouth and the lid: three heap objects with no owner until now */
+    toon_actor_free(B);   /* frame_free does not exist; the release is frame_release */
     free(lin);
     frame_release(&f);
     film_sets_free(sets);

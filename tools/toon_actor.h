@@ -14,6 +14,9 @@
 typedef struct {
     FilmCast *c;
     Mesh      mouth;
+    Mesh      lid;        /* one eyelid, authored at the eye's centre and squashed to blink; drawn twice */
+    float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */
+    float     blink_phase;
     float     s;          /* the scale the body was built at */
     int       arm_l, arm_r, head, spine, leg_l, leg_r;
 } Actor;
@@ -21,6 +24,8 @@ typedef struct {
 enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN };
 
 Actor *toon_actor_new(const CastLook *look, float scale);
+/* Release the actor, its two meshes and its rigged body. */
+void   toon_actor_free(Actor *a);
 /* Apply a named pose at time t; `env` is the mouth envelope and `motion` the film's motion dial (WU_MOTION). */
 void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion);
 /* Draw the body, then the mouth in the same world transform. */

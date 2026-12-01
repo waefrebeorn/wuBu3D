@@ -54,13 +54,35 @@ Actor *toon_actor_new(const CastLook *look, float scale)
     /* one mouth, authored at the origin with a half-height of 0.05 m; the pose scales it. */
     mesh_init(&a->mouth);
     mk_box(&a->mouth, v3(0, 0, 0), v3(0.044f * a->s, 0.050f, 0.012f * a->s), 60, 36, 40);
+    /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
+       build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
+       0.20 hh, so the lid is 0.054 by 0.058 and sits 0.020 in front of the face plane, ahead of the pupil at 0.012.
+       It cannot be hidden by sliding: the eye's top edge and the brow's underside are the same 0.056 above the eye centre,
+       so there is no gap to tuck a lid into and a translated lid would either paint the forehead or half-close the eye.
+       Squashing it is the shape a lid actually makes. */
+    mesh_init(&a->lid);
+    mk_box(&a->lid, v3(0, 0, 0), v3(0.054f, 0.058f, 0.005f), look ? look->skin[0] : 205,
+            look ? look->skin[1] : 168, look ? look->skin[2] : 130);
     return a;
+}
+
+/* NOBODY OWNED THESE. `toon_actor_new` builds a rigged body, a mouth mesh and a lid mesh, and the film binary freed none of
+   the three at exit -- the process was about to end, so nothing broke, but every one of them is a heap object with an owner
+   written down. This is that owner. */
+void toon_actor_free(Actor *a)
+{
+    if (!a) return;
+    mesh_free(&a->mouth);
+    mesh_free(&a->lid);
+    cast_free(a->c);
+    free(a);
 }
 
 /* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
 void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
 {
     float s = a->s;
+    a->now = t;
     cast_pose_clear(a->c);
     float sway = sinf(t * 1.7f) * motion;   /* the body moves at the same dial as the lens */
     float sway2 = sinf(t * 2.3f + 0.7f) * motion;
@@ -125,9 +147,37 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
 
 /* draw the body, then the mouth in the same world transform. The mouth rides the head joint so a
    tilted head does not leave its mouth behind. */
+/* THE BLINK. A character whose eyes never close is the difference between a drawing and a puppet, and it costs two quads.
+   0.14 s closed, every 3.35 s, offset by a per-actor phase so two people in one shot never blink together -- a chorus of
+   blinks reads as a mechanism. Everything is a function of the film clock, so a frame is still a pure function of its index. */
+static float blink_at(float t, float phase)
+{
+    const float period = 3.35f, dur = 0.14f;
+    float p = t + phase;
+    float k = p - period * floorf(p / period);
+    if (k >= dur) return 0.0f;
+    float x = k / dur;
+    return x < 0.4f ? x / 0.4f : (1.0f - x) / 0.6f;
+}
+
 void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
 {
     cast_draw_at(a->c, fr, cam, pos, yaw);
+    {
+        float bl = blink_at(a->now, a->blink_phase);
+        if (bl > 0.02f) {
+            M4 baseL = m4_trs(pos, yaw, a->s);
+            for (int s2 = -1; s2 <= 1; s2 += 2) {
+                V3 lp = v3((float)s2 * 0.090f, 1.63f + 0.18f * 0.28f, 0.198f);
+                M4 m = baseL;
+                m.m[5] = bl;                       /* squash: a shutter closing over the eye */
+                V3 wl = m4_point(baseL, lp);
+                m = m4_trs(wl, yaw, a->s);
+                m.m[5] = bl;
+                draw_mesh_deferred(fr, cam, &a->lid, m, 0);
+            }
+        }
+    }
     /* The mouth is placed from the BODY GEOMETRY, not from the rig: the auto-rig puts its head joint at
        (0.00, 1.61, 0.11), 11 cm behind the face, and anchoring the mouth there floated it in front of the
        chin. The head box is authored at 1.52 with a half extent of 0.18, so the mouth lives at 1.462 on
