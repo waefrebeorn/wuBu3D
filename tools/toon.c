@@ -147,10 +147,13 @@ int main(int argc, char **argv)
 
     /* WUBU, the agent: aluminium body, a flat cap of a head-top, no hair mass. Identity beyond colour is
        height (1.06) and the cap, because a recolour is not a character. */
-    wubu.shirt[0] = 118; wubu.shirt[1] = 126; wubu.shirt[2] = 140;
-    wubu.pants[0] = 60;  wubu.pants[1] = 64;  wubu.pants[2] = 74;
-    wubu.hair[0] = 30;   wubu.hair[1] = 32;   wubu.hair[2] = 38;
-    wubu.skin[0] = 214;  wubu.skin[1] = 218;  wubu.skin[2] = 224;
+    /* MID ALUMINIUM, NOT 214/218/224. At that value every channel clipped under the key light and B rendered as a white
+       slab with no form -- a mannequin standing beside a saturated lead. 150/158/170 keeps the metal read (a slight blue
+       bias in the shadow) and never clips; the shirt drops to steel blue so it stops matching the skin. */
+    wubu.shirt[0] = 96;  wubu.shirt[1] = 112; wubu.shirt[2] = 138;
+    wubu.pants[0] = 52;  wubu.pants[1] = 56;  wubu.pants[2] = 70;
+    wubu.hair[0] = 26;   wubu.hair[1] = 28;   wubu.hair[2] = 34;
+    wubu.skin[0] = 150;  wubu.skin[1] = 158;  wubu.skin[2] = 170;
     wubu.hair_style = 2; wubu.face = 2;
 
     Actor *A = toon_actor_new(&james, 1.0f);
