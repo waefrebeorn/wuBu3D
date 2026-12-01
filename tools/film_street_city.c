@@ -90,6 +90,16 @@ int film_set_stand_blocks(int set, float x, float y, float z)
     /* the two posts: 0.07 square, y 0.09..2.07, at x -2.52 and -1.38 */
     if (in_box(x, y, z, -2.555f - m, -2.485f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
     if (in_box(x, y, z, -1.415f - m, -1.345f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
+    /* PARKED CARS ARE OCCLUDERS TOO. Shot 17 put the eye INSIDE the red car at (-3.4, -12.4): the frame filled with a red body
+       and a grey wheel, with the lead's shins visible past it. This test only ever knew about the hot dog stand, and a camera
+       guard that knows one occluder is a guard that lets the camera into every other one. The three parked cars are constant
+       geometry -- 1.78 x 4.20 x 1.52, axis-aligned -- so they belong here, not in a per-shot special case. */
+    {
+        static const float carx[3] = { -11.8f, -3.4f, 9.4f };
+        static const float carz[3] = {  -4.6f, -12.4f, -6.2f };
+        for (int ci = 0; ci < 3; ++ci)
+            if (in_box(x, y, z, carx[ci] - 0.99f, carx[ci] + 0.99f, 0.0f, 1.62f, carz[ci] - 2.20f, carz[ci] + 2.20f)) return 1;
+    }
     return 0;
 }
 void film_set_cover(int on) { g_cover_on = on; }
