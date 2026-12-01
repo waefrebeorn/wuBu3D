@@ -186,8 +186,19 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     NS( 0.40f, seat_top + 0.02f, 0.02f, 0.15f, 0.14f, 0.18f, skin);
     NS(0.0f, seat_top + 0.79f, 0.02f, 0.42f, 0.40f, 0.36f, skin);      /* head */
     NS(0.0f, seat_top + 1.00f, 0.04f, 0.44f, 0.10f, 0.38f, dark);      /* hair */
-    NS(-0.10f, seat_top + 0.835f, 0.205f, 0.075f, 0.075f, 0.010f, dark);
-    NS( 0.10f, seat_top + 0.835f, 0.205f, 0.075f, 0.075f, 0.010f, dark);
+    /* SAME EYES AS THE STANDING CROWD. These were two 0.16 grey boxes on 0.72 skin, so on the shadow side the eye met the
+       skin value and vanished -- the seated figure read as faceless at every camera angle, which is what the user saw. White
+       sclera with a pupil keeps its value in falling light, and the brows are separate so they cannot fuse into a band. */
+    {
+        const float sclera[3] = { 0.93f, 0.91f, 0.87f };
+        const float pupil[3]  = { 0.10f, 0.09f, 0.10f };
+        NS(-0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
+        NS( 0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
+        NS(-0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
+        NS( 0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
+        NS(-0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
+        NS( 0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
+    }
     NS(0.0f, seat_top + 0.705f, 0.205f, 0.115f, 0.022f, 0.010f, dark);
     #undef NS
 }
