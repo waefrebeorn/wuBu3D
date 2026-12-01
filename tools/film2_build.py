@@ -136,17 +136,27 @@ def main():
     # filling the bottom half of the frame with sidewalk, because "0.42 m eye height at 3 m" is a floor shot.
     import math as _m
     CLOSE = {"hook", "still", "name", "delete", "stand", "sell", "sodo", "came", "cartag", "route", "look"}
+    # SHOT VARIETY. Twenty-three shots of one man at one height is not a film, it is a locked-off camera on a walk -- and the
+    # references cut between heights, not just distances. LOW is the beats about being erased and put back: eye at 0.92 (below
+    # his chin, so the lens looks UP at him), look at 1.46 instead of 1.26, and closer than a normal close. Everything else
+    # keeps the 1.28 eye.
+    LOW = {"v1", "me", "back"}   # "Stand." (the order), "Then me." (erased), "The town put me back." -- the three beats
+    # the lead is the subject of, not a bystander in; a LOW shot on a beat he is not in would just be a floor shot
     for bb in BEATS:
         ax_, az_, _ = (bb["a"][0][0], bb["a"][0][2], 0) if isinstance(bb["a"][0], tuple) else (bb["a"][0], bb["a"][1], 0)
         if ax_ > 35.0:
             continue
         frac = 0.62 if bb["name"] in CLOSE else 0.34
+        if bb["name"] in LOW:
+            frac = 0.56
         d = 1.92 / (2.0 * _m.tan(_m.radians(58.0) / 2.0) * frac)
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
-        bb["cam"] = (ax_ + _m.sin(az) * d, 1.28, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the
+        eye_y = 0.92 if bb["name"] in LOW else 1.28
+        look_y = 1.46 if bb["name"] in LOW else 1.26
+        bb["cam"] = (ax_ + _m.sin(az) * d, eye_y, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the
             # lens sat above his chest and put the horizon high, which filled the bottom 40% of every portrait frame with empty
             # pavement. Lowering the eye drops the horizon and trades that dead foreground for buildings behind him.
-        bb["look"] = (ax_, 1.26, az_)
+        bb["look"] = (ax_, look_y, az_)
 
     beats = W.align_beats(BEATS, words)
 
