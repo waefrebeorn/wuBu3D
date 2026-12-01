@@ -71,7 +71,10 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
     float frac = 0.62f, hf = 0.0f;
     V3 subj = v3(sx, 1.05f, sz);
     Cam hold = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), fov, W, H);
-    if (!toon_framing_holds(&hold, sx, sz, &hf) && !toon_framing_holds(&hold, cx, cz, &hf)) {
+    /* ||, NOT &&. Reframing only when BOTH the subject and the look point fall outside the frame means one of them can be
+       cropped by the edge while the shot passes -- which is what frame 900 shipped: actor B half out of frame at the right
+       edge, composition test satisfied because it was only ever asked about the subject. Either body outside is a reframe. */
+    if (!toon_framing_holds(&hold, sx, sz, &hf) || !toon_framing_holds(&hold, cx, cz, &hf)) {
         V3 d0 = v3(cam[0] - subj.x, cam[1] - subj.y, cam[2] - subj.z);
         float dl = sqrtf(d0.x * d0.x + d0.y * d0.y + d0.z * d0.z);
         if (dl > 1e-3f) {

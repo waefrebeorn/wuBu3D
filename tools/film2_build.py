@@ -168,20 +168,19 @@ def main():
         else:
             span = max(0.05, b["t1"] - b["t0"])
             times = [(b["t0"] + span * i / len(auth), b["t0"] + span * (i + 1) / len(auth)) for i in range(len(auth))]
-        cur, curt = [auth[0]], [times[0]]
-        for w, t in zip(auth[1:], times[1:]):
-            if (len(cur) >= 2 and not (len(cur) == 2 and len(w) <= 3)) or (t[0] - curt[-1][1] > 0.28):
-                caps.append((" ".join(cur).upper(), curt[0][0], t[0]))
-                cur, curt = [w], [t]
-            else:
-                cur.append(w)
-                curt.append(t)
-        caps.append((" ".join(cur).upper(), curt[0][0], curt[-1][1]))
+        # ONE WORD PER CARD, as the reference does. The old grouping joined up to three words, which is why every
+        # card in the film is a phrase: a viewer reads the line instead of watching the cut, and a two-word card has
+        # to be re-read when it changes. The reference (@brooklyn9_84, "Our Mountains Stood Up") sets a single word
+        # per beat and lets the edit assemble the sentence -- `oldest` / `she` / `cloud` / `only` -- so the eye never
+        # re-reads. One word, one card, cut on the word.
+        for w, t in zip(auth, times):
+            caps.append((w.upper(), t[0], t[1]))
 
     last = 0.0
     for i, (txt, a, bb) in enumerate(caps):
         a = max(a, last)
-        bb = max(bb, a + 0.18)
+        bb = max(bb, a + 0.45)   # 0.45 s minimum: the reference holds a word long enough to read it; at 0.18 s a card
+                                 # was six frames and the film flickered words instead of cutting on them
         caps[i] = (txt, a, bb)
         last = bb
 

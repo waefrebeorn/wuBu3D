@@ -83,7 +83,10 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
     /* The caption is NOT drawn before the tonemap: ACES eats the white and the type comes out grey. 0.755 down the
        frame clears the mouth of a walking actor, and 0.070 tall is the size the references measure. */
     if (q->cap && q->cap[0]) {
-        static const uint8_t cap_col[3] = { 255, 255, 255 };
+        /* YELLOW, NOT WHITE. Three reference shorts in a row (@brooklyn9_84 twice, @_RobloxStories) set captions in a
+           saturated yellow with a black outline; white at this size reads as a broadcast subtitle rather than the short's
+           own voice. #FFD400. */
+        static const uint8_t cap_col[3] = { 255, 212, 0 };
         static const uint8_t cap_out[3] = { 6, 6, 10 };
         /* MEASURED AGAINST A REFERENCE FRAME, side by side at the same scale: theirs is "his" -- about 90 px wide
            and 40 px tall in a 540-wide frame, mixed case, sitting at 0.65 of the height. Ours was "STOP", 200 px wide

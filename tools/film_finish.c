@@ -34,7 +34,11 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         float cap_a = 0.0f;
         const char *cap = film_caption_at(r->fl, r->t, &cap_a);
         if (cap) {
-            static const uint8_t cap_col[3] = { 255, 255, 255 };
+            /* YELLOW, NOT WHITE. All three reference shorts (@brooklyn9_84 twice, @_RobloxStories) set captions in a
+               saturated yellow with a black outline. White at this size reads as a subtitle from a broadcast package;
+               the yellow reads as the short's own voice, and it separates from the grey pavement better than white
+               does against a bright sky. #FFD400. */
+            static const uint8_t cap_col[3] = { 255, 212, 0 };
             static const uint8_t cap_out[3] = { 6, 6, 10 };
             /* LOOKED AT, not measured: blowing the reference frames up 3x shows the captions are ONE OR TWO SMALL
                WORDS in white with a thin dark outline — there is no plate behind them. At 0.145 of frame height with a
