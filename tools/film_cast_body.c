@@ -135,7 +135,7 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
        junctions and therefore no ledges. The box-stacking attempts both failed for exactly that reason. */
     /* PROFILE: narrow at the collar, widest at the chest, narrower at the waist. Sloped shoulders and a waist from one
        continuous surface. */
-    static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.80f, 0.94f } };
+    static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.88f, 0.96f } };
     mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 34, 16, r, g, b);
 
     if (mix) {
@@ -336,7 +336,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            with no limbs at all. This is the third time an arm offset was tuned against a face plane and lost: the value
            that works is the one that leaves VISIBLE BACKGROUND between arm and body, 2.98 hd here, with the hand ending at
            mid-thigh instead of at the waist. */
-        float ax = o.x + (float)s2 * 2.95f * hd;  /* a 0.14 hd gap: 2.4 cm of background at phone size, which is what separates a limb from a slab */  /* overlapping the torso by a quarter hd: at 2.62 with slimmer arms they floated as posts beside the body */   /* attached at the shoulder, separated below it by hanging past the torso */
+        float ax = o.x + (float)s2 * 2.30f * hd;   /* shoulder half-width at the collar (2.2*0.88) plus arm radius minus 0.10 hd of overlap */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -356,7 +356,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
-        float ahh = 0.22f * u;   /* hands at the hip, not the knee: 2*ahh+2*arad is the arm length */
+        float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
         mk_capsule(m, v3(ax, o.y + 1.00f * u, o.z), arad, ahh, 14, 8,
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
@@ -370,8 +370,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* SKIN AT 62%. The mitten's top face takes the key light square on, so at full skin albedo every channel clips and the
            hand renders (255,255,233) -- near white -- next to a face that is (255,236,104). Same colour, different normal,
            different result. 62% keeps the hue and cannot clip. */
-        mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.45f, o.z), v3(arad * 1.00f, arad * 0.52f, arad * 1.00f),
-                arad * 0.30f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
+        /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
+           a hand hanging at the end of a sleeve rather than a round cap plugging it. */
+        mk_rbox(m, v3(ax, o.y + 1.00f * u - ahh - arad * 0.50f, o.z), v3(arad * 1.02f, arad * 0.66f, arad * 0.78f),
+                arad * 0.10f, 4, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
     }
     }
