@@ -202,6 +202,17 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
 }
 
+/* LOOK AT SOMETHING. Adds to whatever the pose already did to the head rather than replacing it, because the pose's head
+   turn is the character's attitude and this is only where his attention is. Clamped by the caller: a head cannot swivel. */
+void toon_actor_look(Actor *a, float add_yaw, float add_pitch)
+{
+    if (!a || a->head < 0) return;
+    float y = 0.0f, p = 0.0f;
+    if (!cast_joint_rotation(a->c, a->head, &y, &p)) return;
+    cast_joint_rotate(a->c, a->head, y + add_yaw, p + add_pitch);
+    cast_apply_pose(a->c);
+}
+
 /* Does this lens hold a mark? Feet and head are projected through the real camera and the figure has to be in front of
    the eye, inside the frame, and 15-95% of the frame's height. The bounds are deliberately loose: this answers "is the
    authored lens a composition, or an accident", not "is the composition good". Item 28: derived framing was re-aiming

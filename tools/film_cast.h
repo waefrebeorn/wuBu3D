@@ -86,6 +86,7 @@ int   cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent);
 int   cast_joint_now(const FilmCast *c, int i, V3 *pos);      /* posed position, after apply */
 void  cast_pose_clear(FilmCast *c);
 void  cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch);
+int   cast_joint_rotation(const FilmCast *c, int i, float *yaw, float *pitch);
 void  cast_apply_pose(FilmCast *c);
 
 /* Draw the posed body at a world position and a yaw about y. The mesh is authored around the origin, so

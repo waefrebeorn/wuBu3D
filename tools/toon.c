@@ -427,12 +427,31 @@ int main(int argc, char **argv)
         if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
             fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
                     (double)((ayaw - sh->ayaw) * 57.2958f));
-        toon_actor_draw(A, &f, &c, pa, ayaw, envA);
-        /* THE SECOND ACTOR NEEDED THE SAME RULE. Only the lead was turned to the lens, so the other figure in a two-shot
-           could stand with its back to the camera for the whole scene and render as a pale, faceless slab -- the grey
-           mannequin at frame right. The pixel picker proved it was mesh-drawn, not a textured prop, because it reported the
-           facade 27 m BEHIND that figure rather than the figure. */
+        /* THE SECOND ACTOR NEEDED THE SAME RULE as the lead: only the lead was turned to the lens, so the other figure in a
+           two-shot could stand with its back to the camera for a whole scene and render as a pale, faceless slab. */
         float byaw = toon_yaw_to_lens(sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
+        /* HEAD TURNS TOWARD THE OTHER PERSON. Both actors used to stare down their own facing vector, so in a two-shot the
+           listener looked past the speaker's ear and the scene had two people delivering lines at a wall. A head cannot
+           swivel 180 degrees: the turn is 55% of the angle to the other mark, clamped to 31 degrees, and only applied when
+           the other person is within 92 degrees of where the body already faces -- beyond that a person turns their body,
+           and the staging already did that when it pointed them at the lens. */
+        if (pb.x != pa.x || pb.z != pa.z) {
+            for (int who = 0; who < 2; ++who) {
+                V3 self = who ? pb : pa, other = who ? pa : pb;
+                float byaw_ = who ? byaw : ayaw;
+                float dx = other.x - self.x, dz = other.z - self.z;
+                if (dx * dx + dz * dz < 0.25f) continue;         /* under half a metre apart there is nothing to look at */
+                float want = atan2f(dx, dz) - byaw_;
+                while (want > 3.14159265f) want -= 6.2831853f;
+                while (want < -3.14159265f) want += 6.2831853f;
+                if (fabsf(want) > 1.6f) continue;
+                float amt = 0.55f * want;
+                if (amt > 0.55f) amt = 0.55f;
+                if (amt < -0.55f) amt = -0.55f;
+                toon_actor_look(who ? B : A, amt, 0.0f);
+            }
+        }
+        toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_draw(B, &f, &c, pb, byaw, envB);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with

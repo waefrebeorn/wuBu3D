@@ -245,6 +245,16 @@ void cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch)
     c->pit[i] = pitch;
 }
 
+/* WHAT THE JOINT IS DOING NOW, so a caller can add to a pose instead of replacing it -- the head-look needs the pose's own
+   head turn, not to throw it away. */
+int cast_joint_rotation(const FilmCast *c, int i, float *yaw, float *pitch)
+{
+    if (!c || i < 0 || i >= c->sk.n) return 0;
+    if (yaw) *yaw = c->rot[i];
+    if (pitch) *pitch = c->pit[i];
+    return 1;
+}
+
 void cast_apply_pose(FilmCast *c)
 {
     if (!c) return;
