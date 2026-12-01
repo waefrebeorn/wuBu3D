@@ -387,10 +387,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
     const float hcy = o.y + 4 * st + hh - 0.01f * u;
-    /* A NECK. Without one the head sits on the torso's top face like a box on a box, and the collar had to be widened to
-       hide the seam. A short skin cylinder at the junction costs one capsule and gives the head something to turn on. */
-    mk_capsule(m, v3(o.x, o.y + 4 * st - 0.03f * u, o.z), 0.088f * u, 0.045f * u, 10, 6,
-               look->skin[0], look->skin[1], look->skin[2]);
+    /* NO NECK CAPSULE. Three sizes tried -- 0.088, then 0.062 half-radius -- and every one reads as a yellow drip hanging
+       over the collar, because a capsule centred between two boxes always shows its round side above the shirt line. This
+       blocky style does not need a neck: the head sits on the collar, which is what the reference characters do. */
+    (void)0;
     mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
             look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
