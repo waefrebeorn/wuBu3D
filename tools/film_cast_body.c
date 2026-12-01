@@ -157,9 +157,20 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
            box, not as a loft with caps.
        `mix` is kept in the signature so every call site still compiles; there is no pattern to mix any more. */
     (void)mix;
-    const float extra = 0.22f * half.y;                  /* the buried skirt, so the hem overlaps the trousers */
-    mk_rbox(m, v3(c.x, c.y - extra * 0.5f, c.z), v3(half.x, half.y + extra * 0.5f, half.z),
-            0.22f * half.y, 6, col[0], col[1], col[2]);
+    /* A TAPER, AS A CLOSED LOFT WITH BOTH CAPS -- not as stacked boxes. The stacked version lasted one build and came back
+       as a teal slab across the hips: two rounded boxes always draw a ledge where they meet, and a ledge at the waist is a
+       belt, which is the artefact this file has now produced four different ways. The difference between this loft and the
+       one that was deleted is that this one is closed and convex: both caps exist with outward normals, so there is no
+       interior to see, and the surface is continuous, so there is no junction to draw. Taper 1.00 at the shoulder to 0.80
+       at the hem, 20 sides, 5 rings.
+       The hem still extends 0.10 u below the nominal bottom so the trouser tops are buried inside the garment. */
+    {
+        const float y0 = c.y - half.y - 0.10f * half.y;          /* hem, below the trouser tops */
+        const float hgt = 2.0f * half.y + 0.10f * half.y;        /* top stays where the collar expects it */
+        const float prof[4][3] = { { 0.00f, 0.80f, 0.86f }, { 0.55f, 0.94f, 0.97f },
+                                   { 0.80f, 1.00f, 1.00f }, { 1.00f, 0.98f, 0.99f } };
+        mk_loft_prof(m, v3(c.x, y0, c.z), hgt, prof, 4, half.x, half.z, 20, 5, col[0], col[1], col[2]);
+    }
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
@@ -304,14 +315,14 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            width opens a seam of background between them, which is what reads as two legs. */
         /* CAPSULE leg, same language as the arm: a limb is a tube with a rounded end, not a slab. The box leg had a
            hard 90-degree bottom edge that read as the character being cut off at the shin. */
-        float lrad = hd * 0.62f;
+        float lrad = hd * 0.66f;   /* 0.66: 0.74 was too far the other way and gave two sausages; 0.62 read as sticks under a box. */
         /* +0.06u, SO THE LEG ENTERS THE TORSO. With lhh = st - lrad the leg's top sat at 2*st + 0.01u = 0.69u while the
            torso's bottom cap sat at hy - st = 0.73u: a 0.04u band of background and shadow straight across the hips, which
            reads as the body having vanished between shirt and trousers. Extending the leg upward rather than dropping the
            torso keeps the collar-to-head relation the head constants were tuned against. */
-        float lhh = st - lrad + 0.06f * u;
+        float lhh = st - lrad - 0.04f * u;
         if (lhh < 0.02f * u) lhh = 0.02f * u;
-        mk_capsule(m, v3(lx, o.y + st + 0.01f * u, o.z), lrad, lhh, 20, 10,
+        mk_capsule(m, v3(lx, o.y + st - 0.02f * u, o.z), lrad, lhh, 20, 10,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
