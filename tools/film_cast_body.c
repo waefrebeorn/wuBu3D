@@ -444,8 +444,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         float ahh = 0.151f * u;   /* 2*(ahh+arad) is the arm length. 0.34 made it 0.92 u -- shoulder 1.44 down to 0.52,
                                      which is the knee: the hands hung beside the shins. 0.151 puts the sleeve's end on the
                                      hem at 0.89 and the mitts at 0.89 with them. */
-        mk_capsule(m, v3(ax, o.y + 1.17f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
-                      poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
+        /* A BOX SLEEVE, NOT A CAPSULE. The capsule's rounded top sat beside the shirt's flat top and read as a puff sleeve --
+           a dome vented onto the shoulder -- and its round side merged into the shirt's flat face at the join with no edge
+           anywhere. The reference arms are rectangular tubes that hang straight off a rectangular torso. Same extents, so
+           every other number here still holds: the top is 1.44, five centimetres under the shirt's 1.49 shoulder line, and
+           the sleeve now starts where the shoulder ends. */
+        mk_box(m, v3(ax, o.y + 1.17f * u, o.z), v3(arad, ahh + arad, arad),
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
