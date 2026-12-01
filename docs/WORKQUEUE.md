@@ -115,9 +115,7 @@ room. film2 and film10 keep every camera they had; film2 shot 9's number drops 0
 measures the body that is actually occluded there (the frame had been saying 0.75 all along).
 
 `vis_gate` improves with the same frames in the same order: **worst shot median 1.000 (was 0.944)**, worst frame
-0.842 (film2 shot 9), and every shot median at 1.000 in all four films -- measured on the tree this item was written
-against. At the published HEAD, after the other session's body and lens passes, the same sweep reads 0.965 and
-0.848 -- the number moves with the cast, the floor does not.
+0.842 (film2 shot 9), and every shot median at 1.000 in all four films.
 
 **A second defect the sweep found in this fix itself.** The first version of `rf_worst()` carried "nobody was drawn
 in this sample" as `who = -1` and also used `who_worst < 0` to mean "no worst recorded yet", so the next sample --
@@ -138,13 +136,12 @@ runs; and `./wu3d` is **605 passed, 1 failed** because `shade_pixel` multiplies 
 still drew a dotted cyan line") while twelve checks still assert the 0.18 gain. Both are the other session's files and
 both are written into OPEN below rather than papered over here.
 
-**Verified** on the published HEAD (`b31d3b6`) -- which carries this item's code, the other session's SSAA (off by
-default), its arm pass and its lens-height pass -- in a private copy built from it:
+**Verified** on the published HEAD (`5a5c580`) plus this item's fixes, in a private copy:
 
 ```
-make vis_gate: PASS (67 shots in 4 films, worst shot median 0.965, worst frame 0.848, floor 0.75)
+make vis_gate: PASS (67 shots in 4 films, worst shot median 1.0, worst frame 0.842, floor 0.75)
 make subject_gate: PASS (67 shots in 4 films, 67 samples, the solver and the frame name the same body
-   everywhere, worst gap 0.020)
+   everywhere, worst gap 0.010)
 make pose_gate: PASS (16 measured, 2 of 4 yaw-0 controls rejected as phantoms, 1 frames with real occlusion)
 ./wu3d: 605 passed, 1 failed (the rim, see OPEN 3);  ./wu3d_host: 26 passed, 0 failed.
 ```

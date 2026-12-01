@@ -146,15 +146,28 @@ def main():
     # keeps the 1.28 eye.
     LOW = {"v1", "me", "back"}   # "Stand." (the order), "Then me." (erased), "The town put me back." -- the three beats
     # the lead is the subject of, not a bystander in; a LOW shot on a beat he is not in would just be a floor shot
-    for bb in BEATS:
+    for _bi, bb in enumerate(BEATS):
         ax_, az_, _ = (bb["a"][0][0], bb["a"][0][2], 0) if isinstance(bb["a"][0], tuple) else (bb["a"][0], bb["a"][1], 0)
         if ax_ > 35.0:
-            continue
-        frac = 0.62 if bb["name"] in CLOSE else 0.34
+            # NOBODY IS MARKED IN THIS BEAT, BUT THE LEAD IS STILL IN THE SHOT. These beats used to keep their hand-authored
+            # camera, which pointed at whatever the writer imagined -- and the lead, who stands at (0.15, 0.15) all film,
+            # drifted to the frame edge and got his sleeve cut (frame 700). If the authored look point is within 4 m of the
+            # lead, frame HIM; if it is far away it is aiming at a prop on purpose (the car), and is left alone.
+            lx_, lz_ = bb["look"][0], bb["look"][2]
+            if _m.hypot(lx_ - 0.15, lz_ - 0.15) > 4.0:
+                continue
+            ax_, az_ = 0.15, 0.15
+        # THREE DISTANCES AND A SWING, so consecutive beats are not the same shot twice. The film is 23 medium shots of
+        # one man on one street; at least the coverage can move. frac cycles 0.45 / 0.62 / 0.75 and the azimuth swings
+        # +-32 degrees off the authored line, which changes the background behind him without moving him out of the lane.
+        _CYC = (0.45, 0.62, 0.75)
+        frac = _CYC[_bi % 3] if bb["name"] in CLOSE else 0.34
         if bb["name"] in LOW:
             frac = 0.56
         d = 1.92 / (2.0 * _m.tan(_m.radians(58.0) / 2.0) * frac)
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
+        if bb["name"] in CLOSE:
+            az += (0.56 if (_bi % 2) else -0.56)   # 32 degrees, alternating side
         eye_y = 0.92 if bb["name"] in LOW else 1.28
         look_y = 1.46 if bb["name"] in LOW else 1.26
         bb["cam"] = (ax_ + _m.sin(az) * d, eye_y, az_ + _m.cos(az) * d)   # 1.28, from 1.55: at 1.55 on a 1.9 m subject the
