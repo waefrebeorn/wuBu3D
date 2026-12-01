@@ -104,7 +104,7 @@ void film_set_bus(int mode) { g_bus = mode & 3; }
 static V3 g_lead_pos;
 static int g_lead_on;
 
-static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy)
+static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy, float walk_ph)
 {
     /* CLEARANCE AROUND THE LEAD. Crowd figures were placed at fixed coordinates, so a shoulder drawn at x -2.6 could stand
        inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
@@ -139,8 +139,12 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* PROPORTIONS. Measured against the figure, not against my taste: at 0.40 the head was 21% of a 1.88 m body, which is
        why every citizen read as a bobblehead -- real adult head height is 13-14%. Head 0.30 (17% including hair), legs up
        from 0.84 to 0.92, torso narrowed 0.62 -> 0.58. Same silhouette, believable body. */
-    NP(-0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
-    NP( 0.080f, 0.46f, 0.0f, 0.12f, 0.92f, 0.20f, dark);
+    /* THE LEG SWING IS THE WHOLE DIFFERENCE between a citizen standing and a citizen walking, and at crowd distance it is the
+       only part of a walk you can see: 0.17 m of alternating offset along the facing axis. walk_ph 0 is a stand, so every
+       existing caller is unchanged. Without it a translated figure slides, which is worse than a static one. */
+    const float sw = sinf(walk_ph) * 0.17f;
+    NP(-0.080f, 0.46f,  sw, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
+    NP( 0.080f, 0.46f, -sw, 0.12f, 0.92f, 0.20f, dark);
     NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
     /* ARMS OUTSIDE THE TORSO. At x 0.37 with a 0.15 half-width the arm spanned 0.22..0.52, entirely INSIDE the torso's
        0.58 half-width -- so every crowd figure in every shot was a shirt-coloured box with a head, and the arms, hands and
@@ -423,17 +427,21 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
        the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
     {
-        const float joint[3] = { 0.20f, 0.22f, 0.26f };
+        /* LIGHTER AND THINNER. At 0.20 against a 0.30 pavement the joints were a 1:1.5 step, and the lines that run away
+           from the lens converge at grazing angles -- 21 of them in the foreground read as scratches drawn on the ground, not
+           as slabs. 0.255 is a shade under the pavement, which is what a joint in a wet slab actually is, and 0.022 wide
+           instead of 0.030 keeps the ones that survive perspective from becoming hard dark bars. */
+        const float joint[3] = { 0.255f, 0.275f, 0.325f };
         /* THE JOINTS ONLY COVERED A BAND. They ran from z -1.85 to +0.3 while the pavement reaches z 3.2, so the bottom
            third of frame -- the largest empty area in every shot -- was the un-jointed near field. Joints now run the whole
            depth the pavement occupies, which is what gives the foreground its scale. */
         for (int i = -10; i <= 10; ++i) {
             float jx = (float)i * 1.2f;
-            film_street_box_quads(f, cam, &s->floor_tex, v3(jx, 0.2225f, 0.70f), v3(0.030f, 0.002f, 5.00f), joint, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(jx, 0.2225f, 0.70f), v3(0.022f, 0.002f, 5.00f), joint, 1);
         }
         for (int k = 0; k < 5; ++k) {
             float jz = -1.60f + (float)k * 1.20f;
-            film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.2226f, jz), v3(24.0f, 0.002f, 0.030f), joint, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.2226f, jz), v3(24.0f, 0.002f, 0.022f), joint, 1);
         }
         /* and a kerb along the pavement edge, so the near field has one strong leading line instead of a grey field */
         film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.245f, -1.66f), v3(24.0f, 0.055f, 0.16f),
@@ -578,10 +586,24 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* 1.50 m and 1.60 m of spacing, up from 0.95 m. Two citizens at 0.95 m on the same z, seen down a shallow street
        angle, project on top of each other -- "two people inside each other" -- because the pavement is a line and the
        lens compresses it. A crowd needs a metre and a half between bodies to stay two bodies at street depth. */
-    npc_at(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY);
-    npc_at(f, cam, &s->wall_tex, -4.80f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY);
-    npc_at(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY);
-    npc_at(f, cam, &s->wall_tex,  6.50f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY);
+    npc_at(f, cam, &s->wall_tex, -6.30f, -1.05f,  0.25f, (const float[3]){ 0.80f, 0.22f, 0.24f }, GY, 0.0f);
+    npc_at(f, cam, &s->wall_tex, -4.80f, -1.15f, -0.15f, (const float[3]){ 0.18f, 0.44f, 0.70f }, GY, 0.0f);
+    npc_at(f, cam, &s->wall_tex,  4.90f, -1.20f, -0.30f, (const float[3]){ 0.86f, 0.66f, 0.18f }, GY, 0.0f);
+    npc_at(f, cam, &s->wall_tex,  6.50f, -1.05f,  0.10f, (const float[3]){ 0.26f, 0.52f, 0.30f }, GY, 0.0f);
+    /* WALKERS. The street was a photograph: nothing moved in the background but the one authored car, and a town where nobody
+       walks its route is a matte painting. Four citizens on the pavement, translating along z with a real leg swing, phase
+       derived from the shot-local clock so they are continuous inside a cut (and re-seeded at every cut, which the camera
+       change hides). They come toward the lens because npc_at turns any figure that faces away from the camera -- a walker
+       moonwalking away would be worse than no walker. */
+    for (int i = 0; i < 4; ++i) {
+        static const float wtint[4][3] = { { 0.72f, 0.34f, 0.30f }, { 0.24f, 0.40f, 0.62f },
+                                           { 0.52f, 0.50f, 0.22f }, { 0.30f, 0.52f, 0.44f } };
+        const float path = 13.0f, sp = 0.80f, ph = 1.90f * (float)i;
+        const float walk = fmodf(local * sp + ph * 2.0f, path);
+        const float wz = -8.0f + walk;
+        const float wx = (i & 1) ? (4.30f + 0.60f * (float)(i >> 1)) : (-5.50f - 0.60f * (float)(i >> 1));
+        npc_at(f, cam, &s->wall_tex, wx, wz, (i & 1) ? 3.14159265f : 0.0f, wtint[i], GY, local * 5.2f + ph);
+    }
     /* A BENCH WITH PEOPLE ON IT. Two citizens who sit on the slats instead of standing through them -- the complaint was
        exactly this, and there was no bench in the set at all, only a plank with nobody able to use it. */
     {

@@ -22,7 +22,11 @@ import why_build as W        # sh, say, write_wav, read_wav, words_of, norm, sfx
 
 ROOT = os.path.dirname(HERE)
 TMP = "/tmp/film2"
-FPS, FOV, W_, H_ = 30, 58.0, 540, 960
+# 40 deg, from 58. The lens was 58 deg and the framing solver parked it 2.4 m from a 1.92 m subject, so every portrait was a
+# wide-angle close-up: the head swelled, the torso stretched and the legs foreshortened to a quarter of the figure. A longer
+# lens at the same subject size has to stand further back, and that alone restores the proportions -- the figure keeps the
+# height it gained from the 1.28 eye without the chibi distortion. The references are all long-lens portraits.
+FPS, FOV, W_, H_ = 30, 40.0, 540, 960
 RATE = 48000
 VOICE = "en-US-GuyNeural"
 os.makedirs(TMP, exist_ok=True)
