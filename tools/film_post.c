@@ -1,5 +1,7 @@
 /* film_post — see film_post.h for the double-gamma trap this module exists to keep in one place. */
 #include "film_post.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdlib.h>
 #include "../src/wu_glow.h"
 #include "../src/wu_post.h"
@@ -31,6 +33,21 @@ float film_post_exposure(int set, int night, float expo_override)
 
 void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, float expo, unsigned seed)
 {
+    /* G-BUFFER PROBE: what actually won this pixel, whichever pipeline drew it. */
+    {
+        static int px = -1, py = -2;
+        if (px == -1) {
+            px = py = -2;
+            const char *e = getenv("WU_PICK");
+            if (e && sscanf(e, "%d,%d", &px, &py) != 2) px = py = -2;
+        }
+        if (f && f->alb && px >= 0 && px < f->w && py >= 0 && py < f->h) {
+            int i = py * f->w + px;
+            fprintf(stderr, "PICK gbuf alb %d %d %d z %.3f at %d,%d\n",
+                    f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2], (double)f->zb[i], px, py);
+            px = -2;
+        }
+    }
     if (!f || !lin) return;
     /* Decode to linear FIRST. shade_pass already wrote display-referred sRGB; applying ACES to that and encoding again is
        double gamma on top of a tone curve. */

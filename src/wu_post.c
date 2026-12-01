@@ -1,7 +1,9 @@
 /* wu_post implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_post.h"
-#include "wu_glow.h"   /* emission is added in linear light, before exposure and tonemap */
+#include "wu_glow.h"
+#include <stdlib.h>
+#include <stdio.h>   /* emission is added in linear light, before exposure and tonemap */
 
 #include "wu_blur.h"
 
@@ -230,6 +232,25 @@ void post_process(float *rgb, int w, int h, PostParams p)
 int post_frame(Frame *f, PostParams p)
 {
     if (!f || !f->rgb || f->w <= 0 || f->h <= 0) return -1;
+    /* G-BUFFER PROBE. The two forward paths could both name a fragment and neither could name a CHARACTER: cast geometry is
+       drawn through the deferred path, so every pick inside a figure returned whatever facade was behind it. Reading the
+       resolved albedo and depth at the pixel answers the question for every object in the frame, whichever pipeline drew it.
+       `WU_PICK=x,y`, printed once. */
+    {
+        static int px = -1, py = -2;
+        if (px == -1) {
+            px = py = -2;
+            const char *e = getenv("WU_PICK");
+            if (e && sscanf(e, "%d,%d", &px, &py) != 2) px = py = -2;
+        }
+        if (px >= 0 && px < f->w && py >= 0 && py < f->h) {
+            int i = py * f->w + px;
+            fprintf(stderr, "PICK gbuf alb %d %d %d  z %.3f  at %d,%d\n",
+                    f->alb ? f->alb[i * 3] : -1, f->alb ? f->alb[i * 3 + 1] : -1, f->alb ? f->alb[i * 3 + 2] : -1,
+                    (double)f->zb[i], px, py);
+            px = -2;                       /* once, so a 30 s render does not print 900 lines */
+        }
+    }
     int n = f->w * f->h;
     float *buf = (float *)malloc((size_t)n * 3 * sizeof(float));
     if (!buf) return -2;
