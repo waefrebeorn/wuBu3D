@@ -92,7 +92,9 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            and 40 px tall in a 540-wide frame, mixed case, sitting at 0.65 of the height. Ours was "STOP", 200 px wide
            and 55 tall, all caps, at 0.755. Twice the width, a tenth of the frame too low, and shouting where they
            murmur. 0.045 tall, 0.40 of the width, 0.685 down. */
-        text_face_fit(f, q->cap, 0.685f, 0.045f, 0.40f, cap_col, cap_out, 3, NULL);
+        text_face_fit(f, q->cap, 0.780f, 0.045f, 0.40f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
+              shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
+              references put the word under the feet, on the ground. */
         drawn += 1;
     }
     return drawn;

@@ -177,6 +177,25 @@ def main():
             caps.append((w.upper(), t[0], t[1]))
 
     last = 0.0
+    # A ONE-LETTER CARD IS A MARK, NOT A WORD. In this face "I" renders as a bar and "A" as a wedge: frame 1500 carries a
+    # stray yellow tick at the bottom of the frame that is the caption "I" doing its job. The reference's one-word rule
+    # still holds for words; a single letter joins its neighbour so it is read as part of something.
+    merged = []
+    for (txt, a, bb) in caps:
+        if len(txt.strip()) <= 1 and merged:
+            ptxt, pa, _ = merged[-1]
+            merged[-1] = (ptxt + " " + txt.strip(), pa, bb)
+        elif len(txt.strip()) <= 1 and not merged:
+            carry = (txt, a, bb)
+            merged.append(carry)
+        else:
+            if merged and len(merged[-1][0].strip()) <= 1:
+                ptxt, pa, _ = merged[-1]
+                merged[-1] = (ptxt + " " + txt.strip(), pa, bb)
+            else:
+                merged.append((txt, a, bb))
+    caps[:] = merged
+
     for i, (txt, a, bb) in enumerate(caps):
         a = max(a, last)
         bb = max(bb, a + 0.45)   # 0.45 s minimum: the reference holds a word long enough to read it; at 0.18 s a card
