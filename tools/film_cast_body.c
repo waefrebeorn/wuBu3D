@@ -161,26 +161,11 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
                 lb = (uint8_t)(b + (255 - b) * 7 / 100);
         /* NO STRAP. A single 7 %-lighter quad running shoulder to hip on a flat face does not read as a strap -- it reads as
            a scratch across a screen, and on a rounded box it is the only straight edge in the silhouette. Plain shirt. */
-        float bw = 0.0f * half.x, inset = 0.10f * half.x;
-        mesh_push(m, quad_make(v3(c.x - half.x + inset, c.y + half.y - 0.04f * half.y, fz),
-                               v3(c.x - half.x + inset + bw, c.y + half.y - 0.04f * half.y, fz),
-                               v3(c.x + half.x - inset, c.y - half.y + bw + 0.04f * half.y, fz),
-                               v3(c.x + half.x - inset - bw, c.y - half.y + bw + 0.04f * half.y, fz),
-                               v3(0, 0, 1), lr, lg, lb));
-        /* and the patch: a small square on the strap, at chest height */
-        /* NO PATCH. Three attempts to make it read as fabric (70% shade, cream, tan) all landed as a light rectangle on the
-           chest, and at 1x it is the loudest mark on the character. The references' shirts are plain; the strap alone gives
-           the shirt a seam. */
-        float pw = 0.0f * half.x, ph = 0.0f * half.y;
-        float px = c.x - 0.10f * half.x, py = c.y + 0.28f * half.y;
-        mesh_push(m, quad_make(v3(px - pw, py - ph, fz + 0.006f), v3(px + pw, py - ph, fz + 0.006f),
-                               v3(px + pw, py + ph, fz + 0.006f), v3(px - pw, py + ph, fz + 0.006f),
-                               /* A BADGE, not a shade of the shirt. At 70/72/74% of the shirt colour the patch was darker
-                                  than the strap it sits on and read as a hole punched through the chest -- the other half of
-                                  what "z issues on the rectangle in chest" looked like. Cream reads as a badge at 8 mm and
-                                  cannot be mistaken for a gap in the geometry. */
-                               /* a TAN patch, not paper: 236/231/216 read as a sticker pasted on the chest at 1x */
-                               v3(0, 0, 1), 208, 188, 156));
+        /* THE STRAP AND THE PATCH ARE GONE, not zero-sized. They were "disabled" by multiplying their width and height by
+           zero, which still pushed a quad -- and a quad with a tan albedo (208,188,156) rendering under this key reads as
+           a bright biscuit slab across the neckline, which is the yellow bib on every chest in the film. Deleting the
+           geometry is the only way to stop drawing it. */
+
     }
 }
 
@@ -313,9 +298,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        caps of every other primitive were fine because they were never the only thing covering a gap. A crotch gusset
        plugs the opening with body instead of papering it: trousers colour, spanning the hem's full width, sitting just
        under the shirt so it reads as the shadowed inside of the garment. */
-    mk_box(m, v3(o.x, o.y + hy - st + 0.030f * u, o.z), v3(0.92f * hd, 0.055f * u, 0.54f * hd),
-           (uint8_t)(look->pants[0] * 100 / 100), (uint8_t)(look->pants[1] * 100 / 100),
-           (uint8_t)(look->pants[2] * 100 / 100));
+    mk_box(m, v3(o.x, o.y + hy - st - 0.010f * u, o.z), v3(0.55f * hd, 0.050f * u, 0.50f * hd),
+           (uint8_t)(look->pants[0] * 68 / 100), (uint8_t)(look->pants[1] * 68 / 100),
+           (uint8_t)(look->pants[2] * 68 / 100));   /* 68%: at full trouser colour the plug is a forward-facing face lit
+                                                        square by the key, so it read as a bright blue wedge between the
+                                                        thighs. It is the inside of the garment; it should be the darkest
+                                                        thing at the waist, not the brightest. */
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
@@ -366,7 +354,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        box has its own rounded edge, and every junction between two rounded boxes draws a ledge with a shadow under it. A
        taper is a continuous surface, so it needs a loft (a quad strip whose width varies with height), not boxes stacked.
        Until that primitive exists, one box is honest: 2.20 hd is between the chest and waist widths the taper wanted. */
-    mk_torso(m, v3(o.x, o.y + hy - 0.06f * u, o.z), v3(2.20f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    /* 1.85 hd HALF-WIDTH, DOWN FROM 2.20. Measured on the frame: the head is 110 px wide and the shirt was 230, so the torso
+       was 2.1 heads across and the character read as a slab with paddles hung on it -- the "bad proportions" read, and the
+       single biggest thing between this and the reference rigs, where the chest is about 1.5 heads. At 1.85 the chest is
+       1.55 heads and the arms can hang from a shoulder instead of from a wall. */
+    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(1.85f * hd, st, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -403,7 +395,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.05f * hd;
+        float ax = o.x + (float)s2 * 1.72f * hd;   /* follows the narrower chest: 1.85 - 0.46 + 0.33 buried */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -424,13 +416,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            column beside the hip rather than a limb. Shoulder 1.36 to mid-thigh 0.45 is 0.91 u, which is ahh 0.30 at this
            radius. */
         float ahh = 0.34f * u;   /* 2*ahh+2*arad is the arm length: 0.22 put the mitten at the WAIST, above the hip */
-        mk_capsule(m, v3(ax, o.y + 0.94f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
+        mk_capsule(m, v3(ax, o.y + 0.88f * u, o.z), arad, ahh, 20, 10,   /* 0.94, not 1.00: the capsule's rounded top
                       poked a centimetre above the torso's top edge and read as a shoulder pad bolted onto the shirt */
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
-                   (uint8_t)(look->shirt[0] * 86 / 100), (uint8_t)(look->shirt[1] * 86 / 100),
-                   (uint8_t)(look->shirt[2] * 90 / 100));
+                   (uint8_t)(look->shirt[0] * 96 / 100), (uint8_t)(look->shirt[1] * 96 / 100),
+                   (uint8_t)(look->shirt[2] * 98 / 100));
         /* HANDS. The arm ended in a rounded sleeve cap at hip height, which reads as a stump: a cartoon arm has to finish in
            something. A skin ball at the sleeve end, slightly wider than the sleeve so it is visible against it. */
         /* a BOX, not a capsule: at 10 segments a hand-sized capsule renders as a jagged cluster of facets, which read as
@@ -458,7 +450,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* OVERSIZED: at 0.99 x the torso and 1.01 x its depth the collar was smaller than the surface it was meant to
        cover, so the lit top face still showed as a bright rim all the way round it. It has to be wider and deeper
        than the torso to hide that face completely. */
-    mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(2 * hd * 0.94f, 0.026f * u, hd * 0.94f),
+    mk_box(m, v3(o.x, o.y + hy + st - 0.004f * u, o.z), v3(1.68f * hd, 0.026f * u, hd * 0.94f),
            (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
            (uint8_t)(look->shirt[2] * 66 / 100));
     /* Head: the loaf. Widened box with a real corner radius — the reference heads are not spheres and not blocks, and

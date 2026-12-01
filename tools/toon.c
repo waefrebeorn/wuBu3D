@@ -273,6 +273,24 @@ int main(int argc, char **argv)
             }
         }
         V3 pb = v3(sh->cx, stand_y, sh->cz);
+        /* TWO ACTORS CANNOT SHARE A SPOT. A walks from (ax,az) toward (bx,bz) and B stands on the shot's look point, so
+           whenever the walk crosses the look point the two figures occupy the same square metre -- and at that overlap the
+           only thing that shows through the lead is a slab of the other one's skin at the neckline, plus a second pair of
+           shoulders inside the first. That is "multiple people are inside one person". A metre and a bit is
+           shoulder-to-shoulder for this rig: inside that, two bodies read as one broken body. */
+        {
+            float dx = pb.x - pa.x, dz = pb.z - pa.z;
+            float d = sqrtf(dx * dx + dz * dz);
+            const float need = 1.10f;
+            if (d < need) {
+                if (d < 1e-3f) { dx = 1.0f; dz = 0.0f; d = 1.0f; }
+                pb.x = pa.x + dx * (need / d);
+                pb.z = pa.z + dz * (need / d);
+                if (getenv("FILM_FRAMING_DEBUG"))
+                    fprintf(stderr, "toon: B inside A by %.2f m; moved to %.2f m\n",
+                            (double)d, (double)need);
+            }
+        }
 
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);
