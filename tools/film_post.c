@@ -43,8 +43,10 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
         }
         if (f && f->alb && px >= 0 && px < f->w && py >= 0 && py < f->h) {
             int i = py * f->w + px;
-            fprintf(stderr, "PICK gbuf alb %d %d %d z %.3f at %d,%d\n",
-                    f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2], (double)f->zb[i], px, py);
+            fprintf(stderr, "PICK gbuf alb %d %d %d z %.3f world %.2f %.2f %.2f at %d,%d\n",
+                    f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2], (double)f->zb[i],
+                    f->gwp ? (double)f->gwp[i * 3] : 0.0, f->gwp ? (double)f->gwp[i * 3 + 1] : 0.0,
+                    f->gwp ? (double)f->gwp[i * 3 + 2] : 0.0, px, py);
             px = -2;
         }
     }

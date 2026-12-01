@@ -57,6 +57,16 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
     /* awning over the shopfront: a thin slab leaning out */
     film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.58f, zf + 0.30f), v3(w * 0.66f, 0.14f, 0.62f),
                           awning, 1);
+    /* VALANCE AND BRACKETS. The awning is a 0.62 x 0.14 x 0.62 slab, and where a character's body cuts it the visible part is a
+       bare red rectangle -- the pixel picker identified it at 9.6 m with albedo 168 40 36 and it read as a floating slab for
+       four rounds of hunting. A valance hanging from the front edge and two angled brackets make any exposed fragment read as
+       a canopy attached to a building instead of a red box in the air. */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.44f, zf + 0.60f), v3(w * 0.66f, 0.16f, 0.05f),
+                          (const float[3]){ 0.48f, 0.15f, 0.14f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f - w * 0.28f, 2.50f, zf + 0.34f), v3(0.05f, 0.10f, 0.52f),
+                          (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f + w * 0.28f, 2.50f, zf + 0.34f), v3(0.05f, 0.10f, 0.52f),
+                          (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
     /* door */
     const float doorc[3] = { 0.28f, 0.20f, 0.16f };
     film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 1.12f, zf + 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
