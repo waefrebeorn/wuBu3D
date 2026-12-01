@@ -41,6 +41,51 @@ down; neither can be fixed mechanically, which is why two runs have left them.)*
 
 ## DONE
 
+### 32-37. Six things the frame said, and one claim I have to take back — DONE (`3ba951d`, `f6537bb`, `92dfca7`, `de73266`, `7ae7ed8`, `32795e9`, `7602e71`)
+
+**Correction first.** In the commit that wired film2's mouth envelopes I wrote that `TOON_ENV_N` was 0 "in every film
+this tree has ever generated". That is false. `tools/toon_script.h` has carried **12** envelope spans all along and the
+toon film's mouth has been driven by them; the empty bank was film2's, plus why/film10/film4-9/short. I checked one
+header and generalised to the fleet, in a commit message, which is the worst place for a generalisation. What is true:
+the street film had no envelopes, no talker, and no line in any of its 23 shots, so the character who is on screen for
+59.7 seconds never moved his mouth once. The narration films (why and the film4-10 family) arguably should stay empty:
+their voice track is a narrator, not the character, and a moving mouth under a voice-over is a different kind of wrong.
+
+**The six:**
+
+1. **Blink** (`7602e71`). One lid mesh per actor, authored at the eye's own centre, squashed along y: 0.14 s shut every
+   3.35 s, phase offset 1.7 s between the two actors. It cannot translate — the eye's top edge and the brow's underside
+   are the same 0.056 above centre, so a sliding lid either paints the forehead or leaves the eye half-closed. Two bugs
+   inside it: `m4_trs` already puts the actor's scale in `m[5]` and assigning `bl` alone threw it away (a 6% short lid =
+   a white sliver = a squint), and a 0.14 s blink at 30 fps is 4.2 frames with the peak between two of them, so the
+   curve needs a plateau or no frame is ever shut. Gate: sclera pixels in the face window, 18 / 4 / **0** / **0** / 9.
+2. **Actors had no owner** (`7602e71`). Body, mouth and lid were three heap objects and the film freed none of them.
+3. **Head-turn in a two-shot** (`7ae7ed8`). 55% of the angle to the other mark, clamped to 31 degrees, only inside 92
+   degrees of the body's facing. Adds to the pose's own head turn, which needed a read accessor on the rig
+   (`cast_joint_rotation`) — the pose's head attitude is the character's, the look is only his attention.
+4. **The mouth sat on the jaw** (`de73266`). Measured at 1080: jaw edge y 575, mouth box 560..585 — its bottom three
+   pixels were over the collar. The anchor was authored against a head since rebuilt, and the box hangs DOWN from its
+   top edge. +0.045 actor metres.
+5. **Film2 lipsync** (`92dfca7`). 23 spans sampled from the same word timings the captions are cut on (they come from the
+   voice track): a vowel at 0.92, a consonant at 0.14, m/b/p at 0.05 — the sounds where the lips are shut — two passes
+   of a 3-tap so the mouth slides, silence between words. Gate: env 0.140 at frame 620 and three mouth heights at
+   594/597/600.
+6. **Line work** (`3ba951d`). Inverted hull on each actor at 1.6 DEVICE pixels plus an interior depth-edge pass at 0.5.
+   The interior pass: no normal cosine separates an arm boundary from a skinning seam (0.86 → a line down his chest,
+   0.965 → the arm vanishes, 0.99 → his face creases) because they are the same size of discontinuity. Depth does, because
+   the sleeve is really in front of the torso and two quads of a flat chest are coplanar: 1.2% works, 0.6% floods whole
+   surfaces, 2% misses the arm. The reasoning lives in `tools/toon_ink.c`.
+7. **`npc_at` read no ground height** (`3ba951d`). Every caller passed 0.22 — the sidewalk — and every citizen was drawn
+   with its feet at 0, so the whole crowd stood 22 cm inside the pavement, legs ending in the slab. The contact shadow
+   was authored at 0.226 *with* the sidewalk in mind, which is exactly how the mismatch survived. And the citizen behind
+   the hot dog counter was a blue box with a head because his sleeve was his shirt's own colour with the counter hiding
+   everything else (`f6537bb`, one value step down fixed it).
+
+**Still open.** The 2.0 m sign shot still has its actor in front of the sign; the seated NPC reads closer to a squat than
+a sit; `film2` renders at ~1.9 s/frame at 540x960 with `set` 477 ms and `post` 401 ms of it, which is the next real
+performance target; and the interior ink width has been checked at 1080 and 540 only.
+
+
 ### 31. The solver protected actor A while the gate graded actor B — DONE (`5a5c580`)
 
 `OPEN` was empty, and its first note named this exact defect: *"the reframe protects actor A, but the gate measures
