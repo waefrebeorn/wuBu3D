@@ -413,7 +413,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.15f * hd;   /* 0.35 hd buried in the box, 0.75 hd proud: a deep overlap is what keeps the joint solid, a shallow one leaves a background strip where the surfaces meet */
+        float ax = o.x + (float)s2 * 2.10f * hd;   /* with arad 0.58 the inner edge is 1.52 hd, still inside the 1.85 hd torso: the joint
+                                                      stays buried. 2.15 with the thinner sleeve left a visible notch at the shoulder. */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -427,7 +428,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        tapered tubes that stop in a rounded cap, which is what a capsule is. Radii chosen so the arm is narrower than
        the old box: narrower reads as a limb, wider reads as part of the shirt. */
     {
-        float arad = hd * 0.70f;   /* 0.70, up from 0.55. At 0.55 the sleeve was a thin strip inside the box's silhouette and read as one of the box's side panels. An arm has to be thick enough to be a limb at film scale */   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
+        float arad = hd * 0.58f;   /* 0.58, from 0.70. At 0.70 each sleeve was 38% of the torso's width and stood proud of
+                                      the chest on both sides: the arms read as two bolsters with the shirt hung between them, and
+                                      the lit strip between them read as a bib for the sixth time. 0.58 is 31% of the torso. */   /* 0.70, up from 0.55. At 0.55 the sleeve was a thin strip inside the box's silhouette and read as one of the box's side panels. An arm has to be thick enough to be a limb at film scale */   /* a third slimmer than 0.52: 12% was invisible, and at 0.52 each arm was 30% of torso width */
         /* a LOWER shoulder and a longer arm: 1.32 u down to 0.40 u is shoulder-to-mid-thigh, which is what makes a
            silhouette read as a person rather than a torso with handles */
         /* CAPSULE LENGTH IS 2*ahh + 2*arad. At 0.46 the arm ran 1.22 u -- longer than the 0.68 u torso -- so it read as a
