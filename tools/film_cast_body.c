@@ -301,7 +301,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
 
     /* legs: flush side by side, inner faces touching at x = 0 — zero thigh gap, exactly as the spec has it */
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float lx = o.x + (float)s2 * hd;
+        /* A STANCE, NOT A MIRROR. Both legs at the same offset with shoes at the same 0.26 hd put the figure in a perfect
+           mirror and he read as a mannequin on a stand -- critics 16 and 17 (no line of action, no weight). One leg 2 cm
+           wider and 3 cm further forward breaks the symmetry the way people actually stand, and it costs two numbers. */
+        float lx = o.x + (float)s2 * (s2 < 0 ? hd * 1.02f : hd * 0.97f);
+        float lz = o.z + (s2 < 0 ? 0.030f * u : -0.012f * u);
         /* 3% apart, so the centre seam reads without drawing a line: two identical flush boxes merge into one column */
         int k = s2 < 0 ? 100 : 96;
         /* 1 cm taller than the leg it replaces: the leg top face and the torso bottom face were COPLANAR and the
@@ -319,7 +323,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            torso keeps the collar-to-head relation the head constants were tuned against. */
         float lhh = st - lrad - 0.04f * u + LIFT * 0.5f;   /* half the lift each way: the capsule's bottom stays on the ground */
         if (lhh < 0.02f * u) lhh = 0.02f * u;
-        mk_capsule(m, v3(lx, o.y + st - 0.02f * u + LIFT * 0.5f, o.z), lrad, lhh, 20, 10,
+        mk_capsule(m, v3(lx, o.y + st - 0.02f * u + LIFT * 0.5f, lz), lrad, lhh, 20, 10,
                    (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
                    (uint8_t)(look->pants[2] * k / 100));
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
@@ -329,9 +333,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* A SNEAKER, NOT A DARK STUB. At 46% of the trouser colour the shoe was a small dark block barely wider than the leg,
            so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
            neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
-        mk_rbox(m, v3(lx, o.y + 0.084f * u, o.z + 0.26f * hd), v3(hd * 0.76f, 0.072f * u, hd * 0.98f),
+        mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.26f * hd), v3(hd * 0.76f, 0.072f * u, hd * 0.98f),
                 hd * 0.34f, 6, 196, 198, 204);
-        mk_rbox(m, v3(lx, o.y + 0.020f * u, o.z + 0.26f * hd), v3(hd * 0.80f, 0.014f * u, hd * 1.02f),
+        mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.26f * hd), v3(hd * 0.80f, 0.014f * u, hd * 1.02f),
                 hd * 0.16f, 6, 138, 141, 148);
     }
     /* torso: 2 wide, 2 tall, 1 deep */
