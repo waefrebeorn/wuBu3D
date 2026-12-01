@@ -156,8 +156,13 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
     (void)mix;
     const float top = c.y + half.y;
     const float bot = c.y - half.y;
+    /* RADIUS 0.035, NOT 0.14. Every corner radius tried so far has framed the front face: 0.20 drew a bib, 0.09 drew a
+       breastplate, 0.14 drew a panel with a bevel border visible on all four sides. The cause is not the size but the
+       thing itself -- a rounded box has a ring of bevel faces inset from every edge, and the key hits that ring at a
+       different angle than the front face, so the front face is *outlined* no matter the radius. The reference shirts are
+       hard-edged boxes. A 1 cm radius (0.035) keeps the edges from cutting the eye and stops outlining the chest. */
     mk_rbox(m, v3(c.x, (top + bot) * 0.5f, c.z), v3(half.x, (top - bot) * 0.5f, half.z),
-            0.14f * half.y, 10, col[0], col[1], col[2]);
+            0.035f * half.y, 4, col[0], col[1], col[2]);
 }
 
 /* CANONICAL BLOCKY PROPORTIONS, from the platform these shorts are imitating rather than from taste.
@@ -449,7 +454,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad * 0.95f, o.z + arad * 0.06f),
+        mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad - arad * 1.10f + 0.040f * u, o.z + arad * 0.06f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
                 arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
@@ -499,6 +504,12 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     else if (look->hair_style == 2)
         mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
+    /* NO NECK. A capsule was added under the chin and lifted the head 9 cm to make room for it, and the throat rendered as a
+       dark band -- a scarf, not a neck -- because a surface under a jaw is in that jaw's shadow and no albedo survives it at
+       this size. Raising its albedo 18% moved it from black to dark grey. The reference rigs have no neck at all: the skull
+       rests on the collar and the jaw line does the work, so the head comes back down and the capsule is gone. What the
+       user asked for -- the face being low ON THE HEAD -- is fixed in build_face, where it belongs. */
+
     /* ALWAYS, not only when the look asks for it. `look->face == 0` shipped a completely blank skull on the lead
        character of film 2 -- the crowd had faces and the hero had none, which is the first thing a viewer notices.
        A face has no meaningful "off": the flag only ever chose between large eyes and small ones. */
