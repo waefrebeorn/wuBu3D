@@ -135,7 +135,7 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
        junctions and therefore no ledges. The box-stacking attempts both failed for exactly that reason. */
     /* PROFILE: narrow at the collar, widest at the chest, narrower at the waist. Sloped shoulders and a waist from one
        continuous surface. */
-    static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.72f, 0.90f } };
+    static const float prof[3][3] = { { 0.00f, 0.86f, 1.00f }, { 0.62f, 1.00f, 1.00f }, { 1.00f, 0.80f, 0.94f } };
     mk_loft_prof(m, v3(c.x, c.y - half.y, c.z), 2.0f * half.y, prof, 3, half.x, half.z, 24, 7, r, g, b);
 
     if (mix) {
@@ -244,7 +244,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mesh_init(m);
     const float u = s;
     const float st = 0.34f * u;           /* one stud */
-    const float hy = 1.02f * u;           /* torso / arm centre height: 2 studs up */
+    const float hy = 1.07f * u;           /* +0.05: the collar must rise INTO the head, or a sliver of background shows between the skull and the shoulders */
     const float hd = 0.17f * u;           /* half a stud: limb half-width and torso half-depth */
 
     /* CONTACT PATCH. A 2 mm slab of near-black under the feet, inside the cast mesh so it moves with him and depth-tests

@@ -490,7 +490,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     {
         /* clear of the standing crowd and the bin: the sitters were drawn behind a citizen and a green box, so the bench read
            as empty furniture. Put it where the lens can see it. */
-        const float bench_x = -2.95f, bench_z = -2.45f, seat_top = 0.36f;
+        /* BENCH MOVED OFF THE LEAD'S LINE. At x -2.95 the backrest sat directly behind the lead's hips in shot 2 and painted
+           a red band across his waist that read as red shorts -- the same staging fault as the canopy behind his head and the
+           rail at crowd eye height. -4.55 puts it clear of the lane he stands in while staying on the pavement. */
+        const float bench_x = -4.55f, bench_z = -2.45f, seat_top = 0.36f;
         const float wood[3] = { 0.42f, 0.28f, 0.17f };
         film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top, bench_z), v3(1.90f, 0.06f, 0.46f), wood, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(bench_x, GY + seat_top + 0.52f, bench_z - 0.20f), v3(1.90f, 0.34f, 0.05f), wood, 1);
