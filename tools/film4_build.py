@@ -429,6 +429,7 @@ def main():
             caps.append((" ".join(x[0] for x in cur).upper(), cur[0][1][0], cur[-1][1][1]))
 
     last = 0.0
+
     # A ONE-LETTER CARD IS A MARK, NOT A WORD. In this face "I" renders as a bar and "A" as a wedge: frame 1500 carries a
     # stray yellow tick at the bottom of the frame that is the caption "I" doing its job. The reference's one-word rule
     # still holds for words; a single letter joins its neighbour so it is read as part of something.
@@ -502,6 +503,7 @@ def main():
         bb = max(bb, a + 0.45)   # 0.45 s minimum: the reference holds a word long enough to read it; at 0.18 s a card
                                  # was six frames and the film flickered words instead of cutting on them
         caps[i] = (txt, a, bb)
+
         last = bb
 
     # NO GAPS BETWEEN CARDS. Word timings come from the voice, so a card ends when its word ends and the next begins when
@@ -513,6 +515,29 @@ def main():
                                                         # next line of dialogue; a held word through a pause is what the
                                                         # references do, an empty screen for 24 frames is not
             caps[i] = (caps[i][0], caps[i][1], caps[i + 1][1])
+
+    # A ONE-WORD CARD IS A SYLLABLE, NOT A LINE. Thirteen of this film's sixty-four cards were a single mid-sentence
+    # word -- AGO, SAID, THERE, OPENED, BEHIND, CAME, PAY, YES, MORNING, ROOM, DOES -- which plays as a stutter on
+    # screen even though every card is spelled correctly and the cards joined still equal the script, which is all
+    # caption_gate was asking. Merge it forward unless the next card is already long, in which case it goes back.
+    _merged = 0
+    _i = 0
+    while _i < len(caps) - 1 and len(caps) > 1:
+        txt, a0, b0 = caps[_i]
+        if len(txt.split()) == 1:
+            ntxt, na, nb = caps[_i + 1]
+            if len(ntxt.split()) <= 5:
+                caps[_i] = (txt + " " + ntxt, a0, nb)
+                del caps[_i + 1]
+                _merged += 1
+                continue
+            if _i > 0:
+                ptxt, pa, pb = caps[_i - 1]
+                caps[_i - 1] = (ptxt + " " + txt, pa, b0)
+                del caps[_i]
+                _merged += 1
+                continue
+        _i += 1
 
     # ---- THE MOUTH ENVELOPES. -------------------------------------------------------------
     # TOON_ENV_N has been 0 in every film this tree has ever generated, so `env_at` returned 0.0 on every frame of every

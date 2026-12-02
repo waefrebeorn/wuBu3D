@@ -21,6 +21,26 @@
 #include <string.h>
 #include <ctype.h>
 
+/* A SOLID PLATE UNDER THE CARD. Seen in a rendered frame: at a medium crop the figure fills the frame to the bottom
+   edge, so every card was printed across his chest -- the same defect as the shoes earlier, one framing class up. The
+   reference short this format comes from solves it with a black band at the foot of the frame with a hairline rule on
+   top, and the card set inside the band: the words never sit on the actor, whatever the framing class is. */
+static void cap_plate(Frame *f, float y0f)
+{
+    if (!f || !f->rgb) return;
+    int y0 = (int)(y0f * (float)f->h);
+    if (y0 < 0) y0 = 0;
+    for (int y = y0; y < f->h; ++y) {
+        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * 3u;
+        for (int x = 0; x < f->w; ++x) { row[x * 3 + 0] = 10; row[x * 3 + 1] = 10; row[x * 3 + 2] = 12; }
+    }
+    /* the hairline, 2 px, in the warm gold the reference uses */
+    for (int y = y0; y < y0 + 2 && y < f->h; ++y) {
+        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * 3u;
+        for (int x = 0; x < f->w; ++x) { row[x * 3 + 0] = 214; row[x * 3 + 1] = 176; row[x * 3 + 2] = 96; }
+    }
+}
+
 #ifndef TOON_TAG_PLATES
 #define TOON_TAG_PLATES 0
 #endif
@@ -81,9 +101,12 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
     drawn += panel(f, q->panel);
 #endif
 
+
+
     /* The caption is NOT drawn before the tonemap: ACES eats the white and the type comes out grey. 0.755 down the
        frame clears the mouth of a walking actor, and 0.070 tall is the size the references measure. */
     if (q->cap && q->cap[0]) {
+        if (!(getenv("WU_CAP_STYLE") && getenv("WU_CAP_STYLE")[0] == 't')) cap_plate(f, 0.745f);
         /* YELLOW, NOT WHITE. Three reference shorts in a row (@brooklyn9_84 twice, @_RobloxStories) set captions in a
            saturated yellow with a black outline; white at this size reads as a broadcast subtitle rather than the short's
            own voice. #FFD400. */
