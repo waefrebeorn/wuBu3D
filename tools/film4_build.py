@@ -32,17 +32,21 @@ RATE = 48000
 VOICE = "en-US-GuyNeural"
 os.makedirs(TMP, exist_ok=True)
 
+# NINE LINES, 4-7 WORDS, WRITTEN SILENCES. Measured off the reference (docs/research/AUDIO_RULES.md): the talker
+# is 55 words in nine speech blocks, median five words a line, 170 wpm, 1.5-2.1 s of digital silence between
+# lines, the longest silence immediately BEFORE the reveal, and the last sentences running on unbroken to the end
+# of the film. The previous draft of this film was 12 lines of 10-14 words with no silence at all -- a deadpan
+# talker performed at story cadence -- which is the defect the audio pass found and no still frame could show.
 NARRATION = (
-    "Thirteen months ago I moved into the cheapest apartment in the city. "
-    "The landlord said the rent was low because the building was old. "
-    "The building is not old. The building is growing. "
-    "In March there was a door at the end of my hall. In April the door opened. "
-    "In May there was a room behind it. It had my furniture in it, arranged wrong. "
-    "I called the landlord. He said the room came with the apartment. "
-    "I said I only pay for one room. He said yes. The other rooms are free. "
-    "So I have a study now. And a nursery. I live alone. "
-    "Last week I found a room I have never seen, with a bed I made this morning. "
-    "I sleep there now. It is the only room the door does not open into.")
+    "The landlord said this apartment was cheap. "
+    "There is one door in the hall. "
+    "He said it goes to the basement. "
+    "The basement is on the fourth floor. "
+    "I asked him about that. "
+    "He said he does not go down there. "
+    "I have lived here a year. "
+    "The door opened last night. "
+    "It opened into my kitchen. I was already standing in it.")
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
 POSES = {"STAND": 0, "TALK": 1, "POINT": 2, "SHRUG": 3, "WALK": 4, "LEAN": 5, "LISTEN": 6}
@@ -53,46 +57,64 @@ ROW = [(-4.30, 0.0, -0.95), (-3.30, 0.0, -0.95), (-2.30, 0.0, -0.95), (-1.30, 0.
 
 
 def beat(text, name, cam, look, a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAND", tag_a="", tag_b="",
-         panel="", fx=0, tag_c=None, tagc=(0.0, 0.0, 0.0), car_x=-999.0, stand_on=1):
+         panel="", fx=0, tag_c=None, tagc=(0.0, 0.0, 0.0), car_x=-999.0, stand_on=1, gap=1.7):
+    # gap = seconds of TRUE digital silence after this line, written into the timeline rather than hoped for.
+    # It is a first-class field because the reference's rhythm IS the silence: 1.5-2.1 s between lines, and the
+    # longest one before the reveal. A line without a gap is a line the next one steps on.
     return dict(text=text, name=name, set="STAGE", cam=cam, look=look, a=a, b=b, pa=pa, pb=pb,
                 tag_a=tag_a, tag_b=tag_b, panel=panel, fx=fx, lamp=0, tx=0, two=0,
-                tag_c=tag_c, tagc=tagc, car_x=car_x, stand_on=stand_on)
+                tag_c=tag_c, tagc=tagc, car_x=car_x, stand_on=stand_on, gap=gap)
 
 
 BEATS = [
-    beat("Thirteen months ago I moved into the cheapest apartment in the city.", "hook", (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10)),
-    beat("The landlord said the rent was low because the building was old.", "rule", (-1.5, 1.30, 2.4), (0.15, 1.20, 0.15), a=(WUBU, 0.10)),
-    beat("The building is not old. The building is growing.", "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05)),
-    beat("In March there was a door at the end of my hall.", "v1", (-0.9, 1.30, 3.0), (0.15, 1.10, 0.15), a=(WUBU, 0.20)),
-    beat("In April the door opened.", "v2", (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10)),
-    beat("In May there was a room behind it. It had my furniture in it, arranged wrong.", "v3", (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15)),
-    beat("I called the landlord. He said the room came with the apartment.", "turn", (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10)),
-    beat("I said I only pay for one room. He said yes. The other rooms are free.", "name", (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05)),
-    beat("So I have a study now. And a nursery. I live alone.", "back", (1.4, 1.20, 2.3), (0.15, 1.25, 0.15), a=(WUBU, 0.10)),
-    beat("Last week I found a room I have never seen, with a bed I made this morning.", "still", (-0.5, 1.28, 2.0), (0.15, 1.30, 0.15), a=(WUBU, 0.05)),
-    beat("I sleep there now.", "sodo", (0.6, 1.25, 1.6), (0.15, 1.35, 0.15), a=(WUBU, 0.05)),
-    beat("It is the only room the door does not open into.", "sodo2", (-0.3, 1.30, 1.5), (0.15, 1.35, 0.15), a=(WUBU, 0.05)),
+    #                     line                                        name     cam                look
+    beat("The landlord said this apartment was cheap.", "hook",  (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=1.7),
+    beat("There is one door in the hall.",              "rule",  (-1.5, 1.30, 2.4), (0.15, 1.20, 0.15), a=(WUBU, 0.10), gap=1.5),
+    beat("He said it goes to the basement.",            "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05), gap=1.9),
+    beat("The basement is on the fourth floor.",        "v1",    (-0.9, 1.30, 3.0), (0.15, 1.10, 0.15), a=(WUBU, 0.20), gap=1.6),
+    beat("I asked him about that.",                     "v2",    (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10), gap=1.9),
+    beat("He said he does not go down there.",          "v3",    (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15), gap=1.7),
+    beat("I have lived here a year.",                   "turn",  (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=2.1),
+    beat("The door opened last night.",                 "name",  (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05), gap=0.0),
+    beat("It opened into my kitchen. I was already standing in it.", "back", (1.4, 1.20, 2.3), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=0.0),
 ]
 
 
 def main():
     W.TMP = TMP
-    # voice: same recipe as why_build, but this film's narration
-    mp3 = f"{TMP}/vo.mp3"
-    if not os.path.exists(mp3):
-        asyncio.run(W.say(NARRATION, mp3))
-        W.sh(f"ffmpeg -v error -y -i {mp3} -ac 1 -ar {RATE} {TMP}/vo.wav")
-    else:
-        W.sh(f"ffmpeg -v error -y -i {mp3} -ac 1 -ar {RATE} {TMP}/vo.wav")
-    x = W.read_wav(f"{TMP}/vo.wav")
-    a = np.abs(x)
-    loud = np.where(a > 0.02)[0]
-    if len(loud):
-        x = x[max(0, loud[0] - int(0.05 * RATE)): min(len(x), loud[-1] + int(0.12 * RATE))]
-    x = x * (0.88 / (float(np.abs(x).max()) or 1.0))
-    W.write_wav(f"{TMP}/vo.wav", x)
-    voice = x
-    print(f"voice: {len(voice)/RATE:.2f}s, {len(NARRATION.split())} words")
+    # VOICE: one line at a time, then the written silences spliced in. Saying the whole script in one call is why
+    # the old cut had no rhythm to time shots against -- edge_tts joins sentences with ~120 ms of inter-sentence
+    # gap, which is a comma, not a beat. Each line is rendered alone, trimmed to its own first and last audible
+    # sample, and joined by exact zeros of the beat's gap length, so the silences in the finished film are the
+    # silences in the script rather than a side effect of the synthesiser.
+    if os.path.exists(f"{TMP}/vo.wav") and not os.path.exists(f"{TMP}/vo.stamp"):
+        os.remove(f"{TMP}/vo.wav")
+    parts = []
+    for i, b in enumerate(BEATS):
+        lp = f"{TMP}/ln{i}.mp3"
+        lw = f"{TMP}/ln{i}.wav"
+        if not os.path.exists(lw) or not os.path.exists(f"{TMP}/ln{i}.stamp"):
+            asyncio.run(W.say(b["text"], lp))
+            W.sh(f"ffmpeg -v error -y -i {lp} -ac 1 -ar {RATE} {lw}")
+            open(f"{TMP}/ln{i}.stamp", "w").write("1")
+        lx = W.read_wav(lw)
+        la = np.abs(lx)
+        loud = np.where(la > 0.02)[0]
+        if len(loud):
+            lx = lx[max(0, loud[0] - int(0.04 * RATE)): min(len(lx), loud[-1] + int(0.06 * RATE))]
+        # level each line identically: the reference is one voice at one volume, and per-line TTS calls come back
+        # with different peaks, so a single normalisation over the assembled track would make the quiet lines quieter.
+        pk = float(np.abs(lx).max()) or 1.0
+        lx = lx * (0.88 / pk)
+        parts.append(lx)
+        if b.get("gap", 0.0) > 0:
+            parts.append(np.zeros(int(round(b["gap"] * RATE)), dtype=lx.dtype))
+    voice = np.concatenate(parts) if parts else np.zeros(1)
+    W.write_wav(f"{TMP}/vo.wav", voice)
+    x = voice
+    print(f"voice: {len(voice)/RATE:.2f}s, {len(NARRATION.split())} words, "
+          f"{sum(1 for b in BEATS if b.get('gap', 0) > 0)} written gaps totalling "
+          f"{sum(b.get('gap', 0) for b in BEATS):.1f}s")
 
     wpath = f"{TMP}/words.json"
     if os.path.exists(wpath):
