@@ -99,7 +99,7 @@ int main(int argc, char **argv)
         for (int k = 0; k < nw[i]; ++k) {
             int seen = 0;
             for (int j = i - 1; j >= 0 && !seen; --j) {
-                if (t1[j] > t0[i] - GAP_S) continue;
+                if (t0[j] > t0[i] - GAP_S) continue;
                 for (int m = 0; m < nw[j] && !seen; ++m)
                     if (!strcmp(cards[j][m].w, cards[i][k].w)) seen = 1;
             }
@@ -127,7 +127,7 @@ int main(int argc, char **argv)
             for (int k = 0; k < nw[i2]; ++k) {
                 int seen = 0;
                 for (int j = i2 - 1; j >= 0 && !seen; --j) {
-                    if (t1[j] > t0[i2] - GAP_S) continue;
+                    if (t0[j] > t0[i2] - GAP_S) continue;
                     for (int m = 0; m < nw[j] && !seen; ++m)
                         if (!strcmp(cards[j][m].w, cards[i2][k].w)) seen = 1;
                 }

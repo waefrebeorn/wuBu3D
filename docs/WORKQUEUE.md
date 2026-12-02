@@ -70,6 +70,28 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 62. THE NEXT FILM, WRITTEN TO THE BUDGET BEFORE ANY FRAME
+
+Item 1 of `docs/PLAN.md` was "write the script to a callback budget before writing a beat list". Done, and it took
+under a minute per draft: `story_shape` runs on caption cards in a bare header, so a script can be measured before the
+voice, the beats, the TTS, the render.
+
+**`docs/FILM11.md`** — "The Door On The Third Floor". Measured on the cards: **callback 0.43, longest dead stretch
+4.6 s, payoff at 93%**. Best in the tree on both counts (film2 0.27, why 0.29, toon 0.23, film10 0.36).
+
+**Two drafts failed before this one did, which is the point of measuring first.** The first: 0.38 callback but a
+**16.6 s dead stretch** — the whole setup introduced nouns and returned none, so for sixteen seconds the film was a list.
+The fix was not more words: `nights` and `floors` moved into the second card, and the first promise is kept at 7.2 s.
+
+**A bug in the tool, found by drafting.** The callback window compared the earlier card's **end** time against the
+current card's start minus 1.2 s. Cards are cut back-to-back, so the previous card ended exactly when the next began and
+was never eligible: a repeat in the very next card could never count, which is why the dead stretches came out at 8-16 s
+across every film. It compares **start** times now. film2 0.25 → 0.27, film10 0.34 → 0.36, and the draft went from 0.36
+to 0.43 on the same words.
+
+The beat sheet is in the document with the size class of every beat and five inserts, each one an object a line names,
+staged after the alignment call and aimed so the subject is off frame.
+
 ### 61. THE MOUTH WAS MOVED BY THE SPELLING
 
 The note: **"the mouth doesn't sync to the talking, there's some weird animation de sync"**.
