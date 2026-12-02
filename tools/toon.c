@@ -285,9 +285,15 @@ int main(int argc, char **argv)
             V3 v1 = cam_view(&c, v3(sh->ax, 1.92f, sh->az));
             cam_project(&c, v0, &sx0, &sy0, &sz0);
             cam_project(&c, v1, &sx1, &sy1, &sz1);
-            printf("toon: shot %d feet y=%.1f head y=%.1f of %d (frac %.2f) dist %.2f\n",
+            /* THE HORIZONTAL IS THE MISSING HALF OF THIS PROBE. feet/head say how TALL the subject is in frame, which a
+               body standing at the right edge with a shoulder outside still passes -- the off-centre portrait shipped
+               four times while this line read "frac 0.65". x is the subject's centre as a fraction of frame width:
+               0.5 is centred, and outside 0.18-0.82 is the defect the eye keeps catching and the gate never saw. */
+            printf("toon: shot %d feet y=%.1f head y=%.1f of %d (frac %.2f) x %.2f dist %.2f%s\n",
                    fr.shot, (double)sy0, (double)sy1, RH, (double)((sy0 - sy1) / (double)RH),
-                   (double)vlen(vsub(v3(sh->ax, 1.0f, sh->az), c.eye)));
+                   (double)(sx0 / (double)RW),
+                   (double)vlen(vsub(v3(sh->ax, 1.0f, sh->az), c.eye)),
+                   (sx0 / (double)RW < 0.18 || sx0 / (double)RW > 0.82) ? "  <- OFF CENTRE" : "");
         }
 
         /* staging: walk shots interpolate between the two marks, standing shots have them equal */
