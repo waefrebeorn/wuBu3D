@@ -70,6 +70,19 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 67. A TIME IS NOT A WORD
+
+The hook card read **"AT 9:14"** and nothing else, alone on the lead's chest in the first second of the film. The merge
+rule meant to catch exactly this -- a card with no content word joins its neighbour -- passed it, because `9:14` is not in
+the function-word set, so the card "had content". A time is not a word. A card cannot stand on one.
+
+A token with a digit in it no longer carries a card: `AT 9:14` merges forward and becomes **"AT 9:14 I STOPPED" /
+"WALKING"**, a clause that assembles on the beat. 62 cards -> 59.
+
+**Control:** the same awk the gate runs, on a two-line file -- `AT 9:14` prints `FAIL no content word`, `AT 9:14 I STOPPED`
+prints `ok`. The builder and the gate share the rule; a gate that used a different test would be checking a film nobody
+made.
+
 ### 66. THE CROP WAS TOO TIGHT TO HOLD A FACE
 
 Frame 0 of the last excerpt: the lead's face cut by the left edge, half the head out of frame, a card reading "AT 9:14"

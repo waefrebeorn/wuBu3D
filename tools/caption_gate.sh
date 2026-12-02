@@ -68,7 +68,9 @@ fnw=$(awk '
     BEGIN { split("THE A AN IN ON OF AND BUT SO TO IT I MY THAT WITH AT ME WE YOU HE SHE WAS IS ARE BE AS BY FOR NOT NO HIS HER THEY", f, " "); for (i in f) F[f[i]] = 1 }
     {
         txt = toupper($0); gsub(/[.,;:!?]/, "", txt); n = split(txt, w, " "); c = 0
-        for (i = 1; i <= n; ++i) if (w[i] != "" && !(w[i] in F)) c++
+        # a token carrying a digit is not content: the builder merges a card like "AT 9:14" into its neighbour, and the
+        # gate has to use the same rule or it tests something the film does not do
+        for (i = 1; i <= n; ++i) if (w[i] != "" && !(w[i] in F) && w[i] !~ /[0-9]/) c++
         if (c == 0) printf "%s | ", $0
     }' "$TMP/cardtext.txt")
 if [ -n "$fnw" ]; then bad=1; echo "  FAIL cards with no content word: $fnw"; fi

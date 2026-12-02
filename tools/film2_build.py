@@ -492,7 +492,14 @@ def main():
           "WE", "YOU", "HE", "SHE", "WAS", "IS", "ARE", "BE", "AS", "BY", "FOR", "NOT", "NO", "HIS", "HER", "THEY"}
 
     def _content(t):
-        return any(w.upper().strip(".,;:!?") not in _F for w in t.split())
+        # A TIME IS NOT A CONTENT WORD. "AT 9:14" passed this test because 9:14 is not in the function set, so the
+        # card stayed on screen alone over the hook: a stranded half-sentence in the one frame everyone sees. A token
+        # with a digit in it does not carry a card on its own; it needs a word to belong to.
+        for w in t.split():
+            u = w.upper().strip(".,;:!?")
+            if u and u not in _F and not any(c.isdigit() for c in u):
+                return True
+        return False
 
     _m2 = []
     for card in caps:

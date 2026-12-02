@@ -379,11 +379,10 @@ static const float TOON_ENV[3508] = {
     0.000f, 0.000f, 0.000f, 0.000f,
 };
 
-#define TOON_CAPTION_N 62
-static const ToonCaption TOON_CAPTION[62] = {
-    { "AT 9:14", 0.000f, 1.330f },
-    { "I STOPPED", 1.330f, 1.780f },
-    { "WALKING", 1.780f, 2.840f },
+#define TOON_CAPTION_N 59
+static const ToonCaption TOON_CAPTION[59] = {
+    { "AT 9:14 I STOPPED", 0.000f, 1.380f },
+    { "WALKING", 1.380f, 2.840f },
     { "THE STREET", 2.840f, 3.600f },
     { "KEPT", 3.600f, 4.050f },
     { "GOING WITHOUT ME", 4.050f, 5.480f },
@@ -413,8 +412,7 @@ static const ToonCaption TOON_CAPTION[62] = {
     { "WENT TO", 28.160f, 28.610f },
     { "LOOK", 28.610f, 29.340f },
     { "THE TOWN", 29.340f, 30.750f },
-    { "NOTICED AT", 30.750f, 31.200f },
-    { "9:14", 31.200f, 32.520f },
+    { "NOTICED AT 9:14", 30.750f, 31.400f },
     { "IT DID NOT", 32.520f, 34.200f },
     { "SHOUT IT", 34.200f, 34.650f },
     { "EDITED", 34.650f, 35.100f },
@@ -437,8 +435,7 @@ static const ToonCaption TOON_CAPTION[62] = {
     { "MAIN STREET", 51.440f, 52.540f },
     { "THE CAR", 52.540f, 53.333f },
     { "CAME", 53.333f, 53.783f },
-    { "BACK AT", 53.783f, 54.233f },
-    { "9:15", 54.233f, 55.280f },
+    { "BACK AT 9:15", 53.783f, 55.280f },
     { "IT HAS A", 55.280f, 56.140f },
     { "NAME TAG", 56.140f, 56.590f },
     { "NOW SO", 56.590f, 58.320f },
