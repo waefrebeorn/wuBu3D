@@ -25,7 +25,10 @@
 #include <math.h>
 
 #define MAXSHOT 512
-#define ANG 20.0       /* degrees: two cameras this close are the same camera */
+/* TWELVE DEGREES, NOT TWENTY. At twenty a pair 14.7 degrees apart was called a jump cut, and the frames checked by
+   eye were two plainly different views -- one medium close with a passer-by behind him, one full figure further back.
+   Twelve degrees is about the width of a head at a medium distance; below it the eye cannot name what moved. */
+#define ANG 12.0
 #define MIN_CLASSES 3   /* a film needs at least three distinct sizes to have a grammar */
 #define LINE_MAX 0.60   /* share of cuts that may change side before it is worth a note */
 
@@ -100,7 +103,7 @@ int main(int argc, char **argv)
         else cls[i] = (d > 0.01f) ? 1.0f / d : 0.0f;   /* class ~ 1/distance when nothing was asked */
     }
 
-    int jumps = 0, cuts = 0, flips = 0, insb = 0;
+    int jumps = 0, cuts = 0, flips = 0, insb = 0, same = 0, same_nudge = 0;
     for (int i = 1; i < n; ++i) {
         ++cuts;
         if (r[i].insert || r[i - 1].insert) { ++insb; continue; }
@@ -111,6 +114,18 @@ int main(int argc, char **argv)
            larger class is the width of one rung of the framing ladder. */
         float rel = (cls[i] > cls[i - 1] ? cls[i] : cls[i - 1]);
         float relc = rel > 0.001f ? dc / rel : 1.0f;
+        if (relc < 0.10f) {
+            ++same;
+            /* SAME SIZE IS ONLY A FAULT WHEN THE ANGLE BARELY MOVED. Two shots of the same subject at the same size but
+               160 degrees apart are a reverse, and a reverse is the oldest cut there is. At 15 degrees the same pair is
+               the camera sliding round him, which is the note this rule exists for. */
+            if (da < 35.0f) {
+                ++same_nudge;
+                if (argc < 3 || strcmp(argv[2], "--quiet"))
+                    printf("  nudge shot %d -> %d: class %.3f -> %.3f, angle moved %.0f deg -- the camera slid round the\n"
+                           "        subject instead of cutting to another view\n", i - 1, i, cls[i - 1], cls[i], da);
+            }
+        }
         if (da < ANG && relc < 0.15f) {
             ++jumps;
             if (argc < 3 || strcmp(argv[2], "--quiet"))
@@ -131,10 +146,12 @@ int main(int argc, char **argv)
     printf("cut_grammar: %s -- %d shots, %d cuts (%d touching an insert)\n", argv[1], n, cuts, insb);
     printf("  sizes    : %d distinct classes\n", distinct);
     printf("  jumps    : %d same-size same-angle cut(s)\n", jumps);
+    printf("  same size: %d consecutive pair(s) at the same class, of them %d a nudge (<35 deg)\n", same, same_nudge);
     printf("  line     : %d side flip(s), %.0f%% of cuts (limit %.0f%%)\n", flips, 100.0f * flip_rate, 100.0f * LINE_MAX);
 
     int bad = 0;
     if (jumps) { printf("  FAIL %d jump cut(s): two shots that differ in nothing the eye can see\n", jumps); bad = 1; }
+    if (same_nudge) { printf("  FAIL %d nudge(s): same size, camera barely moved\n", same_nudge); bad = 1; }
     if (distinct < MIN_CLASSES) { printf("  FAIL %d size class(es): a film needs at least %d to have a grammar\n", distinct, MIN_CLASSES); bad = 1; }
     /* THE LINE IS A NOTE, NOT A GATE, FOR THIS GENRE. A film that cuts every second has no fixed axis to keep: the
        reference short cuts 135 times in 100 s and changes side constantly. Crossing the line is only a fault when the

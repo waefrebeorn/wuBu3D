@@ -163,6 +163,7 @@ def main():
     # 20 beats) and the ladder cannot be read back by position. Writing the ask into the table is what lets a gate
     # compare it with the size the frame actually got instead of inferring one from the other.
     WANT = {}
+    _prev_frac = -1.0
     for _bi, bb in enumerate(BEATS):
         ax_, az_, _ = (bb["a"][0][0], bb["a"][0][2], 0) if isinstance(bb["a"][0], tuple) else (bb["a"][0], bb["a"][1], 0)
         if ax_ > 35.0:
@@ -206,6 +207,12 @@ def main():
             frac = 0.56
         # AFTER the LOW override, not before it: the three LOW beats are asked for 0.56 and the first version of this
         # record wrote 0.34 for them, which reads as a 0.22 misframe on three shots that framed exactly what they asked.
+        # NO TWO SHOTS IN A ROW AT THE SAME SIZE. Two consecutive wides of the same street with the same man at the
+        # same height in frame is a camera nudge, not a cut -- the frames read as nearly identical and the eye has to
+        # re-find him. Every beat that lands on the previous beat's class steps one rung of the ladder instead.
+        if abs(frac - _prev_frac) < 0.10:
+            frac = 0.62 if _prev_frac < 0.50 else 0.34
+        _prev_frac = frac
         WANT[bb["name"]] = frac
         # THE LENS THE FILM ACTUALLY USES. This formula was written for a 58 degree lens and the shots are emitted at
         # FOV = 40: every figure came out 1.47x larger than the class asked for, so 0.45 and 0.75 both rendered near
@@ -220,6 +227,9 @@ def main():
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
         if bb["name"] in CLOSE:
             az += (0.56 if (_bi % 2) else -0.56)   # 32 degrees, alternating side
+        # AND A DRIFT, because alternating can still land two beats on the same angle when the side turns above cancel
+        # it -- one cut in forty came back 0.2 degrees and one class apart, two frames the eye cannot tell apart.
+        az += 0.13 * (_bi % 3)
         # SIDES, NOT ANGLES. Measured with tools/coverage.c: 29 shots, one location, and 25 of them inside a 66.5 deg
         # arc -- the film shoots one side of one man for a minute, which is why a sheet of it reads as a talking head
         # however many sizes the ladder hits. These beats turn the lens a quarter turn around him instead: same
@@ -333,21 +343,77 @@ def main():
         c["wi"] = b["wi"] + half
         c["wn"] = max(0, b["wn"] - half)
         lx, ly, lz = b["look"]
-        # THE SECOND HALF IS A NEW ANGLE, NOT A ZOOM. The first version pushed 0.78 of the distance on the same axis,
-        # and at a 2 s hold that made half the film's cuts push-ins: cut_grammar measured 15 cuts within 20 degrees of
-        # the same azimuth at the same size class -- the eye reads that as a zoom, not as a cut. The second half now
-        # swings 28 degrees around the subject at the same radius, alternating direction, so the size class is
-        # unchanged (the framing ladder still holds) and the cut is legible.
+        # A CUT, NOT AN ORBIT. Swinging 28 degrees round the subject at the same radius made two consecutive shots of
+        # the same character with the camera sliding around him -- on screen that is a pan across a person performed
+        # twice, and the note that came back was "jarring, hurts my eyes". The second half now changes SIZE on the same
+        # eye line: a cut in or a cut out, the same subject at a different distance, which the eye reads as a cut. The
+        # class is close to the reciprocal of the distance, so the distance follows from the two classes.
         dx, dz = b["cam"][0] - lx, b["cam"][2] - lz
-        ang = math.radians(28.0 if (len(cut_beats) % 2 == 0) else -28.0)
-        ca, sa = math.cos(ang), math.sin(ang)
-        c["cam"] = (lx + dx * ca - dz * sa, b["cam"][1], lz + dx * sa + dz * ca)
+        d = math.hypot(dx, dz) or 1.0
         w0 = WANT.get(b["name"], 0.0)
         if w0 > 0.0:
+            # A RUNG IS 40 PERCENT, NOT 20. Pushing 22 percent made the second half the same shot a little nearer --
+            # two frames of one man at one size with the camera nudged, which is the note that came back. Each pair now
+            # changes the class by at least a third of the larger class.
+            if w0 <= 0.45:
+                wt = 0.72          # wide -> close medium
+            elif w0 >= 0.80:
+                wt = 0.45          # close -> medium
+            elif w0 > 0.55:
+                wt = 0.34          # medium -> wide
+            else:
+                wt = 0.88          # medium-wide -> close
+            nd = max(2.05, d * (w0 / wt))
+            k = nd / d
+            c["cam"] = (lx + dx * k, b["cam"][1], lz + dz * k)
             c["name"] = b["name"] + "#2"
-            WANT[c["name"]] = w0
+            WANT[c["name"]] = wt
+        else:
+            # NO CLASS ASKED FOR means no ladder to walk, and skipping the move entirely left the second half as an
+            # exact copy of the first -- same camera, same subject, a cut between two identical frames. Push in a
+            # fifth of the radius, or pull back when there is not a fifth to give.
+            nd = d * 0.62 if d * 0.62 >= 2.05 else d * 1.60
+            k = nd / d
+            c["cam"] = (lx + dx * k, b["cam"][1], lz + dz * k)
         cut_beats += [a, c]
     beats = cut_beats
+
+    # A NUDGE IS NOT A CUT. Two shots can still land on the same size class after the ladder step and the split --
+    # the split's second half steps the class and can collide with the next beat's -- and if the angle between them is
+    # small the pair reads as the camera sliding around the same person, which is the "panning across him twice" note.
+    # Any such pair gets its second shot turned 40 degrees around its own look point: the class stays (the ladder is
+    # honest), the size stays, and the two frames become two sides of him instead of one nudge.
+    def _cls(bb):
+        w = WANT.get(bb["name"], 0.0)
+        if w > 0:
+            return w
+        d = math.dist((bb["cam"][0], bb["cam"][2]), (bb["look"][0], bb["look"][2]))
+        return 1.0 / max(d, 0.01)
+
+    _nudge = 0
+    for i in range(1, len(beats)):
+        p_, c_ = beats[i - 1], beats[i]
+        if WANT.get(c_["name"], 0.0) < 0 or WANT.get(p_["name"], 0.0) < 0:
+            continue
+        if abs(_cls(c_) - _cls(p_)) >= 0.10:
+            continue
+        lx2, lz2 = c_["look"][0], c_["look"][2]
+        dx2, dz2 = c_["cam"][0] - lx2, c_["cam"][2] - lz2
+        a2 = math.atan2(dx2, dz2)
+        ap = math.atan2(p_["cam"][0] - lx2, p_["cam"][2] - lz2)
+        da2 = abs(math.degrees(a2 - ap)) % 360.0
+        if da2 > 180.0:
+            da2 = 360.0 - da2
+        if da2 >= 35.0:
+            continue
+        sgn = 1.0 if (_nudge % 2 == 0) else -1.0
+        ang2 = math.radians(da2 + 40.0) * sgn
+        ca2, sa2 = math.cos(ang2), math.sin(ang2)
+        c_["cam"] = (lx2 + dx2 * ca2 - dz2 * sa2, c_["cam"][1], lz2 + dx2 * sa2 + dz2 * ca2)
+        _nudge += 1
+    if _nudge:
+        print(f"staging: turned {_nudge} nudged pair(s) 40 deg to stop the camera sliding round the subject")
+
     total = beats[-1]["end"]
 
     caps = []

@@ -28,17 +28,17 @@ os.makedirs(TMP, exist_ok=True)
 
 NARRATION = (
     "Every evening, half past six, he waits at the crossing. "
-    "The bus he waits for stopped running years ago. "
-    "He knows that. He comes anyway. "
-    "The two poles went up before the paint did. "
-    "Orange globes. They only ever warned you. "
-    "Then somebody painted stripes, and the stripes said something else. "
-    "On the stripes, the one on foot goes first. That is the whole of it. "
-    "That is the reason he still comes out in the cold. "
-    "The cars stop. He crosses. He says thank you to nobody. "
-    "Then he walks back to the kerb and waits again. "
-    "It is the only thing in this town that still stops for him. "
-    "Half past six. Tomorrow."
+    "A bus used to come to that crossing. It stopped years ago. "
+    "He knows the bus is not coming. He waits anyway. "
+    "The crossing had poles before it had paint. "
+    "Two poles and two orange globes. Globes warn. They do not stop a bus. "
+    "Then somebody painted the crossing. Stripes, not globes. "
+    "On stripes the one on foot goes first, and the bus stops for paint. "
+    "That is why he waits at the crossing in the cold. "
+    "The bus stops. He crosses. He says thank you to nobody. "
+    "He walks back to the kerb and waits. The paint is still paint. "
+    "It is the only thing in this town that stops, and it is paint. "
+    "Half past six. Tomorrow. The same crossing, the same paint."
 )
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
@@ -52,28 +52,34 @@ def b(text, name, pose="TALK", at=(-1.60, -2.90), cross=1, beacon=1, panel="", t
 
 
 BEATS = [
-    # A STORY, not an entry. The first cut of this film narrated the history of the zebra crossing — beacons, the
-    # 1934 Act, Slough 1951 — and the note that came back was "listens like a wiki article bleh". The references are
-    # not explainers: they are one person, one want, and a turn. The facts were never the point; the crossing is.
+    # A STORY, not an entry. The first cut of this film narrated the history of the zebra crossing -- beacons, the
+    # 1934 Act, Slough 1951 -- and the note that came back was "listens like a wiki article bleh". The facts were never
+    # the point; the crossing is. This second rewrite is the callback budget: story_shape measured callback 0.15 with
+    # 7.6 s in which nothing was carried over, because every sentence introduced a new noun and the film tied nothing
+    # together until its last three seconds. The nouns now return -- crossing, bus, waits, poles, paint, stripes, globes
+    # -- and each return is what makes the next beat a payment instead of an introduction.
     b("Every evening, half past six, he waits at the crossing.", "waits", "STAND", (-1.60, -2.90), 1, 0,
       tag_a="HALF PAST SIX"),
-    b("The bus he waits for stopped running years ago.", "bus", "TALK", (-1.60, -2.90), 1, 0,
+    b("A bus used to come to that crossing. It stopped years ago.", "bus", "TALK", (-1.60, -2.90), 1, 0,
       panel="THE BUS|STOPPED|RUNNING"),
-    b("He knows that. He comes anyway.", "knows", "TALK", (-1.60, -2.90), 1, 0, tag_a="ANYWAY"),
-    b("The two poles went up before the paint did.", "poles", "POINT", (-1.60, -2.90), 0, 1,
+    b("He knows the bus is not coming. He waits anyway.", "knows", "TALK", (-1.60, -2.90), 1, 0, tag_a="ANYWAY"),
+    b("The crossing had poles before it had paint.", "poles", "POINT", (-1.60, -2.90), 0, 1,
       panel="TWO POLES|NO PAINT|NO PROMISE"),
-    b("Orange globes. They only ever warned you.", "globes", "SHRUG", (-1.60, -2.90), 0, 1, tag_a="ONLY WARNED"),
-    b("Then somebody painted stripes, and the stripes said something else.", "paint", "TALK", (-1.60, -2.90), 1, 1,
+    b("Two poles and two orange globes. Globes warn. They do not stop a bus.", "globes", "SHRUG", (-1.60, -2.90), 0, 1,
+      tag_a="ONLY WARNED"),
+    b("Then somebody painted the crossing. Stripes, not globes.", "paint", "TALK", (-1.60, -2.90), 1, 1,
       panel="THEN|THE PAINT"),
-    b("On the stripes, the one on foot goes first. That is the whole of it.", "law", "POINT", (-1.60, -2.90), 1, 1,
+    b("On stripes the one on foot goes first, and the bus stops for paint.", "law", "POINT", (-1.60, -2.90), 1, 1,
       panel="ON FOOT|GOES FIRST"),
-    b("That is the reason he still comes out in the cold.", "reason", "TALK", (-1.60, -2.90), 1, 1,
+    b("That is why he waits at the crossing in the cold.", "reason", "TALK", (-1.60, -2.90), 1, 1,
       tag_a="THE REASON"),
-    b("The cars stop. He crosses. He says thank you to nobody.", "cross", "WALK", (1.60, -2.90), 1, 1, frac=0.30),
-    b("Then he walks back to the kerb and waits again.", "back", "STAND", (-1.60, -2.90), 1, 1, tag_a="AND WAITS"),
-    b("It is the only thing in this town that still stops for him.", "only", "TALK", (-1.60, -2.90), 1, 1,
+    b("The bus stops. He crosses. He says thank you to nobody.", "cross", "WALK", (1.60, -2.90), 1, 1, frac=0.30),
+    b("He walks back to the kerb and waits. The paint is still paint.", "back", "STAND", (-1.60, -2.90), 1, 1,
+      tag_a="AND WAITS"),
+    b("It is the only thing in this town that stops, and it is paint.", "only", "TALK", (-1.60, -2.90), 1, 1,
       panel="THE ONLY|THING THAT|STOPS"),
-    b("Half past six. Tomorrow.", "tomorrow", "STAND", (-1.60, -2.90), 1, 1, tag_a="TOMORROW"),
+    b("Half past six. Tomorrow. The same crossing, the same paint.", "tomorrow", "STAND", (-1.60, -2.90), 1, 1,
+      tag_a="TOMORROW"),
 ]
 
 

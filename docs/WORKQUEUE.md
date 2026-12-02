@@ -70,6 +70,39 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 59. THE CAMERA WAS SLIDING ROUND HIM, AND THAT IS NOT A CUT
+
+The note was **"you keep panning across the same character twice and it is very jarring, it hurts my eyes"**. Measured,
+it was three separate defects with one symptom.
+
+**The split slid instead of cutting.** The retime's second half swung 28 degrees round the subject at the same radius.
+Two consecutive shots of one man with the camera travelling round him is a pan across a person performed twice, which is
+exactly what the eye reports. The second half now **changes size on the same eye line** -- a cut in or out, class
+proportional to 1/distance, so the distance follows from the two classes.
+
+**A rung of the ladder is 40 percent, not 20.** At 0.78 of the radius the second half was the same shot a little nearer:
+two frames of one man at one size. Each pair now changes class by at least a third of the larger class (0.34 -> 0.72,
+0.88 -> 0.45, and so on).
+
+**Two beats could land on the same size and angle.** The ladder step and the split collide at a boundary: one cut in
+forty measured 0.2 degrees apart at one class -- two frames the eye cannot tell apart. Every beat that lands on the
+previous beat's class now steps a rung, and a repair pass turns any remaining same-size pair under 35 degrees by 40
+degrees round its look point.
+
+**The gate:** `tools/cut_grammar.c` gained the rule the note describes -- two consecutive shots at the same class with
+the angle barely moved -- and it is the rule that fails, not a hand-check. Control: `tools/ctl_nudge.h`, three shots
+where the second is the first nudged 4.8 degrees, prints `FAIL 1 nudge(s): same size, camera barely moved`. The angle
+threshold is 12 degrees for a jump cut and 35 for a nudge, because a pair 14.7 degrees apart checked by eye was two
+plainly different views and 20 degrees was too generous.
+
+**And the split was only running once.** `beat_pace.split_holds` cut a nine-second beat into two four-and-a-half second
+beats and stopped, so film10 reported a 2.37 s mean with four shots over three seconds while the tool claimed a 2.0 s
+hold. It repeats until nothing is long now: film10 is **42 shots, mean 1.353, longest 1.880, none over 3 s**.
+
+**Plot, with the callback budget:** film10's narration was rewritten so every new noun returns before the payoff.
+`story_shape` on the same film: callback **0.15 -> 0.34**, longest dead stretch **7.6 s -> 3.5 s**, densest payoff
+window **97% -> 65%**.
+
 ### 58. IS IT A STORY OR A LIST? (REPORT, NOT GATE)
 
 Plot had no instrument. Pacing has seconds, staging has classes, framing has a ladder; plot had opinion.

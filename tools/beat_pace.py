@@ -11,13 +11,26 @@ half at `push` of the distance to its look point. The words split at the same mi
 re-caption the same text.
 """
 
-HOLD = 3.0
+HOLD = 2.0   # the shipped rate: the references cut at 0.99-1.40 s mean with a 2.3-2.7 s ceiling
 PUSH = 0.78
 MIN_RADIUS = 2.0   # metres from the look point; below this the second half swings instead of pushing
 
 
-def split_holds(beats, hold=HOLD, push=PUSH):
-    """Return a new beat list where any beat longer than `hold` seconds is cut in two."""
+def split_holds(beats, hold=HOLD, push=PUSH, rounds=3):
+    """Return a new beat list where any beat longer than `hold` seconds is cut in two.
+
+    ROUNDS, NOT ONE PASS. A nine-second beat split once is two four-and-a-half second beats, and the first version
+    stopped there: film10 came back at a 2.37 s mean with four shots still over three seconds while the tool claimed
+    it had applied a 2.0 s hold. Splitting repeats until nothing is long or the rounds run out.
+    """
+    for _ in range(rounds):
+        if all((b["end"] - b["start"]) <= hold for b in beats):
+            break
+        beats = _split_once(beats, hold, push)
+    return beats
+
+
+def _split_once(beats, hold=HOLD, push=PUSH):
     out = []
     for b in beats:
         span = b["end"] - b["start"]
@@ -49,19 +62,32 @@ def split_holds(beats, hold=HOLD, push=PUSH):
 
         cam, look = b.get("cam"), b.get("look")
         if cam and look:
-            # A PUSH INTO THE ACTOR IS NOT A CUT, IT IS THE INSIDE OF HIS HEAD. film2 measured it at a 2 s hold:
-            # "cast covers 503361/518400 px -- the camera is inside the body" on the frame after the cut. A shot that
-            # is already a close-up has no 22% of radius to give, so the second half swings round the subject at the
-            # same distance instead.
+            # A CUT CHANGES SIZE, IT DOES NOT SLIDE ROUND THE SUBJECT. The first version pushed 22 percent along the
+            # same axis, and when the radius was too short for that it swung 14 degrees -- on screen both are two
+            # shots of one person at one size with the camera nudged, which is the note that came back ("panning
+            # across the same character twice, jarring"). A pair now changes size by at least a third of the larger
+            # class, which needs the reciprocal-distance relation: class is proportional to 1/distance.
             lx, ly, lz = look
             dx, dz = cam[0] - lx, cam[2] - lz
-            d = (dx * dx + dz * dz) ** 0.5
-            if d * push >= MIN_RADIUS:
-                c["cam"] = (lx + dx * push, cam[1], lz + dz * push)
+            d = (dx * dx + dz * dz) ** 0.5 or 1.0
+            w0 = b.get("frac", 0.0) or 0.0
+            if w0 > 0:
+                if w0 <= 0.45:
+                    wt = 0.72
+                elif w0 >= 0.80:
+                    wt = 0.45
+                elif w0 > 0.55:
+                    wt = 0.34
+                else:
+                    wt = 0.88
+                nd = max(MIN_RADIUS, d * (w0 / wt))
             else:
-                a = 0.2443  # 14 degrees
-                ca, sa = 0.9694, 0.2419
-                c["cam"] = (lx + dx * ca - dz * sa, cam[1], lz + dx * sa + dz * ca)
+                nd = d * 0.62 if d * 0.62 >= MIN_RADIUS else d * 1.60
+            k = nd / d
+            c["cam"] = (lx + dx * k, cam[1], lz + dz * k)
+            if w0 > 0 and "name" in c:
+                c["name"] = c["name"] + "#2"
+                c["frac"] = wt
 
         out.append(a)
         out.append(c)
