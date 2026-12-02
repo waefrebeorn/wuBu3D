@@ -42,6 +42,9 @@ static int g_planar_shadow = 0;
 #include "film_cast.h"
 #include "film_framing.h"
 #include "toon_hud.h"
+
+
+
 #include "toon_titles.h"
 #include "toon_vis.h"
 #include "toon_actor.h"
@@ -55,7 +58,22 @@ static int g_planar_shadow = 0;
 #endif
 #include TOON_SCRIPT_FILE
 #include "toon_insert.h"   /* AFTER the script header, see the file */
-/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
+
+/* THE WORD THAT IS BEING SAID, from the transcript's own times. The title device can divide a card by character
+   count, which is a guess bounded by the card; this is the alternative when the builder has written TOON_WORD:
+   the frame's clock picks the word, so a three-syllable word is not held for the same time as "the". */
+static const char *film_word_at(float t)
+{
+#ifdef TOON_WORD_N
+    for (int i = 0; i < TOON_WORD_N; ++i) {
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
+            return TOON_WORD[i].text;
+    }
+#else
+    (void)t;
+#endif
+    return NULL;
+}/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
 #include "toon_size.h"
 
 #include <math.h>
@@ -537,7 +555,10 @@ int main(int argc, char **argv)
             tq.c = v3(sh->tagc[0], sh->tagc[1], sh->tagc[2]);
             tq.tag_a = sh->tag_a; tq.tag_b = sh->tag_b; tq.tag_c = sh->tag_c;
             tq.panel = sh->panel;
-            tq.cap = film_caption_at(fl, t, &cap_a);
+            {
+                const char *wnow = film_word_at(t);
+                tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
+            }
             tq.cap_a = cap_a;
             toon_titles_draw(&f, &tq);
         }

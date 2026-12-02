@@ -122,9 +122,13 @@ def sh(cmd):
     return r.stdout
 
 
-async def say(text, path):
+async def say(text, path, rate=None):
+    # RATE IS A MEASUREMENT, NOT A TASTE. The lane's talkers deliver 2.83 words a second (docs/research/
+    # AUDIO_FINGERPRINTS.md, measured off the transcript); edge_tts at its default spoke our script at 3.65, so every
+    # line arrived 29% too fast and every one-word card flashed for a fifth of a second where the reference holds a
+    # word for 0.5-1.2 s. WU_TTS_RATE overrides; the default is the value that measured closest to the reference.
     import edge_tts
-    await edge_tts.Communicate(text, VOICE, rate="+2%").save(path)
+    await edge_tts.Communicate(text, VOICE, rate=rate or os.environ.get("WU_TTS_RATE", "-20%")).save(path)
 
 
 def read_wav(path):

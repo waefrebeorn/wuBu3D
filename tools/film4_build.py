@@ -68,15 +68,15 @@ def beat(text, name, cam, look, a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAN
 
 BEATS = [
     #                     line                                        name     cam                look
-    beat("In this town, doors cost a year.", "hook",  (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=1.7),
+    beat("In this town, doors cost a year.", "hook",  (0.55, 1.28, 3.10), (0.52, 1.22, 0.10), a=(WUBU, 0.10), gap=1.7),
     beat("I only open mine once a month.",              "rule",  (-1.43, 1.35, -3.60), (-1.43, 1.06, -5.98), a=(WUBU, 0.10), gap=1.5),
-    beat("My neighbour opens his every day.",            "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05), gap=1.9),
+    beat("My neighbour opens his every day.",            "rule2", (-0.70, 1.30, 3.20), (0.52, 1.24, 0.10), a=(WUBU, 0.05), gap=1.9),
     beat("He looks younger than me now.",        "v1",    (-1.43, 1.18, -4.55), (-1.43, 1.20, -5.98), a=(WUBU, 0.20), gap=1.6),
-    beat("I asked him how.",                     "v2",    (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10), gap=1.9),
-    beat("He said he never opens his own.",          "v3",    (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15), gap=1.7),
-    beat("I stopped opening mine last year.",                   "turn",  (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=2.1),
-    beat("He came through it anyway.",                 "name",  (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05), gap=0.0),
-    beat("He is wearing my face. I let him in.", "back", (2.30, 1.30, -0.20), (4.60, 0.95, -2.30), a=(WUBU, 0.10), gap=0.0),
+    beat("I asked him how.",                     "v2",    (0.62, 1.34, 2.95), (0.52, 1.26, 0.10), a=(WUBU, 0.10), gap=1.9),
+    beat("He said he never opens his own.",          "v3",    (-0.48, 1.30, 3.05), (0.52, 1.20, 0.10), a=(WUBU, 0.15), gap=1.7),
+    beat("I stopped opening mine last year.",                   "turn",  (0.22, 1.32, 3.00), (0.52, 1.26, 0.10), a=(WUBU, 0.10), gap=2.1),
+    beat("He came through it anyway.",                 "name",  (-0.35, 1.36, 2.85), (0.52, 1.24, 0.10), a=(WUBU, 0.05), gap=0.0),
+    beat("He is wearing my face. I let him in.", "back", (0.30, 1.30, 2.90), (0.52, 1.20, 0.10), a=(WUBU, 0.10), gap=0.0),
 ]
 
 
@@ -647,6 +647,23 @@ def main():
         f.write("static const ToonCaption TOON_CAPTION[%d] = {\n" % len(caps))
         for text, t0, t1 in caps:
             f.write('    { "%s", %.3ff, %.3ff },\n' % (text.replace('"', "'"), max(0.0, t0), t1))
+        f.write("};\n\n")
+        # EVERY WORD'S OWN ONSET. The one-word setter was dividing each CARD by character count, which puts the word
+        # on screen somewhere inside the card rather than on the word. The transcript already knows when each word is
+        # said, so the table carries it and the renderer picks by time: the card is the fallback, the word is exact.
+        _ws = []
+        for w in words:
+            wt = (w.get("w") or w.get("word") or w.get("text") or "").strip().upper()
+            if not wt: continue
+            a0 = float(w.get("t0", w.get("start", 0.0))); a1 = float(w.get("t1", w.get("end", a0 + 0.25)))
+            if a0 >= total: continue
+            _ws.append((wt, max(0.0, a0), min(total, a1)))
+        f.write("#define TOON_WORD_N %d\n" % len(_ws))
+        f.write("static const ToonCaption TOON_WORD[%d] = {\n" % max(1, len(_ws)))
+        for text, t0, t1 in _ws:
+            f.write('    { "%s", %.3ff, %.3ff },\n' % (text.replace('"', "'").replace("%", "%%"), t0, t1))
+        if not _ws:
+            f.write('    { "", 0.0f, 0.0f },\n')
         f.write("};\n\n#endif\n")
 
     # audio
