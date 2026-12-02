@@ -70,6 +70,28 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 63. THE LOOK IS MEASURED AGAINST THE CORPUS, NOT AGAINST TASTE
+
+Item 2 of `docs/PLAN.md`. The corpus has 65 measured rows in `docs/REF_INTAKE.json`, all read with `wu_refstat` at the
+same size, so a film's light can be compared to theirs as numbers:
+
+```
+luma  min 42.0   p10 66.9   p50 105.8   p90 139.2   max 197.8
+sat   min 0.134  p10 0.293  p50 0.412   p90 0.558   max 0.678
+```
+
+`make look LOOK_SRC=<clip>` holds a film to the **10th..90th percentile band on both**. Outside it a film is not wrong,
+it is unlike the films it competes with: too bright reads as toy, too flat reads as grey, and a viewer scrolling past
+says which without being able to name it.
+
+film2's current excerpt: **luma 107.6, saturation 0.535** -- inside both bands, and closer to the corpus median than the
+full-film number (115.3 / 0.583) suggested, because the excerpt starts in the corridor rather than in the street.
+
+**Control, because a look gate that cannot see an overexposed film is decoration:** the same clip pushed a quarter stop
+brighter measures luma 155.0 and the gate fails it on the spot. First version of the script could not even print its own
+numbers -- `read luma sat <<EOF $(measure)` split the label "luma" into the variable and swallowed the value -- which is
+why the gate prints the band beside the reading now.
+
 ### 62. THE NEXT FILM, WRITTEN TO THE BUDGET BEFORE ANY FRAME
 
 Item 1 of `docs/PLAN.md` was "write the script to a callback budget before writing a beat list". Done, and it took

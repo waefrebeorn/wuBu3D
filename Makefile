@@ -668,6 +668,16 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# look: is the film's light and colour inside the band the 65 measured references occupy? Needs a rendered clip, so it
+# runs on an excerpt rather than on the plan: make look LOOK_SRC=/path/to/excerpt.mp4
+.PHONY: look
+LOOK_SRC ?= /opt/data/cache/scratch/film2_excerpt_v14.mp4
+look: wu_refstat
+	@sh tools/look_gate.sh $(LOOK_SRC)
+
+wu_refstat: tools/wu_refstat.c
+	$(CC) $(CFLAGS) -o wu_refstat tools/wu_refstat.c -lm
+
 # lipsync: the mouth must follow the voice. Two series on one frame grid -- the envelope the renderer used and the RMS of
 # the mix -- correlated; a delayed envelope has to fail the same gate or the gate is not measuring sync.
 .PHONY: lipsync
