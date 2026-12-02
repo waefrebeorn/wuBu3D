@@ -22,6 +22,15 @@ rather than believed. The fit number is the check: of the mask pixels nothing oc
 
 #include "toon_lens.h"
 
+/* A NEGATIVE ASK IS AN INSERT (film2 writes want = -1 for the shots that leave the actor out on purpose). The field
+   only exists behind TOON_SHOT_WANT, so the other films expand this to 0 and never take the path. A macro, not a
+   function, because it has to be defined where the shot struct is already complete. */
+#ifdef TOON_SHOT_WANT
+#define TOON_VIS_INS(q) (((q)->shot->want < 0.0f) ? 1 : 0)
+#else
+#define TOON_VIS_INS(q) 0
+#endif
+
 float toon_vis_value(const ToonVisBody *b)
 {
     long tot = b->seen + b->hidden;
@@ -269,7 +278,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        this fix) measured a lens 30 cm further out than the film's: the render's derived-framing step had pulled in, the
        solver's had not, so a shot "cleared at 1.00" rendered as SUBJECT NOT IN FRAME. */
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                  u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, 0);
+                  u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
     if (az != 0.0f) {
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
         cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
@@ -401,7 +410,7 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
         float cam[3] = { rq->shot->cam[0], rq->shot->cam[1], rq->shot->cam[2] };
         float look[3] = { rq->shot->look[0], rq->shot->look[1], rq->shot->look[2] };
         toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                      0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, 0);
+                      0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
         float ex = sx + rx0 * cosf(best_az) - rz0 * sinf(best_az);
         float ez = sz + rx0 * sinf(best_az) + rz0 * cosf(best_az);

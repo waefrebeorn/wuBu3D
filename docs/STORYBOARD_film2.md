@@ -28,7 +28,7 @@
 | 23 | 0:46.52 | 1.51 s | 0.340 | NEW ROUTE |
 | 24 | 0:48.03 | 1.51 s | 0.436 | NEW NAME |
 | 25 | 0:49.54 | 2.82 s | 0.720 | I SELL / HOT DOGS / ON MAIN / STREET |
-| 26 | 0:52.36 | 2.74 s | 0.000 | THE CAR / CAME BACK / AT 9:15 |
+| 26 | 0:52.36 | 2.74 s | -1.000 | THE CAR / CAME BACK / AT 9:15 |
 | 27 | 0:55.10 | 2.08 s | 0.000 | IT HAS / A NAME / TAG NOW |
 | 28 | 0:57.18 | 2.54 s | 0.420 | SO DO I |
 

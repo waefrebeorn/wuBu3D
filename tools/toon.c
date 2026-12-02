@@ -34,7 +34,6 @@ the failure mode; the envelope is measured, so it does both.
    set's own shadow map still handles anything with a real footprint. Set to 1 to bring the projection back. */
 static int g_planar_shadow = 0;
 
-
 #include "../src/wu_text.h"
 #include "film_light.h"
 #include "film_post.h"
@@ -55,6 +54,7 @@ static int g_planar_shadow = 0;
 #define TOON_SCRIPT_FILE "toon_script.h"
 #endif
 #include TOON_SCRIPT_FILE
+#include "toon_insert.h"   /* AFTER the script header, see the file */
 /* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
 #include "toon_size.h"
 
@@ -244,8 +244,9 @@ int main(int argc, char **argv)
            measured: the first version of item 30's fix measured a camera 30 cm further out than the film drew, cleared
            the shot at 1.00 and shipped a frame reading SUBJECT NOT IN FRAME. */
         float motion = toon_motion_dial();
+        int ins = TOON_INSERT(sh);   /* negative ask = insert */
         float bd0 = toon_shot_cam(cam, look, 0.5f * (sh->ax + sh->bx), 0.5f * (sh->az + sh->bz), sh->cx, sh->cz,
-                                  sh->fov, sh->set, u, t, motion, RW, RH, 1);
+                                  sh->fov, sh->set, u, t, motion, RW, RH, ins, 1);
         if (bd0 > 20.0f && getenv("FILM_FRAMING_DEBUG"))
             fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
@@ -322,7 +323,7 @@ int main(int argc, char **argv)
            owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
         static ToonReframe g_rf[128];
         static int g_rf_done[128];
-        if (toon_autofix_on() && sets && !g_rf_done[fr.shot & 127]) {
+        if (toon_autofix_on() && sets && !ins && !g_rf_done[fr.shot & 127]) {   /* !ins: see toon_insert.h */
             ToonReframeReq rq;
             memset(&rq, 0, sizeof rq);
             rq.shot = &fs; rq.sets = sets;

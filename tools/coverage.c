@@ -23,7 +23,7 @@
 
 #define MAX_SHOTS 512
 
-typedef struct { int set; float camx, camz, lookx, lookz; } Row;
+typedef struct { int set; float camx, camz, lookx, lookz; int insert; } Row;
 
 /* the generated literals carry an f suffix ("{-0.479f,1.520f,1.540f}") so a chain of strtof stalls on the 'f'
    between numbers: step over anything that is not the start of a number before each read. */
@@ -76,8 +76,13 @@ int main(int argc, char **argv)
 
         int set = 0;
         sscanf(line, "    { %d", &set);
+        /* AN INSERT HAS NO SIDE OF THE SUBJECT TO BE ON -- it is a shot of a car. The table marks one with a negative
+           ask (want = -1, see film2_build's INSERTS), so it is counted and left out of the arc. */
+        int ins = 0;
+        { const char *w = strstr(line, "-1.000f },"); if (w) ins = 1; }
 
         rows[n].set = set;
+        rows[n].insert = ins;
         rows[n].camx = cx; rows[n].camz = cz;
         rows[n].lookx = lx; rows[n].lookz = lz;
         n++;
@@ -86,14 +91,21 @@ int main(int argc, char **argv)
     if (n < 2) { fprintf(stderr, "coverage: no shot rows in %s\n", path); return 2; }
 
     float az[MAX_SHOTS];
+    int nsub = 0, nins = 0;
     for (int i = 0; i < n; ++i) {
+        if (rows[i].insert) { nins++; continue; }
+        (void)0;
         float dx = rows[i].camx - rows[i].lookx;
         float dz = rows[i].camz - rows[i].lookz;
-        if (fabsf(dx) < 1e-4f && fabsf(dz) < 1e-4f) { az[i] = 0.0f; continue; }
-        float deg = atan2f(dx, dz) * 57.29578f;
-        if (deg < 0.0f) deg += 360.0f;
-        az[i] = deg;
+        float deg;
+        if (fabsf(dx) < 1e-4f && fabsf(dz) < 1e-4f) deg = 0.0f;
+        else {
+            deg = atan2f(dx, dz) * 57.29578f;
+            if (deg < 0.0f) deg += 360.0f;
+        }
+        az[nsub++] = deg;
     }
+    n = nsub;
     qsort(az, (size_t)n, sizeof(float), cmp_float);
 
     /* narrowest arc holding 75% of the shots: walk a window over the sorted circle, counting the wrap */
@@ -111,8 +123,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < n; ++i) if (rows[i].set >= 0 && rows[i].set < 64 && !seen[rows[i].set]) { seen[rows[i].set] = 1; sets++; }
 
     printf("coverage: %s\n", path);
-    printf("  %d shots, %d set(s), azimuth span of the 75%% core %.1f deg (%d of %d shots in it)\n",
-           n, sets, best, need, n);
+    printf("  %d subject shots (%d insert(s) left out), %d set(s), azimuth span of the 75%% core %.1f deg (%d of %d shots in it)\n",
+           n, nins, sets, best, need, n);
     printf("  core starts at %.1f deg, from shot with eye at %.2f,%.2f aiming %.2f,%.2f\n",
            az[best_lo], rows[best_lo].camx, rows[best_lo].camz, rows[best_lo].lookx, rows[best_lo].lookz);
 

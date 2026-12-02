@@ -92,6 +92,42 @@ than 40% of the frame was being shrunk to fit. Now `0.075` height and `0.84` wid
 `TOON_SCRIPT_TEXT`, no card over 26 characters, PASS. Control (one card deleted with awk) -> FAIL naming the missing
 `without / me`. `make caption_gate`.
 
+### 53. THE FILM HAD NO INSERT, and the machinery to make one was blocking itself
+
+`coverage.c` said it every run: no shot leaves the street. The script names a car, a stand, a tag and a pavement, and
+the film had never shown any of them on their own. Making one turned out to be four separate locks, each found by
+rendering a frame and looking at it:
+
+1. **The guard re-aims every camera at the actor.** `toon_shot_cam` recovers a size class from the authored distance
+   and puts the subject in frame -- by design, and wrong for a shot whose point is that he is not in it. An insert
+   needed an explicit opt-out: a negative ask (`want = -1`) means "the writer placed this lens, leave it alone".
+2. **Autofix turns it back.** Even with the guard skipped, a second pass swung the camera until the actor was visible:
+   `autofix shot 27: chose 25 deg, subject 0.60 visible`. Skipped for inserts now.
+3. **FAR is not "elsewhere", it is "no mark".** A beat that names no mark stages the cast AT ITS LOOK POINT, so
+   pinning the insert to FAR still put the actor inside his own insert -- measured twice, at 1.048 of frame height.
+   He now goes to a real street corner 12 m off the axis.
+4. **The prop has to be geometry.** The car's name tag is a HUD plate projected at a head, not a panel on the car: a
+   camera aimed at `tagc` photographs empty air. The stand's counter does not read from the street side of its own
+   canopy. The car itself, parked, fills a frame cleanly from 4 m -- and it is the line the story turns on.
+
+**Result:** one insert, on "The car came back at 9:15": the parked car at the kerb, no actor in frame, parked for the
+whole cut (`car_x -3.60`; unparked it drove out mid-shot and the second half was bare kerb). Checked on the frame, not
+assumed.
+
+**And a caption lesson:** the insert was first hung on "Then the stand." and the sheet read `STAND` over a photograph
+of a car. A cutaway has to be the thing the line is about.
+
+**And a bug in the delivery script itself:** the render appends, so shipping twice in a row glued the second render onto
+the first file. ffmpeg read the header, then `Invalid data found when processing input`, and the clip came back at
+0.981 s against 15 planned -- caught by the duration check, which is why that check exists. `ship_film` now deletes the
+y4m before rendering.
+
+**And the one that cost the most:** the first working version tested the insert flag inline, after the script header.
+Tidying it into `toon_lens.h` moved the `#ifdef TOON_SHOT_WANT` block ABOVE the header that defines `TOON_SHOT_WANT`,
+so the macro expanded to 0 everywhere and autofix quietly took the insert back -- `autofix shot 26: chose 25 deg,
+subject 1.00 visible`, and the frame was flat sky. A macro whose guard depends on include order fails silently; it now
+sits after `#include TOON_SCRIPT_FILE` in both `.c` files, next to that comment.
+
 ### 52. THE FILM SHOT ONE SIDE OF ONE MAN FOR A MINUTE
 
 The storyboard made it obvious: 29 shots of the same figure at the same stand, and the sheet read as a talking head

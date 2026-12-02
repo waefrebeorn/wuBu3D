@@ -67,9 +67,15 @@ static inline float toon_lens_at(float cam[3], float look[3], float u, float t, 
    One function, called by the loop and by the solver, so there is one answer. verbose prints the 20 m clamp. */
 static inline float toon_shot_cam(float cam[3], float look[3], float sx, float sz, float cx, float cz,
                                   float fov, int set, float u, float t, float motion,
-                                  int W, int H, int verbose)
+                                  int W, int H, int insert, int verbose)
 {
 #ifndef TOON_NO_CAM_MOTION
+    /* AN INSERT HAS NO SUBJECT IN FRAME BY CONSTRUCTION, so every guard below would fire on it: the re-aim exists to
+       put the subject inside the lens, and an insert is the shot that deliberately leaves him out. Before this flag the
+       camera was re-aimed onto the actor and the insert rendered as another portrait of him -- measured, not guessed:
+       the tag insert came back as a chest crop with the car behind. The insert keeps the eye and the aim the writer
+       authored and nothing else touches it. */
+    if (insert) return 0.0f;
     float frac = 0.62f;
     int have_ask = 0;   /* 1 when `frac` was recovered from the authored lens rather than left at the fallback */
     /* THE GUARD PRESERVES THE ASK, IT DOES NOT SUBSTITUTE ITS OWN. The re-aim below targets `frac`, and `frac` was a

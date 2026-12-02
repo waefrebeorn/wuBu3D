@@ -38,6 +38,11 @@ run() {   # $1 = output file for the size lines
 
 frames=$(run)
 nplan=$(printf '%s\n' "$frames" | tr ',' '\n' | grep -c '[0-9]')
+# AN INSERT HAS NO SUBJECT TO MEASURE. It carries a negative ask (want = -1, see film2_build's INSERTS) and prints no
+# size line on purpose, so the count that has to line up is shots minus inserts, not shots.
+nins=$(sed -n '/TOON_SHOT[[]/,/^};/p' "${HDR:-tools/film2_script.h}" 2>/dev/null | grep -c -F -- '-1.000f },')
+[ -n "$nins" ] || nins=0
+[ "$nins" -ge 0 ] 2>/dev/null || nins=0
 if [ -z "$frames" ] || [ "$nplan" -eq 0 ]; then
     echo "framing_gate: FAIL ($FILM printed no sampling plan)"; exit 1
 fi
@@ -49,7 +54,7 @@ shoot() {  # $1 = extra env assignments, $2 = file for the parsed lines
 }
 
 report() {  # $1 = parsed file -> prints the table and the verdict numbers
-    awk -v tol="$TOL" -v nplan="$nplan" -v mint="$MIN_TIERS" '
+    awk -v tol="$TOL" -v nplan="$nplan" -v nins="$nins" -v mint="$MIN_TIERS" '
         { got = $4 + 0; want = $3 + 0; n++
           # A CROP GETS A TOLERANCE THAT SCALES WITH THE ASK: the ask is a size, the eye stands ~1.3 m away to draw a
           # 2.2, and the sway moves it several centimetres -- 5-10% of the figure at that distance. Holding a 2.2 to
@@ -65,7 +70,8 @@ report() {  # $1 = parsed file -> prints the table and the verdict numbers
             tiers = 0
             for (t in seen) tiers++
             printf("  %d shots measured, %d asked for a class, %d outside %.2f, %d tiers to a tenth, %d close-ups (>=0.80), %d of them crops (>1.00), %d wides (<=0.40)\n", n, asked, bad, tol, tiers, nclose, ncrop, nwide)
-            if (n < nplan) { printf("  FAIL %d of %d planned shots printed no size line\n", nplan - n, nplan); bad++ }
+            if (nins > 0) printf("  %d insert(s): no subject to measure, no size line by design\n", nins)
+            if (n < nplan - nins) { printf("  FAIL %d of %d planned shots printed no size line\n", nplan - nins - n, nplan - nins); bad++ }
             if (tiers < mint) { printf("  FAIL %d tiers, floor is %d: the film has one setup\n", tiers, mint); bad++ }
             if (nclose < 1) { print "  FAIL no shot frames a face (nothing at 0.80 or more)"; bad++ }
             # a figure bigger than the frame is a crop; below 1.00 every "close-up" is a whole body at a distance

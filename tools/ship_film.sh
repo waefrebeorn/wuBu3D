@@ -46,6 +46,10 @@ else
     echo "ship_film: WARNING no $MIX -- falling back to the binary's wav, which is silence"
 fi
 
+# THE RENDER APPENDS. Shipping twice in a row left the previous y4m in place and the second render was glued onto it:
+# ffmpeg found the header, then "Invalid data found when processing input", and the clip came back at 0.98 s. Delete the
+# target first; a render that writes 450 frames into a file that already holds 900 is not a render.
+rm -f "$Y4M" "$FILMWAV"
 echo "ship_film: rendering $FILM frames $A..$B"
 timeout 3600 "./$FILM" "$Y4M" "$FILMWAV" --from="$A" --to="$B" >/dev/null 2>&1 || {
     echo "ship_film: render failed"; exit 1; }

@@ -144,7 +144,7 @@ def main():
     # filling the bottom half of the frame with sidewalk, because "0.42 m eye height at 3 m" is a floor shot.
     import math as _m
     CLOSE = {"hook", "still", "name", "delete", "stand", "sell", "sodo", "came", "cartag", "route", "look"}
-    SIDE = {"route", "look", "delete", "came", "cartag", "sell", "stand", "name", "still"}
+    SIDE = {"route", "look", "delete", "cartag", "sell", "stand", "name", "still", "me", "sodo"}
     # SHOT VARIETY. Twenty-three shots of one man at one height is not a film, it is a locked-off camera on a walk -- and the
     # references cut between heights, not just distances. LOW is the beats about being erased and put back: eye at 0.92 (below
     # his chin, so the lens looks UP at him), look at 1.46 instead of 1.26, and closer than a normal close. Everything else
@@ -239,6 +239,37 @@ def main():
             # lens sat above his chest and put the horizon high, which filled the bottom 40% of every portrait frame with empty
             # pavement. Lowering the eye drops the horizon and trades that dead foreground for buildings behind him.
         bb["look"] = (ax_, look_y, az_)
+
+    # INSERTS: THE THING THE LINE IS ABOUT, ON ITS OWN. tools/coverage.c reports every run that no shot leaves the
+    # street, and the story's turning point is a car with a name tag on it -- described in the dialogue, seen only as a
+    # red shape behind a man's shoulder. An insert is a shot with no obstruction ask: it names its own eye and its own
+    # aim, and WANT is cleared so framing_cam leaves the camera where the writer put it, which is the same path the
+    # authored-camera shots already use. The caption keeps playing over it, because the line is what the shot is for.
+    INSERTS = {
+        # THE CAR, ALONE AT THE KERB. Three things were measured before this line: the car's "name tag" is a HUD plate
+        # projected at a head and not a panel on the car, so a camera aimed at tagc photographs empty air; the stand's
+        # counter does not read from the street side of its own canopy; and the car, parked at -3.60 and lit, fills a
+        # frame cleanly from 4 m. This is the cutaway the story is about -- the car that came back.
+        # ON "came", NOT ON "gone": the frame this camera gets is a car, so it has to play under the line about the
+        # car. The first version hung it on "Then the stand." and the sheet read STAND over a photograph of a car.
+        "came": ((-0.60, 1.60, -2.20), (-3.40, 0.95, -7.10)),
+    }
+    for bb in BEATS:
+        if bb["name"] in INSERTS:
+            cam_, look_ = INSERTS[bb["name"]]
+            bb["cam"], bb["look"] = cam_, look_
+            # THE CAST GOES SOMEWHERE ELSE, or the insert is a portrait. A beat with no mark of its own puts the actor
+            # AT THE LOOK POINT -- which for this insert is the car's tag, so he stood inside the insert and measured
+            # 1.048 of frame height in it. Pinned to the street mark instead: he is 4 m behind the lens, out of shot.
+            # FAR IS NOT "ELSEWHERE", IT IS "NO MARK", and a beat with no mark puts the cast AT THE LOOK POINT -- so
+            # pinning an insert to FAR still staged the actor inside his own insert, twice measured. He goes to a real
+            # corner of the street instead: 12 m away and off the lens axis, so the frame is the prop and only the prop.
+            bb["car_x"] = -3.60   # parked for the whole insert: the car drives on the shot clock, so an unparked cut
+                                  # showed the car for its first half and bare kerb for its second
+            AWAY = (-9.0, 0.0, 9.0)
+            bb["a"] = (AWAY, 0.0)
+            bb["b"] = (AWAY, 0.0)
+            WANT[bb["name"]] = -1.0   # negative: an insert, not a size class -- the C guard skips framing on it
 
     beats = W.align_beats(BEATS, words)
 
