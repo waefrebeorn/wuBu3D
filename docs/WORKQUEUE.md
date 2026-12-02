@@ -25,10 +25,6 @@ beats in the CLOSE set; the connective beats are one distance. Measured: 11 shot
 connective beats a two-slot cycle (wide, medium) would vary the whole film rather than its faces, and it is the same
 kind of change item 43 made -- one table, one measurement, `make -s framing_gate` to hold it.*
 
-*4. **A timing assertion in `wu_tests_ao_30.c` is a load meter.** Beside another build, `./wu3d` printed
-"605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms"; alone it is 621/0. A wall-clock threshold in
-a unit test fails on a busy box and says nothing about the shader.*
-
 *5. **`make subjectctl` no longer fails, so the reframe solver's negative control is dead.** `WU_RF_BODYA=1` restores
 item 30's solver (measure A and only A, whatever the frame names) and the Makefile says it "must fail" `subject_gate`.
 Measured at this HEAD, four films, 3 samples per shot: `PASS (107 shots in 4 films, 107 samples, 0 disagree, 19
@@ -41,6 +37,51 @@ not mask it -- the control's pass is rendered fresh under its own key, and the r
 lines.)*
 
 ## DONE
+
+### 51. The AO cost check measured the machine, and its own premise about which clock it used was wrong
+
+OPEN item 4 said a timing assertion in `wu_tests_ao_30.c` is "a load meter": beside another build `./wu3d` printed
+"605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms", alone 621/0. Both halves of that were only
+half right, and the second half was wrong in a way that decides the fix.
+
+**It is not a wall-clock reading.** The block already measures `CLOCK_PROCESS_CPUTIME_ID`, the process's own CPU time,
+so a neighbour's build does not add to it by being runnable -- it only inflates it through cache pressure and clock
+throttling. Measured here: 400.3 ns/px alone, 454.7 with three spinners on four cores (+13%), 411.4 with eight (+3%).
+The 830 ns/px in the record is real, but CPU spinners do not reproduce it, so "a busy box" is not the whole story.
+
+**What was certainly wrong is that the check asked a machine question.** `ns < 800` fails for a slow CPU, a throttled
+core or a cold cache, and says nothing about the shader. The pass is now costed TWICE IN THE SAME WINDOW, at 16 samples
+and at 1, and the failure condition is the ratio between them: a slow machine multiplies both readings and cancels; a
+pass that silently drops samples reads 1.0 and fails; a fixed per-pixel cost that doubled pushes the ratio under 3 and
+fails. The absolute ns/px is still printed -- a regression is still a number worth reading -- it just cannot fail the
+suite by itself.
+
+**The first attempt failed, and that is the useful part of the entry.** The band was written as 8..26 from the guess
+that 16 samples must cost about 16x one. The first run printed ratio **4.4** and FAILED: the pass has a per-pixel
+constant of ~68 ns (G-buffer teardown and ray setup) against ~21 ns per sample, so the ratio is 4.3-4.8, well under the
+sample count. The band was then set from the measurement -- 3.0 to 7.0 with the marginal per-sample cost at 8 ns or
+more -- which is this tree's own rule (never claim a number you did not print) catching the item that was quoting it.
+
+Measured, three runs each:
+
+```
+idle:        400.3 ns/px at 16, 92.1 at 1, ratio 4.3, 20.6 ns/px per sample   621 passed, 0 failed
+3 spinners:  454.7 ns/px at 16, 95.1 at 1, ratio 4.8, 24.0 ns/px per sample   621 passed, 0 failed
+8 spinners:  411.4 ns/px at 16, 95.3 at 1, ratio 4.3, 21.1 ns/px per sample   621 passed, 0 failed
+```
+
+`make -s pedantic` clean, 181 translation units, 0 warnings. `make -s test_census` PASS, 51 test functions, and the
+suite still counts 621 -- the block keeps ONE `CHECK`, so the census and every recorded count stand.
+
+**What this costs.** The suite no longer notices "the shader got 3x slower at the same sample count" unless that shows
+up as a change in the ratio. That is the trade the tree already made for the unit test in item 4's own note: a number
+that fails on a busy box is not a test of anything. A real cost regression still shows in the printed ns/px, and the
+film gates are the ones that time whole frames.
+
+Files:
+```
+src/wu_tests_ao_30.c     the pass costed at two sample counts; failure is the ratio, not the clock
+```
 
 ### 50. The two visibility gates rendered the same frames twice, and the queue's own arithmetic was wrong
 

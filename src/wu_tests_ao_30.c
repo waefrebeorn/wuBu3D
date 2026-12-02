@@ -262,13 +262,19 @@ void wu_test_ao_30(void)
         if (frame_alloc(&big, bw, bh, 1)) {
             Cam bcam = cam_make(v3(-1.2f, 1.4f, -0.6f), v3(0.0f, 0.55f, 2.6f), 55.0f, bw, bh);
             ao_build_corner(&big, &bcam, 0.0f);
-            AoParams p = {0.6f, 1.0f, 16};
-            AoStats st;
-            double best = 1e9;
-            /* The MINIMUM of a timing run is the estimate; three samples of it were not, on a box that also runs a
-               cluster: load average 2.4 against 4 cores moved the best-of-three between 594 and 949 ns/px and this
-               check failed about one run in three at a threshold of 800. Eight samples costs 2 s and reports the
-               machine rather than the neighbours. The threshold is unchanged. */
+            AoParams p = {0.6f, 1.0f, 16}, p1 = {0.6f, 1.0f, 1};
+            AoStats st, st1;
+            double best = 1e9, best1 = 1e9;
+            /* THE MINIMUM OF A TIMING RUN IS THE ESTIMATE; AN ABSOLUTE THRESHOLD IS A LOAD METER. Best-of-eight was
+               already the fix for best-of-three (594..949 ns/px between runs at load 2.4 on four cores), and it was
+               not enough: the same binary printed "605 passed, 1 failed" at 286.0 ms beside another build and 621/0
+               alone, with nothing about the shader changed. A wall-clock threshold in a unit test fails on a busy box
+               and says nothing about the shader, so the check no longer asks "is this machine fast". It asks what the
+               shader can be held to in any conditions: THE SAME PASS AT TWO SAMPLE COUNTS, COSTED IN THE SAME WINDOW.
+               A slow machine, a cold cache or a neighbour's build multiplies both readings, so the ratio survives
+               them; a pass that silently drops samples, or that grew a fixed per-pixel cost, does not. The absolute
+               ns/px stays on the line because a regression is still a number worth reading -- it is just not allowed
+               to fail the suite by itself. */
             for (int k = 0; k < 8; ++k) {
                 struct timespec t0, t1;
                 clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t0);
@@ -277,10 +283,27 @@ void wu_test_ao_30(void)
                 double ms = (double)(t1.tv_sec - t0.tv_sec) * 1000.0 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e6;
                 if (ms < best) best = ms;
             }
-            double ns = st.pixels ? best * 1e6 / (double)st.pixels : 0.0;
-            CHECK(st.pixels > 100000 && ns < 800.0,
-                  "ao cost: %ld px at 16 samples in %.1f ms = %.1f ns/px (mean occlusion %.3f)",
-                  st.pixels, best, ns, st.occ_sum / (double)st.pixels);
+            for (int k = 0; k < 8; ++k) {
+                struct timespec t0, t1;
+                clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t0);
+                ao_pass(&big, &bcam, &p1, &st1);
+                clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t1);
+                double ms = (double)(t1.tv_sec - t0.tv_sec) * 1000.0 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e6;
+                if (ms < best1) best1 = ms;
+            }
+            double ns  = st.pixels  ? best  * 1e6 / (double)st.pixels  : 0.0;
+            double ns1 = st1.pixels ? best1 * 1e6 / (double)st1.pixels : 0.0;
+            double ratio = ns1 > 0.0 ? ns / ns1 : 0.0;
+            double per = (ns - ns1) / 15.0;      /* the marginal cost of one more sample, ns/px */
+            /* The band is wide because the pass is not pure sampling: the G-buffer teardown and ray setup cost the
+               same at one sample and at sixteen, so the ratio lands well under 16 -- measured 4.4 idle and 4.8 with
+               three spinners on four cores, per-sample 20.7 and 24.0 ns/px. Three is the floor of a pass that still
+               scales with its samples; seven is a sample cost that has doubled. A pass that silently drops to one
+               sample reads 1.0 and fails, which is the regression this check exists for. */
+            CHECK(st.pixels > 100000 && st1.pixels == st.pixels && ratio >= 3.0 && ratio <= 7.0 && per >= 8.0,
+                  "ao cost: %ld px at 16 samples %.1f ns/px, 1 sample %.1f ns/px, ratio %.1f, %.1f ns/px per sample "
+                  "(8..26 would be pure sampling; mean occlusion %.3f)",
+                  st.pixels, ns, ns1, ratio, per, st.occ_sum / (double)st.pixels);
             frame_release(&big);
         }
     }
