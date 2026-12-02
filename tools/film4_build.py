@@ -38,15 +38,15 @@ os.makedirs(TMP, exist_ok=True)
 # of the film. The previous draft of this film was 12 lines of 10-14 words with no silence at all -- a deadpan
 # talker performed at story cadence -- which is the defect the audio pass found and no still frame could show.
 NARRATION = (
-    "The landlord said this apartment was cheap. "
-    "There is one door in the hall. "
-    "He said it goes to the basement. "
-    "The basement is on the fourth floor. "
-    "I asked him about that. "
-    "He said he does not go down there. "
-    "I have lived here a year. "
-    "The door opened last night. "
-    "It opened into my kitchen. I was already standing in it.")
+    "In this town, doors cost a year. "
+    "I only open mine once a month. "
+    "My neighbour opens his every day. "
+    "He looks younger than me now. "
+    "I asked him how. "
+    "He said he never opens his own. "
+    "I stopped opening mine last year. "
+    "He came through it anyway. "
+    "He is wearing my face. I let him in.")
 
 SETS = {"STAGE": 0, "SIGN": 1, "BOXES": 2, "WOODS": 3, "WORKSHOP": 4, "CITY": 5, "RAIL": 6}
 POSES = {"STAND": 0, "TALK": 1, "POINT": 2, "SHRUG": 3, "WALK": 4, "LEAN": 5, "LISTEN": 6}
@@ -68,15 +68,15 @@ def beat(text, name, cam, look, a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAN
 
 BEATS = [
     #                     line                                        name     cam                look
-    beat("The landlord said this apartment was cheap.", "hook",  (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=1.7),
-    beat("There is one door in the hall.",              "rule",  (-1.43, 1.35, -3.60), (-1.43, 1.06, -5.98), a=(WUBU, 0.10), gap=1.5),
-    beat("He said it goes to the basement.",            "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05), gap=1.9),
-    beat("The basement is on the fourth floor.",        "v1",    (-1.43, 1.18, -4.55), (-1.43, 1.20, -5.98), a=(WUBU, 0.20), gap=1.6),
-    beat("I asked him about that.",                     "v2",    (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10), gap=1.9),
-    beat("He said he does not go down there.",          "v3",    (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15), gap=1.7),
-    beat("I have lived here a year.",                   "turn",  (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=2.1),
-    beat("The door opened last night.",                 "name",  (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05), gap=0.0),
-    beat("It opened into my kitchen. I was already standing in it.", "back", (2.30, 1.30, -0.20), (4.60, 0.95, -2.30), a=(WUBU, 0.10), gap=0.0),
+    beat("In this town, doors cost a year.", "hook",  (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=1.7),
+    beat("I only open mine once a month.",              "rule",  (-1.43, 1.35, -3.60), (-1.43, 1.06, -5.98), a=(WUBU, 0.10), gap=1.5),
+    beat("My neighbour opens his every day.",            "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05), gap=1.9),
+    beat("He looks younger than me now.",        "v1",    (-1.43, 1.18, -4.55), (-1.43, 1.20, -5.98), a=(WUBU, 0.20), gap=1.6),
+    beat("I asked him how.",                     "v2",    (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10), gap=1.9),
+    beat("He said he never opens his own.",          "v3",    (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15), gap=1.7),
+    beat("I stopped opening mine last year.",                   "turn",  (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=2.1),
+    beat("He came through it anyway.",                 "name",  (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05), gap=0.0),
+    beat("He is wearing my face. I let him in.", "back", (2.30, 1.30, -0.20), (4.60, 0.95, -2.30), a=(WUBU, 0.10), gap=0.0),
 ]
 
 
@@ -664,11 +664,18 @@ def main():
 
     bed = np.convolve(rng.standard_normal(n).astype(np.float32), np.ones(700, dtype=np.float32) / 700.0, mode="same")
     bed = bed * (0.055 + 0.018 * np.sin(2 * np.pi * 0.06 * tt)).astype(np.float32)
+    # THE DRONE IS NOT THE SOUND BED, and mixing the two was why the gaps still measured -40 dB after the noise
+    # floor was gated. This four-note figure is a 1.5 s decaying tone every 1.6 s -- it never stops, so it filled
+    # every written silence. It goes into its own array now and takes the same gate as the noise floor.
+    mus = np.zeros(n, dtype=np.float32)
     for i in range(int(total / 1.6) + 1):
         f0 = [220.0, 261.63, 196.0, 174.61][i % 4]
         ln = int(1.5 * RATE); t = np.arange(ln) / RATE
         env = np.minimum(1.0, t * 8.0) * np.exp(-t * 1.7)
-        add((0.030 * env * (np.sin(2 * np.pi * f0 * t) + 0.3 * np.sin(4 * np.pi * f0 * t))).astype(np.float32), i * 1.6)
+        _sig = (0.030 * env * (np.sin(2 * np.pi * f0 * t) + 0.3 * np.sin(4 * np.pi * f0 * t))).astype(np.float32)
+        _i0 = int(max(0.0, i * 1.6) * RATE)
+        _ln = min(len(_sig), n - _i0)
+        if _ln > 0: mus[_i0:_i0 + _ln] += _sig[:_ln]
 
     for b in beats:
         nm = b["name"]
@@ -696,7 +703,16 @@ def main():
 
     vmask = np.abs(voice[: n]) if len(voice) >= n else np.pad(np.abs(voice), (0, n - len(voice)))
     duck = np.clip(1.0 - 1.5 * np.convolve(vmask, np.ones(1200, dtype=np.float32) / 1200.0, mode="same"), 0.40, 1.0)
-    mix = bus * 0.94 + bed * duck
+    # TRUE SILENCE IN THE GAPS, not a bed turned down. The reference's spaces between lines measure rms 0.0000 --
+    # digital zero -- and our mix was leaving the lowpassed noise drone running at about -40 dB under them, so the
+    # rhythm was authored in the voice track and then filled back in by the mix. The gate opens on a 20 ms ramp
+    # before speech and closes 60 ms after it (the same envelope the mouth uses), so the bed sits UNDER the line
+    # and simply is not there between lines. No click: the ramp is on the gain, not a hard multiply.
+    env = np.convolve(vmask, np.ones(360, dtype=np.float32) / 360.0, mode="same")
+    gate = np.clip((env - 0.004) / 0.010, 0.0, 1.0)
+    ramp = int(0.020 * RATE)
+    gate = np.convolve(gate, np.ones(ramp, dtype=np.float32) / ramp, mode="same")
+    mix = bus * 0.94 + (bed * duck + mus) * gate
     mix = np.tanh(mix * 1.1) * 0.94
     W.write_wav(f"{TMP}/mix_final.wav", mix)
     print(f"mix peak {np.abs(mix).max():.3f} rms {np.sqrt((mix**2).mean()):.3f}")
