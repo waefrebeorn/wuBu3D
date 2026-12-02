@@ -27,9 +27,37 @@ Eleven speech blocks in 32.6 s, one every ~2.9 s, and **more than half the film 
 but room tone.** The punchline is the longest silence — 2.75 s at 22.0 s, right where the short lands the
 line about having lived there two years — and then the film talks again.
 
-At 122 words over eleven blocks the lines are about **10–12 words each, delivered in ~2 s** and followed
-by a held beat. The silence is not padding; it is the timing. A joke at that speed needs the room tone
-after it or the next line steps on the laugh.
+At 55 words over nine speech blocks the lines are **4–7 words each** (median 5), delivered at 2.83 words a
+second — 170 wpm — and followed by a held beat of 1.5–2.1 s of true digital silence. An earlier draft of this
+note said "122 words, 10–12 words a line"; that was **our own film's** word count read back as if it were the
+reference's. The transcript settles it: nine lines, 55 words, and the whole film is 42.7 % speech.
+
+### The talker's actual script, verbatim, with its rhythm
+
+```
+ 0.00– 2.82  My landlord calls this apartment cozy.          (6 words)
+       gap 1.72 s
+ 4.54– 5.62  There is one window.                            (4)
+       gap 1.50 s
+ 7.12– 8.50  It looks at a brick wall.                       (6)
+       gap 1.98 s
+10.48–11.82  I asked about the light.                        (5)
+       gap 1.62 s
+13.44–15.42  He said, you get used to it.                    (7)
+       gap 1.94 s
+17.36–19.08  I have lived here two years.                    (6)
+       gap 1.70 s
+20.78–22.38  I am not used to it.                            (6)
+       gap 2.10 s   <- the longest silence in the film
+24.48–25.98  The rent is $900.                               (4)
+       gap 0.00 s   <- the reveal runs straight on
+25.98–31.98  dollars. So I have a view. It is just very close. (12)
+```
+
+Read what that structure is: **a claim, four flat observations, the narrator admitting the truth, the longest
+pause in the film, then the price and the turn with no pause at all — and the film ends on the turn.** The
+silence is spent before the reveal, not after it, and the last three sentences are one unbroken run. That is
+the formula, and it is not the same shape as "joke, then wait for the laugh".
 
 ## B. The story is wall-to-wall
 
