@@ -388,7 +388,12 @@ int main(int argc, char **argv)
            eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once.
            The authored camera says from WHERE; the framing says how FAR. Snapping the azimuth to 0 (+z) threw the
            authored angle away and reframed every staged shot from the front — the eye-to-mark angle is the shot's. */
-        if (cast && o.framing > 0.0f) {
+        /* A SHOT MAY NAME ITS OWN LENS. The builder has always written `want = -1` on an insert and the comment here
+           has always claimed that clears the framing ask -- but the guard read only `o.framing`, so every insert was
+           still reframed around the cast's mark and the film photographed its actor in a corner of the room instead of
+           the object the line is about. THE BASEMENT played over a portrait. Honouring the negative class is what makes
+           an insert an insert. */
+        if (cast && o.framing > 0.0f && sh.want >= 0.0f) {
             float az = atan2f(sh.cam[0] - mark.x, sh.cam[2] - mark.z);
             /* THE CAMERA MUST SEE ITS SUBJECT, AND THE WORLD BEHIND IT. A framing fraction is a claim about how tall the
                subject is in frame; at small fractions it puts the eye tens of metres back, and the rail shots rendered a

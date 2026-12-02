@@ -69,14 +69,14 @@ def beat(text, name, cam, look, a=(FAR, 0.0), b=(FAR, 0.0), pa="STAND", pb="STAN
 BEATS = [
     #                     line                                        name     cam                look
     beat("The landlord said this apartment was cheap.", "hook",  (0.4, 0.35, 2.6), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=1.7),
-    beat("There is one door in the hall.",              "rule",  (-1.5, 1.30, 2.4), (0.15, 1.20, 0.15), a=(WUBU, 0.10), gap=1.5),
+    beat("There is one door in the hall.",              "rule",  (-1.43, 1.35, -3.60), (-1.43, 1.06, -5.98), a=(WUBU, 0.10), gap=1.5),
     beat("He said it goes to the basement.",            "rule2", (1.7, 1.20, 2.2), (0.15, 1.35, 0.15), a=(WUBU, 0.05), gap=1.9),
-    beat("The basement is on the fourth floor.",        "v1",    (-0.9, 1.30, 3.0), (0.15, 1.10, 0.15), a=(WUBU, 0.20), gap=1.6),
+    beat("The basement is on the fourth floor.",        "v1",    (-1.43, 1.18, -4.55), (-1.43, 1.20, -5.98), a=(WUBU, 0.20), gap=1.6),
     beat("I asked him about that.",                     "v2",    (0.9, 1.35, 1.8), (0.15, 1.45, 0.15), a=(WUBU, 0.10), gap=1.9),
     beat("He said he does not go down there.",          "v3",    (-1.9, 1.25, 2.6), (0.15, 1.15, 0.15), a=(WUBU, 0.15), gap=1.7),
     beat("I have lived here a year.",                   "turn",  (0.2, 1.30, 2.9), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=2.1),
     beat("The door opened last night.",                 "name",  (-1.2, 1.35, 2.1), (0.15, 1.30, 0.15), a=(WUBU, 0.05), gap=0.0),
-    beat("It opened into my kitchen. I was already standing in it.", "back", (1.4, 1.20, 2.3), (0.15, 1.25, 0.15), a=(WUBU, 0.10), gap=0.0),
+    beat("It opened into my kitchen. I was already standing in it.", "back", (2.30, 1.30, -0.20), (4.60, 0.95, -2.30), a=(WUBU, 0.10), gap=0.0),
 ]
 
 
@@ -248,20 +248,17 @@ def main():
     # aim, and WANT is cleared so framing_cam leaves the camera where the writer put it, which is the same path the
     # authored-camera shots already use. The caption keeps playing over it, because the line is what the shot is for.
     INSERTS = {
-        # THE CAR, ALONE AT THE KERB. Three things were measured before this line: the car's "name tag" is a HUD plate
-        # projected at a head and not a panel on the car, so a camera aimed at tagc photographs empty air; the stand's
-        # counter does not read from the street side of its own canopy; and the car, parked at -3.60 and lit, fills a
-        # frame cleanly from 4 m. This is the cutaway the story is about -- the car that came back.
-        # ON "came", NOT ON "gone": the frame this camera gets is a car, so it has to play under the line about the
-        # car. The first version hung it on "Then the stand." and the sheet read STAND over a photograph of a car.
-        "came": ((-0.60, 1.60, -2.20), (-3.40, 0.95, -7.10)),
-        # THE STREET WITH NOBODY ON IT, on the line that says everybody in it is an NPC walking the same route. The
-        # camera is 0.55 m up, near the kerb, aimed down the road: a low angle makes the paint the subject and the
-        # crowd a wall at the end of it. This is the film's own thesis as a picture, and it is the one thing the
-        # dialogue states and the shots never showed.
-        "pass": ((3.30, 0.95, 6.60), (3.60, 0.75, -7.00)),
-        # THE PAVEMENT, on the beat named for it: the set's own surface, kerb line running out of frame.
-        "pave": ((4.10, 0.95, 1.20), (3.35, 0.35, -2.20)),
+        # THE DOOR. The film is about a door and the set had none -- "THE BASEMENT" played over an empty room, because
+        # every shot aimed at the lead. Now the geometry has a door on the back wall (film_sets.c) and these three
+        # inserts photograph the thing each line names: the door on "one door in the hall", the top of the door with
+        # its frame on "the fourth floor", and the counter on "into my kitchen".
+        "rule":  ((-1.43, 1.10, -1.05), (-1.43, 1.02, -5.98)),
+        "v1":    ((-1.43, 1.58, -3.55), (-1.43, 1.66, -5.98)),
+        # THE DOOR AGAIN, FROM THE SIDE, on "it opened into my kitchen". The counter was built and
+        # photographed three times and never read as a kitchen: a light top face in the same key as the floor merges
+        # with it, so the objects appeared to stand on the floor. A door reads instantly at any angle, and the line is
+        # about the door opening, so the shot is the door -- off-centre, closer, so it is not the same frame twice.
+        "back":  ((-0.10, 1.28, -3.10), (-1.60, 1.06, -5.98)),
     }
     beats = W.align_beats(BEATS, words)
 
@@ -269,9 +266,20 @@ def main():
     # written onto BEATS before the call is thrown away -- and the two new inserts (street, pavement) came back
     # with the actor standing in them while the car insert looked clean only because its lens points away from
     # the stand. Same body, moved after the copy.
+    if os.environ.get("F2DBG"):
+        print("names:", [b["name"] for b in beats])
+    def _insert_for(nm):
+        # align_beats SPLITS a long line into two shots and suffixes the second one ("back" -> "back2"), so an
+        # exact-name match leaves half of an insert as an ordinary portrait -- which is exactly what the kitchen
+        # line did: one half photographed the counter, the other half photographed a wall.
+        if nm in INSERTS: return INSERTS[nm]
+        for k, v in INSERTS.items():
+            if nm.startswith(k): return v
+        return None
     for bb in beats:
-        if bb["name"] in INSERTS:
-            cam_, look_ = INSERTS[bb["name"]]
+        _ins = _insert_for(bb["name"])
+        if _ins is not None:
+            cam_, look_ = _ins
             bb["cam"], bb["look"] = cam_, look_
             # THE CAST GOES SOMEWHERE ELSE, or the insert is a portrait. A beat with no mark of its own puts the actor
             # AT THE LOOK POINT -- which for this insert is the car's tag, so he stood inside the insert and measured
@@ -279,9 +287,7 @@ def main():
             # FAR IS NOT "ELSEWHERE", IT IS "NO MARK", and a beat with no mark puts the cast AT THE LOOK POINT -- so
             # pinning an insert to FAR still staged the actor inside his own insert, twice measured. He goes to a real
             # corner of the street instead: 12 m away and off the lens axis, so the frame is the prop and only the prop.
-            bb["car_x"] = -3.60   # parked for the whole insert: the car drives on the shot clock, so an unparked cut
-                                  # showed the car for its first half and bare kerb for its second
-            AWAY = (-9.0, 0.0, 9.0)
+            AWAY = (-4.2, 0.0, 2.4)   # inside the room, behind the insert lens: a real mark, not "no mark"
             bb["a"] = (AWAY, 0.0)
             bb["b"] = (AWAY, 0.0)
             WANT[bb["name"]] = -1.0

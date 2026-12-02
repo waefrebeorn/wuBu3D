@@ -223,6 +223,69 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad(f, cam, &s->wall_tex, left_q, v3(1, 0, 0), s->one, 1);
         V3 right_q[4] = { v3(rx, ry, rz1), v3(rx, ry, rz0), v3(rx, 0, rz0), v3(rx, 0, rz1) };
         tex_quad(f, cam, &s->wall_tex, right_q, v3(-1, 0, 0), s->one, 1);
+
+        /* THE DOOR AND THE COUNTER. The room was a floor and four walls, which is fine until a script says "there is
+           one door in the hall" and "the door opened last night" and the frame has no door in it: the film4 cut showed
+           THE BASEMENT over an empty room, because the set genuinely had nothing to cut to. A story set needs the one
+           object the story is about, in the geometry, so a shot can point at it. Door on the back wall, left of the
+           actor's mark at x=0; counter along the right wall, which is what the last two lines open onto. */
+        {
+            const float dz = rz1 + 0.02f;              /* 2 cm proud of the wall: no z-fighting, still reads flush */
+            const float dx0 = -1.90f, dx1 = -0.96f;    /* 0.94 m wide */
+            const float dy0 = 0.0f, dy1 = 2.06f;
+            static const float door_t[3] = { 0.34f, 0.22f, 0.16f };
+            static const float frame_t[3] = { 0.82f, 0.78f, 0.72f };
+            static const float knob_t[3] = { 1.60f, 1.45f, 0.70f };
+            /* frame: four thin bars, slightly proud again so the panel sits INSIDE a reveal and the silhouette
+               reads as a door rather than a dark rectangle painted on the wall */
+            V3 fr_t[4] = { v3(dx0 - 0.09f, dy1 + 0.09f, dz), v3(dx1 + 0.09f, dy1 + 0.09f, dz),
+                           v3(dx1 + 0.09f, dy1, dz),        v3(dx0 - 0.09f, dy1, dz) };
+            tex_quad(f, cam, &s->wall_tex, fr_t, v3(0, 0, 1), frame_t, 1);
+            V3 fl_q[4] = { v3(dx0 - 0.09f, dy1, dz), v3(dx0, dy1, dz), v3(dx0, 0, dz), v3(dx0 - 0.09f, 0, dz) };
+            tex_quad(f, cam, &s->wall_tex, fl_q, v3(0, 0, 1), frame_t, 1);
+            V3 fr_q[4] = { v3(dx1, dy1, dz), v3(dx1 + 0.09f, dy1, dz), v3(dx1 + 0.09f, 0, dz), v3(dx1, 0, dz) };
+            tex_quad(f, cam, &s->wall_tex, fr_q, v3(0, 0, 1), frame_t, 1);
+            /* the panel */
+            V3 dp_q[4] = { v3(dx0, dy1, dz), v3(dx1, dy1, dz), v3(dx1, dy0, dz), v3(dx0, dy0, dz) };
+            tex_quad(f, cam, &s->wall_tex, dp_q, v3(0, 0, 1), door_t, 1);
+            /* handle: a brass bar at 1.02 m, on the hinge-far side */
+            V3 hd_q[4] = { v3(dx1 - 0.15f, 1.06f, dz + 0.02f), v3(dx1 - 0.07f, 1.06f, dz + 0.02f),
+                           v3(dx1 - 0.07f, 0.98f, dz + 0.02f), v3(dx1 - 0.15f, 0.98f, dz + 0.02f) };
+            tex_quad(f, cam, &s->wall_tex, hd_q, v3(0, 0, 1), knob_t, 1);
+
+            /* counter along the right wall: front face and top, the two that are ever in frame */
+            const float cx0 = 3.10f, cx1 = 5.90f, cy = 0.92f, cz0 = -3.20f, cz1 = -1.10f;
+            static const float cab_t[3] = { 0.55f, 0.50f, 0.46f };
+            static const float top_t[3] = { 0.92f, 0.90f, 0.86f };
+            V3 cf_q[4] = { v3(cx0, cy, cz0), v3(cx1, cy, cz0), v3(cx1, 0, cz0), v3(cx0, 0, cz0) };
+            tex_quad(f, cam, &s->wall_tex, cf_q, v3(0, 0, 1), cab_t, 1);
+            V3 ct_q[4] = { v3(cx0, cy + 0.05f, cz1), v3(cx1, cy + 0.05f, cz1),
+                           v3(cx1, cy + 0.05f, cz0), v3(cx0, cy + 0.05f, cz0) };
+            tex_quad(f, cam, &s->wall_tex, ct_q, v3(0, 1, 0), top_t, 1);
+            V3 cs_q[4] = { v3(cx0, cy, cz1), v3(cx0, cy, cz0), v3(cx0, 0, cz0), v3(cx0, 0, cz1) };
+            tex_quad(f, cam, &s->wall_tex, cs_q, v3(-1, 0, 0), cab_t, 1);
+            /* Two objects on the counter, because a bare slab reads as a wall. A pot (dark, with a lighter rim) and a
+               plate stand-up at the back: three quads each and the shot says kitchen instead of "purple block". */
+            {
+                static const float pot_t[3] = { 0.42f, 0.40f, 0.42f };
+                static const float rim_t[3] = { 1.30f, 1.28f, 1.24f };
+                const float px = 3.95f, pz = -2.60f, py = cy + 0.05f, ph = 0.17f, pr = 0.13f;
+                V3 pf[4] = { v3(px - pr, py + ph, pz + pr), v3(px + pr, py + ph, pz + pr),
+                             v3(px + pr, py, pz + pr),      v3(px - pr, py, pz + pr) };
+                tex_quad(f, cam, &s->wall_tex, pf, v3(0, 0, 1), pot_t, 1);
+                V3 pt[4] = { v3(px - pr, py + ph, pz - pr), v3(px + pr, py + ph, pz - pr),
+                             v3(px + pr, py + ph, pz + pr), v3(px - pr, py + ph, pz + pr) };
+                tex_quad(f, cam, &s->wall_tex, pt, v3(0, 1, 0), rim_t, 1);
+                V3 pl[4] = { v3(px - pr, py + ph, pz + pr), v3(px - pr, py, pz + pr),
+                             v3(px - pr, py, pz - pr),     v3(px - pr, py + ph, pz - pr) };
+                tex_quad(f, cam, &s->wall_tex, pl, v3(-1, 0, 0), pot_t, 1);
+                /* a plate standing against the wall, tall enough to break the counter's line */
+                static const float pl_t[3] = { 1.45f, 1.42f, 1.36f };
+                V3 dq[4] = { v3(4.95f, py + 0.24f, -2.95f), v3(5.28f, py + 0.24f, -2.95f),
+                             v3(5.28f, py + 0.02f, -2.95f), v3(4.95f, py + 0.02f, -2.95f) };
+                tex_quad(f, cam, &s->wall_tex, dq, v3(0, 0, 1), pl_t, 1);
+            }
+        }
         /* A ceiling, because without one the region above the 2.8 m wall is clear colour and the dust motes that
            happen to be in front of it read as STARS — 1200 lit points on black. The room needed a lid, not dimmer
            dust. Same geometric strip as the floor, mirrored, normal pointing down so it is lit from the rig rather
