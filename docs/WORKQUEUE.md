@@ -74,29 +74,32 @@ that does not sway.
 
 Plot had no instrument. Pacing has seconds, staging has classes, framing has a ladder; plot had opinion.
 
-`tools/story_shape.c` measures one thing that is actually in the film: **lexical callback** -- of the content words a
-caption card carries, what share were already said **two or more cards earlier**. Two, because a word repeated in the
-very next card is a phrase being finished; a word coming back after a gap is the story remembering something. It also
-prints the longest dead run (cards where every content word is new) and where the callback rate first passes 50%, as a
-share of the runtime -- the turn.
+`tools/story_shape.c` measures the one thing about plot that is in the film: **lexical callback** -- of the content
+words a caption card carries, what share were already said **at least 1.2 s earlier**. Two numbers here are a gap in
+time, not a count of cards, on purpose (see the errors below). It also prints the longest stretch of the film in which
+nothing is carried over, and where the **densest 6 s window** of callbacks sits.
 
-What it says about the four films as they stand:
+Measured, comparable at last:
 
-- film2: 62 cards, 67 content words, callback **0.25**, dead run **10**, never turns
-- why: 130 cards, 96 content words, callback **0.29**, dead run **14**, never turns
-- toon: 38 cards, 43 content words, callback **0.23**, dead run **12**, never turns
-- film10: 102 cards, 62 content words, callback **0.16**, dead run **20**, never turns
+- film2: callback **0.25**, dead **8.4 s**, pays off at **73%** (60% in the window)
+- why: **0.29**, **4.5 s**, pays off at **97%** (67%)
+- toon: **0.23**, **7.1 s**, pays off at **54%** (67%)
+- film10: **0.15**, **7.6 s**, pays off at **97%** (56%)
 
-Four films failing the same rule is more likely a miscalibrated rule than four broken scripts, so the target **reports
-and does not fail** (`make story`), and the thresholds stay named as a hypothesis. The instrument is sound -- it parses
-the cards the film actually plays and strips the same function words the caption gate uses -- but there is no corpus
-baseline for what a Roblox-story callback rate *is*. Calibrating it needs transcripts, and these films burn their
-captions into the picture: no ASR on the box, and sampling contact sheets gets three readable cards out of sixteen
-because the cards are single words held for under a second.
+**Three errors in the instrument, all found by running it on all four films:**
 
-The number is still worth having: every one of these scripts introduces a new noun per card and ties nothing together
-until the ending, which is exactly how a monologue reads as a list. The next script written for this pipeline gets a
-**callback budget** -- every new noun returns at least once before the turn -- and `make story` is the check.
+1. **Cards are not a unit of length.** The first window was "two cards back". film2 plays phrases (4 s per two cards),
+   film10 plays one word per card (0.75 s). Same rule, different films, incomparable numbers. The window is seconds now.
+2. **A running average never has a moment.** "The callback rate passes 50%" describes the whole film and never the film
+   at any point in time, so all four films printed "never turns". The turn is measured over a 6 s window now.
+3. **Where a film pays off is taste, and I asserted it as a rule.** The first version failed why and film10 for paying
+   off in their last three seconds -- which is a *button*, and a button is craft. Demanding the payoff before 85% of
+   the runtime was my preference dressed as a gate. The tool now fails only when nothing pays off at all.
+
+All four therefore pass, with the report as the product. The honest reading of the numbers: every one of these scripts
+introduces a new noun per card and ties almost nothing together until the ending, callback 0.15-0.29. film10 is the
+weakest at 0.15 and its text is mine to fix, so it gets a rewrite with a callback budget -- every new noun returns
+before the payoff -- and `make story` is how it will be checked.
 
 ### 57. THE CUT WAS A ZOOM, AND THE TWO NEW CUTAWAYS WERE PORTRAITS
 
