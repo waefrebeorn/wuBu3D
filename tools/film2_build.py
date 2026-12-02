@@ -144,6 +144,7 @@ def main():
     # filling the bottom half of the frame with sidewalk, because "0.42 m eye height at 3 m" is a floor shot.
     import math as _m
     CLOSE = {"hook", "still", "name", "delete", "stand", "sell", "sodo", "came", "cartag", "route", "look"}
+    SIDE = {"route", "look", "delete", "came", "cartag", "sell", "stand", "name", "still"}
     # SHOT VARIETY. Twenty-three shots of one man at one height is not a film, it is a locked-off camera on a walk -- and the
     # references cut between heights, not just distances. LOW is the beats about being erased and put back: eye at 0.92 (below
     # his chin, so the lens looks UP at him), look at 1.46 instead of 1.26, and closer than a normal close. Everything else
@@ -218,6 +219,13 @@ def main():
         az = _m.atan2(bb["cam"][0] - ax_, bb["cam"][2] - az_)
         if bb["name"] in CLOSE:
             az += (0.56 if (_bi % 2) else -0.56)   # 32 degrees, alternating side
+        # SIDES, NOT ANGLES. Measured with tools/coverage.c: 29 shots, one location, and 25 of them inside a 66.5 deg
+        # arc -- the film shoots one side of one man for a minute, which is why a sheet of it reads as a talking head
+        # however many sizes the ladder hits. These beats turn the lens a quarter turn around him instead: same
+        # distance, same eye height, the street running across the frame behind instead of a shopfront square to it.
+        # Alternate the direction so the film sees both of his sides, not one side from further away.
+        if bb["name"] in SIDE:
+            az += _m.radians(115.0 if (_bi % 2) else -115.0)
         eye_y = 0.92 if bb["name"] in LOW else 1.28
         look_y = 1.46 if bb["name"] in LOW else 1.26
         if frac > 1.05:

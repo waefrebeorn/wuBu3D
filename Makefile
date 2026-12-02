@@ -654,6 +654,17 @@ size_gate_tool: tools/size_gate.c
 pace_tool: tools/pace.c
 	$(CC) $(CFLAGS) -o pace tools/pace.c
 
+.PHONY: coverage
+coverage: coverage_tool
+	@./coverage tools/film2_script.h
+
+coverage_tool: tools/coverage.c
+	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
+
+.PHONY: storyboard
+storyboard:
+	@sh tools/storyboard.sh film2 5 216
+
 .PHONY: caption_gate
 caption_gate:
 	@sh tools/caption_gate.sh tools/film2_script.h

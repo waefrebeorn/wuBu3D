@@ -92,6 +92,36 @@ than 40% of the frame was being shrunk to fit. Now `0.075` height and `0.84` wid
 `TOON_SCRIPT_TEXT`, no card over 26 characters, PASS. Control (one card deleted with awk) -> FAIL naming the missing
 `without / me`. `make caption_gate`.
 
+### 52. THE FILM SHOT ONE SIDE OF ONE MAN FOR A MINUTE
+
+The storyboard made it obvious: 29 shots of the same figure at the same stand, and the sheet read as a talking head
+with 29 angles on it. Measured instead of argued, `tools/coverage.c` takes the eye of every shot and the aim it looks
+along, which for a dialogue film is the subject, and asks how wide an arc of the subject the film covers:
+
+    before:  29 shots, 1 set, 75% of shots in a 66.5 deg arc
+             0 deg:12  45 deg:1  315 deg:13  270 deg:3   (everything else empty)
+
+Ninety degrees is a quarter turn. The film was inside three quarters of one, and two thirds of its shots sat in two
+adjacent sectors.
+
+**The fix is a turn, not a new set.** Nine beats now rotate the lens 115 degrees around the subject, alternating
+direction, at the same distance and eye height: the street runs across the frame behind him instead of a shopfront
+square to it, and both of his sides appear instead of one side from further away.
+
+    after:   29 shots, 1 set, 75% core 93.1 deg
+             0 deg:9  135 deg:3  180 deg:2  225 deg:1  270 deg:3  315 deg:11
+
+**Gate:** `make coverage` -> PASS at 93.1 deg; the same binary on the old table prints FAIL "one side of the subject"
+at 66.5 deg, which is the control. The location count is printed as a note and does not fail: a sixty-second episode
+on one street is one place on purpose, and what was not on purpose was seeing it from one side.
+
+Checked on the sheet, not inferred: no cell renders inside a wall, no shot loses the subject, and the turned beats now
+show the sign, the crowd and the cars behind him. framing_gate still PASS (29 shots, 26 asked, 0 outside 0.05, 9
+tiers, 5 close-ups, 4 crops, 11 wides) with its control failing as it must.
+
+**Still missing, and the tool names it every run:** no insert. The clock, the stand, the tag and the car are described
+in the script and never seen on their own. That is the next item.
+
 ### 51. THERE WAS NO SHEET TO APPROVE BEFORE A RENDER
 
 A reference posted to this box (@Yarad_ai, the "animate" skill) gates its own render on three review artifacts --
