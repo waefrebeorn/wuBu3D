@@ -9,6 +9,7 @@ edited.
 Reuses the synthesiser and I/O from tools/why_build.py rather than copying them.
 """
 import asyncio
+import math
 import json
 import os
 import sys
@@ -292,7 +293,7 @@ def main():
     # the ask it emitted with the size the frame got.
     # (ON SHOT SPAN, NOT VOICE SPAN: the first version cut where t1 - t0 passed 3 s, and the shot is end - start --
     #  the gap to the next line belongs to this shot, so a 2.0 s line can still be a 4.0 s hold. One cut out of 23.)
-    HOLD = 3.0
+    HOLD = float(os.environ.get("WU_HOLD", "3.0"))   # env: experiment with the cut rate without editing the rule
     PUSH = 0.78
     cut_beats = []
     for b in beats:
@@ -314,11 +315,23 @@ def main():
         c["wi"] = b["wi"] + half
         c["wn"] = max(0, b["wn"] - half)
         lx, ly, lz = b["look"]
-        c["cam"] = (lx + (b["cam"][0] - lx) * PUSH, b["cam"][1], lz + (b["cam"][2] - lz) * PUSH)
+        dx, dz = b["cam"][0] - lx, b["cam"][2] - lz
+        d = math.hypot(dx, dz)
+        pushed = d * PUSH >= 2.0
+        if pushed:
+            c["cam"] = (lx + dx * PUSH, b["cam"][1], lz + dz * PUSH)
+        else:
+            # A PUSH INTO THE ACTOR IS NOT A CUT, IT IS THE INSIDE OF HIS HEAD. Measured at WU_HOLD=2.0: "FAIL film2
+            # frame 59 (shot 1): cast covers 503361/518400 px -- the camera is inside the body". A shot that is
+            # already a close-up has no 22% of distance to give, so the second half swings 14 degrees around the
+            # subject at the same radius instead -- still a cut, still the same size class.
+            ang = math.radians(14.0)
+            c["cam"] = (lx + dx * math.cos(ang) - dz * math.sin(ang), b["cam"][1],
+                        lz + dx * math.sin(ang) + dz * math.cos(ang))
         w0 = WANT.get(b["name"], 0.0)
         if w0 > 0.0:
             c["name"] = b["name"] + "#2"
-            WANT[c["name"]] = min(2.60, w0 / PUSH)
+            WANT[c["name"]] = min(2.60, w0 / PUSH) if pushed else w0
         cut_beats += [a, c]
     beats = cut_beats
     total = beats[-1]["end"]

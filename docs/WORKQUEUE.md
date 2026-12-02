@@ -70,6 +70,40 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 55. THE FILM CUT TWICE AS SLOW AS THE REFERENCES, AND THE HOLD LIMIT WAS SET BY MEMORY
+
+Two links arrived from a competitor account (`@justblox12`, "In this town there is only one rule", 2852 likes) and
+`@_RobloxStories` ("The Chain", 2199 likes). Both measured with the corpus instrument (`wu_refstat`, 30 fps, 180x320,
+threshold 18, merge gap 0.35 s), so the numbers sit in the same table as the other 65 films:
+
+- **The Chain** — 143.37 s, 144 cuts, **mean 0.99 s, median 0.83**, longest 4.23, luma 94.7, sat 0.372
+- **In this town there is only one rule** — 135 cuts, **mean 1.03, median 0.92**, longest **2.27**, and not one shot
+  past 2.3 s in the whole film
+- **moth as big as a house** — 53 cuts, mean 1.86, median 1.77, longest 4.33
+
+The corpus as a whole (68 films now, `make -s corpus` → `tools/corpus_stats.sh`) has a median film at 1.44 s a shot.
+film2 at the time: **mean 2.059, median 2.020, longest 2.960** — half the cut rate of the film it is competing with,
+and the Makefile comment claiming "the reference shorts cut at 1.25 s a shot" was a hand-count the 2 fps tables
+supported and the 30 fps measurement does not.
+
+**The experiment is one constant.** `film2_build.py` takes `WU_HOLD` (default 3.0). At **2.0**: 41 shots, **mean 1.457,
+median 1.410, longest 2.370**, 0 over 3 s — median nearly matches the corpus, longest is dead on the competitor's
+2.27, and the film gains 12 shots without a word of the script changing.
+
+**And the tighter hold found a bug the loose one could not.** With every shot split, the push-in cut at 0.78 of the
+radius landed the camera inside the actor's head: `FAIL film2 frame 59 (shot 1): cast covers 503361/518400 px -- the
+camera is inside the body`. A shot that is already a close-up has no 22% of distance to give. The split now measures
+the radius: **at 2 m or more it pushes, below 2 m it swings 14° around the subject at the same distance** — still a
+cut, still the same size class, no geometry to fly through. Same rule in `tools/beat_pace.py` for the other three.
+
+**Gate:** `pace` PASS at 41 shots mean 1.457 longest 2.370; `coverage` PASS (39 subject shots, 2 inserts);
+`framing_gate` PASS 41 planned, 2 inserts with no size line by design, control failing as it must; `vis_gate` PASS
+39 shots measured of 41 with 2 declared inserts and 6 frames counted and not measured, worst shot median 1.000;
+`ship_film` PASS 15.000000 s at real audio.
+
+**Control:** the same film at the old `HOLD=3.0` prints `29 shots mean 2.059 median 2.020 longest 2.960`; the push
+without the radius test prints the cover failure above. Both are the same binary with one constant changed.
+
 ### 54. THE PACE GATE ONLY LOOKED AT THE FILM THAT WAS ALREADY FIXED
 
 `pace` measured `film2_script.h` and nothing else. `pace_all` printed the other three and ended `|| true`, so it

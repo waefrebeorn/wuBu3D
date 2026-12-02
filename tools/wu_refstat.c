@@ -130,6 +130,14 @@ int main(int argc, char **argv)
     int ns = 0, prev = 0;
     for (int i = 0; i < nk; ++i) { shots[ns++] = (float)((double)(keep[i] - prev) / fps); prev = keep[i]; }
     shots[ns++] = (float)((double)(frames - prev) / fps);
+    /* WU_REFSHOT=1 dumps the shot list IN ORDER, before the sort. The corpus JSON carries a shot_s array per film and
+       the only way to fill it was the python; a summary that sorts in place can never hand back the sequence. */
+    if (getenv("WU_REFSHOT")) {
+        printf("shot_s");
+        int pv = 0;
+        for (int i = 0; i < nk; ++i) { printf(" %.2f", (double)(keep[i] - pv) / fps); pv = keep[i]; }
+        printf(" %.2f\n", (double)(frames - pv) / fps);
+    }
     qsort(shots, (size_t)ns, sizeof(float), cmpfloat);
     double sum = 0.0;
     for (int i = 0; i < ns; ++i) sum += shots[i];

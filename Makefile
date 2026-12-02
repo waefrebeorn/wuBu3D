@@ -647,7 +647,12 @@ size_gate: size_gate_tool
 size_gate_tool: tools/size_gate.c
 	$(CC) $(CFLAGS) -o size_gate tools/size_gate.c
 
-# pace: how long a shot lasts, read out of the generated shot table. The reference shorts cut at 1.25 s a shot.
+# pace: how long a shot lasts, read out of the generated shot table.
+#
+# THE REFERENCE NUMBER IS MEASURED, NOT REMEMBERED. wu_refstat over the corpus (66 story films, docs/REF_INTAKE.json)
+# puts the median film at 1.44 s a shot; the two newest references measure 0.99 mean / 0.83 median (The Chain, 145
+# shots in 143 s) and 1.86 / 1.77 (moth). The old comment here said "the reference shorts cut at 1.25 s a shot", which
+# was a hand-count that the 2 fps tables supported and the 30 fps measurement does not.
 #
 # `pace` now measures EVERY film and FAILS if any one of them is badly paced. It used to measure film2 only, and
 # `pace_all` printed the other three and returned success whatever they said -- so why (3.427 s mean), toon (3.141) and

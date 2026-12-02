@@ -13,6 +13,7 @@ re-caption the same text.
 
 HOLD = 3.0
 PUSH = 0.78
+MIN_RADIUS = 2.0   # metres from the look point; below this the second half swings instead of pushing
 
 
 def split_holds(beats, hold=HOLD, push=PUSH):
@@ -48,10 +49,19 @@ def split_holds(beats, hold=HOLD, push=PUSH):
 
         cam, look = b.get("cam"), b.get("look")
         if cam and look:
+            # A PUSH INTO THE ACTOR IS NOT A CUT, IT IS THE INSIDE OF HIS HEAD. film2 measured it at a 2 s hold:
+            # "cast covers 503361/518400 px -- the camera is inside the body" on the frame after the cut. A shot that
+            # is already a close-up has no 22% of radius to give, so the second half swings round the subject at the
+            # same distance instead.
             lx, ly, lz = look
-            nx = lx + (cam[0] - lx) * push
-            nz = lz + (cam[2] - lz) * push
-            c["cam"] = (nx, cam[1] + (ly - cam[1]) * (1.0 - push) * 0.5, nz)
+            dx, dz = cam[0] - lx, cam[2] - lz
+            d = (dx * dx + dz * dz) ** 0.5
+            if d * push >= MIN_RADIUS:
+                c["cam"] = (lx + dx * push, cam[1], lz + dz * push)
+            else:
+                a = 0.2443  # 14 degrees
+                ca, sa = 0.9694, 0.2419
+                c["cam"] = (lx + dx * ca - dz * sa, cam[1], lz + dx * sa + dz * ca)
 
         out.append(a)
         out.append(c)
