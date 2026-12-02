@@ -199,7 +199,9 @@ def main():
         # 1.90 was a crop THROUGH the cap: the opening frame had the brim at the top edge with the crown out of
         # frame, which is a mistake on the first frame of the film and the one frame a viewer is guaranteed to see. 1.70
         # leaves a finger of air over the cap and still reads as an extreme crop.
-        _CYC = (1.70, 1.45, 0.88, 1.70, 0.58, 0.72, 0.42, 0.88)
+        import os as _os
+        _CYC = tuple(float(v) for v in _os.environ.get(
+            "WU_CYC", "1.70,1.45,0.88,1.70,0.58,0.72,0.42,0.88").split(","))   # override exists for the headroom control
         # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
         # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
         # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere

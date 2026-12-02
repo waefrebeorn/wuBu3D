@@ -407,7 +407,10 @@ int main(int argc, char **argv)
                     int t1 = 0, b1 = 0, c1 = 0;
                     long px1 = 0;
                     float got1 = 0.0f;
-                    if (cast_silhouette(cast, &tc, W, H, place, &t1, &b1, &c1, &px1, &got1) &&
+                    /* t1 > 0 is the headroom test: cast_silhouette reports the first row that has geometry, so a
+                       top row of 0 means the skull is cut by the edge. A crop through the cap shipped twice because
+                       every other number here agreed with the plan while the picture had no air above the head. */
+                    if (cast_silhouette(cast, &tc, W, H, place, &t1, &b1, &c1, &px1, &got1) && t1 > 0 &&
                         got1 >= 0.18f && got1 <= 1.10f) {
                         pick = f;
                         break;

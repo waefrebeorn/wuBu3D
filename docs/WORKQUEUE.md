@@ -70,6 +70,23 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 64. A HEADROOM TEST THAT DOES NOT REACH THE SHOTS IT WAS WRITTEN FOR
+
+Item 3 of `docs/PLAN.md`. The cut engine already measured the subject's silhouette and already received its top row;
+it accepted anything from 18% to 110% of frame height, so a figure 110% tall -- head through the top edge -- passed.
+The acceptance now also requires `t1 > 0` (the first row carrying geometry is not the first row of the frame), which
+rejects a crop through the skull and takes a tighter rung from the fallback ladder instead.
+
+**It does not catch the case that prompted it, and that has to be said plainly.** With the ladder forced back to 1.90
+through a new `WU_CYC` override, film2 still reports no re-framing, because film2's shots are not placed by this path:
+`framing_cam` places cameras for the cut engine, and film2 gives toon.c a look point and a class and lets the renderer
+build the camera. So the guard is correct where it lives and blind where the defect shipped. What actually holds the
+opening shot today is the ladder constant, verified by eye on frame 20: cap whole, air above it (`hook20c.png`).
+
+That frame also shows what the constant costs: at 1.70 the body is a flat teal slab filling the lower two thirds and the
+card "AT 9:14" sits on an empty wall. The headroom is real and the shot is dull. A crop is only half a composition --
+the missing half is a foreground the eye can read depth against, which is a staging problem, not a lens one.
+
 ### 63. THE LOOK IS MEASURED AGAINST THE CORPUS, NOT AGAINST TASTE
 
 Item 2 of `docs/PLAN.md`. The corpus has 65 measured rows in `docs/REF_INTAKE.json`, all read with `wu_refstat` at the

@@ -26,4 +26,7 @@
    sideways, at `azimuth` radians around the subject (0 = from +z), looking at eye level. */
 Cam framing_cam(V3 subject, float frac, float side, float azimuth, float fov_deg, int w, int h);
 
+/* top margin in half-frame units: 0 = skull on the top edge, >0 = air above it. */
+float framing_head_margin(Cam *cam, V3 subject, float *top_ndc);
+
 #endif /* FILM_FRAMING_H */
