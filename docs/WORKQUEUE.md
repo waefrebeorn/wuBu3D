@@ -70,6 +70,37 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 54. THE PACE GATE ONLY LOOKED AT THE FILM THAT WAS ALREADY FIXED
+
+`pace` measured `film2_script.h` and nothing else. `pace_all` printed the other three and ended `|| true`, so it
+returned success whatever they said. The result, sitting in the tree for days: film2 mean 2.059 s, and why 3.427 s
+(9 shots over 3 s, longest 5.660), toon 3.141 s (7 over, longest 5.833), film10 3.895 s (all twelve over 3 s, longest
+5.980) — three of four films failing the limit film2 had already been fixed against, with a green gate.
+
+**Fixed in one place.** `tools/beat_pace.py` holds the rule: a shot longer than 3 s is cut at its midpoint into two
+shots on the same line, same place, same axis, the second half at 0.78 of the distance to its look point; the words
+split at the same midpoint. film2 had this inside its own builder; now why and film10 import it, and toon calls it after
+its layout pass.
+
+**Two things it turned up in toon.** Its caption cards were anchored to `shot_records[12]` and `[14]` by POSITION, and
+splitting a shot inserts a row, so the "HE KEPT" and "RENDERING." cards would have moved onto different shots; they are
+now looked up by name (`dark-wide`, `end`). And toon's mix is `/tmp/toon/mix.wav`, not `mix_final.wav`, so `ship_film`
+could not find its audio at all — it now falls back to `mix.wav`, because a file name that differs by one word is not a
+reason to ship silence.
+
+**And vis_gate did not know what an insert was.** Once film2 had one, the visibility pass called it a defect three
+times: `FAIL film2 frame 1571 (shot 26:): the shot stages cast and shows none`, and `28 shot(s) measured of 29 named`.
+Both readings are correct about the picture and wrong about the film: the cast is staged 12 m off axis on purpose. The
+gate now reads the negative ask out of the shot table, counts those frames in a separate line
+(`1 insert(s) declared (no actor by design), 3 frame(s) counted and not measured`) and compares the measured count
+against `named - inserts`, so a shot that loses its actor WITHOUT being declared still fails.
+
+**Gate:** `make pace` now measures every film and exits non-zero if any of them fails.
+`29 shots mean 2.059 longest 2.960 0 over` PASS / `26 shots mean 2.240 longest 2.840 0 over` PASS /
+`22 shots mean 2.142 longest 3.000 0 over` PASS / `24 shots mean 1.948 longest 2.990 0 over` PASS.
+Control: the same four headers before this item printed `3.427`, `3.141`, `3.895` and FAIL on mean and longest; the
+gate's old shape printed the same numbers and exited 0.
+
 ### 50. THE CARDS DID NOT SPELL THE SENTENCE, and the type was 2.8% of the frame
 
 The user's words: "you are writing these in a very way that they don't make a lot of sense and you also aren't

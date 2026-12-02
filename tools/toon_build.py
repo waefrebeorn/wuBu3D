@@ -25,6 +25,8 @@ import wave
 
 import numpy as np
 
+import beat_pace as BP
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TMP = "/tmp/toon"
@@ -264,6 +266,25 @@ def main():
         rec["line_t0"] = line_t0
         shot_records.append(rec)
         t += dur
+    # A LONG LINE IS NOT A LONG SHOT. pace measured this film at 15 shots, mean 3.141 s, longest 5.833, seven over 3 s.
+    # Cut at the midpoint, push the second half toward its look point; words and audio are untouched, the line just
+    # gets two angles.
+    _split = []
+    for r in shot_records:
+        if r["dur"] <= BP.HOLD:
+            _split.append(r)
+            continue
+        h = r["dur"] * 0.5
+        a = dict(r); a["dur"] = h
+        c = dict(r); c["t0"] = r["t0"] + h; c["dur"] = r["dur"] - h
+        c["line_t0"] = r["line_t0"] + h
+        cam, look = r.get("cam"), r.get("look")
+        if cam and look:
+            lx, ly, lz = look
+            c["cam"] = (lx + (cam[0] - lx) * BP.PUSH, cam[1], lz + (cam[2] - lz) * BP.PUSH)
+        _split += [a, c]
+    shot_records = _split
+    t = shot_records[-1]["t0"] + shot_records[-1]["dur"]
     total = t
 
     # ---- voice track + envelopes
@@ -337,12 +358,13 @@ def main():
             caps.append((p.upper(), round(tt0, 3), round(tt0 + d, 3)))
             tt0 += d
     # the two silent beats get their own card
-    caps.append(("HE KEPT", round(shot_records[12]["t0"] + 0.35, 3),
-                 round(shot_records[12]["t0"] + shot_records[12]["dur"] * 0.5, 3)))
-    caps.append(("RENDERING.", round(shot_records[12]["t0"] + shot_records[12]["dur"] * 0.5, 3),
-                 round(shot_records[12]["t0"] + shot_records[12]["dur"] - 0.10, 3)))
-    caps.append(("ONE CARTOON", round(shot_records[14]["t0"] + 0.45, 3),
-                 round(shot_records[14]["t0"] + shot_records[14]["dur"] - 0.05, 3)))
+    # BY NAME, NOT BY POSITION: splitting a long shot inserts a row, and the next index-based anchor would then point
+    # at a different shot. These cards belong to "dark-wide" and "end" wherever they land in the list.
+    _dw = next(r for r in shot_records if r.get("name") == "dark-wide")
+    _en = next(r for r in shot_records if r.get("name") == "end")
+    caps.append(("HE KEPT", round(_dw["t0"] + 0.35, 3), round(_dw["t0"] + _dw["dur"] * 0.5, 3)))
+    caps.append(("RENDERING.", round(_dw["t0"] + _dw["dur"] * 0.5, 3), round(_dw["t0"] + _dw["dur"] - 0.10, 3)))
+    caps.append(("ONE CARTOON", round(_en["t0"] + 0.45, 3), round(_en["t0"] + _en["dur"] - 0.05, 3)))
 
     # monotone: the hand-added cards above are anchored to shot times and can land inside the previous cue, which
     # is how 'HE KEPT RENDERING.' started 4.7 s before the cue ahead of it ended (never seen on screen)

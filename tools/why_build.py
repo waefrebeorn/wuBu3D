@@ -20,6 +20,8 @@ import wave
 
 import numpy as np
 
+import beat_pace as BP
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TMP = "/tmp/why"
@@ -285,6 +287,8 @@ def main():
         if i > 0:
             b["start"] = max(b["start"], beats[i - 1]["start"] + 0.45)
         b["end"] = max(b["end"], b["start"] + 0.45)
+    # A LONG LINE IS NOT A LONG SHOT (pace_all measured 17 shots, mean 3.427 s, longest 5.660 before this line). Same rule as film2 and film10.
+    beats = BP.split_holds(beats)
     total = beats[-1]["end"]
 
     # captions from the AUTHORED words, timed by the transcript. ASR writes "lap" for "lamp" and "colors" for

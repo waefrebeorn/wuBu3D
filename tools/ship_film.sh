@@ -36,6 +36,9 @@ cd "$(dirname "$0")/.."
 # THE MIX IS THE AUDIO. /tmp/<film>/mix_final.wav is what the generator mixed; the binary's own wav is silence and is
 # only used when the generator has never run (a test render), with a loud warning.
 MIX="/tmp/$FILM/mix_final.wav"
+# film2, why and film10 write mix_final.wav; toon writes mix.wav. Same rule either way: the generator's mix is the
+# audio, and a name that differs by one word is not a reason to ship silence.
+[ -f "$MIX" ] || MIX="/tmp/$FILM/mix.wav"
 Y4M="/tmp/ship_$FILM.y4m"
 FILMWAV="/tmp/ship_$FILM.wav"
 if [ -f "$MIX" ]; then

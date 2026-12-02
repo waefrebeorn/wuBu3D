@@ -19,6 +19,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import why_build as W
+import beat_pace as BP
 
 TMP = "/tmp/film10"
 FPS, FOV, W_, H_ = 30, 58.0, 540, 960
@@ -110,6 +111,9 @@ def main():
         if i > 0:
             bb["start"] = max(bb["start"], beats[i - 1]["start"] + 0.40)
         bb["end"] = max(bb["end"], bb["start"] + 0.40)
+    # A LONG LINE IS NOT A LONG SHOT. Measured by pace_all before this line: 12 shots, mean 3.895 s, longest 5.980,
+    # every one of the twelve over 3 s -- the worst-paced film in the tree. Cut at the midpoint, push the second half.
+    beats = BP.split_holds(beats)
     total = beats[-1]["end"]
 
     # THREE set-ups, cycled. One camera for every beat made this film 52 s of the same picture with the panel

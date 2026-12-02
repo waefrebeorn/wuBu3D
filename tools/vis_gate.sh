@@ -101,7 +101,14 @@ for bin in $FILMS; do
     WU_VIS=1 ./$bin $VG/v.y4m $VG/v.wav --frames=$frames >/dev/null 2>$VG/vis.txt
     grep -E '^(vis|autofix|standing)' $VG/vis.txt >> $VG/lines.txt
 
-    report=$(awk -v bin="$bin" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
+    # AN INSERT HAS NO ACTOR TO SEE, ON PURPOSE. A negative ask in the shot table (want = -1) is a shot the writer placed
+    # with nobody in it; the film stages the cast off-axis and the visibility pass reads 0. Measured: "FAIL film2 frame
+    # 1571 (shot 26:): the shot stages cast and shows none" x3, "28 shot(s) measured of 29 named". Those frames are
+    # counted and reported, not judged against a floor that measures the wrong thing -- but the shot must still be
+    # DECLARED as an insert, so a shot that loses its actor by accident still fails.
+    ins=$(awk '/TOON_SHOT[[]/{f=1;n=0;next} f&&/^};/{f=0} f&&/^    [{]/{ n++; if ($0 ~ /-1[.]000f/) printf "%d ", n - 1 }' \
+          ${SCRIPT:-tools/${bin}_script.h} 2>/dev/null)
+    report=$(awk -v bin="$bin" -v ins="$ins" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
                  -v area="$area" -v want="$nshots" -v per="$PER" -v planner="$plannote" \
                  -f tools/vis_gate.awk $VG/vis.txt)
     printf '%s\n' "$report" | grep -v '^VG '

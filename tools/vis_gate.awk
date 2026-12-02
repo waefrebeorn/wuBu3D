@@ -17,8 +17,18 @@ function flush(   i, j, t, m) {
     if (shots == 1 || m < wm) wm = m
     if (shots == 1 || wmin < wf) wf = wmin
 }
-BEGIN { bad = 0; cur = -1; nv = 0; shots = 0; lines = 0; wm = 1.0; wf = 1.0 }
+BEGIN {
+    bad = 0; cur = -1; nv = 0; shots = 0; lines = 0; wm = 1.0; wf = 1.0
+    nins = 0; insl = 0
+    n = split(ins, a, " ")
+    for (i = 1; i <= n; ++i) if (a[i] != "") { IS[a[i] + 0] = 1; nins++ }
+}
 /^vis frame/ {
+    # THE INSERT TEST COMES FIRST. Its frames print "SUBJECT NOT IN FRAME", which is right about the picture and wrong
+    # about the film (the cast is off-axis on purpose), and the first version of this block tested it AFTER those two
+    # checks -- the insert lines had already been consumed and the count read 0 frames. Parse the shot, then decide.
+    split($0, vv, " ")
+    if ((vv[5] + 0) in IS) { insl++; lines++; sn = vv[5] + 0; if (cur != sn) { flush(); cur = sn }; nv = 0; next }
     if (index($0, "MASK IS NOT THE DRAWN BODY")) {
         printf("  FAIL %s frame %s (shot %s): the silhouette measured is not the body drawn\n", bin, $3, $5); bad++; next
     }
@@ -60,7 +70,8 @@ BEGIN { bad = 0; cur = -1; nv = 0; shots = 0; lines = 0; wm = 1.0; wf = 1.0 }
 }
 END {
     flush()
-    if (shots != want) { printf("  FAIL %s: %d shot(s) measured of %d named\n", bin, shots, want); bad++ }
+    if (nins > 0) printf("  %s: %d insert(s) declared (no actor by design), %d frame(s) counted and not measured\n", bin, nins, insl)
+    if (shots != want - nins) { printf("  FAIL %s: %d shot(s) measured of %d named, %d insert(s)\n", bin, shots, want, nins); bad++ }
     if (lines == 0) { printf("  FAIL %s: no reading for any planned frame\n", bin); bad++ }
     printf("  %s: %d frames measured, %d shots of %d, %d per shot (%s)\n", bin, lines, shots, want, per, planner)
     printf("VG %d %d %.3f %.3f\n", bad, shots, wm, wf)
