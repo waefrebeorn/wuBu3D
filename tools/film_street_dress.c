@@ -15,15 +15,21 @@
 
 /* A building: body, cornice, window grid, shopfront, door. Front face at z = zf, facing +z. */
 static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w, float h,
-                     const float *body, const float *trim, int windows)
+                     const float *body, const float *trim, int windows, int face)
 {
     float dep = 5.0f;
+    /* face +1 builds the row whose front looks toward +z (the far side of the street, the one the film
+       usually shoots into); face -1 builds the same row on the near side looking back toward -z. Before
+       this the set was ONE wall: when the lens turned a quarter turn around the lead (the SIDE beats) the
+       frame was a character standing on bare ground against sky, which every gate passed because no gate
+       looks at the world behind the subject. */
+    const float o = (float)(face < 0 ? -1 : 1);
     /* body */
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, h * 0.5f, zf - dep * 0.5f), v3(w, h, dep), body, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, h * 0.5f, zf - o * dep * 0.5f), v3(w, h, dep), body, 0);
     /* cornice: a light band, the single cheapest thing that says "this was built, not extruded" */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h - 0.16f, zf + 0.06f), v3(w + 0.30f, 0.32f, 0.30f), trim, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h - 0.16f, zf + o * 0.06f), v3(w + 0.30f, 0.32f, 0.30f), trim, 1);
     /* roof line: a slightly darker cap so the silhouette has a top */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h + 0.06f, zf - dep * 0.5f), v3(w + 0.10f, 0.12f, dep), trim, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, h + 0.06f, zf - o * dep * 0.5f), v3(w + 0.10f, 0.12f, dep), trim, 1);
 
     if (!windows) return;
 
@@ -38,40 +44,40 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
         /* STRING COURSE: a trim band across the whole facade at every sill line. Without it the windows were framed
            rectangles pasted on a flat wall with nothing to stand on -- the eye could not tell which floor it was looking
            at, so the row read as wallpaper. One band per storey, 4 cm proud, and the windows sit above it. */
-        film_street_box_quads(f, cam, &s->floor_tex, v3(x, wy - 0.86f, zf + 0.045f), v3(w * 0.94f, 0.10f, 0.09f), trim, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(x, wy - 0.86f, zf + o * 0.045f), v3(w * 0.94f, 0.10f, 0.09f), trim, 1);
         for (int c = 0; c < 3; ++c) {
             float wx = x + (c - 1) * (w * 0.30f);
             /* frame then glass, 4 cm proud of the wall */
-            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + 0.035f), v3(1.02f, 1.42f, 0.07f), frame, 1);
-            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + 0.075f), v3(0.82f, 1.22f, 0.05f), win, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + o * 0.035f), v3(1.02f, 1.42f, 0.07f), frame, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy, zf + o * 0.075f), v3(0.82f, 1.22f, 0.05f), win, 1);
             /* a sill, because a window without one floats */
-            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy - 0.78f, zf + 0.10f), v3(1.14f, 0.10f, 0.18f), frame, 1);
+            film_street_box_quads(f, cam, &s->floor_tex, v3(wx, wy - 0.78f, zf + o * 0.10f), v3(1.14f, 0.10f, 0.18f), frame, 1);
         }
     }
 
     /* street level: a shopfront band, then a door to one side of it */
     const float shopglass[3] = { 0.16f, 0.20f, 0.24f };
     const float awning[3]    = { 0.62f, 0.20f, 0.18f };
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 1.45f, zf + 0.05f), v3(w * 0.62f, 1.90f, 0.10f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 1.45f, zf + o * 0.05f), v3(w * 0.62f, 1.90f, 0.10f),
                           shopglass, 1);
     /* awning over the shopfront: a thin slab leaning out */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.58f, zf + 0.30f), v3(w * 0.66f, 0.14f, 0.62f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.58f, zf + o * 0.30f), v3(w * 0.66f, 0.14f, 0.62f),
                           awning, 1);
     /* VALANCE AND BRACKETS. The awning is a 0.62 x 0.14 x 0.62 slab, and where a character's body cuts it the visible part is a
        bare red rectangle -- the pixel picker identified it at 9.6 m with albedo 168 40 36 and it read as a floating slab for
        four rounds of hunting. A valance hanging from the front edge and two angled brackets make any exposed fragment read as
        a canopy attached to a building instead of a red box in the air. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.44f, zf + 0.60f), v3(w * 0.66f, 0.16f, 0.05f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.44f, zf + o * 0.60f), v3(w * 0.66f, 0.16f, 0.05f),
                           (const float[3]){ 0.48f, 0.15f, 0.14f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f - w * 0.28f, 2.50f, zf + 0.34f), v3(0.05f, 0.10f, 0.52f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f - w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
                           (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f + w * 0.28f, 2.50f, zf + 0.34f), v3(0.05f, 0.10f, 0.52f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f + w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
                           (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
     /* door */
     const float doorc[3] = { 0.28f, 0.20f, 0.16f };
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 1.12f, zf + 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 1.12f, zf + o * 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
     /* step */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 0.09f, zf + 0.24f), v3(1.40f, 0.18f, 0.46f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 0.09f, zf + o * 0.24f), v3(1.40f, 0.18f, 0.46f),
                           (const float[3]){ 0.60f, 0.58f, 0.54f }, 1);
 }
 
@@ -178,8 +184,27 @@ void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
             fx[k] = facade[i][k] * 0.74f + haze[k] * 0.26f;
             cx[k] = cornice[i][k] * 0.80f + haze[k] * 0.20f;
         }
-        building(f, cam, s, x0, -21.5f, wid[i], hgt[i], fx, cx, 1);
+        building(f, cam, s, x0, -21.5f, wid[i], hgt[i], fx, cx, 1, 1);
         x0 += wid[i] + 0.55f;
+    }
+
+    /* THE OTHER SIDE OF THE STREET. The set was one wall at z -21.5 and nothing else, so any lens that turned a
+       quarter turn around the lead looked down the open side of the street and rendered him on a bare plane
+       against sky -- eleven frames of the film were looked at to find that, because no gate asks whether there is
+       a world behind the subject: vis_gate scores him, framing_gate scores his size, and both passed a shot that
+       was a man in a blue void. Shorter than the far row on purpose and hazier: it sits 9 m behind the camera in a
+       wide and 38 m from the far wall, so it closes the corridor without becoming what the frame is about. */
+    x0 = -16.0f;
+    for (int i = 0; i < 6; ++i) {
+        const float haze[3] = { 0.62f, 0.70f, 0.78f };
+        int j = (i + 3) % 6;   /* a different colour order, so the two rows are not mirror images */
+        float fx[3], cx[3];
+        for (int k = 0; k < 3; ++k) {
+            fx[k] = facade[j][k] * 0.80f + haze[k] * 0.20f;
+            cx[k] = cornice[j][k] * 0.86f + haze[k] * 0.14f;
+        }
+        building(f, cam, s, x0, 17.5f, wid[j], hgt[j] * 0.92f, fx, cx, 1, -1);
+        x0 += wid[j] + 0.55f;
     }
 
     /* trees on the near side of the pavement, at three depths so parallax exists when the camera moves */

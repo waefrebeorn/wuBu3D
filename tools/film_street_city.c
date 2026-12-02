@@ -236,6 +236,24 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     const float u4 = 0.25f;
     film_street_sky(f, cam, &s->floor_tex);   /* the clouds live in film_street_sky.c */
 
+    /* ONE PLANE UNDER THE WHOLE STREET. The generic ground strips reach 14 m from the camera and the set is now a
+       corridor closed on both sides (the near row at z 17.5), so the ground between the road and that row was outside
+       every strip and rendered as sky -- a man walking on light blue water, seen in one frame of eleven and in nothing
+       the gates print. 70 x 70 m at y 0.004 sits under the road (0.01) and the pavements and only shows where nothing
+       else was drawn. */
+    {
+        /* IN TILES, for the reason the road is: one 70 x 70 m quad seen from a camera whose eye is over it projects a
+           triangle with the eye plane through it and the rasteriser rejects it WHOLE, so the first version of this
+           plane drew nothing at all and the ground stayed sky. 10 m tiles keep every projected triangle big. */
+        const float pt[3] = { 0.26f, 0.27f, 0.31f };
+        for (float gz = -35.0f; gz < 35.0f; gz += 10.0f)
+            for (float gx = -35.0f; gx < 35.0f; gx += 10.0f) {
+                V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + 10.0f, 0.004f, gz),
+                            v3(gx + 10.0f, 0.004f, gz + 10.0f), v3(gx, 0.004f, gz + 10.0f) };
+                tex_quad_uv(f, cam, &s->floor_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 2.0f, 2.0f);
+            }
+    }
+
 
     /* towers behind everything: a front face and one side, because a single quad reads as a painted flat */
     static const float tw[8][3] = { { -13.5f, 11.0f, -30.0f }, { -9.2f, 15.0f, -26.0f }, { -5.4f, 9.5f, -31.0f },
@@ -252,6 +270,38 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         V3 lid[4] = { v3(x - wdt / 2, h, z + dep / 2), v3(x + wdt / 2, h, z + dep / 2),
                       v3(x + wdt / 2, h, z - dep / 2), v3(x - wdt / 2, h, z - dep / 2) };
         tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ 0.22f, 0.24f, 0.28f }, 0, 0, 0, wdt * u4, dep * u4);
+    }
+
+    /* THE ENDS OF THE STREET. Closing the far side and the near side still left the two ends open, so a lens looking
+       down the street axis (the SIDE beats again) framed a lead on a large paved lot with sky where a city block should
+       be -- the second thing eleven looked-at frames found and no gate prints. Three blocks at each end, fronts facing
+       the street, so every azimuth inside +-130 degrees now ends on a building instead of a horizon. */
+    {
+    static const float end_facade[3][3] = { { 0.46f, 0.38f, 0.36f }, { 0.52f, 0.48f, 0.40f }, { 0.38f, 0.36f, 0.40f } };
+    for (int e = 0; e < 2; ++e) {
+        float ex = e ? 31.0f : -31.0f, nx = e ? -1.0f : 1.0f;
+        for (int k = 0; k < 3; ++k) {
+            float z0 = -15.0f + 10.0f * (float)k, w = 9.0f, h = (float)(9 + ((k * 7 + e * 3) % 4));
+            const float *fc = end_facade[(k + e) % 3];
+            V3 front[4] = { v3(ex, 0, z0), v3(ex, 0, z0 + w), v3(ex, h, z0 + w), v3(ex, h, z0) };
+            tex_quad_uv(f, cam, &s->wall_tex, front, v3(nx, 0, 0), fc, 0, 0, 0, w * u4, h * u4);
+            /* A face with no window rows is a colour field, not a building: the first version of these blocks was one
+               9 x 11 m flat blue plane filling a third of the frame, which is what looking at the frame said and what
+               a "blocks exist" check would have called closed. Same window and trim recipe as the terrace. */
+            for (int row = 0; row < 3; ++row) {
+                float wy = 2.3f + 2.1f * (float)row, wh = 1.25f, ww2 = 1.2f;
+                if (wy + wh > h - 0.6f) break;
+                for (int col = 0; col < 4; ++col) {
+                    float wz = z0 + 1.15f + 2.15f * (float)col;
+                    V3 win[4] = { v3(ex + nx * 0.04f, wy, wz), v3(ex + nx * 0.04f, wy, wz + ww2),
+                                  v3(ex + nx * 0.04f, wy + wh, wz + ww2), v3(ex + nx * 0.04f, wy + wh, wz) };
+                    tex_quad_uv(f, cam, &s->wall_tex, win, v3(nx, 0, 0), glass, 0, 0, 0, 1.0f, 1.0f);
+                }
+            }
+            V3 lid[4] = { v3(ex, h, z0), v3(ex, h, z0 + w), v3(ex - nx * 4.0f, h, z0 + w), v3(ex - nx * 4.0f, h, z0) };
+            tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ 0.22f, 0.24f, 0.28f }, 0, 0, 0, w * u4, 1.0f);
+        }
+    }
     }
 
     /* The dressed world: terrace, trees, lamps, parked cars. Drawn after the towers so the terrace sits in

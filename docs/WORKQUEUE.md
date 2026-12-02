@@ -36,7 +36,65 @@ does not depend on whether the current reel happens to contain a two-shot with u
 not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
 lines.)*
 
+*6. **Captions split mid-clause and land on a connective.** Looked at, not measured: shot 17 of film2 reads `NOT COME SO I`
+and shot 21 reads `IT DID NOT`, both full-width across the lower third. The splitter in `tools/film2_build.py` was
+rewritten twice in the previous run, threw four exceptions and was reverted; the version in the tree is the one that
+puts the break in the wrong place. A card has to end on a word the sentence can end on -- a noun or a verb, not `SO`,
+`AND`, `THE`, `IT`. The test that matters is the card, not the join: the join can equal the script while every card is
+still a fragment.*
+
+*7. **Lighting drifts inside one scene.** Shot 17 renders dusk-blue and dark; shots 1, 11 and 21 of the same film render
+flat daylight. Same street, same time of day, minutes apart in the cut. Whether that is the light block varying per beat
+or the grade, the frame at shot 17 does not belong to the film it is in.*
+
 ## DONE
+
+### 71. The street was one wall, and every gate passed a lead standing in a blue void
+
+The gates all passed. Then eleven frames were rendered and looked at, and the film was not a street: shots 7 and 9 were a
+character on a bare plane against sky with nothing behind him at all, and shot 11 was a sign post, two neighbours and a
+large paved lot running to the horizon. `vis_gate` scored him 1.00 visible. `subject_gate` agreed with itself about which
+body he was. `framing_gate` measured his height. No gate asks whether there is a world behind the subject, so the film's
+worst defect was the one nobody was looking at -- and it was only visible by looking.
+
+What was actually wrong: `film_street_dress.c` built one terrace at z -21.5 and `film_street_city.c` one row of towers at
+z -24..-31. Every angle that shot toward -z got buildings. The SIDE beats rotate the eye 115 degrees around the lead, so
+they shot along the open side of the street, where there was no geometry at all.
+
+Three passes, each one corrected by looking at the frame again:
+
+```
+1  near row of six buildings at z +17.5, front faces mirrored toward -z     -> the void filled, but the lead then stood
+   (building() gained a facing argument; every z offset scaled by o)           on light blue: the ground strips reach
+                                                                               14 m from the camera and the new row is
+                                                                               outside them, so the gap rendered as sky
+2  one 70 x 70 m ground plane at y 0.004                                     -> drew nothing. One quad that big seen from
+                                                                               a camera whose eye is over it projects a
+                                                                               triangle with the eye plane through it and
+                                                                               the rasteriser rejects it whole
+3  the same plane as 10 m tiles, 49 of them                                  -> ground is pavement everywhere now
+4  three blocks at each end of the street at x +-31, window rows             -> first version was a 9 x 11 m flat blue
+   and lids, fronts facing the street                                          plane filling a third of the frame: a colour
+                                                                               field, not a building. Windows were then
+                                                                               drawn 4 cm BEHIND the front face (ex - nx*
+                                                                               0.04 instead of ex + nx*0.04) and were
+                                                                               invisible until the sign was flipped
+```
+
+Frames re-rendered and re-looked after each pass, at the same eleven shot midpoints: `sh 1,3,5,7,9,11,13,15,17,19,21` of
+film2. Shot 1 now reads as a medium of the lead with two built rows behind him, shot 11 as a corner with a sign, two
+neighbours, awnings and windows, and shot 21 as a two-shot with a seated figure and windows on both sides. Shot 7 and 9,
+which were sky and bare ground, are streets.
+
+Two things this pass did not fix, both seen in those frames and both more important than the item this run opened with:
+
+- **Captions split mid-clause and end on connectives.** Shot 17 reads `NOT COME SO I`, shot 21 `IT DID NOT`. This is the
+  `film2_build.py` clause splitter that took four exceptions and a revert in the previous run; it is still wrong, and it
+  is on the screen in twice the size of anything else in the frame.
+- **Lighting drifts between shots of the same scene.** Shot 17 is dusk-blue and dark; shots 1, 11 and 21 are flat
+  daylight. Same street, same film, minutes apart.
+
+Files: `tools/film_street_dress.c` (facing argument, near row), `tools/film_street_city.c` (tiled ground, end blocks).
 
 ### 70. The AO cost check measured the machine, and its own premise about which clock it used was wrong
 
