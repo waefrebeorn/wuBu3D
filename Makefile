@@ -668,6 +668,18 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# lipsync: the mouth must follow the voice. Two series on one frame grid -- the envelope the renderer used and the RMS of
+# the mix -- correlated; a delayed envelope has to fail the same gate or the gate is not measuring sync.
+.PHONY: lipsync
+lipsync: audio_rms lipsync_score
+	@sh tools/lipsync_gate.sh film2
+
+audio_rms: tools/audio_rms.c
+	$(CC) $(CFLAGS) -o audio_rms tools/audio_rms.c -lm
+
+lipsync_score: tools/lipsync_score.c
+	$(CC) $(CFLAGS) -o lipsync_score tools/lipsync_score.c -lm
+
 # story: does the film say a story or a list? REPORT ONLY -- the thresholds are a hypothesis with no corpus behind
 # them yet, and this target must never block a build on a guess. It prints the number so the next script can be
 # written to a callback budget and the four films compared as they are.

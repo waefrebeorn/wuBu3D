@@ -69,15 +69,15 @@ static int g_planar_shadow = 0;
 #endif
 #define FPS TOON_FPS
 
-static float env_at(const ToonShot *sh, float local)
+static float env_at(const ToonShot *sh, float t_abs)
 {
-    if (sh->line < 0 || sh->line >= TOON_ENV_N) return 0.0f;
-    float u = local - sh->line_t0;
-    if (u < 0.0f) return 0.0f;
-    const ToonEnvSpan *sp = &TOON_ENV_SPAN[sh->line];
-    int k = (int)(u * (float)TOON_ENV_RATE);
-    if (k < 0 || k >= sp->n) return 0.0f;
-    return TOON_ENV[sp->off + k];
+    /* ABSOLUTE TIME: the table is the whole film at 60 Hz. Indexed by (local - line_t0) it read a different part of the
+       film on every shot -- voice correlation 0.031, 150 of 306 silent frames with an open mouth (tools/audio_rms.c). */
+    (void)sh;
+    int n = (int)(sizeof(TOON_ENV) / sizeof(TOON_ENV[0]));
+    int k = (int)(t_abs * (float)TOON_ENV_RATE);
+    if (k < 0 || k >= n) return 0.0f;
+    return TOON_ENV[k];
 }
 
 /* PHASE TIMER. gprof on this binary has twice named a function for time that belonged to inlined code next to
@@ -251,7 +251,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
-        float env = env_at(sh, fr.local);
+        float env = env_at(sh, t);   /* absolute time: the envelope table covers the whole film */
         /* TIMELINE DUMP. The frame numbers in this file have been quoted in reports while the engine's own shot index and
            frame counter disagreed with a parse of toon_script.h -- "shot 8, local 3.01" where the parse said shot 1, and
            --from=200 printing frame 20. Rather than keep reasoning from a parse, this walks the real loop and prints what

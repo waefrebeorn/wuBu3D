@@ -70,6 +70,49 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 61. THE MOUTH WAS MOVED BY THE SPELLING
+
+The note: **"the mouth doesn't sync to the talking, there's some weird animation de sync"**.
+
+It was worse than a lag. The mouth envelope was **synthesised from the caption text** -- 0.92 for every vowel, 0.14 for
+consonants, 0.05 for m/b/p -- laid across each caption's span and concatenated shot by shot, with the pauses between
+beats collapsed. Nothing in it had ever read the audio. On top of that `env_at` indexed the table as `(local - line_t0)`
+against per-line offsets, where `local` is time within the shot and the offsets are into the whole table, so every shot
+after the first read the mouth from a different part of the film.
+
+Measured before the fix, with `tools/audio_rms.c` (new, one RMS per video frame from the mix) against the renderer's
+own timeline dump:
+
+- correlation of mouth and voice at the same frame: **0.031**; best over ±10 frames: 0.046
+- **150 of 306 silent frames** had an open mouth
+- **117 of 861 loud frames** had a shut one
+
+That is what "weird de sync" looks like as a number: not a performance slightly off, a mouth driven by the wrong one.
+
+**Fixed twice over.** `env_at` indexes the flat table by absolute time (the table is the whole film at 60 Hz), and
+`film2_build.py` now samples the **voice track itself** at 60 Hz over the whole film, with a 0.02 noise floor, a square
+root so the mouth follows syllables rather than peaks, and two passes of a 3-tap so it slides instead of stepping.
+
+After: correlation **0.955** at lag **0**, silent frames with an open mouth **0**, loud frames with a shut mouth 45 of
+861 (5%, inside the consonants). No lag to correct: 0.955 at 0 ms.
+
+**The gate is the instrument, spelled out as one:** `make lipsync` runs the film's timeline dump and the mix through
+`lipsync_score`, and its **control delays the envelope by half a second** -- the same series, shifted -- which comes back
+`corr -0.036, FAIL`. A gate that passes a late mouth is not measuring sync. `toon.c` paid for the fix at the 600-line
+limit and is back at exactly 600.
+
+### 60. THE FIRST FRAME WAS A CROP THROUGH THE CAP
+
+The one frame a viewer is guaranteed to see had the brim at the top edge and the crown out of frame: `hook20.png`,
+the opening crop at class 1.90. The lens ladder's extreme crop now stops at **1.70**, which leaves a finger of air over
+the cap and still reads as a crop -- `hook20b.png`, the whole cap inside with about 45 px of headroom at 960 high.
+
+**Checked by eye on both frames, not by a gate.** The framing guard's size test passes a crop whose skull leaves the
+frame, because the ask was 1.90 and the shot delivered 1.90. A real check needs the subject's head-top projection:
+film_framing.c knows SUBJECT_HEIGHT and EYE_HEIGHT and already places the camera from the class, so the same function
+can return the top margin and the guard can require 2% for any class above 1.05. That is the next item; until then the
+ladder constant is the only thing holding it, and this note exists so the next session knows the hole is there.
+
 ### 59. THE CAMERA WAS SLIDING ROUND HIM, AND THAT IS NOT A CUT
 
 The note was **"you keep panning across the same character twice and it is very jarring, it hurts my eyes"**. Measured,

@@ -196,7 +196,10 @@ def main():
         # 1.90 IS THE FACE. 1.45 crops the chest and the head sits with a hand of headroom; 1.90 puts the face at the
         # top of the frame with a finger of air over the cap -- the cut the reference shorts make on a line ((checked by
         # forcing the class with WU_FORCE_FRAC and looking: at 2.20 the cap touches the top edge, at 1.90 it does not).
-        _CYC = (1.90, 1.45, 0.88, 1.90, 0.58, 0.72, 0.42, 0.88)
+        # 1.90 was a crop THROUGH the cap: the opening frame had the brim at the top edge with the crown out of
+        # frame, which is a mistake on the first frame of the film and the one frame a viewer is guaranteed to see. 1.70
+        # leaves a finger of air over the cap and still reads as an extreme crop.
+        _CYC = (1.70, 1.45, 0.88, 1.70, 0.58, 0.72, 0.42, 0.88)
         # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
         # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
         # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere
@@ -524,34 +527,29 @@ def main():
     # shot and the animated mouth never opened once: the lipsync path was wired, compiled, and fed an empty table. The
     # word timings in `caps` come from the voice track itself, so the fix is to sample an envelope out of the same track
     # the captions are cut on -- one span per shot, one span sample per 1/60 s, silence between words.
-    VOWELS = set("aeiouy")
+    # THE MOUTH FOLLOWS THE VOICE, NOT THE SPELLING. The first envelope was synthesised from the caption text: 0.92
+    # for every vowel, 0.14 for consonants, 0.05 for m/b/p, laid out across each caption's span and concatenated shot
+    # by shot. Nothing in it knew the loudness of the track, and the per-shot concatenation dropped every pause between
+    # beats, so the table drifted out of the film as it went. Measured with tools/audio_rms.c against the mix: mouth
+    # versus voice correlation 0.031, 150 of 306 silent frames with an open mouth. This samples the voice track itself
+    # at 60 Hz, over the whole film, indexed by absolute time.
     ENV_RATE = 60          # not RATE: that name is the audio sample rate in this file and shadowing it broke the ffmpeg call
-    env_spans, env_floats = [], []
-    for b in beats:
-        n = max(1, int(round((b["end"] - b["start"]) * ENV_RATE)))
-        smp = [0.0] * n
-        for (txt, t0, t1) in caps:
-            lo, hi = max(t0, b["start"]), min(t1, b["end"])
-            if hi - lo <= 0.01:
-                continue
-            letters = [ch for ch in txt.lower() if ch.isalpha()] or ["a"]
-            i0, i1 = int((lo - b["start"]) * ENV_RATE), int((hi - b["start"]) * ENV_RATE)
-            i1 = min(i1, n)
-            width = max(1, (i1 - i0) // len(letters))
-            for li, ch in enumerate(letters):
-                a = 0.92 if ch in VOWELS else 0.14
-                if ch in "mbp":
-                    a = 0.05                      # the sound where the lips are SHUT
-                for k in range(i0 + li * width, min(i0 + (li + 1) * width, i1)):
-                    smp[k] = max(smp[k], a)
-        # two passes of a 3-tap: a mouth does not step between phonemes, it slides
-        for _ in range(2):
-            out = list(smp)
-            for k in range(1, n - 1):
-                out[k] = (smp[k - 1] + 2.0 * smp[k] + smp[k + 1]) * 0.25
-            smp = out
-        env_spans.append((len(env_floats), n))
-        env_floats.extend(smp)
+    _hop = max(1, int(round(RATE / ENV_RATE)))
+    _a = np.abs(np.asarray(x, dtype=np.float32))
+    _nf = max(1, len(_a) // _hop)
+    _rms = np.array([float(np.sqrt(np.mean(_a[k * _hop:(k + 1) * _hop] ** 2))) for k in range(_nf)])
+    # A NOISE FLOOR, or the mouth breathes on room tone; then a square root, because a mouth follows syllables and RMS
+    # is dominated by peaks. 0.02 is the level the silence between lines sits at in this mix.
+    _fl = 0.02
+    _pk = float(_rms.max()) or 1.0
+    _e = np.clip((_rms - _fl) / max(1e-4, _pk - _fl), 0.0, 1.0) ** 0.65
+    # two passes of a 3-tap: a mouth does not step between phonemes, it slides
+    for _ in range(2):
+        _o = _e.copy()
+        _o[1:-1] = (_e[:-2] + 2.0 * _e[1:-1] + _e[2:]) * 0.25
+        _e = _o
+    env_floats = [round(float(v), 3) for v in _e]
+    env_spans = [(0, len(env_floats))]
     env_talk = [1 if any(max(t0, b["start"]) < min(t1, b["end"]) - 0.01 for (_, t0, t1) in caps) else 0
                 for b in beats]
 
