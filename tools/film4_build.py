@@ -253,7 +253,7 @@ def main():
         # inserts photograph the thing each line names: the door on "one door in the hall", the top of the door with
         # its frame on "the fourth floor", and the counter on "into my kitchen".
         "rule":  ((-1.43, 1.10, -1.05), (-1.43, 1.02, -5.98)),
-        "v1":    ((-1.43, 1.58, -3.55), (-1.43, 1.66, -5.98)),
+        "v1":    ((-1.43, 1.45, -2.05), (-1.43, 1.34, -5.98)),
         # THE DOOR AGAIN, FROM THE SIDE, on "it opened into my kitchen". The counter was built and
         # photographed three times and never read as a kitchen: a light top face in the same key as the floor merges
         # with it, so the objects appeared to stand on the floor. A door reads instantly at any angle, and the line is
@@ -272,10 +272,10 @@ def main():
         # align_beats SPLITS a long line into two shots and suffixes the second one ("back" -> "back2"), so an
         # exact-name match leaves half of an insert as an ordinary portrait -- which is exactly what the kitchen
         # line did: one half photographed the counter, the other half photographed a wall.
-        if nm in INSERTS: return INSERTS[nm]
-        for k, v in INSERTS.items():
-            if nm.startswith(k): return v
-        return None
+        # EXACT NAME ONLY. align_beats names a split beat "rule" then "rule2", so a prefix test makes BOTH halves of a
+        # six-word line a cutaway -- three inserts became six door shots in a row, and the actor vanished from his own
+        # film. One insert, then the line's second half returns to the face: cutaway, reaction.
+        return INSERTS.get(nm)
     for bb in beats:
         _ins = _insert_for(bb["name"])
         if _ins is not None:

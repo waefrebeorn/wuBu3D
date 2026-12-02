@@ -24,6 +24,7 @@ typedef struct {
     const char *tag_c;
     const char *panel;    /* "A|B|C" - one field in the generated header instead of a struct of strings */
     const char *cap;      /* the caption line for this frame, from the film's cue list, or NULL */
+    float       cap_a;    /* 0..1 progress through that caption's own span, for one-word-at-a-time setting */
 } ToonTitles;
 
 /* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and

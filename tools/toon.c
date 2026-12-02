@@ -538,6 +538,7 @@ int main(int argc, char **argv)
             tq.tag_a = sh->tag_a; tq.tag_b = sh->tag_b; tq.tag_c = sh->tag_c;
             tq.panel = sh->panel;
             tq.cap = film_caption_at(fl, t, &cap_a);
+            tq.cap_a = cap_a;
             toon_titles_draw(&f, &tq);
         }
 

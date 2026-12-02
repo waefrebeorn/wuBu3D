@@ -41,6 +41,46 @@ static void cap_plate(Frame *f, float y0f)
     }
 }
 
+
+/* ONE WORD AT A TIME. The lane's own convention (docs/research/PAD_RING.md, nine accounts): a single word on
+   screen, never a subtitle, changing on the word. Our cards carry 2-4 words and switch on the clause, which is the
+   other system. Given a card and its progress through its own span, this picks the word that is being said now --
+   weighted by length, because "the" is not held for as long as "basement" -- and sets only that word.
+   It is an approximation of the word onset, bounded by the card: the card's own times come from the transcript, so
+   the error can never exceed one card. */
+static int cap_word_draw(Frame *f, const char *card, float a)
+{
+    char w[8][48];
+    int nw = 0, total = 0, i = 0;
+    const char *p = card;
+    while (*p && nw < 8) {
+        while (*p == ' ') ++p;
+        if (!*p) break;
+        int k = 0;
+        while (*p && *p != ' ' && k < 47) { w[nw][k++] = (char)toupper((unsigned char)*p); ++p; }
+        w[nw][k] = 0;
+        if (k) { total += k; ++nw; }
+    }
+    if (!nw) return 0;
+    if (nw == 1) {
+        static const uint8_t one[3] = { 255, 212, 0 };
+        static const uint8_t out[3] = { 6, 6, 10 };
+        text_face_fit(f, w[0], 0.805f, 0.085f, 0.84f, one, out, 4, NULL);
+        return 1;
+    }
+    /* the word whose slice of the card contains `a` */
+    float acc = 0.0f, cut = a * (float)total;
+    int pick = nw - 1;
+    for (i = 0; i < nw; ++i) {
+        acc += (float)strlen(w[i]);
+        if (cut < acc) { pick = i; break; }
+    }
+    static const uint8_t col[3] = { 255, 212, 0 };
+    static const uint8_t out[3] = { 6, 6, 10 };
+    text_face_fit(f, w[pick], 0.805f, 0.085f, 0.84f, col, out, 4, NULL);
+    return 1;
+}
+
 #ifndef TOON_TAG_PLATES
 #define TOON_TAG_PLATES 0
 #endif
@@ -106,7 +146,7 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
     /* The caption is NOT drawn before the tonemap: ACES eats the white and the type comes out grey. 0.755 down the
        frame clears the mouth of a walking actor, and 0.070 tall is the size the references measure. */
     if (q->cap && q->cap[0]) {
-        if (!(getenv("WU_CAP_STYLE") && getenv("WU_CAP_STYLE")[0] == 't')) cap_plate(f, 0.745f);
+        /* the plate is painted by each setter, below: 0.775 for one word, 0.745 for a full card */
         /* YELLOW, NOT WHITE. Three reference shorts in a row (@brooklyn9_84 twice, @_RobloxStories) set captions in a
            saturated yellow with a black outline; white at this size reads as a broadcast subtitle rather than the short's
            own voice. #FFD400. */
@@ -131,6 +171,14 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            Ours is the other system (mixed case, yellow, lower third, one card per clause) and it stays the default;
            WU_CAP_STYLE=top renders the short-form setter for films that want it. */
         const char *style = getenv("WU_CAP_STYLE");
+        /* ONE WORD AT A TIME, on by default: WU_CAP_WORD=0 restores whole-card setting. The plate shrinks with the
+           word -- a band sized for three lines of type under one word is a quarter of the frame spent on black. */
+        const char *word_mode = getenv("WU_CAP_WORD");
+        if (!(style && style[0] == 't') && !(word_mode && word_mode[0] == '0')) {
+            cap_plate(f, 0.775f);
+            drawn += cap_word_draw(f, q->cap, q->cap_a);
+            return drawn;
+        }
         if (style && style[0] == 't') {
             char up[160];
             int n = 0;
@@ -139,8 +187,10 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
             static const uint8_t top_col[3] = { 255, 255, 255 };
             text_face_fit(f, up, 0.045f, 0.050f, 0.90f, top_col, cap_out, 4, NULL);
         }
-        else
-        text_face_fit(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
+        else {
+            cap_plate(f, 0.745f);
+            text_face_fit(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_out, 3, NULL);
+        }   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */
         drawn += 1;
