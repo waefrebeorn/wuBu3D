@@ -201,7 +201,7 @@ def main():
         # leaves a finger of air over the cap and still reads as an extreme crop.
         import os as _os
         _CYC = tuple(float(v) for v in _os.environ.get(
-            "WU_CYC", "1.70,1.45,0.88,1.70,0.58,0.72,0.42,0.88").split(","))   # override exists for the headroom control
+            "WU_CYC", "1.15,1.45,0.88,1.15,0.58,0.72,0.42,0.88").split(","))   # override exists for the headroom control
         # len(_CYC), NOT 3. The tuple has four classes and the index ran % 3, so the fourth -- 0.72, the tight
         # medium -- was never emitted by any beat. Measured per shot with WU_SHOTSIZE, the film's CLOSE beats came
         # back 0.42 / 0.88 / 0.58 and nothing between 0.62 and 0.86: a class that exists in this line and nowhere

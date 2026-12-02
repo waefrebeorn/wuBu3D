@@ -70,6 +70,20 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 66. THE CROP WAS TOO TIGHT TO HOLD A FACE
+
+Frame 0 of the last excerpt: the lead's face cut by the left edge, half the head out of frame, a card reading "AT 9:14"
+stranded in the middle of a wall. The ladder's extreme crop was 1.70 -- **at that class the visible frame is 0.70 m wide
+at a 2.11 m subject**, narrower than the character's own shoulders, so nothing stops the head leaving the frame but luck.
+
+The reference measured the same day frames a whole body in every cut: 103 cuts, mean 1.23 s, and not one of them crops
+through a head. The extreme crop is now **1.15**: chest-up, the whole cap inside with air above it, the street and sky
+behind him. Checked by eye at frame 20 (`hook20d.png`), which is the only kind of check that would have caught this --
+`framing_gate` passed 1.70 both times, because 1.70 is what the plan asked for.
+
+The card is still a fragment. "At 9:14 I stopped walking." splits into "AT 9:14" and "I STOPPED WALKING", and the first
+card now sits alone on the chest of the hook. That is a caption-splitting defect, not a framing one, and it is next.
+
 ### 65. EVERY FILM THIS TREE MADE OPENED ON BLACK
 
 The note: **"never start from a black frame. You have to start from the frame."**
