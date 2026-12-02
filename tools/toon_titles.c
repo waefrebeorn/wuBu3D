@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 
 #ifndef TOON_TAG_PLATES
 #define TOON_TAG_PLATES 0
@@ -99,6 +100,23 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            thirteen-character card measures ~0.55 of the width and 62 px tall. The width cap is 0.84, not 0.92: at
            0.92 the longest card ran to 86% of the frame and its outline sat 70 px from the edge, which is a card
            touching the frame rather than a card in it. */
+        /* THE TOP SETTER. Measured off @_robloxstories "The Numbers" (720x1280, 30 fps, 159.8 s, 91 hard cuts, so
+           1.76 s a shot): every card is ONE TO THREE WORDS IN CAPS, white with a heavy dark outline, and it sits at
+           the TOP of the frame -- cap top about 0.045 down, cap height about 0.050 -- not at the bottom, and it
+           changes with the beat rather than with the sentence. Six full frames read at 540-wide-equivalent: the
+           cards are 8-14 characters wide, never a full sentence, so the reading speed is one phrase per cut.
+           Ours is the other system (mixed case, yellow, lower third, one card per clause) and it stays the default;
+           WU_CAP_STYLE=top renders the short-form setter for films that want it. */
+        const char *style = getenv("WU_CAP_STYLE");
+        if (style && style[0] == 't') {
+            char up[160];
+            int n = 0;
+            for (const char *c = q->cap; *c && n < (int)sizeof up - 1; ++c) up[n++] = (char)toupper((unsigned char)*c);
+            up[n] = 0;
+            static const uint8_t top_col[3] = { 255, 255, 255 };
+            text_face_fit(f, up, 0.045f, 0.050f, 0.90f, top_col, cap_out, 4, NULL);
+        }
+        else
         text_face_fit(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */

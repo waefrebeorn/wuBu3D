@@ -47,6 +47,38 @@ or the grade, the frame at shot 17 does not belong to the film it is in.*
 
 ## DONE
 
+### 73. Measured two reference shorts, and added the top setter the story format uses
+
+Two films were watched frame by frame and measured, both sent as references.
+
+`@_robloxstories` "The Numbers" (720x1280, 30 fps, 159.8 s): 91 hard cuts, so **1.76 s a shot**, continuous music bed
+with no silence, and every card is **one to three words in caps, white with a heavy dark outline, at the TOP of the
+frame** (cap top about 0.045 down, cap height about 0.050). The story is carried by object close-ups -- a clipboard, a
+knife, shoes, a carved tree -- one per beat, not by angles on the lead. The last beat holds a sign reading `Took You Long
+Enough`, which is the reveal.
+
+"THE COZY LOFT" (540x960, 24 fps, 32.6 s): one static shot of one room that pushes in on the punchline, black plates top
+and bottom with a hairline rule, a serif series title in the top plate, a **word-by-word caption with the current word
+in yellow**, and a byline under it. Deadpan: the joke is a bricked-up window and "I have lived here two years".
+
+Our renderer had neither caption system: it draws a whole clause in yellow at 0.805. `WU_CAP_STYLE=top` now renders the
+story setter -- caps, white, heavy outline, cap top 0.045 -- and it was checked by looking at a rendered frame, not by
+reading the call. The per-word yellow highlight the other film uses is **not** built yet.
+
+The same frame reopened the ground question. The street in a mid shot measures **(60,66,96)** -- a uniform dusk-blue
+field where the buildings beside it are lit daylight -- and three theories were tested against the frame:
+
+```
+shadow bias 0.090 -> 0.300        frame unchanged, same pixels   -> not self-shadowing
+base plane tint 0.26 -> 1.00      frame unchanged                -> that plane is not the visible ground
+walk tint 0.30 -> 0.95            frame unchanged                -> that tint is not on the visible ground either
+```
+
+All three reverted, each with the null result recorded beside it, because a theory that was tested and did nothing is
+worth more than the same theory tested again next run. The visible ground must be drawn by `tools/film_street.c`'s own
+road and pavement, which `film_sets.c` says the street sets draw for themselves over the generic strips. That is where
+the next look goes.
+
 ### 72. The captions were fragments and they were printed across the shoes
 
 Both found by looking at cards, not by reading the gate. `caption_gate` passed the whole time: it checks that the cards,

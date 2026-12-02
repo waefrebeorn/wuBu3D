@@ -228,7 +228,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* COOL, not neutral. The key light is warm, so a neutral 0.52 grey renders as the beige field that filled the bottom
        of every city frame -- the surface was never the wrong material by then, it was the right material under a warm
        sun with nothing to push it back to grey. A cool tint cancels the light's warmth and lands on asphalt. */
-    const float walk[3]    = { 0.30f, 0.32f, 0.38f };   /* was 0.30: at 0.68 exposure a sunlit pavement
+    const float walk[3]    = { 0.30f, 0.32f, 0.38f };   /* 0.95 was TRIED against the dark ground and changed nothing:
+                                                           this tint does not reach the pixels a mid shot stands on, so the
+                                                           ground there is drawn by film_street.c's own 18 m of road and
+                                                           pavement (film_sets.c says the street sets draw their own). */   /* was 0.30: at 0.68 exposure a sunlit pavement
                                                           rendered at 240/255 and read as a white field */
     const float glass[3]   = { 0.30f, 0.44f, 0.62f };
     const float white[3]   = { 0.92f, 0.92f, 0.88f };
@@ -534,7 +537,12 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.2f, 0.0f), 1024, 14.0f, 0.090f);   /* bias is NOT the chest band: 0.130 changed nothing, and the band survives a sun at 96 degrees of
                 elevation, so it is not a shadow at all -- sampling a column of the shirt shows the toon ramp stepping
                 230 -> 188 -> 167 -> 100 in four flat bands. That is the shading ramp quantising across the rounded box's
-                front face, not a defect to fix with bias. */
+                front face, not a defect to fix with bias.
+                0.300 was TRIED for the dark ground and put back: the theory was that a plane seen at a grazing angle
+                shadows itself, and raising the bias 0.090 -> 0.300 changed the frame not at all -- the ground stayed
+                (60,66,96) in the same pixels. Bias is not what is eating the ground; the ambient/AO/albedo chain is,
+                and that is the next thing to chase. Recorded because a plausible theory that was tested and did
+                nothing is worth more than the same theory tested again next run. */
         node_free(sh.root);
     } else if (sh.root) {
         node_free(sh.root);
