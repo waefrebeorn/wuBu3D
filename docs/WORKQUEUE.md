@@ -32,15 +32,15 @@ near-tie, worst gap 0.040)`, exit 0. The control is in the binary and still work
 `tools/toon_vis.c`); what has gone is the case it was built to catch -- no shot left where the two bodies differ by more
 than the 0.05 tolerance, which is the exact defect item 31 opened with (toon shot 14, A 0.00 against B 1.00). The fix
 is not a lower tolerance: it is a control that stages the disagreement itself, in a synthetic film or a unit case, so it
-does not depend on whether the current reel happens to contain a two-shot with unequal visibility. Item 50's cache does
+does not depend on whether the current reel happens to contain a two-shot with unequal visibility. Item 69's cache does
 not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
 lines.)*
 
 ## DONE
 
-### 51. The AO cost check measured the machine, and its own premise about which clock it used was wrong
+### 70. The AO cost check measured the machine, and its own premise about which clock it used was wrong
 
-OPEN item 4 said a timing assertion in `wu_tests_ao_30.c` is "a load meter": beside another build `./wu3d` printed
+The OPEN item for this defect said a timing assertion in `wu_tests_ao_30.c` is "a load meter": beside another build `./wu3d` printed
 "605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms", alone 621/0. Both halves of that were only
 half right, and the second half was wrong in a way that decides the fix.
 
@@ -74,7 +74,7 @@ idle:        400.3 ns/px at 16, 92.1 at 1, ratio 4.3, 20.6 ns/px per sample   62
 suite still counts 621 -- the block keeps ONE `CHECK`, so the census and every recorded count stand.
 
 **What this costs.** The suite no longer notices "the shader got 3x slower at the same sample count" unless that shows
-up as a change in the ratio. That is the trade the tree already made for the unit test in item 4's own note: a number
+up as a change in the ratio. That is the trade the tree already made for that unit test in the OPEN note's own words: a number
 that fails on a busy box is not a test of anything. A real cost regression still shows in the printed ns/px, and the
 film gates are the ones that time whole frames.
 
@@ -83,7 +83,7 @@ Files:
 src/wu_tests_ao_30.c     the pass costed at two sample counts; failure is the ratio, not the clock
 ```
 
-### 50. The two visibility gates rendered the same frames twice, and the queue's own arithmetic was wrong
+### 69. The two visibility gates rendered the same frames twice, and the queue's own arithmetic was wrong
 
 `make check`'s OPEN entry said "about 35 minutes, and 30 of them are `vis_gate` + `subject_gate`; both gates render the
 same 201 planned frames" and that one shared pass "would halve it". The duplication was real. Both numbers were not, and

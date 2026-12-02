@@ -869,7 +869,7 @@ vis_gate: why film2 toon film10
 # and scored every shot on the lead's visibility, so `toon` shot 14 printed "subject 0.00" for a shot whose every
 # measured frame read actor B at 1.00, and `why` shots 3 and 4 were orbited 25 and 50 degrees to rescue a body the
 # gate was not grading. The autofix line prints the body and the sample now; this gate holds it to the vis line at
-# that same frame. WU_RF_BODYA=1 is the control. It used to fail this gate and no longer does: measured at item 50's
+# that same frame. WU_RF_BODYA=1 is the control. It used to fail this gate and no longer does: measured at item 69's
 # HEAD it passes with 19 near-ties, because no shot in the fleet is left where the two bodies differ by more than the
 # tolerance. The control is in the binary and still runs -- the case it was built for is gone, which is a defect of the
 # control, and OPEN item 5 says so.
