@@ -668,6 +668,16 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# story: does the film say a story or a list? REPORT ONLY -- the thresholds are a hypothesis with no corpus behind
+# them yet, and this target must never block a build on a guess. It prints the number so the next script can be
+# written to a callback budget and the four films compared as they are.
+.PHONY: story
+story: story_shape_tool
+	@for f in film2 why toon film10; do ./story_shape tools/$${f}_script.h 2>/dev/null | sed -n '1,4p'; done
+
+story_shape_tool: tools/story_shape.c
+	$(CC) $(CFLAGS) -o story_shape tools/story_shape.c
+
 # cut_grammar: does the edit cut, or does it jump? Two shots that differ in neither size nor angle are a zoom with a
 # frame boundary through it, and that is what the hold split produced until it swung instead of pushing.
 .PHONY: cut_grammar
