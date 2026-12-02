@@ -18,12 +18,7 @@ Rules:
 
 ## OPEN
 
-*(three things this run measured and did not take, each worth its own run:*
-
-*1. **`make check` is about 35 minutes, and 30 of them are `vis_gate` + `subject_gate`.** Both gates render the same
-201 planned frames with the same `WU_VIS=1 ./film --frames=...` command and then parse stderr differently; each is a
-full fleet render, so the pair costs two of everything. One pass writing the vis lines to a file both gates read would
-halve it with no loss of coverage -- and unlike the "rotating tenth" idea, it changes no claim.*
+*(two things this run measured and did not take, each worth its own run:*
 
 *3. **Every non-CLOSE beat asks 0.34, so eleven of twenty-three shots are the same wide.** The ladder only varies the
 beats in the CLOSE set; the connective beats are one distance. Measured: 11 shots at 0.302-0.417. Giving the
@@ -32,9 +27,69 @@ kind of change item 43 made -- one table, one measurement, `make -s framing_gate
 
 *4. **A timing assertion in `wu_tests_ao_30.c` is a load meter.** Beside another build, `./wu3d` printed
 "605 passed, 1 failed" with "ao cost: 344745 px at 16 samples in 286.0 ms"; alone it is 621/0. A wall-clock threshold in
-a unit test fails on a busy box and says nothing about the shader.)*
+a unit test fails on a busy box and says nothing about the shader.*
+
+*5. **`make subjectctl` no longer fails, so the reframe solver's negative control is dead.** `WU_RF_BODYA=1` restores
+item 30's solver (measure A and only A, whatever the frame names) and the Makefile says it "must fail" `subject_gate`.
+Measured at this HEAD, four films, 3 samples per shot: `PASS (107 shots in 4 films, 107 samples, 0 disagree, 19
+near-tie, worst gap 0.040)`, exit 0. The control is in the binary and still works (`bd[1].ok = 0` in
+`tools/toon_vis.c`); what has gone is the case it was built to catch -- no shot left where the two bodies differ by more
+than the 0.05 tolerance, which is the exact defect item 31 opened with (toon shot 14, A 0.00 against B 1.00). The fix
+is not a lower tolerance: it is a control that stages the disagreement itself, in a synthetic film or a unit case, so it
+does not depend on whether the current reel happens to contain a two-shot with unequal visibility. Item 50's cache does
+not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
+lines.)*
 
 ## DONE
+
+### 50. The two visibility gates rendered the same frames twice, and the queue's own arithmetic was wrong
+
+`make check`'s OPEN entry said "about 35 minutes, and 30 of them are `vis_gate` + `subject_gate`; both gates render the
+same 201 planned frames" and that one shared pass "would halve it". The duplication was real. Both numbers were not, and
+measuring them was the item.
+
+**The duplication.** Both gates ask the binary for the cut plan (`WU_SHOT_PLAN=3`), then run
+`WU_VIS=1 ./film <y4m> <wav> --frames=<the plan>` on all four reels and parse stderr differently: `vis_gate` takes the
+per-shot medians, `subject_gate` holds the solver's autofix line to the vis line at the same frame. Same binary, same
+frames, same command -- two renders of a deterministic film, the second of which cannot disagree with the first.
+
+**The numbers.** The plan is 339 frames, not 201 (film2 123, why 78, toon 66, film10 72), so the pair renders 678 frames
+per `make check`. Back to back on a quiet box the pair took **139 s + 134 s = 273 s**, not thirty minutes. Forty minutes
+later the identical work took 469 s + 534 s, and one run with a cron job beside it took 1003 s -- same gate, same
+frames, 3.7x apart, measuring the box rather than the film. "30 of 35 minutes" was a wall-clock reading from a slow
+window reported as a property of the gates, which is the trap OPEN item 4 already names for a unit test.
+
+**What changed.** `tools/vis_pass.sh` renders a frame list once and keeps the stderr behind a header naming the
+binary's sha256 and the frame count, in a file whose name also carries a key over the frame list and every `WU_*`
+variable in the environment -- the reframe solver, the grid control and the no-autofix switch are all `WU_*`, and hashing
+them rather than listing them means a switch added later cannot silently share an entry. A hit must match the header and
+hold exactly one `vis ` line per requested frame; anything else is rendered over, so a file left half-written by a killed
+run is not evidence. Entries are renamed into place, never written in place. The render's y4m (1.5 MB per frame, ~190 MB
+per pass) goes to `/tmp` rather than `$TMPDIR`, which on this box points at the shared volume; only text is kept. Both
+gates call the pass and keep their own parsers, which is where their judgement lives. The `$VG/lines.txt` write (written
+every run, read by nothing) is gone.
+
+**Measured.** Renders per pair: 678 -> 339. `subject_gate` after `vis_gate`: four `cache hit` lines, no render, 0 s.
+Verdicts identical to the pair that rendered every pass twice:
+
+```
+vis_gate: PASS (107 shots in 4 films, worst shot median 0.998, worst frame 0.967, floor 0.75)
+subject_gate: PASS (107 shots in 4 films, 107 samples, the solver and the frame name the same body everywhere or within 0.05 (2 near-tie), worst gap 0.020)
+```
+
+**Controls.** A truncated entry is rejected by name ("cache entry rejected ... 0 of 3 vis lines") and re-rendered.
+`WU_NO_AUTOFIX=1` and a two-frame list produce different keys. A copy of film10 with one byte appended is a fresh render
+under a new sha. A hit's file is byte-identical to a fresh render's stderr (md5 `bc542bd5384a`). And a control that
+changes what the film prints is not masked: `make subjectctl` renders four films fresh under its own key -- which is how
+the next OPEN item was found, because it now passes.
+
+Files:
+```
+tools/vis_pass.sh        the shared pass (new)
+tools/vis_gate.sh        renders through it; dead lines.txt write dropped
+tools/subject_gate.sh    renders through it
+Makefile                 why the pair is cheap now, and what a hit is checked for
+```
 
 ### 45. The film had a size ladder and no close-up: every "close" was a whole body at a distance
 

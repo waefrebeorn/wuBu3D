@@ -97,9 +97,13 @@ for bin in $FILMS; do
         fail=1
     fi
 
-    # ONE PROCESS renders the whole plan. WU_VIS=1 puts one line per frame on stderr.
-    WU_VIS=1 ./$bin $VG/v.y4m $VG/v.wav --frames=$frames >/dev/null 2>$VG/vis.txt
-    grep -E '^(vis|autofix|standing)' $VG/vis.txt >> $VG/lines.txt
+    # ONE PROCESS renders the whole plan. WU_VIS=1 puts one line per frame on stderr. It is the same pass subject_gate
+    # asks for -- same binary, same frames, same command -- so it is rendered once and shared (tools/vis_pass.sh): a
+    # second render of a deterministic film cannot say anything the first did not. The note says whether the lines came
+    # from this run or from a cached render of this exact binary, because a number has to know where it came from.
+    note=$(sh tools/vis_pass.sh "$bin" "$frames" "$VG/vis.txt") || {
+        echo "  FAIL $bin: the measurement pass did not render every planned frame"; fail=1; continue; }
+    echo "  $note"
 
     # AN INSERT HAS NO ACTOR TO SEE, ON PURPOSE. A negative ask in the shot table (want = -1) is a shot the writer placed
     # with nobody in it; the film stages the cast off-axis and the visibility pass reads 0. Measured: "FAIL film2 frame

@@ -53,7 +53,10 @@ for bin in $FILMS; do
     fi
     printf '%s\n' "$plan" | sed -n 's/^plan frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\)$/plan \2 \1/p' >> $SG/norm.txt
 
-    WU_VIS=1 ./$bin $SG/g.y4m $SG/g.wav --frames=$frames >/dev/null 2>$SG/raw.txt
+    # The same pass vis_gate renders, shared rather than repeated (tools/vis_pass.sh, keyed by the binary's content).
+    note=$(sh tools/vis_pass.sh "$bin" "$frames" "$SG/raw.txt") || {
+        echo "  FAIL $bin: the measurement pass did not render every planned frame"; fail=1; continue; }
+    echo "  $note"
     sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\) actor \([AB]\): \([0-9.]*\) visible.*/vis \2 \1 \3 \4/p' \
         $SG/raw.txt >> $SG/norm.txt
     sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([-0-9]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \

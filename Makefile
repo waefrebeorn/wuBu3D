@@ -869,7 +869,15 @@ vis_gate: why film2 toon film10
 # and scored every shot on the lead's visibility, so `toon` shot 14 printed "subject 0.00" for a shot whose every
 # measured frame read actor B at 1.00, and `why` shots 3 and 4 were orbited 25 and 50 degrees to rescue a body the
 # gate was not grading. The autofix line prints the body and the sample now; this gate holds it to the vis line at
-# that same frame. WU_RF_BODYA=1 is the control and must fail it.
+# that same frame. WU_RF_BODYA=1 is the control. It used to fail this gate and no longer does: measured at item 50's
+# HEAD it passes with 19 near-ties, because no shot in the fleet is left where the two bodies differ by more than the
+# tolerance. The control is in the binary and still runs -- the case it was built for is gone, which is a defect of the
+# control, and OPEN item 5 says so.
+# Both gates render the same cut plan of the same binaries and read it differently, so the pass itself is rendered
+# once and shared (tools/vis_pass.sh): the cache is keyed by the binary's content hash, the frame list and every WU_*
+# switch, and a hit is checked for a header and one vis line per frame before it is believed. subject_gate therefore
+# costs seconds after vis_gate has run, not a second fleet render. WU_VIS_CACHE=off renders it twice again, which is
+# how the item that added this measured itself.
 .PHONY: subject_gate subjectctl
 subject_gate: why film2 toon film10
 	@sh tools/subject_gate.sh 3
