@@ -46,8 +46,10 @@ half right, and the second half was wrong in a way that decides the fix.
 
 **It is not a wall-clock reading.** The block already measures `CLOCK_PROCESS_CPUTIME_ID`, the process's own CPU time,
 so a neighbour's build does not add to it by being runnable -- it only inflates it through cache pressure and clock
-throttling. Measured here: 400.3 ns/px alone, 454.7 with three spinners on four cores (+13%), 411.4 with eight (+3%).
-The 830 ns/px in the record is real, but CPU spinners do not reproduce it, so "a busy box" is not the whole story.
+throttling. Measured on the final code: 400.3 ns/px alone, 400.4 with three spinners on four cores, 411.4 with eight
+(+3% at worst), against 830 in the record. CPU spinners do not reproduce that number, so "a busy box" is not the whole
+story -- but the same measurement did print 454.7 in another run (14% up), which is enough to move a fixed threshold
+across the line on a different day.
 
 **What was certainly wrong is that the check asked a machine question.** `ns < 800` fails for a slow CPU, a throttled
 core or a cold cache, and says nothing about the shader. The pass is now costed TWICE IN THE SAME WINDOW, at 16 samples
@@ -62,12 +64,18 @@ constant of ~68 ns (G-buffer teardown and ray setup) against ~21 ns per sample, 
 sample count. The band was then set from the measurement -- 3.0 to 7.0 with the marginal per-sample cost at 8 ns or
 more -- which is this tree's own rule (never claim a number you did not print) catching the item that was quoting it.
 
-Measured, three runs each:
+Every run of the block, including the two that failed on the guessed band -- the last column is the point of the
+item, and the 3-spinner row under the guess is a failure of the band, not of the machine:
 
 ```
-idle:        400.3 ns/px at 16, 92.1 at 1, ratio 4.3, 20.6 ns/px per sample   621 passed, 0 failed
-3 spinners:  454.7 ns/px at 16, 95.1 at 1, ratio 4.8, 24.0 ns/px per sample   621 passed, 0 failed
-8 spinners:  411.4 ns/px at 16, 95.3 at 1, ratio 4.3, 21.1 ns/px per sample   621 passed, 0 failed
+interim band (16-sample pass must cost 8..26x the 1-sample pass)
+  idle:       400.7 ns/px at 16, 90.4 at 1, ratio 4.4, 20.7 ns/px per sample   620 passed, 1 failed
+  3 spinners: 454.7 ns/px at 16, 95.1 at 1, ratio 4.8, 24.0 ns/px per sample   620 passed, 1 failed
+
+final band (3..7x, marginal sample at 8 ns or more)
+  idle:       400.3 ns/px at 16, 92.1 at 1, ratio 4.3, 20.6 ns/px per sample   621 passed, 0 failed
+  3 spinners: 400.4 ns/px at 16, 89.4 at 1, ratio 4.5, 20.7 ns/px per sample   621 passed, 0 failed
+  8 spinners: 411.4 ns/px at 16, 95.3 at 1, ratio 4.3, 21.1 ns/px per sample   621 passed, 0 failed
 ```
 
 `make -s pedantic` clean, 181 translation units, 0 warnings. `make -s test_census` PASS, 51 test functions, and the
@@ -95,9 +103,9 @@ per-shot medians, `subject_gate` holds the solver's autofix line to the vis line
 frames, same command -- two renders of a deterministic film, the second of which cannot disagree with the first.
 
 **The numbers.** The plan is 339 frames, not 201 (film2 123, why 78, toon 66, film10 72), so the pair renders 678 frames
-per `make check`. Back to back on a quiet box the pair took **139 s + 134 s = 273 s**, not thirty minutes. Forty minutes
-later the identical work took 469 s + 534 s, and one run with a cron job beside it took 1003 s -- same gate, same
-frames, 3.7x apart, measuring the box rather than the film. "30 of 35 minutes" was a wall-clock reading from a slow
+per `make check`. Back to back on a quiet box the pair took **139 s + 134 s = 273 s**, not thirty minutes. The same work with the cache
+off measured 135 s + 497 s = 632 s a few minutes later with a cron job beside it, and 469 s + 534 s = 1003 s forty
+minutes after that -- 3.7x apart on identical frames, measuring the box rather than the film. "30 of 35 minutes" was a wall-clock reading from a slow
 window reported as a property of the gates, which is the trap OPEN item 4 already names for a unit test.
 
 **What changed.** `tools/vis_pass.sh` renders a frame list once and keeps the stderr behind a header naming the
