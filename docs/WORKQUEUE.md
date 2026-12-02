@@ -70,6 +70,22 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 68. THE EYE SAID "THE SAME SHOT", THE PIXELS DISAGREED
+
+Frames 240 and 300 of the excerpt read as the same wide group shot on the contact sheet: same size, same street, the same
+two figures. Measured, they are not the same frame -- **mean absolute difference 33.8 luma out of 255**, a 13% change, the
+cast having moved between them.
+
+So this is composition repeating, not a duplicated shot, and it has to be written down as the softer fault it is. What it
+costs is the sense of a new idea on every cut: the film goes wide on the street, then wide on the street again two
+seconds later, and the viewer's eye has nothing new to land on even though nothing is literally the same.
+
+`cut_grammar` did not flag it, and it is not wrong to have missed it: the two shots differ in size class by more than a
+tenth and in azimuth by more than twelve degrees, which is exactly the definition of a legal cut this tree adopted. The
+gap is that "legal" and "fresh" are different questions, and only the first is measured. Comparing the rendered frames
+of every adjacent pair -- one number per cut, the same way `wu_ydiff` compares two files -- is the instrument that would
+answer the second, and it does not exist yet.
+
 ### 67. A TIME IS NOT A WORD
 
 The hook card read **"AT 9:14"** and nothing else, alone on the lead's chest in the first second of the film. The merge
