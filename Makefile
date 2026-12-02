@@ -529,9 +529,14 @@ why: $(OBJS)
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
 # film2: the second MAIN ST film — the town edits a character out of its own cast.
-.PHONY: film2
+.PHONY: film2 film4
 film2: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -o film2 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
+	      tools/film_framing.c $(SHIP_OBJS) -lm
+
+film4: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film4_script.h"' -o film4 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
