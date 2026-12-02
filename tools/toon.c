@@ -541,9 +541,9 @@ int main(int argc, char **argv)
             toon_titles_draw(&f, &tq);
         }
 
-        float fade_in = 0.25f, fade_out = 0.5f;
-        float fk = 1.0f;
-        if (t < fade_in) fk = t / fade_in;
+        /* NO FADE IN: the first frame must be the picture, not black -- a muted autoplay feed shows that frame first. */
+        float fade_in = 0.0f, fade_out = 0.5f, fk = 1.0f;
+        if (fade_in > 0.0f && t < fade_in) fk = t / fade_in;
         if (total - t < fade_out) fk = (total - t) / fade_out;
         film_post_fade(&f, fk);
         if (prof) fprintf(stderr, "PROF overlay %6.1f ms\n", 1000*(wu_now()-ptv));

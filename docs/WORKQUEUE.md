@@ -70,6 +70,29 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 65. EVERY FILM THIS TREE MADE OPENED ON BLACK
+
+The note: **"never start from a black frame. You have to start from the frame."**
+
+`toon.c` faded in over 0.25 s from black. Measured on the shipped excerpt, frame 0 was **luma 16** against a steady
+state of **102.8** -- the first frame a viewer sees was a black rectangle, and on a feed that autoplays muted in a scroll
+that frame is the whole advertisement.
+
+Checked against a reference measured the same day (`justblox12`, 127.99 s, 103 cuts): its **frame 0 is luma 114.4**,
+fully lit, no ramp. Nobody successful opens on black.
+
+The fade-in is gone; only the tail fades. After: frame 0 **luma 105.3** against the same steady state.
+
+**Gate:** `make first_frame` fails any clip whose frame 0 is under 40, or under 60% of the film's own steady state, and
+builds its own control by splicing half a second of black onto the front -- which comes back at luma 16 and FAILS. The
+v14 excerpt fails the same gate (16 / 102.8), so the control is not hypothetical: it is the film that shipped yesterday.
+
+**Also in this commit, `docs/IDEAS.md`:** six premises that share nothing with the street, the crossing or the guard,
+each written with its opening frame decided first, three callbacks and one turn. The rules section is measured, not
+asserted -- the same reference runs 103 cuts in 128 s (mean 1.23, median 1.08, fastest 0.37) where film2 runs 1.46, and
+measures luma 88.2 / saturation 0.333 where film2 measures 102.8 / 0.535. We are inside the corpus band and sitting at
+the top of it every time; the next film should not be.
+
 ### 64. A HEADROOM TEST THAT DOES NOT REACH THE SHOTS IT WAS WRITTEN FOR
 
 Item 3 of `docs/PLAN.md`. The cut engine already measured the subject's silhouette and already received its top row;

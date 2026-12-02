@@ -668,10 +668,17 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# first_frame: the opening frame must be the picture, not a fade from black. Reuses LOOK_SRC (the excerpt) unless
+# FIRST_SRC is given.
+.PHONY: first_frame
+FIRST_SRC ?= $(LOOK_SRC)
+first_frame:
+	@sh tools/first_frame_gate.sh $(FIRST_SRC)
+
 # look: is the film's light and colour inside the band the 65 measured references occupy? Needs a rendered clip, so it
 # runs on an excerpt rather than on the plan: make look LOOK_SRC=/path/to/excerpt.mp4
 .PHONY: look
-LOOK_SRC ?= /opt/data/cache/scratch/film2_excerpt_v14.mp4
+LOOK_SRC ?= /opt/data/cache/scratch/film2_excerpt_v15.mp4
 look: wu_refstat
 	@sh tools/look_gate.sh $(LOOK_SRC)
 
