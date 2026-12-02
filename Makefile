@@ -668,6 +668,15 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# cut_grammar: does the edit cut, or does it jump? Two shots that differ in neither size nor angle are a zoom with a
+# frame boundary through it, and that is what the hold split produced until it swung instead of pushing.
+.PHONY: cut_grammar
+cut_grammar: cut_grammar_tool
+	@./cut_grammar tools/film2_script.h
+
+cut_grammar_tool: tools/cut_grammar.c
+	$(CC) $(CFLAGS) -o cut_grammar tools/cut_grammar.c -lm
+
 .PHONY: storyboard
 storyboard:
 	@sh tools/storyboard.sh film2 5 216

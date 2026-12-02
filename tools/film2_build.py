@@ -254,8 +254,21 @@ def main():
         # ON "came", NOT ON "gone": the frame this camera gets is a car, so it has to play under the line about the
         # car. The first version hung it on "Then the stand." and the sheet read STAND over a photograph of a car.
         "came": ((-0.60, 1.60, -2.20), (-3.40, 0.95, -7.10)),
+        # THE STREET WITH NOBODY ON IT, on the line that says everybody in it is an NPC walking the same route. The
+        # camera is 0.55 m up, near the kerb, aimed down the road: a low angle makes the paint the subject and the
+        # crowd a wall at the end of it. This is the film's own thesis as a picture, and it is the one thing the
+        # dialogue states and the shots never showed.
+        "pass": ((3.30, 0.95, 6.60), (3.60, 0.75, -7.00)),
+        # THE PAVEMENT, on the beat named for it: the set's own surface, kerb line running out of frame.
+        "pave": ((4.10, 0.95, 1.20), (3.35, 0.35, -2.20)),
     }
-    for bb in BEATS:
+    beats = W.align_beats(BEATS, words)
+
+    # THE INSERTS ARE APPLIED TO THE ALIGNED BEATS, NOT TO BEATS. align_beats returns its own dicts, so staging
+    # written onto BEATS before the call is thrown away -- and the two new inserts (street, pavement) came back
+    # with the actor standing in them while the car insert looked clean only because its lens points away from
+    # the stand. Same body, moved after the copy.
+    for bb in beats:
         if bb["name"] in INSERTS:
             cam_, look_ = INSERTS[bb["name"]]
             bb["cam"], bb["look"] = cam_, look_
@@ -270,9 +283,11 @@ def main():
             AWAY = (-9.0, 0.0, 9.0)
             bb["a"] = (AWAY, 0.0)
             bb["b"] = (AWAY, 0.0)
-            WANT[bb["name"]] = -1.0   # negative: an insert, not a size class -- the C guard skips framing on it
+            WANT[bb["name"]] = -1.0
+            if os.environ.get("F2DBG"):
+                print("insert", bb["name"], "cam", bb["cam"], "a", bb["a"], "stand_on", bb.get("stand_on"))   # negative: an insert, not a size class -- the C guard skips framing on it
 
-    beats = W.align_beats(BEATS, words)
+
 
 
     for i, b in enumerate(beats):
@@ -293,7 +308,10 @@ def main():
     # the ask it emitted with the size the frame got.
     # (ON SHOT SPAN, NOT VOICE SPAN: the first version cut where t1 - t0 passed 3 s, and the shot is end - start --
     #  the gap to the next line belongs to this shot, so a 2.0 s line can still be a 4.0 s hold. One cut out of 23.)
-    HOLD = float(os.environ.get("WU_HOLD", "3.0"))   # env: experiment with the cut rate without editing the rule
+    # 2.0 IS THE SHIPPED VALUE, measured against the references: at 3.0 the film was 29 shots mean 2.059 median 2.020,
+    # and "In this town there is only one rule" cuts at mean 1.03 / median 0.92 with nothing past 2.27 s. At 2.0 this
+    # film is 41 shots, mean 1.457, median 1.410, longest 2.370. WU_HOLD overrides it for an experiment.
+    HOLD = float(os.environ.get("WU_HOLD", "2.0"))
     PUSH = 0.78
     cut_beats = []
     for b in beats:
@@ -315,23 +333,19 @@ def main():
         c["wi"] = b["wi"] + half
         c["wn"] = max(0, b["wn"] - half)
         lx, ly, lz = b["look"]
+        # THE SECOND HALF IS A NEW ANGLE, NOT A ZOOM. The first version pushed 0.78 of the distance on the same axis,
+        # and at a 2 s hold that made half the film's cuts push-ins: cut_grammar measured 15 cuts within 20 degrees of
+        # the same azimuth at the same size class -- the eye reads that as a zoom, not as a cut. The second half now
+        # swings 28 degrees around the subject at the same radius, alternating direction, so the size class is
+        # unchanged (the framing ladder still holds) and the cut is legible.
         dx, dz = b["cam"][0] - lx, b["cam"][2] - lz
-        d = math.hypot(dx, dz)
-        pushed = d * PUSH >= 2.0
-        if pushed:
-            c["cam"] = (lx + dx * PUSH, b["cam"][1], lz + dz * PUSH)
-        else:
-            # A PUSH INTO THE ACTOR IS NOT A CUT, IT IS THE INSIDE OF HIS HEAD. Measured at WU_HOLD=2.0: "FAIL film2
-            # frame 59 (shot 1): cast covers 503361/518400 px -- the camera is inside the body". A shot that is
-            # already a close-up has no 22% of distance to give, so the second half swings 14 degrees around the
-            # subject at the same radius instead -- still a cut, still the same size class.
-            ang = math.radians(14.0)
-            c["cam"] = (lx + dx * math.cos(ang) - dz * math.sin(ang), b["cam"][1],
-                        lz + dx * math.sin(ang) + dz * math.cos(ang))
+        ang = math.radians(28.0 if (len(cut_beats) % 2 == 0) else -28.0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        c["cam"] = (lx + dx * ca - dz * sa, b["cam"][1], lz + dx * sa + dz * ca)
         w0 = WANT.get(b["name"], 0.0)
         if w0 > 0.0:
             c["name"] = b["name"] + "#2"
-            WANT[c["name"]] = min(2.60, w0 / PUSH) if pushed else w0
+            WANT[c["name"]] = w0
         cut_beats += [a, c]
     beats = cut_beats
     total = beats[-1]["end"]
@@ -398,6 +412,29 @@ def main():
             else:
                 merged.append((txt, a, bb))
     caps[:] = merged
+
+    # A CARD WITH NO CONTENT WORD IS NOT A CARD, IT IS A STUTTER. Breaking before a function word keeps phrases whole,
+    # and it can also leave a card holding only function words -- the sheet showed "IS AN" alone on screen at 7.5 s,
+    # under a close-up, with nothing in it to read. Any card whose words are ALL function words joins its neighbour:
+    # the previous one if there is one, else the next.
+    _F = {"THE", "A", "AN", "IN", "ON", "OF", "AND", "BUT", "SO", "TO", "IT", "I", "MY", "THAT", "WITH", "AT", "ME",
+          "WE", "YOU", "HE", "SHE", "WAS", "IS", "ARE", "BE", "AS", "BY", "FOR", "NOT", "NO", "HIS", "HER", "THEY"}
+
+    def _content(t):
+        return any(w.upper().strip(".,;:!?") not in _F for w in t.split())
+
+    _m2 = []
+    for card in caps:
+        if _m2 and not _content(card[0]):
+            ptxt, pa, _ = _m2[-1]
+            _m2[-1] = (ptxt + " " + card[0].strip(), pa, card[2])
+            continue
+        _m2.append(card)
+    if len(_m2) > 1 and not _content(_m2[0][0]):
+        t0, a0, b0 = _m2[0]
+        t1, a1, b1 = _m2[1]
+        _m2[0:2] = [(t0 + " " + t1, a0, b1)]
+    caps[:] = _m2
 
     for i, (txt, a, bb) in enumerate(caps):
         a = max(a, last)

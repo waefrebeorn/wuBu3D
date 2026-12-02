@@ -70,6 +70,51 @@ tolerance that scales with the ask (10%), because at 1.45 the eye stands ~1.6 m 
 centimetres -- 5-10% of the figure; holding a 1.45 to 0.05 would be holding it to 3% of the subject, which is a camera
 that does not sway.
 
+### 57. THE CUT WAS A ZOOM, AND THE TWO NEW CUTAWAYS WERE PORTRAITS
+
+Three things, all found by looking at what the film actually printed.
+
+**The split was a zoom, not a cut.** The retime put the second half of every split at 0.78 of the distance on the same
+axis. `tools/cut_grammar.c` (new) reads every consecutive pair out of the shot table and compares the size class and
+the azimuth of the eye: **15 of 40 cuts sat within 20 degrees of the same azimuth at the same class** -- a push-in with
+a frame boundary through it. The split now swings **28 degrees around the subject at the same radius**, alternating
+direction, so the class is unchanged and the angle is new. After: 41 shots, **0 jump cuts**. Same tool also prints the
+distinct size classes (7) and the share of cuts that change side (30%): the 180 degree line is a note here, not a gate,
+because a film cutting every second has no fixed axis -- the measured reference crosses it constantly.
+
+**A card of function words is a stutter.** Nine cards were words like `IS AN` alone on screen under a close-up. Any card
+whose words are all function words now joins its neighbour; 71 cards became 62, script unchanged. `caption_gate` gained
+the check, with the same word set as the builder, and the control fires: splitting `TOWN EVERYBODY IS AN` back into
+`TOWN EVERYBODY` / `IS AN` keeps the round trip green and prints `FAIL cards with no content word: IS AN`.
+
+**Two cutaways that were portraits.** The street and the pavement -- the film's own thesis, stated in dialogue and never
+shown -- were added as inserts. They came back with the lead standing in them. Two causes: the insert staging was written
+onto the pre-alignment beat list (`align_beats` returns copies, so the marks were thrown away), and the lens was aimed
+straight past the stand. The staging loop now runs over the aligned beats, and both lenses aim down the far side of the
+street at 0.95 m. Verified by frame, not by gate: `inserts5.png`, the far pavement with NPCs and the whole MAIN ST sign,
+and the kerb with the hydrant, no lead in either half.
+
+**Also:** `WU_HOLD` defaults to 2.0 (the shipped value) instead of 3.0 with an override.
+
+### 56. A CARD WITH NO CONTENT WORD IS A STUTTER
+
+Breaking a card before a function word keeps the phrase whole, and it can leave a card with nothing in it: the sheet
+after the 2 s recut showed **"IS AN" alone on screen at 7.5 s**, under a close-up. A viewer can neither read it nor cut
+on it. Nine cards in the film were function words only.
+
+**Fixed in the builder, checked in the gate.** After the one-letter merge, any card whose words are ALL function words
+joins its neighbour (the previous one if there is one, else the next), which put `TOWN EVERYBODY IS AN` back together
+and took the film from 71 cards to 62 with the script unchanged. `caption_gate` gained a fourth check with the same
+function-word set as the builder -- if the two disagree the gate is testing something the film does not do -- and the
+control proves it fires: splitting `TOWN EVERYBODY IS AN` back into `TOWN EVERYBODY` / `IS AN` in a copy of the header
+keeps the round trip green (`125 card words` still) and prints `FAIL cards with no content word: IS AN`.
+
+**Also in this item:** `WU_HOLD` now defaults to **2.0**, the shipped value, not 3.0 with an environment override. The
+number that matters was measured on the competitor film, and a default that disagrees with the shipped cut is a trap
+for the next session.
+
+**Gate:** see item 57 for the numbers on this build.
+
 ### 55. THE FILM CUT TWICE AS SLOW AS THE REFERENCES, AND THE HOLD LIMIT WAS SET BY MEMORY
 
 Two links arrived from a competitor account (`@justblox12`, "In this town there is only one rule", 2852 likes) and

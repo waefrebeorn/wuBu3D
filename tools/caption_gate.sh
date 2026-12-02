@@ -12,6 +12,9 @@
 #   round trip : the cards, joined and normalised, equal the script text normalised (no word dropped or doubled)
 #   width      : no card over MAXCH characters (the widest card the type fits in this frame)
 #   cards      : at least one card, and no card of a single letter
+#   content    : every card holds at least one word that is not a function word. Breaking before a function word
+#                keeps phrases whole and can leave a card with nothing in it -- "IS AN" played alone on a close-up,
+#                which a viewer can neither read nor cut on.
 #
 # usage: sh tools/caption_gate.sh [script.h]
 # exit:  0 pass, 1 fail
@@ -58,6 +61,17 @@ if [ "$ncard" -lt 1 ]; then bad=1; echo "  FAIL no cards"; fi
 if awk 'length($0) < 2 { f=1 } END{exit !f}' "$TMP/cardtext.txt"; then
     bad=1; echo "  FAIL a single-letter card"
 fi
+
+# A CARD OF FUNCTION WORDS ONLY. Same set the builder breaks on; the two have to agree or the gate tests something the
+# film does not do.
+fnw=$(awk '
+    BEGIN { split("THE A AN IN ON OF AND BUT SO TO IT I MY THAT WITH AT ME WE YOU HE SHE WAS IS ARE BE AS BY FOR NOT NO HIS HER THEY", f, " "); for (i in f) F[f[i]] = 1 }
+    {
+        txt = toupper($0); gsub(/[.,;:!?]/, "", txt); n = split(txt, w, " "); c = 0
+        for (i = 1; i <= n; ++i) if (w[i] != "" && !(w[i] in F)) c++
+        if (c == 0) printf "%s | ", $0
+    }' "$TMP/cardtext.txt")
+if [ -n "$fnw" ]; then bad=1; echo "  FAIL cards with no content word: $fnw"; fi
 
 if [ $bad -eq 0 ]; then echo "caption_gate: PASS"; else echo "caption_gate: FAIL"; fi
 exit $bad
