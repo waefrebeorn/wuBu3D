@@ -15,6 +15,11 @@
 #   content    : every card holds at least one word that is not a function word. Breaking before a function word
 #                keeps phrases whole and can leave a card with nothing in it -- "IS AN" played alone on a close-up,
 #                which a viewer can neither read nor cut on.
+#   ending     : no card ends on a function word. Seen on screen and not in this gate: shot 17 read "NOT COME SO I"
+#                and shot 21 "IT DID NOT", both full width, both mid-sentence. The break-before-a-function-word rule
+#                breaks correctly and then the all-function merge joins the fragment to the PREVIOUS card, so a
+#                connective gets hung on the end of a finished phrase. A card can end on a noun, a verb or an
+#                adjective; the last card is exempt because the line stops there anyway.
 #
 # usage: sh tools/caption_gate.sh [script.h]
 # exit:  0 pass, 1 fail
@@ -74,6 +79,20 @@ fnw=$(awk '
         if (c == 0) printf "%s | ", $0
     }' "$TMP/cardtext.txt")
 if [ -n "$fnw" ]; then bad=1; echo "  FAIL cards with no content word: $fnw"; fi
+
+# A CARD THAT ENDS ON A FUNCTION WORD. Same set as above, and for the same reason: the builder moves a trailing
+# function word onto the next card, so the gate has to say the same words are not endings.
+endf=$(awk '
+    BEGIN { split("THE A AN IN ON OF AND BUT SO TO IT I MY THAT WITH AT ME WE YOU HE SHE WAS IS ARE BE AS BY FOR NOT NO HIS HER THEY", f, " "); for (i in f) F[f[i]] = 1 }
+    { line[NR] = $0 }
+    END {
+        for (i = 1; i < NR; ++i) {
+            if (line[i] ~ /[.,;:!?]$/) continue
+            txt = toupper(line[i]); gsub(/[.,;:!?]/, "", txt); n = split(txt, w, " ")
+            if (n >= 2 && (w[n] in F)) printf "%s | ", line[i]
+        }
+    }' "$TMP/cardtext.txt")
+if [ -n "$endf" ]; then bad=1; echo "  FAIL cards ending on a function word: $endf"; fi
 
 if [ $bad -eq 0 ]; then echo "caption_gate: PASS"; else echo "caption_gate: FAIL"; fi
 exit $bad

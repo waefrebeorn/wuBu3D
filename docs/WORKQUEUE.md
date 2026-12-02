@@ -36,18 +36,45 @@ does not depend on whether the current reel happens to contain a two-shot with u
 not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
 lines.)*
 
-*6. **Captions split mid-clause and land on a connective.** Looked at, not measured: shot 17 of film2 reads `NOT COME SO I`
-and shot 21 reads `IT DID NOT`, both full-width across the lower third. The splitter in `tools/film2_build.py` was
-rewritten twice in the previous run, threw four exceptions and was reverted; the version in the tree is the one that
-puts the break in the wrong place. A card has to end on a word the sentence can end on -- a noun or a verb, not `SO`,
-`AND`, `THE`, `IT`. The test that matters is the card, not the join: the join can equal the script while every card is
-still a fragment.*
+*6. **A roof renders with no building under it, and a sign is cut by the frame edge.** Both seen in one frame, shot 1:
+a pale slab with a dark underside floats in the sky at the top right, and `MAIN ST` runs off the right edge as `MAIN S`.
+Neither is a gate's business -- `vis_gate` scores the lead, `framing_gate` scores his size -- and both are the kind of
+thing a viewer notices before anything measured here.*
 
 *7. **Lighting drifts inside one scene.** Shot 17 renders dusk-blue and dark; shots 1, 11 and 21 of the same film render
 flat daylight. Same street, same time of day, minutes apart in the cut. Whether that is the light block varying per beat
 or the grade, the frame at shot 17 does not belong to the film it is in.*
 
 ## DONE
+
+### 72. The captions were fragments and they were printed across the shoes
+
+Both found by looking at cards, not by reading the gate. `caption_gate` passed the whole time: it checks that the cards,
+joined, spell the script, and they did. Two things were wrong on screen anyway.
+
+**The fragments.** Shot 17 read `NOT COME SO I` and shot 21 read `IT DID NOT`. The break-before-a-function-word rule was
+doing its job -- it broke before `SO` -- and then the all-function merge, which exists to stop a card holding nothing but
+`IS AN`, joined `SO I` to the PREVIOUS card and hung a connective on the end of a finished phrase. The builder now moves
+trailing function words forward onto the next card instead, so a card ends on a noun, a verb or an adjective. Card 17 is
+`NOT COME` now; 22 cards in the old header ended on a function word and none does in the new one.
+
+**The shoes.** `text_face_fit` set the line at 0.745 of the frame, and on a full-body shot the sneakers land at 0.83 to
+0.87 -- the comment in the file already records that this was moved once for exactly this reason and 0.745 is still on
+the feet. Moved to 0.805 with the cap height down from 0.075 to 0.072. Re-rendered and looked: the line sits under the
+shoes with a clean margin and inside the frame.
+
+`caption_gate` gains the check that would have caught the fragments: **no card may end on a function word** (same set the
+builder moves, last card exempt). Run against the previous header it fails with 22 cards named -- `NOT COME SO I`,
+`IT DID NOT`, `SELL A`, `CRACK IN`, `GRABBED A`, `DOGS ON` -- and against the current one it passes. That is the control:
+the check is not decoration, it is red on the exact frames that were wrong.
+
+```
+caption_gate: /tmp/f2_before.h -- 59 cards  FAIL cards ending on a function word: ... NOT COME SO I | WENT TO | IT DID NOT | ...
+caption_gate: tools/film2_script.h -- 59 cards  PASS
+```
+
+Files: `tools/film2_build.py` (trailing-connective pass after the merges), `tools/toon_titles.c` (caption line to 0.805),
+`tools/caption_gate.sh` (ending check + its rationale).
 
 ### 71. The street was one wall, and every gate passed a lead standing in a blue void
 

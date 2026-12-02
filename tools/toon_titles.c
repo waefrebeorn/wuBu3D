@@ -99,7 +99,7 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            thirteen-character card measures ~0.55 of the width and 62 px tall. The width cap is 0.84, not 0.92: at
            0.92 the longest card ran to 86% of the frame and its outline sat 70 px from the edge, which is a card
            touching the frame rather than a card in it. */
-        text_face_fit(f, q->cap, 0.745f, 0.075f, 0.84f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
+        text_face_fit(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_out, 3, NULL);   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */
         drawn += 1;

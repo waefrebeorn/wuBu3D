@@ -514,6 +514,25 @@ def main():
         _m2[0:2] = [(t0 + " " + t1, a0, b1)]
     caps[:] = _m2
 
+    # A CARD MAY NOT END ON A CONNECTIVE. Seen on screen, not in a diff: shot 17 of the film carried "NOT COME SO I" and
+    # shot 21 "IT DID NOT", both full width across the lower third, both mid-sentence. The two rules above made them --
+    # the splitter correctly broke BEFORE the function word SO, then "SO I" was a card of nothing but function words, so
+    # the merge joined it to the PREVIOUS card and hung a connective on the end of a finished phrase. Move the trailing
+    # function words forward onto the next card instead, so every card ends on a word the sentence can end on, and a card
+    # only keeps a trailing function word when it is the last one in the line.
+    for _i in range(len(caps) - 1):
+        txt, a, bb = caps[_i]
+        ws = txt.split()
+        moved = 0
+        while len(ws) - moved >= 2 and ws[-1 - moved].strip(".,;:!?").upper() in _F:
+            moved += 1
+        if moved:
+            keep = ws[:len(ws) - moved]
+            ntxt, na, nbb = caps[_i + 1]
+            caps[_i] = (" ".join(keep), a, bb)
+            caps[_i + 1] = (" ".join(ws[len(ws) - moved:]) + " " + ntxt, a, nbb)
+
+
     for i, (txt, a, bb) in enumerate(caps):
         a = max(a, last)
         bb = max(bb, a + 0.45)   # 0.45 s minimum: the reference holds a word long enough to read it; at 0.18 s a card
