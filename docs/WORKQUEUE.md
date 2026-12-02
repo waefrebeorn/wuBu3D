@@ -76,15 +76,21 @@ Frames 240 and 300 of the excerpt read as the same wide group shot on the contac
 two figures. Measured, they are not the same frame -- **mean absolute difference 33.8 luma out of 255**, a 13% change, the
 cast having moved between them.
 
+**And they are not even two shots.** With the shot table laid against the frame numbers they are both inside shot 5, which
+runs 231..302 -- 2.37 s, the longest shot in the film. The contact sheet sampled a long hold twice and the eye read the two
+samples as a repeated cut. Corrected below, because the instrument disagreed with the impression and the instrument wins.
+
 So this is composition repeating, not a duplicated shot, and it has to be written down as the softer fault it is. What it
 costs is the sense of a new idea on every cut: the film goes wide on the street, then wide on the street again two
 seconds later, and the viewer's eye has nothing new to land on even though nothing is literally the same.
 
 `cut_grammar` did not flag it, and it is not wrong to have missed it: the two shots differ in size class by more than a
 tenth and in azimuth by more than twelve degrees, which is exactly the definition of a legal cut this tree adopted. The
-gap is that "legal" and "fresh" are different questions, and only the first is measured. Comparing the rendered frames
-of every adjacent pair -- one number per cut, the same way `wu_ydiff` compares two files -- is the instrument that would
-answer the second, and it does not exist yet.
+gap is that "legal" and "fresh" are different questions, and only the first is measured. **That instrument now exists:** `tools/shot_fresh.c` -- the mean absolute difference in luma between the middle frame of
+each shot and the middle frame of the next, 0..255, decoded at 90x160 from the clip itself. On the excerpt the eight cuts
+measure **42.6, 50.9, 52.0, 52.9, 49.1, 52.1, 79.0, 86.8** -- every cut is a new picture, and nothing here needed fixing.
+What the measurement actually found is that a 2.37 s hold can read as two shots, which is a pace problem: the longest shot
+is the one the eye mistakes for a repeat.
 
 ### 67. A TIME IS NOT A WORD
 

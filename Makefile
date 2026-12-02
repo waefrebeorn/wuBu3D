@@ -668,6 +668,17 @@ coverage: coverage_tool
 coverage_tool: tools/coverage.c
 	$(CC) $(CFLAGS) -o coverage tools/coverage.c -lm
 
+# fresh: does every cut give the eye a new picture? Needs a clip and the shot durations, because the measurement is
+# between shot midpoints: make fresh FRESH_SRC=clip FRESH_SHOTS=shots.txt (built from TOON_SHOT durations, in frames).
+.PHONY: fresh
+FRESH_SRC ?= /opt/data/cache/scratch/film2_excerpt_v17.mp4
+FRESH_SHOTS ?= /tmp/shots_f2.txt
+fresh: shot_fresh
+	@ffmpeg -v error -i $(FRESH_SRC) -vf scale=90:160 -f rawvideo -pix_fmt gray - 2>/dev/null | ./shot_fresh 90 160 $(FRESH_SHOTS)
+
+shot_fresh: tools/shot_fresh.c
+	$(CC) $(CFLAGS) -o shot_fresh tools/shot_fresh.c
+
 # first_frame: the opening frame must be the picture, not a fade from black. Reuses LOOK_SRC (the excerpt) unless
 # FIRST_SRC is given.
 .PHONY: first_frame
