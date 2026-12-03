@@ -192,7 +192,11 @@
           "yaw": 25,
           "eye_y": 1.6,
           "cue": "green",
-          "why": "the green has to be behind him in the same frame as the word"
+          "why": "the green has to be behind him in the same frame as the word",
+          "to": [
+            -1.4,
+            0.6
+          ]
         }
       ]
     },

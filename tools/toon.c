@@ -569,15 +569,24 @@ int main(int argc, char **argv)
            orbited past it -- fourteen of fifteen shots in THE MARK rendered identical. Measured with
            WU_FORCE_YAW: 0 frontal, 90 profile, 180 the back of the head, so the rig turns; only the frame of
            reference was wrong. Now yaw 0 means "facing the camera" and 90 means "profile", whatever the angle. */
+        /* THE BODY HAS A WORLD ORIENTATION. It used to be derived from the lens -- lens_yaw + the authored offset,
+           corrected so it could never face away -- which means the actor had no orientation of his own: as the
+           camera orbited, he turned with it, and the only thing that appeared to move in the frame was the set
+           swinging around him. That is the wrong way round. A character stands at a place, facing a direction in
+           the world; the camera goes and finds him. A shot with his back to the lens is now a shot with his back to
+           the lens, because that is a blocking choice and the renderer must not overrule it.
+           WU_LENS_YAW=1 restores the old relative behaviour for comparison. */
         float lens_yaw = atan2f(c.eye.x - pa.x, c.eye.z - pa.z);
-        float ayaw = toon_yaw_to_lens(lens_yaw + sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z);
+        float ayaw = sh->ayaw;
+        { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') ayaw = toon_yaw_to_lens(lens_yaw + sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z); }
         { const char *fy = getenv("WU_FORCE_YAW"); if (fy) ayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
         if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
             fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
                     (double)((ayaw - sh->ayaw) * 57.2958f));
         /* the second actor's facing: the lead's rule, applied to him too */
         float lens_yaw_b = atan2f(c.eye.x - pb.x, c.eye.z - pb.z);
-        float byaw = toon_yaw_to_lens(lens_yaw_b + sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
+        float byaw = sh->byaw;   /* world orientation, same rule as the lead */
+        { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') byaw = toon_yaw_to_lens(lens_yaw_b + sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z); }
         toon_look_pair(A, pa, ayaw, B, pb, byaw);
         /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */
         shadow_contact_at(&f, &c, pa.x, pa.y + 0.02f, pa.z, 1.0f, 0.45f);
