@@ -487,13 +487,16 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, 2.16f), v3(0.52f, 0.38f, 0.26f), (const float[3]){ 0.34f, 0.26f, 0.20f }, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, 2.16f), v3(0.42f, 0.28f, 0.22f), (const float[3]){ 0.40f, 0.31f, 0.22f }, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.05f, 0.16f, 2.06f), v3(0.34f, 0.32f, 0.28f), (const float[3]){ 0.22f, 0.26f, 0.34f }, 1);
-            /* the platform fence behind everything, and its rail */
+            /* THE FENCE WAS IN FRONT OF THE CAST. It sat at z 1.34 while every mark stands at z 1.55, and the lens works
+               from the platform side, so the rail crossed the actor at hip height and cut his legs off in every shot of the
+               set -- the thing that reads as "he is standing behind a fence" is exactly that. A fence belongs behind the
+               waiting position, not between it and the camera: moved to 1.85, still on the platform, no longer in the way. */
             for (int i = 0; i < 9; ++i) {
                 float fx = -6.40f + 1.02f * (float)i;
-                film_street_box_quads(f, cam, &s->wall_tex, v3(fx, 0.48f, 1.34f), v3(0.08f, 0.96f, 0.08f), iron, 1);
+                film_street_box_quads(f, cam, &s->wall_tex, v3(fx, 0.48f, 1.85f), v3(0.08f, 0.96f, 0.08f), iron, 1);
             }
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.85f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.85f), v3(8.30f, 0.05f, 0.05f), iron, 1);
             if (getenv("WU_HIDE_A_PROPS")) return;
             /* PUDDLES. Rain drawn on the lens but not on the ground reads as scratches over a dry
                shot. These are flat pale quads on the ballast -- they catch the key and the practicals
@@ -670,7 +673,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             f->shadow.pcf = 2;
             f->shadow.pcf_texels = 1.0f;
             f->shadow_radius = 0.45f;
-            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 40.0f, 0.060f);   /* 0.35 tested: still 0 green pixels on the floor, so acne is not the cause -- reverted */
+            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 1024, 40.0f, 0.060f);   /* 0.35 tested: still 0 green pixels on the floor, so acne is not the cause -- reverted */
             node_free(sh.root);
         }
     }

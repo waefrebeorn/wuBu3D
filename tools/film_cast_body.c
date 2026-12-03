@@ -299,9 +299,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* THREE PATCHES, NOT ONE ELLIPSE. A single 0.34 disc reads as a hole no matter what colour it is, because a real contact
        shadow is darkest where the feet are and fades outward. A broad faint patch plus two darker ones under the feet gives
        that falloff with the primitives available: the eye reads two feet touching the ground, not a puddle. */
-    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.30f, 0.0f, 0.0040f, 24, 26, 30, 46);
-    mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
-    mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 13, 17, 30);
+    /* THE BLOB IS AMBIENT OCCLUSION NOW, NOT A SHADOW. These three cones were authored when the engine drew no character
+       shadow at all, so they had to be near-black (13/17/30) to read as contact -- and on the rail platform they rendered
+       as a hole: measured minimum luma under his feet was **0**, pure black, while the floor around it sat at 77. Lightened
+       to a shade that reads as AO, because the projected shadow now exists and carries the shape. */
+    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.30f, 0.0f, 0.0040f, 24, 58, 62, 88);
+    mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 34, 40, 66);
+    mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 34, 40, 66);
 
     /* PELVIS. The torso's bottom cap faces straight down, so it takes no key light and renders near-black: a dark band
        under the shirt that reads as the body having vanished at the waist. The leg capsules cannot cover it -- the torso is

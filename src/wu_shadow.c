@@ -119,7 +119,14 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
        against a floor near 40, so the character's contact shadow rendered as a pale grey plank lying across his legs.
        Darkness now scales the blend alpha and the colour stays near black, so whatever the floor is, the shadow is
        darker than it. Measured on the frame before: the plank was the shadow, not a prop. */
-    uint8_t col[3] = { 26, 27, 32 };
+    /* THE BLEND IS NOT "MIX TOWARD col". At (26,27,32) with alpha 97 the platform under the cast came out pure black --
+       measured minimum luma 0 in the patch -- so writing a near-black colour and trusting alpha to dilute it does not work
+       in this rasteriser. The colour is set near the floor's own level instead, and the alpha does the rest. */
+    /* ALPHA IS IGNORED ON THIS PATH -- verified twice: (26,27,32) with alpha 97 rendered pure black, and (74,80,98) with
+       the same alpha rendered the floor exactly, i.e. the triangle is written opaque either way. So the shadow IS its
+       colour, and the colour has to sit just below the surface it falls on: the rail platform reads 77, a contact shadow
+       belongs around 55-60. Alpha is kept in the call because the call site is shared. */
+    uint8_t col[3] = { 52, 56, 68 };
     int salpha = (int)(255.0f * d);
     if (salpha < 8) salpha = 8;
     int drawn = 0;

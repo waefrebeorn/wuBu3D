@@ -286,3 +286,22 @@ this session.
 **Correction to my own measurement:** "themark hair top row 0" was a **false positive**. The colour test for the cap matched
 the brown tree trunk at the top of the frame; the frame itself always had the head at ~24% with clean headroom. nine was the
 only film actually clipping, and it now sits at 6.1%. Successive zoomed frames confirmed both.
+
+## Fixed: the fence stood between the lens and the cast, and the contact shadow was a hole
+
+**The platform fence was in front of the actor.** It sat at z 1.34 while every mark stands at z 1.55 and the lens works from
+the platform side, so the rail crossed the cast at hip height and cut his legs off in every shot of the set — the "he is
+standing behind a fence" read is literally that. Moved to z 1.85, behind the waiting position.
+
+**Two planar shadows were drawn on one spot.** On a single-cast shot `pb` sits on `pa` and both projected silhouettes were
+composited, so a 38% darkening landed twice. The second is skipped unless it is genuinely elsewhere.
+
+**`shade_tri_x` ignores alpha on this path.** Verified twice: (26,27,32) with alpha 97 rendered the platform **pure black**
+(minimum luma 0 in the patch), and (74,80,98) with the *same* alpha rendered the floor exactly — the triangle is written
+opaque either way. So a planar shadow **is** its colour, and the colour has to sit just below the surface it falls on: the
+platform reads 77, so the shadow is (52,56,68). The near-black blob baked into the cast mesh at his feet was also authored
+for a renderer that drew no character shadow, and is lightened to an AO shade now that the projected one exists.
+
+Wrong turns on the way, recorded so they are not repeated: I chased the black patch as an acne artefact (bias 0.060 -> 0.200,
+no change), as z-fighting (bed 0.226 -> 0.248, no change), as the train's undercarriage (tint 0.11 -> 0.24, no change) and as
+the baked blob (colour change, no change), before disabling `shadow_planar` outright proved it in one render.
