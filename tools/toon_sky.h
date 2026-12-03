@@ -10,6 +10,7 @@
 
 /* Paint the sky band over f. t is the film clock: the cloud field drifts at 1% of a unit per second, which is
    why the plate can be cached across a shot. */
+void toon_sky_paint_night(Frame *f, float t, int night);
 void toon_sky_paint(Frame *f, float t);
 
 #endif /* TOON_SKY_H */

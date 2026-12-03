@@ -455,7 +455,7 @@ int main(int argc, char **argv)
         double pl0 = profL ? wu_now() : 0.0;
         frame_clear(&f, 34, 38, 46);
         glow_clear(&f);
-        if (!sh->night) toon_sky_paint(&f, t);
+        toon_sky_paint_night(&f, t, sh->night);   /* night is a mode of the sky, not an absence of one */
 
         FilmLightReq lr;
         lr.set = sh->set; lr.night = sh->night;

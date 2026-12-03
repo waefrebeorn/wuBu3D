@@ -38,6 +38,35 @@ static float sky_noise(float x, float y)
 static unsigned char *g_sky_buf = NULL;
 static int g_sky_w = 0, g_sky_rows = 0;
 
+/* THE HOUR IS A PROPERTY OF THE SKY. Night shots skipped this painter entirely, which left whatever the set did not
+   cover as bare backdrop -- a bright pale band above the rooftops in a film whose every line is about the lights going
+   out. Night is now a mode of the same cached field: a deep blue-black gradient with stars above the haze, no clouds. */
+static int g_sky_night = -1;
+
+static void sky_build_night(int w, int rows, int h)
+{
+    const float horizon = (float)h * 0.66f;
+    for (int y = 0; y < rows; ++y) {
+        float v = (float)y / horizon;
+        float r = 6.0f + 26.0f * powf(v, 1.6f);
+        float g = 8.0f + 32.0f * powf(v, 1.6f);
+        float b = 18.0f + 54.0f * powf(v, 1.5f);
+        for (int x = 0; x < w; ++x) {
+            float st = 0.0f;
+            if (v < 0.86f) {
+                float sx = sky_hash((float)x * 0.71f, (float)y * 0.83f);
+                if (sx > 0.9965f) st = 0.85f;
+                else if (sx > 0.9930f) st = 0.45f;
+                st *= 1.0f - v * 0.55f;
+            }
+            unsigned char *px = g_sky_buf + (y * w + x) * 3;
+            px[0] = (unsigned char)(r + (226.0f - r) * st);
+            px[1] = (unsigned char)(g + (232.0f - g) * st);
+            px[2] = (unsigned char)(b + (245.0f - b) * st);
+        }
+    }
+}
+
 static void sky_build(int w, int rows, int h)
 {
     const float horizon = (float)h * 0.66f;
@@ -65,18 +94,21 @@ static void sky_build(int w, int rows, int h)
     }
 }
 
-void toon_sky_paint(Frame *f, float t)
+void toon_sky_paint_night(Frame *f, float t, int night)
 {
     (void)t;
     if (!f || !f->w || !f->h) return;
     int rows = (int)((float)f->h * 0.66f + 0.5f);
-    if (!g_sky_buf || g_sky_w != f->w || g_sky_rows != rows) {
+    if (!g_sky_buf || g_sky_w != f->w || g_sky_rows != rows || g_sky_night != night) {
         free(g_sky_buf);
         g_sky_buf = malloc((size_t)f->w * (size_t)rows * 3);
         if (!g_sky_buf) { g_sky_w = g_sky_rows = 0; return; }
-        g_sky_w = f->w; g_sky_rows = rows;
-        sky_build(f->w, rows, f->h);
+        g_sky_w = f->w; g_sky_rows = rows; g_sky_night = night;
+        if (night) sky_build_night(f->w, rows, f->h);
+        else sky_build(f->w, rows, f->h);
     }
     for (int y = 0; y < rows; ++y)
         memcpy(f->rgb + (size_t)y * f->w * 3, g_sky_buf + (size_t)y * f->w * 3, (size_t)f->w * 3);
 }
+
+void toon_sky_paint(Frame *f, float t) { toon_sky_paint_night(f, t, 0); }

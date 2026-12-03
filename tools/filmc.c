@@ -205,6 +205,7 @@ typedef struct {
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
     char insert[16];
+    int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
 } ShotPlan;
 
 typedef struct {
@@ -228,6 +229,7 @@ typedef struct {
     float want;
     int line;
     char kind[12];
+    int night;
 } Shot;
 
 typedef struct {
@@ -647,6 +649,10 @@ static Film *film_load(const char *path)
     if (!beats || beats->t != J_ARR || beats->n == 0) { fprintf(stderr, "filmc: %s has no beats\n", path); exit(2); }
     f->beats = xmalloc(sizeof(Beat) * (size_t)beats->n);
     f->nbeats = beats->n;
+    /* THE HOUR IS PART OF THE DOCUMENT. The film is set after curfew -- the lines say the lights go out and the town goes
+       dark -- and every shot was emitted with night = 0, so the renderer painted a blue daytime sky over a story about
+       night. It is now a document field, defaulting per shot to the film's own hour. */
+    int doc_night = (int)j_num(root, "night", 0);
     double total_words = 0;
     for (int i = 0; i < beats->n; ++i) {
         JVal *b = beats->items[i];
@@ -685,6 +691,7 @@ static Film *film_load(const char *path)
                 }
                 const char *ins = j_str(sp, "insert", NULL);
                 if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
+                q->night = (int)j_num(sp, "night", doc_night);
             }
         }
         total_words += count_words(out->line);
@@ -991,6 +998,7 @@ static void make_shots(Film *f)
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
             s->pose_a = q->pose;
+            s->night = q->night;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
@@ -1071,10 +1079,10 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         Shot *s = &f->shots[i];
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, 0.050f, 40.000f,40.000f, 0.000f, %d, %d, 1, "
-                   "%d, 0.000f, 0, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
+                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->want);
+                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->night, s->want);
     }
     fprintf(o, "};\n\n");
 
