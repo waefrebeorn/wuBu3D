@@ -111,6 +111,24 @@ ahead projects below the bottom edge. The framing solver solves for the head and
 is in frame. The fix belongs there: a shot must be rejected (or the look target tilted down) when the actor's feet at y=0
 do not project inside the frame with margin. Every shot in every film needs re-checking against that rule once it exists.
 
+## Four probes, all zero: the ballast draw contributes nothing to any frame
+
+| probe | expected | measured |
+|---|---|---|
+| tint pure green (0,1,0) | green floor | **0 green pixels** in 720x1280 |
+| bed raised to y = 1.20 (at eye height) | green across frame | **0** |
+| UV repeat 12x4 -> 80x22 | different tiling | **0 of 921,600 bytes** |
+| bed split into 32 tiles, near-plane dropout per tile | front tiles draw | **1 tile reports a write, 0 green** |
+| shadow bias 0.060 -> 0.350 (acne hypothesis) | floor lights up | **0** |
+
+Tiling kept (1 quad -> 32 tiles is right on principle: `tex_tri` returns if ANY vertex is behind the near plane, and a
+32x9 m bed straddles the camera on every shot standing on it, so one quad can never survive). It changed 197 bytes of
+2.76 MB, i.e. nothing. Bias reverted to 0.060 -- it was not acne.
+
+So five hypotheses are dead: framing, occlusion, tint, UV inertness, shadow acne. What is left is that the pixels never
+get written at all. Next step is instrumentation at the right place: count actual writes inside `tex_tri` rather than the
+`written` counter, and print the near-plane test for the exact tile vertices in shot 5.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two

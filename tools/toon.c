@@ -320,6 +320,23 @@ int main(int argc, char **argv)
                 look[0] += wdx * u; look[2] += wdz * u;
             }
         }
+        /* THE GROUND CONTACT POINT MUST BE IN THE FRAME. Measured: the ballast bed tinted pure green produced 0 green
+           pixels in a whole 720x1280 frame, because the lens aims at a face from 6 m and the ground a few metres ahead
+           projects below the bottom edge. A shot whose subject has no visible ground under him stands in a void, and
+           nothing done to the ground can fix that. Guidance for 9:16 is explicit: the tall frame defaults to
+           head-to-waist and you have to leave canvas for the feet. So aim lower until they are inside it. */
+        {
+            float ly = look[1];
+            V3 fp = v3(sh->ax, 0.0f, sh->az);
+            for (int it = 0; it < 20; ++it) {
+                Cam t = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], ly, look[2]), sh->fov, RW, RH);
+                float px, py, pz;
+                cam_project(&t, cam_view(&t, fp), &px, &py, &pz);
+                if (py < (float)RH * 0.97f) break;
+                ly -= 0.08f;
+            }
+            look[1] = ly;
+        }
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
         /* AIM BY MEASUREMENT, not by authored numbers. Every camera experiment this project tried in the builder

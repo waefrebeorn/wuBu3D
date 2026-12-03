@@ -296,10 +296,23 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
         /* 1 cm above the generic strips for the same reason as the city road: at y=0 the strips are drawn first
            and win the depth test, so the ballast never appeared and the rail ground rendered as their white tile. */
-        V3 bed[4] = { v3(-16, 0.01f, 3.0f), v3(16, 0.01f, 3.0f), v3(16, 0.01f, -6.0f), v3(-16, 0.01f, -6.0f) };
-        { int w = tex_quad_uv(f, cam, &s->floor_tex, bed, v3(0, 1, 0), ballast, 1, 0, 0, 12.0f, 4.0f);
-          if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed quads written %d  tex %dx%d px=%p\n", w, s->floor_tex.w,
-                                               s->floor_tex.h, (void*)s->floor_tex.px); }
+        /* A FLOOR THE SIZE OF THE SET IS DROPPED, NOT CLIPPED. tex_tri returns the moment any vertex is behind the near
+           plane, and it says so: "no near clipping: a card, not a wall". A 32x9 m bed whose corners straddle the camera
+           on every shot standing on it therefore rasterises to nothing. Measured three ways: tinted pure green it gave
+           0 green-dominant pixels in a whole 720x1280 frame; raised to eye height, still 0; and a 6.7x change to its UV
+           repeat changed 0 bytes. Tiling it fixes that without touching the rasteriser -- each 4 x 2.25 m tile behind the
+           lens is dropped on its own and the ones in front still draw. */
+        int bedw = 0;
+        for (int bz = 0; bz < 4; ++bz)
+            for (int bx = 0; bx < 8; ++bx) {
+                float x0 = -16.0f + (float)bx * 4.0f, z0 = 3.0f - (float)bz * 2.25f;
+                V3 tile[4] = { v3(x0, 0.01f, z0), v3(x0 + 4.0f, 0.01f, z0),
+                               v3(x0 + 4.0f, 0.01f, z0 - 2.25f), v3(x0, 0.01f, z0 - 2.25f) };
+                bedw += tex_quad_uv(f, cam, &s->floor_tex, tile, v3(0, 1, 0), ballast, 1,
+                                    (float)bx * 1.5f, (float)bz * 1.0f, 1.5f, 1.0f);
+            }
+        if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed tiles drawn %d of 32  tex %dx%d\n", bedw,
+                                            s->floor_tex.w, s->floor_tex.h);
         for (int i = 0; i < 26; ++i) {
             float x = -9.0f + 0.72f * (float)i;
             film_street_box_quads(f, cam, &s->floor_tex, v3(x, 0.07f, -0.30f), v3(0.20f, 0.14f, 2.10f), sleeper, 1);
@@ -571,7 +584,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             f->shadow.pcf = 2;
             f->shadow.pcf_texels = 1.0f;
             f->shadow_radius = 0.45f;
-            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 40.0f, 0.060f);
+            shadow_build(f, &sh, f->lights[0], v3(0.0f, 1.5f, -2.0f), 256, 40.0f, 0.060f);   /* 0.35 tested: still 0 green pixels on the floor, so acne is not the cause -- reverted */
             node_free(sh.root);
         }
     }
