@@ -13,6 +13,7 @@
  *
  * Exit status: 0 all checks pass, 1 a check failed, 2 the film could not be read.
  */
+#include "../src/wu_film.h"   /* FilmSky: the document now carries a backdrop, and these constants must match the renderer */
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -184,6 +185,14 @@ static double j_num(const JVal *o, const char *key, double dflt)
     return (v && v->t == J_NUM) ? v->num : dflt;
 }
 
+/* element i of an array value, which the scalar helpers cannot reach */
+static double j_arr_num(const JVal *v, int i, double dflt)
+{
+    if (!v || v->t != J_ARR || i < 0 || i >= v->n) return dflt;
+    JVal *e = v->items[i];
+    return (e && e->t == J_NUM) ? e->num : dflt;
+}
+
 static const char *j_str(const JVal *o, const char *key, const char *dflt)
 {
     JVal *v = j_get(o, key);
@@ -258,6 +267,7 @@ typedef struct {
     int nshots;
     int fails;
     int rain;                /* the document's weather: 1 when "weather" names rain */
+    FilmSky sky;             /* the document's backdrop; zero = the set's clear colour */
 } Film;
 
 static void check(Film *f, int *fails, const char *fmt, ...);
@@ -678,6 +688,30 @@ static Film *film_load(const char *path)
        dark -- and every shot was emitted with night = 0, so the renderer painted a blue daytime sky over a story about
        night. It is now a document field, defaulting per shot to the film's own hour. */
     int doc_night = (int)j_num(root, "night", 0);
+    /* THE SKY IS A FILM KEY, and until now the film format could not say it. `FilmSky` and `sky_apply` both existed and
+       `film_light_sky` read `shot->sky`, but nothing in the document reached that field: every shot of every film carried a
+       zeroed record, so the pass never ran and every film rendered against the set's flat clear colour -- a flat navy band
+       where the sky should be. Parsed here once for the film, emitted as a constant, copied into the shot record. */
+    memset(&f->sky, 0, sizeof f->sky);
+    {
+        JVal *sk = j_get(root, "sky");
+        if (sk && sk->t == J_OBJ) {
+            f->sky.on = (int)j_num(sk, "on", 1);
+            f->sky.strength = (float)j_num(sk, "strength", 1.0);
+            for (int k = 0; k < 3; ++k) {
+                f->sky.zenith[k]  = (float)j_arr_num(j_get(sk, "zenith"), k, 0.0);
+                f->sky.horizon[k] = (float)j_arr_num(j_get(sk, "horizon"), k, 0.0);
+                f->sky.ground[k]  = (float)j_arr_num(j_get(sk, "ground"), k, 0.0);
+                f->sky.sun[k]     = (float)j_arr_num(j_get(sk, "sun"), k, 0.0);
+                f->sky.sun_col[k] = (float)j_arr_num(j_get(sk, "sun_col"), k, 0.0);
+            }
+            f->sky.gamma = (float)j_num(sk, "gamma", 1.0);
+            f->sky.sun_radius = (float)j_num(sk, "sun_radius", 0.02);
+            f->sky.sun_soft = (float)j_num(sk, "sun_soft", 0.01);
+            f->sky.glow = (float)j_num(sk, "glow", 0.0);
+            f->sky.glow_pow = (float)j_num(sk, "glow_pow", 4.0);
+        }
+    }
     double total_words = 0;
     for (int i = 0; i < beats->n; ++i) {
         JVal *b = beats->items[i];
@@ -1071,6 +1105,19 @@ static void make_shots(Film *f)
                "random panning around a face" it looks like. A plan that names a second mark gets a moving shot. */
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
+            /* YAW IS BAKED INTO THE WORLD HERE, ONCE, FROM THE LENS THE SHOT ALREADY HAS. The document keeps
+               saying "0 = facing the lens" because that is what a writer can reason about; the header carries an
+               absolute orientation, because a body in a 3-D scene has one. Computing it at render time meant the
+               actor turned whenever the camera moved -- the set appeared to swing around him and he never occupied
+               a place. Baking it costs nothing for a locked camera and is the whole difference for a travelling
+               one, and a shot with a walk now keeps one facing while he moves along it. */
+            {
+                double lx = 0.5 * ((double)s->ax + (double)s->bx), lz = 0.5 * ((double)s->az + (double)s->bz);
+                (void)lx; (void)lz;
+                double lyaw = atan2((double)s->eye[0] - (double)s->ax, (double)s->eye[2] - (double)s->az);
+                double wyaw = lyaw + (double)q->yaw_deg * 3.14159265358979 / 180.0;
+                s->yaw_deg = (float)(wyaw * 180.0 / 3.14159265358979);
+            }
             s->pose_a = q->pose;
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
@@ -1179,6 +1226,18 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n"
                "} ToonShot;\n\n"
                "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
+    fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
+               "%.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff };\n",
+            f->sky.on, f->sky.strength,
+            f->sky.zenith[0], f->sky.zenith[1], f->sky.zenith[2],
+            f->sky.horizon[0], f->sky.horizon[1], f->sky.horizon[2],
+            f->sky.ground[0], f->sky.ground[1], f->sky.ground[2],
+            f->sky.gamma,
+            f->sky.sun[0], f->sky.sun[1], f->sky.sun[2],
+            f->sky.sun_radius, f->sky.sun_soft,
+            f->sky.sun_col[0], f->sky.sun_col[1], f->sky.sun_col[2],
+            f->sky.glow, f->sky.glow_pow);
+    fprintf(o, "#define TOON_SKY_ON %d\n\n", f->sky.on);
 
     /* THE MOTIVE TABLE. Framing tells you where the camera is; this says why it cut. It is emitted before the shot table
        and in the same order, so a checker can line them up by index and fail a cut that cannot state its reason. */

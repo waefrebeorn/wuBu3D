@@ -238,3 +238,22 @@ left in for bisecting.
 
 **And the "black band" I spent the longest on was the caption's own outline** in rows 908-984: it survived hiding the set AND
 hiding the actor, and zooming showed the black in the type. Recorded so it is not chased again.
+
+## Fixed: film documents could not carry a sky (and the sky pass had no caller in the TOON pipeline)
+
+`FilmSky` (13 fields), `sky_from_film` and `sky_apply` all existed, `film_light_sky` read `shot->sky`, and `film_draw` called
+the pass — but no film document could express a backdrop (`filmc` had no `sky` key at all), so `shot->sky` was a zeroed record
+in every film ever built and the pass never ran. The TOON films additionally never go through `film_draw`, so even a filled
+record would have been ignored: `sky_apply` had no caller in that pipeline.
+
+Now: `filmc` parses an optional film-level `sky` object (zenith/horizon/ground/gamma/sun/sun_radius/sun_soft/sun_col/glow/
+glow_pow/strength), emits a `TOON_SKY` constant plus `TOON_SKY_ON`, and `toon.c` sets `fs.sky` on every shot and calls
+`sky_apply` after the set is drawn (it only fills pixels the depth buffer leaves empty).
+
+Measured on shot 8 of notforme, rows 5/60/140/220 mean luma: **50.8 / 50.9 / 50.9 / 50.7 (flat, std 4.2)** before, and
+**42.7 / 43.6 / 43.6 / 46.4** after — a real vertical gradient with the horizon brighter than the zenith.
+
+**REGENERATOR DRIFT, unresolved and important:** rebuilding `tools/notforme_script.h` from `films/notforme.json` with a fresh
+`filmc` changes `TOON_TOTAL` from **29.011f to 60.673f** and rewrites 629 lines. The checked-in headers are stale against
+their documents by roughly half the film. I did not take that regeneration as a side effect of adding a sky: the two lines
+were inserted into the existing header, and the drift is recorded here as its own defect.

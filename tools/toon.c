@@ -26,6 +26,7 @@ the failure mode; the envelope is measured, so it does both.
 #include "../src/wu_glow.h"
 #include "../src/wu_y4m.h"
 #include "../src/wu_shadow.h"
+#include "../src/wu_sky.h"
 #include "../src/wu_text.h"
 
 /* The projected silhouette is OFF by default. It draws the whole body flattened onto the road and, at the near-vertical
@@ -297,6 +298,12 @@ int main(int argc, char **argv)
         const ToonShot *sh = &shc;
         FilmShot fs;
         if (!film_shot(fl, fr.shot, &fs)) break;
+#if TOON_SKY_ON
+        /* THE BACKDROP COMES FROM THE DOCUMENT. FilmSky and sky_apply both existed and no film could reach them: the shot
+           record's sky was always zero, so the pass never ran. It is parsed from the film JSON, emitted beside the shot
+           table, and set here for every shot of the film. */
+        fs.sky = TOON_SKY;
+#endif
 
         float u = fr.local / (sh->dur > 0 ? sh->dur : 1.0f);
         /* MEASURED: the references change 45.5 (mean abs frame difference at 180x320, 2 fps) inside a shot; our films
@@ -698,6 +705,18 @@ int main(int argc, char **argv)
             now (its self-shadow was the blocky mess), so this is the only shadow he has and it is the thing that
             stops him floating. */
         int outdoor_set = 0; (void)outdoor_set;
+#if TOON_SKY_ON
+        /* THE SKY PASS HAD NO CALLER IN THIS PIPELINE. sky_apply is wired in film_draw, which the TOON films do not use, so
+           every frame of every TOON film rendered against the set's flat clear colour even once the document could carry a
+           backdrop. Called after the set is drawn and before the overlays: it only fills pixels the depth buffer leaves
+           empty, so a building or a train still occludes it. Measured on a frame before this call: rows 5/60/140/220 all
+           came back at 50.8-50.9 mean with 4.2 std -- a flat band with no gradient at all. */
+        if (fs.sky.on > 0) {
+            Sky sk;
+            SkyStats sst;
+            if (sky_from_film(&fs.sky, &sk)) sky_apply(&f, &c, &sk, &sst);
+        }
+#endif
         double ptv = prof ? wu_now() : 0.0;   /* overlay: planar shadows, titles, captions, fade */
         /* The shadow plane sat 3.6 cm above the road. That lift was there to stop the projected silhouette fighting the
            pavement, but a shoe is thinner than a shoe-and-a-bit, so the figure stood on a shadow it was not touching:

@@ -1,4 +1,17 @@
 {
+  "sky": {
+    "strength": 1.0,
+    "zenith":  [10, 12, 22],
+    "horizon": [46, 52, 74],
+    "ground":  [24, 27, 36],
+    "gamma": 1.25,
+    "sun": [0.25, 0.30, -0.92],
+    "sun_radius": 0.018,
+    "sun_soft": 0.010,
+    "sun_col": [206, 212, 226],
+    "glow": 0.55,
+    "glow_pow": 7.0
+  },
   "register": "label",
   "width": 720,
   "height": 1280,
