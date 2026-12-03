@@ -212,6 +212,7 @@ typedef struct {
 
 typedef struct {
     char *name, *register_name, *text, *voice_wav;
+    int lines_loaded;
     int w, h;
     double seconds;          /* measured voice length, or the estimate */
     double wps;
@@ -275,6 +276,31 @@ static void uppercase_into(char *dst, size_t cap, const char *src)
     size_t i = 0;
     for (; src[i] && i + 1 < cap; ++i) dst[i] = (char)toupper((unsigned char)src[i]);
     dst[i] = 0;
+}
+
+/* THE LINE TIMES COME FROM THE VOICE, NOT FROM A DISTRIBUTION. filmsay measured every line it spoke and wrote the
+   result to lines.txt; filmc used to re-derive the same numbers from the total length and the word counts, which put
+   each line a few hundred milliseconds off the audio. Word assignment then matched almost nothing -- the header came out
+   with 3 words in a 154-word film -- and the renderer fell back to whole-line captions. Reading the manifest removes the
+   guess: line start, duration and gap are the ones the synthesiser produced. */
+static int load_lines_file(Film *f, const char *path)
+{
+    FILE *fh = fopen(path, "r");
+    if (!fh) { fprintf(stderr, "filmc: cannot read %s\n", path); return 0; }
+    char line[1024];
+    int n = 0;
+    while (fgets(line, sizeof line, fh)) {
+        int idx = -1;
+        double t0 = 0, dur = 0, gap = 0;
+        if (sscanf(line, "%d %lf %lf %lf", &idx, &t0, &dur, &gap) != 4) continue;
+        if (idx < 0 || idx >= f->nbeats) continue;
+        f->beats[idx].t0 = t0;
+        f->beats[idx].dur = dur;
+        f->beats[idx].gap = gap;
+        n++;
+    }
+    fclose(fh);
+    return n;
 }
 
 static int load_words_file(Film *f, const char *path)
@@ -479,6 +505,16 @@ static float *envelope_from_wav(const char *path, int env_n, int *got)
 /* ------------------------------------------------------------------ layout */
 static void timeline(Film *f, double voice_seconds)
 {
+    if (f->lines_loaded) {
+        /* the manifest is the timeline; just take its end as the film's length */
+        double end = 0;
+        for (int i = 0; i < f->nbeats; ++i) {
+            double e = f->beats[i].t0 + f->beats[i].dur + f->beats[i].gap;
+            if (e > end) end = e;
+        }
+        f->seconds = end;
+        return;
+    }
     /* the voice length, if known, is distributed over the lines in proportion to their word counts; the gaps are the
        script's, unchanged. Without a measured length the estimate is words / words-per-second. */
     double total_words = 0;
@@ -611,7 +647,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "usage: filmc <film.json> <out.h> [--words words.txt] [--voice voice.wav] [--seconds n] [--check]\n");
+        fprintf(stderr, "usage: filmc <film.json> <out.h> [--lines lines.txt] [--words words.txt] [--voice voice.wav] [--seconds n] [--check]\n");
         return 1;
     }
     Film *f = film_load(argv[1]);
@@ -622,6 +658,9 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--words") && i + 1 < argc) words = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "--voice") && i + 1 < argc) f->voice_wav = argv[++i];
+        else if (!strcmp(argv[i], "--lines") && i + 1 < argc) {
+            if (load_lines_file(f, argv[++i]) > 0) f->lines_loaded = 1;
+        }
         else if (!strcmp(argv[i], "--check")) only_check = 1;
     }
     if (words && load_words_file(f, words) == 0)

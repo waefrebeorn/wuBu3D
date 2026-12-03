@@ -65,8 +65,15 @@ static int g_planar_shadow = 0;
 static const char *film_word_at(float t)
 {
 #ifdef TOON_WORD_N
+    /* A WORD HOLDS UNTIL THE NEXT ONE STARTS. The word track is one entry per spoken word with a short gap between them,
+       and a lookup that returns nothing in that gap blinks the caption off for two or three frames between every word --
+       at 39.3 s the last line's blank fell on a sampled frame and the gate read it as a missing caption. The lane keeps
+       a word on screen until the next word begins, so the gap belongs to the word before it. */
     for (int i = 0; i < TOON_WORD_N; ++i) {
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
+            return TOON_WORD[i].text;
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t1
+            && (i + 1 >= TOON_WORD_N || t < TOON_WORD[i + 1].t0))
             return TOON_WORD[i].text;
     }
 #else
