@@ -204,6 +204,7 @@ typedef struct {
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
+    int has_mark;
     float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
     float eye_y;             /* camera height for an insert; 0 = the object's own height + 0.35 */
     int has_eye_y;
@@ -680,7 +681,7 @@ static Film *film_load(const char *path)
                 q->set = (int)j_num(sp, "set", 0);
                 JVal *mk = j_get(sp, "mark");
                 if (mk && mk->t == J_ARR && mk->n == 2) {
-                    q->mark[0] = (float)mk->items[0]->num;
+                    q->has_mark = 1; q->mark[0] = (float)mk->items[0]->num;
                     q->mark[1] = (float)mk->items[1]->num;
                 }
                 JVal *to = j_get(sp, "to");
@@ -1019,6 +1020,15 @@ static void make_shots(Film *f)
             /* THE MARK GOES INTO THE ROW. Without it every planned shot kept the default mark (0,0) while the lens
                looked at the plan's look point, so the actor stood 2.2 m behind where the camera was aimed and the
                framing solver reported him off-frame on 12 of 18 shots. */
+            /* A CUTAWAY MUST STILL KNOW WHERE THE ACTOR IS. With no mark an insert defaulted to the world origin,
+               which on the rail set is 3.3 m from the signal: the boy stood in the right of frame during a shot of
+               the lamp head, which is exactly the continuity the line claims. */
+            if (q->insert[0] && q->has_look && !q->has_mark && f->nshots > 1) {
+                const Shot *pr = &f->shots[f->nshots - 2];
+                q->mark[0] = pr->bx; q->mark[1] = pr->bz;
+                q->to[0] = q->mark[0]; q->to[1] = q->mark[1];
+                q->has_to = 0; q->pose = pr->pose_a;
+            }
             s->ax = q->mark[0];
             s->az = q->mark[1];
             /* A SHOT WITH NO WALK TARGET IS A STATUE. The engine walks a figure from (ax,az) to (bx,bz); with the two
@@ -1037,7 +1047,19 @@ static void make_shots(Film *f)
                 float lx = q->look[0], ly = q->look[1], lz = q->look[2];
                 float e2[3], l2[3], w2 = 0.0f;
                 /* size is a fraction of the OBJECT's height for a cutaway, and of a 2 m actor otherwise */
-                cam_at(lx, lz, q->ang, q->size * (q->insert_h / 2.0f), e2, l2, &w2);
+                {
+                    /* the class distance is along the LINE OF SIGHT, and eye_y then moves the lens vertically, so the
+                       horizontal leg has to be solved rather than handed to cam_at: aiming a 1.9 m lens at a 3.2 m
+                       head otherwise gave a 0.16 m offset and a near-vertical look up the mast. */
+                    float d_total = q->insert_h / (2.0f * 0.36397f * (q->size > 0.05f ? q->size : 0.05f));
+                    float dy = (q->has_eye_y ? q->eye_y : (ly + 0.35f)) - ly;
+                    float leg = d_total * d_total - dy * dy;
+                    float dh = (leg > 0.04f) ? sqrtf(leg) : 0.2f;
+                    float ar = (float)(q->ang * 3.14159265 / 180.0);
+                    e2[0] = lx + sinf(ar) * dh;
+                    e2[1] = lz + cosf(ar) * dh;
+                    w2 = (int)(2.0f * 57.2958f * atanf(dh / (2.0f * 0.36397f)));
+                }
                 s->eye[0] = e2[0];
                 /* AN INSERT AT THE OBJECT'S OWN HEIGHT LOOKS DOWN THE PLATFORM: aimed level from 3.5 m up, the ground
                    is below the frame and the actor's head sits on the bottom edge. eye_y puts the lens on the ground
