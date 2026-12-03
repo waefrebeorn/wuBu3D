@@ -57,6 +57,26 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         return rig;
     }
 
+    if (r->set == WU_SET_CITY && r->night) {
+        /* NIGHT ON MAIN STREET. The city branch below is a daylight rig and it never looked at the hour, so a night shot
+           got a sunlit street under a bright blue clear and only the palette changed -- "night mode in a video game", which
+           is what the man said. Night here is: a near-black blue clear, a weak cool moon key, almost no sky fill, and the
+           street's own lamps doing the work of lighting it. */
+        frame_clear(f, 30, 38, 58);      /* the reference night sky is a visible blue-grey, not black: at 9/12/22 the
+                                            street read as a void with a face floating in it */
+        glow_clear(f);
+        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 1.45f, 0.34f,
+                        v3(0.62f, 0.70f, 0.98f),    /* moon */
+                        v3(0.28f, 0.35f, 0.58f),    /* sky */
+                        v3(0.50f, 0.58f, 0.82f));   /* rim from the sky */
+        rig_add(rig, v3(0.0f, -0.5f, -3.0f), 1.60f, v3(0.22f, 0.23f, 0.28f));   /* cold asphalt bounce */
+        f->fogd = 0.004f; f->fogh = 0.05f; f->fogc = v3(0.09f, 0.11f, 0.18f);
+        f->amb_sky      = v3(0.24f, 0.28f, 0.42f);
+        f->amb_ground   = v3(0.14f, 0.14f, 0.18f);
+        f->shadow_floor = 0.35f;
+        return rig;
+    }
+
     if (r->set == WU_SET_CITY) {
         /* DAYLIGHT, NEUTRAL. The woodland's daylight is tuned for green: a grass bounce and a canopy. A street is
            asphalt, concrete and glass, so the bounce is grey, the sky is paler and the haze is the colour of distance

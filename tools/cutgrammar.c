@@ -172,7 +172,32 @@ int main(int argc, char **argv)
     /* THE TRAVEL FLOOR IS 2.5 m, NOT 6. A 40 degree lens at 5 m sees about 2 m across, so a long traverse cannot be held
        in one shot -- the lane cuts instead, and the cut carries him further along. What matters is that the figure is
        seen in motion (walks >= 3) or that the cuts move him (moved >= 6), not that any single shot covers six metres. */
-    int action_ok = ((walks >= 3 || moved >= 6) && walked >= 2.5 && pct >= 50.0);
+    /* THE MOTIVE: does every cut say why it is there? The reference skill's shot breakdown has a "reason to cut" column
+       and mine had none, so a cut could be geometrically legal and still arbitrary. This counts the shots whose plan
+       states a cue and a reason. */
+    int nshots_m = 0, n_mot = 0;
+    {
+        FILE *h = fopen(argv[1], "r");
+        if (h) {
+            char l2[1024];
+            int inm = 0;
+            while (fgets(l2, sizeof l2, h)) {
+                if (strstr(l2, "TOON_MOTIVE[")) { inm = 1; continue; }
+                if (inm && !strncmp(l2, "};", 2)) break;
+                if (!inm) continue;
+                char cue[64] = { 0 }, why[256] = { 0 };
+                if (sscanf(l2, " { \"%63[^\"]\", \"%255[^\"]\" }", cue, why) == 2) {
+                    nshots_m++;
+                    if (cue[0] && why[0]) n_mot++;
+                }
+            }
+            fclose(h);
+        }
+    }
+    printf("  motive: %d of %d shots state a cue and a reason\n", n_mot, nshots_m);
+    int motive_ok = (nshots_m > 0) ? (n_mot * 100 >= nshots_m * 80) : 0;
+
+    int action_ok = ((walks >= 3 || moved >= 6) && walked >= 2.5 && pct >= 50.0) && motive_ok;
     printf("  setups %d, inserts %d, size classes %d, azimuth arc holding 75 %% %.1f deg\n",
            n - inserts, inserts, classes, arc75 > 1e8 ? 0.0 : arc75);
     printf("  sectors");

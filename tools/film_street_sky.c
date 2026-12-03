@@ -33,8 +33,15 @@ static void cloud_puff(Frame *f, Cam *cam, const Tex *t, float side, float out, 
     }
 }
 
+/* THE CLOUDS WERE THE DAYLIGHT. Turning the shot's hour to night only changed the lights and the palette; this file still
+   painted white cumulus into every street frame, so a story about the lights going out played under a bright sky with a
+   dark tint on the buildings -- "night mode in a video game". The clouds now belong to the hour like everything else. */
+static int g_night = 0;
+void film_set_night(int on) { g_night = on ? 1 : 0; }
+
 void film_street_sky(Frame *f, Cam *cam, const Tex *t)
 {
+    if (g_night) return;   /* no cumulus at night; the sky is the night gradient from toon_sky.c */
     /* sky: two sheets of depth, so the rooflines are cut by cloud and the cloud behind it is a shade cooler */
     {
         /* FACE NORTH-WEST AND BRIGHT. As 0.97 white against a blue sky the clouds rendered lilac -- the ambient is sky-blue and

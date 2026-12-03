@@ -484,6 +484,7 @@ int main(int argc, char **argv)
            receive none; a flat-lit figure with a clean contact shadow reads better in this style. */
         const int prof = getenv("WU_PROF") != NULL;
         double pt0 = prof ? wu_now() : 0.0;
+        film_set_night(sh->night);
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
         double pt1 = prof ? wu_now() : 0.0;
 

@@ -205,6 +205,8 @@ typedef struct {
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
     char insert[16];
+    char cue[32];            /* the word this shot must start on, from the picture's own script */
+    char why[96];            /* why the cut happens here -- the column the reference skill has and mine did not */
     int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
 } ShotPlan;
 
@@ -692,6 +694,10 @@ static Film *film_load(const char *path)
                 const char *ins = j_str(sp, "insert", NULL);
                 if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
                 q->night = (int)j_num(sp, "night", doc_night);
+                const char *cue = j_str(sp, "cue", NULL);
+                if (cue) snprintf(q->cue, sizeof q->cue, "%s", cue);
+                const char *why = j_str(sp, "why", NULL);
+                if (why) snprintf(q->why, sizeof q->why, "%s", why);
             }
         }
         total_words += count_words(out->line);
@@ -958,7 +964,20 @@ static void make_shots(Film *f)
             for (int k = 0; k < b->nplan - 1 && nb < 7; ++k) {
                 acc += b->plan[k].dur * k_scale;
                 double snapped = acc;
-                if (b->nwords > 0) {
+                /* IF THE NEXT SHOT NAMES ITS CUE, THE CUT GOES TO THAT WORD. Snapping to the nearest onset is right for a
+                   cut with no motive written down; a cut that says "this shot starts on the word MINE" should land on
+                   MINE even when another word's onset is nearer. */
+                int cue_used = 0;
+                if (b->plan[k + 1].cue[0] && b->nwords > 0) {
+                    for (int w = 0; w < b->nwords; ++w) {
+                        if (!strcasecmp(b->words[w].w, b->plan[k + 1].cue)) {
+                            double t = b->words[w].t0;
+                            if (t > 0.08 && t < b->dur - 0.08) { snapped = t; cue_used = 1; }
+                            break;
+                        }
+                    }
+                }
+                if (!cue_used && b->nwords > 0) {
                     double best = 1e9;
                     for (int w = 0; w < b->nwords; ++w) {
                         double d = fabs(b->words[w].t0 - acc);
@@ -1073,6 +1092,22 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n"
                "} ToonShot;\n\n"
                "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
+
+    /* THE MOTIVE TABLE. Framing tells you where the camera is; this says why it cut. It is emitted before the shot table
+       and in the same order, so a checker can line them up by index and fail a cut that cannot state its reason. */
+    fprintf(o, "typedef struct { const char *cue, *why; } ToonMotive;\n");
+    fprintf(o, "static const ToonMotive TOON_MOTIVE[%d] = {\n", f->nshots);
+    {
+        int idx = 0;
+        for (int i = 0; i < f->nbeats; ++i)
+            for (int k = 0; k < f->beats[i].nplan; ++k) {
+                if (idx >= f->nshots) break;
+                fprintf(o, "    { \"%s\", \"%s\" },\n", f->beats[i].plan[k].cue, f->beats[i].plan[k].why);
+                idx++;
+            }
+        while (idx++ < f->nshots) fprintf(o, "    { \"\", \"\" },\n");
+    }
+    fprintf(o, "};\n\n");
 
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
     for (int i = 0; i < f->nshots; ++i) {
