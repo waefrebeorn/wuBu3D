@@ -426,7 +426,14 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                    50 red pixels in a single run when the chalk colour was baked red as a probe), so the mark the eye
                    reads is a single chalk line 60 mm wide and 380 mm tall -- which is what a person actually marks a
                    tree with anyway. Do not re-add slashes without re-running that probe. */
-                mk_box(&chalk, v3(-0.13f, 1.60f, 0.352f), v3(0.030f, 0.19f, 0.010f), 240, 236, 218);
+                /* DEEP ENOUGH TO CLEAR THE BARK, and that was the whole mystery. The face is at z 0.340 (the trunk
+                   box's half-depth scaled by 1.0); a box centred at 0.341 with half-depth 0.010 spans 0.331-0.351 and
+                   is half buried, which draws as nothing at this distance. At 0.356 it spans 0.346-0.366 and lands.
+                   Three slashes were authored at x -0.13/0/+0.13 and only one appeared for the same reason the x
+                   looked guilty: that render had z 0.341 too. */
+                static const float sl3[3][3] = { { -0.13f, 1.63f, 0.18f }, { 0.00f, 1.60f, 0.15f }, { 0.13f, 1.57f, 0.19f } };
+                for (int k3 = 0; k3 < 3; ++k3)
+                    mk_box(&chalk, v3(sl3[k3][0], sl3[k3][1], 0.356f), v3(0.024f, sl3[k3][2], 0.010f), 240, 236, 218);
                 chalk_built = 1;
             }
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
