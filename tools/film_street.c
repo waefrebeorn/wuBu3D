@@ -175,14 +175,27 @@ static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float 
            fan stacked twelve additions on the centre pixel and blew out to white. The round silhouette comes from
            the shaded socket ring behind it, and the aperture is a 45-degree diamond so it does not read as a square
            pasted on a disc. */
-        float d = 0.088f;
-        V3 aq[4] = { v3(x, y + d, z + 0.002f), v3(x + d, y, z + 0.002f),
-                     v3(x, y - d, z + 0.002f), v3(x - d, y, z + 0.002f) };
-        tex_quad_emit(f, cam, t, aq, n, tint, 0);
+        /* A CIRCLE, BUILT FROM WEDGES. A diamond reads as a rotated square pasted on a disc. The
+           buffer adds emission per triangle, so the fan is safe as long as each wedge carries
+           1/12 of the intensity: twelve wedges sum to the intended brightness at the centre and
+           the silhouette is round. Verified on the encoded frame, not on the intent. */
+        const int NW = 12;
+        float rr = 0.088f;
+        for (int i = 0; i < NW; ++i) {
+            float a0 = 6.2831853f * (float)i / (float)NW;
+            float a1 = 6.2831853f * (float)(i + 1) / (float)NW;
+            V3 wq[4] = { v3(x, y, z + 0.002f),
+                         v3(x + rr * cosf(a0), y + rr * sinf(a0), z + 0.002f),
+                         v3(x + rr * cosf(a1), y + rr * sinf(a1), z + 0.002f),
+                         v3(x, y, z + 0.002f) };
+            float wt[3] = { tint[0] / (float)NW, tint[1] / (float)NW, tint[2] / (float)NW };
+            tex_quad_emit(f, cam, t, wq, n, wt, 0);
+        }
+        /* the filament hot spot stays a small quad: it is meant to read as a point of white */
         const float hot[3] = { r * 0.45f + 0.55f, g * 0.45f + 0.55f, b * 0.45f + 0.55f };
-        float hd2 = 0.030f;
-        V3 hq[4] = { v3(x - 0.012f, y + 0.030f + hd2, z + 0.004f), v3(x - 0.012f + hd2, y + 0.030f, z + 0.004f),
-                     v3(x - 0.012f, y + 0.030f - hd2, z + 0.004f), v3(x - 0.012f - hd2, y + 0.030f, z + 0.004f) };
+        float hd2 = 0.026f;
+        V3 hq[4] = { v3(x - 0.010f, y + 0.020f + hd2, z + 0.006f), v3(x - 0.010f + hd2, y + 0.020f, z + 0.006f),
+                     v3(x - 0.010f, y + 0.020f - hd2, z + 0.006f), v3(x - 0.010f - hd2, y + 0.020f, z + 0.006f) };
         tex_quad_emit(f, cam, t, hq, n, hot, 0);
     } else {
         film_street_disc_v(f, cam, t, v3(x, y, z + 0.002f), 0.090f, n, (const float[3]){ 0.09f, 0.09f, 0.10f }, 12);
@@ -334,6 +347,23 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            /* the two practicals whose light the rig emits: a canopy pendant over the bench and a
+               standard lamp by the board. The glass is an emissive quad so the source is in shot. */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.85f, 2.62f, -1.55f), v3(0.05f, 0.36f, 0.05f), iron, 1);
+            {
+                float gc[3] = { 2.40f, 1.85f, 1.15f };
+                V3 g[4] = { v3(-3.72f, 2.40f, -1.68f), v3(-3.98f, 2.40f, -1.68f),
+                            v3(-3.98f, 2.40f, -1.42f), v3(-3.72f, 2.40f, -1.42f) };
+                tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
+            }
+            film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 1.42f, 1.60f), v3(0.09f, 2.84f, 0.09f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 2.92f, 1.60f), v3(0.34f, 0.10f, 0.34f), iron, 1);
+            {
+                float gc[3] = { 2.60f, 2.05f, 1.30f };
+                V3 g[4] = { v3(2.46f, 2.86f, 1.46f), v3(2.74f, 2.86f, 1.46f),
+                            v3(2.74f, 2.86f, 1.74f), v3(2.46f, 2.86f, 1.74f) };
+                tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
+            }
             /* a litter bin, and the catenary wire over the track so the sky is not empty either */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-0.55f, 0.36f, 2.12f), v3(0.30f, 0.72f, 0.30f), iron, 1);
             {

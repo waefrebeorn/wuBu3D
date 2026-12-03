@@ -50,6 +50,13 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
                         v3(0.44f, 0.52f, 0.82f),
                         v3(0.90f, 0.62f, 0.40f));
         rig_add(rig, v3(0.0f, 0.2f, 3.0f), 6.0f, v3(0.16f, 0.18f, 0.26f));
+        /* PLATFORM PRACTICALS. Furniture that receives no light reads as a silhouette, and a
+           furnished frame of black shapes is no better than an empty one. Two lamps with visible
+           fixtures sit where a station would hang them -- one under the shelter canopy over the
+           bench, one on a standard by the timetable -- so the props are lit by something the
+           audience can see. */
+        rig_add(rig, v3(-3.85f, 2.45f, -1.55f), 7.0f, v3(1.00f, 0.74f, 0.44f));
+        rig_add(rig, v3(2.60f, 2.72f, 1.60f), 6.0f, v3(1.00f, 0.78f, 0.50f));
         f->fogd = 0.030f; f->fogh = 0.30f; f->fogc = v3(0.30f, 0.31f, 0.42f);
         f->amb_sky    = v3(0.19f, 0.22f, 0.32f);
         f->amb_ground = v3(0.13f, 0.13f, 0.14f);
