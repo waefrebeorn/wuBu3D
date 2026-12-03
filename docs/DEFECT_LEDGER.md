@@ -26,10 +26,15 @@ number that changed. Nothing gets "fixed" by editing until it looks better.
 
 ## Open
 
+1a. **The ground shadow is a hard-edged wedge.** A zoom on his feet shows a straight-edged dark polygon with no contact
+   falloff -- it reads as a hole in the floor, not a shadow. The shadow term has no penumbra and no occlusion test.
 1. **The platform does not read as a platform.** Rails exist (20 m steel bars at z +-0.72, y 0.19, 26 sleepers) and
    the set covers 57% of the frame, but the paint reads as a dark room of beams on a lavender floor: no track
    vanishing point, no platform edge, ballast lit to a flat wash. Next step is a camera along the track to prove the
    rails converge, then material and geometry work -- not a blind retune.
+   Progress: rails brightened 0.52 -> 0.82 with a 0.14 m section, ballast darkened 0.24 -> 0.15 so the bed is a shape.
+   Two of three frames changed (md5 differs); the third is unchanged because no rail is in it. The rails still do not
+   pass anywhere near where the actor stands, so the set remains unreadable at character distance.
 2. **Gait phase uses absolute film time**, so a cut mid-stride jumps the cycle. Should be seeded per shot.
 3. **Captions clip the bottom edge on downward-tilted shots** -- the `y0 > 0.70` clamp bounds the lane, not the tilt.
 4. **`tools/wubu_selftest.sh` field indices are still wrong**; STATIC/WALK classification is not trustworthy yet.
