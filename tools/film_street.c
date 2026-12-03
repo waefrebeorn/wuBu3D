@@ -155,6 +155,15 @@ void film_set_train(int x10, int two)  { g_rail_train_x10 = x10; g_rail_two = tw
 static int g_wet = 0;
 void film_set_wet(int wet) { g_wet = wet; }   /* rain makes the ground a mirror, not just a surface */
 
+/* WU_NO_EMIT=1 skips every emissive draw in this file. Counting warm-yellow pixels with and without it says which of the
+   six emitters is the loose square on screen -- a bisect over the draw list instead of another guess. */
+static int emit_off(int line)
+{
+    const char *e = getenv("WU_NO_EMIT");
+    if (!e || !e[0]) return 0;
+    return atoi(e) == line;
+}
+
 static void disc_emit(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
 {
     for (int i = 0; i < segs; ++i) {
@@ -165,7 +174,7 @@ static void disc_emit(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, con
         q[1] = v3(c.x + cosf(a0) * r, c.y + sinf(a0) * r, c.z);
         q[2] = v3(c.x + cosf(a1) * r, c.y + sinf(a1) * r, c.z);
         q[3] = q[2];
-        tex_quad_emit(f, cam, t, q, n, tint, 0);
+        if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, q, n, tint, 0);
     }
 }
 
@@ -204,14 +213,14 @@ static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float 
                          v3(x + rr * cosf(a1), y + rr * sinf(a1), z + 0.002f),
                          v3(x, y, z + 0.002f) };
             float wt[3] = { tint[0] / (float)NW, tint[1] / (float)NW, tint[2] / (float)NW };
-            tex_quad_emit(f, cam, t, wq, n, wt, 0);
+            if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, wq, n, wt, 0);
         }
         /* the filament hot spot stays a small quad: it is meant to read as a point of white */
         const float hot[3] = { r * 0.45f + 0.55f, g * 0.45f + 0.55f, b * 0.45f + 0.55f };
         float hd2 = 0.026f;
         V3 hq[4] = { v3(x - 0.010f, y + 0.020f + hd2, z + 0.006f), v3(x - 0.010f + hd2, y + 0.020f, z + 0.006f),
                      v3(x - 0.010f, y + 0.020f - hd2, z + 0.006f), v3(x - 0.010f - hd2, y + 0.020f, z + 0.006f) };
-        tex_quad_emit(f, cam, t, hq, n, hot, 0);
+        if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, hq, n, hot, 0);
     } else {
         film_street_disc_v(f, cam, t, v3(x, y, z + 0.002f), 0.090f, n, (const float[3]){ 0.09f, 0.09f, 0.10f }, 12);
     }
@@ -259,7 +268,7 @@ static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
         if (bz > 0.2f && bx > -120.0f && bx < (float)f->w + 120.0f && by > -120.0f && by < (float)f->h + 120.0f) {
             V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
                          v3(cx + 2.24f * dir + 0.12f, 1.86f, 0.10f), v3(cx + 2.24f * dir - 0.12f, 1.86f, 0.10f) };
-            tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
+            if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
         }
     }
 }
@@ -465,7 +474,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                 v3(streak[i].x + streak[i].w, 0.018f, streak[i].z0),
                                 v3(streak[i].x + streak[i].w * 1.9f, 0.018f, streak[i].z1),
                                 v3(streak[i].x - streak[i].w * 1.9f, 0.018f, streak[i].z1) };
-                    tex_quad_emit(f, cam, &s->road_tex, q, v3(0, 1, 0),
+                    if (!emit_off(__LINE__)) tex_quad_emit(f, cam, &s->road_tex, q, v3(0, 1, 0),
                                   (const float[3]){ streak[i].r, streak[i].g, streak[i].b }, 0);
                 }
                 /* a lit ripple under the standard lamp: one small bright ring folded into a quad */

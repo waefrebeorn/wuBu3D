@@ -167,6 +167,19 @@ Next: enumerate the emissive draws -- `film_street.c` lines 168, 207, 214, 255, 
 gate each behind its own object's visibility, then recount. The square is 44x44 px at full res (~1880 px), which is a
 0.3-0.5 m quad at that distance, not a lamp lens.
 
+## The yellow square IS the train headlamp, and it floats because the train is nearly black
+
+Bisected the emissive draws with `WU_NO_EMIT=<line>` (kept: the gate prints which __LINE__ it skipped). Yellow-pixel counts
+per skipped site: 177 -> 470, 216 -> 470, 223 -> 470, **271 -> 140**, 477 -> 470. So the square is the headlamp at
+film_street.c:271, and skipping every emissive in the file gives 470 -> 140, the residue being his orange hair.
+
+It is not misplaced. It is a 1.0/0.92/0.62 emissive lamp sitting on a body whose panels are tinted 0.11 -- so the body
+prints 18 visible pixels on this shot and the lamp prints brightly on nothing. A distance gate at 25 m changed nothing
+(the train is near); the fault is contrast, not culling.
+
+Next: raise the train body's panel tints and give it a rim/edge light so the lamp belongs to something visible. That is a
+lighting pass on rail_train, not another gate.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
