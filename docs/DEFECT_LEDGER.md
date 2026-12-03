@@ -73,6 +73,17 @@ Ground-level reference says a ground shot is the lens within ~15 cm of the floor
 textured foreground; even that does not help while the floor is unlit. Next: find why the ballast quad is black while
 the boxes a few centimetres above it are lit -- a surface the light ignores is not a material problem.
 
+## Found: the floor's UV repeat arguments are inert
+
+Changed the ballast bed's texture repeat from 12 x 4 to 80 x 22 over its 32 x 9 m -- a factor of 6.7 -- and the rendered
+frame differed by **0 of 921,600 bytes**. Not "looked the same": byte-identical. The repeat arguments on that draw path
+go nowhere, which is why every attempt to give the ground detail by scaling its tiling has produced the same flat value.
+The sampler is clamping, or the UVs are being taken from something other than those two numbers.
+
+That also retires the earlier reading of the same area: the bed is not underexposed, it is a 16 x 16 texture (film_sets.c
+line 141: `floor_tex.w = floor_tex.h = 16`) with approximately nothing in it, drawn at a repeat that is ignored. Two numbers
+to fix, and the first one is that the arguments are inert at all.
+
 ## Reference grammar, four films measured
 
 | film | duration | cuts | mean shot |
