@@ -39,7 +39,7 @@ typedef struct { const char *text; float t0, t1; } ToonCaption;
 
 typedef struct { const char *cue, *why; } ToonMotive;
 static const ToonMotive TOON_MOTIVE[13] = {
-    { "EVERY", "a high wide on the walk past: the sign is a fixed point in a routine (cutaway on the board itse" },
+    { "EVERY", "a high wide on the walk past: the sign is a fixed point in a routine. A cutaway onto the board " },
     { "CLOSED", "the face on the word: he is not complaining, he is reporting" },
     { "NEVER", "a low angle past him: a kid's eye line, the sign above" },
     { "JUNE", "he stops, which the walk did not do before" },

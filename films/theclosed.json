@@ -24,7 +24,7 @@
           "yaw": 0,
           "eye_y": 2.15,
           "cue": "EVERY",
-          "why": "a high wide on the walk past: the sign is a fixed point in a routine (cutaway on the board itself: the word has to be readable, and no camera aimed at him can hold it)",
+          "why": "a high wide on the walk past: the sign is a fixed point in a routine. A cutaway onto the board (look -0.60,1.15,-3.50, insert_h 3.2) renders the ACTOR at the cutaway distance -- the distance is honoured, the aim is not -- so the board is carried by staging, not by an insert",
           "chalk": 0
         },
         {
