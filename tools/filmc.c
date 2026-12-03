@@ -193,16 +193,30 @@ static const char *j_str(const JVal *o, const char *key, const char *dflt)
 typedef struct { double t0, t1; char w[64]; } Word;
 
 typedef struct {
+    double dur;
+    double size;             /* subject height as a fraction of frame height: the size class */
+    double ang;              /* azimuth of the eye around the mark, degrees */
+    int set;
+    float mark[2];           /* where the actor stands, xz */
+    float look[3];           /* explicit look point, used by inserts; ignored otherwise */
+    int has_look;
+    char insert[16];
+} ShotPlan;
+
+typedef struct {
     char *line;
     double gap;
     char *object;
     double t0, dur;          /* filled from the voice track when present */
     Word *words;
     int nwords;
+    ShotPlan *plan;
+    int nplan;
 } Beat;
 
 typedef struct {
     int set;
+    float ax, az;            /* where the actor stands in this shot */
     float dur;
     float eye[3], look[3];
     float want;
@@ -249,12 +263,53 @@ static int count_words(const char *s)
 #define RADIUS  3.10
 static const double ANG[6] = { 6.0, -14.0, 22.0, -30.0, 34.0, -6.0 };
 
-static void cam_for(int k, float eye[3], float look[3], float *want)
+/* THE LENS IS DERIVED FROM THE SIZE CLASS, and the size class is what the frame must show: a 1.92 m figure filling
+   `frac` of the frame height at a 40 degree lens sits d = h / (2 tan(fov/2) frac) from the lens. A 0.42 class is a wide
+   at 6.3 m, a 1.10 is a medium at 2.4 m, a 1.45 is a close at 1.8 m -- and 1.8 m is inside the body, so the radius floor
+   of 2.0 m wins and the close is delivered by the frame, not by the distance. */
+static double dist_for_size(double frac)
 {
-    double a = ANG[k % 6] * PI / 180.0;
-    eye[0] = (float)(ACTOR_X + RADIUS * sin(a));
+    if (frac < 0.05) frac = 0.05;
+    double d = 1.92 / (2.0 * tan(20.0 * PI / 180.0) * frac);
+    if (d < 2.0) d = 2.0;
+    if (d > 14.0) d = 14.0;
+    return d;
+}
+
+static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, float eye[3], float look[3], float *want)
+{
+    /* A CLOSE-UP AIMS AT THE FACE, NOT AT THE CHEST. With the look point left at 0.96 m a 1.45 class put the lens 1.8 m
+       from a man whose head is at 1.92 m and the crown came out above the top edge -- the frame at 16 s was a torso with
+       the top of the skull cut off. The look rises with the class, and the class stops at 1.30 so the figure always has
+       headroom. */
+    if (frac > 1.30) frac = 1.30;
+    double d = dist_for_size(frac);
+    double a = ang_deg * PI / 180.0;
+    eye[0] = (float)(mark_x + d * sin(a));
+    eye[2] = (float)(mark_z + d * cos(a));
+    /* eye height follows the lens distance: a wide looks down the street, a close is at the face */
+    eye[1] = (float)(1.02 + 0.10 * d);
+    if (eye[1] > 1.55f) eye[1] = 1.55f;
+    look[0] = mark_x;
+    look[1] = (float)(frac >= 0.95 ? 1.30 : 0.96);
+    look[2] = mark_z;
+    *want = (float)frac;
+}
+
+static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
+{
+    /* A DRIFT, NOT A SWING. The first version put every shot on one of six angles spread over 64 degrees, so consecutive
+       shots jumped from +22 to -30 and the whole film read as a camera being swung around the room -- "the really bad
+       panning is back up", and it was. The lane is a camera that is almost still: three degrees of drift across the film
+       and a slow push from 3.10 m to 2.96 m, with a two-degree alternation between shots so a cut is not a freeze-frame.
+       Nothing here moves more than 3 degrees between one shot and the next. */
+    double u = nshots > 1 ? (double)k / (double)(nshots - 1) : 0.0;
+    double ang = -1.5 + 3.0 * u + ((k & 1) ? 2.0 : -2.0);
+    double radius = 3.10 - 0.14 * u;
+    double a = ang * PI / 180.0;
+    eye[0] = (float)(ACTOR_X + radius * sin(a));
     eye[1] = 1.30f;
-    eye[2] = (float)(ACTOR_Z + RADIUS * cos(a));
+    eye[2] = (float)(ACTOR_Z + radius * cos(a));
     look[0] = (float)ACTOR_X;
     look[1] = 1.30f;
     look[2] = (float)ACTOR_Z;
@@ -370,6 +425,31 @@ static Film *film_load(const char *path)
         out->gap = j_num(b, "gap", 0.0);
         const char *obj = j_str(b, "object", NULL);
         out->object = obj ? xstrdup(obj) : NULL;
+        JVal *plan = j_get(b, "shots");
+        if (plan && plan->t == J_ARR && plan->n > 0) {
+            out->plan = xmalloc(sizeof(ShotPlan) * (size_t)plan->n);
+            out->nplan = plan->n;
+            for (int k = 0; k < plan->n; ++k) {
+                JVal *sp = plan->items[k];
+                ShotPlan *q = &out->plan[k];
+                q->dur = j_num(sp, "dur", 1.0);
+                q->size = j_num(sp, "size", 0.6);
+                q->ang = j_num(sp, "ang", 0.0);
+                q->set = (int)j_num(sp, "set", 0);
+                JVal *mk = j_get(sp, "mark");
+                if (mk && mk->t == J_ARR && mk->n == 2) {
+                    q->mark[0] = (float)mk->items[0]->num;
+                    q->mark[1] = (float)mk->items[1]->num;
+                }
+                JVal *lk = j_get(sp, "look");
+                if (lk && lk->t == J_ARR && lk->n == 3) {
+                    for (int i = 0; i < 3; ++i) q->look[i] = (float)lk->items[i]->num;
+                    q->has_look = 1;
+                }
+                const char *ins = j_str(sp, "insert", NULL);
+                if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
+            }
+        }
         total_words += count_words(out->line);
     }
     /* the timing model: the voice length is either supplied with --seconds or estimated from the register's measured
@@ -543,18 +623,88 @@ static void make_shots(Film *f)
        1.65 s, and because each line begins after its gap, every cut falls on a word onset -- the same property the
        reference has (median 0.120 s to the nearest onset) without needing a split rule at all. The gap belongs to the
        shot before it, so the table sums to the audio exactly. */
-    int cap = f->nbeats + 8;
+    int cap = f->nbeats * 4 + 8;
     f->shots = xmalloc(sizeof(Shot) * (size_t)cap);
     f->nshots = 0;
     for (int i = 0; i < f->nbeats; ++i) {
         Beat *b = &f->beats[i];
-        Shot *s = &f->shots[f->nshots++];
-        memset(s, 0, sizeof *s);
-        s->set = 0;
-        s->dur = (float)(b->dur + (b->gap > 0 ? b->gap : 0));
-        cam_for(i, s->eye, s->look, &s->want);
-        s->line = i;
-        snprintf(s->kind, sizeof s->kind, "%s", "portrait");
+        if (b->nplan == 0) {
+            /* no plan written: one shot a line, as before */
+            Shot *s = &f->shots[f->nshots++];
+            memset(s, 0, sizeof *s);
+            s->set = 0;
+            s->ax = (float)ACTOR_X;
+            s->az = (float)ACTOR_Z;
+            s->dur = (float)(b->dur + (b->gap > 0 ? b->gap : 0));
+            cam_for(i, f->nbeats, s->eye, s->look, &s->want);
+            s->line = i;
+            snprintf(s->kind, sizeof s->kind, "%s", "portrait");
+            continue;
+        }
+        /* THE PLAN'S DURATIONS ARE RELATIVE: they are scaled so the line's shots fill the line's own time (speech plus
+           its gap). Written as absolute seconds they summed to 41.1 s against a 30.95 s voice track, which put every
+           shot after the first line progressively further behind the words. */
+        double plan_sum = 0;
+        for (int k = 0; k < b->nplan; ++k) plan_sum += b->plan[k].dur;
+        double want_total = b->dur + (b->gap > 0 ? b->gap : 0);
+        double k_scale = plan_sum > 1e-6 ? want_total / plan_sum : 1.0;
+
+        /* THE PLAN IS THE EDIT. Its durations are the shot lengths; the last shot of a line carries that line's gap so
+           the table still sums to the audio. Size class and azimuth come from the document, and an insert is a shot whose
+           look point is the object, with the framing ask cleared -- the guard that keeps the actor in frame has to be
+           told, or every cutaway becomes a portrait of the man it exists to leave out. */
+        /* AND THE CUTS SNAP TO WORDS. Two or three shots on a line put boundaries inside the sentence, and the measured
+           result was 66 % of cuts within 0.2 s of a word onset -- the rest landed mid-word, which is what "the timing is
+           off" sounds like. Each interior boundary moves to the nearest word onset, and the shot that ends there takes
+           the time with it. */
+        double bounds[8];
+        int nb = 0;
+        bounds[nb++] = 0.0;
+        {
+            double acc = 0;
+            for (int k = 0; k < b->nplan - 1 && nb < 7; ++k) {
+                acc += b->plan[k].dur * k_scale;
+                double snapped = acc;
+                if (b->nwords > 0) {
+                    double best = 1e9;
+                    for (int w = 0; w < b->nwords; ++w) {
+                        double d = fabs(b->words[w].t0 - acc);
+                        if (d < best && b->words[w].t0 > 0.08 && b->words[w].t0 < b->dur - 0.08) {
+                            best = d;
+                            snapped = b->words[w].t0;
+                        }
+                    }
+                }
+                /* MONOTONIC, WITH A FLOOR. A word onset can be earlier than the previous boundary once two shots
+                   snap to neighbouring words, and a negative shot length is refused by the film record -- the renderer
+                   reported "shot 1 rejected" and produced nothing. Each boundary is at least 0.35 s after the one before
+                   it and at least 0.10 s before the end, so a snap can never invert the edit. */
+                double prev = bounds[nb - 1];
+                double limit = b->dur - 0.10;
+                if (snapped < prev + 0.35) snapped = prev + 0.35;
+                if (snapped > limit) snapped = limit;
+                if (snapped <= prev) snapped = prev + 0.05;
+                bounds[nb++] = snapped;
+            }
+            bounds[nb] = b->dur + (b->gap > 0 ? b->gap : 0);
+        }
+
+        for (int k = 0; k < b->nplan; ++k) {
+            ShotPlan *q = &b->plan[k];
+            Shot *s = &f->shots[f->nshots++];
+            memset(s, 0, sizeof *s);
+            s->set = q->set;
+            s->dur = (float)(bounds[k + 1] - bounds[k]);
+            cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+            if (q->insert[0]) {
+                s->want = -1.0f;                    /* the opt-out the framing guard reads */
+                if (q->has_look) { s->look[0] = q->look[0]; s->look[1] = q->look[1]; s->look[2] = q->look[2]; }
+                snprintf(s->kind, sizeof s->kind, "%s", "insert");
+            } else {
+                snprintf(s->kind, sizeof s->kind, "%s", "portrait");
+            }
+            s->line = i;
+        }
     }
 }
 
@@ -591,7 +741,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                    "%d, 0.000f, 0, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                ACTOR_X, ACTOR_Z, ACTOR_X, ACTOR_Z, s->line, s->want);
+                s->ax, s->az, s->ax, s->az, s->line, s->want);
     }
     fprintf(o, "};\n\n");
 

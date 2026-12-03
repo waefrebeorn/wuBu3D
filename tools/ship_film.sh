@@ -81,7 +81,7 @@ ffmpeg -v error -y -i "$Y4M" -i "$AUDIO" \
     "$RAW" || { echo "ship_film: ffmpeg failed"; exit 1; }
 
 if [ "${WU_LOUDNORM:-1}" != "0" ]; then
-    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.7 || { echo "ship_film: master failed"; exit 1; }
+    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.0 || { echo "ship_film: master failed"; exit 1; }
     rm -f "$RAW"
 else
     mv "$RAW" "$OUT"
