@@ -43,7 +43,7 @@
           "why": "the lens itself, so the green later reads as a change and not a guess",
           "rain": 0,
           "eye_y": 1.9,
-          "insert_h": 0.62
+          "insert_h": 0.30
         }
       ]
     },
@@ -83,7 +83,7 @@
           "why": "the lens that would light if anything ever answered",
           "rain": 0,
           "eye_y": 1.9,
-          "insert_h": 0.62
+          "insert_h": 0.44
         }
       ]
     },
@@ -97,7 +97,7 @@
           "pose": 3,
           "lamp": 0,
           "size": 0.58,
-          "ang": -14.0,
+          "ang": -35.0,
           "mark": [
             -2.4,
             2.5
@@ -148,7 +148,7 @@
           "why": "the red lens again, held long enough to be a promise",
           "rain": 0,
           "eye_y": 1.9,
-          "insert_h": 0.62
+          "insert_h": 0.24
         },
         {
           "dur": 1.4,

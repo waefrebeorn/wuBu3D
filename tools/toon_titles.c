@@ -105,6 +105,10 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        by design, and no default you touch will move it. */
     if (getenv("WU_CAP_DEBUG"))
         fprintf(stderr, "cap-debug subj %d top %.3f bot %.3f y0 %.3f (final)\n", q->has_subj, q->subj_top, q->subj_bot, y0);
+    /* ONE LANE FOR THE FILM. Measured on a 2 fps contact sheet of the whole piece: the word sat at ~0.62 on
+       character shots and at the bottom edge on inserts, because the "step out of the way" rule moves y0 per
+       shot. A viewer reads that as two different caption systems. Clamped to the reference band's lower edge. */
+    if (y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
         text_face_fit(f, w[0], y0, 0.105f, 0.62f, white, black, 5, NULL);
         return 1;

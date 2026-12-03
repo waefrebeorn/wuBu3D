@@ -55,7 +55,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        double gamma on top of a tone curve. */
     for (int p = 0; p < w * h * 3; ++p)
         lin[p] = post_srgb_decode((float)f->rgb[p] * (1.0f / 255.0f));
-    glow_add(f, lin, w * h * 3);
+    if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * 3);   /* probe: glow off */
 
     PostParams pp;
     post_defaults(&pp);

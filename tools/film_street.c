@@ -338,9 +338,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             else if (g_rail_lamp == 2) { mid = amber; }
             else if (g_rail_lamp == 1) { bot = grn; }
             else                       { top = red; }
+            if (!getenv("WU_HIDE_A_LAMPS")) {
             rail_lamp(f, cam, &s->road_tex, 3.40f, 3.22f, zz, top[0], top[1], top[2]);
             rail_lamp(f, cam, &s->road_tex, 3.40f, 2.75f, zz, mid[0], mid[1], mid[2]);
             rail_lamp(f, cam, &s->road_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
+            }
         }
 
         /* ---- PLATFORM FURNITURE ---------------------------------------------------------------
@@ -362,8 +364,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             for (int bi = 0; bi < 3; ++bi)
                 film_street_box_quads(f, cam, &s->wall_tex,
                     v3(-3.60f, 0.62f + 0.17f * (float)bi, 1.75f), v3(1.10f, 0.11f, 0.05f), wood, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), iron, 1);
             /* timetable board on two posts, angled toward the platform */
             if (!getenv("WU_HIDE_BOARD")) film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(0.50f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
@@ -440,7 +442,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_box_quads(f, cam, &s->wall_tex, v3(-3.85f, 2.62f, -1.55f), v3(0.05f, 0.36f, 0.05f), iron, 1);
             {
                 /* a visible source, not a light box: at insert distance 2.4 clips to a flat orange panel */
-                float gc[3] = { 0.80f, 0.60f, 0.34f };
+                float gc[3] = { 0.30f, 0.21f, 0.11f };
                 V3 g[4] = { v3(-3.72f, 2.40f, -1.68f), v3(-3.98f, 2.40f, -1.68f),
                             v3(-3.98f, 2.40f, -1.42f), v3(-3.72f, 2.40f, -1.42f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
@@ -448,7 +450,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 1.42f, 1.60f), v3(0.09f, 2.84f, 0.09f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 2.92f, 1.60f), v3(0.34f, 0.10f, 0.34f), iron, 1);
             {
-                float gc[3] = { 0.86f, 0.66f, 0.40f };
+                float gc[3] = { 0.34f, 0.25f, 0.13f };
                 V3 g[4] = { v3(2.46f, 2.86f, 1.46f), v3(2.74f, 2.86f, 1.46f),
                             v3(2.74f, 2.86f, 1.74f), v3(2.46f, 2.86f, 1.74f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
@@ -468,7 +470,15 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
             V3 win[4] = { v3(-6.10f, 1.55f, -2.14f), v3(-5.30f, 1.55f, -2.14f), v3(-5.30f, 2.20f, -2.14f), v3(-6.10f, 2.20f, -2.14f) };
-            tex_quad_emit(f, cam, &s->floor_tex, win, v3(0, 0, 1), (const float[3]){ 1.00f, 0.82f, 0.48f }, 0);
+            /* A LIT WINDOW IS NOT A LAMP. At 1.00/0.82/0.48 this quad clipped and, because the shelter wall covers most
+               of it, the visible remainder was an L-shaped sliver of pure yellow beside the actor's shoulder -- which
+               reads as a selection box, not a window. Dimmed to an amber glow behind glass. */
+            /* A LIT WINDOW IS A SURFACE, NOT AN EMITTER. This was `tex_quad_emit`, which draws into the emissive
+               accumulation buffer only -- so the window never appeared as a window, it appeared as a saturated
+               yellow bloom slab (measured (255,204,0), 77 px, gone with WU_NO_GLOW=1 and gone with the quad
+               hidden). Shaded quad now: warm glass you can actually see. */
+            if (!getenv("WU_HIDE_A_WIN"))
+            tex_quad(f, cam, &s->floor_tex, win, v3(0, 0, 1), (const float[3]){ 0.62f, 0.50f, 0.30f }, 1);
         }
 
         {

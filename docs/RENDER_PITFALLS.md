@@ -161,3 +161,28 @@ Two-pass, feeding the measured numbers back and asking for linear gain:
 
 Result on the same y4m+audio: **I = -14.9 LUFS, peak -2.0 dB** (both within 0.1 of target), rain still +6.8 dB
 above 4 kHz in the wet half. The measure pass is one cheap ffmpeg run over the mix; always do it.
+
+## The yellow square was a window drawn into the emissive buffer
+
+A hard saturated yellow rectangle (measured **(255, 204, 0)**, ~77 px at 180 px wide) appeared beside the actor in
+about half the shots, at different screen positions. Four guesses were wrong: the pendant glass, the lamp glass, the
+bench arms, the timetable paper -- changing each tint left the pixel count unchanged.
+
+What found it, in this order:
+
+1. `WU_HIDE_A_PROPS` and `WU_HIDE_A_SIG` both cleared it, but every early `return` in the set function cleared it
+   too, including probes placed *before* the object. That pattern means "a later pass", not "this object".
+2. `WU_NO_GLOW=1` (gate on `glow_add` in `film_post.c`) cleared it: **77 px with glow, 0 without.** So it was
+   bloom, not geometry, and no amount of retinting geometry would have moved it.
+3. Then the emitter list shrank to one: gating the shelter window quad gave **77 -> 0**.
+
+Cause: the window was drawn with `tex_quad_emit`, which writes into the emissive accumulation buffer only. It never
+rendered as a window; it rendered as a bloom slab. A lit window is a *surface*: `tex_quad` with a warm tint
+(0.62, 0.50, 0.30) now.
+
+Rule: **`tex_quad_emit` is for things that emit light, and anything drawn with it that has no matching glow will be
+seen as a floating slab of its own colour.** Glow gain also dropped from {1.5, 0.95, 0.92} to {1.10, 0.80, 0.82},
+which keeps a lens halo without clipping warm surfaces to flat amber.
+
+Debug gates now in `film_street.c`: `WU_HIDE_A_WIN`, `WU_HIDE_A_LAMPS`, `WU_NO_GLOW`, plus the earlier subtraction
+gates. Keep them; they are what turns a five-guess hunt into a two-step one.

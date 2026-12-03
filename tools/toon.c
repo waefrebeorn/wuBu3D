@@ -206,7 +206,11 @@ int main(int argc, char **argv)
     if (!y4m_open(&yw, out, W, H, FPS, 1)) { printf("toon: cannot open %s\n", out); return 1; }
     FilmSets *sets = film_sets_new();
     if (!sets) { printf("toon: no set\n"); return 1; }
-    float glow_gain[3] = { 1.5f, 0.95f, 0.92f };
+/* GLOW IS A BLOOM, NOT A FILL LIGHT. At {1.5, 0.95, 0.92} the bloom on a warm emitter clipped to
+       (255, 204, 0) and, where the bench occludes its source, the surviving fragment read as a hard yellow
+       L beside the actor -- measured at 77 saturated pixels with glow on and 0 with WU_NO_GLOW=1, which is
+       how it was identified: not geometry, bloom. Lower gain keeps the lens halo and loses the slab. */
+    float glow_gain[3] = { 1.10f, 0.80f, 0.82f };
     float *lin = malloc((size_t)RW * RH * 3 * sizeof(float));
     if (!lin) return 1;
 
