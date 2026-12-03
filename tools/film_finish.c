@@ -55,7 +55,10 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
 
     if (r->fl) {
         float cap_a = 0.0f;
-        const char *cap = film_caption_at(r->fl, r->t, &cap_a);
+        /* WU_NO_CAP=1 renders the film with no captions. Without it there is no way to measure a caption: sampling
+           pixels by colour caught the amber signal lens and his white gloves and reported 92 px where the card was
+           somewhere else entirely. Diff two renders and the caption is the only thing that changed. */
+        const char *cap = getenv("WU_NO_CAP") ? NULL : film_caption_at(r->fl, r->t, &cap_a);
         if (cap) {
             /* YELLOW, NOT WHITE. All three reference shorts (@brooklyn9_84 twice, @_RobloxStories) set captions in a
                saturated yellow with a black outline. White at this size reads as a subtitle from a broadcast package;

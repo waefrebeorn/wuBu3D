@@ -82,12 +82,12 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     /* A CUTAWAY HAS NO FIGURE TO STEP AROUND, so the rule had nothing to say and the caption sat at the lane's
        default 0.545 -- which on the signal shot is exactly where the lit lens is. No subject in frame means the
        lower third: nothing else lives there, and the lamp stays the brightest thing in the picture. */
-    if (!q->has_subj || q->subj_top > 1.02f || q->subj_bot < -0.02f) y0 = 0.815f;
+    if (!q->has_subj || q->subj_top > 1.02f || q->subj_bot < -0.02f) y0 = 0.735f;
     /* NOTE: y0 is the TOP of the text box, not its baseline or centre. A 0.545 lane with a 0.15-tall
        box puts the glyphs' centre at ~0.62, which is where the reference captions sit. Reading the
        rendered frame as "too low" without this in mind led to three changes that did nothing. */
     if (q->has_subj) {
-        const float band_top = 0.545f, band_bot = 0.545f + 0.105f;
+        const float band_top = 0.545f, band_bot = 0.545f + 0.050f;
         int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);
         /* THE REFERENCE OVERLAPS THE FIGURE, so overlap when the figure fills the frame. Every measured
            short keeps one caption band across the body at 0.62-0.72 and relies on the outline for
@@ -95,8 +95,8 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
            as a burn-in error at the bottom edge, not as a choice. */
         const int fills_frame = (q->subj_bot - q->subj_top) > 0.55f;
         if (overlap && !fills_frame) {
-            if (q->subj_bot + 0.06f + 0.105f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
-            else if (q->subj_top - 0.06f - 0.105f >= 0.04f) y0 = q->subj_top - 0.06f - 0.105f; /* over the head */
+            if (q->subj_bot + 0.06f + 0.050f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
+            else if (q->subj_top - 0.06f - 0.050f >= 0.04f) y0 = q->subj_top - 0.06f - 0.050f; /* over the head */
         }
     }
     /* DEBUG THE FINAL VALUE, not the default. Both earlier "fixes" edited the 0.545/0.815 defaults above and
@@ -110,7 +110,7 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        shot. A viewer reads that as two different caption systems. Clamped to the reference band's lower edge. */
     if (y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
-        text_face_fit(f, w[0], y0, 0.105f, 0.62f, white, black, 5, NULL);
+        text_face_fit(f, w[0], y0, 0.050f, 0.62f, white, black, 5, NULL);
         return 1;
     }
     float acc = 0.0f, cut = a * (float)total;
@@ -128,7 +128,7 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
         snprintf(phrase, sizeof phrase, "%s %s", w[pick], w[pick + 1]);
     else
         snprintf(phrase, sizeof phrase, "%s", w[pick]);
-    text_face_fit(f, phrase, y0, 0.105f, 0.62f, white, black, 5, NULL);
+    text_face_fit(f, phrase, y0, 0.050f, 0.62f, white, black, 5, NULL);
     return 1;
 }
 

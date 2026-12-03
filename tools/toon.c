@@ -703,6 +703,10 @@ int main(int argc, char **argv)
 #else
                 tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
 #endif
+                /* WU_NO_CAP=1: the caption is the only thing that changes between two renders, so its bounding box
+                   can be measured instead of guessed at. Colour sampling caught the amber signal lens and his white
+                   gloves and reported a 92 px "caption" that was not the caption. */
+                if (getenv("WU_NO_CAP")) tq.cap = NULL;
                 if (getenv("WU_CAP_DEBUG") && k == k0)
                     fprintf(stderr, "capdbg word_n %d t %.2f wnow '%s' cap '%s'\n",
                             (int)(0
