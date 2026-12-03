@@ -150,7 +150,8 @@ static int g_rail_train_x10 = 0;
 static int g_rail_two = 0;
 
 void film_set_lamp(int state)          { g_rail_lamp = state; }
-void film_set_train(int x10, int two)  { g_rail_train_x10 = x10; g_rail_two = two; }
+void film_set_train(int x10, int two)  { g_rail_train_x10 = x10; g_rail_two = two;
+    if (getenv("WU_DRAW_LOG")) fprintf(stderr, "rail: train_x10 %d two %d\n", x10, two); }
 static int g_wet = 0;
 void film_set_wet(int wet) { g_wet = wet; }   /* rain makes the ground a mirror, not just a surface */
 
@@ -222,29 +223,31 @@ static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float 
 }
 
 /* the locomotive: boiler, cab, chimney, wheels, a lit headlamp */
+static float g_train_z = 0.0f;   /* depth offset: a background train belongs on the far road */
+
 static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
 {
-    film_street_box_quads(f, cam, t, v3(cx, 1.10f, 0.0f), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.66f, 0.62f, 0.56f }, 1);
-    film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, 0.0f), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.62f, 0.40f, 0.28f }, 1);
-    film_street_box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, 0.0f), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx, 1.10f, g_train_z), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.66f, 0.62f, 0.56f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, g_train_z), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.62f, 0.40f, 0.28f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, g_train_z), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
     /* CAB WINDOWS. Without them the cab is a brown slab, and at this camera it lands directly behind the
        actor's head -- the "unidentified dark mass" that four suppressed-geometry renders failed to name
        because the gate that would have caught it only covered the two-train branch. Two dim lit windows
        and a cream waist stripe make it read as a locomotive at a platform. */
     for (int w = 0; w < 3; ++w) {
         float wx = cx - 1.70f * dir + (-0.46f + 0.46f * (float)w) * dir;
-        V3 q[4] = { v3(wx - 0.17f, 1.74f, 0.705f), v3(wx + 0.17f, 1.74f, 0.705f),
-                    v3(wx + 0.17f, 2.00f, 0.705f), v3(wx - 0.17f, 2.00f, 0.705f) };
+        V3 q[4] = { v3(wx - 0.17f, 1.74f, g_train_z + 0.705f), v3(wx + 0.17f, 1.74f, g_train_z + 0.705f),
+                    v3(wx + 0.17f, 2.00f, g_train_z + 0.705f), v3(wx - 0.17f, 2.00f, g_train_z + 0.705f) };
         /* SHADED glass, not emissive: an emissive quad at any tint renders as a glaring panel, and a train
            window at night is dim warm glass, not a light source. */
         tex_quad(f, cam, t, q, v3(0, 0, 1), (const float[3]){ 0.44f, 0.40f, 0.30f }, 1);
     }
-    film_street_box_quads(f, cam, t, v3(cx, 1.44f, 0.66f), v3(4.55f, 0.07f, 0.03f), (const float[3]){ 0.92f, 0.86f, 0.70f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx, 1.44f, g_train_z + 0.66f), v3(4.55f, 0.07f, 0.03f), (const float[3]){ 0.92f, 0.86f, 0.70f }, 1);
 
     for (int w = 0; w < 4; ++w) {
         float wx = cx + (-1.60f + 1.05f * (float)w) * dir;
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, -0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z + 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z - 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
     }
     {
         V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
@@ -369,7 +372,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 /* a paper timetable on the board: a pale panel with dark rules */
                 V3 tp[4] = { v3(0.62f, 1.20f, 1.815f), v3(1.48f, 1.20f, 1.815f),
                              v3(1.48f, 1.62f, 1.815f), v3(0.62f, 1.62f, 1.815f) };
-                tex_quad(f, cam, &s->road_tex, tp, v3(0, 0, 1), (const float[3]){ 2.6f, 2.5f, 2.2f }, 1);
+                tex_quad(f, cam, &s->road_tex, tp, v3(0, 0, 1), (const float[3]){ 0.70f, 0.68f, 0.60f }, 1);
                 for (int r = 0; r < 5; ++r) {
                     float y = 1.28f + 0.062f * (float)r;
                     V3 ln[4] = { v3(0.70f, y, 1.812f), v3(1.40f, y, 1.812f),
@@ -407,6 +410,24 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                 v3(pud[i].x - pud[i].w, 0.015f, pud[i].z + pud[i].d) };
                     tex_quad(f, cam, &s->road_tex, q, v3(0, 1, 0), water, 1);
                 }
+                /* WET-GROUND LIGHT STREAKS. A puddle is a mirror, and the thing a phone viewer reads as
+                   "wet" is the smear of every light source running from its base toward the lens. These are
+                   flat quads on the ground plane, one per emitter, dim and warm; the alternative (a real
+                   planar reflection pass) costs a second set draw on seven shots for a cue that reads at
+                   thumbnail size from this alone. */
+                struct { float x, z0, z1, w; float r, g, b; } streak[] = {
+                    { 2.60f, 1.60f, 4.20f, 0.30f, 0.55f, 0.40f, 0.18f },   /* standard lamp */
+                    { 3.40f, -1.60f, 0.90f, 0.22f, 0.30f, 0.48f, 0.26f },  /* signal lens, green */
+                    { -3.85f, -1.55f, 0.90f, 0.26f, 0.52f, 0.34f, 0.16f }, /* canopy pendant */
+                };
+                for (int i = 0; i < (int)(sizeof streak / sizeof streak[0]); ++i) {
+                    V3 q[4] = { v3(streak[i].x - streak[i].w, 0.018f, streak[i].z0),
+                                v3(streak[i].x + streak[i].w, 0.018f, streak[i].z0),
+                                v3(streak[i].x + streak[i].w * 1.9f, 0.018f, streak[i].z1),
+                                v3(streak[i].x - streak[i].w * 1.9f, 0.018f, streak[i].z1) };
+                    tex_quad_emit(f, cam, &s->road_tex, q, v3(0, 1, 0),
+                                  (const float[3]){ streak[i].r, streak[i].g, streak[i].b }, 0);
+                }
                 /* a lit ripple under the standard lamp: one small bright ring folded into a quad */
                 V3 rq[4] = { v3(2.28f, 0.017f, 1.46f), v3(2.92f, 0.017f, 1.46f),
                              v3(2.92f, 0.017f, 1.98f), v3(2.28f, 0.017f, 1.98f) };
@@ -418,7 +439,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                standard lamp by the board. The glass is an emissive quad so the source is in shot. */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-3.85f, 2.62f, -1.55f), v3(0.05f, 0.36f, 0.05f), iron, 1);
             {
-                float gc[3] = { 2.40f, 1.85f, 1.15f };
+                /* a visible source, not a light box: at insert distance 2.4 clips to a flat orange panel */
+                float gc[3] = { 0.80f, 0.60f, 0.34f };
                 V3 g[4] = { v3(-3.72f, 2.40f, -1.68f), v3(-3.98f, 2.40f, -1.68f),
                             v3(-3.98f, 2.40f, -1.42f), v3(-3.72f, 2.40f, -1.42f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
@@ -426,7 +448,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 1.42f, 1.60f), v3(0.09f, 2.84f, 0.09f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 2.92f, 1.60f), v3(0.34f, 0.10f, 0.34f), iron, 1);
             {
-                float gc[3] = { 2.60f, 2.05f, 1.30f };
+                float gc[3] = { 0.86f, 0.66f, 0.40f };
                 V3 g[4] = { v3(2.46f, 2.86f, 1.46f), v3(2.74f, 2.86f, 1.46f),
                             v3(2.74f, 2.86f, 1.74f), v3(2.46f, 2.86f, 1.74f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
@@ -453,14 +475,17 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             float tx = (float)g_rail_train_x10 * 0.1f;
             if (g_rail_two) {
                 if (!getenv("WU_HIDE_TRAIN")) {
+                    g_train_z = 0.0f;
                     rail_train(f, cam, &s->floor_tex, 1.10f, -1.0f);
                     rail_train(f, cam, &s->floor_tex, -2.12f, 1.0f);
                 }
             } else if (!getenv("WU_HIDE_TRAIN")) {
-                /* The cab used to sit at the actor's x, which put a brown box exactly behind his head in
-                   every wide. Two metres along the platform and the train still reads as "at the
-                   platform" without fighting the face. */
-                rail_train(f, cam, &s->floor_tex, tx + 2.20f, 1.0f);
+                /* THE SHIFT IS FOR BACKGROUND TRAINS ONLY. Moving the locomotive 2.2 m clears the cab from
+                   behind the actor's head in the wides, but the four "train" inserts author an explicit
+                   position (`train: +/-30` tenths) and aim at it -- shifting those moved the train out of
+                   its own shot and left four inserts pointed at empty air over the track. */
+                g_train_z = (g_rail_train_x10 == 0) ? -1.30f : 0.0f;
+                rail_train(f, cam, &s->floor_tex, tx, 1.0f);
             }
         }
         (void)local;

@@ -109,3 +109,19 @@ legibility work. The rule now holds the band when the figure fills the frame (`s
 and still steps aside for a figure that occupies only part of the height.
 
 Print the **final** value when debugging placement, not the default.
+
+## Tints above 1.0 clip, and an insert is where you find out
+
+Two surfaces sat at **2.6** (timetable paper) and **2.4** (canopy pendant glass) — values above 1.0 in a shaded
+format. In a wide they looked like "bright", which is why they survived; the moment an insert framed them they
+became flat orange rectangles filling a third of the screen. The contact sheet is what caught it: four tiles of
+solid orange with a caption on top.
+
+Rules that came out of it:
+- paper is ~0.70, not 1.02 and never 2.6; the lamp does the brightening
+- a visible source is ~0.8-0.9, not 2.4; anything above 1.0 in an accumulation buffer is a light, not a surface
+- **judge tints at insert distance, not at wide distance** — that is where the film actually cuts to them
+
+Two inserts also aimed at empty air over the track (`look (-3.3, 1.4..1.5, -0.72)`, where a train would be if
+one existed in that shot). They now point at the bench slats and the timetable board, so every insert has an
+object in it.
