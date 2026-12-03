@@ -400,13 +400,17 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
            placement is authored here so the shot is reproducible to the pixel. */
-        static const float tr[7][4] = {          /* x, z, half-width, height */
+        static const float tr[11][4] = {          /* x, z, half-width, height */
             { -2.6f, -3.2f, 0.34f, 3.9f }, { -0.4f, -5.4f, 0.44f, 4.6f }, {  1.7f, -3.8f, 0.30f, 3.4f },
             {  3.1f, -6.6f, 0.38f, 4.2f }, { -4.4f, -7.2f, 0.42f, 4.4f }, {  0.9f, -9.0f, 0.36f, 4.0f },
             { -1.55f, -2.55f, 0.26f, 3.0f },   /* was (-2.2,-3.0): centres 0.45 m from the marked trunk with radii
                                                     summing 0.60, so it interpenetrated the bark and hid the mark */
+            /* BEHIND THE START. Every other trunk is at z -3..-9, in front of the walk; the film's last four shots
+               look the other way and stood in open sky with one thin post. A wood has to exist in both directions. */
+            {  1.1f,  1.6f, 0.32f, 3.8f }, { -1.6f,  2.3f, 0.36f, 4.1f },
+            {  2.6f,  3.0f, 0.30f, 3.5f }, { -0.4f,  4.2f, 0.38f, 4.4f },
         };
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < 11; ++i) {
             /* yaw per tree, from the index, so no two canopies present the same face; the mesh is authored base-at-y=0,
                so the transform is scale, then yaw, then translate with no half-height term. */
             float ang = 0.6f * (float)i + 0.35f;
@@ -468,7 +472,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             sh.root = node_new("root", v3(0, 0, 0));
             sh.count = 0;
             if (sh.root) {
-                for (int i = 0; i < 7; ++i) {
+                for (int i = 0; i < 30; ++i) {
                     Node *n = node_new("trunk", v3(tr[i][0], tr[i][3] * 0.5f, tr[i][1]));
                     if (!n) continue;
                     n->has_mesh = 1;
