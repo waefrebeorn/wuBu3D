@@ -124,7 +124,7 @@ void toon_actor_free(Actor *a)
 }
 
 /* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
-void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
+void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float speed)
 {
     float s = a->s;
     a->now = t;
@@ -163,7 +163,11 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
            vertical axis is a leg twisted in place -- invisible in a front view, which is most of the film. The same
            mistake is documented two poses above for the pointing arm, and I repeated it here: 0.55 rad of "gait"
            that could not be seen. The stride belongs in pitch. */
-        float ph = t * 5.6f;
+        /* THE STRIDE HAS TO MATCH THE GROUND. This was t * 5.6 for every shot, so a figure crossing 4 m in 2 s
+           (2 m/s) and one crossing 0.4 m in 2 s (0.2 m/s) took the same number of steps: one skated, the other
+           marched on the spot. A cycle covers about 1.3 m of ground, so the rate is 4.83 * speed rad/s. */
+        float rate = (speed > 0.15f) ? (2.0f * 3.14159265f * speed / 1.30f) : 5.6f;
+        float ph = t * rate;
         cast_joint_rotate(a->c, a->leg_l, 0.0f, 0.55f * sinf(ph));
         cast_joint_rotate(a->c, a->leg_r, 0.0f, -0.55f * sinf(ph));
         cast_joint_rotate(a->c, a->arm_l, -0.10f, -0.40f * sinf(ph) - 0.10f);

@@ -297,8 +297,9 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        and the sample's own time, so the measurement does not depend on what was rendered before it. (env is the mouth
        envelope; it is passed as 0 because the mouth moves the silhouette by a few dozen pixels and a fixed value is
        the only one that makes this independent of render order.) */
-    toon_actor_pose(rq->actor, rq->pose, rq->t0 + u * rq->dur, 0.0f, rq->motion);
-    toon_actor_pose(rq->actor_b, rq->pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion);
+    toon_actor_pose(rq->actor, rq->pose, rq->t0 + u * rq->dur, 0.0f, rq->motion,
+                    sqrtf((rq->bx - rq->ax) * (rq->bx - rq->ax) + (rq->bz - rq->az) * (rq->bz - rq->az)) / (rq->dur > 0.01f ? rq->dur : 0.01f));
+    toon_actor_pose(rq->actor_b, rq->pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion, 0.0f);
     /* the yaw the lens will actually draw: each body turned to the eye when its authored facing points away from it */
     float wayaw = toon_yaw_to_lens(rq->ayaw, tc.eye.x, tc.eye.z, pa.x, pa.z);
     float wbyaw = toon_yaw_to_lens(rq->byaw, tc.eye.x, tc.eye.z, pb.x, pb.z);

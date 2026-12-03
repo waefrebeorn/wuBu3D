@@ -548,8 +548,12 @@ int main(int argc, char **argv)
            if the shot has a target, he walks. An authored talk still wins, because a line has to land. */
         int pose_a = sh->pose_a;
         if (fabsf(sh->bx - sh->ax) + fabsf(sh->bz - sh->az) > 0.15f && pose_a != P_TALK) pose_a = P_WALK;
-        toon_actor_pose(A, pose_a, t, envA, motion);
-        toon_actor_pose(B, sh->pose_b, t, envB, motion);
+        {   /* ground speed for the stride: the path length over the shot's duration */
+            float dxs = sh->bx - sh->ax, dzs = sh->bz - sh->az;
+            float sp = sqrtf(dxs * dxs + dzs * dzs) / (sh->dur > 0.01f ? sh->dur : 0.01f);
+            toon_actor_pose(A, pose_a, t, envA, motion, sp);
+        }
+        toon_actor_pose(B, sh->pose_b, t, envB, motion, 0.0f);
         if (getenv("WU_ACTOR_DEBUG")) {
             const Mesh *mm = cast_mesh(A->c);
             float ylo = 1e9f, yhi = -1e9f, xlo = 1e9f, xhi = -1e9f;
