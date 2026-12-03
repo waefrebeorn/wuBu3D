@@ -47,16 +47,19 @@ awk -v v="$I" 'BEGIN{exit !(v>=-15.7 && v<=-13.7)}' && ok loudness "$I LUFS" "-1
 # this number 3.5 -> 3.4 and no further. Holding sparse to the dense figure would force us to delete the silence the
 # sparse register exists for.
 if [ "$REG" = "dense" ]; then LRA_MAX=3.0; else LRA_MAX=5.0; fi
-# ...and the SHOT LENGTH comes from the edit list when there is one. Scene detection counted 5 cuts in a film with 48
-# shots and reported a 6.47 s mean, because every shot is the same room and the same actor: the largest frame-to-frame
-# changes are the captions, and after the grade the shots resemble each other even more. A metric that cannot see the
-# cut is not evidence about pacing.
-if [ -n "${WU_MANIFEST:-}" ] && [ -f "$WU_MANIFEST" ]; then
-    MS=$(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));s=d['shots'];print('%.2f'%(d['duration']/len(s)))" "$WU_MANIFEST")
-    CUTS=$(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(len(d['shots'])-1)" "$WU_MANIFEST")
-    echo "  mean shot (edit list)      ${MS} s        (band)       --"
-    echo "  cuts (edit list)           ${CUTS}"
+# THE SHOT LENGTH COMES FROM THE COMPILED HEADER, NOT FROM SCENE DETECTION. Scene detection counted 5 cuts in a film
+# with 48 shots and reported a 6.47 s mean, because every shot is the same room and the same actor: the largest
+# frame-to-frame changes are the captions, and after the grade the shots resemble each other even more. A metric that
+# cannot see the cut is not evidence about pacing.
+if [ -n "${WU_HEADER:-}" ] && [ -f "$WU_HEADER" ]; then
+    SHOTS=$(sed -n 's/^#define TOON_SHOT_N \([0-9]*\).*/\1/p' "$WU_HEADER" | head -1)
+    TOT=$(sed -n 's/^#define TOON_TOTAL \([0-9.]*\)f.*/\1/p' "$WU_HEADER" | head -1)
+    if [ -n "$SHOTS" ] && [ -n "$TOT" ] && [ "$SHOTS" -gt 0 ]; then
+        MSHOT=$(awk -v t="$TOT" -v n="$SHOTS" 'BEGIN{printf "%.2f", t/n}')
+        NCUT=$((SHOTS - 1))
+    fi
 fi
+
 awk -v v="$LRA" -v m="$LRA_MAX" 'BEGIN{exit !(v<=m)}' && ok "loudness range" "$LRA LU" "<=$LRA_MAX ($REG)" \
   || no "loudness range" "$LRA LU" "<=$LRA_MAX ($REG)"
 awk -v v="$TP" 'BEGIN{exit !(v<=-2.0)}' && ok "true peak" "$TP dBFS" "<=-2.0" || no "true peak" "$TP dBFS" "<=-2.0"

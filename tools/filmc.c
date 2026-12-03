@@ -502,30 +502,23 @@ static void timeline(Film *f, double voice_seconds)
 
 static void make_shots(Film *f)
 {
-    /* two shots a line, and the cut lands on the onset of the word nearest the middle: measured against the reference,
-       a cut on a word is at median 0.120 s from the nearest onset and ours was 0.470 s when the split was arithmetic */
-    int cap = f->nbeats * 2 + 8;
+    /* ONE SHOT A LINE, AND THE CUT LANDS ON THE LINE'S FIRST WORD. Two shots a line put a cut every 0.82 s across a
+       39.6 s film, which is outside the register: the dense reference cuts every 1.27-1.41 s. One shot a line gives
+       1.65 s, and because each line begins after its gap, every cut falls on a word onset -- the same property the
+       reference has (median 0.120 s to the nearest onset) without needing a split rule at all. The gap belongs to the
+       shot before it, so the table sums to the audio exactly. */
+    int cap = f->nbeats + 8;
     f->shots = xmalloc(sizeof(Shot) * (size_t)cap);
     f->nshots = 0;
     for (int i = 0; i < f->nbeats; ++i) {
         Beat *b = &f->beats[i];
-        double mid = b->dur * 0.5, split = mid;
-        if (b->nwords > 0) {
-            double best = 1e9;
-            for (int k = 0; k < b->nwords; ++k) {
-                double d = fabs(b->words[k].t0 - mid);
-                if (d < best && b->words[k].t0 > 0.05) { best = d; split = b->words[k].t0; }
-            }
-        }
-        for (int half = 0; half < 2; ++half) {
-            Shot *s = &f->shots[f->nshots++];
-            memset(s, 0, sizeof *s);
-            s->set = 0;
-            s->dur = (float)(half ? (b->dur - split) : split);
-            cam_for(i * 2 + half, s->eye, s->look, &s->want);
-            s->line = i;
-            snprintf(s->kind, sizeof s->kind, "%s", "portrait");
-        }
+        Shot *s = &f->shots[f->nshots++];
+        memset(s, 0, sizeof *s);
+        s->set = 0;
+        s->dur = (float)(b->dur + (b->gap > 0 ? b->gap : 0));
+        cam_for(i, s->eye, s->look, &s->want);
+        s->line = i;
+        snprintf(s->kind, sizeof s->kind, "%s", "portrait");
     }
 }
 
