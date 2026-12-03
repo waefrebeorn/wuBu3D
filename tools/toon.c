@@ -73,7 +73,11 @@ static const char *film_word_at(float t)
     for (int i = 0; i < TOON_WORD_N; ++i) {
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
             return TOON_WORD[i].text;
+        /* BUT ONLY ACROSS A SHORT GAP, NOT ACROSS A SILENCE. Holding a word until the next one starts is right between
+           words (35-50 ms) and wrong across the 1.8 s pause after a line, where it left "nine" on screen for the whole
+           pause while the mouth was shut -- the caption and the audio visibly on two clocks. The hold is capped at 0.16 s. */
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t1
+            && t < TOON_WORD[i].t1 + 0.16f
             && (i + 1 >= TOON_WORD_N || t < TOON_WORD[i + 1].t0))
             return TOON_WORD[i].text;
     }
@@ -607,8 +611,15 @@ int main(int argc, char **argv)
             tq.tag_a = sh->tag_a; tq.tag_b = sh->tag_b; tq.tag_c = sh->tag_c;
             tq.panel = sh->panel;
             {
+                /* WHEN THERE IS A WORD TRACK, NOTHING ELSE GETS TO PUT TEXT ON SCREEN. The fallback printed the whole
+                   line whenever no word was current -- so the 1.8 s of silence after a line carried the entire sentence
+                   as a caption while nobody was speaking. With a word track the gaps are meant to be empty. */
                 const char *wnow = film_word_at(t);
+#ifdef TOON_WORD_N
+                tq.cap = wnow;
+#else
                 tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
+#endif
             }
             tq.cap_a = cap_a;
             {

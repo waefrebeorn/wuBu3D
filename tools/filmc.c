@@ -819,6 +819,55 @@ static float *envelope_from_wav(const char *path, int env_n, int *got)
     return env;
 }
 
+/* ------------------------------------------------------- words on the audio */
+/* THE CAPTIONS ARE PLACED ON THE MEASURED ENVELOPE, INSIDE THE SPEECH.
+   whisper does not give word onsets: it snaps words to the segment it decoded, and on the delivered mix it put "go out
+   at" at 1.53 / 1.87 / 2.38 s while silencedetect and the RMS envelope both say the line's speech ENDS at 1.27 s and the
+   next starts at 3.124 s. The mouth is driven by that same envelope, so the caption kept talking for 1.8 s after the mouth
+   stopped -- two clocks in one film, which is exactly the complaint. Here the only clock is the voice: each line's words
+   are laid out inside the span where the line is actually audible, weighted by how long each word takes to say. */
+static void place_words_on_audio(Film *f, const float *env, int nn)
+{
+    if (!env || nn < 10) return;
+    const float thresh = 0.055f;
+    char tok[64][64];
+    for (int b = 0; b < f->nbeats; ++b) {
+        Beat *be = &f->beats[b];
+        int n = script_tokens(be->line ? be->line : "", tok, 64);
+        if (n <= 0) continue;
+        double lo = be->t0, hi = (b + 1 < f->nbeats) ? f->beats[b + 1].t0 : f->seconds;
+        if (hi <= lo + 0.05) hi = lo + 0.4;
+        int a = (int)((lo - 0.25) * 60.0);
+        int z = (int)((hi - 0.02) * 60.0);
+        if (a < 0) a = 0;
+        if (z > nn - 1) z = nn - 1;
+        int first = -1, last = -1;
+        for (int k = a; k <= z; ++k) if (env[k] > thresh) { if (first < 0) first = k; last = k; }
+        double t0, t1;
+        if (first >= 0) { t0 = first / 60.0; t1 = (last + 1) / 60.0; }
+        else { t0 = lo; t1 = hi; }             /* no speech found: keep the synthesiser's slot */
+        if (t1 - t0 < 0.18) t1 = t0 + 0.18;
+
+        int wsum = 0;
+        int wl[64];
+        for (int k = 0; k < n; ++k) { wl[k] = (int)strlen(tok[k]) + 1; wsum += wl[k]; }
+        double gap = (n > 1) ? 0.035 : 0.0;
+        double usable = (t1 - t0) - gap * (n - 1);
+        if (usable < 0.10) { usable = t1 - t0; gap = 0; }
+        free(be->words);
+        be->words = NULL;
+        be->nwords = 0;
+        double t = t0;
+        for (int k = 0; k < n; ++k) {
+            double d = usable * (double)wl[k] / (double)wsum;
+            char up[64];
+            uppercase_into(up, sizeof up, tok[k]);
+            word_push(be, up, t - be->t0, t + d - be->t0);
+            t += d + gap;
+        }
+    }
+}
+
 /* ------------------------------------------------------------------ layout */
 static void timeline(Film *f, double voice_seconds)
 {
@@ -1103,6 +1152,14 @@ int main(int argc, char **argv)
         if (nw <= 0) fprintf(stderr, "filmc: warning: %s gave no words to any line\n", words);
     }
     timeline(f, seconds);
+    /* one clock for the whole film: the words are placed on the measured envelope first, then the shots are built and
+       their interior boundaries snapped to those same onsets. Placing the words after make_shots (as this did) left the
+       cuts on whisper's segment clock and the captions on the voice's -- the two disagreed by up to 1.8 s inside a line. */
+    if (f->voice_wav) {
+        int en = (int)(f->seconds * 60.0) + 1, g2 = 0;
+        float *ev = envelope_from_wav(f->voice_wav, en, &g2);
+        if (ev) { place_words_on_audio(f, ev, g2); free(ev); }
+    }
     make_shots(f);
     run_checks(f);
     if (!only_check) emit_header(f, argv[2], words);
