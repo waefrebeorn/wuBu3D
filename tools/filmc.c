@@ -204,12 +204,15 @@ typedef struct {
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
+    float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
+    float eye_y;             /* camera height for an insert; 0 = the object's own height + 0.35 */
+    int has_eye_y;
     char insert[16];
     char cue[32];            /* the word this shot must start on, from the picture's own script */
     char why[96];            /* why the cut happens here -- the column the reference skill has and mine did not */
     int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
+    int lamp, train_x10, train_two;   /* the rail set's per-shot state: signal aspect, where the train is */
 } ShotPlan;
-
 typedef struct {
     char *line;
     double gap;
@@ -232,6 +235,7 @@ typedef struct {
     int line;
     char kind[12];
     int night;
+    int lamp, train_x10, train_two;
 } Shot;
 
 typedef struct {
@@ -691,9 +695,15 @@ static Film *film_load(const char *path)
                     for (int i = 0; i < 3; ++i) q->look[i] = (float)lk->items[i]->num;
                     q->has_look = 1;
                 }
+                q->insert_h = (float)j_num(sp, "insert_h", 2.0);
+                JVal *ey = j_get(sp, "eye_y");
+                if (ey && (ey->t == J_NUM)) { q->eye_y = (float)ey->num; q->has_eye_y = 1; }
                 const char *ins = j_str(sp, "insert", NULL);
                 if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
                 q->night = (int)j_num(sp, "night", doc_night);
+                q->lamp      = (int)j_num(sp, "lamp", 0);
+                q->train_x10 = (int)j_num(sp, "train", 0);
+                q->train_two = (int)j_num(sp, "train_two", 0);
                 const char *cue = j_str(sp, "cue", NULL);
                 if (cue) snprintf(q->cue, sizeof q->cue, "%s", cue);
                 const char *why = j_str(sp, "why", NULL);
@@ -1018,6 +1028,7 @@ static void make_shots(Film *f)
             s->bz = q->has_to ? q->to[1] : q->mark[1];
             s->pose_a = q->pose;
             s->night = q->night;
+            s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
@@ -1025,8 +1036,14 @@ static void make_shots(Film *f)
                    the object's own point. */
                 float lx = q->look[0], ly = q->look[1], lz = q->look[2];
                 float e2[3], l2[3], w2 = 0.0f;
-                cam_at(lx, lz, q->ang, q->size, e2, l2, &w2);
-                s->eye[0] = e2[0]; s->eye[1] = ly + 0.35f; s->eye[2] = e2[2];
+                /* size is a fraction of the OBJECT's height for a cutaway, and of a 2 m actor otherwise */
+                cam_at(lx, lz, q->ang, q->size * (q->insert_h / 2.0f), e2, l2, &w2);
+                s->eye[0] = e2[0];
+                /* AN INSERT AT THE OBJECT'S OWN HEIGHT LOOKS DOWN THE PLATFORM: aimed level from 3.5 m up, the ground
+                   is below the frame and the actor's head sits on the bottom edge. eye_y puts the lens on the ground
+                   so the signal rises out of the frame instead of floating above a strip of ballast. */
+                s->eye[1] = q->has_eye_y ? q->eye_y : ly + 0.35f;
+                s->eye[2] = e2[2];
                 s->look[0] = lx; s->look[1] = ly; s->look[2] = lz;
                 s->want = -1.0f;                    /* the opt-out the framing guard reads */
                 snprintf(s->kind, sizeof s->kind, "%s", "insert");
@@ -1114,10 +1131,11 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         Shot *s = &f->shots[i];
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, 0.050f, 40.000f,40.000f, 0.000f, %d, %d, 1, "
-                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
+                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->night, s->want);
+                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->night,
+                s->lamp, s->train_x10, s->train_two, s->want);
     }
     fprintf(o, "};\n\n");
 
