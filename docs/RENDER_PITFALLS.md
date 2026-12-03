@@ -90,8 +90,22 @@ Two more lessons from the same hunt:
   as a glaring yellow panel. `emis` is an accumulation buffer; window glass at night is *shaded* warm glass
   and belongs in `tex_quad`.
 - **Count the draws before bisecting geometry.** `WU_DRAW_LOG=1` prints every `film_street_box_quads` call
-  with its index and centre. A one-frame run logged **292 boxes = 73 boxes × 4 identical blocks**. The rail
-  set has exactly one call site (`toon.c:493`), so the repeats come from passes around it — the reframe
-  solver prints "autofix shot N" and evaluates candidate angles by drawing, which is the likely source.
-  **Unverified**: it is not yet established whether this is a per-frame cost or startup-only. Worth one
-  `WU_PROF` run with and without the autofix previews before optimising anything.
+  with its index and centre. Measured by differencing run lengths: **1 frame = 296 draws, 2 = 370, 4 = 518**,
+  i.e. a *marginal* 74 draws per frame and a fixed ~222 before the loop — the startup reframe previews
+  ("autofix shot N") build the set to evaluate candidate angles, then the film renders it once per frame.
+  So the set is built **once per frame**; there is no per-frame 4x to reclaim. The 222 startup draws are
+  wasted geometry work, not wasted frames, and they cost seconds, not minutes.
+
+## Where the caption actually gets placed
+
+`toon_titles.c` sets `y0 = 0.545` (the reference band) and then, if the figure overlaps that band, **overwrites
+it**: below the feet (`subj_bot + 0.06`) or above the head. Editing the 0.545 or the 0.815 default therefore
+does nothing on any shot with a body in it — `WU_CAP_DEBUG` printed `y0 0.835 (final)` on frame 760 while the
+default was still 0.545. Two "fixes" were wasted on the wrong line for exactly this reason.
+
+Measured consequence: on a full-body two-shot the word landed at y0 0.83, i.e. a burn-in at the bottom edge.
+Every measured reference short keeps one band across the body at 0.62-0.72 and lets the outline do the
+legibility work. The rule now holds the band when the figure fills the frame (`subj_bot - subj_top > 0.55`),
+and still steps aside for a figure that occupies only part of the height.
+
+Print the **final** value when debugging placement, not the default.

@@ -82,9 +82,6 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     /* A CUTAWAY HAS NO FIGURE TO STEP AROUND, so the rule had nothing to say and the caption sat at the lane's
        default 0.545 -- which on the signal shot is exactly where the lit lens is. No subject in frame means the
        lower third: nothing else lives there, and the lamp stays the brightest thing in the picture. */
-    /* Left at 0.815: changing it to 0.70 did not move the word in the frame that motivated the change
-       (760), so the branch I thought was firing is not the one that places that caption. Unverified
-       changes are worse than the known look; the question stays open rather than half-answered. */
     if (!q->has_subj || q->subj_top > 1.02f || q->subj_bot < -0.02f) y0 = 0.815f;
     /* NOTE: y0 is the TOP of the text box, not its baseline or centre. A 0.545 lane with a 0.15-tall
        box puts the glyphs' centre at ~0.62, which is where the reference captions sit. Reading the
@@ -92,11 +89,22 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     if (q->has_subj) {
         const float band_top = 0.545f, band_bot = 0.545f + 0.105f;
         int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);
-        if (overlap) {
+        /* THE REFERENCE OVERLAPS THE FIGURE, so overlap when the figure fills the frame. Every measured
+           short keeps one caption band across the body at 0.62-0.72 and relies on the outline for
+           legibility; stepping below the feet put the word at y0 0.83 on a full-body two-shot, which reads
+           as a burn-in error at the bottom edge, not as a choice. */
+        const int fills_frame = (q->subj_bot - q->subj_top) > 0.55f;
+        if (overlap && !fills_frame) {
             if (q->subj_bot + 0.06f + 0.105f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
             else if (q->subj_top - 0.06f - 0.105f >= 0.04f) y0 = q->subj_top - 0.06f - 0.105f; /* over the head */
         }
     }
+    /* DEBUG THE FINAL VALUE, not the default. Both earlier "fixes" edited the 0.545/0.815 defaults above and
+       changed nothing on a full-body frame, because the overlap rule below overwrites y0 to subj_bot + 0.06
+       whenever the figure is under the band. On frame 760 that is y0 = 0.835 -- the word sits under the feet
+       by design, and no default you touch will move it. */
+    if (getenv("WU_CAP_DEBUG"))
+        fprintf(stderr, "cap-debug subj %d top %.3f bot %.3f y0 %.3f (final)\n", q->has_subj, q->subj_top, q->subj_bot, y0);
     if (nw == 1) {
         text_face_fit(f, w[0], y0, 0.105f, 0.62f, white, black, 5, NULL);
         return 1;
