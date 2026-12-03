@@ -129,6 +129,20 @@ So five hypotheses are dead: framing, occlusion, tint, UV inertness, shadow acne
 get written at all. Next step is instrumentation at the right place: count actual writes inside `tex_tri` rather than the
 `written` counter, and print the near-plane test for the exact tile vertices in shot 5.
 
+## SOLVED, the mechanism: the ground is OCCLUDED, not missing
+
+Emissive green bed at y = 2.00, above everything else in the set: **2196 green pixels, rows 317-439**. The same bed, same
+emissive path, same green, at y = 0.01: **0**. The draw path and the geometry are fine -- something drawn over the ground
+hides it, and every property I have been changing (tint, repeat, bias, tiling, framing) was being applied to a surface that
+was behind another surface the whole time.
+
+So the platform's black floor is somebody else's geometry sitting on top of the ballast, and the ballast itself has never
+been visible in a single frame of any film. Next: bisect the bed's height (2.00 visible, 0.01 invisible) to bracket the
+occluder's y, then find the draw at that height and decide which of the two surfaces belongs there.
+
+Screen coords from WU_BED_DEBUG also rule out the near plane for the tiles at bz=0: view z runs 1.97..10.79, all positive,
+and tile x-4 projects to (-833,1094)-(459,842), i.e. inside the frame.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two

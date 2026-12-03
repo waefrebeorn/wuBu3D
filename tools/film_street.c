@@ -308,6 +308,15 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 float x0 = -16.0f + (float)bx * 4.0f, z0 = 3.0f - (float)bz * 2.25f;
                 V3 tile[4] = { v3(x0, 0.01f, z0), v3(x0 + 4.0f, 0.01f, z0),
                                v3(x0 + 4.0f, 0.01f, z0 - 2.25f), v3(x0, 0.01f, z0 - 2.25f) };
+                if (getenv("WU_BED_DEBUG") && bz == 0) {
+                    float z0v = cam_view(cam, tile[0]).z, z1v = cam_view(cam, tile[1]).z;
+                    float z2v = cam_view(cam, tile[2]).z, z3v = cam_view(cam, tile[3]).z;
+                    float sx0, sy0, sz0, sx2, sy2, sz2;
+                    cam_project(cam, cam_view(cam, tile[0]), &sx0, &sy0, &sz0);
+                    cam_project(cam, cam_view(cam, tile[2]), &sx2, &sy2, &sz2);
+                    fprintf(stderr, "tile x%+.0f z%+.2f viewz %.2f %.2f %.2f %.2f screen (%.0f,%.0f)-(%.0f,%.0f)\n",
+                            x0, z0, z0v, z1v, z2v, z3v, sx0, sy0, sx2, sy2);
+                }
                 bedw += tex_quad_uv(f, cam, &s->floor_tex, tile, v3(0, 1, 0), ballast, 1,
                                     (float)bx * 1.5f, (float)bz * 1.0f, 1.5f, 1.0f);
             }
