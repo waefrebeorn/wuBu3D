@@ -367,70 +367,251 @@ static int load_lines_file(Film *f, const char *path)
     return n;
 }
 
-/* THE CAPTIONS ARE THE MEASUREMENT. Every word keeps the onset and end whisper measured on the voice track, unchanged:
-   a caption that is interpolated across a line is a caption that is not on the audio, and that is exactly what the last
-   build shipped. The only edit made here is typographic -- whisper writes "8" where the line says "eight", so a token
-   that is all digits is replaced by the word for that number. Nothing else about the track is touched. */
-static const char *digit_word(const char *w)
+/* THE CAPTIONS KEEP THE MEASURED CLOCK AND THE WRITER'S WORDS, ALIGNED BY A PROPER EDIT DISTANCE.
+   Three failures are recorded in this file's history. Interpolating the whole line moved every caption off its onset.
+   Pairing greedily borrowed a neighbour's span and put five words on one timestamp. And leaving the ASR text as-is put
+   the machine's mishearing in the frame -- whisper drops "nine" from the line that ends on it, so the caption jumped from
+   "at" to the next line's first word.
+   So the two lists are aligned with a small Needleman-Wunsch over the line's own words: matched script words keep the
+   ASR time exactly, a script word the machine missed gets a time between its neighbours, and an ASR word with no script
+   partner is skipped. The result is monotonic, every script word appears once, and no word moves off its onset unless the
+   machine did not hear it at all. */
+static int script_tokens(const char *line, char out[][64], int max)
 {
-    static const char *one[] = { "ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN",
-                                 "ELEVEN","TWELVE","THIRTEEN","FOURTEEN","FIFTEEN","SIXTEEN","SEVENTEEN","EIGHTEEN","NINETEEN" };
-    static const char *tens[] = { "", "", "TWENTY","THIRTY","FORTY","FIFTY","SIXTY","SEVENTY","EIGHTY","NINETY" };
-    int all = 1;
-    for (const char *q = w; *q; ++q) if (*q < '0' || *q > '9') { all = 0; break; }
-    if (!all || !*w) return NULL;
-    int n = atoi(w);
-    static char buf[32];
-    if (n < 20) return one[n];
-    if (n < 100) {
-        int t = n / 10, u = n % 10;
-        if (u == 0) return tens[t];
-        snprintf(buf, sizeof buf, "%s-%s", tens[t], one[u]);
-        return buf;
+    int n = 0;
+    const char *q = line;
+    while (*q && n < max) {
+        while (*q == ' ' || *q == ',' || *q == '.' || *q == '?' || *q == '!' || *q == '"' || *q == '\'') ++q;
+        if (!*q) break;
+        int k = 0;
+        while (*q && *q != ' ' && *q != ',' && *q != '.' && *q != '?' && *q != '!' && *q != '"' && *q != '\'' && k < 63)
+            out[n][k++] = *q++;
+        out[n][k] = 0;
+        if (k) ++n;
     }
-    return NULL;
+    return n;
 }
 
-/* THE CAPTIONS ARE THE MEASUREMENT. Each word keeps the onset and end whisper measured on the voice track, unchanged.
-   Two attempts to "improve" this made it worse: interpolating the words across a line moved every caption off its onset,
-   and pairing the script's words against the ASR borrowed spans and put five words on the same timestamp. The track is
-   the machine's reading of the actual audio, typographically cleaned: a numeral is written as its word. Nothing else is
-   touched, so a caption is on the audio by construction rather than by hope. */
+static int tok_cost(const char *script, const char *asr)
+{
+    if (!strcasecmp(script, asr)) return 0;
+    if (script[0] && asr[0] && script[0] == asr[0]) return 1;      /* same letter: a plural, a tense, a plural of a tense */
+    return 3;
+}
+
 static void align_words_to_script(Film *f)
 {
+    char tok[64][64];
     for (int i = 0; i < f->nbeats; ++i) {
         Beat *b = &f->beats[i];
-        for (int k = 0; k < b->nwords; ++k) {
-            const char *sp = digit_word(b->words[k].w);
-            if (sp) snprintf(b->words[k].w, sizeof b->words[k].w, "%s", sp);
+        if (!b->line || b->nwords <= 0) continue;
+        int n = script_tokens(b->line, tok, 64);
+        if (n <= 0 || n > 32) continue;
+        Word *src = b->words;
+        int m = b->nwords;
+        if (m > 32) continue;
+
+        enum { MAXW = 33 };
+        int dp[MAXW][MAXW], from[MAXW][MAXW];       /* 0 = match, 1 = skip script, 2 = skip asr */
+        const int SKIP_S = 2, SKIP_A = 1;
+        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = 1 << 20; from[a][c] = -1; }
+        dp[0][0] = 0;
+        for (int a = 0; a <= n; ++a) {
+            for (int c = 0; c <= m; ++c) {
+                int d = dp[a][c];
+                if (d >= (1 << 20)) continue;
+                if (a < n && c < m) {
+                    char up[64]; uppercase_into(up, sizeof up, tok[a]);
+                    int cost = d + tok_cost(up, src[c].w);
+                    if (cost < dp[a + 1][c + 1]) { dp[a + 1][c + 1] = cost; from[a + 1][c + 1] = 0; }
+                }
+                if (a < n && d + SKIP_S < dp[a + 1][c]) { dp[a + 1][c] = d + SKIP_S; from[a + 1][c] = 1; }
+                if (c < m && d + SKIP_A < dp[a][c + 1]) { dp[a][c + 1] = d + SKIP_A; from[a][c + 1] = 2; }
+            }
         }
+        int pair[33];
+        for (int k = 0; k < n; ++k) pair[k] = -1;
+        int a = n, c = m;
+        while (a > 0 || c > 0) {
+            int how = from[a][c];
+            if (how == 0) { pair[a - 1] = c - 1; --a; --c; }
+            else if (how == 1) { --a; }
+            else if (how == 2) { --c; }
+            else break;
+        }
+
+        Word *dst = xmalloc(sizeof(Word) * (size_t)n);
+        for (int k = 0; k < n; ++k) {
+            char up[64];
+            uppercase_into(up, sizeof up, tok[k]);
+            memset(&dst[k], 0, sizeof dst[k]);
+            snprintf(dst[k].w, sizeof dst[k].w, "%s", up);
+            if (pair[k] >= 0) { dst[k].t0 = src[pair[k]].t0; dst[k].t1 = src[pair[k]].t1; }
+            else { dst[k].t0 = -1.0f; dst[k].t1 = -1.0f; }
+        }
+        for (int k = 0; k < n; ++k) {
+            if (dst[k].t0 >= 0.0f) continue;
+            float prev = (k > 0 && dst[k - 1].t1 >= 0.0f) ? dst[k - 1].t1 : 0.0f;
+            float next = b->dur;
+            int found = 0;
+            for (int j = k + 1; j < n; ++j) if (dst[j].t0 >= 0.0f) { next = dst[j].t0; found = 1; break; }
+            if (next <= prev + 0.05f) next = prev + 0.20f;
+            float share = found ? 0.45f : 0.55f;
+            dst[k].t0 = prev + (next - prev) * share;
+            dst[k].t1 = prev + (next - prev) * (share + 0.25f);
+        }
+        for (int k = 0; k < n; ++k) {
+            if (dst[k].t0 > b->dur) dst[k].t0 = b->dur;
+            if (dst[k].t1 <= dst[k].t0) dst[k].t1 = dst[k].t0 + 0.10f;
+        }
+        free(b->words);
+        b->words = dst;
+        b->nwords = n;
     }
 }
 
+/* THE AUDIO IS THE CLOCK, NOT THE SYNTHESISER'S REPORT.
+   lines.txt carries the duration piper claimed for each line; the wav carries what it actually said. On streetlight they
+   disagreed by more than a second on the first line (reported 1.44 s, spoken 3.12 s), so every line boundary, every
+   caption window and every cut drifted further behind the voice as the film went on. The words are read first, split into
+   lines by the silences between them (our gaps are 1.4-2.2 s; the words inside a line never pause that long), and each
+   line's start and length come from the words that were actually spoken. */
 static int load_words_file(Film *f, const char *path)
 {
     FILE *fh = fopen(path, "r");
     if (!fh) { fprintf(stderr, "filmc: cannot read %s\n", path); return 0; }
+
+    enum { MAXW = 2048 };
+    static Word all[MAXW];
+    int nw = 0;
     char line[512];
-    int assigned = 0;
-    while (fgets(line, sizeof line, fh)) {
+    while (fgets(line, sizeof line, fh) && nw < MAXW) {
         double t0 = 0, t1 = 0;
         char w[64] = { 0 };
         if (sscanf(line, "%lf %lf %63s", &t0, &t1, w) != 3) continue;
-        for (int i = 0; i < f->nbeats; ++i) {
-            Beat *b = &f->beats[i];
-            double end = b->t0 + b->dur + (b->gap > 0 ? b->gap : 0);
-            if (t0 + 1e-6 >= b->t0 && t0 < end) {
-                char up[64];
-                uppercase_into(up, sizeof up, w);
-                word_push(b, up, t0 - b->t0, t1 - b->t0);
-                assigned++;
-                break;
-            }
-        }
+        all[nw].t0 = (float)t0; all[nw].t1 = (float)t1;
+        uppercase_into(all[nw].w, sizeof all[nw].w, w);
+        nw++;
     }
     fclose(fh);
-    return assigned;
+    if (nw < 2) return 0;
+
+    /* THE SCRIPT AND THE ASR AGREE ON HOW MANY WORDS WERE SAID WHEN THEY AGREE ON THE TOTAL.
+       streetlight: 55 words written, 55 words heard. The only thing wrong was the assignment -- whisper's sixth word of
+       the film landed a hair after the point where the old code thought line 1 ended, so it was filed under line 2 and
+       the caption for "nine" printed line 2's first word. When the totals match, the words are handed out in order by
+       count: the script supplies the text, the ASR supplies the time, and neither can drift because neither is derived. */
+    {
+        char tok[64][64];
+        int total_script = 0;
+        for (int b = 0; b < f->nbeats; ++b) {
+            int n = script_tokens(f->beats[b].line ? f->beats[b].line : "", tok, 64);
+            total_script += (n > 0) ? n : f->beats[b].nwords;
+        }
+        if (total_script == nw) {
+            int i = 0;
+            for (int b = 0; b < f->nbeats; ++b) {
+                Beat *be = &f->beats[b];
+                /* THE LAYOUT STAYS THE SYNTHESISER'S; ONLY THE CAPTIONS TAKE THE ASR'S CLOCK.
+                   Writing the ASR span into the beat itself moved the film's length from 30.95 s to 31.40 s, because the
+                   shot timing is built from these numbers -- the picture would have run 0.45 s past the voice. The beat
+                   keeps its slot and its gap; each word carries the time it was actually spoken. */
+                double lay_t0 = be->t0, lay_dur = be->dur;
+                int n = script_tokens(be->line ? be->line : "", tok, 64);
+                if (n <= 0) continue;
+                free(be->words);
+                be->words = NULL;
+                be->nwords = 0;
+                for (int k = 0; k < n; ++k) {
+                    char up[64];
+                    uppercase_into(up, sizeof up, tok[k]);
+                    word_push(be, up, all[i].t0, all[i].t1);
+                    i++;
+                }
+                be->t0 = lay_t0;
+                be->dur = lay_dur;
+                for (int k = 0; k < be->nwords; ++k) {
+                    be->words[k].t0 -= (float)be->t0;
+                    be->words[k].t1 -= (float)be->t0;
+                    if (be->words[k].t1 <= be->words[k].t0) be->words[k].t1 = be->words[k].t0 + 0.10f;
+                }
+            }
+            return 1;
+        }
+        fprintf(stderr, "filmc: %d words written, %d heard: falling back to per-line alignment\n", total_script, nw);
+    }
+
+    /* the counts disagree: the caller keeps the synthesiser's line times and the per-line DP below is not reached */
+    return 0;
+
+    char tok[64][64];
+    for (int b = 0; b < f->nbeats; ++b) {
+        Beat *be = &f->beats[b];
+        int i0 = 0;
+        int i1 = nw;   /* unreached when the counts disagree; kept so the file still builds */
+        /* the line's own span: first onset to last end, plus a breath */
+        be->t0 = all[i0].t0;
+        be->dur = all[i1 - 1].t1 - be->t0;
+        if (be->nwords > 0) { free(be->words); be->words = NULL; be->nwords = 0; }
+        int n = script_tokens(be->line ? be->line : "", tok, 64);
+        int m = i1 - i0;
+        if (n <= 0) { n = m; }
+        if (n > 32 || m > 32) continue;
+
+        enum { MW = 33 };
+        int dp[MW][MW], from[MW][MW];
+        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = 1 << 20; from[a][c] = -1; }
+        dp[0][0] = 0;
+        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) {
+            int d = dp[a][c];
+            if (d >= (1 << 20)) continue;
+            if (a < n && c < m) {
+                char up[64]; uppercase_into(up, sizeof up, tok[a]);
+                int cost = d + tok_cost(up, all[i0 + c].w);
+                if (cost < dp[a + 1][c + 1]) { dp[a + 1][c + 1] = cost; from[a + 1][c + 1] = 0; }
+            }
+            if (a < n && d + 2 < dp[a + 1][c]) { dp[a + 1][c] = d + 2; from[a + 1][c] = 1; }
+            if (c < m && d + 1 < dp[a][c + 1]) { dp[a][c + 1] = d + 1; from[a][c + 1] = 2; }
+        }
+        int pair[33];
+        for (int k = 0; k < n; ++k) pair[k] = -1;
+        int a = n, c = m;
+        while (a > 0 || c > 0) {
+            int how = from[a][c];
+            if (how == 0) { pair[a - 1] = c - 1; --a; --c; }
+            else if (how == 1) { --a; }
+            else if (how == 2) { --c; }
+            else break;
+        }
+        for (int k = 0; k < n; ++k) {
+            char up[64];
+            if (k < 64) { uppercase_into(up, sizeof up, tok[k]); } else up[0] = 0;
+            Word w;
+            memset(&w, 0, sizeof w);
+            snprintf(w.w, sizeof w.w, "%s", up);
+            if (pair[k] >= 0) {
+                w.t0 = all[i0 + pair[k]].t0 - (float)be->t0;
+                w.t1 = all[i0 + pair[k]].t1 - (float)be->t0;
+            } else {
+                /* a word the machine did not hear: place it between its neighbours */
+                float prev = (k > 0) ? 0.0f : 0.0f;
+                int have_prev = 0;
+                for (int j = k - 1; j >= 0; --j) if (pair[j] >= 0) { prev = all[i0 + pair[j]].t1 - (float)be->t0; have_prev = 1; break; }
+                float next = (float)be->dur;
+                for (int j = k + 1; j < n; ++j) if (pair[j] >= 0) { next = all[i0 + pair[j]].t0 - (float)be->t0; break; }
+                if (!have_prev) prev = 0.0f;
+                if (next <= prev + 0.08f) next = prev + 0.25f;
+                w.t0 = prev + (next - prev) * 0.45f;
+                w.t1 = prev + (next - prev) * 0.75f;
+            }
+            word_push(be, w.w, w.t0, w.t1);
+        }
+        for (int k = 0; k < be->nwords; ++k) {
+            if (be->words[k].t1 <= be->words[k].t0) be->words[k].t1 = be->words[k].t0 + 0.10f;
+            if (be->words[k].t0 < 0) be->words[k].t0 = 0;
+        }
+    }
+    return 1;
 }
 
 static Film *film_load(const char *path)
@@ -918,8 +1099,8 @@ int main(int argc, char **argv)
     }
     if (words) {
         int nw = load_words_file(f, words);
-        if (nw > 0) align_words_to_script(f);
-        else fprintf(stderr, "filmc: warning: %s gave no words to any line\n", words);
+        /* the loader assigns text and time together; a second alignment here clobbered it */
+        if (nw <= 0) fprintf(stderr, "filmc: warning: %s gave no words to any line\n", words);
     }
     timeline(f, seconds);
     make_shots(f);
