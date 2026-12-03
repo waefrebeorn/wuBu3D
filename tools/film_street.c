@@ -249,10 +249,18 @@ static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
         film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z + 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
         film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z - 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
     }
+    /* A HEADLAMP ONLY IF THE TRAIN IS THERE. Measured: with the body's stripe tinted green it writes 18 pixels at rows
+       497-500, i.e. the train is effectively out of frame, while its 0.24 m emissive lamp still drew -- a bright yellow
+       square floating at shoulder height with nothing around it. The lamp is a child of the body, so it is drawn only
+       when the body's own centre projects inside the frame. */
     {
-        V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
-                     v3(cx + 2.24f * dir + 0.12f, 1.86f, 0.10f), v3(cx + 2.24f * dir - 0.12f, 1.86f, 0.10f) };
-        tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
+        float bx, by, bz;
+        cam_project(cam, cam_view(cam, v3(cx, 1.44f, g_train_z + 0.66f)), &bx, &by, &bz);
+        if (bz > 0.2f && bx > -120.0f && bx < (float)f->w + 120.0f && by > -120.0f && by < (float)f->h + 120.0f) {
+            V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
+                         v3(cx + 2.24f * dir + 0.12f, 1.86f, 0.10f), v3(cx + 2.24f * dir - 0.12f, 1.86f, 0.10f) };
+            tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
+        }
     }
 }
 

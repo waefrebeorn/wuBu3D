@@ -155,6 +155,18 @@ Both cannot be true of one surface. Either raising the bed to 0.226 exposed a DI
 green tint -- if green appears, the bed owns those pixels and the colour path is broken; if it does not, a second surface
 at 0.226 owns them and the bed must move above it.
 
+## The yellow square is not the train's headlamp
+
+Counted warm-yellow pixels (R>200, G>170, B<150, R-B>70): **470 before, 470 after** gating the headlamp to the train's
+own visibility. So the square at his shoulder is another emitter. Also learned: the train body itself writes 18 pixels at
+rows 497-500 on this shot -- the whole train is effectively out of frame, which is why a lamp with no body looked like a
+floating square. The guard stays (a child drawn only when its parent is in frame is right on its own terms) but it is not
+the fix for what is on screen.
+
+Next: enumerate the emissive draws -- `film_street.c` lines 168, 207, 214, 255, 460, and film_sets' practicals -- and
+gate each behind its own object's visibility, then recount. The square is 44x44 px at full res (~1880 px), which is a
+0.3-0.5 m quad at that distance, not a lamp lens.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
