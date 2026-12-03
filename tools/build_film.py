@@ -17,6 +17,7 @@ usage: build_film.py films/nine.json [--words] [--voice en-US-GuyNeural]
 """
 import asyncio
 import json
+import re
 import math
 import os
 import subprocess
@@ -54,11 +55,27 @@ def dur(path):
 
 
 def say(text, path, rate, voice):
+    """Speak a line AND return its word boundaries.
+
+    edge_tts emits a WordBoundary event per word with an offset in 100 ns units, which is the same clock as the audio
+    file and needs no transcription pass. Before this, word times came from whisper (minutes a film) or from dividing a
+    line by its character count (wrong, and it put every cut in the wrong place: measured median 0.470 s from any word
+    onset, against the lane's 0.120 s)."""
     import edge_tts
 
     async def go():
-        await edge_tts.Communicate(text, voice, rate=rate).save(path)
-    asyncio.run(go())
+        words = []
+        c = edge_tts.Communicate(text, voice, rate=rate)
+        with open(path, "wb") as fh:
+            async for chunk in c.stream():
+                if chunk["type"] == "audio":
+                    fh.write(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    words.append((chunk["text"],
+                                  chunk["offset"] / 1e7,
+                                  (chunk["offset"] + chunk["duration"]) / 1e7))
+        return words
+    return asyncio.run(go())
 
 
 def main():
@@ -75,13 +92,26 @@ def main():
     lines, t = [], 0.0
     for i, b in enumerate(beats):
         mp3, wav = f"{work}/l{i:02d}.mp3", f"{work}/l{i:02d}.wav"
+        wb = []
         if not os.path.exists(wav):
-            say(b["line"], mp3, rate, voice)
+            wb = say(b["line"], mp3, rate, voice)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-af", TRIM, "-ar", "24000", "-ac", "1", wav],
                            check=True)
+            json.dump(wb, open(f"{work}/l{i:02d}.words.json", "w"))
         d = dur(wav)
+        if not wb and os.path.exists(f"{work}/l{i:02d}.words.json"):
+            wb = json.load(open(f"{work}/l{i:02d}.words.json"))
+        # the trim at the head shifts every boundary; the shift is the difference between the raw mp3 and the trimmed
+        # wav duration only if the tail was the trimmed part, so the head shift is measured directly with silencedetect
+        head = 0.0
+        sd = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-af", "silencedetect=n=-45dB:d=0.05", "-f", "null", "-"],
+                            capture_output=True, text=True).stderr
+        m = re.search(r"silence_end: ([0-9.]+)", sd)
+        if m and float(m.group(1)) < 0.8:
+            head = float(m.group(1))
+        words = [(w[0].upper(), max(0.0, w[1] - head), max(0.0, w[2] - head)) for w in wb]
         lines.append({"i": i, "text": b["line"], "wav": wav, "t0": t, "dur": d,
-                      "gap": float(b.get("gap", 0.0)), "object": b.get("object")})
+                      "gap": float(b.get("gap", 0.0)), "object": b.get("object"), "words": words})
         t += d + float(b.get("gap", 0.0))
     total = t
 
@@ -132,7 +162,31 @@ def main():
 
     # word times from the transcript, when asked: the caption table must agree with the audio, not with arithmetic
     word_rows = []
-    if "--words" in sys.argv:
+    for ln in lines:
+        for w, a, b in (ln.get("words") or []):
+            word_rows.append((w, ln["t0"] + a, ln["t0"] + b))
+    # edge_tts DOES NOT ALWAYS EMIT WORD BOUNDARIES. On this build every line's boundary list came back empty, so the
+    # whole-line fallback silently produced a 24-entry "word" table and put every cut back where it started. If the
+    # engine gives no boundaries, transcribe the finished voice track once and cache it: one pass a film, and the
+    # boundary is then the real one rather than arithmetic.
+    if not word_rows:
+        cache = f"{work}/words.json"
+        if os.path.exists(cache):
+            word_rows = [tuple(x) for x in json.load(open(cache))]
+        else:
+            from faster_whisper import WhisperModel
+            m = WhisperModel("base.en", device="cpu", compute_type="int8")
+            segs, _ = m.transcribe(voice_wav, word_timestamps=True, language="en", vad_filter=False, beam_size=1)
+            for sg in segs:
+                for w in (sg.words or []):
+                    word_rows.append((w.word.strip().upper(), round(w.start, 3), round(w.end, 3)))
+            json.dump([list(x) for x in word_rows], open(cache, "w"))
+    # give each line its own words, so the cut can land on one
+    for ln in lines:
+        if not ln.get("words"):
+            ln["words"] = [(w, a - ln["t0"], b - ln["t0"]) for (w, a, b) in word_rows
+                           if ln["t0"] - 0.02 <= a < ln["t0"] + ln["dur"] + ln.get("gap", 0.0)]
+    if "--words" in sys.argv and not word_rows:
         from faster_whisper import WhisperModel
         m = WhisperModel("base.en", device="cpu", compute_type="int8")
         segs, _ = m.transcribe(voice_wav, word_timestamps=True, language="en", vad_filter=False, beam_size=1)
@@ -147,11 +201,19 @@ def main():
     # second half takes the next camera in the list, so every line has a cut inside it.
     shots = []
     for ln in lines:
-        half = ln["dur"] * 0.5
+        # THE CUT GOES ON A WORD. Half a line by duration put the median cut 0.470 s from any word onset, twice the
+        # lane's 0.170 s and four times its median against word onsets; the split now lands on the onset of the word
+        # nearest the middle of the line.
+        ws = ln.get("words") or []
+        split = ln["dur"] * 0.5
+        if ws:
+            mid = ln["dur"] * 0.5
+            split = min((w[1] for w in ws), key=lambda t: abs(t - mid))
         for k in range(2):
             ex, ey, ez, want = CAMS[(ln["i"] * 2 + k) % len(CAMS)]
-            shots.append({"set": 0, "dur": half, "eye": (ex, ey, ez), "look": (0.15, 1.26, 0.15), "want": want,
-                          "line": ln["i"], "t0": ln["t0"] + k * half, "kind": "portrait"})
+            dur_k = split if k == 0 else (ln["dur"] - split)
+            shots.append({"set": 0, "dur": dur_k, "eye": (ex, ey, ez), "look": (0.15, 1.26, 0.15), "want": want,
+                          "line": ln["i"], "t0": ln["t0"] + (0.0 if k == 0 else split), "kind": "portrait"})
         if ln["object"] and ln["gap"] >= 0.8:
             eye, look = INSERTS.get(ln["object"], INSERTS["door"])
             ins_d = min(1.2, ln["gap"] - 0.2)

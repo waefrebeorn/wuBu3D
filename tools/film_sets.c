@@ -230,6 +230,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            read as an empty stage. Four quads: a rug on the floor, two pictures on the back wall, and beams under the
            lid. They are deliberately cheap -- the win is that the frame has somewhere to look, not that a prop is
            modelled. */
+        if (getenv("WU_NOPROPS")) goto props_done;   /* control switch: measure what the props cost */
         {
             static const float rug_t[3]  = { 0.46f, 0.16f, 0.14f };
             static const float pic_t[3]  = { 0.86f, 0.80f, 0.72f };
@@ -258,6 +259,8 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 tex_quad(f, cam, &s->wall_tex, bq, v3(0, 1, 0), beam_t, 1);
             }
         }
+    props_done:
+        (void)0;
 
         /* THE DOOR AND THE COUNTER. The room was a floor and four walls, which is fine until a script says "there is
            one door in the hall" and "the door opened last night" and the frame has no door in it: the film4 cut showed
