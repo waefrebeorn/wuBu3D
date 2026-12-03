@@ -168,13 +168,13 @@
           "set": 1,
           "pose": 6,
           "size": 0.6,
-          "ang": 168.0,
+          "ang": 8.0,
           "mark": [
             0.2,
             1.9
           ],
           "yaw": -55,
-          "eye_y": 1.42,
+          "eye_y": 1.2,
           "cue": "ALL DAY",
           "why": "the reverse, so the waiting has a direction",
           "chalk": 0
@@ -256,13 +256,13 @@
           "set": 1,
           "pose": 6,
           "size": 0.66,
-          "ang": 190.0,
+          "ang": 158.0,
           "mark": [
             -0.2,
             2.2
           ],
           "yaw": -88,
-          "eye_y": 2.4,
+          "eye_y": 2.05,
           "cue": "COME IN",
           "why": "the last shot turns the camera round so he walks out of frame toward whatever is inviting him",
           "chalk": 0
