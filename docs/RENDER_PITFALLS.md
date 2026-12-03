@@ -249,3 +249,16 @@ trying to force).
 Craft note for the document: a three-quarter (25-45 deg) reads as a character who is *in* a place. A true profile
 (90) flattens the body to an edge and, on this rig, hides the face -- it is a shot for walking out of frame, not for
 a line.
+
+### The lens could not go above or below eye level
+
+`cam_at` derives the eye height from the lens distance (`1.02 + 0.10 * d`, capped at 1.55 m), so **every character
+shot in every film sat between 1.1 and 1.55 m** -- the camera orbited the subject and never went over or under him.
+That is why a film could have fifteen different angles and still feel like one shot.
+
+An authored `eye_y` now overrides the derived height on character shots (it already existed for inserts). Measured
+on four frames of THE MARK: 2.10 m reads as a down-angle with ground behind him, 0.95 reads as a kid-level low,
+1.50 is eye level, 2.50 is a steep high wide.
+
+House rule that survived: `plancheck` still vetoes a figure under ~1/3 of frame height, so "wide" has a floor --
+express a wide by height and angle, not by shrinking him out of the frame.

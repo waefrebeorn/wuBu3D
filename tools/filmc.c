@@ -206,7 +206,8 @@ typedef struct {
     int has_look;
     int has_mark;
     float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
-    float eye_y;             /* camera height for an insert; 0 = the object's own height + 0.35 */
+    float eye_y;             /* camera height: for an insert 0 = the object + 0.35; for a character shot an
+                                override of the height derived from the lens distance (1.02 + 0.10 d, capped 1.55) */
     int has_eye_y;
     char insert[16];
     char cue[32];            /* the word this shot must start on, from the picture's own script */
@@ -1107,6 +1108,11 @@ static void make_shots(Film *f)
                     double mx = 0.5 * (q->mark[0] + q->to[0]);
                     double mz = 0.5 * (q->mark[1] + q->to[1]);
                     cam_at((float)mx, (float)mz, q->ang, q->size, s->eye, s->look, &s->want);
+                    /* A LENS HEIGHT YOU CAN AUTHOR. cam_at derives the eye height from the distance
+                       (1.02 + 0.10 d, capped at 1.55), so every character shot in every film sat at eye level: the
+                       camera moved around the subject and never above or below him. An authored eye_y overrides it,
+                       which is how a low angle and a high angle become possible at all. */
+                    if (q->has_eye_y && q->eye_y > 0.0f) s->eye[1] = q->eye_y;
                     double d = sqrt(pow(s->eye[0] - mx, 2) + pow(s->eye[2] - mz, 2));
                     double need = 3.9 * wl;
                     if (need > d && d > 1e-3) {
@@ -1118,6 +1124,7 @@ static void make_shots(Film *f)
                     }
                 } else {
                     cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+                    if (q->has_eye_y && q->eye_y > 0.0f) s->eye[1] = q->eye_y;
                 }
                 snprintf(s->kind, sizeof s->kind, "%s", "portrait");
             }
