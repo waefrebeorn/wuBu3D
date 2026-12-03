@@ -76,6 +76,43 @@ int main(int argc, char **argv)
     }
 
     rewind(f);
+    /* the film's own word track, for the speech/silence test below */
+    enum { MAXWORD = 4096 };
+    static float wt0[MAXWORD], wt1[MAXWORD];
+    int nword = 0;
+    {
+        int inw = 0;
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "TOON_WORD[")) { inw = 1; continue; }
+            if (inw && !strncmp(line, "};", 2)) break;
+            if (!inw) continue;
+            double a, b2;
+            if (sscanf(line, " { \"%*[^\"]\", %lf%*c, %lf", &a, &b2) == 2 && nword < MAXWORD) {
+                wt0[nword] = (float)a; wt1[nword] = (float)b2; nword++;
+            }
+        }
+    }
+    /* per-shot wall clock, so a shot can be compared with what is being said under it */
+    static float shot_t0[512], shot_t1[512];
+    int nshot = 0;
+    float tt = 0;
+    rewind(f);
+    {
+        int ins = 0, first = 1;
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "TOON_SHOT[")) { ins = 1; first = 1; continue; }
+            if (ins && !strncmp(line, "};", 2)) break;
+            if (!ins) continue;
+            if (first) { first = 0; continue; }
+            char *comma = strchr(line, ',');
+            if (!comma) continue;
+            float d = (float)atof(comma + 1);
+            if (d <= 0) continue;
+            if (nshot < 512) { shot_t0[nshot] = tt; tt += d; shot_t1[nshot] = tt; nshot++; }
+        }
+    }
+
+    rewind(f);
     int in_table = 0, idx = 0, bad = 0, behind = 0;
     float prev_frac = 0;
     while (fgets(line, sizeof line, f)) {
@@ -143,7 +180,23 @@ int main(int argc, char **argv)
             printf("\n");
             bad++;
         } else {
-            printf("shot %2d  x %.2f  frac %.2f  ok\n", idx, xf, frac);
+            /* does anything get said while this shot is on screen? a portrait held through a silence is dead air */
+            float said = 0.0f;
+            if (idx < nshot) {
+                for (int k = 0; k < nword; ++k) {
+                    float a = wt0[k] > shot_t0[idx] ? wt0[k] : shot_t0[idx];
+                    float b2 = wt1[k] < shot_t1[idx] ? wt1[k] : shot_t1[idx];
+                    if (b2 > a) said += b2 - a;
+                }
+            }
+            float span = (idx < nshot) ? shot_t1[idx] - shot_t0[idx] : 0.0f;
+            /* a silence is not automatically dead air: if he walks through it, something is happening. A HELD portrait
+               over a pause is the failure -- nothing said, nothing done, the camera still parked on a face. */
+            int moving = (fabsf(bx - ax) > 0.02f || fabsf(bz - az) > 0.02f);
+            int dead = (span > 0.6f && said < 0.15f && !moving);
+            printf("shot %2d  x %.2f  frac %.2f  speech %.2f/%.2f  %s\n", idx, xf, frac, said, span,
+                   dead ? "DEAD AIR" : (moving ? "moves" : "ok"));
+            if (dead) bad++;
         }
         prev_frac = frac;
         idx++;

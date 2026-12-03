@@ -59,26 +59,48 @@ int main(int argc, char **argv)
         t += d;
         cuts[ncut++] = t;
     }
-    fclose(h);
+    /* keep the handle: the word track may be read from this same header below */
+    rewind(h);
     if (ncut < 2) { fprintf(stderr, "cutonword: no shot table in %s\n", argv[1]); return 2; }
     int nb = ncut - 1;            /* the last shot's end is not a cut */
 
-    /* the words */
-    FILE *w = fopen(argv[2], "r");
-    if (!w) { fprintf(stderr, "cutonword: cannot read %s\n", argv[2]); return 2; }
+    /* THE WORDS ARE THE FILM'S OWN. Passing the ASR file as the reference graded every cut against whisper's segment
+       clock, which disagrees with the audio by up to 1.8 s inside a line -- so the gate could read "median 0.000 s" while
+       the cuts were landing in a silence. With "-" the onsets are read from the same header the renderer uses, so the
+       measurement and the picture share one clock by construction. */
     Onset *on = malloc(sizeof(Onset) * MAXW);
     int non = 0;
-    while (fgets(line, sizeof line, w) && non < MAXW) {
-        double t0, t1;
-        char word[64];
-        if (sscanf(line, "%lf %lf %63s", &t0, &t1, word) == 3) {
-            on[non].t = t0;
-            on[non].t1 = t1;
-            snprintf(on[non].w, sizeof on[non].w, "%s", word);
-            non++;
+    if (!strcmp(argv[2], "-")) {
+        rewind(h);
+        int inword = 0;
+        while (fgets(line, sizeof line, h) && non < MAXW) {
+            if (strstr(line, "TOON_WORD[")) { inword = 1; continue; }
+            if (inword && !strncmp(line, "};", 2)) break;
+            if (!inword) continue;
+            double t0, t1;
+            char word[64];
+            if (sscanf(line, " { \"%63[^\"]\", %lff, %lf", word, &t0, &t1) == 3) {
+                on[non].t = t0;
+                on[non].t1 = t1;
+                snprintf(on[non].w, sizeof on[non].w, "%s", word);
+                non++;
+            }
         }
+    } else {
+        FILE *w = fopen(argv[2], "r");
+        if (!w) { fprintf(stderr, "cutonword: cannot read %s\n", argv[2]); return 2; }
+        while (fgets(line, sizeof line, w) && non < MAXW) {
+            double t0, t1;
+            char word[64];
+            if (sscanf(line, "%lf %lf %63s", &t0, &t1, word) == 3) {
+                on[non].t = t0;
+                on[non].t1 = t1;
+                snprintf(on[non].w, sizeof on[non].w, "%s", word);
+                non++;
+            }
+        }
+        fclose(w);
     }
-    fclose(w);
     if (non == 0) { fprintf(stderr, "cutonword: no words in %s\n", argv[2]); return 2; }
 
     double *d = malloc(sizeof(double) * (size_t)nb);
