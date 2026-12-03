@@ -28,20 +28,21 @@ RATES = {"sparse": "-20%", "dense": "+65%"}
 TRIM = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.01,areverse,"
         "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.01,areverse")
 
-# SIX CAMERAS, so a 24-line film is not 24 identical framings. Distances are the shot's `want` (subject height as a
-# fraction of the frame), which the renderer then solves for; the positions are a wide, a 3/4 and two reverses over
-# the two shoulders, all aimed at the actor's head.
-# ...and 0.72 WAS TOO TIGHT. Rendered at that height fraction the frame held the character from the beanie to the
-# knees with his head 5% from the top edge, which reads as a passport photo rather than the lane's chest-up shot. The
-# measured reference sits nearer 0.55-0.62 with headroom above the head, so the wants are set there.
-CAMS = [
-    (0.40, 1.28, 2.90, 0.58),
-    (-0.85, 1.24, 2.60, 0.62),
-    (1.15, 1.30, 2.20, 0.55),
-    (-1.60, 1.22, 1.90, 0.64),
-    (0.20, 1.32, 3.40, 0.50),
-    (1.90, 1.26, 2.30, 0.60),
-]
+# SIX CAMERAS ON AN ARC OF ONE RADIUS. The first version put them at six distances and asked the renderer to honour a
+# `want` height fraction; the renderer's framing guard ignores that when the actor is already fully visible, so shot 22
+# came back with the top of his head cut off while shot 1 was a clean medium. A fixed radius makes every shot the same
+# size by construction -- 1.92 m of actor at 3.1 m through a 40 degree lens -- and the variety comes from the ANGLE
+# round the actor instead of from the distance.
+ACTOR = (0.15, 1.26, 0.15)
+RADIUS = 3.10
+ANG = (6.0, -14.0, 22.0, -30.0, 34.0, -6.0)      # degrees, measured from straight on
+
+
+def cam_for(k):
+    a = math.radians(ANG[k % len(ANG)])
+    return ((ACTOR[0] + RADIUS * math.sin(a), 1.30, ACTOR[2] + RADIUS * math.cos(a)), 0.72)
+
+
 INSERTS = {   # object -> (eye, look); an insert is a shot of the thing the line is about
     "door":   ((-0.10, 1.28, -3.10), (-1.60, 1.06, -5.98)),
     "street": ((-0.10, 1.28, -3.10), (-1.60, 1.06, -5.98)),
@@ -155,7 +156,7 @@ def main():
                  rate_hz, rate_hz * 2, 2, 16) + b"data" + struct.pack("<I", len(frames)) + frames)
     mix_final = f"{work}/mix_final.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voice_wav, "-i", bed, "-filter_complex",
-                    "[1:a]volume=0.55[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0," 
+                    "[1:a]volume=0.22[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0:normalize=0," 
                     "alimiter=limit=-1.5dB:level=disabled[m]", "-map", "[m]", "-ar", "24000", "-ac", "1",
                     mix_final], check=True)
     words_total = sum(len(ln["text"].split()) for ln in lines)
@@ -210,9 +211,9 @@ def main():
             mid = ln["dur"] * 0.5
             split = min((w[1] for w in ws), key=lambda t: abs(t - mid))
         for k in range(2):
-            ex, ey, ez, want = CAMS[(ln["i"] * 2 + k) % len(CAMS)]
+            (ex, ey, ez), want = cam_for(ln["i"] * 2 + k)
             dur_k = split if k == 0 else (ln["dur"] - split)
-            shots.append({"set": 0, "dur": dur_k, "eye": (ex, ey, ez), "look": (0.15, 1.26, 0.15), "want": want,
+            shots.append({"set": 0, "dur": dur_k, "eye": (ex, ey, ez), "look": (0.15, 1.30, 0.15), "want": want,
                           "line": ln["i"], "t0": ln["t0"] + (0.0 if k == 0 else split), "kind": "portrait"})
         if ln["object"] and ln["gap"] >= 0.8:
             eye, look = INSERTS.get(ln["object"], INSERTS["door"])

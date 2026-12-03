@@ -3,8 +3,8 @@
 **Scope.** How to synthesise, in C or numpy, a 40-second music bed that sits under
 narration in a short-form horror/story video: six layers, all generated from
 oscillators and noise, no samples. The reference implementation is
-`tools/bed_synth.c` (plain C11, no dependencies); every number in §6 is measured
-from a render of it, not estimated.
+`tools/bed_synth.c` (plain C11, no dependencies); every level and timing in §6.1
+is measured from a render of it, not estimated.
 
 **What we are replacing.** Our measured lane has no true silence: it carries a
 sustained drone plus a one-pole noise floor from first frame to last. The
@@ -196,11 +196,16 @@ is a safety net for the tick layer rather than a fix.
 
 ### 2.5 Our numbers
 
-Voice at −16 LUFS integrated, bed trimmed **−12 dB** under it during speech
-(≈ −28 to −31 LUFS once K-weighting is applied to a bass-heavy bed), rising
-**+6 dB** in gaps. With the generator's output at −21.5 dBFS RMS (§6), that is a
-bus fader of roughly −6.5 dB during speech and −0.5 dB in gaps. Ducking is applied on top, not instead: the fader sets the
-static balance, the duck handles the moment-to-moment.
+Set the fader so the **ducked** bed sits **12 dB under the voice during speech**.
+With a 4.5 dB duck that means the bed is **7.5 dB under the voice in the gaps** —
+the 3–6 dB lift the guides ask for in pauses
+([Asendify](https://www.asendify.co/blog/how-loud-should-the-music-bed-be-under-a-voiceover/)).
+
+In generator terms: voice bus at **−21 dBFS RMS** (≈ −16 LUFS for speech), bed
+generator output at −21.5 dBFS (§6), so a bus fader of **−7 dB** puts the unducked
+bed at −28.5 dBFS (7.5 dB under) and the duck takes it to −33 dBFS (12 dB under)
+for the duration of each line. No separate gap automation is needed; the duck's
+release *is* the gap lift.
 
 ---
 
@@ -222,7 +227,7 @@ Two practical consequences:
   almost none of it. Put the *audible* movement in the low mids — slow swells and
   a texture on top — rather than relying on sub
   ([AI Scary Voice](https://aiscaryvoice.com/guides/horror-sound-design)).
-- **Loudness meters under-read this material.** A bed that is 55% below 120 Hz
+- **Loudness meters under-read this material.** A bed that is 54% below 120 Hz
   will measure quieter in LUFS than its RMS suggests, because K-weighting
   de-emphasises the bottom. Judge it by the phone check, not the meter alone.
 
@@ -425,7 +430,7 @@ thumps, not one.
 **Sound.** A sine sweeping **96 → 44 Hz** exponentially over **100 ms**, with an
 exponential amplitude decay of **τ = 100 ms** (dub 85 ms), then `tanh(1.6·x)` for
 weight. A 4 ms noise click at −30 dB adds the valve transient. Peak level
-−20.8 dBFS, RMS −35.6 dBFS (it is a transient layer; judge it by peak).
+−19.1 dBFS, RMS −35.3 dBFS (it is a transient layer; judge it by peak).
 
 ```c
 static void thump(double tt, double gain, double tau, double *l, double *r) {
@@ -447,16 +452,16 @@ event and early enough to stay inside the beat.
 ### 4.4 Rising swell (L5)
 
 **Noise sweep.** Pink or white noise through a state-variable band-pass whose
-centre rises **250 → 6000 Hz exponentially** over **8.6 s** (4.58 octaves,
-0.53 oct/s), Q = 2.5. Amplitude rises as **u^2.2**, so most of the level arrives
+centre rises **250 → 6000 Hz exponentially** over **8.0 s** (4.58 octaves,
+0.57 oct/s), Q = 2.5. Amplitude rises as **u^2.2**, so most of the level arrives
 in the last third — a linear ramp reads as "already loud" too early.
 
 **Shepard stack (optional).** Six sines at 55·2^k, k = 0..5, each gliding up one
-octave over the same 8.6 s, weighted by `exp(-((log2(f)-log2(700))/2.5)^2)` and
+octave over the same 8.0 s, weighted by `exp(-((log2(f)-log2(700))/2.5)^2)` and
 faded out above u = 0.85 so the top octave cannot chirp at the cut
 ([Attack Magazine](https://www.attackmagazine.com/technique/tutorials/how-to-make-an-endless-riser/)).
 
-**Level.** −28.9 dBFS RMS, peak −4.1 dBFS. This is the loudest layer on purpose;
+**Level.** −29.1 dBFS RMS, peak −3.5 dBFS. This is the loudest layer on purpose;
 it is the only one allowed to approach the ceiling.
 
 ```c
@@ -482,7 +487,7 @@ a harmonic stack sounds like a bell, an inharmonic one sounds like metal.
 0.60, 0.40, 0.25, plus a **3 ms** noise transient for the strike.
 
 **Timing.** One tick every **2.0 s** from 12.0 s to 31.0 s, panned alternately
-±0.35. Level −48.9 dBFS RMS, **−19.4 dBFS peak** — the peak is what matters, and
+±0.35. Level −48.8 dBFS RMS, **−19.3 dBFS peak** — the peak is what matters, and
 it sits in the consonant band, so this is the one layer to check against the voice.
 
 ```c
@@ -497,7 +502,7 @@ if (tt < 0.006) v += 0.8 * white() * exp(-tt/0.0015);
 ### 4.6 Noise floor / air (L6)
 
 Decorrelated pink noise per channel, low-passed at **1.5 kHz**, high-passed at
-**70 Hz**, with a 0.02 Hz amplitude wobble of ±0.10. Level −42.3 dBFS RMS.
+**70 Hz**, with a 0.02 Hz amplitude wobble of ±0.10. Level −42.1 dBFS RMS.
 This is the layer that makes "silence" a place rather than a fault: real horror
 silence is room tone with everything else pulled out, never digital zero
 ([AI Scary Voice](https://aiscaryvoice.com/guides/horror-sound-design)).
@@ -541,7 +546,7 @@ compressed: intro with pulse, middle without pulse, final pulse restored.
 | 23.0 | Riser starts, 8.0 s, peaks at 31.0 | L5 ramp | Looming: rising level and brightness read as approach ([PMC7612677](https://pmc.ncbi.nlm.nih.gov/articles/PMC7612677/)) |
 | 31.0 | Risers and pulse stop dead | L3/L5 off | Rhythmic disruption after entrainment ([Sinister Film Fest](https://sinisterfilmfest.com/2025/07/28/sculpting-silence-advanced-sound-design-techniques-in-horror-cinema/)) |
 | 31.0–31.45 | Drone + sub fall away | L1/L2 ramp | "Pull the bed out a beat early" is the cheapest lead-in to a hit ([AI Scary Voice](https://aiscaryvoice.com/guides/horror-sound-design)) |
-| 31.0–31.6 | Air only, 0.6 s hole | L6 only | Half a second of near-silence before the scare ([GhostShorts](https://ghostshorts.com/blog/how-to-make-scary-story-videos-for-tiktok-2026)) |
+| 31.0–31.6 | The hole: riser and pulse cut at 31.0, drone/sub gone by 31.45, air only to 31.6 | L6 only after 31.45 | Half a second of near-silence before the scare ([GhostShorts](https://ghostshorts.com/blog/how-to-make-scary-story-videos-for-tiktok-2026)) |
 | 31.6 | Reveal / impact | — | The hit lands in the hole, not over the bed |
 | 32.0–36.0 | Pulse returns, +1.5 dB | L3 | The pulse restored and intensified is the third section of the SOS shape ([SOS](https://www.soundonsound.com/techniques/sos-artists-writing-cinematic-sci-fi-cue)) |
 | 36.0–39.0 | Drone out, tick out | L2/L4 off | Thin to the foundation; "pulling everything back to one low pulse" ([Duende](https://duendesounds.com/tension-horror-music-editors/)) |
@@ -558,10 +563,10 @@ Two rules that are not in the table:
   the bed. If the mix bus has a reverb return, mute it there too, or the tail
   fills the gap and the trick disappears.
 
-The ducking runs underneath this arrangement and does not replace it. Automation
-of the bus fader sets the section level (6 dB up in gaps); the sidechain handles
-the word-to-word. Both are needed: a bed that only ducks sounds static between
-sentences, and a bed that only automates pumps on every syllable.
+The ducking runs underneath this arrangement and does not replace it. The duck
+supplies the 4.5 dB gap lift; the **arrangement** supplies everything larger than
+that — entries, exits, the hole. A bed that only ducks is static between sections;
+a bed that only arranges pumps on every syllable. Both are needed.
 
 ---
 
@@ -570,20 +575,20 @@ sentences, and a bed that only automates pumps on every syllable.
 ### 6.1 Six layers
 
 Levels are **solo RMS at the generator reference**, measured from
-`bed_synth.c` renders; "in mix" adds the +3.7 dB bus gain that brings the sum to
+`bed_synth.c` renders; "in mix" adds the +3.8 dB bus gain that brings the sum to
 −21.5 dBFS RMS. Timing is seconds into a 40.0 s file.
 
 | # | Layer | Content | Band | Level (solo / in mix) | Plays |
 |---|---|---|---|---|---|
-| L1 | **Sub** | E1 41.20 Hz, two sines ±4 c, + E2 at −9 dB; 0.035 Hz AM | 30–120 Hz | −31.0 / **−27.3 dBFS RMS** | 0.0–40.0, 3 s fade in, 3.5 s fade out |
-| L2 | **Drone** | E2/G2/B2 saws ±7 c, F2 friction at −10.5 dB; LP 620 ±180 Hz at 0.045 Hz | 60–500 Hz | −27.3 / **−23.6 dBFS RMS** | 0.5–39.0 |
-| L3 | **Pulse** | 60 bpm lub-dub, 180 ms apart; 96→44 Hz sweep, τ 100/85 ms | 35–130 Hz | −39.3 / **−35.6 RMS, −20.8 peak** | 8.0–31.0, 32.0–36.0 |
-| L4 | **Tick** | 880/1523/2127/2790 Hz inharmonic, 32–120 ms decays | 0.85–3.2 kHz | −52.6 / **−48.9 RMS, −19.4 peak** | 12.0–31.0, every 2.0 s |
-| L5 | **Riser** | Noise BP 250→6000 Hz over 8.0 s, u^2.2; Shepard stack +12 st | 250 Hz–8 kHz | −32.6 / **−28.8 RMS, −4.1 peak** | 23.0–31.0 |
-| L6 | **Air** | Decorrelated pink, LP 1.5 kHz / HP 70 Hz | 70–1500 Hz | −46.0 / **−42.3 dBFS RMS** | 0.0–40.0 |
+| L1 | **Sub** | E1 41.20 Hz, two sines ±4 c, + E2 at −9 dB; 0.035 Hz AM | 30–120 Hz | −31.1 / **−27.3 dBFS RMS** | 0.0–40.0, 3 s fade in, 3.5 s fade out |
+| L2 | **Drone** | E2/G2/B2 saws ±7 c, F2 friction at −10.5 dB; LP 620 ±180 Hz at 0.045 Hz | 60–500 Hz | −27.4 / **−23.6 dBFS RMS** | 0.5–39.0 |
+| L3 | **Pulse** | 60 bpm lub-dub, 180 ms apart; 96→44 Hz sweep, τ 100/85 ms | 35–130 Hz | −39.1 / **−35.3 RMS, −19.1 peak** | 8.0–31.0, 32.0–36.0 |
+| L4 | **Tick** | 880/1523/2127/2790 Hz inharmonic, 32–120 ms decays | 0.85–3.2 kHz | −52.6 / **−48.8 RMS, −19.3 peak** | 12.0–31.0, every 2.0 s |
+| L5 | **Riser** | Noise BP 250→6000 Hz over 8.0 s, u^2.2; Shepard stack +12 st | 250 Hz–8 kHz | −32.9 / **−29.1 RMS, −3.5 peak** | 23.0–31.0 |
+| L6 | **Air** | Decorrelated pink, LP 1.5 kHz / HP 70 Hz | 70–1500 Hz | −46.0 / **−42.1 dBFS RMS** | 0.0–40.0 |
 
-Sum: **−21.5 dBFS RMS, −4.3 dBFS peak**, 0 samples at ceiling. Spectral split
-during speech (8–30 s): **55.3% of power below 120 Hz, 3.4% in 1–4 kHz** — the
+Sum: **−21.5 dBFS RMS, −4.6 dBFS peak**, 0 samples at ceiling. Spectral split
+during speech (8–30 s): **54.1% of power below 120 Hz, 3.8% in 1–4 kHz** — the
 consonant band stays clear by construction.
 
 ### 6.2 Bus chain
@@ -591,7 +596,7 @@ consonant band stays clear by construction.
 ```
 sum → HPF 30 Hz (2nd order) → EQ: −3 dB @ 2 kHz, Q 0.7
     → soft clip 0.891*tanh(x/0.891)
-    → fader: −6.5 dB during speech / −0.5 dB in gaps
+    → fader: −7 dB (unducked bed 7.5 dB under voice)
     → sidechain duck: −4.5 dB, attack 25 ms, release 450 ms, hold 120 ms,
       key = dialogue HPF 120 Hz, lookahead 10 ms
 ```
@@ -607,12 +612,12 @@ Run against the rendered WAV; all pass on the current build.
 
 | Test | Pass condition | Measured |
 |---|---|---|
-| Peak | ≤ −3 dBFS, no sample at ceiling | −4.3 dBFS, 0 hits |
+| Peak | ≤ −3 dBFS, no sample at ceiling | −4.6 dBFS, 0 hits |
 | Bed RMS | −21.5 ±1 dBFS | −21.5 |
 | Duck depth in speech | −4.5 ±0.5 dB | −4.47 |
 | Recovery in a 1.3 s gap | ≥ 85% (residual ≤ 0.7 dB) | −0.63 dB |
-| Consonant band | < 5% of power in 1–4 kHz | 3.4% |
-| Sub band | 40–70% of power below 120 Hz | 55.3% |
+| Consonant band | < 5% of power in 1–4 kHz | 3.8% |
+| Sub band | 40–70% of power below 120 Hz | 54.1% |
 | Pulse tempo | 60 ±1 bpm, dub at 180 ±10 ms | 60.0, 180 ms |
 | Riser | monotonic level, 23.0→31.0 | −73 → −23 dBFS per second |
 
