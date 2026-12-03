@@ -25,8 +25,15 @@ static inline int toon_autofix_on(void)
    travel would be gaming my own instrument. */
 static inline float toon_motion_dial(void)
 {
+    /* THE CAMERA IS LOCKED UNLESS A SHOT ASKS FOR IT. This dial defaulted to 5.0, and 5.0 buys a truck of
+       0.12 * 5 * distance across every shot -- half the camera-to-subject distance, on every shot, in every film
+       -- plus a 2.7 s and a 3.9 s sway. That is why every film reads as "a camera panning around a guy talking":
+       it was. The number was raised to match a frame-difference statistic against the references, which is buying
+       the metric with the one kind of movement the references do NOT have: what moves in them is the performance,
+       not the lens. A locked camera with a walking actor will read as motion; a drifting camera over a statue will
+       not, however high the statistic goes. WU_MOTION=<n> restores the old dial for comparison. */
     const char *e = getenv("WU_MOTION");
-    return (e && *e) ? (float)atof(e) : 5.0f;
+    return (e && *e) ? (float)atof(e) : 0.0f;
 }
 
 #endif /* TOON_DIAL_H */
