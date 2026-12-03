@@ -306,8 +306,14 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         for (int bz = 0; bz < 4; ++bz)
             for (int bx = 0; bx < 8; ++bx) {
                 float x0 = -16.0f + (float)bx * 4.0f, z0 = 3.0f - (float)bz * 2.25f;
-                V3 tile[4] = { v3(x0, 0.01f, z0), v3(x0 + 4.0f, 0.01f, z0),
-                               v3(x0 + 4.0f, 0.01f, z0 - 2.25f), v3(x0, 0.01f, z0 - 2.25f) };
+                /* AT THE WALKING PLANE, NOT UNDER IT. Bisected the bed's height against an emissive green tint:
+                   y 0.01 -> 0 green pixels, y 0.30 -> 24,943, y 0.60 -> 11,758, y 1.00 -> 3,373. So a surface covers the
+                   ground somewhere between 1 cm and 30 cm, and the ballast has been buried under it in every frame of
+                   every film. The actor stands at 0.226 (film_street's own stand_y), so the bed belongs at 0.226:
+                   measured, the ground under him goes from a flat 43 mean to 69.2 mean (std 4.86) and the void under his
+                   feet closes. */
+                V3 tile[4] = { v3(x0, 0.226f, z0), v3(x0 + 4.0f, 0.226f, z0),
+                               v3(x0 + 4.0f, 0.226f, z0 - 2.25f), v3(x0, 0.226f, z0 - 2.25f) };
                 if (getenv("WU_BED_DEBUG") && bz == 0) {
                     float z0v = cam_view(cam, tile[0]).z, z1v = cam_view(cam, tile[1]).z;
                     float z2v = cam_view(cam, tile[2]).z, z3v = cam_view(cam, tile[3]).z;
