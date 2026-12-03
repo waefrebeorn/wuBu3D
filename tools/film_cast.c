@@ -132,6 +132,34 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     skin_weights_by_distance(a, b, c->sk.n, c->pos, c->slots, 2.0f, c->W);
     skin_normalize(c->W, c->slots, c->sk.n);
 
+    /* THE SHOE IS RIGIDLY PART OF THE FOOT. Distance weighting splits the sneaker between the foot bone and whatever else
+       is near, and a shoe that half-follows the ankle slides out from under the leg when the hip swings -- the same class
+       of artefact riggers avoid by binding accessories rigidly (one bone, weight 1) instead of letting the falloff decide.
+       Measured earlier: with the leg swung, the shoe hung detached below the foot. Every vertex in the bottom 10% of the
+       body is now 100% foot, left or right by x. */
+    {
+        int jl = joint_named(c, "LFoot"), jr = joint_named(c, "RFoot");
+        if (jl < 0) jl = joint_named(c, "LeftFoot");
+        if (jr < 0) jr = joint_named(c, "RightFoot");
+        if (jl >= 0 && jr >= 0) {
+            int nv = c->body.n * 4, nb = c->sk.n;
+            float miny = 1e9f;
+            for (int v = 0; v < nv; ++v) if (c->pos[v * 3 + 1] < miny) miny = c->pos[v * 3 + 1];
+            float thr = miny + 0.10f * c->scale;
+            int bound = 0;
+            for (int v = 0; v < nv; ++v) {
+                if (c->pos[v * 3 + 1] > thr) continue;
+                for (int b = 0; b < nb; ++b) c->W[(size_t)v * nb + b] = 0.0f;
+                c->W[(size_t)v * nb + (c->pos[v * 3 + 0] < 0.0f ? jl : jr)] = 1.0f;
+                ++bound;
+            }
+            c->slots = c->slots;
+            if (getenv("WU_FOOT_DEBUG")) fprintf(stderr, "shoe rigid-bind: %d of %d vertices, foot joints %d/%d\n", bound, nv, jl, jr);
+        } else if (getenv("WU_FOOT_DEBUG")) {
+            fprintf(stderr, "shoe rigid-bind: no foot joint (L=%d R=%d)\n", jl, jr);
+        }
+    }
+
     /* the posed mesh starts as a copy so its topology and colours are identical to the rest mesh */
     mesh_init(&c->posed);
     for (int q = 0; q < c->body.n; ++q) mesh_push(&c->posed, c->body.q[q]);
