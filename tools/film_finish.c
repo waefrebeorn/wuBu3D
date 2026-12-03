@@ -1,4 +1,6 @@
 #include "film_finish.h"
+#include <stdlib.h>
+#include <stdio.h>
 #include "film_grade.h"
 #include "../src/wu_aa.h"
 #include "../src/wu_text.h"
@@ -27,6 +29,27 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
 
     if (r->ref && r->set_frame >= 0 && (r->set_override < 0 || r->set_own == r->set_frame)) {
         if (r->tgt) film_grade_match(f->rgb, f->w, f->h, r->tgt);
+    }
+    /* THE LOOK, AFTER EVERYTHING ELSE. Exposure, contrast and saturation are applied once, on the finished buffer: a
+       grade that runs before the bloom is grading light that has not been added yet, and the bloom then lifts past it.
+       Defaults are the Roblox interior preset the research measured (+0.3 EV, +0.05 contrast, +0.10 saturation);
+       WU_EXPO / WU_CONTRAST / WU_SAT override for an A/B, and WU_GRADE=0 turns it off entirely. */
+    {
+        static int grade_on = -1;
+        /* NAMES MATTER: WU_EXPO and WU_SAT ARE ALREADY TAKEN by film_post's tone-mapping diagnostics. The first version
+           of this block reused them, so "WU_EXPO=0.05" was read by BOTH the grade and the exposure pass: the frame came
+           back at half the brightness with a third of the saturation and the grade looked broken. These are GLOOK_*. */
+        static float ge = 0.10f, gc = 0.05f, gs = -0.70f;
+        if (grade_on < 0) {
+            const char *e = getenv("WU_GLOOK");
+            grade_on = (e && e[0] == '0') ? 0 : 1;
+            if ((e = getenv("WU_GLOOK_EXPO"))) ge = (float)atof(e);
+            if ((e = getenv("WU_GLOOK_CONTRAST"))) gc = (float)atof(e);
+            if ((e = getenv("WU_GLOOK_SAT"))) gs = (float)atof(e);
+        }
+        if (getenv("WU_GRADEDBG"))
+            fprintf(stderr, "gradedbg on=%d expo=%.3f contrast=%.3f sat=%.3f\n", grade_on, ge, gc, gs);
+        if (grade_on) film_grade_look(f->rgb, f->w, f->h, ge, gc, gs);
     }
     if (r->lut) lut_apply_frame(r->lut, f, r->grade);
 

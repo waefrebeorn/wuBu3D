@@ -1,4 +1,5 @@
 #include "film_grade.h"
+#include <math.h>
 
 void film_grade_match(uint8_t *rgb, int w, int h, const unsigned char tgt[3])
 {
@@ -19,6 +20,27 @@ void film_grade_match(uint8_t *rgb, int w, int h, const unsigned char tgt[3])
         for (int p = 0; p < npx; ++p) {
             double v = (double)rgb[p * 3 + ch] * gain;
             rgb[p * 3 + ch] = (uint8_t)(v > 255.0 ? 255.0 : (v < 0.0 ? 0.0 : v));
+        }
+    }
+}
+
+void film_grade_look(uint8_t *rgb, int w, int h, float expo_stops, float contrast, float sat)
+{
+    if (!rgb || w <= 0 || h <= 0) return;
+    const float g = (float)pow(2.0, (double)expo_stops);
+    int npx = w * h;
+    for (int p = 0; p < npx; ++p) {
+        float c[3];
+        for (int ch = 0; ch < 3; ++ch) {
+            float v = (float)rgb[p * 3 + ch] / 255.0f * g;
+            v = (v - 0.5f) * (1.0f + contrast) + 0.5f;      /* contrast about mid grey */
+            c[ch] = v;
+        }
+        float y = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+        for (int ch = 0; ch < 3; ++ch) {
+            float v = y + (c[ch] - y) * (1.0f + sat);       /* saturation about luma, not about each channel */
+            v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+            rgb[p * 3 + ch] = (uint8_t)(v * 255.0f + 0.5f);
         }
     }
 }

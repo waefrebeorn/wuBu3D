@@ -131,33 +131,19 @@ def main():
                     "-ac", "1", voice_wav], check=True)
     measured = dur(voice_wav)
 
-    # THE BED NEVER STOPS. The lane measures zero true silence at -45 dB/0.3 s because a bed runs under every word and
-    # every breath; ours measured 28 silences and read as a podcast. Written here with arithmetic rather than sampled,
-    # so it is licence-free and reproducible: a low drone on the root and its fifth, plus a filtered noise floor.
-    import struct
+    # THE BED IS SIX LAYERS NOW, from docs/research/BED_MUSIC.md via tools/bed_synth.py: a detuned sub, a swept drone,
+    # a 60 bpm lub-dub, inharmonic ticks, a riser that peaks on the cut and a pink air layer. The one-drone version
+    # fixed the measured defect it was written for (zero true silence) and had no shape at all.
     bed = f"{work}/bed.wav"
-    rate_hz = 24000
-    n = int(measured * rate_hz)
-    import random
-    random.seed(7)
-    frames = bytearray()
-    prev = 0.0
-    for i in range(n):
-        t = i / rate_hz
-        drone = (math.sin(2 * math.pi * 55.0 * t) * 0.5 + math.sin(2 * math.pi * 82.5 * t) * 0.3
-                 + math.sin(2 * math.pi * 110.0 * t) * 0.15)
-        wobble = 0.85 + 0.15 * math.sin(2 * math.pi * 0.11 * t)
-        noise = random.uniform(-1, 1)
-        prev = prev * 0.985 + noise * 0.015          # a one-pole lowpass: a floor, not a hiss
-        v = drone * wobble * 0.06 + prev * 0.9
-        frames += struct.pack("<h", max(-32767, min(32767, int(v * 6000))))
-    with open(bed, "wb") as fh:
-        fh.write(b"RIFF" + struct.pack("<I", 36 + len(frames)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1,
-                 rate_hz, rate_hz * 2, 2, 16) + b"data" + struct.pack("<I", len(frames)) + frames)
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "bed_synth.py"), f"{measured:.3f}", bed],
+                   check=True, env={**os.environ, "PYTHONPATH": "/opt/data/shitpost-box/pylibs"})
     mix_final = f"{work}/mix_final.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voice_wav, "-i", bed, "-filter_complex",
-                    "[1:a]volume=0.22[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0:normalize=0," 
-                    "alimiter=limit=-1.5dB:level=disabled[m]", "-map", "[m]", "-ar", "24000", "-ac", "1",
+                    "[1:a]volume=0.30[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0:normalize=0," 
+                    # THE MIX IS NORMALISED HERE TOO. With the voice no longer halved by amix the mix measured -16.6
+                    # LUFS and the master could not lift it: its gain is capped by the true-peak ceiling, so a mix 2 dB
+                    # quiet comes back 2 dB quiet. Aiming the mix at the delivery target means the master only polishes.
+                    "loudnorm=I=-14.7:LRA=3.0:TP=-2.0,alimiter=limit=-1.8dB:level=disabled[m]", "-map", "[m]", "-ar", "24000", "-ac", "1",
                     mix_final], check=True)
     words_total = sum(len(ln["text"].split()) for ln in lines)
 

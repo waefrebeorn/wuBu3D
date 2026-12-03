@@ -1,13 +1,19 @@
-/* bed_synth.c — reference implementation of the six-layer tension bed.
+/* bed_synth.c — the six-layer tension bed, C11, no dependencies.
  *
- * Plain C11, no dependencies. Build:
- *     cc -O2 -std=c11 -o bed_synth bed_synth.c -lm
- * Run:
- *     ./bed_synth out.wav            # raw bed
- *     ./bed_synth out_ducked.wav 1   # bed with narration ducking
+ * Build:  cc -O2 -std=c11 -o bed_synth bed_synth.c -lm
+ * Run:    ./bed_synth out.wav [seconds] [duck 0|1] [solo bitmask]
  *
- * Everything is synthesised from oscillators and noise; no samples.
+ * Examples:
+ *     ./bed_synth bed.wav                 # 40 s, the reference length
+ *     ./bed_synth bed.wav 38.81           # any film length: the whole timeline scales with it
+ *     ./bed_synth bed_ducked.wav 38.81 1  # bed ducked against a stand-in narration gate
+ *
+ * Everything is synthesised from oscillators and noise; no samples, no interpreter.
  * See docs/research/BED_MUSIC.md for the rationale and sources.
+ *
+ * THIS IS THE ONLY BED GENERATOR. tools/bed_synth.py was a stopgap written while the film builder was still in Python: it
+ * needed numpy for its FFT filters, took 8.8 s a film and produced a thinner bed than this one. The layers here are the
+ * researched six — band-limited saws with polyBLEP, per-note panning, a pre-reveal hole, a lookahead duck.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,9 +23,12 @@
 
 #define SR      48000
 #define DUR     40.0
-#define NFRAMES ((int)(SR * DUR))
 #define PI      3.14159265358979323846
 #define TAU     (2.0 * PI)
+
+/* EVERY EVENT IS PLACED ON A 40-SECOND REFERENCE CLOCK. K = film length / 40, and the layers read their gates in
+   reference seconds, so a 24 s film gets its riser peaking on its own cut instead of at 31 s of a film that ended. */
+static double K = 1.0;
 
 /* ---------------------------------------------------------------- utils */
 static double db2lin(double db) { return pow(10.0, db / 20.0); }
@@ -85,21 +94,22 @@ static double saw(double *phase, double freq)
     return 2.0 * *phase - 1.0 - polyblep(*phase, dt);
 }
 
-/* pre-reveal hole: 1 everywhere except a 0.6 s dip at 31.0-31.9 */
-static double hole_env(double t)
+/* pre-reveal hole: 1 everywhere except a 0.6 s dip around 31 s of the reference clock */
+static double hole_env(double tr)
 {
-    if (t < 31.0 || t > 31.9) return 1.0;
-    if (t < 31.45) { double u = (t-31.0)/0.45; return 0.5 + 0.5*cos(PI*u); }
-    if (t < 31.60) return 0.0;
-    { double u = (t-31.60)/0.30; return 0.5 - 0.5*cos(PI*u); }
+    double a = 31.0, b = 31.45, c = 31.60, d = 31.9;
+    if (tr < a || tr > d) return 1.0;
+    if (tr < b) { double u = (tr-a)/(b-a); return 0.5 + 0.5*cos(PI*u); }
+    if (tr < c) return 0.0;
+    { double u = (tr-c)/(d-c); return 0.5 - 0.5*cos(PI*u); }
 }
 
-/* raised-cosine gate: 0 before a, ramp to 1 by b, hold, ramp down c->d */
-static double gate(double t, double a, double b, double c, double d)
+/* raised-cosine gate in reference seconds: 0 before a, 1 by b, hold, 0 by d */
+static double gate(double tr, double a, double b, double c, double d)
 {
-    if (t <= a || t >= d) return 0.0;
-    if (t < b) { double u = (t-a)/(b-a); return 0.5 - 0.5*cos(PI*u); }
-    if (t > c) { double u = (t-c)/(d-c); return 0.5 + 0.5*cos(PI*u); }
+    if (tr <= a || tr >= d) return 0.0;
+    if (tr < b) { double u = (tr-a)/(b-a); return 0.5 - 0.5*cos(PI*u); }
+    if (tr > c) { double u = (tr-c)/(d-c); return 0.5 + 0.5*cos(PI*u); }
     return 1.0;
 }
 
@@ -117,8 +127,7 @@ typedef struct {
 } State;
 
 /* -------------------------------------------------------------- layers */
-/* L1 SUB: E1 41.20 Hz, two sines +-4 cents, plus E2 at -9 dB.
- * Beat rate = 0.095 Hz (one full swell every ~10.5 s). */
+/* L1 SUB: E1 41.20 Hz, two sines +-4 cents, plus E2 at -9 dB. */
 static void sub_layer(double t, double *l, double *r, State *s)
 {
     double f = 41.20;
@@ -128,7 +137,6 @@ static void sub_layer(double t, double *l, double *r, State *s)
     double am = 1.0 + 0.12 * sin(TAU * 0.035 * t);
     double v = (0.5*(a+b) + db2lin(-9.0)*e2) * am;
 
-    /* 120 Hz one-pole to kill anything above the sub band */
     double c = lp1_coef(120.0);
     s->lpz += c * (v - s->lpz);
     v = s->lpz;
@@ -137,13 +145,10 @@ static void sub_layer(double t, double *l, double *r, State *s)
     *r += db2lin(-28.0) * v * 1.414;
 }
 
-/* L2 DRONE: E minor with an F natural friction tone.
- * Two saws per note at +-7 cents -> 0.33 Hz beat at E2. LP 620 Hz swept
- * +-180 Hz at 0.045 Hz. */
+/* L2 DRONE: E minor with an F natural friction tone; two saws per note at +-7 cents, LP 620 swept +-180 Hz at 0.045 Hz. */
 static const double drone_hz[4] = { 82.41, 98.00, 123.47, 87.31 };
-static const double drone_gain[4] = { 1.0, 0.72, 0.55, 0.30 };  /* F at -10.5 dB */
+static const double drone_gain[4] = { 1.0, 0.72, 0.55, 0.30 };
 static const double drone_pan[4]  = { -0.35, 0.30, 0.45, -0.20 };
-
 
 static void drone_layer(double t, double *l, double *r, State *s)
 {
@@ -168,8 +173,7 @@ static void drone_layer(double t, double *l, double *r, State *s)
     *r += db2lin(-20.0) * accR * 1.2;
 }
 
-/* L3 PULSE: 60 bpm lub-dub. Sine sweep 96 -> 44 Hz in 100 ms,
- * exponential decay tau 100 ms (lub) / 85 ms (dub, -3 dB). */
+/* L3 PULSE: 60 bpm lub-dub, 96 -> 44 Hz sweep in 100 ms, tau 100 ms (lub) / 85 ms (dub). */
 static void thump(double tt, double gain, double tau, double *l, double *r)
 {
     if (tt < 0.0 || tt > 0.6) return;
@@ -186,8 +190,7 @@ static void pulse_layer(double t, double *l, double *r, State *s)
     double beat = 1.0;                 /* 60 bpm */
     double phase = fmod(t, beat);
     int idx = (int)floor(t / beat);
-    /* events only inside the gated windows; gate handled by caller */
-    if (idx % 2 == 0) {                /* alternate accents, +1.5 dB */
+    if (idx % 2 == 0) {
         thump(phase, db2lin(-24.0+1.5), 0.100, l, r);
     } else {
         thump(phase, db2lin(-24.0), 0.100, l, r);
@@ -207,7 +210,6 @@ static void tick_layer(double tt, double *l, double *r, State *s)
         double f = 880.0 * ratio[k];
         v += amp[k] * exp(-tt/decay[k]) * sin(TAU * f * tt);
     }
-    /* 3 ms noise transient, band-passed around 3 kHz */
     if (tt < 0.006) {
         double n = white() * exp(-tt/0.0015);
         v += 0.8 * n;
@@ -216,8 +218,7 @@ static void tick_layer(double tt, double *l, double *r, State *s)
     *l += v; *r += v;
 }
 
-/* L5 RISER: noise through a band-pass sweeping 250 -> 6000 Hz over 8.6 s,
- * amplitude u^2.2, plus an octave stack gliding +12 semitones. */
+/* L5 RISER: noise band swept 250 -> 6000 Hz, u^2.2, plus an octave stack gliding +12 semitones. */
 static void riser_layer(double u, double *l, double *r, State *s)
 {
     if (u < 0.0 || u > 1.0) return;
@@ -225,24 +226,21 @@ static void riser_layer(double u, double *l, double *r, State *s)
     double fc = 250.0 * pow(6000.0/250.0, u);
     double f, damp;
     svf_set(&s->riserL, fc, 2.5, &f, &damp);
-    /* independent noise per channel, same filter setting */
     double nL = white(), nR = white();
     double bL = svf_bp(&s->riserL, nL, f, damp);
     double bR = svf_bp(&s->riserR, nR, f, damp);
 
-    /* octave stack 55..1760, each octave faded by a raised cosine in log f */
     double stack = 0.0;
     for (int k = 0; k < 6; k++) {
         double base = 55.0 * pow(2.0, k);
-        double fk = base * pow(2.0, u);            /* glide one octave */
+        double fk = base * pow(2.0, u);
         if (fk > 8000.0) continue;
         s->riser_ph[k] += fk / SR;
         if (s->riser_ph[k] >= 1.0) s->riser_ph[k] -= 1.0;
-        double x = (log2(fk) - log2(700.0)) / 2.5;  /* peak at 700 Hz */
+        double x = (log2(fk) - log2(700.0)) / 2.5;
         double w = exp(-x*x);
         stack += w * sin(TAU * s->riser_ph[k]);
     }
-    /* fade the stack out as it crosses the top so it cannot chirp at the cut */
     double top = 1.0 - fmin(fmax((u-0.85)/0.15, 0.0), 1.0);
 
     *l += env * (0.9*bL + 0.18*stack*top);
@@ -265,9 +263,6 @@ static void air_layer(double t, double *l, double *r, State *s)
 }
 
 /* -------------------------------------------------------------- ducking */
-/* Envelope follower with hold. attack 25 ms, release 450 ms, hold 120 ms.
- * Concrete delays: the first syllable must land on a ducked bed, so the
- * caller passes a gate that is already 10 ms early (lookahead). */
 static void apply_duck(double *buf, int n, const unsigned char *speech)
 {
     double ca = 1.0 - exp(-1.0 / (0.025 * SR));
@@ -280,14 +275,13 @@ static void apply_duck(double *buf, int n, const unsigned char *speech)
         else if (hold > 0) { hold--; target = 1.0; }
         double c = (target > env) ? ca : cr;
         env += c * (target - env);
-        double g = db2lin(-4.5 * env);          /* max 4.5 dB duck */
+        double g = db2lin(-4.5 * env);
         buf[2*i]   *= g;
         buf[2*i+1] *= g;
     }
 }
 
-/* ------------------------------------------------------------ narration */
-/* A stand-in for the measured lane: 5-word lines, 1.4-1.8 s gaps. */
+/* a stand-in narration gate, only used when the duck is asked for */
 static void build_speech(unsigned char *sp, int n)
 {
     static const double start[] = { 1.20, 5.10, 9.30, 13.40, 17.60,
@@ -296,8 +290,9 @@ static void build_speech(unsigned char *sp, int n)
                                     2.40, 2.60, 2.70, 2.50, 2.40 };
     memset(sp, 0, (size_t)n);
     for (int k = 0; k < 10; k++) {
-        int a = (int)(start[k] * SR), b = (int)((start[k] + len[k]) * SR);
+        int a = (int)(start[k] * K * SR), b = (int)((start[k] + len[k]) * K * SR);
         if (b > n) b = n;
+        if (a > n) a = n;
         for (int i = a; i < b; i++) sp[i] = 1;
     }
 }
@@ -327,58 +322,61 @@ static void wav_write(const char *path, const int16_t *pcm, int frames, int ch)
 int main(int argc, char **argv)
 {
     const char *path = (argc > 1) ? argv[1] : "bed.wav";
-    int do_duck = (argc > 2) ? atoi(argv[2]) : 0;
-    int solo = (argc > 3) ? atoi(argv[3]) : 0;   /* bitmask 1..32 for layer solo */
+    double seconds = (argc > 2) ? atof(argv[2]) : DUR;
+    int do_duck = (argc > 3) ? atoi(argv[3]) : 0;
+    int solo = (argc > 4) ? atoi(argv[4]) : 0;
 
-    double *buf = calloc((size_t)NFRAMES * 2, sizeof(double));
-    if (!buf) return 1;
+    if (seconds < 4.0) seconds = 4.0;
+    if (seconds > 900.0) seconds = 900.0;
+    K = seconds / DUR;
+    int n = (int)(seconds * SR);
+
+    double *buf = calloc((size_t)n * 2, sizeof(double));
+    if (!buf) { fprintf(stderr, "bed_synth: out of memory\n"); return 1; }
     State s; memset(&s, 0, sizeof s);
-    unsigned char *speech = calloc((size_t)NFRAMES, 1);
-    build_speech(speech, NFRAMES);
+    unsigned char *speech = calloc((size_t)n, 1);
+    build_speech(speech, n);
 
-    for (int i = 0; i < NFRAMES; i++) {
-        double t = (double)i / SR;
+    for (int i = 0; i < n; i++) {
+        double t = (double)i / SR;          /* wall clock, for the oscillators */
+        double tr = (K > 1e-9) ? t / K : t; /* reference clock, for every gate */
         double l = 0.0, r = 0.0;
 
         /* L1 sub */
-        double g1 = gate(t, 0.0, 3.0, 36.5, 40.0)
-                  * hole_env(t)
-                  * ((!solo || (solo&1)) ? 1.0 : 0.0);
-        if (g1 > 0.0) { double sl, sr; sl = sr = 0.0;
+        double g1 = gate(tr, 0.0, 3.0, 36.5, 40.0) * hole_env(tr) * ((!solo || (solo&1)) ? 1.0 : 0.0);
+        if (g1 > 0.0) { double sl = 0.0, sr = 0.0;
             sub_layer(t, &sl, &sr, &s); l += sl*g1; r += sr*g1; }
 
         /* L2 drone */
-        double g2 = gate(t, 0.5, 3.5, 36.0, 39.0)
-                  * hole_env(t)
-                  * ((!solo || (solo&2)) ? 1.0 : 0.0);
-        if (g2 > 0.0) { double dl, dr; dl = dr = 0.0;
+        double g2 = gate(tr, 0.5, 3.5, 36.0, 39.0) * hole_env(tr) * ((!solo || (solo&2)) ? 1.0 : 0.0);
+        if (g2 > 0.0) { double dl = 0.0, dr = 0.0;
             drone_layer(t, &dl, &dr, &s); l += dl*g2; r += dr*g2; }
 
-        /* L3 pulse: 8.0-31.0 and 32.0-36.0 */
-        double g3 = (t >= 8.0 && t < 31.0) ? 1.0 :
-                    (t >= 32.0 && t < 36.0) ? gate(t, 32.0, 32.4, 35.5, 36.0) : 0.0;
+        /* L3 pulse: 8.0-31.0 and 32.0-36.0 of the reference clock */
+        double g3 = (tr >= 8.0 && tr < 31.0) ? 1.0 :
+                    (tr >= 32.0 && tr < 36.0) ? gate(tr, 32.0, 32.4, 35.5, 36.0) : 0.0;
         if (solo && !(solo&4)) g3 = 0.0;
-        if (t >= 32.0) g3 *= 1.19;               /* +1.5 dB on the return */
-        if (g3 > 0.0) { double pl, pr; pl = pr = 0.0;
+        if (tr >= 32.0) g3 *= 1.19;               /* +1.5 dB on the return */
+        if (g3 > 0.0) { double pl = 0.0, pr = 0.0;
             pulse_layer(t, &pl, &pr, &s); l += pl*g3; r += pr*g3; }
 
         /* L4 tick: 12.0-31.0, every 2.0 s */
-        if (t >= 12.0 && t < 31.0 && (!solo || (solo&8))) {
-            double tt = fmod(t - 12.0, 2.0);
-            double pan = (((int)floor((t-12.0)/2.0)) % 2) ? 0.35 : -0.35;
-            double tl = 0.0, tr = 0.0;
-            tick_layer(tt, &tl, &tr, &s);
+        if (tr >= 12.0 && tr < 31.0 && (!solo || (solo&8))) {
+            double tt = fmod(tr - 12.0, 2.0);
+            double pan = (((int)floor((tr-12.0)/2.0)) % 2) ? 0.35 : -0.35;
+            double tl = 0.0, trr = 0.0;
+            tick_layer(tt, &tl, &trr, &s);
             double gl = sqrt(0.5*(1.0-pan)), gr = sqrt(0.5*(1.0+pan));
             l += db2lin(-39.0) * tl * gl * 3.0;
-            r += db2lin(-39.0) * tr * gr * 3.0;
+            r += db2lin(-39.0) * trr * gr * 3.0;
         }
 
-        /* L5 riser: 23.0-31.6, 8.6 s */
-        if (t >= 23.0 && t < 31.0 && (!solo || (solo&16))) {
-            double u = (t - 23.0) / 8.0;
+        /* L5 riser: 23.0-31.0 */
+        if (tr >= 23.0 && tr < 31.0 && (!solo || (solo&16))) {
+            double u = (tr - 23.0) / 8.0;
             double rl = 0.0, rr = 0.0;
             riser_layer(u, &rl, &rr, &s);
-            double cut = gate(t, 23.0, 23.2, 30.85, 31.0);
+            double cut = gate(tr, 23.0, 23.2, 30.85, 31.0);
             l += rl * cut * db2lin(-12.0);
             r += rr * cut * db2lin(-12.0);
         }
@@ -386,33 +384,32 @@ int main(int argc, char **argv)
         /* L6 air, always */
         { double al = 0.0, ar = 0.0;
           air_layer(t, &al, &ar, &s);
-          double g6 = gate(t, 0.0, 0.5, 39.7, 40.0) * ((!solo || (solo&32)) ? 1.0 : 0.0);
+          double g6 = gate(tr, 0.0, 0.5, 39.7, 40.0) * ((!solo || (solo&32)) ? 1.0 : 0.0);
           l += al*g6; r += ar*g6; }
 
         buf[2*i] = l; buf[2*i+1] = r;
     }
 
-    /* normalise on the un-ducked bed so the duck does not auto-ride up */
     double sum = 0.0;
     int16_t peak = 0;
-    for (int i = 0; i < NFRAMES*2; i++) sum += buf[i]*buf[i];
-    double rms = sqrt(sum / (NFRAMES*2));
+    for (int i = 0; i < n*2; i++) sum += buf[i]*buf[i];
+    double rms = sqrt(sum / (n*2));
     double g = solo ? 1.0 : db2lin(-21.0) / (rms > 0 ? rms : 1.0);
     double out_rms = 0.0;
-    if (do_duck) apply_duck(buf, NFRAMES, speech);
+    if (do_duck) apply_duck(buf, n, speech);
 
-    int16_t *pcm = malloc((size_t)NFRAMES*2*sizeof(int16_t));
-    for (int i = 0; i < NFRAMES*2; i++) {
+    int16_t *pcm = malloc((size_t)n*2*sizeof(int16_t));
+    for (int i = 0; i < n*2; i++) {
         double v = buf[i] * g;
         v = 0.891 * tanh(v / 0.891);   /* soft ceiling at -1 dBFS */
         pcm[i] = (int16_t)lrint(v * 32767.0);
         if (pcm[i] > peak) peak = pcm[i];
         out_rms += v*v;
     }
-    wav_write(path, pcm, NFRAMES, 2);
+    wav_write(path, pcm, n, 2);
     printf("%s  %.2f s  %d Hz stereo  rms %.2f dBFS  peak %.2f dBFS  gain %.2f dB\n",
-           path, DUR, SR,
-           10.0*log10(out_rms/(NFRAMES*2) + 1e-30),
+           path, seconds, SR,
+           10.0*log10(out_rms/(n*2) + 1e-30),
            20.0*log10(peak/32767.0), 20.0*log10(g));
     free(pcm); free(buf); free(speech);
     return 0;
