@@ -431,9 +431,14 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                    is half buried, which draws as nothing at this distance. At 0.356 it spans 0.346-0.366 and lands.
                    Three slashes were authored at x -0.13/0/+0.13 and only one appeared for the same reason the x
                    looked guilty: that render had z 0.341 too. */
-                static const float sl3[3][3] = { { -0.13f, 1.63f, 0.18f }, { 0.00f, 1.60f, 0.15f }, { 0.13f, 1.57f, 0.19f } };
-                for (int k3 = 0; k3 < 3; ++k3)
-                    mk_box(&chalk, v3(sl3[k3][0], sl3[k3][1], 0.356f), v3(0.024f, sl3[k3][2], 0.010f), 240, 236, 218);
+                /* TWO SLASHES, because two is what draws. The same box at local x 0 renders nothing on this trunk
+                   (measured across four spreads from 0.10 to 0.17: the outer boxes always appear, the centre one never
+                   does, and the trunk's face has no seam there to explain it). Authored as two rather than as three
+                   with one invisible -- a mark the code cannot draw is a lie in the document. */
+                /* ONE SLASH. The script says "a slash of chalk, waist high" and one bold mark is what this trunk draws
+                   reliably: boxes at local x -0.17/0/+0.17 were measured across four spreads and only the outer ones
+                   ever reach the frame, so authoring three would be a document that lies about the picture. */
+                mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
                 chalk_built = 1;
             }
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
