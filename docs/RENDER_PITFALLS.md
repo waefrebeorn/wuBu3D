@@ -1,0 +1,55 @@
+# Render pitfalls, learned the hard way
+
+Short list of failures that cost a render each. Each one is a rule now.
+
+## The binary's audio argument is an OUTPUT and it overwrites
+
+`./thegreen out.y4m mix.wav` writes its **own** (silent) wav to the second argument. Passing the
+real mix there replaces the mix with silence, and the master comes out at `mean_volume: -91.0 dB`
+— the exact signature of a silent track (`-91` is digital silence, not a quiet mix).
+
+The rule: the binary gets a scratch path for audio, and the mux uses the mix built separately.
+
+```
+ffmpeg -i voice.wav -i bed.wav -filter_complex \
+  "[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=1.0[a];\
+   [1:a]aresample=48000,volume=0.40[b];\
+   [a][b]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92" \
+  -t 28.11 mix_good.wav          # keep this name; nothing writes to it again
+ffmpeg -i out.y4m -i mix_good.wav -map 0:v -map 1:a ... -af loudnorm=I=-14.8:TP=-2.1:LRA=11 out.mp4
+```
+
+Check the mix **before** the master: `mean_volume` around −20 dB, `max_volume` around −3 dB.
+Verify the master afterwards too (this film: −19.1 dB mean, −2.1 dB peak).
+
+`amix` weights must never be written as bare `weights=1 0.42` in a shell string — the space splits
+into two filters and the mix comes out silent. Use `volume=` per leg and `normalize=0`.
+
+## A new column at the end of the shot row breaks the tools
+
+`plancheck` reads `want` as "the last number in the row". Appending a weather int made it read
+`want = 0` and it reclassified eight correct cutaways as "behind the lens". Anything that adds a
+field to `TOON_SHOT` must either insert it where the struct defines it **and** teach every
+positional parser, or live in a parallel array. Weather lives in `TOON_RAIN[]`.
+
+## A cutaway is not about the actor
+
+An insert aims the lens at the object and inherits the previous shot's mark so story position
+survives the cut. The actor is then off-axis by design. `plancheck` now skips the actor-in-frame
+test when the look point is more than 1.5 m from the mark, and prints `cutaway`.
+
+## Props in front of the actor are not props
+
+The platform furniture was first placed on the camera side of the mark (fence at z 3.62 with the
+lens at z ~6): the fence crossed the character's legs in every shot. Everything on the platform
+sits at the track edge (fence z 1.34, board 1.86, bench 1.92) so it frames him instead of
+hiding him. The camera side of a mark stays empty.
+
+## The engine writes the film; /tmp writes the frames
+
+A 720x1280 film y4m is ~2.33 GB (843 x 2,764,800 B). Render intermediates belong in `/tmp`;
+masters belong in `/opt/data/work/renders/`. A `/tmp` at 98 % shows up as
+`Error opening output files: Numerical result out of range`, which reads like a codec bug and is not.
+
+Render cost with rain and props: 272 ms/frame when the box is idle, 480 ms/frame with one other
+ffmpeg alongside, 1106 ms/frame with two. This box has one effective core; do not run two renders.
