@@ -95,6 +95,22 @@ in the render changed either way (0 of 921,600 bytes on the revert).
 What survives: the ballast repeat 12x4 -> 80x22 changed 0 bytes, which is still unexplained and still the thing standing
 between the ground and any detail.
 
+## FOUND, numerically: the ground is not in the frame. At all.
+
+Tinted the ballast bed pure green (0,1,0) and counted green-dominant pixels across the whole 720x1280 frame, sampling
+every second column: **0 pixels**. Not few, not dim -- none. The build was not stale (binary hash changed when the repeat
+did, c6b26bb5 -> 03b2cd00), so this is the renderer, not the toolchain.
+
+So the bed is drawn and lands outside the picture, which retroactively explains the whole sequence: the black band at the
+bottom of every platform frame is not the ground, because the ground has never been in the picture. Every property I tried
+to change about it -- tint, slab-vs-quad, UV repeat 12x4 vs 80x22 -- was invisible for the same reason, and the "inert
+arguments" reading was a symptom, not the disease.
+
+Cause to prove next: the lens is aimed at the actor's face from ~6 m at 1.2-1.9 m, so a ground plane that starts 4.9 m
+ahead projects below the bottom edge. The framing solver solves for the head and never checks that the ground contact point
+is in frame. The fix belongs there: a shot must be rejected (or the look target tilted down) when the actor's feet at y=0
+do not project inside the frame with margin. Every shot in every film needs re-checking against that rule once it exists.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
