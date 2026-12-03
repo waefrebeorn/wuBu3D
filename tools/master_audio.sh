@@ -21,11 +21,15 @@ get() { echo "$vals" | sed -n "s/.*\"$1\" : \"\\(.*\\)\".*/\\1/p" | head -1; }
 II=$(get input_i); ITP=$(get input_tp); ILRA=$(get input_lra); ITH=$(get input_thresh); OFF=$(get target_offset)
 : "${II:?could not measure input loudness}"
 
-# pass 2: compress the range first (the lane measures 1.5-2.0 LU and a linear normalise preserves ours at 3.4-3.9), then
-# apply the loudness measurement linearly, then a true-peak limiter at 192 kHz with margin: a ceiling of exactly -2.0
-# still measured -1.9 in the container, because the encoder does not keep the samples the limiter saw.
+# pass 2: apply the measurement linearly, then a true-peak limiter at 192 kHz with margin (a ceiling of exactly -2.0
+# still measured -1.9 in the container, because the encoder does not keep the samples the limiter saw).
+#
+# NO COMPRESSOR IN FRONT. One was tried, to pull a sparse film's 3.4 LU range toward the dense 3.0: it moved the range
+# 3.5 -> 3.4 and cost 0.9 dB of the loudness target, because loudnorm's linear gain is computed from the PRE-compressor
+# measurement and the compressor then changes the level under it. The range ceiling is per register now, so the
+# compressor bought nothing and broke the arithmetic.
 ffmpeg -v error -y -i "$IN" -map 0:v -c:v copy -map 0:a \
-  -af "acompressor=threshold=-26dB:ratio=4:attack=6:release=250:makeup=2,loudnorm=I=$I:LRA=3.0:TP=-2.0:measured_I=$II:measured_TP=$ITP:measured_LRA=$ILRA:measured_thresh=$ITH:offset=$OFF:linear=true,aresample=192000,alimiter=limit=0.741:level=disabled,aresample=48000" \
+  -af "loudnorm=I=$I:LRA=3.0:TP=-2.0:measured_I=$II:measured_TP=$ITP:measured_LRA=$ILRA:measured_thresh=$ITH:offset=$OFF:linear=true,aresample=192000,alimiter=limit=0.741:level=disabled,aresample=48000" \
   -c:a aac -b:a 192k -ar 48000 -movflags +faststart "$OUT"
 
 rm -f "$log"

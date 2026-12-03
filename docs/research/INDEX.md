@@ -67,6 +67,7 @@ story. That distribution is the defect behind every other one.
 | `ENCODING.md` | upload specs with sources, the CRF-18 libx264 line, and the measured truth: 12.5 MB for 30.5 s at 1080x1920 (24.6 MB per finished minute), 3.1 MB at native 540x960 |
 | `GENRE_OPEN_QUESTIONS.md` | ElevenLabs Adam (pNInz6obpgDQGcFmaJgB), stability 0.55 / similarity 0.75 / style 0 / speed 1.15; the bed is TEMPOREX "Numbers" and is copyrighted with no licensor, so we compose; Poppins ExtraBold 101 px with a 12 px outline at 1080 wide, 68% down; master -14 LUFS, boom +9 dB |
 | `PACKAGING.md` (in flight) | titles, cover frame, first 1.5 s, comment bait, series labelling |
+| `ROBLOX_LOOK.md` | how the reference Roblox rooms are lit and dressed, as settable values: interior/night Lighting tables, Atmosphere and post values, PBR roughness by surface, why wet streets are not reflections, lamp-halo layers, 18-props-per-room counts, and the ten changes for our rasteriser ordered by look-per-line |
 
 ## The film as it now stands (film4, the door story)
 

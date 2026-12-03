@@ -85,6 +85,15 @@ static double saw(double *phase, double freq)
     return 2.0 * *phase - 1.0 - polyblep(*phase, dt);
 }
 
+/* pre-reveal hole: 1 everywhere except a 0.6 s dip at 31.0-31.9 */
+static double hole_env(double t)
+{
+    if (t < 31.0 || t > 31.9) return 1.0;
+    if (t < 31.45) { double u = (t-31.0)/0.45; return 0.5 + 0.5*cos(PI*u); }
+    if (t < 31.60) return 0.0;
+    { double u = (t-31.60)/0.30; return 0.5 - 0.5*cos(PI*u); }
+}
+
 /* raised-cosine gate: 0 before a, ramp to 1 by b, hold, ramp down c->d */
 static double gate(double t, double a, double b, double c, double d)
 {
@@ -113,8 +122,8 @@ typedef struct {
 static void sub_layer(double t, double *l, double *r, State *s)
 {
     double f = 41.20;
-    double a = sin(TAU * f * 2.0*(4.0/1200.0) * t);
-    double b = sin(TAU * f * 2.0*(-4.0/1200.0) * t);
+    double a = sin(TAU * f * exp2(4.0/1200.0) * t);
+    double b = sin(TAU * f * exp2(-4.0/1200.0) * t);
     double e2 = sin(TAU * 2.0*f * t);
     double am = 1.0 + 0.12 * sin(TAU * 0.035 * t);
     double v = (0.5*(a+b) + db2lin(-9.0)*e2) * am;
@@ -124,8 +133,8 @@ static void sub_layer(double t, double *l, double *r, State *s)
     s->lpz += c * (v - s->lpz);
     v = s->lpz;
 
-    *l += db2lin(-27.0) * v * 1.414;
-    *r += db2lin(-27.0) * v * 1.414;
+    *l += db2lin(-28.0) * v * 1.414;
+    *r += db2lin(-28.0) * v * 1.414;
 }
 
 /* L2 DRONE: E minor with an F natural friction tone.
@@ -135,7 +144,6 @@ static const double drone_hz[4] = { 82.41, 98.00, 123.47, 87.31 };
 static const double drone_gain[4] = { 1.0, 0.72, 0.55, 0.30 };  /* F at -10.5 dB */
 static const double drone_pan[4]  = { -0.35, 0.30, 0.45, -0.20 };
 
-static double polyblep_saw_static(double freq, double t);
 
 static void drone_layer(double t, double *l, double *r, State *s)
 {
@@ -145,8 +153,8 @@ static void drone_layer(double t, double *l, double *r, State *s)
 
     for (int n = 0; n < 4; n++) {
         double f = drone_hz[n];
-        double v = saw(&s->drone_ph[n][0], f * 2.0*( 7.0/1200.0))
-                 + saw(&s->drone_ph[n][1], f * 2.0*(-7.0/1200.0));
+        double v = saw(&s->drone_ph[n][0], f * exp2( 7.0/1200.0))
+                 + saw(&s->drone_ph[n][1], f * exp2(-7.0/1200.0));
         v *= 0.5 * drone_gain[n];
 
         s->drone_lp += c * (v - s->drone_lp);
@@ -156,8 +164,8 @@ static void drone_layer(double t, double *l, double *r, State *s)
         accL += o * sqrt(0.5 * (1.0 - pan));
         accR += o * sqrt(0.5 * (1.0 + pan));
     }
-    *l += db2lin(-23.0) * accL * 1.2;
-    *r += db2lin(-23.0) * accR * 1.2;
+    *l += db2lin(-20.0) * accL * 1.2;
+    *r += db2lin(-20.0) * accR * 1.2;
 }
 
 /* L3 PULSE: 60 bpm lub-dub. Sine sweep 96 -> 44 Hz in 100 ms,
@@ -252,8 +260,8 @@ static void air_layer(double t, double *l, double *r, State *s)
     s->airlpR += cl * (wr - s->airlpR);
     s->airhpR += ch * (s->airlpR - s->airhpR);
     double am = 1.0 + 0.10 * sin(TAU * 0.02 * t);
-    *l += db2lin(-36.0) * (s->airlpL - s->airhpL) * 2.0 * am;
-    *r += db2lin(-36.0) * (s->airlpR - s->airhpR) * 2.0 * am;
+    *l += db2lin(-33.0) * (s->airlpL - s->airhpL) * 2.0 * am;
+    *r += db2lin(-33.0) * (s->airlpR - s->airhpR) * 2.0 * am;
 }
 
 /* -------------------------------------------------------------- ducking */
@@ -303,8 +311,10 @@ static void wav_write(const char *path, const int16_t *pcm, int frames, int ch)
     uint32_t riff = 36 + data;
     uint16_t bits = 16, align = (uint16_t)(ch*2), fmt = 1;
     uint32_t rate = SR, byte_rate = SR * ch * 2;
+    uint32_t sixteen = 16;
     fwrite("RIFF", 1, 4, f); fwrite(&riff, 4, 1, f);
-    fwrite("WAVEfmt ", 1, 8, f); fwrite(&fmt, 2, 1, f);
+    fwrite("WAVE", 1, 4, f); fwrite("fmt ", 1, 4, f);
+    fwrite(&sixteen, 4, 1, f); fwrite(&fmt, 2, 1, f);
     fwrite(&ch, 2, 1, f); fwrite(&rate, 4, 1, f);
     fwrite(&byte_rate, 4, 1, f); fwrite(&align, 2, 1, f);
     fwrite(&bits, 2, 1, f); fwrite("data", 1, 4, f);
@@ -331,12 +341,16 @@ int main(int argc, char **argv)
         double l = 0.0, r = 0.0;
 
         /* L1 sub */
-        double g1 = gate(t, 0.0, 3.0, 36.5, 40.0) * ((!solo || (solo&1)) ? 1.0 : 0.0);
+        double g1 = gate(t, 0.0, 3.0, 36.5, 40.0)
+                  * hole_env(t)
+                  * ((!solo || (solo&1)) ? 1.0 : 0.0);
         if (g1 > 0.0) { double sl, sr; sl = sr = 0.0;
             sub_layer(t, &sl, &sr, &s); l += sl*g1; r += sr*g1; }
 
         /* L2 drone */
-        double g2 = gate(t, 0.5, 3.5, 36.0, 39.0) * ((!solo || (solo&2)) ? 1.0 : 0.0);
+        double g2 = gate(t, 0.5, 3.5, 36.0, 39.0)
+                  * hole_env(t)
+                  * ((!solo || (solo&2)) ? 1.0 : 0.0);
         if (g2 > 0.0) { double dl, dr; dl = dr = 0.0;
             drone_layer(t, &dl, &dr, &s); l += dl*g2; r += dr*g2; }
 
@@ -344,6 +358,7 @@ int main(int argc, char **argv)
         double g3 = (t >= 8.0 && t < 31.0) ? 1.0 :
                     (t >= 32.0 && t < 36.0) ? gate(t, 32.0, 32.4, 35.5, 36.0) : 0.0;
         if (solo && !(solo&4)) g3 = 0.0;
+        if (t >= 32.0) g3 *= 1.19;               /* +1.5 dB on the return */
         if (g3 > 0.0) { double pl, pr; pl = pr = 0.0;
             pulse_layer(t, &pl, &pr, &s); l += pl*g3; r += pr*g3; }
 
@@ -354,16 +369,16 @@ int main(int argc, char **argv)
             double tl = 0.0, tr = 0.0;
             tick_layer(tt, &tl, &tr, &s);
             double gl = sqrt(0.5*(1.0-pan)), gr = sqrt(0.5*(1.0+pan));
-            l += db2lin(-33.0) * tl * gl * 3.0;
-            r += db2lin(-33.0) * tr * gr * 3.0;
+            l += db2lin(-39.0) * tl * gl * 3.0;
+            r += db2lin(-39.0) * tr * gr * 3.0;
         }
 
         /* L5 riser: 23.0-31.6, 8.6 s */
-        if (t >= 23.0 && t < 31.6 && (!solo || (solo&16))) {
-            double u = (t - 23.0) / 8.6;
+        if (t >= 23.0 && t < 31.0 && (!solo || (solo&16))) {
+            double u = (t - 23.0) / 8.0;
             double rl = 0.0, rr = 0.0;
             riser_layer(u, &rl, &rr, &s);
-            double cut = gate(t, 23.0, 23.2, 31.45, 31.6);
+            double cut = gate(t, 23.0, 23.2, 30.85, 31.0);
             l += rl * cut * db2lin(-12.0);
             r += rr * cut * db2lin(-12.0);
         }
@@ -377,25 +392,28 @@ int main(int argc, char **argv)
         buf[2*i] = l; buf[2*i+1] = r;
     }
 
-    if (do_duck) apply_duck(buf, NFRAMES, speech);
-
-    /* normalise to -20 dBFS RMS, then ceiling at -1 dBFS */
-    double sum = 0.0; int16_t peak = 0;
+    /* normalise on the un-ducked bed so the duck does not auto-ride up */
+    double sum = 0.0;
+    int16_t peak = 0;
     for (int i = 0; i < NFRAMES*2; i++) sum += buf[i]*buf[i];
     double rms = sqrt(sum / (NFRAMES*2));
-    double g = db2lin(-20.0) / (rms > 0 ? rms : 1.0);
+    double g = solo ? 1.0 : db2lin(-21.0) / (rms > 0 ? rms : 1.0);
+    double out_rms = 0.0;
+    if (do_duck) apply_duck(buf, NFRAMES, speech);
 
     int16_t *pcm = malloc((size_t)NFRAMES*2*sizeof(int16_t));
     for (int i = 0; i < NFRAMES*2; i++) {
         double v = buf[i] * g;
-        if (v > 0.891) v = 0.891;      /* -1 dBFS */
-        if (v < -0.891) v = -0.891;
+        v = 0.891 * tanh(v / 0.891);   /* soft ceiling at -1 dBFS */
         pcm[i] = (int16_t)lrint(v * 32767.0);
         if (pcm[i] > peak) peak = pcm[i];
+        out_rms += v*v;
     }
     wav_write(path, pcm, NFRAMES, 2);
-    printf("%s  %.2f s  %d Hz stereo  peak %.2f dBFS\n",
-           path, DUR, SR, 20.0*log10(peak/32767.0));
+    printf("%s  %.2f s  %d Hz stereo  rms %.2f dBFS  peak %.2f dBFS  gain %.2f dB\n",
+           path, DUR, SR,
+           10.0*log10(out_rms/(NFRAMES*2) + 1e-30),
+           20.0*log10(peak/32767.0), 20.0*log10(g));
     free(pcm); free(buf); free(speech);
     return 0;
 }

@@ -57,23 +57,38 @@ echo "ship_film: rendering $FILM frames $A..$B"
 timeout 3600 "./$FILM" "$Y4M" "$FILMWAV" --from="$A" --to="$B" >/dev/null 2>&1 || {
     echo "ship_film: render failed"; exit 1; }
 
-# LOUDNESS IS NORMALISED HERE, ONCE, TO THE MEASURED DELIVERY TARGET. The lane ships -14.7 LUFS with a 1.5 LU range
-# and a -2 dBFS true peak (docs/research/MASK_MEASURED.md); film4 shipped -16.9 / 5.1 / -3.3 and sounded 2.2 dB quiet
-# with 3.4x the dynamic range of the genre, which on a phone speaker reads as "muffled" rather than "quiet". loudnorm
-# with a linear-once pass sets all three at the master, so no later stage has to remember. WU_LOUDNORM=0 skips it for a
-# control render.
-AF="anull"
-if [ "${WU_LOUDNORM:-1}" != "0" ]; then
-    # ...and a true-peak limiter AFTER it, because loudnorm aims at -2.0 dBTP in float and the AAC encoder overshoots
-    # that by ~0.2 dB, which is exactly how a mastered -2.0 file measures -1.8 in the container. The limiter is set at
-    # -2.2 so the encoded file lands at or below -2.0, measured, not assumed.
-    AF="loudnorm=I=-14.7:LRA=3.0:TP=-2.0:print_format=summary,alimiter=limit=-2.2dB:level=disabled"
+# THE MASTER IS DONE BY tools/master_audio.sh, NOT BY AN INLINE FILTER. The inline chain measured a -0.7 dBFS true
+# peak on a file whose limiter was set to -2.2, because a dynamic loudnorm aims at -2.0 in float and the encoder
+# overshoots by more than a decibel. master_audio measures first, applies the measurement linearly, then limits at
+# 192 kHz; film4 through it lands at -14.9 LUFS / -2.6 dBTP and passes the gate.
+#
+# DISK IS CHECKED BEFORE THE RENDER, not after it fails. A 540x960 y4m is 777 KB a frame, so a 40 s film is 1.4 GB and
+# two of them filled /tmp until ffmpeg died with "No space left on device" -- after rendering 1164 frames that were
+# then thrown away.
+if [ "${WU_SKIP_DISK_CHECK:-0}" != "1" ]; then
+    NEED_MB=$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%d", ((b-a+1) * 0.80) + 120}')
+    FREE_MB=$(df -Pm /tmp | awk 'NR==2{print $4}')
+    if [ "$FREE_MB" -lt "$NEED_MB" ]; then
+        echo "ship_film: FAIL only ${FREE_MB} MB free on /tmp, this render needs about ${NEED_MB} MB"
+        exit 3
+    fi
 fi
-ffmpeg -v info -y -i "$Y4M" -i "$AUDIO" \
+
+RAW="${OUT%.mp4}_raw.mp4"
+ffmpeg -v error -y -i "$Y4M" -i "$AUDIO" \
     -c:v libx264 -crf 20 -pix_fmt yuv420p -preset veryfast \
-    -af "$AF" -c:a aac -b:a 128k -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
-    "$OUT" 2>/tmp/ship_loudnorm.log || { echo "ship_film: ffmpeg failed"; exit 1; }
-grep -E "^ *Input Integrated|^ *Output Integrated" /tmp/ship_loudnorm.log | sed 's/^ */ship_film loudnorm: /' || true
+    -c:a aac -b:a 192k -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
+    "$RAW" || { echo "ship_film: ffmpeg failed"; exit 1; }
+
+if [ "${WU_LOUDNORM:-1}" != "0" ]; then
+    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.7 || { echo "ship_film: master failed"; exit 1; }
+    rm -f "$RAW"
+else
+    mv "$RAW" "$OUT"
+fi
+# the y4m has done its job; 1.4 GB of it left behind is what filled the volume last time
+rm -f "$Y4M"
+# master_audio prints its own measurement line; nothing to grep
 
 # THE DELIVERABLE IS THE THING THAT GETS MEASURED.
 VOL=$(ffmpeg -hide_banner -i "$OUT" -af volumedetect -f null /dev/null 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p' | head -1)
