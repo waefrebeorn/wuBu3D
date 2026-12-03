@@ -159,11 +159,15 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion)
         cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
         cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
     } else if (pose == P_WALK) {
+        /* cast_joint_rotate(c, i, YAW, PITCH). The swing was being passed as yaw, and a leg rotated about the
+           vertical axis is a leg twisted in place -- invisible in a front view, which is most of the film. The same
+           mistake is documented two poses above for the pointing arm, and I repeated it here: 0.55 rad of "gait"
+           that could not be seen. The stride belongs in pitch. */
         float ph = t * 5.6f;
-        cast_joint_rotate(a->c, a->leg_l, 0.55f * sinf(ph), 0);
-        cast_joint_rotate(a->c, a->leg_r, -0.55f * sinf(ph), 0);
-        cast_joint_rotate(a->c, a->arm_l, -0.40f * sinf(ph), -0.10f);
-        cast_joint_rotate(a->c, a->arm_r, 0.40f * sinf(ph), -0.10f);
+        cast_joint_rotate(a->c, a->leg_l, 0.0f, 0.55f * sinf(ph));
+        cast_joint_rotate(a->c, a->leg_r, 0.0f, -0.55f * sinf(ph));
+        cast_joint_rotate(a->c, a->arm_l, -0.10f, -0.40f * sinf(ph) - 0.10f);
+        cast_joint_rotate(a->c, a->arm_r, 0.10f, 0.40f * sinf(ph) - 0.10f);
         cast_joint_rotate(a->c, a->spine, 0.03f * sinf(ph * 2.0f), -0.03f);
         cast_joint_rotate(a->c, a->head, 0.02f * sinf(ph), 0.02f);
     } else if (pose == P_LEAN) {

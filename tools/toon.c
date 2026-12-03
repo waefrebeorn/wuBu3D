@@ -541,7 +541,14 @@ int main(int argc, char **argv)
 
         float envA = (sh->talker == 1) ? env : 0.0f;
         float envB = (sh->talker == 2) ? env : 0.0f;
-        toon_actor_pose(A, sh->pose_a, t, envA, motion);
+        /* A FIGURE THAT TRAVELS AND DOES NOT WALK IS SLIDING FURNITURE. The gait existed -- P_WALK swings the legs
+           0.55 rad, counter-swings the arms and rolls the spine -- but it was reachable only by authoring pose 4 by
+           hand, and no film ever did: every moving shot in every film carried a standing pose along its path, feet
+           planted, which is why five films of "walking" had not one step in them. Motion now decides the pose:
+           if the shot has a target, he walks. An authored talk still wins, because a line has to land. */
+        int pose_a = sh->pose_a;
+        if (fabsf(sh->bx - sh->ax) + fabsf(sh->bz - sh->az) > 0.15f && pose_a != P_TALK) pose_a = P_WALK;
+        toon_actor_pose(A, pose_a, t, envA, motion);
         toon_actor_pose(B, sh->pose_b, t, envB, motion);
         if (getenv("WU_ACTOR_DEBUG")) {
             const Mesh *mm = cast_mesh(A->c);
