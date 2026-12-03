@@ -150,3 +150,14 @@ in this cut) with a 1 s fade.
 After: **dry -36.6 dB / wet -29.8 dB above 4 kHz** on the master, i.e. +6.8 dB of rain where there was none,
 with the dry half unchanged. That is the check to repeat on any weather cue: a weather key that only changes
 the picture is half a cue.
+
+## Loudness: single pass misses the true-peak target, two-pass linear holds it
+
+Single-pass `loudnorm=I=-14.8:TP=-2.1:LRA=11` mastered at **-1.8 dB peak** — 0.3 dB over its own target,
+because one pass has to guess the gain before it has measured the material.
+
+Two-pass, feeding the measured numbers back and asking for linear gain:
+`loudnorm=I=-14.8:TP=-2.1:LRA=11:measured_I=-14.42:measured_TP=-0.36:measured_LRA=2.40:measured_thresh=-25.32:offset=0.17:linear=true`
+
+Result on the same y4m+audio: **I = -14.9 LUFS, peak -2.0 dB** (both within 0.1 of target), rain still +6.8 dB
+above 4 kHz in the wet half. The measure pass is one cheap ffmpeg run over the mix; always do it.
