@@ -346,6 +346,9 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
     look[1] = (float)(frac >= 1.00 ? 1.62 : (frac >= 0.80 ? 1.30 : 0.96));
     look[2] = mark_z;
     *want = (float)frac;
+    if (getenv("WU_FRAMING_DEBUG"))
+        fprintf(stderr, "cam_at frac %.2f -> dfrac %.2f d %.2f eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f)\n",
+                frac, dfrac, d, eye[0], eye[1], eye[2], look[0], look[1], look[2]);
 }
 
 static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
@@ -357,7 +360,14 @@ static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
        Nothing here moves more than 3 degrees between one shot and the next. */
     double u = nshots > 1 ? (double)k / (double)(nshots - 1) : 0.0;
     double ang = -1.5 + 3.0 * u + ((k & 1) ? 2.0 : -2.0);
-    double radius = 3.10 - 0.14 * u;
+    /* THE LANE'S DISTANCE CAME FROM NOWHERE. It was hard-coded at 3.10 m for a 2.57 m actor behind a 40 degree lens, and
+       that frame is 2.26 m tall at the subject -- smaller than he is, so the lane clipped the top of his head on every shot
+       it framed (measured: hair on row 0 in nine and themark). The radius is now the distance at which the class it reports
+       actually fits, with the same 4.5% push-in across the film. */
+    /* 0.85 is the class the lane delivers; *want is an OUT parameter and reading it here (as the first version of this
+       line did) framed every shot from an uninitialised double. */
+    const double lane_class = 0.85;
+    double radius = dist_for_size(lane_class) * (1.0 - 0.045 * u);
     double a = ang * PI / 180.0;
     eye[0] = (float)(ACTOR_X + radius * sin(a));
     eye[1] = 1.30f;
@@ -365,7 +375,10 @@ static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
     look[0] = (float)ACTOR_X;
     look[1] = 1.30f;
     look[2] = (float)ACTOR_Z;
-    *want = 0.72f;
+    /* A PORTRAIT CLASS, NOT A FULL-LENGTH ONE. 0.85 of the frame height leaves the 7% headroom the framing needs and is
+       what the lane actually looked like when it sat at 3.10 m; the 0.72 it claimed was never delivered, because the old
+       hard-coded radius framed the actor edge to edge. */
+    *want = (float)lane_class;
 }
 
 /* ------------------------------------------------------------------ load */
@@ -1162,7 +1175,13 @@ static void make_shots(Film *f)
                     /* the class distance is along the LINE OF SIGHT, and eye_y then moves the lens vertically, so the
                        horizontal leg has to be solved rather than handed to cam_at: aiming a 1.9 m lens at a 3.2 m
                        head otherwise gave a 0.16 m offset and a near-vertical look up the mast. */
-                    float d_total = q->insert_h / (2.0f * 0.36397f * (q->size > 0.05f ? q->size : 0.05f));
+                    /* THE SAME HEADROOM RULE AS cam_at, and the same reason: a class of 1.0 puts the hair on the top edge
+                       because the shot is sized to the frame with nothing above it. This branch solved its own distance
+                       with its own constant and never got the clamp, which is why the subject-height correction moved
+                       notforme but left nine and themark with the hair on row 0. */
+                    float dsz = q->size > 0.05f ? q->size : 0.05f;
+                    if (dsz > 0.90f) dsz = 0.90f;
+                    float d_total = q->insert_h / (2.0f * 0.36397f * dsz);
                     float dy = (q->has_eye_y ? q->eye_y : (ly + 0.35f)) - ly;
                     float leg = d_total * d_total - dy * dy;
                     float dh = (leg > 0.04f) ? sqrtf(leg) : 0.2f;

@@ -276,6 +276,13 @@ frame covers 4.83 m, hair at row 288 and shoe sole at row 970 — 53.3% of frame
 therefore 34% tighter than the class asked for; a nominal "full body" was a 133% body on screen. After the correction
 notforme's hair top moves 22.5% -> 29.7% of frame height.
 
-**Still clipping, not fixed:** nine and themark put the hair on **row 0** (0.0% headroom) on shot 0, and theclosed sits at
-5.9%. The distance correction did not move nine or themark, so their shot-0 framing is set by something the solver does not
-own; this needs the shot's own cam/look inspected rather than another global constant.
+**The lane's distance came from nowhere.** `cam_for` — the default framing for a shot with no plan — was hard-coded at
+3.10 m for a 2.57 m actor behind a 40 degree lens, and that frame is 2.26 m tall at the subject: **smaller than he is**, so
+the lane clipped the top of his head. It now computes its radius from the class it reports (0.85, which is what the old
+3.10 m actually delivered, not the 0.72 it claimed) with the same 4.5% push-in across the film; it also read `*want` — an
+OUT parameter — before assigning it, so one revision framed every lane shot from an uninitialised double for the length of
+this session.
+
+**Correction to my own measurement:** "themark hair top row 0" was a **false positive**. The colour test for the cap matched
+the brown tree trunk at the top of the frame; the frame itself always had the head at ~24% with clean headroom. nine was the
+only film actually clipping, and it now sits at 6.1%. Successive zoomed frames confirmed both.
