@@ -41,6 +41,10 @@ cd "$(dirname "$0")/.."
 HDR="${WU_HEADER:-$(dirname "$0")/${FILM}_script.h}"
 if grep -q "^#define TOON_PLANNED 1" "$HDR" 2>/dev/null; then
     WU_NO_AUTOFIX=1; export WU_NO_AUTOFIX
+    # AND THE LENS TRAVEL IS TURNED DOWN TO A BREATH. WU_MOTION (default 5.0) moves the camera inside every shot; on
+    # 1-3 s planned shots it swings the lens far enough to push the actor from centre to the frame edge -- measured:
+    # ang -22 at dial 5 put him at x 0.05, at dial 0 the same shot is x 0.32. A planned film's camera is the plan's.
+    WU_MOTION=1.0; export WU_MOTION
 fi
 
 # THE MIX IS THE AUDIO. /tmp/<film>/mix_final.wav is what the generator mixed; the binary's own wav is silence and is

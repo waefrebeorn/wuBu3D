@@ -48,7 +48,7 @@ static void cap_plate(Frame *f, float y0f)
    weighted by length, because "the" is not held for as long as "basement" -- and sets only that word.
    It is an approximation of the word onset, bounded by the card: the card's own times come from the transcript, so
    the error can never exceed one card. */
-static int cap_word_draw(Frame *f, const char *card, float a)
+static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *q)
 {
     /* MEASURED OFF THE LANE, NOT CHOSEN. Frame-level read of _robloxstories "In This World, A Mask Follows
        Everyone" (720x1280, 160 s, 702 words, 126 cuts): the caption is ONE word, LOWER CASE, white with a heavy
@@ -73,8 +73,22 @@ static int cap_word_draw(Frame *f, const char *card, float a)
     static const uint8_t black[3] = { 0, 0, 0 };
     /* y0 is the top of the cap band: 0.545 puts the word's middle at 0.60 of frame height. 0.105 is the cap height
        in frame heights (~134 px at 1280 tall against the reference's ~130 px), 0.62 the widest a word may run. */
+    /* THE CAPTION STEPS OUT OF THE FIGURE'S WAY. Measured on streetlight: at the lane's fixed 0.60 the word sat across
+       his thighs in every medium and across his feet in every wide, covering the contact shadow. The rule is the one a
+       subtitle follows: prefer the standard band; if the figure is under it, go below his feet when there is room, else
+       above his head; if neither has room, keep the standard band and say nothing -- an overlapped caption is the lane,
+       a caption on the floor is a mistake. */
+    float y0 = 0.545f;
+    if (q->has_subj) {
+        const float band_top = 0.545f, band_bot = 0.545f + 0.105f;
+        int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);
+        if (overlap) {
+            if (q->subj_bot + 0.06f + 0.105f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
+            else if (q->subj_top - 0.06f - 0.105f >= 0.04f) y0 = q->subj_top - 0.06f - 0.105f; /* over the head */
+        }
+    }
     if (nw == 1) {
-        text_face_fit(f, w[0], 0.545f, 0.105f, 0.62f, white, black, 5, NULL);
+        text_face_fit(f, w[0], y0, 0.105f, 0.62f, white, black, 5, NULL);
         return 1;
     }
     float acc = 0.0f, cut = a * (float)total;
@@ -83,7 +97,7 @@ static int cap_word_draw(Frame *f, const char *card, float a)
         acc += (float)strlen(w[i]);
         if (cut < acc) { pick = i; break; }
     }
-    text_face_fit(f, w[pick], 0.545f, 0.105f, 0.62f, white, black, 5, NULL);
+    text_face_fit(f, w[pick], y0, 0.105f, 0.62f, white, black, 5, NULL);
     return 1;
 }
 
@@ -186,7 +200,7 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
                for a control render. */
             const char *plate = getenv("WU_CAP_PLATE");
             if (plate && plate[0] == '1') cap_plate(f, 0.775f);
-            drawn += cap_word_draw(f, q->cap, q->cap_a);
+            drawn += cap_word_draw(f, q->cap, q->cap_a, q);
             return drawn;
         }
         if (style && style[0] == 't') {

@@ -25,6 +25,12 @@ typedef struct {
     const char *panel;    /* "A|B|C" - one field in the generated header instead of a struct of strings */
     const char *cap;      /* the caption line for this frame, from the film's cue list, or NULL */
     float       cap_a;    /* 0..1 progress through that caption's own span, for one-word-at-a-time setting */
+    /* WHERE THE BODY IS, in frame heights. A caption set at a fixed 0.60 sits on the character's legs in a wide and on
+       his chest in a medium; on streetlight it covered his feet and hid the contact shadow -- the one thing the last
+       pass added. The caller projects the figure and the device steps out of the way. */
+    float       subj_top; /* head, 0 at the top of frame */
+    float       subj_bot; /* feet */
+    int         has_subj;
 } ToonTitles;
 
 /* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and

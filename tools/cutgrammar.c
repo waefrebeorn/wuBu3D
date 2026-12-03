@@ -24,7 +24,7 @@
 
 #define PI 3.14159265358979323846
 
-typedef struct { double dur, size, ang, mark_x, mark_z; int insert, set; } S;
+typedef struct { double dur, size, ang, mark_x, mark_z, to_x, to_z; int insert, set, pose; } S;
 
 static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -69,8 +69,12 @@ int main(int argc, char **argv)
         if (nv < 20) continue;
         int set = (int)v[0];
         double dur = v[1], ex = v[2], ey = v[3], ez = v[4], lx = v[5], ly = v[6], lz = v[7];
-        double ax = v[9], az = v[10];
-        double want = nv >= 36 ? v[35] : 0.6;
+        double ax = v[9], az = v[10], bx = v[11], bz = v[12];
+        int pose = nv >= 18 ? (int)v[17] : 0;
+        /* WANT IS THE LAST NUMBER IN THE ROW, whatever the row's length: counting from the front broke the moment
+           the struct gained a field and the insert flag was read as 1.30 instead of -1, so a cutaway was judged as a
+           close-up and reported as a nudge. */
+        double want = nv > 0 ? v[nv - 1] : 0.6;
         (void)ey; (void)ly;
         sh = realloc(sh, sizeof(S) * (size_t)(n + 1));
         S *s = &sh[n++];
@@ -80,6 +84,9 @@ int main(int argc, char **argv)
         s->insert = (want < 0.0);
         s->mark_x = ax;
         s->mark_z = az;
+        s->to_x = bx;
+        s->to_z = bz;
+        s->pose = pose;
         double dx = ex - lx, dz = ez - lz;
         s->ang = atan2(dx, dz) * 180.0 / PI;
     }
@@ -139,12 +146,35 @@ int main(int argc, char **argv)
     double total = 0;
     for (int i = 0; i < n; ++i) total += sh[i].dur;
 
-    printf("cutgrammar: %d shots, %.2f s, mean %.2f s\n", n, total, total / n);
+    /* THE ACTION TEST. Everything above this line is about the camera, and a camera can be perfect around a man who
+       never moves. This counts what changes BETWEEN shots that is not the lens: a walk (the shot's second mark differs
+       from the first), a pose change, a mark change, or a cutaway to an object. A cut that only moves the camera is a
+       pan with extra steps, which is what the last film was. */
+    int walks = 0, moved = 0, motivated = 0;
+    double walked = 0.0;
+    for (int i = 0; i < n; ++i) {
+        double dx = sh[i].to_x - sh[i].mark_x, dz = sh[i].to_z - sh[i].mark_z;
+        double d = sqrt(dx * dx + dz * dz);
+        if (d > 0.05) { walks++; walked += d; }
+    }
+    for (int i = 1; i < n; ++i) {
+        if (sh[i].insert || sh[i - 1].insert) { motivated++; continue; }
+        double dmark = sqrt(pow(sh[i].mark_x - sh[i - 1].mark_x, 2) + pow(sh[i].mark_z - sh[i - 1].mark_z, 2));
+        int pose_changed = sh[i].pose != sh[i - 1].pose;
+        double a = sh[i - 1].size, b = sh[i].size, big = a > b ? a : b;
+        int size_changed = big > 0 && fabs(a - b) / big >= 0.30;
+        if (dmark > 0.05) moved++;
+        if (dmark > 0.05 || pose_changed || size_changed) motivated++;
+    }
+    double pct = n > 1 ? 100.0 * motivated / (n - 1) : 0.0;
+    printf("  walking shots %d (%.1f m of travel), cuts that move him %d, cuts with an action change %.0f %%\n",
+           walks, walked, moved, pct);
+    int action_ok = (walks >= 3 && walked >= 6.0 && pct >= 50.0);
     printf("  setups %d, inserts %d, size classes %d, azimuth arc holding 75 %% %.1f deg\n",
            n - inserts, inserts, classes, arc75 > 1e8 ? 0.0 : arc75);
     printf("  sectors");
     for (int k = 0; k < 8; ++k) printf(" %d", sector[k]);
     printf("\n  grammar: %s\n", bad ? "FAIL" : "PASS");
     free(angs); free(sh);
-    return bad ? 1 : 0;
+    return (bad || !action_ok) ? 1 : 0;
 }

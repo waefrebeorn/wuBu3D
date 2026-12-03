@@ -611,6 +611,21 @@ int main(int argc, char **argv)
                 tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
             }
             tq.cap_a = cap_a;
+            {
+                /* the figure's head and feet, in frame heights, so the caption can step out of the way */
+                float sx, sy, sz;
+                V3 hv = cam_view(&c, v3(pa.x, pa.y + 1.92f, pa.z));
+                if (hv.z > 0.05f) {
+                    cam_project(&c, hv, &sx, &sy, &sz);
+                    tq.subj_top = sy / (float)f.h;
+                    V3 fv = cam_view(&c, v3(pa.x, pa.y, pa.z));
+                    if (fv.z > 0.05f) {
+                        cam_project(&c, fv, &sx, &sy, &sz);
+                        tq.subj_bot = sy / (float)f.h;
+                        tq.has_subj = (tq.subj_bot > tq.subj_top);
+                    }
+                }
+            }
             toon_titles_draw(&f, &tq);
         }
 

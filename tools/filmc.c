@@ -197,7 +197,10 @@ typedef struct {
     double size;             /* subject height as a fraction of frame height: the size class */
     double ang;              /* azimuth of the eye around the mark, degrees */
     int set;
-    float mark[2];           /* where the actor stands, xz */
+    float mark[2];           /* where the actor stands at the cut */
+    float to[2];             /* where he is walking to; equal to mark = a standing shot */
+    int has_to;
+    int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
     char insert[16];
@@ -216,7 +219,9 @@ typedef struct {
 
 typedef struct {
     int set;
-    float ax, az;            /* where the actor stands in this shot */
+    float ax, az;            /* where the actor stands at the cut */
+    float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
+    int pose_a;
     float dur;
     float eye[3], look[3];
     float want;
@@ -441,6 +446,13 @@ static Film *film_load(const char *path)
                     q->mark[0] = (float)mk->items[0]->num;
                     q->mark[1] = (float)mk->items[1]->num;
                 }
+                JVal *to = j_get(sp, "to");
+                if (to && to->t == J_ARR && to->n == 2) {
+                    q->to[0] = (float)to->items[0]->num;
+                    q->to[1] = (float)to->items[1]->num;
+                    q->has_to = 1;
+                }
+                q->pose = (int)j_num(sp, "pose", 0);
                 JVal *lk = j_get(sp, "look");
                 if (lk && lk->t == J_ARR && lk->n == 3) {
                     for (int i = 0; i < 3; ++i) q->look[i] = (float)lk->items[i]->num;
@@ -699,13 +711,26 @@ static void make_shots(Film *f)
                framing solver reported him off-frame on 12 of 18 shots. */
             s->ax = q->mark[0];
             s->az = q->mark[1];
+            /* A SHOT WITH NO WALK TARGET IS A STATUE. The engine walks a figure from (ax,az) to (bx,bz); with the two
+               equal every shot of streetlight was a man standing still while the camera found a new angle, which is the
+               "random panning around a face" it looks like. A plan that names a second mark gets a moving shot. */
+            s->bx = q->has_to ? q->to[0] : q->mark[0];
+            s->bz = q->has_to ? q->to[1] : q->mark[1];
+            s->pose_a = q->pose;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
-            cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
-            if (q->insert[0]) {
+            if (q->insert[0] && q->has_look) {
+                /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
+                   from the door and 6 m from the man, which is a wide of nothing. The class distance is measured from
+                   the object's own point. */
+                float lx = q->look[0], ly = q->look[1], lz = q->look[2];
+                float e2[3], l2[3], w2 = 0.0f;
+                cam_at(lx, lz, q->ang, q->size, e2, l2, &w2);
+                s->eye[0] = e2[0]; s->eye[1] = ly + 0.35f; s->eye[2] = e2[2];
+                s->look[0] = lx; s->look[1] = ly; s->look[2] = lz;
                 s->want = -1.0f;                    /* the opt-out the framing guard reads */
-                if (q->has_look) { s->look[0] = q->look[0]; s->look[1] = q->look[1]; s->look[2] = q->look[2]; }
                 snprintf(s->kind, sizeof s->kind, "%s", "insert");
             } else {
+                cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
                 snprintf(s->kind, sizeof s->kind, "%s", "portrait");
             }
             s->line = i;
@@ -748,11 +773,11 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     for (int i = 0; i < f->nshots; ++i) {
         Shot *s = &f->shots[i];
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, 0.050f, 40.000f,40.000f, 0.000f, 0, 0, 1, "
+                   "%.3ff,%.3ff, %.3ff,%.3ff, 0.050f, 40.000f,40.000f, 0.000f, %d, %d, 1, "
                    "%d, 0.000f, 0, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                s->ax, s->az, s->ax, s->az, s->line, s->want);
+                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->want);
     }
     fprintf(o, "};\n\n");
 
