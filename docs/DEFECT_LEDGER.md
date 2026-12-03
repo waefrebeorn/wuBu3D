@@ -84,6 +84,17 @@ That also retires the earlier reading of the same area: the bed is not underexpo
 line 141: `floor_tex.w = floor_tex.h = 16`) with approximately nothing in it, drawn at a repeat that is ignored. Two numbers
 to fix, and the first one is that the arguments are inert at all.
 
+## The bed draws one triangle of two, and its repeat is invisible
+
+Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
+in the quad -- with the texture present (16x16, pointer valid). A 6.7x change to its repeat produced 0 differing bytes, and
+now the two facts agree: what the repeat does to the bed cannot be seen because most of the bed is not on screen. The band
+filling the bottom of those frames is therefore NOT the ballast bed, which has been true all along and explains why no
+amount of work on the bed changed the picture.
+
+Next: two things, in order. (1) Why one triangle and not two -- a half-rasterised quad is a raster bug that would also put
+a diagonal seam in any large floor. (2) Where the visible ground band actually comes from, since it is not this draw.
+
 ## Reference grammar, four films measured
 
 | film | duration | cuts | mean shot |

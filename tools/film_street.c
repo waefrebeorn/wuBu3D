@@ -297,7 +297,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* 1 cm above the generic strips for the same reason as the city road: at y=0 the strips are drawn first
            and win the depth test, so the ballast never appeared and the rail ground rendered as their white tile. */
         V3 bed[4] = { v3(-16, 0.01f, 3.0f), v3(16, 0.01f, 3.0f), v3(16, 0.01f, -6.0f), v3(-16, 0.01f, -6.0f) };
-        tex_quad_uv(f, cam, &s->floor_tex, bed, v3(0, 1, 0), ballast, 1, 0, 0, 12.0f, 4.0f);
+        { int w = tex_quad_uv(f, cam, &s->floor_tex, bed, v3(0, 1, 0), ballast, 1, 0, 0, 12.0f, 4.0f);
+          if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed quads written %d  tex %dx%d px=%p\n", w, s->floor_tex.w,
+                                               s->floor_tex.h, (void*)s->floor_tex.px); }
         for (int i = 0; i < 26; ++i) {
             float x = -9.0f + 0.72f * (float)i;
             film_street_box_quads(f, cam, &s->floor_tex, v3(x, 0.07f, -0.30f), v3(0.20f, 0.14f, 2.10f), sleeper, 1);
