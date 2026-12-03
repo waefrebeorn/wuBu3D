@@ -79,6 +79,13 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        above his head; if neither has room, keep the standard band and say nothing -- an overlapped caption is the lane,
        a caption on the floor is a mistake. */
     float y0 = 0.545f;
+    /* A CUTAWAY HAS NO FIGURE TO STEP AROUND, so the rule had nothing to say and the caption sat at the lane's
+       default 0.545 -- which on the signal shot is exactly where the lit lens is. No subject in frame means the
+       lower third: nothing else lives there, and the lamp stays the brightest thing in the picture. */
+    if (!q->has_subj || q->subj_top > 1.02f || q->subj_bot < -0.02f) y0 = 0.815f;
+    /* NOTE: y0 is the TOP of the text box, not its baseline or centre. A 0.545 lane with a 0.15-tall
+       box puts the glyphs' centre at ~0.62, which is where the reference captions sit. Reading the
+       rendered frame as "too low" without this in mind led to three changes that did nothing. */
     if (q->has_subj) {
         const float band_top = 0.545f, band_bot = 0.545f + 0.105f;
         int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);

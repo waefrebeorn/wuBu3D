@@ -314,14 +314,21 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            and a shelter and 20 m of nothing, which is why the walks read as a figure moving
            through a void. Everything here is a box or a quad, so it costs almost nothing. */
         {
-            const float wood[3]  = { 0.42f, 0.30f, 0.20f };
+            const float wood[3]  = { 0.54f, 0.41f, 0.28f };
             const float iron[3]  = { 0.26f, 0.27f, 0.29f };
             const float boards[3] = { 0.50f, 0.44f, 0.34f };
             /* bench, facing the track */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.46f, 1.92f), v3(1.10f, 0.07f, 0.34f), wood, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.74f, 1.72f), v3(1.10f, 0.42f, 0.06f), wood, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-1.86f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
+            /* bench, facing the track. A solid backrest panel read as a heavy dark slab beside the
+               figure in every wide; three slats and two arms give it a silhouette that says "bench"
+               at thumbnail size, which is the size that matters. */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.45f, 1.92f), v3(1.10f, 0.06f, 0.34f), wood, 1);
+            for (int bi = 0; bi < 3; ++bi)
+                film_street_box_quads(f, cam, &s->wall_tex,
+                    v3(-3.60f, 0.62f + 0.17f * (float)bi, 1.75f), v3(1.10f, 0.11f, 0.05f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
             /* timetable board on two posts, angled toward the platform */
             film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(0.50f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
