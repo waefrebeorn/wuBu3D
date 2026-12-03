@@ -143,6 +143,18 @@ occluder's y, then find the draw at that height and decide which of the two surf
 Screen coords from WU_BED_DEBUG also rule out the near plane for the tiles at bz=0: view z runs 1.97..10.79, all positive,
 and tile x-4 projects to (-833,1094)-(459,842), i.e. inside the frame.
 
+## Contradiction to resolve: the ground answers to the bed's HEIGHT but not its COLOUR
+
+Bed at 0.226 with tint (0.15,0.14,0.13): ground rows 1050-1200 mean **69.2**, std 4.86.
+Same bed, tint (0.30,0.31,0.34) and repeat 1.5x1.0 -> 14x8: mean **69.2**, std **4.86** -- byte-identical.
+Binary hash proves the build is live (d59bef80 -> 40b294d7 on the tint change alone).
+
+Both cannot be true of one surface. Either raising the bed to 0.226 exposed a DIFFERENT surface at that exact height
+(z-fight or draw order: the bed and a platform top may both sit at 0.226, and the later draw owns the pixels), or the
+43 -> 69.2 change came from the bed doing something other than being seen. Next: draw the bed at 0.226 with an emissive
+green tint -- if green appears, the bed owns those pixels and the colour path is broken; if it does not, a second surface
+at 0.226 owns them and the bed must move above it.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
