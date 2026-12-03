@@ -140,12 +140,58 @@ static int g_rail_two = 0;
 void film_set_lamp(int state)          { g_rail_lamp = state; }
 void film_set_train(int x10, int two)  { g_rail_train_x10 = x10; g_rail_two = two; }
 
+static void disc_emit(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
+{
+    for (int i = 0; i < segs; ++i) {
+        float a0 = 6.28318531f * (float)i / (float)segs;
+        float a1 = 6.28318531f * (float)(i + 1) / (float)segs;
+        V3 q[4];
+        q[0] = c;
+        q[1] = v3(c.x + cosf(a0) * r, c.y + sinf(a0) * r, c.z);
+        q[2] = v3(c.x + cosf(a1) * r, c.y + sinf(a1) * r, c.z);
+        q[3] = q[2];
+        tex_quad_emit(f, cam, t, q, n, tint, 0);
+    }
+}
+
+void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
+
 static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float z, float r, float g, float b)
 {
+    /* A LENS IS A ROUND THING WITH A HOOD OVER IT. A flat 0.26 m quad lit red reads as a red square painted on a
+       black board -- which is what every frame of this set looked like. Three parts instead: a dark backing disc
+       that gives the lens a socket, the lens itself as a 12-segment disc, and a hood quad that leans out over it
+       so the housing has a face and not a silhouette. Lit lenses also get a dimmer ring at 1.2x radius, which is
+       the flare the eye expects from a lamp and the flat quad could not give. */
+    /* a signal lens is the brightest thing in its own frame: the dusk rig is almost dark, so an albedo of
+       (1.00,0.16,0.12) still renders maroon. The tint is scaled past 1.0 so red saturates instead. */
     const float tint[3] = { r, g, b };
-    V3 q[4] = { v3(x - 0.13f, y - 0.13f, z), v3(x + 0.13f, y - 0.13f, z),
-                v3(x + 0.13f, y + 0.13f, z), v3(x - 0.13f, y + 0.13f, z) };
-    tex_quad_emit(f, cam, t, q, v3(0, 0, 1), tint, 0);
+    float mx = r > g ? r : g;
+    const float lit = mx > b ? mx : b;
+    V3 n = v3(0, 0, 1);
+    film_street_disc_v(f, cam, t, v3(x, y, z - 0.008f), 0.118f, n, (const float[3]){ 0.05f, 0.05f, 0.055f }, 12);
+    if (lit > 0.55f) {
+        /* A LIT LENS IS EMISSIVE, and emission accumulates per triangle, so the aperture is ONE quad -- a 12-segment
+           fan stacked twelve additions on the centre pixel and blew out to white. The round silhouette comes from
+           the shaded socket ring behind it, and the aperture is a 45-degree diamond so it does not read as a square
+           pasted on a disc. */
+        float d = 0.088f;
+        V3 aq[4] = { v3(x, y + d, z + 0.002f), v3(x + d, y, z + 0.002f),
+                     v3(x, y - d, z + 0.002f), v3(x - d, y, z + 0.002f) };
+        tex_quad_emit(f, cam, t, aq, n, tint, 0);
+        const float hot[3] = { r * 0.45f + 0.55f, g * 0.45f + 0.55f, b * 0.45f + 0.55f };
+        float hd2 = 0.030f;
+        V3 hq[4] = { v3(x - 0.012f, y + 0.030f + hd2, z + 0.004f), v3(x - 0.012f + hd2, y + 0.030f, z + 0.004f),
+                     v3(x - 0.012f, y + 0.030f - hd2, z + 0.004f), v3(x - 0.012f - hd2, y + 0.030f, z + 0.004f) };
+        tex_quad_emit(f, cam, t, hq, n, hot, 0);
+    } else {
+        film_street_disc_v(f, cam, t, v3(x, y, z + 0.002f), 0.090f, n, (const float[3]){ 0.09f, 0.09f, 0.10f }, 12);
+    }
+    {
+        V3 hd[4] = { v3(x - 0.125f, y + 0.105f, z - 0.005f), v3(x + 0.125f, y + 0.105f, z - 0.005f),
+                     v3(x + 0.135f, y + 0.150f, z + 0.085f), v3(x - 0.135f, y + 0.150f, z + 0.085f) };
+        tex_quad(f, cam, t, hd, v3(0, -0.4f, 0.9f), (const float[3]){ 0.55f, 0.57f, 0.62f }, 1);
+    }
 }
 
 /* the locomotive: boiler, cab, chimney, wheels, a lit headlamp */
@@ -213,6 +259,17 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         film_street_box_quads(f, cam, &s->floor_tex, v3(3.40f, 1.55f, -1.85f), v3(0.13f, 3.10f, 0.13f), mastc, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(3.40f, 2.75f, -1.80f), v3(0.62f, 1.45f, 0.24f), headc, 1);
         {
+            /* the face plate: 2 cm proud and a step lighter than the sides, so the head reads as a box with a front
+               instead of a silhouette. Both alternatives were worse -- a flush dark front kept it a slab, and a
+               bright plate fought the lens for attention. */
+            V3 q[4] = { v3(3.14f, 2.09f, -1.672f), v3(3.66f, 2.09f, -1.672f),
+                        v3(3.66f, 3.41f, -1.672f), v3(3.14f, 3.41f, -1.672f) };
+            tex_quad(f, cam, &s->road_tex, q, v3(0, 0, 1), (const float[3]){ 1.05f, 1.08f, 1.16f }, 1);
+            V3 rim[4] = { v3(3.12f, 3.43f, -1.660f), v3(3.68f, 3.43f, -1.660f),
+                          v3(3.68f, 3.47f, -1.660f), v3(3.12f, 3.47f, -1.660f) };
+            tex_quad(f, cam, &s->road_tex, rim, v3(0, 0, 1), (const float[3]){ 1.45f, 1.50f, 1.60f }, 1);
+        }
+        {
             /* ONE ASPECT AT A TIME. The previous block lit two or three lenses together depending on the shot -- a signal
                showing red AND yellow AND green is the single most obvious impossible object in the rail clip, and it was
                visible in every frame of it. A colour-light head displays exactly one aspect; the lenses that are not
@@ -231,9 +288,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             else if (g_rail_lamp == 2) { mid = amber; }
             else if (g_rail_lamp == 1) { bot = grn; }
             else                       { top = red; }
-            rail_lamp(f, cam, &s->floor_tex, 3.40f, 3.22f, zz, top[0], top[1], top[2]);
-            rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.75f, zz, mid[0], mid[1], mid[2]);
-            rail_lamp(f, cam, &s->floor_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
+            rail_lamp(f, cam, &s->road_tex, 3.40f, 3.22f, zz, top[0], top[1], top[2]);
+            rail_lamp(f, cam, &s->road_tex, 3.40f, 2.75f, zz, mid[0], mid[1], mid[2]);
+            rail_lamp(f, cam, &s->road_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
         }
 
         film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
