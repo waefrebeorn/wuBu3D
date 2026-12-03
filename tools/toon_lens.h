@@ -46,7 +46,11 @@ static inline float toon_lens_at(float cam[3], float look[3], float u, float t, 
     float swayy = 0.012f * motion * sinf(6.2831853f * t / 3.90f + 1.1f);
     cam[0] += rx * truck + swayx;  cam[1] += swayy;  cam[2] += rz * truck;
     look[0] += rx * truck * 0.45f; look[1] += swayy * 0.35f; look[2] += rz * truck * 0.45f;
-    cam[0] += dx * 0.02f * u; cam[1] += dy * 0.02f * u; cam[2] += dz * 0.02f * u;
+    /* THE PUSH WAS NOT ON THE DIAL. Every shot pushed 2% of the camera-to-subject distance forward over its
+       length, unconditionally -- so a shot with motion 0 still crept, and the harness measured 163k of 187k bytes
+       changing across a shot nobody had asked to move. A push is a move like any other and belongs to the same
+       dial: WU_MOTION=5 brings back exactly what the films used to do. */
+    cam[0] += dx * 0.02f * u * motion; cam[1] += dy * 0.02f * u * motion; cam[2] += dz * 0.02f * u * motion;
 #else
     (void)u; (void)t; (void)motion; (void)rx; (void)rz;
 #endif
