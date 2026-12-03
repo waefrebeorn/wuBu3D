@@ -308,6 +308,18 @@ int main(int argc, char **argv)
                                   sh->fov, sh->set, u, t, motion, RW, RH, ins, 1);
         if (bd0 > 20.0f && getenv("FILM_FRAMING_DEBUG"))
             fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
+        /* THE CAMERA TRAVELS WITH THE WALK. Locking the lens was right and it was half a fix: a figure walks 4 m
+           across a nailed-down frame, so he enters and leaves it and the shot is really about empty ground. Blocking
+           practice is that actor movement and camera movement are designed together (Deakins on 1917) -- so a shot
+           with a path now dollies with him by the same vector, which holds the framing and lets the world slide past
+           behind. A shot with no path keeps the locked lens. */
+        {
+            float wdx = sh->bx - sh->ax, wdz = sh->bz - sh->az;
+            if (fabsf(wdx) + fabsf(wdz) > 0.15f) {
+                cam[0] += wdx * u; cam[2] += wdz * u;
+                look[0] += wdx * u; look[2] += wdz * u;
+            }
+        }
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
         /* AIM BY MEASUREMENT, not by authored numbers. Every camera experiment this project tried in the builder
