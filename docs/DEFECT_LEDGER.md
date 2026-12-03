@@ -61,8 +61,10 @@ look for the shoe at the ankle in every frame.
 One shot at lens heights 0.15 / 0.60 / 1.20 / 1.90 m, same angle, four frames side by side. The track does not read at
 any of them, so the staging was never the problem:
 
-- the ground is a flat black band at every height, with no texture and no light on it, while the ties and the signal
-  post beside it are lit;
+- the ground reads as a flat black band at every height. MEASURED, and this is the correction: it is not black and not
+  unlit -- rows 1050-1200 average **luma 43, max 56, and uniform**, i.e. a mid-dark surface with no detail anywhere.
+  Two red-tint probes (quad and 1 cm slab) were read as "no red" off a downscaled PNG, which was a misread: a tint that
+  lands at mid-dark red is indistinguishable from black at 300 px. The floor is drawn and lit; it is featureless;
 - the figure floats: his legs end with white sneakers hanging about 15 cm over that black plane, in all four frames;
 - the "sleepers" present as a thin handrail -- bars, not ties;
 - the signal head reads as a louvre-faced box at chest height.
