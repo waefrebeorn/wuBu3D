@@ -75,3 +75,27 @@ platform is the wrong end of this range.
 2. Cutaways are not decoration here, they are the grammar: for every sentence, half the shots should be inserts on
    the noun. The engine's insert path works now (aim guard), so this is authoring, not rendering.
 3. A set is not a backdrop, it is the subject: fill the frame with the thing, put the actor in a third of the shots.
+
+## Reference 5 — x.com/_robloxstories/status/2128600159789425017
+
+Measured: 720x1280, 30 fps, 5275 frames, **175.867937 s**, 1,164,238 b/s. Cuts: **139 at scene>0.12** and 130 at >0.20 →
+mean shot **1.26-1.34 s**, the same rate as references 2 (1.47) and 4 (1.26). At scene>0.28 the detector reported zero, so
+this clip's cuts sit between 0.20 and 0.28 on ffmpeg's score and the threshold has to be read per clip, not assumed.
+
+Six frames sampled evenly, every one a different shot, and they say the look is not the one I have been building:
+
+- **Daylight and saturated.** Blue sky, snow-capped mountains, brick school, teal and white floors. Not night, not a single
+  lamp pool in the sample.
+- **One word per shot, lower third**, white bold with a thin dark edge, roughly 4% of frame height, no plate: `down`,
+  `become`, `water`, `entire`, `unlock`, `time`. The sentence is built across shots exactly as in reference 2.
+- **Full body, centred, filling 60-70% of frame height**, feet and their shadow both in frame. The character is the subject
+  of nearly every shot and the location changes between them — arcade interior, food court, school exterior, mountains,
+  cave.
+- **Costume is the identity**: elaborate armour with glowing chest emblems in different colourways per beat; the silhouette
+  carries characterisation because the face does not.
+- **Occasional UI overlay** inside the fiction (`COSMIC MODE UNLOCKED` on a dark panel, corner brackets), used as a beat,
+  not as decoration.
+
+What that means for our films: the grammar of one-word cuts I already had, but the *look* — bright, high key, saturated,
+full-body, feet and shadow visible — is the opposite of the night rigs I have been grading, and it is the difference the
+user keeps seeing.
