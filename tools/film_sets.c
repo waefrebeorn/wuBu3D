@@ -224,6 +224,41 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         V3 right_q[4] = { v3(rx, ry, rz1), v3(rx, ry, rz0), v3(rx, 0, rz0), v3(rx, 0, rz1) };
         tex_quad(f, cam, &s->wall_tex, right_q, v3(-1, 0, 0), s->one, 1);
 
+        /* PROPS, BECAUSE A STAGE IS NOT A ROOM. Two reference films measured this week (docs/research/
+           MASK_MEASURED.md and the @0xFrosteeze kitchen at 80 s) both photograph rooms with a rug, framed pictures,
+           ceiling beams and a hanging light in them; ours had four walls, a door and a counter, and every wide shot
+           read as an empty stage. Four quads: a rug on the floor, two pictures on the back wall, and beams under the
+           lid. They are deliberately cheap -- the win is that the frame has somewhere to look, not that a prop is
+           modelled. */
+        {
+            static const float rug_t[3]  = { 0.46f, 0.16f, 0.14f };
+            static const float pic_t[3]  = { 0.86f, 0.80f, 0.72f };
+            static const float picf_t[3] = { 0.18f, 0.13f, 0.10f };
+            static const float beam_t[3] = { 0.40f, 0.28f, 0.20f };
+            /* the rug: 3.2 x 3.2 m, 12 mm proud of the floor so it never z-fights, sat where the actor's mark is */
+            V3 rug[4] = { v3(-1.60f, 0.012f, -4.20f), v3(1.60f, 0.012f, -4.20f),
+                          v3(1.60f, 0.012f, -1.00f), v3(-1.60f, 0.012f, -1.00f) };
+            tex_quad(f, cam, &s->floor_tex, rug, v3(0, 1, 0), rug_t, 1);
+            /* two framed pictures on the back wall, right of the door: frame, then the canvas inside it */
+            for (int k = 0; k < 2; ++k) {
+                float x0 = 0.30f + 1.05f * (float)k, x1 = x0 + 0.72f;
+                float y0 = 1.30f, y1 = 1.94f;
+                const float pz = rz1 + 0.03f + 0.01f * (float)k;
+                V3 pf[4] = { v3(x0, y1, pz), v3(x1, y1, pz), v3(x1, y0, pz), v3(x0, y0, pz) };
+                tex_quad(f, cam, &s->wall_tex, pf, v3(0, 0, 1), picf_t, 1);
+                V3 pc[4] = { v3(x0 + 0.06f, y1 - 0.06f, pz - 0.005f), v3(x1 - 0.06f, y1 - 0.06f, pz - 0.005f),
+                             v3(x1 - 0.06f, y0 + 0.06f, pz - 0.005f), v3(x0 + 0.06f, y0 + 0.06f, pz - 0.005f) };
+                tex_quad(f, cam, &s->wall_tex, pc, v3(0, 0, 1), pic_t, 1);
+            }
+            /* three beams under the lid, running across the room */
+            for (int k = 0; k < 3; ++k) {
+                float z = -1.20f - 1.70f * (float)k;
+                V3 bq[4] = { v3(-rx, ry - 0.02f, z + 0.14f), v3(rx, ry - 0.02f, z + 0.14f),
+                             v3(rx, ry - 0.16f, z - 0.14f), v3(-rx, ry - 0.16f, z - 0.14f) };
+                tex_quad(f, cam, &s->wall_tex, bq, v3(0, 1, 0), beam_t, 1);
+            }
+        }
+
         /* THE DOOR AND THE COUNTER. The room was a floor and four walls, which is fine until a script says "there is
            one door in the hall" and "the door opened last night" and the frame has no door in it: the film4 cut showed
            THE BASEMENT over an empty room, because the set genuinely had nothing to cut to. A story set needs the one

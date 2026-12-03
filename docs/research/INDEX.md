@@ -9,8 +9,10 @@ doing. Raw documents sit beside this file.
 | `AUDIO_RULES.md` | the three audio grammars, measured twice; the talker's verbatim 9-line script |
 | `AUDIO_FINGERPRINTS.md` | pitch, brightness, rate, silence and what each film actually says |
 | `GENRE_PRODUCTION.md` | how the lane is made, with a URL per claim, and ten things we do not do |
+| `PACKAGING.md` | the title, the cover frame, the first 1.5 s, the comment farm — 120 titles classified, frame 0 measured on 8 films |
 | `PAD_RING.md` | nine accounts, what the ring agrees on, and which pads to study next |
 | `DEVILS_ADVOCATE.md` | what our gates can and cannot see, and the effort we spent on the wrong things |
+| `VISION_QA.md` | model-based frame QA that runs on 4 CPU cores: what a caption/frame mismatch costs to detect, and the five cheapest checks |
 | `TODO.md` | the queue this index feeds |
 
 ## The genre, in five sentences
@@ -61,6 +63,7 @@ story. That distribution is the defect behind every other one.
 | document | what it settles |
 |---|---|
 | `SCRIPT_SWIPE.md` | 37 sourced opening lines and payoffs, classified: prohibition-with-a-cost 8, body anomaly 7, countable rule 6, transactional 6, permission-with-a-catch 5, curse-with-a-loophole 5; payoffs are 23 stated consequences, 6 unresolved images, 5 narrator admissions, 3 addressed to the audience |
+| `STORY_GEN.md` | how to generate and grade to the grammar: constrained decoding with effect sizes, where critic loops help and where self-correction measurably hurts, beat sheets as percentages, the pause-before-punchline result (1.37 s vs 1.01 s over 828 sets), and a 13-rule deterministic checker that also proves 9–11 lines cannot fill 60 s |
 | `ENCODING.md` | upload specs with sources, the CRF-18 libx264 line, and the measured truth: 12.5 MB for 30.5 s at 1080x1920 (24.6 MB per finished minute), 3.1 MB at native 540x960 |
 | `GENRE_OPEN_QUESTIONS.md` | ElevenLabs Adam (pNInz6obpgDQGcFmaJgB), stability 0.55 / similarity 0.75 / style 0 / speed 1.15; the bed is TEMPOREX "Numbers" and is copyrighted with no licensor, so we compose; Poppins ExtraBold 101 px with a 12 px outline at 1080 wide, 68% down; master -14 LUFS, boom +9 dB |
 | `PACKAGING.md` (in flight) | titles, cover frame, first 1.5 s, comment bait, series labelling |

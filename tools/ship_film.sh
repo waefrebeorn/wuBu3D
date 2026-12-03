@@ -57,10 +57,23 @@ echo "ship_film: rendering $FILM frames $A..$B"
 timeout 3600 "./$FILM" "$Y4M" "$FILMWAV" --from="$A" --to="$B" >/dev/null 2>&1 || {
     echo "ship_film: render failed"; exit 1; }
 
-ffmpeg -v error -y -i "$Y4M" -i "$AUDIO" \
+# LOUDNESS IS NORMALISED HERE, ONCE, TO THE MEASURED DELIVERY TARGET. The lane ships -14.7 LUFS with a 1.5 LU range
+# and a -2 dBFS true peak (docs/research/MASK_MEASURED.md); film4 shipped -16.9 / 5.1 / -3.3 and sounded 2.2 dB quiet
+# with 3.4x the dynamic range of the genre, which on a phone speaker reads as "muffled" rather than "quiet". loudnorm
+# with a linear-once pass sets all three at the master, so no later stage has to remember. WU_LOUDNORM=0 skips it for a
+# control render.
+AF="anull"
+if [ "${WU_LOUDNORM:-1}" != "0" ]; then
+    # ...and a true-peak limiter AFTER it, because loudnorm aims at -2.0 dBTP in float and the AAC encoder overshoots
+    # that by ~0.2 dB, which is exactly how a mastered -2.0 file measures -1.8 in the container. The limiter is set at
+    # -2.2 so the encoded file lands at or below -2.0, measured, not assumed.
+    AF="loudnorm=I=-14.7:LRA=3.0:TP=-2.0:print_format=summary,alimiter=limit=-2.2dB:level=disabled"
+fi
+ffmpeg -v info -y -i "$Y4M" -i "$AUDIO" \
     -c:v libx264 -crf 20 -pix_fmt yuv420p -preset veryfast \
-    -c:a aac -b:a 128k -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
-    "$OUT" || { echo "ship_film: ffmpeg failed"; exit 1; }
+    -af "$AF" -c:a aac -b:a 128k -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
+    "$OUT" 2>/tmp/ship_loudnorm.log || { echo "ship_film: ffmpeg failed"; exit 1; }
+grep -E "^ *Input Integrated|^ *Output Integrated" /tmp/ship_loudnorm.log | sed 's/^ */ship_film loudnorm: /' || true
 
 # THE DELIVERABLE IS THE THING THAT GETS MEASURED.
 VOL=$(ffmpeg -hide_banner -i "$OUT" -af volumedetect -f null /dev/null 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p' | head -1)

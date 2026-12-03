@@ -269,6 +269,41 @@ int main(int argc, char **argv)
             fprintf(stderr, "toon: eye %.1f m from the look point, clamped to 20\n", (double)bd0);
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
+        /* AIM BY MEASUREMENT, not by authored numbers. Every camera experiment this project tried in the builder
+           changed nothing, because the lens is derived here; and the guard only asks whether feet and head are
+           inside the frame, which a body standing at the right edge with a shoulder outside still passes. So when
+           the finished camera -- motion included, at this frame's own time -- puts the subject's head outside the
+           middle band of the frame, the camera is yawed about its eye until it does not. Measured on film4 frame
+           600: subject centre x 0.78 with the right edge cut, against a probe that said 0.59 from the marks.
+           The vertical is left alone (headroom is composition); only the horizontal is corrected, and only for a
+           subject actually in front of the lens. WU_AIM=0 renders the uncorrected control. */
+        {
+            const char *aim = getenv("WU_AIM");
+            if (!(aim && aim[0] == '0')) {
+                for (int it = 0; it < 6; ++it) {
+                    V3 sv = cam_view(&c, v3(sh->ax, 1.05f, sh->az));
+                    if (sv.z <= 0.20f) break;                 /* behind or on the lens: nothing to frame */
+                    float px = 0.0f, py = 0.0f, pz = 0.0f;
+                    cam_project(&c, sv, &px, &py, &pz);
+                    float xf = px / (float)RW;
+                    if (xf >= 0.45f && xf <= 0.55f) break;
+                    float focal = 0.5f * (float)RW / tanf(0.5f * sh->fov * 0.017453293f);
+                    /* DAMPED, because the first version overshot: 0.80 -> 0.27 -> 0.70 in three passes. The
+                       projection's effective focal is not the one this estimates from the horizontal fov, so the
+                       step is taken at 55% and repeated until the error is inside 0.05 of centre. */
+                    float err = 0.55f * atan2f(px - 0.5f * (float)RW, focal);
+                    /* rotate the aim about the eye's vertical axis: the eye does not move, the shot stays its size */
+                    float tx = look[0] - c.eye.x, tz = look[2] - c.eye.z;
+                    float se = sinf(err), ce = cosf(err);
+                    look[0] = c.eye.x + tx * ce - tz * se;
+                    look[2] = c.eye.z + tx * se + tz * ce;
+                    c = cam_make(c.eye, v3(look[0], look[1], look[2]), sh->fov, RW, RH);
+                    if (getenv("WU_CAMDBG"))
+                        fprintf(stderr, "aim: x was %.2f, yawed %.1f deg\n", (double)xf, (double)(err * 57.29578f));
+                }
+            }
+        }
+
         float env = env_at(sh, t);   /* absolute time: the envelope table covers the whole film */
         /* TIMELINE DUMP. The frame numbers in this file have been quoted in reports while the engine's own shot index and
            frame counter disagreed with a parse of toon_script.h -- "shot 8, local 3.01" where the parse said shot 1, and

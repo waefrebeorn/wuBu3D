@@ -50,6 +50,11 @@ static void cap_plate(Frame *f, float y0f)
    the error can never exceed one card. */
 static int cap_word_draw(Frame *f, const char *card, float a)
 {
+    /* MEASURED OFF THE LANE, NOT CHOSEN. Frame-level read of _robloxstories "In This World, A Mask Follows
+       Everyone" (720x1280, 160 s, 702 words, 126 cuts): the caption is ONE word, LOWER CASE, white with a heavy
+       black outline, centred horizontally, sitting in the middle of the picture over the subject (y 0.50-0.65
+       across the frames sampled), and there is NO plate behind it and no band under it. Gold capitals on a black
+       band at the bottom is a different lane's look and it is what this film was wearing. */
     char w[8][48];
     int nw = 0, total = 0, i = 0;
     const char *p = card;
@@ -57,27 +62,28 @@ static int cap_word_draw(Frame *f, const char *card, float a)
         while (*p == ' ') ++p;
         if (!*p) break;
         int k = 0;
-        while (*p && *p != ' ' && k < 47) { w[nw][k++] = (char)toupper((unsigned char)*p); ++p; }
+        /* LOWER CASE, because the lane sets lower case (three sampled frames of the mask film read 'time',
+           'jealous', 'every'). The transcript table stores the word as spoken in caps, so it is folded here. */
+        while (*p && *p != ' ' && k < 47) { w[nw][k++] = (char)tolower((unsigned char)*p); ++p; }
         w[nw][k] = 0;
         if (k) { total += k; ++nw; }
     }
     if (!nw) return 0;
+    static const uint8_t white[3] = { 255, 255, 255 };
+    static const uint8_t black[3] = { 0, 0, 0 };
+    /* y0 is the top of the cap band: 0.545 puts the word's middle at 0.60 of frame height. 0.105 is the cap height
+       in frame heights (~134 px at 1280 tall against the reference's ~130 px), 0.62 the widest a word may run. */
     if (nw == 1) {
-        static const uint8_t one[3] = { 255, 212, 0 };
-        static const uint8_t out[3] = { 6, 6, 10 };
-        text_face_fit(f, w[0], 0.805f, 0.085f, 0.84f, one, out, 4, NULL);
+        text_face_fit(f, w[0], 0.545f, 0.105f, 0.62f, white, black, 5, NULL);
         return 1;
     }
-    /* the word whose slice of the card contains `a` */
     float acc = 0.0f, cut = a * (float)total;
     int pick = nw - 1;
     for (i = 0; i < nw; ++i) {
         acc += (float)strlen(w[i]);
         if (cut < acc) { pick = i; break; }
     }
-    static const uint8_t col[3] = { 255, 212, 0 };
-    static const uint8_t out[3] = { 6, 6, 10 };
-    text_face_fit(f, w[pick], 0.805f, 0.085f, 0.84f, col, out, 4, NULL);
+    text_face_fit(f, w[pick], 0.545f, 0.105f, 0.62f, white, black, 5, NULL);
     return 1;
 }
 
@@ -175,7 +181,11 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
            word -- a band sized for three lines of type under one word is a quarter of the frame spent on black. */
         const char *word_mode = getenv("WU_CAP_WORD");
         if (!(style && style[0] == 't') && !(word_mode && word_mode[0] == '0')) {
-            cap_plate(f, 0.775f);
+            /* NO PLATE. The measured reference sets one white word over the picture with nothing behind it; the band
+               sized for three lines of type was a quarter of the frame spent on black. WU_CAP_PLATE=1 puts it back
+               for a control render. */
+            const char *plate = getenv("WU_CAP_PLATE");
+            if (plate && plate[0] == '1') cap_plate(f, 0.775f);
             drawn += cap_word_draw(f, q->cap, q->cap_a);
             return drawn;
         }
