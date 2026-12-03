@@ -288,7 +288,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            incident was a red lens falling out of its holder and leaving the white lamp showing, and
            Potts's 1920 head added amber between them. A set that can only draw one signal cannot show
            that change, so the lamp state is per-shot (film_set_lamp) and the train is per-shot too. */
-        const float ballast[3] = { 0.15f, 0.14f, 0.13f };   /* darker than the ground: the bed has to be a shape, not a wash */
+        const float ballast[3] = { 0.30f, 0.31f, 0.34f };   /* darker than the ground: the bed has to be a shape, not a wash */
         const float sleeper[3] = { 0.17f, 0.13f, 0.10f };
         const float steel[3]   = { 0.82f, 0.84f, 0.88f };   /* polished rail head: at 0.52 the rails sank into the ballast and the set read as a dark room */
         const float mastc[3]   = { 0.17f, 0.17f, 0.18f };
@@ -324,7 +324,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                             x0, z0, z0v, z1v, z2v, z3v, sx0, sy0, sx2, sy2);
                 }
                 bedw += tex_quad_uv(f, cam, &s->floor_tex, tile, v3(0, 1, 0), ballast, 1,
-                                    (float)bx * 1.5f, (float)bz * 1.0f, 1.5f, 1.0f);
+                                    (float)bx * 14.0f, (float)bz * 8.0f, 14.0f, 8.0f);
             }
         if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed tiles drawn %d of 32  tex %dx%d\n", bedw,
                                             s->floor_tex.w, s->floor_tex.h);
