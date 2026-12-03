@@ -373,8 +373,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         }
     }
     if (shot->set == WU_SET_SIGN) {
-        V3 board[4] = { v3(-2.3f, 1.75f, -2.95f), v3(1.1f, 1.55f, -4.05f),
-                        v3(1.1f, 0.62f, -4.05f), v3(-2.3f, 0.55f, -2.95f) };
+        /* CENTRED ON THE MARK, NOT ON THE WALL. The board used to run x -2.3..1.1 while the actor's marks sit at
+           0.0..0.5, so every camera aimed at him put the sign's left third outside the frame -- measured on the
+           contact sheet as "THE / DON" and "HE / OM" cut by the edge. Shifted right by a metre and a half of the
+           difference: the board now spans -1.2..1.6 with the actor in front of its middle. */
+        V3 board[4] = { v3(-1.2f, 1.75f, -2.95f), v3(1.6f, 1.55f, -4.05f),
+                        v3(1.6f, 0.62f, -4.05f), v3(-1.2f, 0.55f, -2.95f) };
         V3 bn = v3(0.48f, 0.10f, 0.87f);
         tex_quad(f, cam, &s->sign_tex, board, bn, s->one, 1);
         tex_quad_emit(f, cam, &s->sign_tex, board, bn, glow_gain, 1);

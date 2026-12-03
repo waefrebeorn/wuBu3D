@@ -39,11 +39,11 @@ typedef struct { const char *text; float t0, t1; } ToonCaption;
 
 typedef struct { const char *cue, *why; } ToonMotive;
 static const ToonMotive TOON_MOTIVE[13] = {
-    { "EVERY", "a high wide on the walk past: the sign is a fixed point in a routine" },
+    { "EVERY", "a high wide on the walk past: the sign is a fixed point in a routine (cutaway on the board itse" },
     { "CLOSED", "the face on the word: he is not complaining, he is reporting" },
     { "NEVER", "a low angle past him: a kid's eye line, the sign above" },
     { "JUNE", "he stops, which the walk did not do before" },
-    { "HEART", "close on the confidence, one beat before it is taken away" },
+    { "HEART", "close on the confidence, one beat before it is taken away (cutaway on the board itself: the wor" },
     { "THEN", "the reveal lands on a wide, so the change is in the world and not only in his face" },
     { "PAINT", "reaction, tight: the word is the closest thing to him in the film" },
     { "WAITED", "high and wide: he is small and the day is long" },
@@ -65,7 +65,7 @@ static const ToonShot TOON_SHOT[13] = {
     { 1, 1.298f, {0.819f,1.450f,5.210f}, {0.200f,0.960f,1.700f}, 40.0f, 0.200f,1.700f, 0.200f,1.700f, -0.314f, 40.000f,40.000f, 0.000f, 0, 0, 1, 0, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.740f },
     { 1, 2.686f, {3.360f,1.100f,5.555f}, {0.300f,0.960f,2.600f}, 40.0f, 0.300f,2.600f, 0.300f,2.600f, 0.733f, 40.000f,40.000f, 0.000f, 0, 0, 1, 1, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.620f },
     { 1, 1.512f, {0.518f,1.500f,6.074f}, {0.100f,0.960f,2.100f}, 40.0f, 0.100f,2.100f, 0.100f,2.100f, 0.209f, 40.000f,40.000f, 0.000f, 6, 0, 1, 2, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.660f },
-    { 1, 1.024f, {-0.529f,1.520f,5.540f}, {0.000f,0.960f,2.200f}, 40.0f, 0.000f,2.200f, 0.000f,2.200f, -0.140f, 40.000f,40.000f, 0.000f, 6, 0, 1, 2, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.780f },
+    { 1, 1.024f, {-0.224f,1.480f,5.409f}, {0.000f,1.300f,2.200f}, 40.0f, 0.000f,2.200f, 0.000f,2.200f, -0.140f, 40.000f,40.000f, 0.000f, 6, 0, 1, 2, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.820f },
     { 1, 1.716f, {1.129f,1.950f,6.428f}, {0.100f,0.960f,2.300f}, 40.0f, 0.100f,2.300f, 0.100f,2.300f, 0.436f, 40.000f,40.000f, 0.000f, 6, 0, 1, 3, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.620f },
     { 1, 1.140f, {-0.224f,1.480f,5.609f}, {0.000f,1.300f,2.400f}, 40.0f, 0.000f,2.400f, 0.000f,2.400f, 0.050f, 40.000f,40.000f, 0.000f, 0, 0, 1, 3, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.820f },
     { 1, 1.284f, {4.773f,2.350f,4.555f}, {0.500f,0.960f,3.000f}, 40.0f, 0.500f,3.000f, 0.500f,3.000f, 1.082f, 40.000f,40.000f, 0.000f, 6, 0, 1, 4, 0.000f, 0, 0.850f, 14.0f, 0.660f, "", "", "", 0, 0, 0, 0, "", {0.000f,0.000f,0.000f}, -999.000f, 1, 0.580f },

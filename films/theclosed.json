@@ -24,7 +24,7 @@
           "yaw": 0,
           "eye_y": 2.15,
           "cue": "EVERY",
-          "why": "a high wide on the walk past: the sign is a fixed point in a routine",
+          "why": "a high wide on the walk past: the sign is a fixed point in a routine (cutaway on the board itself: the word has to be readable, and no camera aimed at him can hold it)",
           "chalk": 0
         },
         {
@@ -91,16 +91,16 @@
           "dur": 1.5,
           "set": 1,
           "pose": 6,
-          "size": 0.78,
-          "ang": -9.0,
+          "size": 0.82,
+          "ang": -4.0,
           "mark": [
             0.0,
             2.2
           ],
           "yaw": -8,
-          "eye_y": 1.52,
+          "eye_y": 1.48,
           "cue": "HEART",
-          "why": "close on the confidence, one beat before it is taken away",
+          "why": "close on the confidence, one beat before it is taken away (cutaway on the board itself: the word has to be readable, and no camera aimed at him can hold it)",
           "chalk": 0
         }
       ]
