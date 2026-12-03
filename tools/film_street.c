@@ -330,7 +330,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-3.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), wood, 1);
             /* timetable board on two posts, angled toward the platform */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
+            if (!getenv("WU_HIDE_BOARD")) film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(0.50f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(1.60f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
             {
@@ -407,8 +407,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
 
-        film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
+            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
+            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
             V3 win[4] = { v3(-6.10f, 1.55f, -2.14f), v3(-5.30f, 1.55f, -2.14f), v3(-5.30f, 2.20f, -2.14f), v3(-6.10f, 2.20f, -2.14f) };
             tex_quad_emit(f, cam, &s->floor_tex, win, v3(0, 0, 1), (const float[3]){ 1.00f, 0.82f, 0.48f }, 0);
@@ -417,8 +417,10 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         {
             float tx = (float)g_rail_train_x10 * 0.1f;
             if (g_rail_two) {
-                rail_train(f, cam, &s->floor_tex, 1.10f, -1.0f);
-                rail_train(f, cam, &s->floor_tex, -2.12f, 1.0f);
+                if (!getenv("WU_HIDE_TRAIN")) {
+                    rail_train(f, cam, &s->floor_tex, 1.10f, -1.0f);
+                    rail_train(f, cam, &s->floor_tex, -2.12f, 1.0f);
+                }
             } else {
                 rail_train(f, cam, &s->floor_tex, tx, 1.0f);
             }

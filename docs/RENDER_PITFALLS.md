@@ -53,3 +53,21 @@ masters belong in `/opt/data/work/renders/`. A `/tmp` at 98 % shows up as
 
 Render cost with rain and props: 272 ms/frame when the box is idle, 480 ms/frame with one other
 ffmpeg alongside, 1106 ms/frame with two. This box has one effective core; do not run two renders.
+
+## Identifying what is in frame: subtraction, not speculation
+
+A large dark mass behind the actor's head in the wides survived four guesses (shelter canopy, shelter wall,
+timetable board, locomotive) and one honest conclusion: it is none of them, and it is still not identified.
+The method that got there is worth keeping, because guessing cost four renders:
+
+- render the frame once with default settings, then once per candidate with that piece suppressed
+- compare the two frames; if the mass survives, the candidate is exonerated
+- the gates used are `WU_HIDE_SHELTER`, `WU_HIDE_BOARD`, `WU_HIDE_TRAIN` (env, default 0, no effect on a
+  normal render)
+
+Next time: gate every set builder at once behind one `WU_HIDE_ALL` to confirm the mass is set geometry at
+all, then bisect. Four sequential guesses is slower than one bisection.
+
+Also: the caption is placed by `y0`, which is the **top of the text box**, not its baseline. A 0.545 lane
+renders glyph centres at ~0.62 — the reference band. Reading a rendered frame and calling it "too low"
+without that in mind produced three changes that altered nothing.
