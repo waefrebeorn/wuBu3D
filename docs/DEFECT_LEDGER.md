@@ -180,6 +180,17 @@ prints 18 visible pixels on this shot and the lamp prints brightly on nothing. A
 Next: raise the train body's panel tints and give it a rim/edge light so the lamp belongs to something visible. That is a
 lighting pass on rail_train, not another gate.
 
+## Fixed: the missing legs were MY regression, and the yellow square is gone
+
+**Legs.** Rotating hip, knee and foot by the same 0.55 rad accumulated to 1.65 rad down the leg and folded it up inside
+the body -- rendered, he had no legs at all. Joint rotations are cumulative, so the "rigid chain" idea was exactly wrong.
+Hip only; legs read again, and the shoe still lags, which is the separate weighting problem.
+
+**Headlamp.** The body is 4.60 x 0.95 x 1.30 centred at z = g_train_z, and the lamp sat at z = 0.10 -- inside the body --
+yet printed as a bright square, because emission is added without a depth test (body tinted green gives 7,941 pixels at
+rows 484-648, so the train is squarely in frame). Moved to the nose at g_train_z + 0.68: the floating square is gone from
+the frame.
+
 ## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two

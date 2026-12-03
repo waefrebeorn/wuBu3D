@@ -266,8 +266,12 @@ static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
         float bx, by, bz;
         cam_project(cam, cam_view(cam, v3(cx, 1.44f, g_train_z + 0.66f)), &bx, &by, &bz);
         if (bz > 0.2f && bx > -120.0f && bx < (float)f->w + 120.0f && by > -120.0f && by < (float)f->h + 120.0f) {
-            V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, 0.10f), v3(cx + 2.24f * dir + 0.12f, 1.62f, 0.10f),
-                         v3(cx + 2.24f * dir + 0.12f, 1.86f, 0.10f), v3(cx + 2.24f * dir - 0.12f, 1.86f, 0.10f) };
+            /* ON THE NOSE, NOT INSIDE THE BODY. The body spans z g_train_z +- 0.65 (4.60 long, 1.30 deep) and the lamp
+               sat at z = 0.10 -- inside the 0.66-tint body -- yet it printed as a bright square, because emission is
+               added without a depth test. Measured: body tinted green gives 7,941 pixels at rows 484-648, so the train
+               is squarely in frame and the lamp was painting through it. */
+            V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, g_train_z + 0.68f), v3(cx + 2.24f * dir + 0.12f, 1.62f, g_train_z + 0.68f),
+                         v3(cx + 2.24f * dir + 0.12f, 1.86f, g_train_z + 0.68f), v3(cx + 2.24f * dir - 0.12f, 1.86f, g_train_z + 0.68f) };
             if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
         }
     }
