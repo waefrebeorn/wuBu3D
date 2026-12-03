@@ -63,6 +63,31 @@ static int g_planar_shadow = 0;
 /* THE WORD THAT IS BEING SAID, from the transcript's own times. The title device can divide a card by character
    count, which is a guess bounded by the card; this is the alternative when the builder has written TOON_WORD:
    the frame's clock picks the word, so a three-syllable word is not held for the same time as "the". */
+/* TWO WORDS ON SCREEN. One word at a time reads staccato at 30 fps: the eye gets a new word every 0.2-0.4 s and
+   never a phrase. The reference shorts hold a short phrase and advance it. This returns the word being said plus
+   the next one when they are spoken back to back, in a static buffer -- the renderer is single threaded, and the
+   caller only holds the pointer for the frame. */
+static const char *film_word_window(int i)
+{
+#ifdef TOON_WORD_N
+    static char buf[96];
+    if (i < 0 || i >= TOON_WORD_N || !TOON_WORD[i].text) return NULL;
+    snprintf(buf, sizeof buf, "%s", TOON_WORD[i].text);
+    if (i + 1 < TOON_WORD_N && TOON_WORD[i + 1].text && TOON_WORD[i + 1].text[0]
+        && TOON_WORD[i + 1].t0 - TOON_WORD[i].t1 < 0.20f) {
+        size_t have = strlen(buf), more = strlen(TOON_WORD[i + 1].text);
+        if (have + 1 + more < sizeof buf - 1 && have + 1 + more <= 20) {
+            buf[have] = ' ';
+            memcpy(buf + have + 1, TOON_WORD[i + 1].text, more + 1);
+        }
+    }
+    return buf;
+#else
+    (void)i;
+    return NULL;
+#endif
+}
+
 static const char *film_word_at(float t)
 {
 #ifdef TOON_WORD_N
@@ -72,14 +97,14 @@ static const char *film_word_at(float t)
        a word on screen until the next word begins, so the gap belongs to the word before it. */
     for (int i = 0; i < TOON_WORD_N; ++i) {
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
-            return TOON_WORD[i].text;
+            return film_word_window(i);
         /* BUT ONLY ACROSS A SHORT GAP, NOT ACROSS A SILENCE. Holding a word until the next one starts is right between
            words (35-50 ms) and wrong across the 1.8 s pause after a line, where it left "nine" on screen for the whole
            pause while the mouth was shut -- the caption and the audio visibly on two clocks. The hold is capped at 0.16 s. */
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t1
             && t < TOON_WORD[i].t1 + 0.16f
             && (i + 1 >= TOON_WORD_N || t < TOON_WORD[i + 1].t0))
-            return TOON_WORD[i].text;
+            return film_word_window(i);
     }
 #else
     (void)t;
@@ -626,6 +651,13 @@ int main(int argc, char **argv)
 #else
                 tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
 #endif
+                if (getenv("WU_CAP_DEBUG") && k == k0)
+                    fprintf(stderr, "capdbg word_n %d t %.2f wnow '%s' cap '%s'\n",
+                            (int)(0
+#ifdef TOON_WORD_N
+                            +1
+#endif
+                            ), (double)t, wnow ? wnow : "(null)", tq.cap ? tq.cap : "(null)");
             }
             tq.cap_a = cap_a;
             {

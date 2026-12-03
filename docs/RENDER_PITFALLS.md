@@ -125,3 +125,14 @@ Rules that came out of it:
 Two inserts also aimed at empty air over the track (`look (-3.3, 1.4..1.5, -0.72)`, where a train would be if
 one existed in that shot). They now point at the bench slats and the timetable board, so every insert has an
 object in it.
+
+## Captions: two words, and the file the builder wants
+
+- `--words` expects **timed** words (`0.000 0.199 THE`), i.e. `work/<film>/words.txt`. Passing the plain word
+  list (`words_plain.txt`) makes `load_words_file` return 0 and prints "gave no words to any line". Measured:
+  the generated word table is byte-identical either way, so the warning was cosmetic — but pass the timed file.
+- Captions were one word at a time, which reads staccato. `film_word_window()` now returns the word being
+  said **plus the next one** when they are spoken back to back (< 0.20 s apart), so the screen holds a phrase
+  ("wait on", "got on") and advances it, which is what the reference shorts do.
+- Debug the caption with `WU_CAP_DEBUG=1`: it prints `word_n`, the time, and the exact string handed to the
+  title drawer. Without that print I edited two other functions that never run for this caption path.

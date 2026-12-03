@@ -115,7 +115,16 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
         acc += (float)strlen(w[i]);
         if (cut < acc) { pick = i; break; }
     }
-    text_face_fit(f, w[pick], y0, 0.105f, 0.62f, white, black, 5, NULL);
+    /* TWO-WORD WINDOWS. One word at a time reads staccato -- the reference shorts keep a short phrase on
+       screen and advance it, so the eye has something to parse without the words piling up. The window
+       advances with the same progress that picked the word, and the fitter shrinks the face to stay inside
+       the lane's 0.62 width. */
+    char phrase[128];
+    if (pick + 1 < nw)
+        snprintf(phrase, sizeof phrase, "%s %s", w[pick], w[pick + 1]);
+    else
+        snprintf(phrase, sizeof phrase, "%s", w[pick]);
+    text_face_fit(f, phrase, y0, 0.105f, 0.62f, white, black, 5, NULL);
     return 1;
 }
 
