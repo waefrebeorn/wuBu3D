@@ -262,3 +262,24 @@ on four frames of THE MARK: 2.10 m reads as a down-angle with ground behind him,
 
 House rule that survived: `plancheck` still vetoes a figure under ~1/3 of frame height, so "wide" has a floor --
 express a wide by height and angle, not by shrinking him out of the frame.
+
+## The mark: proven by baking the colour red, not by looking at it
+
+Six versions of a chalk mark on a trunk produced frames with no mark in them, and each time the fix was a guess:
+world axes, the trunk's own basis, four faces, staggered depths, a texture swap, a quad-to-mesh rewrite.
+
+What ended it was a probe that cannot be misread. The chalk colour was baked **red** in the mesh and the frame
+scanned for red pixels: 50 pixels in one run at x 209-258 -- the mark had been drawing all along, and the pale bar
+being read as "the mark" was mostly a bark highlight plus, at some settings, one of the slashes.
+
+Two consequences, both measured:
+
+- `tex_quad` is inert in this set's draw path. A magenta probe quad two metres across, straight in front of the
+  lens, produced **zero** magenta pixels at frame 400 while the block was provably executing (`WU_MARK_DEBUG`
+  printed `g_woods_mark 1`). The mark had to become a mesh drawn beside the trunks.
+- Placement matters more than size. The same 60 mm box renders at local x -0.13 and draws **nothing** at x 0, at
+  z 0.341/0.352 either side of the bark face. Until that is understood, the mark is authored where it is known to
+  land and the value is left with a comment saying so.
+
+Rule for the next prop: prove the object exists in the frame by pixel count of an impossible colour, then judge how
+it looks. Looking first cost more renders than every other defect in this document combined.

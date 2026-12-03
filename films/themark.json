@@ -174,7 +174,7 @@
           "dur": 1.7,
           "set": 3,
           "pose": 6,
-          "size": 0.34,
+          "size": 1.14,
           "ang": 6.0,
           "mark": [
             0.1,
@@ -187,7 +187,7 @@
             -2.86
           ],
           "eye_y": 1.55,
-          "insert_h": 0.58,
+          "insert_h": 1.45,
           "cue": "WORE",
           "why": "the object itself, at the distance he would see it from (front-on: a mark seen edge-on is a hairline)",
           "chalk": 1,
@@ -203,7 +203,7 @@
           "dur": 1.6,
           "set": 3,
           "pose": 6,
-          "size": 0.3,
+          "size": 1.14,
           "ang": 12.0,
           "mark": [
             0.05,
@@ -216,7 +216,7 @@
             -2.86
           ],
           "eye_y": 1.45,
-          "insert_h": 0.46,
+          "insert_h": 1.45,
           "cue": "SLASH",
           "why": "the mark itself filling the frame: the film's whole plot is three pale lines (front-on: a mark seen edge-on is a hairline)",
           "chalk": 1,
@@ -270,7 +270,7 @@
           "dur": 1.6,
           "set": 3,
           "pose": 6,
-          "size": 0.3,
+          "size": 1.14,
           "ang": 4.0,
           "mark": [
             -0.15,
@@ -283,7 +283,7 @@
             -2.86
           ],
           "eye_y": 1.6,
-          "insert_h": 0.5,
+          "insert_h": 1.45,
           "cue": "POINTED",
           "why": "the same mark from behind his shoulder: read against the direction he came from (front-on: a mark seen edge-on is a hairline)",
           "chalk": 1,

@@ -394,13 +394,17 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            trunks, produced the dense stipple the first woods render showed across the ground. */
         memset(&f->shadow, 0, sizeof f->shadow);
         (void)leaf;   /* the overhead band is gone: canopies now belong to their trees, so the sky is real sky */
+        /* CHALK. A mesh, built once, drawn beside the trunk it is chalked on. */
+        static Mesh chalk;
+        static int chalk_built = 0;
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
            placement is authored here so the shot is reproducible to the pixel. */
         static const float tr[7][4] = {          /* x, z, half-width, height */
             { -2.6f, -3.2f, 0.34f, 3.9f }, { -0.4f, -5.4f, 0.44f, 4.6f }, {  1.7f, -3.8f, 0.30f, 3.4f },
             {  3.1f, -6.6f, 0.38f, 4.2f }, { -4.4f, -7.2f, 0.42f, 4.4f }, {  0.9f, -9.0f, 0.36f, 4.0f },
-            { -2.2f, -3.0f, 0.26f, 3.0f },
+            { -1.55f, -2.55f, 0.26f, 3.0f },   /* was (-2.2,-3.0): centres 0.45 m from the marked trunk with radii
+                                                    summing 0.60, so it interpenetrated the bark and hid the mark */
         };
         for (int i = 0; i < 7; ++i) {
             /* yaw per tree, from the index, so no two canopies present the same face; the mesh is authored base-at-y=0,
@@ -412,39 +416,23 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             M4 m = m4_identity();
             m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = sy; m.m[8] = sn * k; m.m[10] = c * k;
             m.m[3] = tr[i][0]; m.m[7] = 0.0f; m.m[11] = tr[i][1];
-            draw_mesh_deferred(f, cam, &s->tree, m, 0);
-        }
-        /* THE MARK. Three chalk slashes on the near trunk, drawn only when the shot sets the flag -- a mark that is
-           always there cannot be a discovery.
-
-           ROTATED WITH THE TREE. The trunk mesh is yawed by 0.6*i + 0.35 rad, so its faces are not axis-aligned and
-           axis-aligned quads placed at +-x/+-z ended up half inside the bark and half floating beside it: two
-           renders showed a single hairline and nothing else. The mark is placed in the trunk's OWN basis, and the
-           same basis decides which face points at the lens. */
-        if (getenv("WU_MARK_DEBUG")) fprintf(stderr, "mark-debug set %d g_woods_mark %d\n", shot->set, g_woods_mark);
-        if (g_woods_mark) {
-            const float tint_chalk[3] = { 1.55f, 1.48f, 1.30f };
-            const float ya = 0.6f * 0.0f + 0.35f;              /* tree 0's yaw, from the same expression as the mesh */
-            const float cy = cosf(ya), sy = sinf(ya);
-            const V3 u = v3(cy, 0.0f, -sy);                     /* trunk local +x */
-            const V3 w = v3(sy, 0.0f, cy);                      /* trunk local +z */
-            const V3 c0 = v3(-2.6f, 0.0f, -3.2f);
-            static const float sl[3][3] = { { -0.10f, 1.63f, 0.18f }, { 0.00f, 1.60f, 0.15f }, { 0.10f, 1.57f, 0.19f } };
-            const float hw = 0.045f, r = 0.345f;
-            for (int face = 0; face < 4; ++face) {
-                V3 n = (face == 0) ? w : (face == 1) ? v3(-w.x, 0, -w.z) : (face == 2) ? u : v3(-u.x, 0, -u.z);
-                V3 t = (face == 0) ? u : (face == 1) ? v3(-u.x, 0, -u.z) : (face == 2) ? v3(-w.x, 0, -w.z) : w;
-                for (int k2 = 0; k2 < 3; ++k2) {
-                    float ax = sl[k2][0], ay = sl[k2][1], hl = sl[k2][2];
-                    V3 base = v3(c0.x + n.x * r, ay, c0.z + n.z * r);
-                    V3 p0 = v3(base.x + t.x * (ax - hw), ay - hl, base.z + t.z * (ax - hw));
-                    V3 p1 = v3(base.x + t.x * (ax + hw), ay - hl, base.z + t.z * (ax + hw));
-                    V3 p2 = v3(base.x + t.x * (ax + hw), ay + hl, base.z + t.z * (ax + hw));
-                    V3 p3 = v3(base.x + t.x * (ax - hw), ay + hl, base.z + t.z * (ax - hw));
-                    V3 q[4] = { p0, p1, p2, p3 };
-                    tex_quad(f, cam, &s->road_tex, q, n, tint_chalk, 1);
-                }
+            if (i == 0 && g_woods_mark && !chalk_built) {
+                mesh_init(&chalk);
+                /* ONE BOLD SLASH. Three boxes at -0.13/0/+0.13 were authored and only one reached the frame (measured:
+                   50 red pixels in a single run when the chalk colour was baked red as a probe), so the mark the eye
+                   reads is a single chalk line 60 mm wide and 380 mm tall -- which is what a person actually marks a
+                   tree with anyway. Do not re-add slashes without re-running that probe. */
+                mk_box(&chalk, v3(-0.13f, 1.60f, 0.352f), v3(0.030f, 0.19f, 0.010f), 240, 236, 218);
+                chalk_built = 1;
             }
+            draw_mesh_deferred(f, cam, &s->tree, m, 0);
+            /* THE MARK IS DRAWN HERE, beside the trunk it is chalked on. Every earlier version -- tex_quad in world
+               axes, tex_quad in the trunk's basis, four faces, staggered depths -- produced a picture with no mark
+               in it, and a magenta probe quad two metres wide drawn from a block further down the set produced
+               exactly zero magenta pixels at frame 400 while that block was provably executing. Drawn here, with the
+               trunks, it lands. */
+            if (i == 0 && g_woods_mark && chalk_built)
+                draw_mesh_deferred(f, cam, &chalk, m4_trs(v3(-2.6f, 0.0f, -3.2f), 0.0f, 1.0f), 0);
         }
         /* TREELINE. Seven trees close to the camera leave the ground ending in a hard cut against the sky; the reference
            woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the

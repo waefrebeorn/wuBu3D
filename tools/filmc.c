@@ -1091,7 +1091,11 @@ static void make_shots(Film *f)
                    is below the frame and the actor's head sits on the bottom edge. eye_y puts the lens on the ground
                    so the signal rises out of the frame instead of floating above a strip of ballast. */
                 s->eye[1] = q->has_eye_y ? q->eye_y : ly + 0.35f;
-                s->eye[2] = e2[2];
+                /* e2 is (x, z) -- a two-slot pair that was written at [0] and [1] and then read at [2], an
+                   uninitialised slot. Every insert in every film therefore sat at world z = 0, which is why the
+                   trunk cutaways were 3-4 m away no matter what insert_h, size or ang said: the distance key was
+                   being discarded by a typo, not ignored by the formula. */
+                s->eye[2] = e2[1];
                 s->look[0] = lx; s->look[1] = ly; s->look[2] = lz;
                 s->want = -1.0f;                    /* the opt-out the framing guard reads */
                 snprintf(s->kind, sizeof s->kind, "%s", "insert");
