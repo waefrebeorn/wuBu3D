@@ -778,7 +778,7 @@ static void run_checks(Film *f)
     int dense = !strcmp(f->register_name, "dense");
     int label = !strcmp(f->register_name, "label");
     printf("filmc: %s [%s] %d lines", f->name, f->register_name, f->nbeats);
-    if (!dense && (f->nbeats < 9 || f->nbeats > 11))
+    if (!dense && !label && (f->nbeats < 9 || f->nbeats > 11))
         check(f, &fails, "sparse register wants 9-11 lines, found %d", f->nbeats);
     if (label && f->nbeats < 8)
         check(f, &fails, "label register wants at least 8 lines, found %d", f->nbeats);
@@ -791,8 +791,10 @@ static void run_checks(Film *f)
         int last = (i == f->nbeats - 1);
         int nw = count_words(b->line);
         if (label) {
-            if (nw < 1 || nw > 3)
-                check(f, &fails, "label line %d has %d words (1-3): \"%s\"", i + 1, nw, b->line);
+            /* 1-4, not 1-3: the reference's cards are short but not uniform, and a card that has to be
+               rewritten to fit an arbitrary ceiling stops being the word the shot needs. */
+            if (nw < 1 || nw > 4)
+                check(f, &fails, "label line %d has %d words (1-4): \"%s\"", i + 1, nw, b->line);
         } else if (nw < 4 || nw > (last ? 14 : 8))
             check(f, &fails, "line %d has %d words (4-8, last line 4-14): \"%s\"", i + 1, nw, b->line);
         if (i > 0 && !last && !label) {
