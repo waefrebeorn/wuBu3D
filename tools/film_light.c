@@ -109,7 +109,14 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
        had already chosen its own. A set's atmosphere is a property of the set's lighting. */
     frame_clear(f, 34, 38, 46);
     glow_clear(f);
-    f->fogd = 0.030f; f->fogh = 0.10f; f->fogc = v3(0.07f, 0.08f, 0.11f);
+    /* AN INTERIOR IS LIT BY ITS LAMP, NOT BY THE SKY. Every ambient here used to be the frame's default, so all four
+       walls received the same flat blue-grey light no matter where the key was: the room read as a purple box, the rug
+       and the door dissolved into the wall behind them, and the actor had no separation from either. The ambient is now
+       the BOUNCE off the floor -- dim, warm, brighter below than above -- and the fog is dense enough to separate the
+       back wall from the actor standing in front of it. */
+    f->amb_sky    = v3(0.15f, 0.16f, 0.25f);
+    f->amb_ground = v3(0.27f, 0.21f, 0.16f);
+    f->fogd = 0.055f; f->fogh = 0.16f; f->fogc = v3(0.09f, 0.09f, 0.14f);
     /* rig_three_point pre-multiplies the falloff, so strength means the same thing at any working distance. The key sits
        far away (14 m) because inverse-square wins over any normalisation at the subject: a 7 m key left the near floor a
        metre from the source, blown to white. */

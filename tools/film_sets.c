@@ -61,8 +61,36 @@ FilmSets *film_sets_new(void)
        light, and under real shading they came out black. These are surfaces that can take a light.
        Back to 132: brightening the floor to make shot 3's shadow read blew out shot 1, which sees the same floor at a
        grazing angle near the key. One albedo cannot serve two shots with different exposure. */
-    s->floor_px[0] = 132; s->floor_px[1] = 126; s->floor_px[2] = 138;
-    s->wall_px[0] = 104;  s->wall_px[1] = 98;   s->wall_px[2] = 122;
+    /* FLOOR BOARDS, warm, with a seam every fourth row and +-4 of grain. 132/126/138 was a blue-grey floor under a warm
+       wall, which put the two halves of every frame in different colour temperatures. */
+    for (int py = 0; py < 16; ++py)
+        for (int px = 0; px < 16; ++px) {
+            int board = py / 4;
+            static const int bv[4] = { 0, 5, -4, 2 };
+            int v = bv[board] + ((px * 3 + board * 7) % 5) - 2;
+            if ((py & 3) == 0) v -= 14;
+            int i = (py * 16 + px) * 3;
+            s->floor_px[i + 0] = (uint8_t)(126 + v);
+            s->floor_px[i + 1] = (uint8_t)(104 + v);
+            s->floor_px[i + 2] = (uint8_t)(78 + v);
+        }
+    /* WALL PLANKING: 16x16, four planks wide, a darker seam on every fourth column and +-4 of per-plank variation. The
+       base is the measured 104/98/122; the plank step is small on purpose, because a strong pattern at this tile size
+       aliases into diagonal moire once the wall is a few metres away (the grass learned that at +-9). */
+    for (int py = 0; py < 16; ++py)
+        for (int px = 0; px < 16; ++px) {
+            int plank = px / 4;
+            static const int pv[4] = { 0, 4, -3, 2 };
+            int v = pv[plank] + ((py * 5 + plank * 3) % 5) - 2;
+            if ((px & 3) == 0) v -= 16;                 /* the seam between planks */
+            int i = (py * 16 + px) * 3;
+            /* WARM PLASTER, NOT LAVENDER. 104/98/122 is a blue-violet wall; under a warm key it stayed violet, and a
+               violet room with a teal actor is the exact colour scheme of a default engine demo. 134/118/100 is the
+               same value within a few points of luminance and reads as a lit wall. */
+            s->wall_px[i + 0] = (uint8_t)(134 + v);
+            s->wall_px[i + 1] = (uint8_t)(118 + v);
+            s->wall_px[i + 2] = (uint8_t)(100 + v);
+        }
     s->boxa_px[0] = 150;  s->boxa_px[1] = 186;  s->boxa_px[2] = 156;
     s->boxb_px[0] = 196;  s->boxb_px[1] = 152;  s->boxb_px[2] = 132;
     /* grass is its own material, not a tint on the room floor: tinting albedo 132/126/138 by (0.30,0.62,0.28) gave a
@@ -105,8 +133,8 @@ FilmSets *film_sets_new(void)
         s->road_px[i * 3 + 2] = (uint8_t)(120 + v);
     }
     s->road_tex.px = s->road_px; s->road_tex.w = s->road_tex.h = 8;
-    s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 1;
-    s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 1;
+    s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 16;
+    s->wall_tex.px  = s->wall_px;  s->wall_tex.w  = s->wall_tex.h  = 16;
     s->boxa_tex.px  = s->boxa_px;  s->boxa_tex.w  = s->boxa_tex.h  = 1;
     s->boxb_tex.px  = s->boxb_px;  s->boxb_tex.w  = s->boxb_tex.h  = 1;
     s->one[0] = s->one[1] = s->one[2] = 1.0f;

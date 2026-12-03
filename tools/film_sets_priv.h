@@ -20,7 +20,14 @@
 
 struct FilmSets {
     uint8_t sign_px[512 * 256 * 3];
-    uint8_t floor_px[3], wall_px[3], boxa_px[3], boxb_px[3];
+    /* the floor is boards too: same reason as the wall, one value under any light reads as a coloured card */
+    uint8_t floor_px[16 * 16 * 3];
+    uint8_t boxa_px[3], boxb_px[3];
+    /* THE WALL IS A SURFACE, NOT A COLOUR. As a 1x1 texture every wall was one value under any light, which is why the
+       room read as a purple box no matter what the key did: 16x16 of vertical planks with a seam and a per-plank
+       variation gives the eye something to read as a wall. Deterministic by index, like the grass and the asphalt, so the
+       film renders identically everywhere. */
+    uint8_t wall_px[16 * 16 * 3];
     uint8_t grass_px[8 * 8 * 3];   /* 8x8 detail: one pixel of grass is a flat card at any resolution */
     uint8_t dirt_px[8 * 8 * 3];    /* night ground: warm torchlight on green grass goes olive, on dirt it stays warm */
     /* ROAD: a grey 8x8 with the same kind of deterministic variation as grass and dirt. The street sets were painting
