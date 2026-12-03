@@ -10,8 +10,13 @@
 #   YAVG  mean luma (0-255)      -- a blob is dark: the lens at 0.9 m measured 12
 #   YHIGH fraction of very bright pixels -- a white wall with nothing on it reads the same as a lit sign
 #   YDARK fraction of near-black pixels -- >0.55 means most of the frame is shadow: nothing is legible there
-# A cutaway that is legible sits with YAVG roughly 45-190 and YDARK under 0.45. Outside that the shot is flagged,
-# and the fix is almost always insert_h (the distance is solved from it) or ang (which side of the object it is on).
+# WHAT THESE NUMBERS CANNOT DO: they do not separate a legible cutaway from an empty one. Measured on THE GREEN,
+# a frame I had already read and rejected as a dark blob scored EDGE 0.0024, and the corrected frame of two signal
+# posts with the red lens lit scored 0.0024 as well -- both are smooth CG surfaces on a flat sky, and no single
+# statistic over the pixels tells them apart. Histogram concentration was tried too and did not separate them
+# (0.61 for the blob, 0.66 for the good frame). So this tool reports, it does not judge: every cutaway in the film
+# gets a line, you look at the frames it points at, and the verdict is yours. A gate that pretends to decide this
+# is worse than no gate, because it will pass a black rectangle with a bright corner in it.
 #
 # usage: tools/insert_gate.sh <script.h> <master.mp4> [film fps, default 30]
 set -eu
@@ -38,10 +43,11 @@ awk -v fps="$FPS" '
     }
   }' "$HDR" > "$TMP/shots.txt"
 
-printf '%-6s %-7s %-6s %-6s %-6s %-7s %s\n' shot at YAVG YDARK YHIGH EDGE verdict
-bad=0
+printf '%-6s %-7s %-6s %-6s %-6s %-7s\n' shot at YAVG YDARK YHIGH EDGE
+nshot=0
 while read -r n t kind; do
   [ "$kind" = "insert" ] || continue
+  nshot=$((nshot + 1))
   ffmpeg -v error -ss "$t" -i "$MP4" -frames:v 1 -f rawvideo -pix_fmt gray "$TMP/f.raw" -y 2>/dev/null
   # one pass over the pixels in awk: mean, dark fraction, bright fraction. No image library, no python.
   # EDGE FRACTION is the measure that separates a blob from a subject: a lens photographed from 0.9 m is a dark
@@ -50,11 +56,9 @@ while read -r n t kind; do
   read -r yavg ydark yhigh ef <<EOF
 $(od -An -v -tu1 "$TMP/f.raw" | awk '{for(i=2;i<=NF;i++){v=$i;w=$(i-1);s+=v;n++;if(v<24)d++;if(v>235)b++;dv=v-w;if(dv<0)dv=-dv;if(dv>24)e++}} END{if(n)printf "%.0f %.2f %.2f %.4f", s/n, d/n, b/n, e/n; else print "0 0 0 0"}')
 EOF
-  verdict=ok
-  awk -v a="$yavg" -v d="$ydark" -v e="$ef" 'BEGIN{ exit !(a < 30 || d > 0.55 || e < 0.004) }' && verdict=FLAG || true
-  [ "$verdict" = FLAG ] && bad=$((bad + 1))
-  printf '%-6s %-7.2f %-6s %-6s %-6s %-6s %s\n' "$n" "$t" "$yavg" "$ydark" "$yhigh" "$ef" "$verdict"
+  [ -n "${yavg:-}" ] || continue
+  awk -v a="$yavg" -v d="$ydark" -v e="$ef" 'BEGIN{ if (a < 30 || d > 0.55 || e < 0.004) print "  <- look at this one" }'
+  printf '%-6s %-7.2f %-6s %-6s %-6s %-6s\n' "$n" "$t" "$yavg" "$ydark" "$yhigh" "$ef"
 done < "$TMP/shots.txt"
 
-echo "insert_gate: $bad cutaway(s) flagged"
-[ "$bad" -eq 0 ]
+echo "insert_gate: $nshot cutaway(s) listed -- look at the frames before calling them good"
