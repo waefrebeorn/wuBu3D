@@ -204,3 +204,48 @@ Rules that came out of it:
   per index, so the mark has to be placed in the trunk's own basis; axis-aligned quads gave a single hairline.
 - Judge a prop at the distance the film actually cuts to it: a 24 mm slash was three pixels and invisible, 45 mm
   reads. Same lesson as tint clipping, different axis.
+
+## Every body in every shot faced the lens, because the yaw was a literal
+
+`filmc` wrote the shot table with `0.050f` typed directly into the format string, so `ayaw` was 2.9 degrees for
+every actor in every shot of every film. Body orientation was not authored, it was a constant -- and the complaint
+"it's just panning around a face" is the visible consequence: the camera moves, the actor does not.
+
+Now: a `"yaw"` key in degrees on a shot, emitted as radians (the 0.050 default keeps existing films byte-identical,
+which was verified by regenerating `thegreen_script.h` and diffing: only the chalk array was added).
+
+Measured, one frame of THE MARK, three forced yaws through `WU_FORCE_YAW`:
+
+- 0 deg -- frontal, both eyes and the whole face plate
+- 90 deg -- profile, the body is a narrow edge and the face is gone
+- 180 deg -- the back of the head, no face
+
+So the rig really does turn, and a shot can be staged as a profile. Two constraints on authored yaw:
+
+- `toon_yaw_to_lens` flips any body more than ~99 degrees off the lens back to facing it (it exists because a
+  talking back-of-head reads as a blank skull), so authored yaw lives inside +-95 deg.
+- The correction is applied per frame *after* the shot's yaw, so it will silently undo a staging that points away.
+  If a shot must show his back, he must not be the talker -- or the rule has to learn about intent.
+
+### Yaw had to become lens-relative
+
+Authoring yaw as a **world** azimuth did not survive `toon_yaw_to_lens`: the correction flips a body back to facing
+the camera whenever it points more than ~99 deg away, so with the camera orbiting per shot, a world yaw of 68 deg
+was away from one lens and toward another. Rendered and read: fourteen of fifteen tiles identical, one profile.
+
+The first fix attempt (author the world angle) produced what looked like a bug in the rig. The rig was fine:
+`WU_FORCE_YAW=0/90/180` on one frame gave frontal, profile, back-of-head. What was wrong was the **frame of
+reference**. Yaw is now an offset from the direction of the lens:
+
+```
+lens_yaw = atan2(eye.x - mark.x, eye.z - mark.z);
+ayaw     = toon_yaw_to_lens(lens_yaw + shot->ayaw, ...);
+```
+
+0 = facing the camera, 90 = profile, -60 = three-quarters away. Old films are unaffected in intent (their 0.050 rad
+now means "0.050 rad off the lens" instead of "0.050 rad off world +z", which is what the correction was already
+trying to force).
+
+Craft note for the document: a three-quarter (25-45 deg) reads as a character who is *in* a place. A true profile
+(90) flattens the body to an edge and, on this rig, hides the face -- it is a shot for walking out of frame, not for
+a line.

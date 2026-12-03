@@ -215,6 +215,7 @@ typedef struct {
     int lamp, train_x10, train_two;
     int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
+    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
 } ShotPlan;
 typedef struct {
     char *line;
@@ -241,6 +242,7 @@ typedef struct {
     int lamp, train_x10, train_two;
     int rain;                /* weather for this shot, resolved at emit time */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
+    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
 } Shot;
 
 typedef struct {
@@ -711,7 +713,8 @@ static Film *film_load(const char *path)
                 q->insert_h = (float)j_num(sp, "insert_h", 2.0);
                 { JVal *rq = j_get(sp, "rain");
                   if (rq && rq->t == J_NUM) q->rain = (int)rq->num;
-                  JVal *cq = j_get(sp, "chalk"); if (cq && cq->t == J_NUM) q->chalk = (int)cq->num; }
+                  JVal *cq = j_get(sp, "chalk"); if (cq && cq->t == J_NUM) q->chalk = (int)cq->num;
+                  JVal *yq = j_get(sp, "yaw"); if (yq && yq->t == J_NUM) q->yaw_deg = (float)yq->num; }
                 JVal *ey = j_get(sp, "eye_y");
                 if (ey && (ey->t == J_NUM)) { q->eye_y = (float)ey->num; q->has_eye_y = 1; }
                 const char *ins = j_str(sp, "insert", NULL);
@@ -1060,6 +1063,7 @@ static void make_shots(Film *f)
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->chalk = q->chalk;
+            s->yaw_deg = q->yaw_deg;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
@@ -1191,11 +1195,15 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     for (int i = 0; i < f->nshots; ++i) {
         Shot *s = &f->shots[i];
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, 0.050f, 40.000f,40.000f, 0.000f, %d, %d, 1, "
+                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                s->ax, s->az, s->bx, s->bz, s->pose_a, 0, s->line, s->night,
+                s->ax, s->az, s->bx, s->bz,
+                /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
+                   degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
+                (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
+                s->pose_a, 0, s->line, s->night,
                 s->lamp, s->train_x10, s->train_two, s->want);
     }
     fprintf(o, "};\n\n");

@@ -558,12 +558,20 @@ int main(int argc, char **argv)
            drawn. The turn is a function of the yaw, the eye and the mark (toon_lens.h), so the solver can apply it at
            the times it measures; passing sh->ayaw to the report measured a body facing somewhere the frame does not
            contain (film2 shot 2: mask fit 0.81 for A, 0.65 for B, both discarded). */
-        float ayaw = toon_yaw_to_lens(sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z);
+        /* YAW IS RELATIVE TO THE LENS, NOT TO THE WORLD. The shot's yaw used to be a world azimuth, and the
+           face-the-lens correction then flipped every authored profile back to frontal whenever the camera had
+           orbited past it -- fourteen of fifteen shots in THE MARK rendered identical. Measured with
+           WU_FORCE_YAW: 0 frontal, 90 profile, 180 the back of the head, so the rig turns; only the frame of
+           reference was wrong. Now yaw 0 means "facing the camera" and 90 means "profile", whatever the angle. */
+        float lens_yaw = atan2f(c.eye.x - pa.x, c.eye.z - pa.z);
+        float ayaw = toon_yaw_to_lens(lens_yaw + sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z);
+        { const char *fy = getenv("WU_FORCE_YAW"); if (fy) ayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
         if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
             fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
                     (double)((ayaw - sh->ayaw) * 57.2958f));
         /* the second actor's facing: the lead's rule, applied to him too */
-        float byaw = toon_yaw_to_lens(sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
+        float lens_yaw_b = atan2f(c.eye.x - pb.x, c.eye.z - pb.z);
+        float byaw = toon_yaw_to_lens(lens_yaw_b + sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
         toon_look_pair(A, pa, ayaw, B, pb, byaw);
         /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */
         shadow_contact_at(&f, &c, pa.x, pa.y + 0.02f, pa.z, 1.0f, 0.45f);
