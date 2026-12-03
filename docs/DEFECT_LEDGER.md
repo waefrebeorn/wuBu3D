@@ -257,3 +257,25 @@ Measured on shot 8 of notforme, rows 5/60/140/220 mean luma: **50.8 / 50.9 / 50.
 `filmc` changes `TOON_TOTAL` from **29.011f to 60.673f** and rewrites 629 lines. The checked-in headers are stale against
 their documents by roughly half the film. I did not take that regeneration as a side effect of adding a sky: the two lines
 were inserted into the existing header, and the drift is recorded here as its own defect.
+
+## Fixed: the compiler overrode the author, and the framing solver had the wrong body height
+
+**Every checked-in script header was shorter than its document.** Measured by regenerating each film with a fresh `filmc`:
+nine 39.568 -> 43.816 s, notforme 29.011 -> 60.673, streetlight 30.950 -> 36.128, theclosed 24.275 -> 29.439, thegreen 28.115
+-> 32.639, thelamphill 38.804 -> **86.673**, themark 22.948 -> 28.514. Two separate causes:
+
+1. `q->dur` (the shot's own `"dur"` in the document) was parsed and then **never used** — `s->dur` was always set from the beat
+   bounds, so the compiler silently overrode the author. Authored duration now wins; the bounds remain the fallback.
+2. A shot with no duration compiled to **0.0 s** — themark opened on a shot that occupied no frames at all while still
+   holding a row in every table. Floored at 0.30 s, with a warning naming the shot.
+
+All seven headers are regenerated from their documents and all seven still build and render.
+
+**The framing solver assumed a 1.92 m actor; this cast renders at 2.57 m.** Measured on notforme shot 0: lens 6.64 m away,
+frame covers 4.83 m, hair at row 288 and shoe sole at row 970 — 53.3% of frame height, so 2.57 m. Every size class was
+therefore 34% tighter than the class asked for; a nominal "full body" was a 133% body on screen. After the correction
+notforme's hair top moves 22.5% -> 29.7% of frame height.
+
+**Still clipping, not fixed:** nine and themark put the hair on **row 0** (0.0% headroom) on shot 0, and theclosed sits at
+5.9%. The distance correction did not move nine or themark, so their shot-0 framing is set by something the solver does not
+own; this needs the shot's own cam/look inspected rather than another global constant.

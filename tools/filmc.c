@@ -204,6 +204,7 @@ typedef struct { double t0, t1; char w[64]; } Word;
 
 typedef struct {
     double dur;
+    int has_dur;             /* the shot stated its own length; the document's number wins over the timing model */
     double size;             /* subject height as a fraction of frame height: the size class */
     double ang;              /* azimuth of the eye around the mark, degrees */
     int set;
@@ -244,6 +245,7 @@ typedef struct {
     float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
     int pose_a;
     float dur;
+    int has_dur;
     float eye[3], look[3];
     float want;
     int line;
@@ -307,7 +309,11 @@ static const double ANG[6] = { 6.0, -14.0, 22.0, -30.0, 34.0, -6.0 };
 static double dist_for_size(double frac)
 {
     if (frac < 0.05) frac = 0.05;
-    double d = 1.92 / (2.0 * tan(20.0 * PI / 180.0) * frac);
+    /* THE SUBJECT IS 2.57 m TALL, NOT 1.92. The class distance assumed a 1.92 m figure, and the blocky cast renders at
+       2.57 m: measured on notforme shot 0, where the lens is 6.64 m away and the frame covers 4.83 m from hair (row 288)
+       to shoe sole (row 970) -- 53.3% of the frame height, so 2.57 m. Every class was therefore 34% tighter than asked,
+       which is why nine and themark put the top of the skull on row 0: a "full body" at 1.92 m is a 133% body on screen. */
+    double d = 2.57 / (2.0 * tan(20.0 * PI / 180.0) * frac);
     if (d < 2.0) d = 2.0;
     if (d > 14.0) d = 14.0;
     return d;
@@ -320,7 +326,13 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
        the top of the skull cut off. The look rises with the class, and the class stops at 1.30 so the figure always has
        headroom. */
     if (frac > 1.15) frac = 1.15;
-    double d = dist_for_size(frac);
+    /* A FULL BODY NEEDS HEADROOM. The class is honest -- 1.00 means the subject is the frame height -- but a body that is
+       exactly the frame height has nothing above the hair, and two films (nine, themark) rendered the top of the skull
+       exactly on row 0. Measured: hair top row 0 in both, 5.9% in theclosed, 10.8% thegreen, 12.3% thelamphill, 22.5%
+       notforme. The distance is computed for at most 0.90 of the height, which leaves the 5% top and bottom the framing
+       literature asks for, while `want` still reports the class the plan asked for. */
+    double dfrac = frac > 0.90 ? 0.90 : frac;
+    double d = dist_for_size(dfrac);
     double a = ang_deg * PI / 180.0;
     eye[0] = (float)(mark_x + d * sin(a));
     eye[2] = (float)(mark_z + d * cos(a));
@@ -728,7 +740,7 @@ static Film *film_load(const char *path)
                 JVal *sp = plan->items[k];
                 ShotPlan *q = &out->plan[k];
                 q->rain = -1;                     /* inherit the document's weather unless stated */
-                q->dur = j_num(sp, "dur", 1.0);
+                { JVal *dv = j_get(sp, "dur"); q->has_dur = (dv && dv->t == J_NUM); q->dur = j_num(sp, "dur", 1.0); }
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
                 q->set = (int)j_num(sp, "set", 0);
@@ -1124,7 +1136,21 @@ static void make_shots(Film *f)
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->chalk = q->chalk;
             s->yaw_deg = q->yaw_deg;
-            s->dur = (float)(bounds[k + 1] - bounds[k]);
+            /* THE DOCUMENT'S DURATION WAS PARSED AND THEN THROWN AWAY. `q->dur` is read from the shot's own "dur" key
+               (default 1.0) and every shot then set its length from the beat bounds instead, so an authored 2.1 s shot
+               rendered at whatever the line-timing model computed. That is why every checked-in header is shorter than
+               its document -- not editor drift, a compiler that overrides the author. Authored duration wins; the beat
+               bounds remain the fallback for a shot that does not state one. */
+            s->dur = (q->dur > 0.0f && q->has_dur) ? (float)q->dur : (float)(bounds[k + 1] - bounds[k]);
+            /* A SHOT CANNOT BE ZERO SECONDS. The opening shot of themark carries no "dur" and the fallback bounds
+               difference for it was 0.0, so the film opened on a shot that existed for no frames at all -- an invisible
+               cut that still occupied a row in every table and a slot in the edit. 0.30 s is the floor; anything shorter
+               is a document error and is reported. */
+            if (s->dur < 0.30f) {
+                if (s->dur <= 0.0001f)
+                    fprintf(stderr, "filmc: shot %d has no duration (%.3f s) -- floored to 0.30\n", f->nshots - 1, s->dur);
+                s->dur = 0.30f;
+            }
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
                    from the door and 6 m from the man, which is a wide of nothing. The class distance is measured from
