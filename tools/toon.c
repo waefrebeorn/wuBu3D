@@ -48,6 +48,7 @@ static int g_planar_shadow = 0;
 #include "toon_titles.h"
 #include "toon_vis.h"
 #include "toon_actor.h"
+#include "film_shadow.h"
 #include "toon_dial.h"
 #include "toon_lens.h"
 #include "toon_sky.h"
@@ -514,6 +515,8 @@ int main(int argc, char **argv)
         /* the second actor's facing: the lead's rule, applied to him too */
         float byaw = toon_yaw_to_lens(sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z);
         toon_look_pair(A, pa, ayaw, B, pb, byaw);
+        /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */
+        shadow_contact_at(&f, &c, pa.x, pa.y + 0.02f, pa.z, 1.0f, 0.45f);
         toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_outline(&f, &c, A, pa, ayaw, INK_W);
         toon_actor_draw(B, &f, &c, pb, byaw, envB);

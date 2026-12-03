@@ -1,4 +1,6 @@
 #!/bin/sh
+# A film whose header carries TOON_PLANNED owns its camera: the framing solver would otherwise re-aim every planned
+# shot to a centred portrait and undo the size classes the edit is built on.
 # ship_film -- render, mux and PROVE the audio, because a film that muxes the wrong wav is a silent film with a
 # green gate sheet.
 #
@@ -32,6 +34,14 @@ OUT="${4:-/tmp/${FILM}_clip.mp4}"
 cd "$(dirname "$0")/.."
 
 [ -x "./$FILM" ] || { echo "ship_film: no ./$FILM -- build it first"; exit 2; }
+
+# THE PLAN OWNS THE CAMERA, AND THIS HAS TO BE SET BEFORE THE RENDER, NOT BEFORE THE MIX. Set late, the solver re-aimed
+# every shot during the render and the flag only affected loudness -- the film came back byte-identical to the one
+# without it, which is how the misplacement was found.
+HDR="${WU_HEADER:-$(dirname "$0")/${FILM}_script.h}"
+if grep -q "^#define TOON_PLANNED 1" "$HDR" 2>/dev/null; then
+    WU_NO_AUTOFIX=1; export WU_NO_AUTOFIX
+fi
 
 # THE MIX IS THE AUDIO. /tmp/<film>/mix_final.wav is what the generator mixed; the binary's own wav is silence and is
 # only used when the generator has never run (a test render), with a loud warning.
@@ -81,7 +91,7 @@ ffmpeg -v error -y -i "$Y4M" -i "$AUDIO" \
     "$RAW" || { echo "ship_film: ffmpeg failed"; exit 1; }
 
 if [ "${WU_LOUDNORM:-1}" != "0" ]; then
-    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.0 || { echo "ship_film: master failed"; exit 1; }
+    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.7 || { echo "ship_film: master failed"; exit 1; }
     rm -f "$RAW"
 else
     mv "$RAW" "$OUT"

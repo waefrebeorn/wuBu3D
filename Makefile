@@ -307,7 +307,7 @@ build/unsplit/film_sets_unsplit.o: build/unsplit/film_sets_unsplit.c
 why_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"why_script.h"' -o $@ $(TOONSRC) build/unsplit/film_sets_unsplit.o \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
-	      tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
 film2_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"film2_script.h"' -o $@ $(TOONSRC) build/unsplit/film_sets_unsplit.o \
@@ -553,7 +553,7 @@ film4: $(OBJS)
 filmgen: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"$(FILM)_script.h"' -o $(FILM) $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
-	      tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
 # film5: manhole covers — the round/square proof, with the first round props in the engine.
 .PHONY: film5
