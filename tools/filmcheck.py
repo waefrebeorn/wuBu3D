@@ -27,10 +27,35 @@ def words(line):
 
 
 def check(film):
+    """Two registers are measured, and they do not share thresholds.
+
+    DENSE is @_robloxstories / @0xFrosteeze: 4.39 and 4.33 words a second, 106 and 85 segments, gaps of 0.3-0.7 s,
+    a bed that never stops, a cut every 1.3-1.4 s. SPARSE is the loft register film4 was written to: 55 words, real
+    silence between lines, one thought per beat. Judging either one by the other's numbers is how film4 ended up
+    dense-genre presentation on sparse-genre pacing.
+    """
     fails = []
+    reg = film.get("register", "sparse")
     beats = film.get("beats") or []
     lines = [b.get("line", "") for b in beats]
     gaps = [float(b.get("gap", 0.0)) for b in beats]
+
+    if reg == "dense":
+        target = float(film.get("target_seconds", 40))
+        rate = total_all = sum(len(w.split()) for w in lines)
+        rate = total_all / target if target else 0
+        if not (3.9 <= rate <= 4.8):
+            fails.append(f"{rate:.2f} words/s over {target:.0f}s: the dense register measures 4.33-4.39")
+        if len(lines) < 15:
+            fails.append(f"{len(lines)} lines: a dense film wants 15 or more")
+        if total_all < 120:
+            fails.append(f"{total_all} words: a dense film of this length wants 120 or more")
+        for i, g in enumerate(gaps):
+            if g > 0.9:
+                fails.append(f"gap after line {i + 1}: {g:.2f}s -- dense films never stop for longer than 0.9s")
+        if lines and lines[-1].strip().endswith("?"):
+            fails.append("the last line is a question; the lane states the consequence instead")
+        return fails, total_all
 
     # 1. the shape of the thing: nine to eleven spoken lines (the reference talker has nine).
     if not (9 <= len(lines) <= 11):
