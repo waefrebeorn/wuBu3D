@@ -1169,6 +1169,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
        tools that read \"the last number is want\" -- plancheck reclassified eight correct cutaways
        as behind-the-lens. Weather is a property of the shot, not of the camera, so it gets its
        own array and nothing positional moves. */
+    fprintf(o, "#define TOON_HAS_RAIN 1\n");
     fprintf(o, "static const int TOON_RAIN[%d] = {", f->nshots);
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].rain);
     fprintf(o, " };\n\n");

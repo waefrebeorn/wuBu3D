@@ -59,6 +59,7 @@ static const ToonMotive TOON_MOTIVE[18] = {
     { "NAME", "the last frame: the red lens gone, the lamp behind it showing, the sign lit beside it" },
 };
 
+#define TOON_HAS_RAIN 1
 static const int TOON_RAIN[18] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1 };
 
 static const ToonShot TOON_SHOT[18] = {

@@ -368,6 +368,11 @@ int main(int argc, char **argv)
         FilmShot drawn_shot = fs;
         film_set_lamp(sh->lamp);
         film_set_train(sh->train_x10, sh->train_two);
+#ifdef TOON_HAS_RAIN
+        film_set_wet((fr.shot < (int)(sizeof TOON_RAIN / sizeof TOON_RAIN[0])) ? TOON_RAIN[fr.shot] : 0);
+#else
+        film_set_wet(0);
+#endif
         film_set_car(sh->car_x);
         film_set_stand(sh->stand_on);
 #ifdef TOON_HAS_COVER
@@ -649,11 +654,12 @@ int main(int argc, char **argv)
                checked against. */
             static int rain_env = -1;
             if (rain_env < 0) { const char *e = getenv("WU_RAIN"); rain_env = (e && e[0] == '1') ? 1 : 0; }
-#ifdef TOON_RAIN
+#ifdef TOON_HAS_RAIN
             int rain_shot = (fr.shot < (int)(sizeof TOON_RAIN / sizeof TOON_RAIN[0])) ? TOON_RAIN[fr.shot] : 0;
 #else
             int rain_shot = 0;
 #endif
+            if (getenv("WU_WET_DEBUG") && k == k0) fprintf(stderr, "wet-debug shot %d rain %d env %d\n", fr.shot, rain_shot, rain_env);
             if (rain_shot > 0 || rain_env) film_post_rain(&f, t, 0.55f);
         }
         if (fade_in > 0.0f && t < fade_in) fk = t / fade_in;

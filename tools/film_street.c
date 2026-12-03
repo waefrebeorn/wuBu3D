@@ -139,6 +139,8 @@ static int g_rail_two = 0;
 
 void film_set_lamp(int state)          { g_rail_lamp = state; }
 void film_set_train(int x10, int two)  { g_rail_train_x10 = x10; g_rail_two = two; }
+static int g_wet = 0;
+void film_set_wet(int wet) { g_wet = wet; }   /* rain makes the ground a mirror, not just a surface */
 
 static void disc_emit(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
 {
@@ -347,6 +349,30 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            /* PUDDLES. Rain drawn on the lens but not on the ground reads as scratches over a dry
+               shot. These are flat pale quads on the ballast -- they catch the key and the practicals
+               and read as standing water, which is the cheapest honest wet ground this renderer can
+               do. Shaded, not emissive: a puddle is a reflection of the sky, not a lamp. */
+            if (g_wet) {
+                const float water[3] = { 0.62f, 0.68f, 0.80f };
+                struct { float x, z, w, d; } pud[] = {
+                    { -1.90f, 2.55f, 1.30f, 0.70f }, { -0.20f, 2.20f, 0.95f, 0.55f },
+                    {  1.35f, 2.60f, 0.80f, 0.45f }, { -3.10f, 2.35f, 1.10f, 0.60f },
+                    {  0.60f, 3.05f, 0.70f, 0.40f }, { -2.65f, 3.15f, 0.60f, 0.34f },
+                };
+                for (int i = 0; i < (int)(sizeof pud / sizeof pud[0]); ++i) {
+                    V3 q[4] = { v3(pud[i].x - pud[i].w, 0.015f, pud[i].z - pud[i].d),
+                                v3(pud[i].x + pud[i].w, 0.015f, pud[i].z - pud[i].d),
+                                v3(pud[i].x + pud[i].w, 0.015f, pud[i].z + pud[i].d),
+                                v3(pud[i].x - pud[i].w, 0.015f, pud[i].z + pud[i].d) };
+                    tex_quad(f, cam, &s->road_tex, q, v3(0, 1, 0), water, 1);
+                }
+                /* a lit ripple under the standard lamp: one small bright ring folded into a quad */
+                V3 rq[4] = { v3(2.28f, 0.017f, 1.46f), v3(2.92f, 0.017f, 1.46f),
+                             v3(2.92f, 0.017f, 1.98f), v3(2.28f, 0.017f, 1.98f) };
+                tex_quad(f, cam, &s->road_tex, rq, v3(0, 1, 0), (const float[3]){ 0.90f, 0.86f, 0.72f }, 1);
+            }
+
             /* the two practicals whose light the rig emits: a canopy pendant over the bench and a
                standard lamp by the board. The glass is an emissive quad so the source is in shot. */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-3.85f, 2.62f, -1.55f), v3(0.05f, 0.36f, 0.05f), iron, 1);
