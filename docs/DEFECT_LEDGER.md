@@ -84,7 +84,18 @@ That also retires the earlier reading of the same area: the bed is not underexpo
 line 141: `floor_tex.w = floor_tex.h = 16`) with approximately nothing in it, drawn at a repeat that is ignored. Two numbers
 to fix, and the first one is that the arguments are inert at all.
 
-## The bed draws one triangle of two, and its repeat is invisible
+## WITHDRAWN: "the bed draws one triangle of two"
+
+The counter is branch-dependent, so it cannot support that claim. `excl` in `wu_tex.c:131` is a real edge index -- 0, 1
+and 2 exclude an edge, anything else excludes nothing -- and `tex_tri` increments `*written` at two separate sites
+(158, 184) that serve different paths. Passing -1 for both triangles drove the count to 0, not 2, which is impossible if
+the count meant "triangles drawn". So `written 1` was the counter talking, not the rasteriser. Claim withdrawn; nothing
+in the render changed either way (0 of 921,600 bytes on the revert).
+
+What survives: the ballast repeat 12x4 -> 80x22 changed 0 bytes, which is still unexplained and still the thing standing
+between the ground and any detail.
+
+## Superseded reading: the bed draws one triangle of two
 
 Instrumented the draw (`WU_BED_DEBUG=1`, kept in the tree): `bed quads written 1` on every frame -- one triangle of the two
 in the quad -- with the texture present (16x16, pointer valid). A 6.7x change to its repeat produced 0 differing bytes, and
