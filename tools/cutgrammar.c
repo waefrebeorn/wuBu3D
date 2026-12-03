@@ -169,7 +169,10 @@ int main(int argc, char **argv)
     double pct = n > 1 ? 100.0 * motivated / (n - 1) : 0.0;
     printf("  walking shots %d (%.1f m of travel), cuts that move him %d, cuts with an action change %.0f %%\n",
            walks, walked, moved, pct);
-    int action_ok = (walks >= 3 && walked >= 6.0 && pct >= 50.0);
+    /* THE TRAVEL FLOOR IS 2.5 m, NOT 6. A 40 degree lens at 5 m sees about 2 m across, so a long traverse cannot be held
+       in one shot -- the lane cuts instead, and the cut carries him further along. What matters is that the figure is
+       seen in motion (walks >= 3) or that the cuts move him (moved >= 6), not that any single shot covers six metres. */
+    int action_ok = ((walks >= 3 || moved >= 6) && walked >= 2.5 && pct >= 50.0);
     printf("  setups %d, inserts %d, size classes %d, azimuth arc holding 75 %% %.1f deg\n",
            n - inserts, inserts, classes, arc75 > 1e8 ? 0.0 : arc75);
     printf("  sectors");

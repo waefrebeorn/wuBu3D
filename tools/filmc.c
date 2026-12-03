@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #ifndef PI
 #define PI 3.14159265358979323846
@@ -287,7 +288,7 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
        from a man whose head is at 1.92 m and the crown came out above the top edge -- the frame at 16 s was a torso with
        the top of the skull cut off. The look rises with the class, and the class stops at 1.30 so the figure always has
        headroom. */
-    if (frac > 1.30) frac = 1.30;
+    if (frac > 1.15) frac = 1.15;
     double d = dist_for_size(frac);
     double a = ang_deg * PI / 180.0;
     eye[0] = (float)(mark_x + d * sin(a));
@@ -296,7 +297,10 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
     eye[1] = (float)(1.02 + 0.10 * d);
     if (eye[1] > 1.55f) eye[1] = 1.55f;
     look[0] = mark_x;
-    look[1] = (float)(frac >= 0.95 ? 1.30 : 0.96);
+    /* THE EYES ARE WHAT A CLOSE-UP IS FOR. Aiming at 1.30 m put the chest at the centre of a 1.30 class and the head went
+       off the top edge -- the frame at 14 s was a torso with the eyes cut in half. The aim rises with the class: waist at
+       0.96 for a wide, chest at 1.30 for a medium, chin at 1.62 for a close, so the head always has the upper third. */
+    look[1] = (float)(frac >= 1.00 ? 1.62 : (frac >= 0.80 ? 1.30 : 0.96));
     look[2] = mark_z;
     *want = (float)frac;
 }
@@ -361,6 +365,46 @@ static int load_lines_file(Film *f, const char *path)
     }
     fclose(fh);
     return n;
+}
+
+/* THE CAPTIONS ARE THE MEASUREMENT. Every word keeps the onset and end whisper measured on the voice track, unchanged:
+   a caption that is interpolated across a line is a caption that is not on the audio, and that is exactly what the last
+   build shipped. The only edit made here is typographic -- whisper writes "8" where the line says "eight", so a token
+   that is all digits is replaced by the word for that number. Nothing else about the track is touched. */
+static const char *digit_word(const char *w)
+{
+    static const char *one[] = { "ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN",
+                                 "ELEVEN","TWELVE","THIRTEEN","FOURTEEN","FIFTEEN","SIXTEEN","SEVENTEEN","EIGHTEEN","NINETEEN" };
+    static const char *tens[] = { "", "", "TWENTY","THIRTY","FORTY","FIFTY","SIXTY","SEVENTY","EIGHTY","NINETY" };
+    int all = 1;
+    for (const char *q = w; *q; ++q) if (*q < '0' || *q > '9') { all = 0; break; }
+    if (!all || !*w) return NULL;
+    int n = atoi(w);
+    static char buf[32];
+    if (n < 20) return one[n];
+    if (n < 100) {
+        int t = n / 10, u = n % 10;
+        if (u == 0) return tens[t];
+        snprintf(buf, sizeof buf, "%s-%s", tens[t], one[u]);
+        return buf;
+    }
+    return NULL;
+}
+
+/* THE CAPTIONS ARE THE MEASUREMENT. Each word keeps the onset and end whisper measured on the voice track, unchanged.
+   Two attempts to "improve" this made it worse: interpolating the words across a line moved every caption off its onset,
+   and pairing the script's words against the ASR borrowed spans and put five words on the same timestamp. The track is
+   the machine's reading of the actual audio, typographically cleaned: a numeral is written as its word. Nothing else is
+   touched, so a caption is on the audio by construction rather than by hope. */
+static void align_words_to_script(Film *f)
+{
+    for (int i = 0; i < f->nbeats; ++i) {
+        Beat *b = &f->beats[i];
+        for (int k = 0; k < b->nwords; ++k) {
+            const char *sp = digit_word(b->words[k].w);
+            if (sp) snprintf(b->words[k].w, sizeof b->words[k].w, "%s", sp);
+        }
+    }
 }
 
 static int load_words_file(Film *f, const char *path)
@@ -730,7 +774,30 @@ static void make_shots(Film *f)
                 s->want = -1.0f;                    /* the opt-out the framing guard reads */
                 snprintf(s->kind, sizeof s->kind, "%s", "insert");
             } else {
-                cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+                /* A WALK HAS TO FIT IN THE FRAME. plancheck (tools/plancheck.c) caught five shots whose subject left the
+                   picture mid-move: at 5 m the lens sees about 2 m across, and the plan walked him 2.5 m. The camera now
+                   aims at the middle of the walk and backs off until the lens holds 1.6x the distance he travels. */
+                double wl = 0.0;
+                if (q->has_to) {
+                    double dx = q->to[0] - q->mark[0], dz = q->to[1] - q->mark[1];
+                    wl = sqrt(dx * dx + dz * dz);
+                }
+                if (wl > 0.05) {
+                    double mx = 0.5 * (q->mark[0] + q->to[0]);
+                    double mz = 0.5 * (q->mark[1] + q->to[1]);
+                    cam_at((float)mx, (float)mz, q->ang, q->size, s->eye, s->look, &s->want);
+                    double d = sqrt(pow(s->eye[0] - mx, 2) + pow(s->eye[2] - mz, 2));
+                    double need = 3.9 * wl;
+                    if (need > d && d > 1e-3) {
+                        double k2 = need / d;
+                        s->eye[0] = (float)(mx + (s->eye[0] - mx) * k2);
+                        s->eye[2] = (float)(mz + (s->eye[2] - mz) * k2);
+                        s->eye[1] = (float)(1.20 + 0.05 * need);
+                        s->want = (float)(2.637 / need);
+                    }
+                } else {
+                    cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+                }
                 snprintf(s->kind, sizeof s->kind, "%s", "portrait");
             }
             s->line = i;
@@ -849,8 +916,11 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(argv[i], "--check")) only_check = 1;
     }
-    if (words && load_words_file(f, words) == 0)
-        fprintf(stderr, "filmc: warning: %s gave no words to any line\n", words);
+    if (words) {
+        int nw = load_words_file(f, words);
+        if (nw > 0) align_words_to_script(f);
+        else fprintf(stderr, "filmc: warning: %s gave no words to any line\n", words);
+    }
     timeline(f, seconds);
     make_shots(f);
     run_checks(f);
