@@ -214,3 +214,27 @@ a diagonal seam in any large floor. (2) Where the visible ground band actually c
 Cut rate is not what makes my films read wrong: the genre spans 1.26-4.53 s per shot and mine sit inside it. What
 it has that mine did not: a locked or deliberately placed camera, a body that performs, and cuts to the object the
 line names.
+
+## Fixed this pass: tiling, the ground, and the contact shadow
+
+**Textures could not tile at all.** `tex_sample` clamped at both edges, so any uv past 1.0 read the edge texel: the ballast
+bed was tiled 14 times across a 4 m slab and sampled one colour everywhere. Proof: +-64/255 of grain in the tile moved the
+rendered standard deviation inside the bed by 0.2. After wrapping the out-of-range part only (so every existing 0..1 texture
+stays bit-identical) the same measurement moves 40.37 -> 47.72.
+
+**The ground's checkerboard was the sampler aliasing, not the shadow map, the tiles or z-fighting.** Eliminated in order:
+flat-grey texture in the same slot removed the pattern entirely (so it was the texture), bias 0.060 -> 0.200 changed nothing,
+bed raised 0.226 -> 0.248 changed nothing, one tile removed it (but also removed the bed from the crop, so that test was
+confounded and was not used). With no mip pyramid a fine grain at a grazing angle is below the pixel footprint and turns into
+moiré. Until the sampler gets mips the ground carries low-frequency blotches: nothing above the pixel scale, nothing to alias.
+
+**The contact shadow existed and was never switched on.** `g_planar_shadow` was initialised to 0 and set from nowhere, so no
+character in any film ever stood on its own shadow. Two further faults once enabled: it painted an opaque polygon in a colour
+derived from `darkness` (68,70,75 on a floor near 40 -- the "shadow" was *lighter* than the platform and read as a pale plank
+across his legs), and it was handed `stand_on + 0.002` where `stand_on` is a **flag, not a height**, putting the plane at
+y = 1.002 and the silhouette across his hips at hand height. Now: alpha-blended darkening at the cast's own `pa.y`, stretch
+clamped to 2 m so a grazing key cannot blow the silhouette out to four times his height, and WU_NO_PLANAR / WU_PLANAR_DEBUG
+left in for bisecting.
+
+**And the "black band" I spent the longest on was the caption's own outline** in rows 908-984: it survived hiding the set AND
+hiding the actor, and zooming showed the black in the type. Recorded so it is not chased again.

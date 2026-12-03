@@ -1,6 +1,7 @@
 /* wu_shadow implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shadow.h"
+#include <stdio.h>
 #include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
 
@@ -107,28 +108,44 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
        It looked like a modelling defect for a long time and was this. A low sun genuinely does cast a long shadow, but
        an unclipped projection is not a long shadow, it is a runaway one -- so below a grazing angle the shadow is
        dropped rather than drawn wrong. */
-    if (fabsf(ly) < 0.20f) return 0;
+    if (fabsf(ly) < 0.30f) return 0;
     float d = clampf(darkness, 0.0f, 1.0f);
     /* The old palette interpolated 22 -> 8, so `darkness` moved the shadow between two shades of nearly black: on the
        film's bright floor (254,236,231) it was a 93% darkening and read as a hole punched in the ground, and lowering
        darkness changed nothing because both ends of the ramp were dark. A shadow is the floor with the key removed, not
        a fixed black polygon, so the ramp starts high and darkness pulls it down. */
-    uint8_t col[3] = {(uint8_t)(104.0f * (1.0f - d) + 10.0f * d),
-                      (uint8_t)(106.0f * (1.0f - d) + 11.0f * d),
-                      (uint8_t)(116.0f * (1.0f - d) + 14.0f * d)};
+    /* A SHADOW IS A DARKENING, NOT A FILL. This painted an opaque polygon in a colour chosen from `darkness`, which is
+       only right on the bright floors it was tuned against: on the rail platform the "shadow" came out at (68,70,75)
+       against a floor near 40, so the character's contact shadow rendered as a pale grey plank lying across his legs.
+       Darkness now scales the blend alpha and the colour stays near black, so whatever the floor is, the shadow is
+       darker than it. Measured on the frame before: the plank was the shadow, not a prop. */
+    uint8_t col[3] = { 26, 27, 32 };
+    int salpha = (int)(255.0f * d);
+    if (salpha < 8) salpha = 8;
     int drawn = 0;
     for (int i = 0; i < m->n; ++i) {
         V3 p[4];
         for (int k = 0; k < 4; ++k) {
             V3 w = m4_point(xf, m->q[i].v[k]);
+            /* A PROJECTION IS NOT A LONG SHADOW. Below a grazing angle 1/ly blows the silhouette out to many times the
+               object's height: at ly = 0.22 the character's shadow came out four and a half times his own height and
+               rendered as a black puddle lying across his hips. The stretch is clamped to two metres, which keeps the
+               shadow reading as contact and lets the shadow MAP own anything longer. */
             float t = (plane_y - w.y) / ly;
+            if (t < -2.0f) t = -2.0f;
+            if (t > 2.0f) t = 2.0f;
             p[k] = v3(w.x + light_dir.x * t, plane_y, w.z + light_dir.z * t);
             /* lift toward the light a hair so the silhouette wins the depth test against its own floor */
             p[k].y += 1e-3f;
         }
+        if (getenv("WU_PLANAR_DEBUG") && i < 2) {
+            float sx, sy, sz;
+            cam_project(cam, cam_view(cam, p[0]), &sx, &sy, &sz);
+            fprintf(stderr, "planar tri %d: world y %.3f screen (%.0f,%.0f) viewz %.2f plane_y %.3f\n", i, p[0].y, sx, sy, sz, plane_y);
+        }
         /* unlit, two-sided: a shadow has no shading of its own */
-        shade_tri_x(f, cam, p[0], p[1], p[2], v3(0, 1, 0), col, 255, 1, 1);
-        shade_tri_x(f, cam, p[0], p[2], p[3], v3(0, 1, 0), col, 255, 1, 1);
+        shade_tri_x(f, cam, p[0], p[1], p[2], v3(0, 1, 0), col, salpha, 1, 1);
+        shade_tri_x(f, cam, p[0], p[2], p[3], v3(0, 1, 0), col, salpha, 1, 1);
         drawn++;
     }
     return drawn;

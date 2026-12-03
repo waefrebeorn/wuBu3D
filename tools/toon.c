@@ -32,7 +32,15 @@ the failure mode; the envelope is measured, so it does both.
    key these lenses use, the projection is a wide rectangle lying behind the feet -- a grey slab on the pavement, which is
    what "odd lighting" looked like in the render. The contact blob does the grounding the silhouette was there for, and the
    set's own shadow map still handles anything with a real footprint. Set to 1 to bring the projection back. */
-static int g_planar_shadow = 0;
+/* CONTACT SHADOWS, ON. shadow_planar existed and was called from exactly nowhere: g_planar_shadow was initialised to 0 and
+   no code path ever set it, so no character in any film ever stood on its own shadow -- which is most of why the cast reads
+   as a cut-out pasted on the plate. It was also pinned to y = 0.004, i.e. 4 mm off the floor, which is why it was probably
+   left off: on a set whose floor is at 0.226 the projected silhouette was buried inside the platform. The plane now comes
+   from the set's own stand_y, and WU_NO_PLANAR remains for bisecting. */
+/* pa.y IS THE FLOOR, and `stand_on` is a flag, not a height. Passing stand_on + 0.002 put the plane at y = 1.002, so the
+   character's projected silhouette lay across his hips at hand height -- which I first read as a modelling defect and then as
+   a broken projection. The plane is the cast's own feet. */
+static int g_planar_shadow = 1;
 
 #include "../src/wu_text.h"
 #include "film_light.h"
@@ -702,11 +710,11 @@ int main(int argc, char **argv)
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f)
-                if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, 0.004f, 0.30f);
+                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, pa.y + 0.002f, 0.38f);
             V3 vb_ = cam_view(&c, v3(pb.x, 0.9f, pb.z));
             cam_project(&c, vb_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f)
-                if (g_planar_shadow) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, 0.004f, 0.30f);
+                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, pb.y + 0.002f, 0.38f);
         }
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));

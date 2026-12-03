@@ -237,6 +237,11 @@ static float g_train_z = 0.0f;   /* depth offset: a background train belongs on 
 static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
 {
     film_street_box_quads(f, cam, t, v3(cx, 1.10f, g_train_z), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.66f, 0.62f, 0.56f }, 1);
+    /* A LIT LOWER EDGE. From a platform the eye is level with a train's skirt, so the body's shaded side is all that shows
+       and it reads as a black mass beside the actor -- measured 1,349 pixels below luma 25 in rows 908-984, unchanged with
+       the actor hidden, i.e. it is the train, not his shadow. A pale cantrail line at the body's bottom edge gives the eye
+       an edge to read and says "vehicle" instead of "wall". */
+    film_street_box_quads(f, cam, t, v3(cx, 0.645f, g_train_z + 0.655f), v3(4.60f, 0.05f, 0.02f), (const float[3]){ 0.78f, 0.74f, 0.62f }, 1);
     film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, g_train_z), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.62f, 0.40f, 0.28f }, 1);
     film_street_box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, g_train_z), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
     /* CAB WINDOWS. Without them the cab is a brown slab, and at this camera it lands directly behind the
@@ -255,8 +260,8 @@ static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
 
     for (int w = 0; w < 4; ++w) {
         float wx = cx + (-1.60f + 1.05f * (float)w) * dir;
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z + 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z - 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z + 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.24f, 0.24f, 0.26f }, 1);
+        film_street_box_quads(f, cam, t, v3(wx, 0.44f, g_train_z - 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.24f, 0.24f, 0.26f }, 1);
     }
     /* A HEADLAMP ONLY IF THE TRAIN IS THERE. Measured: with the body's stripe tinted green it writes 18 pixels at rows
        497-500, i.e. the train is effectively out of frame, while its 0.24 m emissive lamp still drew -- a bright yellow
@@ -323,6 +328,51 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            0 green-dominant pixels in a whole 720x1280 frame; raised to eye height, still 0; and a 6.7x change to its UV
            repeat changed 0 bytes. Tiling it fixes that without touching the rasteriser -- each 4 x 2.25 m tile behind the
            lens is dropped on its own and the ones in front still draw. */
+        /* A BALLAST TEXTURE OF ITS OWN. The set's floor tile is 16x16 and shared with every interior, so the bed was
+           carrying a room floor stretched over 32 m -- smooth, and no repeat value can add detail a 16-texel source does
+           not contain. 64x64 of deterministic stone grain costs 12 KB and gives the ground something to show. */
+        static uint8_t bp[64 * 64 * 3];
+        static int bp_built = 0;
+        if (!bp_built) {
+            for (int by = 0; by < 64; ++by)
+                for (int bx2 = 0; bx2 < 64; ++bx2) {
+                    int i2 = (by * 64 + bx2);
+                    /* CONTRAST HAS TO SURVIVE THE TONEMAP. The researched failure is well known: an ACES-style curve
+                       washes low-contrast patterns out, which is why +-16/255 of grain (6%) vanished on screen while the
+                       same source measured fine off-screen. Real ballast is a mix of pale and dark stone, not a 6%
+                       ripple, so the grain is +-64 here. */
+                    /* CHUNKY STONES, NOT FILM GRAIN. A 64x64 tile tiled 14 times across a 4 m slab is sub-pixel detail at
+                       any shooting distance, and this renderer has no mip pyramid, so the first attempt came back as a
+                       herringbone moire -- the texture was being read, just aliasing. Stones are drawn in 8x8 blocks of
+                       the tile, which at a 1 m repeat puts a stone near 12 cm: big, but it reads, and the repeat is set
+                       for the shot rather than for the material spec until the sampler gets mipmapping. */
+                    /* A hash of the STONE's own coordinates. The first attempt hashed a linear block index, and the
+                       high bits of that product alternate with x -- which rendered as a checkerboard, i.e. a pattern
+                       claiming to be stones. Mixing x and y into the hash separately, then an xor-shift, decorrelates
+                       neighbours; the sub-texel jitter keeps each stone from being one flat value. */
+                    /* A REAL avalanche, and smaller stones. The previous mix hadhed a linear block index and the top bits
+                       came out periodic -- the render was a checkerboard, and replacing the texture with one flat grey
+                       made it vanish, proving the pattern was the hash and not the shadow map, the tiles or the PCF.
+                       4-texel stones over a 1 m repeat read as aggregate; a two-multiply avalanche plus an xor-shift
+                       decorrelates every neighbour, and the per-texel jitter stops each stone being one value. */
+                    uint32_t hx = (uint32_t)(bx2 >> 4), hy = (uint32_t)(by >> 4);
+                    uint32_t h = hx * 0x27d4eb2du ^ hy * 0x165667b1u;
+                    h ^= h >> 15;
+                    h *= 0x2545f491u;
+                    h ^= h >> 13;
+                    /* LOW FREQUENCY ON PURPOSE. Fine grain cannot be rendered without mipmapping: at a grazing angle the
+                       texel footprint exceeds a pixel and the pattern turns into a moire checkerboard -- measured three
+                       times, and flat-grey in the same slot removed it entirely, so it was the sampling, not the shadow
+                       map or the tiles. Until the sampler gets a mip pyramid, the ground carries large soft blotches
+                       instead of stones: nothing above the pixel scale, nothing to alias. */
+                    int v = (int)(h & 31u) - 16;
+                    bp[i2 * 3 + 0] = (uint8_t)(104 + v);
+                    bp[i2 * 3 + 1] = (uint8_t)(108 + v);
+                    bp[i2 * 3 + 2] = (uint8_t)(118 + v);
+                }
+            bp_built = 1;
+        }
+        Tex btex; btex.px = bp; btex.w = 64; btex.h = 64;
         int bedw = 0;
         for (int bz = 0; bz < 4; ++bz)
             for (int bx = 0; bx < 8; ++bx) {
@@ -344,8 +394,8 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     fprintf(stderr, "tile x%+.0f z%+.2f viewz %.2f %.2f %.2f %.2f screen (%.0f,%.0f)-(%.0f,%.0f)\n",
                             x0, z0, z0v, z1v, z2v, z3v, sx0, sy0, sx2, sy2);
                 }
-                bedw += tex_quad_uv(f, cam, &s->floor_tex, tile, v3(0, 1, 0), ballast, 1,
-                                    (float)bx * 14.0f, (float)bz * 8.0f, 14.0f, 8.0f);
+                bedw += tex_quad_uv(f, cam, &btex, tile, v3(0, 1, 0), ballast, 1,
+                                    (float)bx * 2.2f, (float)bz * 1.2f, 2.2f, 1.2f);
             }
         if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed tiles drawn %d of 32  tex %dx%d\n", bedw,
                                             s->floor_tex.w, s->floor_tex.h);

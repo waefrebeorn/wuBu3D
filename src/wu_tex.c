@@ -37,6 +37,13 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
     float y = v * (float)t->h - 0.5f;
     if (x < 0.0f) x = 0.0f;
     if (y < 0.0f) y = 0.0f;
+    /* REPEAT ADDRESSING. The sampler clamped at both edges, so any uv beyond 1.0 read the edge texel: a floor tiled
+       14 times across a slab sampled one colour everywhere, and changing a repeat from 1.5 to 14 changed which pixels
+       clamped rather than what they showed. Measured: +-64/255 of grain in a 64x64 ballast tile moved the rendered
+       standard deviation inside the bed by 0.2 -- the texture was never being read. Wrapping the out-of-range part only
+       leaves every existing 0..1 texture bit-identical, which is the whole builder's current usage. */
+    if (x > (float)(t->w - 1) + 1e-3f) x = x - floorf(x / (float)t->w) * (float)t->w;
+    if (y > (float)(t->h - 1) + 1e-3f) y = y - floorf(y / (float)t->h) * (float)t->h;
     if (x > (float)(t->w - 1)) x = (float)(t->w - 1);
     if (y > (float)(t->h - 1)) y = (float)(t->h - 1);
     int x0 = (int)x, y0 = (int)y;
