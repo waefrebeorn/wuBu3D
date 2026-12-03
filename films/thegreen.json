@@ -1,0 +1,388 @@
+{
+  "register": "sparse",
+  "width": 720,
+  "height": 1280,
+  "night": 0,
+  "weather": "rain",
+  "logline": "A kid waits on a platform under a signal that has never changed, and the night it does, the train that answers is not on any timetable.",
+  "turn": "The doors opened on nothing, and it said my name.",
+  "beats": [
+    {
+      "line": "The signal's been red my whole life.",
+      "gap": 1.1,
+      "shots": [
+        {
+          "dur": 1.8,
+          "set": 6,
+          "pose": 0,
+          "lamp": 0,
+          "size": 0.56,
+          "ang": -30.0,
+          "mark": [
+            -1.2,
+            2.4
+          ],
+          "cue": "THE",
+          "why": "the rule stated against the thing that enforces it",
+          "rain": 0
+        },
+        {
+          "dur": 1.4,
+          "set": 6,
+          "pose": 0,
+          "lamp": 0,
+          "size": 0.40,
+          "ang": 4.0,
+          "insert": "signal",
+          "look": [
+            3.4,
+            3.22,
+            -1.8
+          ],
+          "cue": "RED",
+          "why": "the lens itself, so the green later reads as a change and not a guess",
+          "rain": 0,
+          "eye_y": 1.9,
+          "insert_h": 0.62
+        }
+      ]
+    },
+    {
+      "line": "Nobody remembers what it was watching.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 1.5,
+          "set": 6,
+          "pose": 6,
+          "lamp": 0,
+          "size": 0.65,
+          "ang": 16.0,
+          "mark": [
+            -1.0,
+            2.4
+          ],
+          "cue": "NOBODY",
+          "why": "the waiting, put on a person instead of described",
+          "rain": 0
+        },
+        {
+          "dur": 1.3,
+          "set": 6,
+          "pose": 0,
+          "lamp": 0,
+          "size": 0.40,
+          "ang": -6.0,
+          "insert": "signal",
+          "look": [
+            3.4,
+            3.22,
+            -1.8
+          ],
+          "cue": "WATCHING",
+          "why": "the lens that would light if anything ever answered",
+          "rain": 0,
+          "eye_y": 1.9,
+          "insert_h": 0.62
+        }
+      ]
+    },
+    {
+      "line": "So I wait on the ballast every night.",
+      "gap": 1.2,
+      "shots": [
+        {
+          "dur": 1.6,
+          "set": 6,
+          "pose": 3,
+          "lamp": 0,
+          "size": 0.58,
+          "ang": -14.0,
+          "mark": [
+            -2.4,
+            2.5
+          ],
+          "to": [
+            -1.7,
+            2.5
+          ],
+          "cue": "I",
+          "why": "the habit in movement: he walks the platform before he waits on it",
+          "rain": 0
+        },
+        {
+          "dur": 1.4,
+          "set": 6,
+          "pose": 6,
+          "lamp": 0,
+          "size": 0.83,
+          "ang": 25.0,
+          "mark": [
+            -1.7,
+            2.5
+          ],
+          "cue": "EVERY",
+          "why": "his face at the end of the walk, cut on the word that says he stays",
+          "rain": 0
+        }
+      ]
+    },
+    {
+      "line": "A red light means something is coming.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 1.4,
+          "set": 6,
+          "pose": 0,
+          "lamp": 0,
+          "size": 0.40,
+          "ang": 0.0,
+          "insert": "signal",
+          "look": [
+            3.4,
+            3.22,
+            -1.8
+          ],
+          "cue": "A",
+          "why": "the red lens again, held long enough to be a promise",
+          "rain": 0,
+          "eye_y": 1.9,
+          "insert_h": 0.62
+        },
+        {
+          "dur": 1.4,
+          "set": 6,
+          "pose": 3,
+          "lamp": 0,
+          "size": 0.68,
+          "ang": 18.0,
+          "mark": [
+            -1.7,
+            2.5
+          ],
+          "to": [
+            -1.3,
+            2.4
+          ],
+          "cue": "COMING",
+          "why": "he leans toward the track on the word that argues with the lens",
+          "rain": 0
+        }
+      ]
+    },
+    {
+      "line": "Tonight it went green.",
+      "gap": 1.4,
+      "shots": [
+        {
+          "dur": 1.5,
+          "set": 6,
+          "pose": 0,
+          "lamp": 1,
+          "size": 0.40,
+          "ang": 0.0,
+          "insert": "signal",
+          "look": [
+            3.4,
+            2.28,
+            -1.8
+          ],
+          "cue": "TONIGHT",
+          "why": "THE CHANGE in one frame: the bottom lens lit green where red was",
+          "rain": 0,
+          "eye_y": 1.9,
+          "insert_h": 0.62
+        },
+        {
+          "dur": 1.3,
+          "set": 6,
+          "pose": 6,
+          "lamp": 1,
+          "size": 0.86,
+          "ang": 30.0,
+          "mark": [
+            -1.3,
+            2.4
+          ],
+          "cue": "GREEN",
+          "why": "his face taking it, cut on the word that names what changed",
+          "rain": 0
+        }
+      ]
+    },
+    {
+      "line": "No timetable. Just a train.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 2.2,
+          "set": 6,
+          "pose": 0,
+          "lamp": 1,
+          "size": 0.54,
+          "ang": -20.0,
+          "mark": [
+            -1.3,
+            2.4
+          ],
+          "train": 300,
+          "cue": "TRAIN",
+          "why": "the track with the train far off in it -- the arrival as a distance",
+          "rain": 0
+        }
+      ]
+    },
+    {
+      "line": "It came in without a sound.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 1.6,
+          "set": 6,
+          "pose": 0,
+          "lamp": 1,
+          "size": 0.37,
+          "ang": 0.0,
+          "insert": "train",
+          "look": [
+            -2.6,
+            1.2,
+            -0.72
+          ],
+          "train": 30,
+          "cue": "CAME",
+          "why": "closer than the last shot and silent: the gap closes between shots",
+          "eye_y": 1.6,
+          "insert_h": 3.2
+        }
+      ]
+    },
+    {
+      "line": "It stopped at my feet.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 1.6,
+          "set": 6,
+          "pose": 0,
+          "lamp": 1,
+          "size": 0.32,
+          "ang": 0.0,
+          "insert": "train",
+          "look": [
+            -3.3,
+            1.2,
+            -0.72
+          ],
+          "train": -30,
+          "cue": "STOPPED",
+          "why": "the doors level with him: the train is at his feet, as the line says",
+          "eye_y": 1.6,
+          "insert_h": 3.2
+        },
+        {
+          "dur": 1.5,
+          "set": 6,
+          "pose": 5,
+          "lamp": 1,
+          "size": 0.94,
+          "ang": 22.0,
+          "mark": [
+            -1.3,
+            2.4
+          ],
+          "to": [
+            -1.45,
+            2.2
+          ],
+          "cue": "FEET",
+          "why": "it lands at his feet, taken on him rather than on the metal"
+        }
+      ]
+    },
+    {
+      "line": "The doors opened on nothing.",
+      "gap": 1.2,
+      "shots": [
+        {
+          "dur": 1.7,
+          "set": 6,
+          "pose": 5,
+          "lamp": 1,
+          "size": 0.56,
+          "ang": -12.0,
+          "mark": [
+            -1.3,
+            2.4
+          ],
+          "train": -30,
+          "cue": "DOORS",
+          "why": "the nothing is the shot, so the camera steps BACK to hold the whole opening -- and the size change is what makes the cut legal"
+        },
+        {
+          "dur": 1.5,
+          "set": 6,
+          "pose": 0,
+          "lamp": 1,
+          "size": 0.40,
+          "ang": 6.0,
+          "insert": "train",
+          "look": [
+            -3.3,
+            1.5,
+            -0.72
+          ],
+          "train": -30,
+          "cue": "NOTHING",
+          "why": "cut INTO the dark behind the doors, so emptiness is the subject and not a description",
+          "eye_y": 1.6,
+          "insert_h": 3.2
+        }
+      ]
+    },
+    {
+      "line": "I got on. It said my name.",
+      "gap": 1.0,
+      "shots": [
+        {
+          "dur": 1.6,
+          "set": 6,
+          "pose": 3,
+          "lamp": 1,
+          "size": 0.72,
+          "ang": -8.0,
+          "mark": [
+            -1.6,
+            2.3
+          ],
+          "to": [
+            -2.2,
+            1.9
+          ],
+          "cue": "I",
+          "why": "he steps off the ballast toward the open door"
+        },
+        {
+          "dur": 1.5,
+          "set": 6,
+          "pose": 0,
+          "lamp": 3,
+          "size": 0.36,
+          "ang": 6.0,
+          "insert": "train",
+          "look": [
+            -3.3,
+            1.4,
+            -0.72
+          ],
+          "train": -30,
+          "cue": "NAME",
+          "why": "the last frame: the red lens gone, the lamp behind it showing, the sign lit beside it",
+          "eye_y": 1.6,
+          "insert_h": 3.2
+        }
+      ]
+    }
+  ]
+}

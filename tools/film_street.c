@@ -293,6 +293,57 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             rail_lamp(f, cam, &s->road_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
         }
 
+        /* ---- PLATFORM FURNITURE ---------------------------------------------------------------
+           The reference shorts never leave ground empty: every frame has objects at human scale
+           beside the character -- a torch, a banner, a boat, a wet ladder. This set had a signal
+           and a shelter and 20 m of nothing, which is why the walks read as a figure moving
+           through a void. Everything here is a box or a quad, so it costs almost nothing. */
+        {
+            const float wood[3]  = { 0.42f, 0.30f, 0.20f };
+            const float iron[3]  = { 0.26f, 0.27f, 0.29f };
+            const float boards[3] = { 0.50f, 0.44f, 0.34f };
+            /* bench, facing the track */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.46f, 1.92f), v3(1.10f, 0.07f, 0.34f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.74f, 1.72f), v3(1.10f, 0.42f, 0.06f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-1.86f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
+            /* timetable board on two posts, angled toward the platform */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(0.50f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(1.60f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
+            {
+                /* a paper timetable on the board: a pale panel with dark rules */
+                V3 tp[4] = { v3(0.62f, 1.20f, 1.815f), v3(1.48f, 1.20f, 1.815f),
+                             v3(1.48f, 1.62f, 1.815f), v3(0.62f, 1.62f, 1.815f) };
+                tex_quad(f, cam, &s->road_tex, tp, v3(0, 0, 1), (const float[3]){ 2.6f, 2.5f, 2.2f }, 1);
+                for (int r = 0; r < 5; ++r) {
+                    float y = 1.28f + 0.062f * (float)r;
+                    V3 ln[4] = { v3(0.70f, y, 1.812f), v3(1.40f, y, 1.812f),
+                                 v3(1.40f, y + 0.016f, 1.812f), v3(0.70f, y + 0.016f, 1.812f) };
+                    tex_quad(f, cam, &s->road_tex, ln, v3(0, 0, 1), (const float[3]){ 0.30f, 0.30f, 0.34f }, 1);
+                }
+            }
+            /* luggage: two cases and a bag, at the foot of the board */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, 2.16f), v3(0.52f, 0.38f, 0.26f), (const float[3]){ 0.34f, 0.26f, 0.20f }, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, 2.16f), v3(0.42f, 0.28f, 0.22f), (const float[3]){ 0.40f, 0.31f, 0.22f }, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.05f, 0.16f, 2.06f), v3(0.34f, 0.32f, 0.28f), (const float[3]){ 0.22f, 0.26f, 0.34f }, 1);
+            /* the platform fence behind everything, and its rail */
+            for (int i = 0; i < 9; ++i) {
+                float fx = -6.40f + 1.02f * (float)i;
+                film_street_box_quads(f, cam, &s->wall_tex, v3(fx, 0.48f, 1.34f), v3(0.08f, 0.96f, 0.08f), iron, 1);
+            }
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            /* a litter bin, and the catenary wire over the track so the sky is not empty either */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-0.55f, 0.36f, 2.12f), v3(0.30f, 0.72f, 0.30f), iron, 1);
+            {
+                V3 w1[4] = { v3(-9.0f, 4.60f, -0.72f), v3(9.0f, 4.55f, -0.72f),
+                             v3(9.0f, 4.51f, -0.72f), v3(-9.0f, 4.56f, -0.72f) };
+                tex_quad(f, cam, &s->road_tex, w1, v3(0, 1, 0), (const float[3]){ 0.55f, 0.55f, 0.60f }, 1);
+                film_street_box_quads(f, cam, &s->wall_tex, v3(5.20f, 2.30f, -1.86f), v3(0.10f, 4.60f, 0.10f), iron, 1);
+            }
+        }
+
         film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
         film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
@@ -304,7 +355,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             float tx = (float)g_rail_train_x10 * 0.1f;
             if (g_rail_two) {
                 rail_train(f, cam, &s->floor_tex, 1.10f, -1.0f);
-                rail_train(f, cam, &s->floor_tex, -3.30f, 1.0f);
+                rail_train(f, cam, &s->floor_tex, -2.12f, 1.0f);
             } else {
                 rail_train(f, cam, &s->floor_tex, tx, 1.0f);
             }
@@ -321,7 +372,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            passes, so the set has to BE the four hundred: a wall of crates where the back wall used to be, plus
            a spill across the floor. Heights, depth and yaw come from index tables, never rand(), because a
            cartoon has to render the same pixels on every machine and every re-take. */
-        static const float col_x[9] = { -3.30f, -2.45f, -1.60f, -0.75f, 0.10f, 0.95f, 1.80f, 2.65f, 3.50f };
+        static const float col_x[9] = { -2.12f, -2.45f, -1.60f, -0.75f, 0.10f, 0.95f, 1.80f, 2.65f, 3.50f };
         static const int   col_h[9] = { 1, 2, 2, 1, 2, 2, 1, 2, 1 };
         /* Two rows deep and no taller than the 3 m ceiling: the first version stacked six crates and the pile
            grew through the roof, which reads as a broken set rather than as a hoard. */

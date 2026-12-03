@@ -135,3 +135,60 @@ void film_post_fade(Frame *f, float k)
     size_t n = (size_t)f->w * f->h * 3;
     for (size_t i = 0; i < n; ++i) f->rgb[i] = (uint8_t)((float)f->rgb[i] * k);
 }
+
+/* RAIN, DRAWN NOT SIMULATED. The reference shorts make weather a character: in the 146 s Roblox
+   story the whole second half is rain and it does more for the picture than any camera move.
+   Geometry rain (thousands of quads) would cost more than the frame; this is a screen-space
+   pass over the graded buffer, so it costs one blend per streak. Each streak owns a phase and a
+   speed from a hash of its index, so the same rain falls at the same places every render --
+   no rand(), and two runs of the same frame are identical. */
+static uint32_t rain_hash(uint32_t a)
+{
+    a ^= a >> 16; a *= 0x7feb352dU; a ^= a >> 15; a *= 0x846ca68bU; a ^= a >> 16;
+    return a;
+}
+
+void film_post_rain(Frame *f, double t, float amount)
+{
+    if (!f || !f->rgb || amount <= 0.0f) return;
+    int w = f->w, h = f->h;
+    int n = (int)(amount * (float)(w * h) / 2600.0f);
+    if (n > 1400) n = 1400;
+    /* WET IS A GRADE, NOT JUST STREAKS. In the reference the rain changes the colour of everything
+       under it -- the ground goes cool and dark, the distance washes out. Doing it here keeps the
+       weather in one place: the same flag that draws the rain also wets the frame. */
+    size_t npx = (size_t)w * (size_t)h;
+    for (size_t i = 0; i < npx; ++i) {
+        uint8_t *q = &f->rgb[i * 3];
+        q[0] = (uint8_t)((float)q[0] * 0.87f);
+        q[1] = (uint8_t)((float)q[1] * 0.90f);
+        q[2] = (uint8_t)((float)q[2] * 0.95f + 6.0f);
+    }
+    const float lenf = 0.075f;               /* streak length as a fraction of frame height */
+    for (int i = 0; i < n; ++i) {
+        uint32_t h1 = rain_hash((uint32_t)i * 2654435761u + 12345u);
+        uint32_t h2 = rain_hash((uint32_t)i * 40503u + 977u);
+        uint32_t h3 = rain_hash((uint32_t)i * 2246822519u + 7u);
+        float x = (float)(h1 >> 8) / 16777216.0f * (float)w;
+        float y0 = (float)(h2 >> 8) / 16777216.0f;
+        float speed = 0.55f + 0.75f * ((float)(h3 >> 8) / 16777216.0f);   /* frame heights per second */
+        float len = lenf * (float)h * (0.55f + 0.9f * ((float)(h3 & 255) / 255.0f));
+        float yy = (float)h * (y0 + (float)t * speed);
+        yy = fmodf(yy, (float)h + 2.0f * len) - len;                      /* wrap above the frame */
+        float dx = -0.20f * len;                                          /* slant: wind from the left */
+        float alpha = 0.55f;                                              /* per streak, over the graded RGB */
+        for (float s2 = 0.0f; s2 < len; s2 += 1.0f) {
+            float px = x + dx * (s2 / len);
+            float py = yy + s2;
+            int ix = (int)px, iy = (int)py;
+            if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
+            float taper = 1.0f - fabsf(s2 / len - 0.5f) * 1.4f;           /* bright middle, soft ends */
+            if (taper <= 0.0f) continue;
+            float a2 = alpha * taper;
+            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * 3];
+            q[0] = (uint8_t)((float)q[0] * (1.0f - a2) + 236.0f * a2);
+            q[1] = (uint8_t)((float)q[1] * (1.0f - a2) + 240.0f * a2);
+            q[2] = (uint8_t)((float)q[2] * (1.0f - a2) + 255.0f * a2);
+        }
+    }
+}

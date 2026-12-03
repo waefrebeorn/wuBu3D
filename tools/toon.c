@@ -643,6 +643,19 @@ int main(int argc, char **argv)
 
         /* NO FADE IN: the first frame must be the picture, not black -- a muted autoplay feed shows that frame first. */
         float fade_in = 0.0f, fade_out = 0.5f, fk = 1.0f;
+        {
+            /* WEATHER. WU_RAIN=1 turns the screen-space rain pass on for the whole film; the plan
+               field that scopes it per shot is not wired yet, and this is the switch the frames were
+               checked against. */
+            static int rain_env = -1;
+            if (rain_env < 0) { const char *e = getenv("WU_RAIN"); rain_env = (e && e[0] == '1') ? 1 : 0; }
+#ifdef TOON_RAIN
+            int rain_shot = (fr.shot < (int)(sizeof TOON_RAIN / sizeof TOON_RAIN[0])) ? TOON_RAIN[fr.shot] : 0;
+#else
+            int rain_shot = 0;
+#endif
+            if (rain_shot > 0 || rain_env) film_post_rain(&f, t, 0.55f);
+        }
         if (fade_in > 0.0f && t < fade_in) fk = t / fade_in;
         if (total - t < fade_out) fk = (total - t) / fade_out;
         film_post_fade(&f, fk);

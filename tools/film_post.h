@@ -25,3 +25,4 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
 void film_post_fade(Frame *f, float k);
 
 #endif
+void film_post_rain(Frame *f, double t, float amount);

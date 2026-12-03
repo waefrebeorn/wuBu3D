@@ -163,6 +163,16 @@ int main(int argc, char **argv)
             continue;
         }
 
+        /* A CUTAWAY IS NOT ABOUT THE ACTOR. An insert aims the lens at the object, and the previous
+           shot's mark is still in the row so the story position survives the cut; projecting the
+           actor then reports "behind the lens" for a frame that is correct by design. If the look
+           point is more than 1.5 m from the mark, this shot photographs something else -- say so
+           and test nothing else about the actor. */
+        float ldx = look.x - ax, ldz = look.z - az;
+        if (sqrtf(ldx * ldx + ldz * ldz) > 1.5f) {
+            printf("shot %2d  cutaway (lens on the object)\n", idx);
+            continue;
+        }
         int off = (xf < 0.18f || xf > 0.82f);
         int off2 = (xf2 < 0.10f || xf2 > 0.90f);
         int small = frac < 0.30f;

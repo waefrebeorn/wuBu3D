@@ -212,7 +212,8 @@ typedef struct {
     char cue[32];            /* the word this shot must start on, from the picture's own script */
     char why[96];            /* why the cut happens here -- the column the reference skill has and mine did not */
     int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
-    int lamp, train_x10, train_two;   /* the rail set's per-shot state: signal aspect, where the train is */
+    int lamp, train_x10, train_two;
+    int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
 } ShotPlan;
 typedef struct {
     char *line;
@@ -237,6 +238,7 @@ typedef struct {
     char kind[12];
     int night;
     int lamp, train_x10, train_two;
+    int rain;                /* weather for this shot, resolved at emit time */
 } Shot;
 
 typedef struct {
@@ -250,6 +252,7 @@ typedef struct {
     Shot *shots;
     int nshots;
     int fails;
+    int rain;                /* the document's weather: 1 when "weather" names rain */
 } Film;
 
 static void check(Film *f, int *fails, const char *fmt, ...);
@@ -640,6 +643,12 @@ static Film *film_load(const char *path)
     if (!root || root->t != J_OBJ) { fprintf(stderr, "filmc: %s is not a film object\n", path); exit(2); }
 
     Film *f = xmalloc(sizeof *f);
+    { /* WEATHER IS A FILM KEY: "weather": "rain" compiles into TOON_RAIN for every shot that does
+         not override it. The reference story's second half is rain and it carries more than any
+         camera move in it, so weather belongs to the document, not to the renderer's env. */
+        JVal *w = j_get(root, "weather");
+        f->rain = (w && w->t == J_STR && w->str && strstr(w->str, "rain")) ? 1 : 0;
+    }
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     char name[128];
@@ -675,6 +684,7 @@ static Film *film_load(const char *path)
             for (int k = 0; k < plan->n; ++k) {
                 JVal *sp = plan->items[k];
                 ShotPlan *q = &out->plan[k];
+                q->rain = -1;                     /* inherit the document's weather unless stated */
                 q->dur = j_num(sp, "dur", 1.0);
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
@@ -697,6 +707,8 @@ static Film *film_load(const char *path)
                     q->has_look = 1;
                 }
                 q->insert_h = (float)j_num(sp, "insert_h", 2.0);
+                { JVal *rq = j_get(sp, "rain");
+                  if (rq && rq->t == J_NUM) q->rain = (int)rq->num; }
                 JVal *ey = j_get(sp, "eye_y");
                 if (ey && (ey->t == J_NUM)) { q->eye_y = (float)ey->num; q->has_eye_y = 1; }
                 const char *ins = j_str(sp, "insert", NULL);
@@ -1012,6 +1024,10 @@ static void make_shots(Film *f)
             bounds[nb] = b->dur + (b->gap > 0 ? b->gap : 0);
         }
 
+        /* WEATHER IS A FILM KEY WITH PER-SHOT OVERRIDES: \"weather\": \"rain\" on the document, and a
+           shot may say \"rain\": 0 to stand in the dry or \"rain\": 1 to force it on. */
+        int doc_rain = 0;
+        doc_rain = f->rain;
         for (int k = 0; k < b->nplan; ++k) {
             ShotPlan *q = &b->plan[k];
             Shot *s = &f->shots[f->nshots++];
@@ -1039,6 +1055,7 @@ static void make_shots(Film *f)
             s->pose_a = q->pose;
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
+            s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
@@ -1147,6 +1164,14 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         while (idx++ < f->nshots) fprintf(o, "    { \"\", \"\" },\n");
     }
     fprintf(o, "};\n\n");
+
+    /* WEATHER AS A PARALLEL TABLE. A new column at the end of the shot row silently broke the
+       tools that read \"the last number is want\" -- plancheck reclassified eight correct cutaways
+       as behind-the-lens. Weather is a property of the shot, not of the camera, so it gets its
+       own array and nothing positional moves. */
+    fprintf(o, "static const int TOON_RAIN[%d] = {", f->nshots);
+    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].rain);
+    fprintf(o, " };\n\n");
 
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
     for (int i = 0; i < f->nshots; ++i) {
