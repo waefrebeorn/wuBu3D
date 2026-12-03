@@ -136,3 +136,17 @@ object in it.
   ("wait on", "got on") and advances it, which is what the reference shorts do.
 - Debug the caption with `WU_CAP_DEBUG=1`: it prints `word_n`, the time, and the exact string handed to the
   title drawer. Without that print I edited two other functions that never run for this caption path.
+
+## The rain was silent, and the fix was measured rather than heard
+
+Measured on the mastered mix: the wet half carried **less** high-frequency energy than the dry half
+(-38.1 dB above 4 kHz against -37.0). The streaks were drawn and nothing was under them.
+
+`tools/rain_synth.c` (C11) synthesises the bed: band-limited noise (400 Hz .. 5 kHz), two slow gusts, and
+sparse droplet transients on a 0.087 s grid, all driven by an xorshift seeded from the sample index so a
+re-render is byte-identical. It is mixed in only from the first rainy shot (t = 17.90 s, the start of shot 11
+in this cut) with a 1 s fade.
+
+After: **dry -36.6 dB / wet -29.8 dB above 4 kHz** on the master, i.e. +6.8 dB of rain where there was none,
+with the dry half unchanged. That is the check to repeat on any weather cue: a weather key that only changes
+the picture is half a cue.
