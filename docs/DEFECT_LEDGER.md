@@ -40,6 +40,37 @@ number that changed. Nothing gets "fixed" by editing until it looks better.
 4. **`tools/wubu_selftest.sh` field indices are still wrong**; STATIC/WALK classification is not trustworthy yet.
 5. **A travelling mark can leave the frame** -- `plancheck` flags the end point, the documents ignored it.
 
+## Defect: the shoe does not follow the foot
+
+Mine, introduced by the gait fix and visible in the first walking shot: the legs swing and a white sneaker hangs detached in
+the air under him. `film_cast_body.c` builds the shoe as its own island in the rest mesh -- `mk_rbox(m, v3(lx, o.y + 0.084u,
+lz + 0.20*hd), ...)` twice, a sole and an upper -- at the position the foot occupies when the leg is straight. The leg then
+rotates 0.55 rad about the hip. If the shoe island is not weighted to the leg joint, the leg swings out of it.
+
+Checked against the platform's own character spec rather than guessed (create.roblox.com/docs/art/characters/specifications,
+last updated 2026-06-16): a Classic/Normal avatar is head .5-.  , arm .25 x 1.5 x .25, torso .85 x 1.7 x .7, **leg .25 x 1.4 x
+.5 studs**, total 3.6 studs tall, and "characters must face positive Z and stand up in positive Y". So the foot belongs at the
+bottom of a leg that is 1.4 studs (39% of the body), and the shoe is a foot, not a separate accessory -- which means it must
+be part of the leg's own transform, not a rest-pose box beside it.
+
+Next: weight the shoe island to the leg joint (or draw it through the joint's transformed frame), then re-render the walk and
+look for the shoe at the ankle in every frame.
+
+## Measured: no lens height makes the track read
+
+One shot at lens heights 0.15 / 0.60 / 1.20 / 1.90 m, same angle, four frames side by side. The track does not read at
+any of them, so the staging was never the problem:
+
+- the ground is a flat black band at every height, with no texture and no light on it, while the ties and the signal
+  post beside it are lit;
+- the figure floats: his legs end with white sneakers hanging about 15 cm over that black plane, in all four frames;
+- the "sleepers" present as a thin handrail -- bars, not ties;
+- the signal head reads as a louvre-faced box at chest height.
+
+Ground-level reference says a ground shot is the lens within ~15 cm of the floor and LEVEL, which turns the floor into a
+textured foreground; even that does not help while the floor is unlit. Next: find why the ballast quad is black while
+the boxes a few centimetres above it are lit -- a surface the light ignores is not a material problem.
+
 ## Reference grammar, four films measured
 
 | film | duration | cuts | mean shot |
