@@ -320,7 +320,13 @@ int main(int argc, char **argv)
            subject actually in front of the lens. WU_AIM=0 renders the uncorrected control. */
         {
             const char *aim = getenv("WU_AIM");
-            if (!(aim && aim[0] == '0')) {
+            /* AN INSERT IS THE SHOT THAT DELIBERATELY LEAVES HIM OUT -- the re-aim below turns the lens from the
+               authored subject onto the actor, at the insert's own distance, so a cutaway onto the sign board
+               rendered as a portrait of the boy 2.47 m away. The eye was already right; only the aim was stolen.
+               toon_lens.h documents the same decision for the framing guard ("before this flag the camera was
+               re-aimed onto the actor and the insert rendered as another portrait of him"); the aim solver needed
+               the same guard and did not have it. */
+            if (!ins && !(aim && aim[0] == '0')) {
                 for (int it = 0; it < 6; ++it) {
                     V3 sv = cam_view(&c, v3(sh->ax, 1.05f, sh->az));
                     if (sv.z <= 0.20f) break;                 /* behind or on the lens: nothing to frame */

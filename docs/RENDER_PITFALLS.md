@@ -283,3 +283,27 @@ Two consequences, both measured:
 
 Rule for the next prop: prove the object exists in the frame by pixel count of an impossible colour, then judge how
 it looks. Looking first cost more renders than every other defect in this document combined.
+
+## The aim solver does not know what a cutaway is
+
+The camera is corrected after it is placed: if the subject is outside the middle
+band of the frame, the lens is yawed about its eye until he is inside it. An insert
+has no subject in frame *by construction*, so that solver is guaranteed to fire on
+it — it turned the sign board's cutaway from 6 m onto the boy standing between the
+lens and the wall, at the cutaway's own distance. The eye was right in the header
+(`plancheck` printed `aim (-0.60 1.15 -3.50) from 2.47 m`) and the frame was a
+portrait of him 2.47 m away.
+
+`toon_lens.h` already refuses to reframe an insert (`if (insert) return 0.0f;`,
+with the tag-insert chest crop as the evidence). The aim solver in `toon.c` needed
+the same guard and did not have it: `if (!ins && !(aim && aim[0] == '0'))`.
+
+Two consequences worth writing down:
+
+- A cutaway's framing is entirely the writer's. Nothing downstream rescues it, so
+  `insert_h` and `ang` must be solved together: at 3.6 m from a 2.8 m board the
+  word is cut off, at 6 m it is legible, and the angle has to put the lens on the
+  same side of the room as the board — 40 deg put the lens 0.8 m from the wall,
+  14 deg put it 5.8 m inside the room where the actor is behind it, not in front.
+- `plancheck`'s "from N m" is the eye-to-look distance, not the distance to the
+  board's surface, so it reads 0.11 m for a shot that draws a full-frame board.
