@@ -307,3 +307,31 @@ Two consequences worth writing down:
   14 deg put it 5.8 m inside the room where the actor is behind it, not in front.
 - `plancheck`'s "from N m" is the eye-to-look distance, not the distance to the
   board's surface, so it reads 0.11 m for a shot that draws a full-frame board.
+
+## Three motion sources in one camera path, and how each was found
+
+A still shot of THE LONG WAY, actor and set hidden (`WU_HIDE_ACTOR=1`, `WU_HIDE_ALL=1`), rendered at 10% and 90%
+of its length, differed by 22,411 of 25,600 bytes in a 160x160 corner. Three separate causes, in order of size:
+
+1. `toon_motion_dial()` returned **5.0** by default: a truck of `0.12 * 5 * distance * (u - 0.5)` on every shot --
+   half the camera-to-subject distance -- plus a 2.7 s and a 3.9 s sway. Now **0**: the camera is locked unless a
+   shot asks for it. `WU_MOTION=<n>` restores the old behaviour exactly.
+2. `toon_lens_at()` pushed `0.02 * distance * u` forward on **every** shot, not scaled by the dial at all. A push is
+   a move; it now rides the same dial.
+3. What was left is not the lens. Measured by row profile: with set and actor hidden the steepest gradient sits at
+   row **993** at 50% and row **993** at 98% of the shot -- identical -- while at 2% it sits at row 754 with three
+   times the strength. The frame is locked from mid-shot on; the early difference is the shot's own fade/ramp.
+
+### The lesson
+
+The dial had been raised to move a frame-difference statistic toward the references. That bought the metric with the
+one kind of motion the references do not have: what moves in them is the performance, not the lens. A drifting camera
+over a statue scores higher than a locked camera over a walking actor, which is why the films looked like "a camera
+panning around a guy talking" while the numbers said they matched.
+
+### Diagnostics this added
+
+`WU_HIDE_ACTOR=1` renders the film with no figure. Without it every motion question was a guess: a still shot moved,
+and nothing could say whether the camera or the actor was responsible.
+`tools/wubu_selftest.sh` compares rendered frames for STATIC / WALK / WORLD / RAIN. Its header parse was wrong at
+first (splitting rows on `{` reported all 16 shots as walking); flatten the braces and index the fields instead.

@@ -590,9 +590,12 @@ int main(int argc, char **argv)
         toon_look_pair(A, pa, ayaw, B, pb, byaw);
         /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */
         shadow_contact_at(&f, &c, pa.x, pa.y + 0.02f, pa.z, 1.0f, 0.45f);
-        toon_actor_draw(A, &f, &c, pa, ayaw, envA);
+        /* WU_HIDE_ACTOR exists because there was no way to isolate the figure: with the set hidden a still shot
+           still moved, and nothing could say whether that was the camera or the actor. A renderer without an
+           isolate switch makes every motion question a guess. */
+        if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_outline(&f, &c, A, pa, ayaw, INK_W);
-        toon_actor_draw(B, &f, &c, pb, byaw, envB);
+        if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(B, &f, &c, pb, byaw, envB);
         toon_actor_outline(&f, &c, B, pb, byaw, INK_W);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
