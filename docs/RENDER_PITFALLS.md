@@ -71,3 +71,27 @@ all, then bisect. Four sequential guesses is slower than one bisection.
 Also: the caption is placed by `y0`, which is the **top of the text box**, not its baseline. A 0.545 lane
 renders glyph centres at ~0.62 — the reference band. Reading a rendered frame and calling it "too low"
 without that in mind produced three changes that altered nothing.
+
+## The dark mass was the locomotive cab, and the test that "cleared" it was broken
+
+Four suppression renders said the mass behind the actor's head was not the shelter, not the board, not the
+train. It was the locomotive cab. `WU_HIDE_TRAIN` only wrapped the **two-train** branch
+(`if (g_rail_two) { ... }`); shot 6 takes the single-train branch, which called `rail_train()` unconditionally.
+A gate that covers one of two branches produces a confident false negative.
+
+The fix that worked was not more detail but placement: the cab sat at the actor's own x, so it was always
+directly behind his face. Moved 2.2 m along the platform (`tx + 2.20f`) the train still reads as "at the
+platform" and the head is clear. The boiler tint also went from (0.52, 0.48, 0.44) to (0.66, 0.62, 0.56) so
+it reads as painted metal in shade rather than mud.
+
+Two more lessons from the same hunt:
+
+- **A lit window is not a bright window.** The cab windows as `tex_quad_emit` at (0.62, 0.55, 0.34) rendered
+  as a glaring yellow panel. `emis` is an accumulation buffer; window glass at night is *shaded* warm glass
+  and belongs in `tex_quad`.
+- **Count the draws before bisecting geometry.** `WU_DRAW_LOG=1` prints every `film_street_box_quads` call
+  with its index and centre. A one-frame run logged **292 boxes = 73 boxes × 4 identical blocks**. The rail
+  set has exactly one call site (`toon.c:493`), so the repeats come from passes around it — the reframe
+  solver prints "autofix shot N" and evaluates candidate angles by drawing, which is the likely source.
+  **Unverified**: it is not yet established whether this is a per-frame cost or startup-only. Worth one
+  `WU_PROF` run with and without the autofix previews before optimising anything.

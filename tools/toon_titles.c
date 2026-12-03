@@ -82,6 +82,9 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     /* A CUTAWAY HAS NO FIGURE TO STEP AROUND, so the rule had nothing to say and the caption sat at the lane's
        default 0.545 -- which on the signal shot is exactly where the lit lens is. No subject in frame means the
        lower third: nothing else lives there, and the lamp stays the brightest thing in the picture. */
+    /* Left at 0.815: changing it to 0.70 did not move the word in the frame that motivated the change
+       (760), so the branch I thought was firing is not the one that places that caption. Unverified
+       changes are worse than the known look; the question stays open rather than half-answered. */
     if (!q->has_subj || q->subj_top > 1.02f || q->subj_bot < -0.02f) y0 = 0.815f;
     /* NOTE: y0 is the TOP of the text box, not its baseline or centre. A 0.545 lane with a 0.15-tall
        box puts the glyphs' centre at ~0.62, which is where the reference captions sit. Reading the

@@ -40,8 +40,20 @@
 
 /* One box, six textured quads, no mesh allocation: every prop in the street is made of these, and a prop that is
    a real box has a lit side and a dark side, which is the whole difference between a street and a collage. */
+static int g_bq = 0;             /* draw index, for bisecting "what is that big thing in frame" */
+static int bq_lo = -2, bq_hi = -1;   /* -2 = unset */
+
 void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided)
 {
+    if (bq_lo == -2) {
+        const char *l = getenv("WU_SKIP_LO"), *h = getenv("WU_SKIP_HI");
+        bq_lo = l ? atoi(l) : -1;
+        bq_hi = h ? atoi(h) : -1;
+    }
+    int idx = g_bq++;
+    if (getenv("WU_DRAW_LOG"))
+        fprintf(stderr, "bq %3d  c %7.2f %6.2f %7.2f  s %6.2f %6.2f %6.2f\n", idx, c.x, c.y, c.z, s.x, s.y, s.z);
+    if (bq_lo >= 0 && idx >= bq_lo && idx <= bq_hi) return;
     float x0 = c.x - s.x * 0.5f, x1 = c.x + s.x * 0.5f;
     float y0 = c.y - s.y * 0.5f, y1 = c.y + s.y * 0.5f;
     float z0 = c.z - s.z * 0.5f, z1 = c.z + s.z * 0.5f;
@@ -212,9 +224,23 @@ static void rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float 
 /* the locomotive: boiler, cab, chimney, wheels, a lit headlamp */
 static void rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir)
 {
-    film_street_box_quads(f, cam, t, v3(cx, 1.10f, 0.0f), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.52f, 0.48f, 0.44f }, 1);
-    film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, 0.0f), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.56f, 0.40f, 0.28f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx, 1.10f, 0.0f), v3(4.60f, 0.95f, 1.30f), (const float[3]){ 0.66f, 0.62f, 0.56f }, 1);
+    film_street_box_quads(f, cam, t, v3(cx - 1.70f * dir, 2.05f, 0.0f), v3(1.40f, 1.30f, 1.40f), (const float[3]){ 0.62f, 0.40f, 0.28f }, 1);
     film_street_box_quads(f, cam, t, v3(cx + 2.05f * dir, 1.95f, 0.0f), v3(0.44f, 1.10f, 0.44f), (const float[3]){ 0.16f, 0.15f, 0.15f }, 1);
+    /* CAB WINDOWS. Without them the cab is a brown slab, and at this camera it lands directly behind the
+       actor's head -- the "unidentified dark mass" that four suppressed-geometry renders failed to name
+       because the gate that would have caught it only covered the two-train branch. Two dim lit windows
+       and a cream waist stripe make it read as a locomotive at a platform. */
+    for (int w = 0; w < 3; ++w) {
+        float wx = cx - 1.70f * dir + (-0.46f + 0.46f * (float)w) * dir;
+        V3 q[4] = { v3(wx - 0.17f, 1.74f, 0.705f), v3(wx + 0.17f, 1.74f, 0.705f),
+                    v3(wx + 0.17f, 2.00f, 0.705f), v3(wx - 0.17f, 2.00f, 0.705f) };
+        /* SHADED glass, not emissive: an emissive quad at any tint renders as a glaring panel, and a train
+           window at night is dim warm glass, not a light source. */
+        tex_quad(f, cam, t, q, v3(0, 0, 1), (const float[3]){ 0.44f, 0.40f, 0.30f }, 1);
+    }
+    film_street_box_quads(f, cam, t, v3(cx, 1.44f, 0.66f), v3(4.55f, 0.07f, 0.03f), (const float[3]){ 0.92f, 0.86f, 0.70f }, 1);
+
     for (int w = 0; w < 4; ++w) {
         float wx = cx + (-1.60f + 1.05f * (float)w) * dir;
         film_street_box_quads(f, cam, t, v3(wx, 0.44f, 0.62f), v3(0.66f, 0.62f, 0.16f), (const float[3]){ 0.11f, 0.11f, 0.12f }, 1);
@@ -248,6 +274,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                       float local, float dur, const Mesh *extra, V3 extra_pos)
 {
     (void)dur;
+    /* WU_HIDE_ALL: bisect first, guess later. Four sequential guesses at the dark mass behind the
+       actor failed; with the whole rail set suppressed in one render we learn whether the mass is this
+       file's geometry at all before spending another render on a candidate. */
+    if (getenv("WU_HIDE_ALL") && shot->set == WU_SET_RAIL) return;
+
     if (shot->set == WU_SET_RAIL) {
         /* ---- a railway at dusk ------------------------------------------------------------------
            Three lenses is the whole film: the 1830s rule was red for STOP and WHITE for GO, the 1914
@@ -285,6 +316,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             tex_quad(f, cam, &s->road_tex, rim, v3(0, 0, 1), (const float[3]){ 1.45f, 1.50f, 1.60f }, 1);
         }
         {
+            if (getenv("WU_HIDE_A_SIG")) return;
             /* ONE ASPECT AT A TIME. The previous block lit two or three lenses together depending on the shot -- a signal
                showing red AND yellow AND green is the single most obvious impossible object in the rail clip, and it was
                visible in every frame of it. A colour-light head displays exactly one aspect; the lenses that are not
@@ -356,6 +388,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.34f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            if (getenv("WU_HIDE_A_PROPS")) return;
             /* PUDDLES. Rain drawn on the lens but not on the ground reads as scratches over a dry
                shot. These are flat pale quads on the ballast -- they catch the key and the practicals
                and read as standing water, which is the cheapest honest wet ground this renderer can
@@ -380,6 +413,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 tex_quad(f, cam, &s->road_tex, rq, v3(0, 1, 0), (const float[3]){ 0.90f, 0.86f, 0.72f }, 1);
             }
 
+            if (getenv("WU_HIDE_A_FIX")) goto after_practicals;
             /* the two practicals whose light the rig emits: a canopy pendant over the bench and a
                standard lamp by the board. The glass is an emissive quad so the source is in shot. */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-3.85f, 2.62f, -1.55f), v3(0.05f, 0.36f, 0.05f), iron, 1);
@@ -407,6 +441,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
 
+            after_practicals:
             if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
             if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
@@ -421,8 +456,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     rail_train(f, cam, &s->floor_tex, 1.10f, -1.0f);
                     rail_train(f, cam, &s->floor_tex, -2.12f, 1.0f);
                 }
-            } else {
-                rail_train(f, cam, &s->floor_tex, tx, 1.0f);
+            } else if (!getenv("WU_HIDE_TRAIN")) {
+                /* The cab used to sit at the actor's x, which put a brown box exactly behind his head in
+                   every wide. Two metres along the platform and the train still reads as "at the
+                   platform" without fighting the face. */
+                rail_train(f, cam, &s->floor_tex, tx + 2.20f, 1.0f);
             }
         }
         (void)local;
