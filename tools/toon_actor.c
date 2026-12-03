@@ -168,8 +168,15 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
            marched on the spot. A cycle covers about 1.3 m of ground, so the rate is 4.83 * speed rad/s. */
         float rate = (speed > 0.15f) ? (2.0f * 3.14159265f * speed / 1.30f) : 5.6f;
         float ph = t * rate;
-        cast_joint_rotate(a->c, a->leg_l, 0.0f, 0.55f * sinf(ph));
-        cast_joint_rotate(a->c, a->leg_r, 0.0f, -0.55f * sinf(ph));
+        float sw = 0.55f * sinf(ph);
+        /* THE FOOT IS ITS OWN JOINT. The rig has UpperLeg/LowerLeg/Foot per side but a pose sets joints
+           INDEPENDENTLY -- nothing inherits -- so swinging the hip left the knee and the foot behind, and the shoe
+           (weighted to the foot) hung in the air while the leg swung out of it. Rotate the whole chain by the same
+           angle: rigid, which is what a blocky avatar's step looks like anyway. */
+        for (int j = 0; j < 3; ++j) {
+            cast_joint_rotate(a->c, a->leg_l + j, 0.0f, sw);
+            cast_joint_rotate(a->c, a->leg_r + j, 0.0f, -sw);
+        }
         cast_joint_rotate(a->c, a->arm_l, -0.10f, -0.40f * sinf(ph) - 0.10f);
         cast_joint_rotate(a->c, a->arm_r, 0.10f, 0.40f * sinf(ph) - 0.10f);
         cast_joint_rotate(a->c, a->spine, 0.03f * sinf(ph * 2.0f), -0.03f);
