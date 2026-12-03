@@ -214,6 +214,7 @@ typedef struct {
     int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
     int lamp, train_x10, train_two;
     int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
+    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
 } ShotPlan;
 typedef struct {
     char *line;
@@ -239,6 +240,7 @@ typedef struct {
     int night;
     int lamp, train_x10, train_two;
     int rain;                /* weather for this shot, resolved at emit time */
+    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
 } Shot;
 
 typedef struct {
@@ -708,7 +710,8 @@ static Film *film_load(const char *path)
                 }
                 q->insert_h = (float)j_num(sp, "insert_h", 2.0);
                 { JVal *rq = j_get(sp, "rain");
-                  if (rq && rq->t == J_NUM) q->rain = (int)rq->num; }
+                  if (rq && rq->t == J_NUM) q->rain = (int)rq->num;
+                  JVal *cq = j_get(sp, "chalk"); if (cq && cq->t == J_NUM) q->chalk = (int)cq->num; }
                 JVal *ey = j_get(sp, "eye_y");
                 if (ey && (ey->t == J_NUM)) { q->eye_y = (float)ey->num; q->has_eye_y = 1; }
                 const char *ins = j_str(sp, "insert", NULL);
@@ -1056,6 +1059,7 @@ static void make_shots(Film *f)
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
+            s->chalk = q->chalk;
             s->dur = (float)(bounds[k + 1] - bounds[k]);
             if (q->insert[0] && q->has_look) {
                 /* A CUTAWAY ORBITS ITS OWN SUBJECT. Placing the lens from the actor's mark put the door insert 8.8 m
@@ -1172,6 +1176,15 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     fprintf(o, "#define TOON_HAS_RAIN 1\n");
     fprintf(o, "static const int TOON_RAIN[%d] = {", f->nshots);
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].rain);
+    fprintf(o, " };\n\n");
+
+    /* A shot property with no camera meaning, exactly like rain: the woods story needs a chalk mark that is only
+       there in the shots that discover it. TOON_HAS_CHALK is a MACRO on purpose -- testing #ifdef on TOON_CHALK
+       tests a variable, which is never defined, and the whole feature compiles out silently. That is the second
+       time this exact mistake was made in this codebase; the macro is the fix, not a comment. */
+    fprintf(o, "#define TOON_HAS_CHALK 1\n");
+    fprintf(o, "static const int TOON_CHALK[%d] = {", f->nshots);
+    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].chalk);
     fprintf(o, " };\n\n");
 
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);

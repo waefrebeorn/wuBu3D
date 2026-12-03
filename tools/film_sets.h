@@ -29,7 +29,8 @@ void      film_sets_free(FilmSets *);
    are not worth a field on FilmShot: every other caller would have to learn about a railway to render a room. */
 void film_set_lamp(int state);           /* 0 = red+white, 1 = red+green, 2 = red+amber+green */
 void film_set_train(int x10, int two);
-void film_set_wet(int wet);              /* 1 = ground is wet: puddles drawn on the ballast */   /* train centre in tenths of a metre; two = a second train nose-to-nose */
+void film_set_wet(int wet);
+void film_set_mark(int on);            /* WOODS: the chalk mark on the near trunk (1 = the shot shows it) */              /* 1 = ground is wet: puddles drawn on the ballast */   /* train centre in tenths of a metre; two = a second train nose-to-nose */
 void film_set_night(int on);            /* 1 = the street is lit for night: no day clouds, no daylight sky */
 void film_set_car(float x);              /* MAIN STREET: park the car at x instead of driving it on the clock (-999 = clock) */
 void film_set_stand(int on);                          /* 0 = the hot dog stand is gone (the town edited it out) */

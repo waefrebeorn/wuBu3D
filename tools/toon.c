@@ -402,6 +402,17 @@ int main(int argc, char **argv)
 #else
         film_set_wet(0);
 #endif
+        /* NOT inside the rain guard. Nesting this in #ifdef TOON_HAS_RAIN meant a film without weather never set
+           the flag, so the woods mark silently never drew in a dry film -- exactly the failure mode this codebase
+           has hit before with #ifdef on a name that is a macro in one film and absent in another. */
+#ifdef TOON_HAS_CHALK
+        if (getenv("WU_MARK_DEBUG") && k == k0)
+            fprintf(stderr, "chalk-call frame %d shot %d value %d\n", (int)k, (int)fr.shot,
+                    (fr.shot < (int)(sizeof TOON_CHALK / sizeof TOON_CHALK[0])) ? TOON_CHALK[fr.shot] : -1);
+        film_set_mark((fr.shot < (int)(sizeof TOON_CHALK / sizeof TOON_CHALK[0])) ? TOON_CHALK[fr.shot] : 0);
+#else
+        film_set_mark(0);
+#endif
         film_set_car(sh->car_x);
         film_set_stand(sh->stand_on);
 #ifdef TOON_HAS_COVER

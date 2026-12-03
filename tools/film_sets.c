@@ -1,5 +1,10 @@
 #include "film_sets.h"
 
+/* THE MARK: a per-shot woodland prop (see draw_quad block below). Kept beside the rail properties for the same
+   reason they live here -- a shot property that no other set has is not worth a field on FilmShot. */
+static int g_woods_mark = 0;
+void film_set_mark(int on) { g_woods_mark = on; }
+
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 #include "../src/wu_text.h"
@@ -408,6 +413,38 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = sy; m.m[8] = sn * k; m.m[10] = c * k;
             m.m[3] = tr[i][0]; m.m[7] = 0.0f; m.m[11] = tr[i][1];
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
+        }
+        /* THE MARK. Three chalk slashes on the near trunk, drawn only when the shot sets the flag -- a mark that is
+           always there cannot be a discovery.
+
+           ROTATED WITH THE TREE. The trunk mesh is yawed by 0.6*i + 0.35 rad, so its faces are not axis-aligned and
+           axis-aligned quads placed at +-x/+-z ended up half inside the bark and half floating beside it: two
+           renders showed a single hairline and nothing else. The mark is placed in the trunk's OWN basis, and the
+           same basis decides which face points at the lens. */
+        if (getenv("WU_MARK_DEBUG")) fprintf(stderr, "mark-debug set %d g_woods_mark %d\n", shot->set, g_woods_mark);
+        if (g_woods_mark) {
+            const float tint_chalk[3] = { 1.55f, 1.48f, 1.30f };
+            const float ya = 0.6f * 0.0f + 0.35f;              /* tree 0's yaw, from the same expression as the mesh */
+            const float cy = cosf(ya), sy = sinf(ya);
+            const V3 u = v3(cy, 0.0f, -sy);                     /* trunk local +x */
+            const V3 w = v3(sy, 0.0f, cy);                      /* trunk local +z */
+            const V3 c0 = v3(-2.6f, 0.0f, -3.2f);
+            static const float sl[3][3] = { { -0.10f, 1.63f, 0.18f }, { 0.00f, 1.60f, 0.15f }, { 0.10f, 1.57f, 0.19f } };
+            const float hw = 0.045f, r = 0.345f;
+            for (int face = 0; face < 4; ++face) {
+                V3 n = (face == 0) ? w : (face == 1) ? v3(-w.x, 0, -w.z) : (face == 2) ? u : v3(-u.x, 0, -u.z);
+                V3 t = (face == 0) ? u : (face == 1) ? v3(-u.x, 0, -u.z) : (face == 2) ? v3(-w.x, 0, -w.z) : w;
+                for (int k2 = 0; k2 < 3; ++k2) {
+                    float ax = sl[k2][0], ay = sl[k2][1], hl = sl[k2][2];
+                    V3 base = v3(c0.x + n.x * r, ay, c0.z + n.z * r);
+                    V3 p0 = v3(base.x + t.x * (ax - hw), ay - hl, base.z + t.z * (ax - hw));
+                    V3 p1 = v3(base.x + t.x * (ax + hw), ay - hl, base.z + t.z * (ax + hw));
+                    V3 p2 = v3(base.x + t.x * (ax + hw), ay + hl, base.z + t.z * (ax + hw));
+                    V3 p3 = v3(base.x + t.x * (ax - hw), ay + hl, base.z + t.z * (ax - hw));
+                    V3 q[4] = { p0, p1, p2, p3 };
+                    tex_quad(f, cam, &s->road_tex, q, n, tint_chalk, 1);
+                }
+            }
         }
         /* TREELINE. Seven trees close to the camera leave the ground ending in a hard cut against the sky; the reference
            woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the

@@ -186,3 +186,21 @@ which keeps a lens halo without clipping warm surfaces to flat amber.
 
 Debug gates now in `film_street.c`: `WU_HIDE_A_WIN`, `WU_HIDE_A_LAMPS`, `WU_NO_GLOW`, plus the earlier subtraction
 gates. Keep them; they are what turns a five-guess hunt into a two-step one.
+
+## `#ifdef` on an array is testing a variable, and it bit twice
+
+The rain never compiled in because `#ifdef TOON_RAIN` tested a variable. The chalk mark then did the same thing:
+the header contained `static const int TOON_CHALK[15] = {...}`, the renderer's `#ifdef TOON_CHALK` was false, and
+the whole feature compiled out **silently** -- the only symptom was a frame with no mark in it.
+
+Rules that came out of it:
+
+- Emit a MACRO (`#define TOON_HAS_X 1`) beside any `#ifdef`-tested array, and test the macro.
+- A property call must not be nested inside another feature's guard. `film_set_mark` was inside
+  `#ifdef TOON_HAS_RAIN`, so a dry film could never set it. Order: one guard per feature, never nested.
+- Prove the flag reaches the renderer with a debug print (`WU_MARK_DEBUG` prints `set 3 g_woods_mark 1`) before
+  judging the picture; "not visible" and "not executing" look identical in a frame.
+- A prop drawn in world axes on a **rotated** instanced mesh ends up half inside the geometry. The trunks are yawed
+  per index, so the mark has to be placed in the trunk's own basis; axis-aligned quads gave a single hairline.
+- Judge a prop at the distance the film actually cuts to it: a 24 mm slash was three pixels and invisible, 45 mm
+  reads. Same lesson as tint clipping, different axis.
