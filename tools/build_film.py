@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""build_film — films/<name>.json in, tools/<name>_script.h out.
+
+Stage 2 of docs/research/REWORK.md, and the thing that ends the five-builders era: a film is data, the header is a
+cache derived from it, and nothing in the header is hand-written.
+
+What it produces:
+  tools/<name>_script.h   the shot table, the caption table, the word table and the envelope, in the format toon.c
+                          already reads (so the renderer needs no new code)
+  /tmp/<name>/voice.wav   the real narration: every line synthesised at the register's measured rate, trimmed of
+                          edge_tts's padding, laid out with only the gaps the script asked for
+  /tmp/<name>/build.json  the manifest a QA stage reads: every shot, every word, the measured rate
+
+Rates are measured, not chosen (docs/research/REGISTERS.md): sparse -20% -> 2.76 w/s, dense +65% -> 4.33 w/s.
+
+usage: build_film.py films/nine.json [--words] [--voice en-US-GuyNeural]
+"""
+import asyncio
+import json
+import math
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RATES = {"sparse": "-20%", "dense": "+65%"}
+TRIM = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.01,areverse,"
+        "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.01,areverse")
+
+# SIX CAMERAS, so a 24-line film is not 24 identical framings. Distances are the shot's `want` (subject height as a
+# fraction of the frame), which the renderer then solves for; the positions are a wide, a 3/4 and two reverses over
+# the two shoulders, all aimed at the actor's head.
+# ...and 0.72 WAS TOO TIGHT. Rendered at that height fraction the frame held the character from the beanie to the
+# knees with his head 5% from the top edge, which reads as a passport photo rather than the lane's chest-up shot. The
+# measured reference sits nearer 0.55-0.62 with headroom above the head, so the wants are set there.
+CAMS = [
+    (0.40, 1.28, 2.90, 0.58),
+    (-0.85, 1.24, 2.60, 0.62),
+    (1.15, 1.30, 2.20, 0.55),
+    (-1.60, 1.22, 1.90, 0.64),
+    (0.20, 1.32, 3.40, 0.50),
+    (1.90, 1.26, 2.30, 0.60),
+]
+INSERTS = {   # object -> (eye, look); an insert is a shot of the thing the line is about
+    "door":   ((-0.10, 1.28, -3.10), (-1.60, 1.06, -5.98)),
+    "street": ((-0.10, 1.28, -3.10), (-1.60, 1.06, -5.98)),
+}
+
+
+def dur(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         capture_output=True, text=True).stdout.strip()
+    return float(out or 0)
+
+
+def say(text, path, rate, voice):
+    import edge_tts
+
+    async def go():
+        await edge_tts.Communicate(text, voice, rate=rate).save(path)
+    asyncio.run(go())
+
+
+def main():
+    film_path = sys.argv[1]
+    film = json.load(open(film_path))
+    name = os.path.splitext(os.path.basename(film_path))[0]
+    reg = film.get("register", "sparse")
+    rate = os.environ.get("WU_TTS_RATE", RATES.get(reg, "-20%"))
+    voice = os.environ.get("WU_VOICE", "en-US-GuyNeural")
+    work = f"/tmp/{name}"
+    os.makedirs(work, exist_ok=True)
+
+    beats = film["beats"]
+    lines, t = [], 0.0
+    for i, b in enumerate(beats):
+        mp3, wav = f"{work}/l{i:02d}.mp3", f"{work}/l{i:02d}.wav"
+        if not os.path.exists(wav):
+            say(b["line"], mp3, rate, voice)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-af", TRIM, "-ar", "24000", "-ac", "1", wav],
+                           check=True)
+        d = dur(wav)
+        lines.append({"i": i, "text": b["line"], "wav": wav, "t0": t, "dur": d,
+                      "gap": float(b.get("gap", 0.0)), "object": b.get("object")})
+        t += d + float(b.get("gap", 0.0))
+    total = t
+
+    # the voice track: lines and only the gaps the script asked for
+    lst = f"{work}/list.txt"
+    with open(lst, "w") as fh:
+        for ln in lines:
+            fh.write(f"file '{ln['wav']}'\n")
+            if ln["gap"] > 0:
+                sil = f"{work}/g{ln['i']:02d}.wav"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
+                                "-t", f"{ln['gap']:.3f}", sil], check=True)
+                fh.write(f"file '{sil}'\n")
+    voice_wav = f"{work}/voice.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "24000",
+                    "-ac", "1", voice_wav], check=True)
+    measured = dur(voice_wav)
+
+    # THE BED NEVER STOPS. The lane measures zero true silence at -45 dB/0.3 s because a bed runs under every word and
+    # every breath; ours measured 28 silences and read as a podcast. Written here with arithmetic rather than sampled,
+    # so it is licence-free and reproducible: a low drone on the root and its fifth, plus a filtered noise floor.
+    import struct
+    bed = f"{work}/bed.wav"
+    rate_hz = 24000
+    n = int(measured * rate_hz)
+    import random
+    random.seed(7)
+    frames = bytearray()
+    prev = 0.0
+    for i in range(n):
+        t = i / rate_hz
+        drone = (math.sin(2 * math.pi * 55.0 * t) * 0.5 + math.sin(2 * math.pi * 82.5 * t) * 0.3
+                 + math.sin(2 * math.pi * 110.0 * t) * 0.15)
+        wobble = 0.85 + 0.15 * math.sin(2 * math.pi * 0.11 * t)
+        noise = random.uniform(-1, 1)
+        prev = prev * 0.985 + noise * 0.015          # a one-pole lowpass: a floor, not a hiss
+        v = drone * wobble * 0.06 + prev * 0.9
+        frames += struct.pack("<h", max(-32767, min(32767, int(v * 6000))))
+    with open(bed, "wb") as fh:
+        fh.write(b"RIFF" + struct.pack("<I", 36 + len(frames)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1,
+                 rate_hz, rate_hz * 2, 2, 16) + b"data" + struct.pack("<I", len(frames)) + frames)
+    mix_final = f"{work}/mix_final.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voice_wav, "-i", bed, "-filter_complex",
+                    "[1:a]volume=0.55[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0," 
+                    "alimiter=limit=-1.5dB:level=disabled[m]", "-map", "[m]", "-ar", "24000", "-ac", "1",
+                    mix_final], check=True)
+    words_total = sum(len(ln["text"].split()) for ln in lines)
+
+    # word times from the transcript, when asked: the caption table must agree with the audio, not with arithmetic
+    word_rows = []
+    if "--words" in sys.argv:
+        from faster_whisper import WhisperModel
+        m = WhisperModel("base.en", device="cpu", compute_type="int8")
+        segs, _ = m.transcribe(voice_wav, word_timestamps=True, language="en", vad_filter=False, beam_size=1)
+        for s in segs:
+            for w in (s.words or []):
+                word_rows.append((w.word.strip().upper(), w.start, w.end))
+    cap_rows = [(ln["text"].upper(), ln["t0"], ln["t0"] + ln["dur"]) for ln in lines]
+
+    # shots: one portrait per line, plus an insert inside the gap of a beat that names an object
+    # TWO SHOTS A LINE, because the lane cuts every 1.27-1.41 s and one shot a line measured 2.38 s a shot. A line
+    # split down the middle is the cheapest honest way to reach the lane's rate without inventing new pictures: the
+    # second half takes the next camera in the list, so every line has a cut inside it.
+    shots = []
+    for ln in lines:
+        half = ln["dur"] * 0.5
+        for k in range(2):
+            ex, ey, ez, want = CAMS[(ln["i"] * 2 + k) % len(CAMS)]
+            shots.append({"set": 0, "dur": half, "eye": (ex, ey, ez), "look": (0.15, 1.26, 0.15), "want": want,
+                          "line": ln["i"], "t0": ln["t0"] + k * half, "kind": "portrait"})
+        if ln["object"] and ln["gap"] >= 0.8:
+            eye, look = INSERTS.get(ln["object"], INSERTS["door"])
+            ins_d = min(1.2, ln["gap"] - 0.2)
+            shots.append({"set": 0, "dur": ins_d, "eye": eye, "look": look, "want": -1.0,
+                          "line": ln["i"], "t0": ln["t0"] + ln["dur"] + 0.1, "kind": "insert"})
+    # shots must sum to the film: give the remainder to the last shot
+    covered = sum(s["dur"] for s in shots)
+    shots[-1]["dur"] += max(0.0, total - covered)
+
+    # envelope: the voice's own RMS at 60 Hz, so the mouth moves with the audio instead of on a clock
+    env_n = max(60, int(math.ceil(measured * 60)))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", voice_wav, "-ac", "1", "-ar", "6000",
+                          "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    samples = [int.from_bytes(raw[i:i + 2], "little", signed=True) for i in range(0, len(raw) - 1, 2)]
+    env = []
+    for k in range(env_n):
+        chunk = samples[k * 100:(k + 1) * 100]
+        rms = math.sqrt(sum(s * s for s in chunk) / len(chunk)) / 32768.0 if chunk else 0.0
+        env.append(min(0.72, rms * 3.4))
+
+    hdr = os.path.join(ROOT, "tools", f"{name}_script.h")
+    with open(hdr, "w") as f:
+        f.write(f"/* GENERATED by tools/build_film.py from {os.path.basename(film_path)} — do not edit. */\n")
+        f.write(f"#ifndef {name.upper()}_SCRIPT_H\n#define {name.upper()}_SCRIPT_H\n\n")
+        f.write(f"#define TOON_SHOT_N {len(shots)}\n#define TOON_W {film.get('width', 540)}\n#define TOON_H {film.get('height', 960)}\n")
+        f.write(f"#define TOON_ENV_RATE 60\n#define TOON_TOTAL {measured:.3f}f\n#define TOON_ENV_N 1\n")
+        f.write(f"#define TOON_SCRIPT_TEXT \"{film['beats'][0]['line']}\"\n#define TOON_SHOT_WANT 1\n\n")
+        f.write("""typedef struct {
+    int set;
+    float dur;
+    float cam[3], look[3];
+    float fov;
+    float ax, az, bx, bz, ayaw;
+    float cx, cz, byaw;
+    int pose_a, pose_b, talker;
+    int line;
+    float line_t0;
+    int night;
+    float light_strength, light_dist, expo;
+    const char *tag_a, *tag_b, *panel;
+    int fx;
+    int lamp, train_x10, train_two;
+    const char *tag_c;
+    float tagc[3];
+    float car_x;
+    int stand_on;
+    float want;
+} ToonShot;
+
+typedef struct { int off, n; } ToonEnvSpan;
+typedef struct { const char *text; float t0, t1; } ToonCaption;
+
+""")
+        f.write(f"static const ToonShot TOON_SHOT[{len(shots)}] = {{\n")
+        for s in shots:
+            ax, az = 0.15, 0.15
+            if s["kind"] == "insert":
+                ax, az = -4.2, 2.4           # the cast stands out of the insert's way
+            f.write(f"    {{ {s['set']}, {s['dur']:.3f}f, {{{s['eye'][0]:.3f}f,{s['eye'][1]:.3f}f,{s['eye'][2]:.3f}f}}, "
+                    f"{{{s['look'][0]:.3f}f,{s['look'][1]:.3f}f,{s['look'][2]:.3f}f}}, 40.0f, "
+                    f"{ax:.3f}f,{az:.3f}f, {ax:.3f}f,{az:.3f}f, 0.050f, 40.000f,40.000f, 0.000f, 0, 0, 1, "
+                    f"{s['line']}, 0.000f, 0, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, 0, 0, 0, \"\", "
+                    f"{{0.000f,0.000f,0.000f}}, -999.000f, 1, {s['want']:.3f}f }},\n")
+        f.write("};\n\n")
+        f.write("static const ToonEnvSpan TOON_ENV_SPAN[1] = {\n    { 0, %d },\n};\n" % env_n)
+        f.write(f"static const float TOON_ENV[{env_n}] = {{\n")
+        for i in range(0, env_n, 12):
+            f.write("    " + ", ".join(f"{v:.3f}f" for v in env[i:i + 12]) + ",\n")
+        f.write("};\n\n")
+        f.write(f"#define TOON_CAPTION_N {len(cap_rows)}\n#define TOON_WORD_N {len(word_rows) if word_rows else len(lines)}\n\n")
+        f.write(f"static const ToonCaption TOON_CAPTION[{len(cap_rows)}] = {{\n")
+        for txt, a, b in cap_rows:
+            f.write(f'    {{ "{txt}", {a:.3f}f, {b:.3f}f }},\n')
+        f.write("};\n\n")
+        src = word_rows if word_rows else [(ln["text"].upper(), ln["t0"], ln["t0"] + ln["dur"]) for ln in lines]
+        f.write(f"static const ToonCaption TOON_WORD[{len(src)}] = {{\n")
+        for txt, a, b in src:
+            f.write(f'    {{ "{txt}", {a:.3f}f, {b:.3f}f }},\n')
+        f.write("};\n\n#endif\n")
+
+    json.dump({"film": name, "register": reg, "rate": rate, "words": words_total,
+               "duration": measured, "wps": words_total / measured if measured else 0,
+               "shots": shots, "lines": [{k: v for k, v in ln.items() if k != "wav"} for ln in lines],
+               "words_table": [{"w": w, "t0": a, "t1": b} for w, a, b in src]},
+              open(f"{work}/build.json", "w"), indent=1)
+    print(f"build_film: {name} [{reg} @ {rate}] {len(lines)} lines, {words_total} words, "
+          f"{len(shots)} shots, {measured:.2f} s, {words_total / measured:.2f} w/s")
+    print(f"  header tools/{name}_script.h   voice {voice_wav}   manifest {work}/build.json")
+
+
+if __name__ == "__main__":
+    main()
