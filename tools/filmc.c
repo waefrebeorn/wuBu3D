@@ -265,6 +265,10 @@ static void check(Film *f, int *fails, const char *fmt, ...);
 /* the timing model, calibrated against the render (docs/research/REGISTERS.md): sparse -20% -> 2.76 w/s, dense +65% -> 4.33 */
 static double words_per_second(const char *reg)
 {
+    /* "label" is the register of the measured reference (_RobloxStories, "The Long Dark", 106 s, 48 shots): one
+       to three words per shot, 2.2 s a shot. It is not a slower sparse register, it is a different trade -- the
+       picture carries the story and the word is a caption on it, so the rate is set by the shots, not the speech. */
+    if (!strcmp(reg, "label")) return 1.10;
     return !strcmp(reg, "dense") ? 4.33 : 2.76;
 }
 
@@ -772,9 +776,12 @@ static void run_checks(Film *f)
 {
     int fails = 0;
     int dense = !strcmp(f->register_name, "dense");
+    int label = !strcmp(f->register_name, "label");
     printf("filmc: %s [%s] %d lines", f->name, f->register_name, f->nbeats);
     if (!dense && (f->nbeats < 9 || f->nbeats > 11))
         check(f, &fails, "sparse register wants 9-11 lines, found %d", f->nbeats);
+    if (label && f->nbeats < 8)
+        check(f, &fails, "label register wants at least 8 lines, found %d", f->nbeats);
     if (dense && f->nbeats < 14)
         check(f, &fails, "dense register wants at least 14 lines, found %d", f->nbeats);
 
@@ -783,9 +790,12 @@ static void run_checks(Film *f)
         Beat *b = &f->beats[i];
         int last = (i == f->nbeats - 1);
         int nw = count_words(b->line);
-        if (nw < 4 || nw > (last ? 14 : 8))
+        if (label) {
+            if (nw < 1 || nw > 3)
+                check(f, &fails, "label line %d has %d words (1-3): \"%s\"", i + 1, nw, b->line);
+        } else if (nw < 4 || nw > (last ? 14 : 8))
             check(f, &fails, "line %d has %d words (4-8, last line 4-14): \"%s\"", i + 1, nw, b->line);
-        if (i > 0 && !last) {
+        if (i > 0 && !last && !label) {
             /* the last word of a line must not be a function word: a sentence that ends on "the" is a fragment */
             const char *s = b->line;
             const char *lastsp = NULL;
