@@ -687,3 +687,37 @@ at that depth is smaller than the spacing between the chalk and the camera axis,
 2.6 m on the axis while the mark is offset from it. Next step is authored, not engine-side: place the mark in the lens's
 own basis (the same lesson the crowd took three attempts to learn) and verify with `pixcount 255 0 255` under
 `WU_CHALK_MAGENTA`.
+
+## cutscan was reading rgb24 as gray, and every shot count it produced is suspect
+
+`tools/cutscan.c` opened with "cutscan `<w> <h> <fps>` (gray8 frames on stdin)" and nothing enforced it. Piped rgb24 --
+which is what every invocation in this project actually pipes -- it read **a third of a frame as a frame**. It did not
+crash, it did not warn, and it printed times that cannot exist: on an 83.533-second film, `cut 201.500`.
+
+Two more defects fell out of the same file once the format was an argument:
+
+- **A cluster is not several cuts.** The spike test returned 66 cuts on reference 12, which has about 38, because a flash
+  or a handheld jolt fires on 3-8 consecutive frames (13.367/13.433/13.500/13.533/13.600/13.633/13.667 is one edit).
+  A minimum gap of 15 frames (0.5 s) is now applied.
+- **Motion is not an edit.** The relative test (d > 2.5 x the 15-frame median) called 14 cuts on reference 11 -- a runner
+  with a handheld camera -- where ffmpeg's scene score at 0.20 calls 7. An edit is a one-frame event; the frame after it
+  holds still. A candidate now must also satisfy `d(prev,cur) > 2.5 x d(cur,next)`, which costs one frame of latency and
+  one buffer.
+
+**Validated three ways, because one agreement is not validation:**
+
+| | cutscan (now) | ffmpeg `gt(scene,0.20)` |
+| --- | --- | --- |
+| ref 10 (1920x804, 24 fps, 21.17 s) | 4 cuts | 4 |
+| ref 11 (720x1280, 30 fps, 21.63 s) | 7 cuts | 7 |
+| ref 12 (720x720, 30 fps, 83.50 s) | 37 cuts | 35 |
+| themark frames 0-277 (authored) | **2.100 3.600 5.500 6.900 8.700** | **2.100 3.600 5.500 6.900 8.700** |
+
+The film control is the strongest: five authored cuts, five detected, identical to the millisecond, with diffs of 52-75
+levels (an unambiguous edit is not a judgement call).
+
+**What this corrects.** Reference 11's shot census was published as 11 shots / 1.97 s; the corrected instrument reads
+**8 shots / 2.70 s**, and ref 10 reads **5 shots / 4.23 s** (21.17 s / 4 cuts). The conclusion that real shorts run longer
+than THE_SAUCE's 1.25-1.69 s band does not change -- it gets stronger, since every corrected figure is further above the
+band than the one it replaces. The numbers in RESEARCH_NOTES sections 8-9 that came from the gray/rgb mismatch are marked
+with the corrected figures rather than silently overwritten.

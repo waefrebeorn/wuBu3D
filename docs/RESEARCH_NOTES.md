@@ -312,3 +312,20 @@ themark frames 0–278 the caption after the cut at 8.7 s now lands **7 frames**
 
 A caption is also the one element that can be measured without a vision loop — `capscan` against `capscan` with captions
 off (`WU_NO_CAP=1`) is a self-diff.
+
+### Correction (shot census, refs 10-12)
+
+The shot counts in sections 8 and 9 were measured with `cutscan` before it took a pixel format, which means it read rgb24
+input a third of a frame at a time. Re-measured with the corrected instrument (`bin/cutscan`, format argument, 15-frame
+minimum gap, one-frame lookahead), cross-checked against ffmpeg `select='gt(scene,0.20)'`:
+
+| film | duration | cuts (cutscan / ffmpeg) | shots | mean shot |
+| --- | --- | --- | --- | --- |
+| ref 10 | 21.17 s | 4 / 4 | 5 | 4.23 s |
+| ref 11 | 21.63 s | 7 / 7 | 8 | 2.70 s |
+| ref 12 | 83.50 s | 37 / 35 | 38 | 2.20 s |
+
+Control: on themark frames 0-277 the tool returns the five authored cuts at 2.100 / 3.600 / 5.500 / 6.900 / 8.700 s,
+identical to ffmpeg's. The "references run longer than the 1.25-1.69 s band" conclusion survives and is stronger: all
+three corrected means are further above the band than the figures they replace (ref 11 was published at 1.97 s, reads
+2.70 s now).
