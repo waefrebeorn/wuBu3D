@@ -1103,3 +1103,22 @@ actually draws:
 Consequence, and it is the expensive kind: three masters rendered with fragments -- NOT FOR ME, THE GREEN twice -- are
 being re-rendered. The gate that would have caught it (`script_check`, 24-character rule) was red on ten of twenty-one
 headers when this session started, so it was never enforcing anything.
+
+## dupcheck is C now, and the port needed two fixes of its own
+
+The last Python in `make check` (besides the code generator). Porting it produced two bugs worth keeping in the record:
+
+* **a newline the loop never passed.** The scanner set `p = nl` after a failed match instead of `p = nl + 1`, so it looked
+  at the same newline forever: the gate that the Python runs in 8 seconds did not finish in seven minutes.
+* **`else if (...) {` parsed as a function called `if`.** The pattern that finds `static int f(...) {` also finds the
+  keyword after `else `, and the first port reported two `if` bodies in wu_blur.c as an identical duplicate. Keywords are
+  refused by name now. The Python regex gets away with it only because its prefix cannot be empty, so it never sees a bare
+  `if (` -- this is a difference the port has to state rather than inherit.
+
+Verified three ways: the real tree agrees with the Python exactly (576 functions in 169 files, PASS, 7 documented API
+variants, no near-duplicates); a scratch tree with the same function under two names, an identical body under two names,
+and a Jaccard-1.00 pair fails with all three reported and exit 1; and the negative controls from the Python's own history
+(same-name, identical-body, near-duplicate) all fire.
+
+The FNV-1a hash replaces MD5 because it is used only for body equality, and the token sets are interned integers sorted
+for a merge, which is what makes the pair loop linear rather than a billion comparisons.

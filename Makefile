@@ -558,6 +558,9 @@ bin/script_check: tools/script_check.c
 bin/usage_audit: tools/usage_audit.c
 	$(CC) $(CFLAGS) -o bin/usage_audit tools/usage_audit.c
 
+bin/dupcheck: tools/dupcheck.c
+	$(CC) $(CFLAGS) -o bin/dupcheck tools/dupcheck.c
+
 bin/opaque_check: tools/opaque_check.c
 	$(CC) $(CFLAGS) -o bin/opaque_check tools/opaque_check.c
 
@@ -890,7 +893,7 @@ check: pedantic headers size_gate test_census dead_modules alloc_check include_c
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
-	@python3 tools/dupcheck.py > /tmp/dupcheck.log || { tail -3 /tmp/dupcheck.log; exit 1; }
+	@bin/dupcheck > /tmp/dupcheck.log || { tail -3 /tmp/dupcheck.log; exit 1; }
 	@tail -2 /tmp/dupcheck.log
 
 # pose_gate: the visibility number must come from the body the lens drew, and the pre-item-29 datum (mask at yaw 0)
