@@ -259,6 +259,7 @@ typedef struct {
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
     int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
+    float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;
 
 typedef struct {
@@ -813,6 +814,13 @@ static Film *film_load(const char *path)
                 const char *ins = j_str(sp, "insert", NULL);
                 if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
                 q->night = (int)j_num(sp, "night", doc_night);
+                /* A SHOT'S EXPOSURE IS A PROPERTY OF THE SHOT. The struct has carried `expo` since it was written and
+                   film_post_frame consumes it per shot, but the emit below wrote the literal 0.850f into every shot of
+                   every film, so the field could not vary and nothing could ask it to. filmstat then reported one luma
+                   number for the whole reel and passed, while shotqa shows one nine-second stretch of themark cutting
+                   from 119 to 183. The document may now set it; absent, 0.85 is what every existing film was rendered
+                   with, so the default changes no frame. */
+                q->expo = (float)j_num(sp, "expo", 0.85);
                 q->lamp      = (int)j_num(sp, "lamp", 0);
                 q->crowd     = (int)j_num(sp, "crowd", 0);   /* figures in ranks behind the subject; 0 = none */
                 q->train_x10 = (int)j_num(sp, "train", 0);
@@ -1362,7 +1370,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         Shot *s = &f->shots[i];
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "
-                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
+                   "%d, 0.000f, %d, %.3ff, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 s->ax, s->az, s->bx, s->bz,
@@ -1370,7 +1378,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
                 (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
                 s->pose_a, 0, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->want, s->crowd);
+                s->lamp, s->train_x10, s->train_two, s->expo, s->want, s->crowd);
     }
     fprintf(o, "};\n\n");
 

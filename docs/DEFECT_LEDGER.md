@@ -787,3 +787,30 @@ track needed, and the frame 40 test (`imgdiff` 7,033 px, bbox the caption lane o
 **The build is now warning-free** across all six films: `make filmgen` for thegreen, themark, theclosed, notforme,
 thelamphill, streetlight returns 0 with no warnings at all. That is the first time, and it is the only way the next UB
 warning will be visible when it appears.
+
+## The whole-film average was hiding a 63-level swing between shots
+
+`filmstat` reports one luma number for a film and it has been the only exposure gate in the project. It cannot see the
+thing that actually reads as bad grading: **shot-to-shot inconsistency**. `tools/shotqa.c` reads the stream once, finds
+the cuts with cutscan's test (relative spike plus lookahead) and reports luma / p95 / saturation / clip fraction per
+shot.
+
+Control: on themark frames 0-277 the cut detector returns 2.10 / 3.60 / 5.50 / 6.90 / 8.70 s, which are exactly the five
+authored cuts. The per-shot table then shows what nine seconds of one film actually look like:
+
+```
+shot  0   0.00- 2.10 s  2.10 s   luma 150.85  p95 217  sat 0.426  clipped 0.47%
+shot  1   2.10- 3.60 s  1.50 s   luma 124.02  p95 208  sat 0.437  clipped 0.25%
+shot  2   3.60- 5.50 s  1.90 s   luma 147.54  p95 208  sat 0.317  clipped 0.75%
+shot  3   5.50- 6.90 s  1.40 s   luma 155.62  p95 208  sat 0.320  clipped 0.50%
+shot  4   6.90- 8.70 s  1.80 s   luma 119.44  p95 208  sat 0.461  clipped 0.66%
+shot  5   8.70- 9.27 s  0.57 s   luma 182.91  p95 210  sat 0.359  clipped 0.29%
+```
+
+**63 levels between the darkest and the brightest shot.** The film's whole-frame average sits at 118-128, comfortably
+inside the band, which is why every whole-film gate passed while the film itself cuts from 119 to 183. A gate over the
+mean of a film cannot fail for a defect that is a *difference inside the film*.
+
+This is the same class of error as the green-pixel census: the measurement was of the wrong aggregation. Whole-film luma
+answers "is this reel correctly exposed"; per-shot luma answers "does the cut jar". Only one of those is visible to a
+viewer.

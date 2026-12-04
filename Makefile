@@ -960,6 +960,10 @@ bin/capscan: tools/capscan.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<
 
+bin/shotqa: tools/shotqa.c
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $<
+
 bin/chanmean: tools/chanmean.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<
