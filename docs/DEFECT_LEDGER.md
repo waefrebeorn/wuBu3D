@@ -1327,3 +1327,18 @@ matches to the byte.
 filmc.c is still 1319 lines. The remaining seams are `film_load` (195), `make_shots` (257) and the JSON scanner (170);
 each needs the same treatment -- hoist, extract, and regenerate-diff -- and the tool is the thing that builds every film
 header, so they go one at a time.
+
+## THE LAMP HILL re-staged: the wood gets room, the lamp stands in it
+
+The first staging put the actor's mark inside the back-trunk cluster (z +2.5..+3.2, trunks at z +1.6..+4.2, x +-1.1), so
+at `size` 0.55-0.80 the lens was 1.2-1.8 m from the subject with bark either side of it: every shot read as a man behind
+bars. Moving the ACTOR out of the cluster was tried and measured -- it emptied the background instead (a flat blue field,
+frame 209), because the trunks then stood behind the camera.
+
+What worked was giving the cluster its own room: the four back trunks moved out to x +-3.4..4.2 (and one to z 6.4), and
+the tight end of the lens pulled from 0.80 to 0.68. Measured on the same frame: trunks at three depths, the actor in a
+gap, the canopy over him, and the post's warm pool on the ground beside his shadow.
+
+Master: 57.50 s, 1725 frames, 9.44 MB, -13.9 LUFS. Contact sheet of 12 frames across the film: the lamp post is in frame
+where the wide lenses are (the head and its cap, with the pool at its foot), the shot sizes alternate wide/tight, and no
+frame is more than a third bark.
