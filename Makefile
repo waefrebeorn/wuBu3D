@@ -928,6 +928,9 @@ bin/hdrcheck: tools/hdrcheck.c
 bin/scriptcheck: tools/scriptcheck.c
 	$(CC) $(CFLAGS) -o bin/scriptcheck tools/scriptcheck.c -lm
 
+bin/imgdiff: tools/imgdiff.c
+	$(CC) $(CFLAGS) -o bin/imgdiff tools/imgdiff.c -lm
+
 bin/filmstat: tools/filmstat.c
 	$(CC) $(CFLAGS) -o bin/filmstat tools/filmstat.c -lm
 

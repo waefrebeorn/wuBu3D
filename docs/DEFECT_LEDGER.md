@@ -479,3 +479,30 @@ far, hero in the foreground -- not by bolting figures into a shot composed for o
 **The next job is therefore not a constant to tune: it is a crowd shot.** The instrument is in place (`WU_CROWD_N`,
 `WU_CROWD_DEBUG` prints how many of N project inside the frame), so the work is to author a wide with the lens pulled back
 and prove the count in the debug line before it goes in a film.
+
+## imgdiff: the instrument that ends "it drew nothing"
+
+Three separate times in this session a visual change was declared absent on the strength of a side-by-side glance: the shoe
+under the IK walk, the crowd at three different placements, the crowd again after a brighter tint. Twice the change was
+real and small (1.5 % of the frame) and once it was genuinely occluded. A glance cannot tell those apart, and an md5 only
+says *that* two frames differ.
+
+`tools/imgdiff.c` reports **how many pixels differ, what per cent of the frame that is, and the bounding box of the
+change**, with a self-diff control that must print "identical". First real use, the crowd wide in `streetlight` (frame 610,
+crowd 0 vs 20):
+
+| placement | px differ | % of frame | max delta | bbox |
+|---|---|---|---|---|
+| ranks straight back from the hero | 13,881 | 1.506 % | 40 | x 250-448, y 492-714 (28 % x 17 %) |
+| same, crowd tint raised 1.7x | 15,485 | 1.680 % | **62** | same box |
+| ranks along the street axis instead | **22,393** | **2.430 %** | **109** | x 83-225, y 488-734 (20 % x 19 %) |
+
+and the crop's own statistics settle the question the eye could not: with the back placement the crowd region's p95 stayed
+at **97** either way -- the figures sat at exactly the luma of the shopfront they were standing in front of. The ranks were
+drawn, dark, and behind the facade. Side placement puts 1-2 bodies in frame at the left edge; the rest fall outside a 9:16
+frame whose half-width at the hero's depth is 0.5 m.
+
+**Conclusion, measured:** the massing works and is now per-shot (`crowd` in the document -> `film_set_crowd` ->
+`film_crowd_massing`, camera-basis placement, `Cam.fwd` sign corrected by measurement), and it cannot produce a crowd in a
+shot composed for one figure. Reference 11 gets twenty figures in the same aspect because its crowd wides put the lens ten
+metres back. The crowd shot has to be authored, then proved with `imgdiff` -- not tuned inside a close-up.

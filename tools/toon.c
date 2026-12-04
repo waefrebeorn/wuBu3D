@@ -69,7 +69,10 @@ static int g_planar_shadow = 1;
 #define TOON_SCRIPT_FILE "toon_script.h"
 #endif
 #include TOON_SCRIPT_FILE
-#include "toon_insert.h"   /* AFTER the script header, see the file */
+#include "toon_insert.h"
+
+/* film_street_crowd.c: the per-shot background ranks (film_sets_priv.h is private to the set builders). */
+void film_set_crowd(int n);   /* AFTER the script header, see the file */
 
 /* THE WORD THAT IS BEING SAID, from the transcript's own times. The title device can divide a card by character
    count, which is a guess bounded by the card; this is the alternative when the builder has written TOON_WORD:
@@ -491,6 +494,7 @@ int main(int argc, char **argv)
            owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
         static ToonReframe g_rf[128];
         static int g_rf_done[128];
+        film_set_crowd(sh->crowd);   /* ranks behind the subject, authored per shot */
         if (toon_autofix_on() && sets && !ins && !g_rf_done[fr.shot & 127]) {   /* !ins: see toon_insert.h */
             ToonReframeReq rq;
             memset(&rq, 0, sizeof rq);

@@ -214,6 +214,7 @@ typedef struct {
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
+    int crowd;      /* ranks of background figures, drawn from the camera basis */
     int has_mark;
     float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
     float eye_y;             /* camera height: for an insert 0 = the object + 0.35; for a character shot an
@@ -257,6 +258,7 @@ typedef struct {
     int score;               /* running counter badge, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
 } Shot;
 
 typedef struct {
@@ -812,6 +814,7 @@ static Film *film_load(const char *path)
                 if (ins) snprintf(q->insert, sizeof q->insert, "%s", ins);
                 q->night = (int)j_num(sp, "night", doc_night);
                 q->lamp      = (int)j_num(sp, "lamp", 0);
+                q->crowd     = (int)j_num(sp, "crowd", 0);   /* figures in ranks behind the subject; 0 = none */
                 q->train_x10 = (int)j_num(sp, "train", 0);
                 q->train_two = (int)j_num(sp, "train_two", 0);
                 const char *cue = j_str(sp, "cue", NULL);
@@ -1172,7 +1175,7 @@ static void make_shots(Film *f)
             }
             s->pose_a = q->pose;
             s->night = q->night;
-            s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
+            s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two; s->crowd = q->crowd;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->score = q->score;
             s->chalk = q->chalk;
@@ -1296,7 +1299,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n    int pose_a, pose_b, talker;\n"
                "    int line;\n    float line_t0;\n    int night;\n    float light_strength, light_dist, expo;\n"
                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
-               "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n"
+               "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n    int crowd;\n"
                "} ToonShot;\n\n"
                "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
     fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
@@ -1360,14 +1363,14 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
-                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff },\n",
+                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 s->ax, s->az, s->bx, s->bz,
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
                 (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
                 s->pose_a, 0, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->want);
+                s->lamp, s->train_x10, s->train_two, s->want, s->crowd);
     }
     fprintf(o, "};\n\n");
 
