@@ -1,0 +1,113 @@
+/* filmc_types.h -- the document model: one film, its beats, its shots, its planned cameras.
+
+   Hoisted out of filmc.c so the emitter can be its own translation unit: a 1700-line tool compiles as one blob and
+   nobody can see the seam between reading a document, checking it, and writing the header that caches it. */
+
+#ifndef FILMC_TYPES_H
+#define FILMC_TYPES_H
+
+#include <stddef.h>
+#include "../src/wu_film.h"   /* FilmSky: the document carries a backdrop */
+
+#define CAP_CHARS 24
+
+/* shared between the reader and the emitter: the caption chunking and the wav envelope are used on both sides of the
+   seam, so they are the tool's own functions rather than either module's. */
+void uppercase_into(char *dst, size_t cap, const char *src);
+float *envelope_from_wav(const char *path, int env_n, int *got);
+
+typedef struct { double t0, t1; char w[64]; } Word;
+
+typedef struct {
+    double dur;
+    int has_dur;             /* the shot stated its own length; the document's number wins over the timing model */
+    double size;             /* subject height as a fraction of frame height: the size class */
+    double ang;              /* azimuth of the eye around the mark, degrees */
+    int set;
+    float mark[2];           /* where the actor stands at the cut */
+    float to[2];             /* where he is walking to; equal to mark = a standing shot */
+    int has_to;
+    int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
+    float look[3];           /* explicit look point, used by inserts; ignored otherwise */
+    int has_look;
+    int crowd;      /* ranks of background figures, drawn from the camera basis */
+    float b2[2];    /* the second person's mark, from {"b": {...}} */
+    int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
+    float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
+    int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
+    int   has_b;    /* the shot declared a second person */
+    int has_mark;
+    float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
+    float eye_y;             /* camera height: for an insert 0 = the object + 0.35; for a character shot an
+                                override of the height derived from the lens distance (1.02 + 0.10 d, capped 1.55) */
+    int has_eye_y;
+    char insert[16];
+    char cue[32];            /* the word this shot must start on, from the picture's own script */
+    char why[96];            /* why the cut happens here -- the column the reference skill has and mine did not */
+    int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
+    int lamp, train_x10, train_two;
+    int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
+    int score;               /* running counter badge for this shot, 0 = none */
+    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
+    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
+    float byaw_deg;          /* B's body yaw, absolute like A's, in radians by the time it is emitted */
+    float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
+
+
+} ShotPlan;
+typedef struct {
+    char *line;
+    double gap;
+    char *object;
+    double t0, dur;          /* filled from the voice track when present */
+    Word *words;
+    int nwords;
+    ShotPlan *plan;
+    int nplan;
+} Beat;
+
+typedef struct {
+    int set;
+    float ax, az;            /* where the actor stands at the cut */
+    float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
+    int pose_a;
+    float dur;
+    int has_dur;
+    float eye[3], look[3];
+    float want;
+    int line;
+    char kind[12];
+    int night;
+    int lamp, train_x10, train_two;
+    int rain;                /* weather for this shot, resolved at emit time */
+    int score;               /* running counter badge, 0 = none */
+    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
+    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
+    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
+    float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */
+    int   post;              /* the WOODS lamp post; 0 = the set has none */
+    float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
+    float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
+} Shot;
+
+typedef struct {
+    char *name, *register_name, *text, *voice_wav;
+    int lines_loaded;
+    int w, h;
+    double seconds;          /* measured voice length, or the estimate */
+    double wps;
+    Beat *beats;
+    int nbeats;
+    Shot *shots;
+    int nshots;
+    int fails;
+    int rain;                /* the document's weather: 1 when "weather" names rain */
+    float accent_deg;        /* one accent hue, degrees; < 0 = off (default) */
+    float accent_keep;       /* degrees either side of the accent that keep their colour */
+    float accent_world;      /* saturation multiplier for everything outside the accent cone */
+    FilmSky sky;             /* the document's backdrop; zero = the set's clear colour */
+} Film;
+
+#endif

@@ -1299,3 +1299,31 @@ against the new link list.
 Remaining over the gate: `filmc.c` 1703 and `toon.c` 1079. Both need the struct definitions hoisted into a header before
 any function can leave, and filmc.c is the tool that generates every film header -- the only safe way to split it is a
 seam at a time, with the regenerated header diffed byte for byte against the previous one.
+
+## filmc.c: the header emitter is its own module, proven inert by byte diff
+
+`filmc.c` was 1703 lines in one blob: a JSON reader, a checker, a shot builder and the header emitter, with no seam
+visible to a reader. Two of them have moved:
+
+- `tools/filmc_types.h` -- `FilmSky`, `Word`, `ShotPlan`, `Beat`, `Shot`, `Film`, `CAP_CHARS`, plus the two functions both
+  sides use (`uppercase_into`, `envelope_from_wav`, now external).
+- `tools/filmc_emit.c` -- `film_emit_header()` and `split_line()`, the caption chunker that only the emitter calls.
+
+**The proof that nothing changed is a byte diff, not a compiler.** Regenerating every film header from the split binary
+and comparing with the copies taken before it:
+
+    thelamphill  121/121 shot rows IDENTICAL
+    theclosed    IDENTICAL
+    thegreen     IDENTICAL
+    twobit       76/76 rows = old row + one trailing token (the `post` column those headers predated)
+    themark      72/72 same, streetlight 85/85, notforme 81/81
+
+So the emitter emits exactly what it emitted, field for field; the only differences are the `post` column that the four
+stale snapshots never had, which is why the most complex film (THE LAMP HILL, already carrying `post`) is the one that
+matches to the byte.
+
+`make pedantic`: clean, 213 translation units, 0 warnings.
+
+filmc.c is still 1319 lines. The remaining seams are `film_load` (195), `make_shots` (257) and the JSON scanner (170);
+each needs the same treatment -- hoist, extract, and regenerate-diff -- and the tool is the thing that builds every film
+header, so they go one at a time.

@@ -200,99 +200,8 @@ static const char *j_str(const JVal *o, const char *key, const char *dflt)
 }
 
 /* ------------------------------------------------------------------ film */
-typedef struct { double t0, t1; char w[64]; } Word;
+#include "filmc_types.h"
 
-typedef struct {
-    double dur;
-    int has_dur;             /* the shot stated its own length; the document's number wins over the timing model */
-    double size;             /* subject height as a fraction of frame height: the size class */
-    double ang;              /* azimuth of the eye around the mark, degrees */
-    int set;
-    float mark[2];           /* where the actor stands at the cut */
-    float to[2];             /* where he is walking to; equal to mark = a standing shot */
-    int has_to;
-    int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
-    float look[3];           /* explicit look point, used by inserts; ignored otherwise */
-    int has_look;
-    int crowd;      /* ranks of background figures, drawn from the camera basis */
-    float b2[2];    /* the second person's mark, from {"b": {...}} */
-    int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
-    float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
-    int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
-    int   has_b;    /* the shot declared a second person */
-    int has_mark;
-    float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
-    float eye_y;             /* camera height: for an insert 0 = the object + 0.35; for a character shot an
-                                override of the height derived from the lens distance (1.02 + 0.10 d, capped 1.55) */
-    int has_eye_y;
-    char insert[16];
-    char cue[32];            /* the word this shot must start on, from the picture's own script */
-    char why[96];            /* why the cut happens here -- the column the reference skill has and mine did not */
-    int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
-    int lamp, train_x10, train_two;
-    int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
-    int score;               /* running counter badge for this shot, 0 = none */
-    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
-    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
-    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
-    float byaw_deg;          /* B's body yaw, absolute like A's, in radians by the time it is emitted */
-    float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
-
-
-} ShotPlan;
-typedef struct {
-    char *line;
-    double gap;
-    char *object;
-    double t0, dur;          /* filled from the voice track when present */
-    Word *words;
-    int nwords;
-    ShotPlan *plan;
-    int nplan;
-} Beat;
-
-typedef struct {
-    int set;
-    float ax, az;            /* where the actor stands at the cut */
-    float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
-    int pose_a;
-    float dur;
-    int has_dur;
-    float eye[3], look[3];
-    float want;
-    int line;
-    char kind[12];
-    int night;
-    int lamp, train_x10, train_two;
-    int rain;                /* weather for this shot, resolved at emit time */
-    int score;               /* running counter badge, 0 = none */
-    int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
-    float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
-    int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
-    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
-    float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */
-    int   post;              /* the WOODS lamp post; 0 = the set has none */
-    float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
-    float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
-} Shot;
-
-typedef struct {
-    char *name, *register_name, *text, *voice_wav;
-    int lines_loaded;
-    int w, h;
-    double seconds;          /* measured voice length, or the estimate */
-    double wps;
-    Beat *beats;
-    int nbeats;
-    Shot *shots;
-    int nshots;
-    int fails;
-    int rain;                /* the document's weather: 1 when "weather" names rain */
-    float accent_deg;        /* one accent hue, degrees; < 0 = off (default) */
-    float accent_keep;       /* degrees either side of the accent that keep their colour */
-    float accent_world;      /* saturation multiplier for everything outside the accent cone */
-    FilmSky sky;             /* the document's backdrop; zero = the set's clear colour */
-} Film;
 
 static void check(Film *f, int *fails, const char *fmt, ...);
 
@@ -412,7 +321,7 @@ static void word_push(Beat *b, const char *w, double t0, double t1)
     wv->t1 = t1;
 }
 
-static void uppercase_into(char *dst, size_t cap, const char *src)
+void uppercase_into(char *dst, size_t cap, const char *src)
 {
     size_t i = 0;
     for (; src[i] && i + 1 < cap; ++i) dst[i] = (char)toupper((unsigned char)src[i]);
@@ -425,28 +334,7 @@ static void uppercase_into(char *dst, size_t cap, const char *src)
    "night I". Measured on the finished masters of THE GREEN and NOT FOR ME, one frame sampled just after each of 18 and 16
    cuts. A caption split is standard practice -- the cue is broken at word boundaries to fit the safe area, and its share of
    the line's time follows its share of the characters. */
-#define CAP_CHARS 24
 
-static int split_line(const char *s, char out[][48], int maxchunks)
-{
-    int n = 0;
-    const size_t len = strlen(s);
-    size_t pos = 0;
-    while (pos < len && n < maxchunks) {
-        size_t take = len - pos;
-        if (take > CAP_CHARS) {
-            take = CAP_CHARS;
-            while (take > 0 && s[pos + take] != ' ' && s[pos + take] != '\0') --take;
-            if (take == 0) take = CAP_CHARS;          /* one word longer than the plate: hard cut, nothing better */
-        }
-        while (take > 0 && s[pos + take - 1] == ' ') --take;
-        snprintf(out[n], 48, "%.*s", (int)take, s + pos);
-        ++n;
-        pos += take;
-        while (pos < len && s[pos] == ' ') ++pos;
-    }
-    return n;
-}
 
 /* THE LINE TIMES COME FROM THE VOICE, NOT FROM A DISTRIBUTION. filmsay measured every line it spoke and wrote the
    result to lines.txt; filmc used to re-derive the same numbers from the total length and the word counts, which put
@@ -992,7 +880,7 @@ static void run_checks(Film *f)
 /* THE ENVELOPE IS THE VOICE'S OWN LOUDNESS at 60 Hz: the renderer's mouth weight reads it, so a flat value makes every
    line mumble at the same rate. Reads a 16-bit PCM wav (any channel count, 24 or 48 kHz), mixes to mono and takes the RMS
    of each 1/60 s block. Returns a malloc'd array of env_n floats, or NULL if the file is unreadable. */
-static float *envelope_from_wav(const char *path, int env_n, int *got)
+float *envelope_from_wav(const char *path, int env_n, int *got)
 {
     FILE *fh = fopen(path, "rb");
     if (!fh) return NULL;
@@ -1389,279 +1277,7 @@ static void make_shots(Film *f)
 }
 
 /* ------------------------------------------------------------------ emit */
-static void emit_header(Film *f, const char *out_path, const char *words_path)
-{
-    FILE *o = fopen(out_path, "w");
-    if (!o) { fprintf(stderr, "filmc: cannot write %s\n", out_path); exit(2); }
-    char guard[160];
-    snprintf(guard, sizeof guard, "%s_SCRIPT_H", f->name);
-    for (char *p = guard; *p; ++p) *p = (char)toupper((unsigned char)*p);
-
-    fprintf(o, "/* GENERATED by tools/filmc from %s.json — do not edit. */\n", f->name);
-    fprintf(o, "#ifndef %s\n#define %s\n\n", guard, guard);
-    /* THE PLAN OWNS THE CAMERA. With a plan in the document the framing solver must not take it back: measured on
-       streetlight it re-aimed 12 of 18 shots to "chose 0 deg, subject 1.00 visible", which collapses every size class
-       onto a centred portrait and throws away the coverage the plan exists to create. */
-    int planned = 0;
-    for (int i = 0; i < f->nbeats; ++i) if (f->beats[i].nplan > 0) planned = 1;
-    fprintf(o, "#define TOON_PLANNED %d\n", planned);
-    fprintf(o, "#define TOON_SHOT_N %d\n#define TOON_W %d\n#define TOON_H %d\n", f->nshots, f->w, f->h);
-    fprintf(o, "#define TOON_ENV_RATE 60\n#define TOON_TOTAL %.3ff\n#define TOON_ENV_N 1\n", f->seconds);
-    fprintf(o, "#define TOON_SCRIPT_TEXT \"%s\"\n#define TOON_SHOT_WANT 1\n\n", f->beats[0].line);
-
-    /* the renderer's own struct layout, unchanged: this header must drop into toon.c as-is */
-    fprintf(o, "typedef struct {\n"
-               "    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
-               "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n    int pose_a, pose_b, talker;\n"
-               "    int line;\n    float line_t0;\n    int night;\n    float light_strength, light_dist, expo;\n"
-               "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
-               "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n    int crowd;\n"
-               "    int post;              /* the WOODS lamp post: 0 = none, 1..3 = head brightness */\n"
-               "} ToonShot;\n\n"
-               "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
-    fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
-               "%.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff };\n",
-            f->sky.on, f->sky.strength,
-            f->sky.zenith[0], f->sky.zenith[1], f->sky.zenith[2],
-            f->sky.horizon[0], f->sky.horizon[1], f->sky.horizon[2],
-            f->sky.ground[0], f->sky.ground[1], f->sky.ground[2],
-            f->sky.gamma,
-            f->sky.sun[0], f->sky.sun[1], f->sky.sun[2],
-            f->sky.sun_radius, f->sky.sun_soft,
-            f->sky.sun_col[0], f->sky.sun_col[1], f->sky.sun_col[2],
-            f->sky.glow, f->sky.glow_pow);
-    fprintf(o, "#define TOON_SKY_ON %d\n\n", f->sky.on);
-
-    /* THE MOTIVE TABLE. Framing tells you where the camera is; this says why it cut. It is emitted before the shot table
-       and in the same order, so a checker can line them up by index and fail a cut that cannot state its reason. */
-    fprintf(o, "typedef struct { const char *cue, *why; } ToonMotive;\n");
-    fprintf(o, "static const ToonMotive TOON_MOTIVE[%d] = {\n", f->nshots);
-    {
-        int idx = 0;
-        for (int i = 0; i < f->nbeats; ++i)
-            for (int k = 0; k < f->beats[i].nplan; ++k) {
-                if (idx >= f->nshots) break;
-                fprintf(o, "    { \"%s\", \"%s\" },\n", f->beats[i].plan[k].cue, f->beats[i].plan[k].why);
-                idx++;
-            }
-        while (idx++ < f->nshots) fprintf(o, "    { \"\", \"\" },\n");
-    }
-    fprintf(o, "};\n\n");
-
-    /* WEATHER AS A PARALLEL TABLE. A new column at the end of the shot row silently broke the
-       tools that read \"the last number is want\" -- plancheck reclassified eight correct cutaways
-       as behind-the-lens. Weather is a property of the shot, not of the camera, so it gets its
-       own array and nothing positional moves. */
-    fprintf(o, "#define TOON_HAS_RAIN 1\n");
-    fprintf(o, "static const int TOON_RAIN[%d] = {", f->nshots);
-    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].rain);
-    fprintf(o, " };\n\n");
-
-    /* THE RUNNING COUNTER. Reference 8 holds a score badge at the top of every shot and changes the number across cuts;
-       that is the entire joke of the clip and no film could ask for it. A parallel table like rain, so nothing
-       positional moves. */
-    fprintf(o, "#define TOON_HAS_SCORE 1\n");
-    fprintf(o, "static const int TOON_SCORE[%d] = {", f->nshots);
-    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].score);
-    fprintf(o, " };\n\n");
-
-    /* A shot property with no camera meaning, exactly like rain: the woods story needs a chalk mark that is only
-       there in the shots that discover it. TOON_HAS_CHALK is a MACRO on purpose -- testing #ifdef on TOON_CHALK
-       tests a variable, which is never defined, and the whole feature compiles out silently. That is the second
-       time this exact mistake was made in this codebase; the macro is the fix, not a comment. */
-    fprintf(o, "#define TOON_HAS_CHALK 1\n");
-    fprintf(o, "static const int TOON_CHALK[%d] = {", f->nshots);
-    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].chalk);
-    fprintf(o, " };\n\n");
-
-    /* EXPOSURE AS A PARALLEL TABLE, not a column. The shot row is a positional initialiser with literal 0.000f and
-       0.850f in the middle of it; adding a specifier there does not shift a field, it silently re-pairs every argument
-       after it (the first attempt printed 1073741824 where a float belonged). rain, score and chalk already solved
-       this by living in their own arrays, and a shot property with no camera meaning belongs in one too. */
-    /* ONE ACCENT HUE (see film_post_accent). A film-level key, not a per-shot one: the accent belongs to the story's
-       prop, so it does not change shot to shot. Absent or negative means off, and an off accent is pixel-identical --
-       which is the only kind of switch that may sit in the grade. */
-    fprintf(o, "#define TOON_ACCENT_DEG %.1ff\n", (double)f->accent_deg);
-    fprintf(o, "#define TOON_ACCENT_KEEP %.1ff\n", (double)f->accent_keep);
-    fprintf(o, "#define TOON_ACCENT_WORLD %.3ff\n", (double)f->accent_world);
-
-    fprintf(o, "#define TOON_HAS_EXPO 1\n");
-    fprintf(o, "static const float TOON_EXPO[%d] = {", f->nshots);
-    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.3ff", i ? ", " : " ", (double)f->shots[i].expo);
-    fprintf(o, " };\n\n");
-
-    fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
-    for (int i = 0; i < f->nshots; ++i) {
-        Shot *s = &f->shots[i];
-        /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
-        if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
-        fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
-                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
-                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d },\n",
-                s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
-                s->ax, s->az, s->bx, s->bz,
-                /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
-                   degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
-                (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
-                /* the neighbour's mark: cx,cz, the pair the placement rule reads. 40,40 is the placeholder that means
-                   "nobody else here", and it is what every shot without a declared second person keeps emitting. */
-                (s->pose_b ? (double)s->b2[0] : 40.0), (s->pose_b ? (double)s->b2[1] : 40.0),
-                /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
-                (double)(s->byaw_deg * 3.14159265f / 180.0f),
-                s->pose_a, s->pose_b, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post);
-    }
-    fprintf(o, "};\n\n");
-
-    /* the envelope: a flat 0.55 was the Python builder's stand-in; the C builder writes the same shape here and the
-       build tool fills it from the voice's RMS, so the header stays valid either way */
-    int env_n = (int)(f->seconds * 60.0) + 1;
-    int got = 0;
-    float *env = f->voice_wav ? envelope_from_wav(f->voice_wav, env_n, &got) : NULL;
-    fprintf(o, "static const ToonEnvSpan TOON_ENV_SPAN[1] = {\n    { 0, %d },\n};\n", got ? got : env_n);
-    fprintf(o, "static const float TOON_ENV[%d] = {\n", got ? got : env_n);
-    int nn = got ? got : env_n;
-    for (int i = 0; i < nn; i += 12) {
-        fprintf(o, "    ");
-        for (int k = i; k < i + 12 && k < nn; ++k) fprintf(o, "%.3ff,", env ? env[k] : 0.55f);
-        fprintf(o, "\n");
-    }
-    fprintf(o, "};\n\n");
-    free(env);
-
-    /* A CAPTION TRACK THAT OUTLIVES ITS PICTURE. Beat times come from the line/voice estimate; shot durations are the
-       edit. Where the edit is shorter than the narration, every caption after the last cut is timed into a film that has
-       already ended: measured by the script gate, THE LAMP HILL's track runs to 85.47 s over a 57.50 s edit -- twenty-eight
-       seconds of captions nobody can ever see -- and five of the six films had it (streetlight 36.13 over 22.30, notforme
-       60.67 over 38.00, theclosed 29.44 over 23.70, thegreen 32.64 over 27.80). The track is scaled onto the edit, and
-       the scale is printed, because a silent rewrite of timing is how a desync gets discovered by a viewer instead. */
-    double edit_len = 0.0;
-    for (int i = 0; i < f->nshots; ++i) edit_len += f->shots[i].dur;
-    double beat_end = f->nbeats ? f->beats[f->nbeats - 1].t0 + f->beats[f->nbeats - 1].dur : 0.0;
-    double cap_scale = 1.0;
-    if (beat_end > edit_len + 0.05 && beat_end > 0.0) {
-        cap_scale = edit_len / beat_end;
-        fprintf(stderr, "filmc: %s: caption track is %.2f s over a %.2f s edit -- scaled by %.4f to land on the picture\n",
-                f->name ? f->name : "film", beat_end, edit_len, cap_scale);
-    }
-
-    /* A CAPTION THAT CHANGES MID-SHOT IS THE VISIBLE HALF OF THE DESYNC. Scaling puts the track inside the picture, but
-       a line that lands 0.2 s after a cut reads as a subtitle lagging the edit. Where a line starts within 0.30 s of a
-       cut, it starts ON the cut, and it never runs past the next cut. These are the two things a caption conform has to
-       preserve: the words, and the boundaries they belong to. */
-    /* ncuts grows to nshots + 2 here (a 0 at the head, one entry per shot, and the edit length), and the first version of
-       this malloc'd nshots + 1 -- an overflow of one double, which glibc reported as "corrupted size vs. prev_size" and
-       aborted filmc on the two longest films while the short ones silently survived it. */
-    double *cut_at = malloc(sizeof(double) * (size_t)(f->nshots + 4));
-    int ncuts = 0;
-    if (cut_at) {
-        cut_at[ncuts++] = 0.0;
-        double acc = 0.0;
-        for (int i = 0; i < f->nshots && ncuts <= f->nshots; ++i) { cut_at[ncuts++] = acc; acc += f->shots[i].dur; }
-        cut_at[ncuts++] = edit_len;
-    }
-    fprintf(o, "static const ToonCaption TOON_CAPTION[%d] = {\n", f->nbeats);
-    for (int i = 0; i < f->nbeats; ++i) {
-        char up[512];
-        uppercase_into(up, sizeof up, f->beats[i].line);
-        double t0 = f->beats[i].t0 * cap_scale, t1 = (f->beats[i].t0 + f->beats[i].dur) * cap_scale;
-        if (cut_at) {
-            int best = -1;
-            for (int k = 0; k < ncuts; ++k) {
-                const double d = t0 > cut_at[k] ? t0 - cut_at[k] : cut_at[k] - t0;
-                if (d <= 0.30 && (best < 0 || d < (t0 > cut_at[best] ? t0 - cut_at[best] : cut_at[best] - t0))) best = k;
-            }
-            if (best >= 0) t0 = cut_at[best];
-            for (int k = 0; k < ncuts; ++k)
-                if (cut_at[k] > t0 + 0.05 && cut_at[k] < t1) { t1 = cut_at[k]; break; }
-        }
-        fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up, t0, t1);
-    }
-    free(cut_at);
-    fprintf(o, "};\n\n#define TOON_CAPTION_N %d\n", f->nbeats);
-
-    /* TOON_CARD: THE SCRIPT'S OWN LINE, SPLIT TO THE PLATE, CASE PRESERVED. The word track is a word-by-word transcript
-       in caps, and the caption setter's default is now a phrase card (tools/toon_titles.h). Reading the cards off the
-       words would put the transcript's case on screen; reading them off the line keeps what the story was written in --
-       the supplied reference sets "keep your body dry", not "KEEP YOUR BODY DRY". */
-    {
-        int ncard = 0;
-        for (int i = 0; i < f->nbeats; ++i) {
-            char one[16][48];
-            ncard += split_line(f->beats[i].line, one, 16);
-        }
-        fprintf(o, "static const ToonCaption TOON_CARD[%d] = {\n", ncard > 0 ? ncard : 1);
-        /* times: each card takes its characters' share of the line's own window, then the same cut snap the caption
-           track takes, so a card never straddles a cut */
-        int ci = 0;
-        for (int i = 0; i < f->nbeats; ++i) {
-            const size_t total = strlen(f->beats[i].line) ? strlen(f->beats[i].line) : 1;
-            size_t off = 0;
-            char one[16][48];
-            const int np = split_line(f->beats[i].line, one, 16);
-            for (int k = 0; k < np; ++k) {
-                const size_t plen = strlen(one[k]);
-                const double a = (f->beats[i].t0 + f->beats[i].dur * (double)off / (double)total) * cap_scale;
-                const double b = (f->beats[i].t0 + f->beats[i].dur * (double)(off + plen) / (double)total) * cap_scale;
-                fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", one[k], a, b);
-                off += plen + 1;
-                ++ci;
-            }
-        }
-        fprintf(o, "};\n\n#define TOON_CARD_N %d\n", ci > 0 ? ci : 1);
-    }
-
-    int nw = 0;
-    for (int i = 0; i < f->nbeats; ++i) nw += f->beats[i].nwords;
-    int word_n = (nw > 0) ? nw : f->nbeats;
-    if (nw > 0) {
-        fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", nw);
-        for (int i = 0; i < f->nbeats; ++i)
-            for (int k = 0; k < f->beats[i].nwords; ++k)
-                fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", f->beats[i].words[k].w,
-                        (f->beats[i].t0 + f->beats[i].words[k].t0) * cap_scale,
-                        (f->beats[i].t0 + f->beats[i].words[k].t1) * cap_scale);
-        fprintf(o, "};\n");
-    } else {
-        /* no word track: the line, SPLIT to the plate width, so the caption is readable rather than clipped */
-        static char parts[512][48];
-        static double t0s[512], t1s[512];
-        int nchunk = 0;
-        for (int i = 0; i < f->nbeats && nchunk < 500; ++i) {
-            /* THE CARD KEEPS THE CASE IT WAS WRITTEN IN. The supplied reference sets "keep your body dry" and
-               "you hit a puddle" in lower case; a card shouted in caps is the other lane. TOON_CAPTION stays upper case
-               because the gates and the script index read it. */
-            char up[512];
-            snprintf(up, sizeof up, "%s", f->beats[i].line);
-            char one[16][48];
-            const int np = split_line(up, one, 16);
-            if (np <= 0) continue;
-            const size_t total = strlen(up) ? strlen(up) : 1;
-            size_t off = 0;
-            for (int k = 0; k < np && nchunk < 512; ++k) {
-                const size_t plen = strlen(one[k]);
-                size_t cl = strlen(one[k]);
-                if (cl > sizeof parts[0] - 1) cl = sizeof parts[0] - 1;
-                memcpy(parts[nchunk], one[k], cl);
-                parts[nchunk][cl] = 0;
-                t0s[nchunk] = (f->beats[i].t0 + f->beats[i].dur * (double)off / (double)total) * cap_scale;
-                t1s[nchunk] = (f->beats[i].t0 + f->beats[i].dur * (double)(off + plen) / (double)total) * cap_scale;
-                ++nchunk;
-                off += plen + 1;
-            }
-        }
-        fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", nchunk > 0 ? nchunk : f->nbeats);
-        for (int k = 0; k < nchunk; ++k)
-            fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", parts[k], t0s[k], t1s[k]);
-        fprintf(o, "};\n");
-        word_n = (nchunk > 0) ? nchunk : f->nbeats;
-    }
-    fprintf(o, "#define TOON_WORD_N %d\n\n#endif\n", word_n);
-    fclose(o);
-    printf("filmc: wrote %s (%d shots, %.2f s%s)\n", out_path, f->nshots, f->seconds,
-           words_path ? ", word track" : ", no word track");
-}
+void film_emit_header(Film *f, const char *out_path, const char *words_path);   /* filmc_emit.c */
 
 int main(int argc, char **argv)
 {
@@ -1698,6 +1314,6 @@ int main(int argc, char **argv)
     }
     make_shots(f);
     run_checks(f);
-    if (!only_check) emit_header(f, argv[2], words);
+    if (!only_check) film_emit_header(f, argv[2], words);
     return f->fails ? 1 : 0;
 }

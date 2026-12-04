@@ -565,7 +565,7 @@ film4: $(OBJS)
 # field to ToonShot broke five films with "'ToonShot' has no member named 'crowd'" -- the renderer compiled against a stale
 # cache while the document carried the new key. A derived file without a dependency is a file that lies.
 bin/filmc: tools/filmc.c
-	$(CC) $(CFLAGS) -o bin/filmc tools/filmc.c -lm
+	$(CC) $(CFLAGS) -o bin/filmc tools/filmc.c tools/filmc_emit.c -lm
 
 bin/script_check: tools/script_check.c
 	$(CC) $(CFLAGS) -o bin/script_check tools/script_check.c -lm
