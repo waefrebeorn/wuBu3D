@@ -105,6 +105,22 @@ static const char *film_word_window(int i)
 #endif
 }
 
+/* THE CARD, UNJOINED. In card mode the entry IS the phrase, so `film_word_window`'s append-two-words rule would glue
+   "RAIN" to "NOBODY *ELSE*" wherever the gap is under 0.20 s and the pair fits 20 characters. Card mode reads the entry
+   as written. */
+static const char *film_card_at(float t)
+{
+#ifdef TOON_WORD_N
+    for (int i = 0; i < TOON_WORD_N; ++i) {
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
+            return TOON_WORD[i].text;
+    }
+#else
+    (void)t;
+#endif
+    return NULL;
+}
+
 static const char *film_word_at(float t)
 {
 #ifdef TOON_WORD_N
@@ -160,6 +176,11 @@ static double wu_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, 
 
 int main(int argc, char **argv)
 {
+    /* CARD BY DEFAULT, because the reference this box was handed sets phrases. WU_CAP_WORD=1 restores the one-word
+       lane measured off the mask film; see tools/toon_titles.h. */
+    const char *cm_env = getenv("WU_CAP_WORD");
+    const int card_mode = !(cm_env && cm_env[0] == '1');
+
     const char *out = argc > 1 ? argv[1] : "toon.y4m";
     const char *wav = argc > 2 ? argv[2] : "toon_cues.wav";
     /* --from=k --to=k renders a frame range: checking one still per shot is how a shot list is judged,
@@ -916,7 +937,7 @@ int main(int argc, char **argv)
                    the whole-sentence track and the 0.20 s onset lag measured off reference 12, was never drawn. The word
                    track is the right caption for a film with narration, so it stays the default, but the cue list is now
                    reachable on purpose: WU_LABELS=1 prefers it, which is what the one-word-per-shot track needs. */
-                const char *wnow = film_word_at(t);
+                const char *wnow = card_mode ? film_card_at(t) : film_word_at(t);
                 const char *lab = g_labels ? film_caption_at(fl, t, &cap_a) : NULL;
 #ifdef TOON_WORD_N
                 tq.cap = lab ? lab : wnow;
@@ -936,6 +957,7 @@ int main(int argc, char **argv)
                             ), (double)t, wnow ? wnow : "(null)", tq.cap ? tq.cap : "(null)");
             }
             tq.cap_a = cap_a;
+            tq.card_mode = card_mode;
             {
                 /* the figure's head and feet, in frame heights, so the caption can step out of the way */
                 float sx, sy, sz;

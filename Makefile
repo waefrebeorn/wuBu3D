@@ -401,6 +401,21 @@ split_gate: why why_onepiece hudprobe build/film_cast.o build/film_cast_body.o b
 # titlesprobe: the caption, the tag plates and the panel, called directly. Built twice - once in the shipped
 # configuration (both switches off) and once with them on - so "the plates are off" and "the plates still work" are
 # two measurements rather than one comment.
+# capfit_gate: every film's longest card must clear 12 px on both sides and 3.2% of the frame height. Written after a
+# contact sheet made an overflowing card look like a clipping defect, and a full-resolution crop of a misaligned y4m
+# extraction made a fitting card look like it ran off both edges. capprobe draws the card and counts ink; no scene, no
+# camera, no ten-minute shot planner.
+capfit_gate: capprobe $(wildcard tools/*_script.h)
+	@fail=0; skip=0; for f in tools/*_script.h; do \
+	  out=$$(./capprobe --header=$$f); \
+	  case "$$out" in *"no caption lines found"*) echo "  skip $$f (no TOON_WORD table)"; skip=$$((skip+1)); continue;; esac; \
+	  echo "$$out" | tail -1 | grep -q PASS || { echo "  FAIL $$f"; echo "$$out" | tail -3; fail=1; }; \
+	done; \
+	if [ $$fail = 0 ]; then echo "capfit_gate: $(words $(wildcard tools/*_script.h)) headers, $$skip skipped, every longest card fits"; else exit 1; fi
+
+capprobe: $(OBJS) tools/capprobe.c tools/toon_titles.h
+	$(CC) $(CFLAGS) -Isrc -Itools -o $@ tools/capprobe.c tools/toon_titles.c tools/toon_hud.c $(SHIP_OBJS) -lm
+
 titlesprobe: $(OBJS) tools/titlesprobe.c tools/toon_titles.h tools/toon_hud.h
 	$(CC) $(CFLAGS) -Isrc -Itools -o $@ tools/titlesprobe.c tools/toon_titles.c tools/toon_hud.c $(SHIP_OBJS) -lm
 
@@ -889,7 +904,7 @@ headers: bin/hdrcheck
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate
+check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

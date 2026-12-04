@@ -231,6 +231,18 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
         /* ONE WORD AT A TIME, on by default: WU_CAP_WORD=0 restores whole-card setting. The plate shrinks with the
            word -- a band sized for three lines of type under one word is a quarter of the frame spent on black. */
         const char *word_mode = getenv("WU_CAP_WORD");
+        /* THE PHRASE SETTER, and the default: the reference short for this box sets "keep your body dry" and "you hit a
+           puddle" -- three to five words, white with a black outline, no plate, lower third. Same geometry as the card
+           branch below, minus the band: a black band behind a phrase is a subtitle, and the reference has none. */
+        if (q->card_mode) {
+            static const uint8_t c_white[3] = { 255, 255, 255 };
+            static const uint8_t c_out[3] = { 6, 6, 10 };
+            static const uint8_t c_hi[3] = { 214, 214, 214 };
+            const float mh = q->cap_max_h > 0.0f ? q->cap_max_h : 0.072f;
+            const float mw = q->cap_max_w > 0.0f ? q->cap_max_w : 0.84f;
+            text_face_fit_runs(f, q->cap, 0.805f, mh, mw, c_white, c_hi, c_out, 3, NULL);
+            return drawn + 1;
+        }
         if (!(style && style[0] == 't') && !(word_mode && word_mode[0] == '0')) {
             /* NO PLATE. The measured reference sets one white word over the picture with nothing behind it; the band
                sized for three lines of type was a quarter of the frame spent on black. WU_CAP_PLATE=1 puts it back

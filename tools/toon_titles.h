@@ -31,6 +31,15 @@ typedef struct {
     float       subj_top; /* head, 0 at the top of frame */
     float       subj_bot; /* feet */
     int         has_subj;
+    /* CARD, NOT WORD. The user's own reference short (720x1280, 60 s, 36 shots: the yellow raincoat) sets 3-5 word
+       PHRASES -- "keep your body dry", "you hit a puddle", "with a moving walkway," -- white with a black outline, no
+       plate, lower third. The one-word lane this file measured first is a different sub-genre. Card is the default now;
+       WU_CAP_WORD=1 asks for the one-word lane back. */
+    int         card_mode;
+    /* 0 = the setter's own default (0.072 tall, 0.84 wide). A probe that measures the ink needs to move them without
+       touching the film's source, and a renderer that resizes a card must say what limit it used. */
+    float       cap_max_h;
+    float       cap_max_w;
 } ToonTitles;
 
 /* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and

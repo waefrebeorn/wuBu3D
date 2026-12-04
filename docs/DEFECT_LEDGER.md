@@ -1146,3 +1146,35 @@ What survives from that pass, because it is independent of the style:
 The lesson is the one this ledger keeps relearning: a contact sheet of one frame per shot cannot tell a caption style
 from a caption defect, because it samples the middle of a word-by-word reveal. The band has to be read at full resolution,
 and in sequence.
+
+## The caption lane now matches the reference the box was handed
+
+Six caption crops out of the user's own reference (720x1280, 60 s, 36 shots, the yellow raincoat) read:
+
+    keep your body dry    Except    you hit a puddle
+    get stuck             completely dry.    with a moving walkway,
+
+Three to five words a card, mixed case, white with a black outline, no plate, lower third. Our HUD was setting one word at
+a time (a measured lane, but a different sub-genre) and in yellow with a black band on the card path. Card mode is the
+default now -- `WU_CAP_WORD=1` asks for the one-word lane back -- and the card is white, no band.
+
+`filmc` had already been splitting every line to the 24-character plate for the card styles; that is what makes a phrase
+card fit.
+
+## capprobe: measure the ink, do not photograph it
+
+Two wrong readings in a row came out of contact sheets and crops: one made a one-word style look like clipping, the next
+made a fitting card look like it ran off both edges (my own y4m extraction was off by the length of the stream header, so
+every frame was shifted). Both were arguments about pixels, made by eye.
+
+`tools/capprobe.c` draws a card onto a blank frame at the film's size and counts the ink: box, width fraction, height
+fraction, left and right margins. Milliseconds per card, no scene, no camera, no ten-minute shot planner.
+`make capfit_gate` runs it over the longest card of every header: **10 live headers, 11 legacy artifacts skipped, every
+card clears 12 px on both sides and 3.2% of the frame height** (measured 0.039-0.050 against the reference's 0.052).
+
+The first draft of the gate measured the wrong table: `TOON_CAPTION` holds the script's whole sentences and is not set on
+screen, so it reported 38-character cards fitted down to 0.025 of the frame -- a size no viewer ever sees. The gate reads
+`TOON_WORD`, the table the HUD draws.
+
+The height floor is part of the gate because the fitter's failure mode is silence: a long card is not cut off, it is
+shrunk until it fits, and at 0.025 of a 1280 frame that is 32 px of type -- a caption nobody can read.
