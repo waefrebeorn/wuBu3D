@@ -74,3 +74,39 @@ faked, not hidden — written down here so the next person does not have to redi
 
 Rendered one frame of THE MARK with `"b": {"x":-2.4,"z":-1.2,"yaw":0,"pose":1}` on the shot whose line is "Nothing out
 here is new." The film's own numbers are unchanged (15 shots, 26.60 s edit) — `pose_b` changes the frame, not the timing.
+
+## The second body was never drawn: B stood at (40, 40)
+
+`docs/research/TWO_HANDER.md` claimed the two-hander was "code-complete and inert". It was inert, and the reason was not
+the pose system. Measured with `WU_ACTOR_DEBUG` on THE CLOSED after declaring `{"b": {...}}` on one shot:
+
+    actor B at (40.00,40.00) pose 3  |  actor at (0.20,1.90) ...
+
+Forty metres away, on **every shot of every film that has ever declared a second person**. Two drifts, one field:
+
+1. `filmc` wrote the neighbour's feet into `bx,bz` -- which the engine reads as A's WALK TARGET -- so the lead walked at
+   his neighbour and B had no mark of his own.
+2. The field the renderer actually reads for the second body is `cx,cz`, and `filmc` emitted the literal
+   `40.000f,40.000f` placeholder there, in every row of every header, unconditionally.
+
+Fixed: `Shot.b2[]` carries B's own mark, `{"b": ...}` no longer touches A's walk target (a shot without `to` keeps the
+lead standing), and the emitter writes `cx,cz` from it -- 40,40 only when the shot has no second person, which keeps
+every existing film byte-identical.
+
+Verified: `actor B at (-0.45,3.05) pose 3 | actor at (0.20,1.90)` -- and the rendered frame shows two complete figures
+standing on the same floor, each with its own contact shadow, at the right relative scale (B is nearer the lens, so
+B is larger).
+
+### What this cost
+
+The claim in this file was false for as long as it existed, and it was false in the specific way this tree keeps
+relearning: a field that is written by one module and read by another, with a placeholder nobody measured. The gate for
+it is one line of `WU_ACTOR_DEBUG` output, which existed the whole time.
+
+### Still open
+
+- B has no contact shadow of his own on every set (one pool is drawn at A's feet only).
+- The composition does not hold both bodies automatically: a two-shot is authored (`size` under ~0.40, an `ang` that
+  sits between the two marks), not solved.
+- `film_cast2.c` exists and is correct, but it belongs to the `film_cut` (Lua library) path, which is NOT the renderer
+  `make filmgen` builds. The film binaries are `toon.c` + `toon_*`; that is where the two-hander lives.

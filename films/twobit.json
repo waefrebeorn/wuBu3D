@@ -1,0 +1,401 @@
+{
+ "register": "sparse",
+ "width": 720,
+ "height": 1280,
+ "night": 0,
+ "weather": "",
+ "logline": "Two people wait at a bus stop. One talks, the other does not, and the one who does not is the one still there in the morning.",
+ "turn": "The silence is the character: the talker leaves thinking he won the exchange, and the film's last frame says the quiet one was waiting for something.",
+ "beats": [
+  {
+   "line": "Nobody here but the two of us.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 1,
+     "pose": 0,
+     "size": 0.34,
+     "ang": 12.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "NOBODY",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 1.1,
+      "z": 2.75,
+      "yaw": 168,
+      "pose": 2
+     }
+    }
+   ]
+  },
+  {
+   "line": "He was already waiting when I got there.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.6,
+     "set": 1,
+     "pose": 0,
+     "size": 0.42,
+     "ang": 26.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -8.0,
+     "cue": "ALREADY",
+     "why": "his back",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.65,
+      "yaw": 150,
+      "pose": 3
+     }
+    },
+    {
+     "dur": 1.4,
+     "set": 1,
+     "pose": 0,
+     "size": 0.46,
+     "ang": -24.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 10.0,
+     "cue": "",
+     "why": "my face",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.65,
+      "yaw": 150,
+      "pose": 3
+     }
+    }
+   ]
+  },
+  {
+   "line": "I said the bus was late.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.7,
+     "set": 1,
+     "pose": 6,
+     "size": 0.44,
+     "ang": -16.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 14.0,
+     "cue": "LATE",
+     "why": "me talking",
+     "chalk": 0,
+     "b": {
+      "x": 1.02,
+      "z": 2.62,
+      "yaw": 150,
+      "pose": 6
+     }
+    },
+    {
+     "dur": 1.3,
+     "set": 1,
+     "pose": 0,
+     "size": 0.46,
+     "ang": 22.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -4.0,
+     "cue": "",
+     "why": "him listening",
+     "chalk": 0,
+     "b": {
+      "x": 1.02,
+      "z": 2.62,
+      "yaw": 150,
+      "pose": 6
+     }
+    }
+   ]
+  },
+  {
+   "line": "He watched the road and said nothing.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.9,
+     "set": 1,
+     "pose": 0,
+     "size": 0.36,
+     "ang": 4.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "SOMETHING",
+     "why": "both",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.66,
+      "yaw": 168,
+      "pose": 3
+     }
+    },
+    {
+     "dur": 1.5,
+     "set": 1,
+     "pose": 0,
+     "size": 0.44,
+     "ang": 30.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -6.0,
+     "cue": "",
+     "why": "his head",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.66,
+      "yaw": 168,
+      "pose": 3
+     }
+    }
+   ]
+  },
+  {
+   "line": "So I said it again, louder.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.4,
+     "set": 1,
+     "pose": 6,
+     "size": 0.5,
+     "ang": -20.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 18.0,
+     "cue": "LOUDER",
+     "why": "me close",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.66,
+      "yaw": 168,
+      "pose": 3
+     }
+    },
+    {
+     "dur": 1.2,
+     "set": 1,
+     "pose": 0,
+     "size": 0.46,
+     "ang": 24.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -2.0,
+     "cue": "",
+     "why": "him still",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.66,
+      "yaw": 168,
+      "pose": 3
+     }
+    }
+   ]
+  },
+  {
+   "line": "He turned his head about an inch.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.8,
+     "set": 1,
+     "pose": 0,
+     "size": 0.38,
+     "ang": 8.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "INCH",
+     "why": "two of us",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.7,
+      "yaw": 175,
+      "pose": 6
+     }
+    },
+    {
+     "dur": 1.2,
+     "set": 1,
+     "pose": 0,
+     "size": 0.42,
+     "ang": 28.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -10.0,
+     "cue": "",
+     "why": "his turn",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.7,
+      "yaw": 175,
+      "pose": 6
+     }
+    }
+   ]
+  },
+  {
+   "line": "The bus came. He stayed on the kerb.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 1,
+     "pose": 0,
+     "size": 0.3,
+     "ang": 2.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "BUS",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.72,
+      "yaw": 180,
+      "pose": 0
+     }
+    },
+    {
+     "dur": 1.5,
+     "set": 1,
+     "pose": 0,
+     "size": 0.4,
+     "ang": -30.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 24.0,
+     "cue": "",
+     "why": "me leaving",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.72,
+      "yaw": 180,
+      "pose": 0
+     }
+    }
+   ]
+  },
+  {
+   "line": "I got on. He stayed at the stop.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.6,
+     "set": 1,
+     "pose": 0,
+     "size": 0.36,
+     "ang": -8.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 20.0,
+     "cue": "STAYED",
+     "why": "from the bus",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.72,
+      "yaw": 180,
+      "pose": 3
+     }
+    },
+    {
+     "dur": 1.6,
+     "set": 1,
+     "pose": 0,
+     "size": 0.34,
+     "ang": 18.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "",
+     "why": "him alone",
+     "chalk": 0,
+     "b": {
+      "x": 1.06,
+      "z": 2.72,
+      "yaw": 180,
+      "pose": 3
+     }
+    }
+   ]
+  },
+  {
+   "line": "The next morning he was there again.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.2,
+     "set": 1,
+     "pose": 0,
+     "size": 0.32,
+     "ang": 10.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "AGAIN",
+     "why": "the stop",
+     "chalk": 0,
+     "b": {
+      "x": 1.05,
+      "z": 2.68,
+      "yaw": 172,
+      "pose": 3
+     }
+    }
+   ]
+  }
+ ]
+}

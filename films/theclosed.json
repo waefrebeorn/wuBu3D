@@ -1,287 +1,287 @@
 {
-  "register": "sparse",
-  "width": 720,
-  "height": 1280,
-  "night": 0,
-  "weather": "",
-  "logline": "A kid who walks past the same closed sign every morning notices it change, and finds out it was never the shop's to change.",
-  "turn": "The sign is not advertising a shop. It is advertising to him, and the last line is an invitation.",
-  "beats": [
+ "register": "sparse",
+ "width": 720,
+ "height": 1280,
+ "night": 0,
+ "weather": "",
+ "logline": "A kid who walks past the same closed sign every morning notices it change, and finds out it was never the shop's to change.",
+ "turn": "The sign is not advertising a shop. It is advertising to him, and the last line is an invitation.",
+ "beats": [
+  {
+   "line": "Every morning the sign said CLOSED.",
+   "gap": 0.9,
+   "shots": [
     {
-      "line": "Every morning the sign said CLOSED.",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.2,
-          "set": 1,
-          "pose": 0,
-          "size": 0.52,
-          "ang": 14.0,
-          "mark": [
-            0.4,
-            2.4
-          ],
-          "yaw": 0,
-          "eye_y": 1.15,
-          "cue": "EVERY",
-          "why": "a high wide on the walk past: the sign is a fixed point in a routine. A cutaway onto the board (look -0.60,1.15,-3.50, insert_h 3.2) renders the ACTOR at the cutaway distance -- the distance is honoured, the aim is not -- so the board is carried by staging, not by an insert",
-          "chalk": 0,
-          "insert": "sign",
-          "look": [
-            -0.6,
-            1.15,
-            -3.5
-          ],
-          "insert_h": 2.3
-        },
-        {
-          "dur": 1.6,
-          "set": 1,
-          "pose": 0,
-          "size": 0.74,
-          "ang": 10.0,
-          "mark": [
-            0.2,
-            1.7
-          ],
-          "yaw": -18,
-          "eye_y": 1.45,
-          "cue": "CLOSED",
-          "why": "the face on the word: he is not complaining, he is reporting",
-          "chalk": 0
-        }
-      ]
+     "dur": 2.2,
+     "set": 1,
+     "pose": 0,
+     "size": 0.52,
+     "ang": 14.0,
+     "mark": [
+      0.4,
+      2.4
+     ],
+     "yaw": 0,
+     "eye_y": 1.15,
+     "cue": "EVERY",
+     "why": "a high wide on the walk past: the sign is a fixed point in a routine. A cutaway onto the board (look -0.60,1.15,-3.50, insert_h 3.2) renders the ACTOR at the cutaway distance -- the distance is honoured, the aim is not -- so the board is carried by staging, not by an insert",
+     "chalk": 0,
+     "insert": "sign",
+     "look": [
+      -0.6,
+      1.15,
+      -3.5
+     ],
+     "insert_h": 2.3
     },
     {
-      "line": "I never asked what it was closing.",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 1.9,
-          "set": 1,
-          "pose": 0,
-          "size": 0.62,
-          "ang": 46.0,
-          "mark": [
-            0.3,
-            2.6
-          ],
-          "yaw": 42,
-          "eye_y": 1.1,
-          "cue": "NEVER",
-          "why": "a low angle past him: a kid's eye line, the sign above",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "By June I knew the sign by heart.",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 1.8,
-          "set": 1,
-          "pose": 6,
-          "size": 0.66,
-          "ang": 6.0,
-          "mark": [
-            0.1,
-            2.1
-          ],
-          "yaw": 12,
-          "eye_y": 1.5,
-          "cue": "JUNE",
-          "why": "he stops, which the walk did not do before",
-          "chalk": 0
-        },
-        {
-          "dur": 1.5,
-          "set": 1,
-          "pose": 6,
-          "size": 0.52,
-          "ang": 14.0,
-          "mark": [
-            0.0,
-            2.2
-          ],
-          "yaw": -8,
-          "eye_y": 1.15,
-          "cue": "HEART",
-          "why": "close on the confidence, one beat before it is taken away (cutaway on the board itself: the word has to be readable, and no camera aimed at him can hold it)",
-          "chalk": 0,
-          "insert": "sign",
-          "look": [
-            -0.6,
-            1.15,
-            -3.5
-          ],
-          "insert_h": 2.3
-        }
-      ]
-    },
-    {
-      "line": "Then it said OPEN, in the same paint.",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 1.7,
-          "set": 1,
-          "pose": 6,
-          "size": 0.62,
-          "ang": 14.0,
-          "mark": [
-            0.1,
-            2.3
-          ],
-          "yaw": 25,
-          "eye_y": 1.95,
-          "cue": "THEN",
-          "why": "the reveal lands on a wide, so the change is in the world and not only in his face",
-          "chalk": 0
-        },
-        {
-          "dur": 1.4,
-          "set": 1,
-          "pose": 0,
-          "size": 0.82,
-          "ang": -4.0,
-          "mark": [
-            0.0,
-            2.4
-          ],
-          "yaw": 0,
-          "eye_y": 1.48,
-          "cue": "PAINT",
-          "why": "reaction, tight: the word is the closest thing to him in the film",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "I waited all day for a customer.",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.1,
-          "set": 1,
-          "pose": 6,
-          "size": 0.58,
-          "ang": 70.0,
-          "mark": [
-            0.5,
-            3.0
-          ],
-          "yaw": 62,
-          "eye_y": 2.35,
-          "cue": "WAITED",
-          "why": "high and wide: he is small and the day is long",
-          "chalk": 0
-        },
-        {
-          "dur": 1.4,
-          "set": 1,
-          "pose": 6,
-          "size": 0.6,
-          "ang": 8.0,
-          "mark": [
-            0.2,
-            1.9
-          ],
-          "yaw": -55,
-          "eye_y": 1.2,
-          "cue": "ALL DAY",
-          "why": "the reverse, so the waiting has a direction",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "Nobody came. Not one car.",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 1.7,
-          "set": 1,
-          "pose": 0,
-          "size": 0.68,
-          "ang": -30.0,
-          "mark": [
-            0.2,
-            1.6
-          ],
-          "yaw": 30,
-          "eye_y": 0.95,
-          "cue": "NOBODY",
-          "why": "low, almost at the kerb: the emptiness should feel physical",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "I asked the owner what changed.",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 1.8,
-          "set": 1,
-          "pose": 0,
-          "size": 0.72,
-          "ang": 20.0,
-          "mark": [
-            0.1,
-            2.0
-          ],
-          "yaw": -35,
-          "eye_y": 1.5,
-          "cue": "ASKED",
-          "why": "three-quarter toward the wall: he is asking the building, not the camera",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "He said the sign belonged to nobody.",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.0,
-          "set": 1,
-          "pose": 6,
-          "size": 0.56,
-          "ang": -48.0,
-          "mark": [
-            0.3,
-            2.5
-          ],
-          "yaw": 55,
-          "eye_y": 2.05,
-          "cue": "NEVER HIS",
-          "why": "a wide from behind the shoulder: both of them look at the sign, neither at us",
-          "chalk": 0
-        }
-      ]
-    },
-    {
-      "line": "That night it said COME IN.",
-      "gap": 1.3,
-      "shots": [
-        {
-          "dur": 2.6,
-          "set": 1,
-          "pose": 6,
-          "size": 0.66,
-          "ang": 158.0,
-          "mark": [
-            -0.2,
-            2.2
-          ],
-          "yaw": -88,
-          "eye_y": 2.05,
-          "cue": "COME IN",
-          "why": "the last shot turns the camera round so he walks out of frame toward whatever is inviting him",
-          "chalk": 0
-        }
-      ]
+     "dur": 1.6,
+     "set": 1,
+     "pose": 0,
+     "size": 0.74,
+     "ang": 10.0,
+     "mark": [
+      0.2,
+      1.7
+     ],
+     "yaw": -18,
+     "eye_y": 1.45,
+     "cue": "CLOSED",
+     "why": "the face on the word: he is not complaining, he is reporting",
+     "chalk": 0
     }
-  ]
+   ]
+  },
+  {
+   "line": "I never asked what it was closing.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.9,
+     "set": 1,
+     "pose": 0,
+     "size": 0.62,
+     "ang": 46.0,
+     "mark": [
+      0.3,
+      2.6
+     ],
+     "yaw": 42,
+     "eye_y": 1.1,
+     "cue": "NEVER",
+     "why": "a low angle past him: a kid's eye line, the sign above",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "By June I knew the sign by heart.",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 1.8,
+     "set": 1,
+     "pose": 6,
+     "size": 0.66,
+     "ang": 6.0,
+     "mark": [
+      0.1,
+      2.1
+     ],
+     "yaw": 12,
+     "eye_y": 1.5,
+     "cue": "JUNE",
+     "why": "he stops, which the walk did not do before",
+     "chalk": 0
+    },
+    {
+     "dur": 1.5,
+     "set": 1,
+     "pose": 6,
+     "size": 0.52,
+     "ang": 14.0,
+     "mark": [
+      0.0,
+      2.2
+     ],
+     "yaw": -8,
+     "eye_y": 1.15,
+     "cue": "HEART",
+     "why": "close on the confidence, one beat before it is taken away (cutaway on the board itself: the word has to be readable, and no camera aimed at him can hold it)",
+     "chalk": 0,
+     "insert": "sign",
+     "look": [
+      -0.6,
+      1.15,
+      -3.5
+     ],
+     "insert_h": 2.3
+    }
+   ]
+  },
+  {
+   "line": "Then it said OPEN, in the same paint.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.7,
+     "set": 1,
+     "pose": 6,
+     "size": 0.62,
+     "ang": 14.0,
+     "mark": [
+      0.1,
+      2.3
+     ],
+     "yaw": 25,
+     "eye_y": 1.95,
+     "cue": "THEN",
+     "why": "the reveal lands on a wide, so the change is in the world and not only in his face",
+     "chalk": 0
+    },
+    {
+     "dur": 1.4,
+     "set": 1,
+     "pose": 0,
+     "size": 0.82,
+     "ang": -4.0,
+     "mark": [
+      0.0,
+      2.4
+     ],
+     "yaw": 0,
+     "eye_y": 1.48,
+     "cue": "PAINT",
+     "why": "reaction, tight: the word is the closest thing to him in the film",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "I waited all day for a customer.",
+   "gap": 0.9,
+   "shots": [
+    {
+     "dur": 2.1,
+     "set": 1,
+     "pose": 6,
+     "size": 0.58,
+     "ang": 70.0,
+     "mark": [
+      0.5,
+      3.0
+     ],
+     "yaw": 62,
+     "eye_y": 2.35,
+     "cue": "WAITED",
+     "why": "high and wide: he is small and the day is long",
+     "chalk": 0
+    },
+    {
+     "dur": 1.4,
+     "set": 1,
+     "pose": 6,
+     "size": 0.6,
+     "ang": 8.0,
+     "mark": [
+      0.2,
+      1.9
+     ],
+     "yaw": -55,
+     "eye_y": 1.2,
+     "cue": "ALL DAY",
+     "why": "the reverse, so the waiting has a direction",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "Nobody came. Not one car.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 1.7,
+     "set": 1,
+     "pose": 0,
+     "size": 0.68,
+     "ang": -30.0,
+     "mark": [
+      0.2,
+      1.6
+     ],
+     "yaw": 30,
+     "eye_y": 0.95,
+     "cue": "NOBODY",
+     "why": "low, almost at the kerb: the emptiness should feel physical",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "I asked the owner what changed.",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 1.8,
+     "set": 1,
+     "pose": 0,
+     "size": 0.72,
+     "ang": 20.0,
+     "mark": [
+      0.1,
+      2.0
+     ],
+     "yaw": -35,
+     "eye_y": 1.5,
+     "cue": "ASKED",
+     "why": "three-quarter toward the wall: he is asking the building, not the camera",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "He said the sign belonged to nobody.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 1,
+     "pose": 6,
+     "size": 0.56,
+     "ang": -48.0,
+     "mark": [
+      0.3,
+      2.5
+     ],
+     "yaw": 55,
+     "eye_y": 2.05,
+     "cue": "NEVER HIS",
+     "why": "a wide from behind the shoulder: both of them look at the sign, neither at us",
+     "chalk": 0
+    }
+   ]
+  },
+  {
+   "line": "That night it said COME IN.",
+   "gap": 1.3,
+   "shots": [
+    {
+     "dur": 2.6,
+     "set": 1,
+     "pose": 6,
+     "size": 0.66,
+     "ang": 158.0,
+     "mark": [
+      -0.2,
+      2.2
+     ],
+     "yaw": -88,
+     "eye_y": 2.05,
+     "cue": "COME IN",
+     "why": "the last shot turns the camera round so he walks out of frame toward whatever is inviting him",
+     "chalk": 0
+    }
+   ]
+  }
+ ]
 }

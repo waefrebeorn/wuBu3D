@@ -738,6 +738,7 @@ int main(int argc, char **argv)
                 if (w.x < xlo) xlo = w.x;
                 if (w.x > xhi) xhi = w.x;
             }
+            fprintf(stderr, "actor B at (%.2f,%.2f) pose %d  |  ", (double)pb.x, (double)pb.z, sh->pose_b);
             fprintf(stderr, "actor at (%.2f,%.2f) scale=%.3f  world x %.2f..%.2f y %.2f..%.2f  cam (%.2f,%.2f,%.2f) fov %.1f\n",
                     (double)pa.x, (double)pa.z, (double)cast_scale(A->c), (double)xlo, (double)xhi,
                     (double)ylo, (double)yhi, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z, (double)sh->fov);

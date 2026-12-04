@@ -269,6 +269,7 @@ typedef struct {
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
     int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
+    float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */
     float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;
@@ -1259,9 +1260,16 @@ static void make_shots(Film *f)
                written before today changes; a B mark WITH a pose is somebody standing there, and the lead stops walking
                at him. B's yaw is baked the same way A's is, from the lens the shot already has. */
             if (q->has_b && q->b_pose) {
-                s->bx = q->b2[0];
-                s->bz = q->b2[1];
+                /* B'S MARK IS B'S, AND A'S WALK TARGET IS A'S. This wrote the neighbour's feet into bx,bz -- the lead's
+                   own walk target -- while the field the renderer actually reads for the second body (cx,cz) was
+                   emitted as the 40,40 placeholder. Measured with WU_ACTOR_DEBUG on THE CLOSED: `actor B at
+                   (40.00,40.00) pose 3`, i.e. forty metres away, on every shot of every film that has ever declared a
+                   second person. The lead also walked AT his neighbour, because a b mark with a pose looked exactly
+                   like a walk target. */
+                s->b2[0] = q->b2[0];
+                s->b2[1] = q->b2[1];
                 s->pose_b = q->b_pose;
+                if (!q->has_to) { s->bx = s->ax; s->bz = s->az; }   /* he stands; the neighbour is not his destination */
                 {
                     double lyawb = atan2((double)s->eye[0] - (double)q->b2[0], (double)s->eye[2] - (double)q->b2[1]);
                     s->byaw_deg = (float)(lyawb + (double)q->b_yaw * 3.14159265358979 / 180.0);
@@ -1482,7 +1490,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
         if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, %.3ff, %d, %d, 1, "
+                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
@@ -1490,6 +1498,9 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
                 (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
+                /* the neighbour's mark: cx,cz, the pair the placement rule reads. 40,40 is the placeholder that means
+                   "nobody else here", and it is what every shot without a declared second person keeps emitting. */
+                (s->pose_b ? (double)s->b2[0] : 40.0), (s->pose_b ? (double)s->b2[1] : 40.0),
                 /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
                 (double)(s->byaw_deg * 3.14159265f / 180.0f),
                 s->pose_a, s->pose_b, s->line, s->night,
