@@ -1178,3 +1178,25 @@ screen, so it reported 38-character cards fitted down to 0.025 of the frame -- a
 
 The height floor is part of the gate because the fitter's failure mode is silence: a long card is not cut off, it is
 shrunk until it fits, and at 0.025 of a 1280 frame that is 32 px of type -- a caption nobody can read.
+
+## film_street.c split at the rail, and two build defects behind it
+
+`film_street.c` was 690 lines, ninety past the 600-line limit, and the part that grew was the props: the signal head went
+from a flat quad to a socket, a twelve-wedge lens and a hood after the flat one was measured reading as a red square, and
+the locomotive grew a cantrail line, cab windows and a frame-gated headlamp. None of it shares state with the ground, the
+walkway or the actor's marks, so `tools/film_street_rail.c` takes it whole: **film_street.c 690 -> 569**, the rail file 133
+lines, three names shared through `film_sets_priv.h` (`film_street_rail_lamp`, `film_street_rail_train`,
+`film_street_train_z`, plus `film_street_emit_off` so the WU_NO_EMIT bisect keeps working across the file boundary).
+
+The split found two things that would have broken a film build without it:
+
+* **`filmgen` and the per-film targets list their sources by hand**, twenty-four sites in the Makefile, so a new file
+  linked into one target and not the others. The first link after the split failed with
+  `relocation against 'film_street_train_z' in read-only section` -- the definition existed, the object was not on the
+  command line.
+* **`make why` has not compiled since the motive field was added.** `why_script.h` defines no `TOON_MOTIVE` and its
+  `ToonShot` has no `crowd`, so the binary the split gate uses as its fixture (`split_gate: why why_onepiece ...`) fails
+  on two errors that predate this work. The gate has therefore been reporting on a binary that cannot build; recorded here
+  rather than papered over with a cast.
+
+size_gate is down from four files over the limit to three: `filmc.c` 1620, `toon.c` 1051, `film_sets.c` 836.

@@ -141,6 +141,7 @@ static const char *film_word_at(float t)
     }
 #else
     (void)t;
+    (void)film_word_window;      /* a film with no word track compiles the lane out; this keeps the definition used */
 #endif
     return NULL;
 }/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
@@ -939,6 +940,7 @@ int main(int argc, char **argv)
                    reachable on purpose: WU_LABELS=1 prefers it, which is what the one-word-per-shot track needs. */
                 const char *wnow = card_mode ? film_card_at(t) : film_word_at(t);
                 const char *lab = g_labels ? film_caption_at(fl, t, &cap_a) : NULL;
+                (void)lab;      /* used only in the word-track branch below; a film with no word track compiles it out */
 #ifdef TOON_WORD_N
                 tq.cap = lab ? lab : wnow;
 #else

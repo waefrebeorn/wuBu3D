@@ -94,3 +94,10 @@ void film_street_crowd_lead(V3 p);
 void film_set_crowd(int n);
 void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float tm, float dist0, float dz,
                         float spacing, float yaw);
+
+/* film_street_rail.c -- split out of film_street.c when it reached 690 lines. The signal head and the locomotive share
+   no state with the ground, the walkway or the actor's marks. */
+void  film_street_rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, float z, float r, float g, float b);
+void  film_street_rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float dir);
+extern float film_street_train_z;          /* depth offset: a background train belongs on the far road */
+int   film_street_emit_off(int line);      /* WU_NO_EMIT=1 bisects the emissive draws by source line */
