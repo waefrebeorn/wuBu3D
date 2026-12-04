@@ -1472,7 +1472,10 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
        a line that lands 0.2 s after a cut reads as a subtitle lagging the edit. Where a line starts within 0.30 s of a
        cut, it starts ON the cut, and it never runs past the next cut. These are the two things a caption conform has to
        preserve: the words, and the boundaries they belong to. */
-    double *cut_at = malloc(sizeof(double) * (size_t)(f->nshots + 1));
+    /* ncuts grows to nshots + 2 here (a 0 at the head, one entry per shot, and the edit length), and the first version of
+       this malloc'd nshots + 1 -- an overflow of one double, which glibc reported as "corrupted size vs. prev_size" and
+       aborted filmc on the two longest films while the short ones silently survived it. */
+    double *cut_at = malloc(sizeof(double) * (size_t)(f->nshots + 4));
     int ncuts = 0;
     if (cut_at) {
         cut_at[ncuts++] = 0.0;

@@ -557,6 +557,13 @@ bin/script_check: tools/script_check.c
 
 FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
 
+# MAKE DELETED THE CACHE IT HAD JUST BUILT. A header produced by this pattern rule is, to make, an *intermediate* file:
+# it is created to satisfy `filmgen`, used, and then removed -- so `make -B filmgen` for six films left three of the six
+# script headers missing from the tree, and the next publish mirrored that deletion to GitHub (tools/thelamphill_script.h
+# gone from main). A derived file that vanishes after a successful build is worse than one that is stale. .PRECIOUS says
+# keep it.
+.PRECIOUS: tools/%_script.h
+
 tools/%_script.h: films/%.json bin/filmc
 	bin/filmc $< $@
 
