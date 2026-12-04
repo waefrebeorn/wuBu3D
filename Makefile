@@ -925,3 +925,9 @@ framingctl: film2
 	@WU_GUARD_FIXED=1 sh tools/framing_gate.sh film2
 
 .PHONY: run example clean regenerate pedantic headers check
+
+# cutscan -- measure reference films without ffmpeg's scene filter, which is loud about being wrong only at INFO level.
+cutscan: tools/cutscan.c
+	$(CC) $(CFLAGS) -o bin/cutscan tools/cutscan.c -lm
+
+.PHONY: cutscan

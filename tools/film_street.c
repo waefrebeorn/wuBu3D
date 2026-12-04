@@ -557,6 +557,22 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 1.42f, 1.60f), v3(0.09f, 2.84f, 0.09f), iron, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 2.92f, 1.60f), v3(0.34f, 0.10f, 0.34f), iron, 1);
+            /* THE STANDARD LAMP HAD NO LAMP. Bisected on the frame with WU_PICK: the tall silhouette at the left is this
+               column -- world (2.46, 2.92, 1.77) is its own cap -- and the cap was a plain iron box, so the thing lighting
+               the platform was invisible in the shot it lights. A lens under the cap, emissive, plus a wider dim halo. */
+            {
+                static uint8_t w2[12];
+                if (!w2[0]) for (int i = 0; i < 12; ++i) w2[i] = 255;
+                Tex wt = { w2, 2, 2 };
+                V3 lens[4] = { v3(2.60f - 0.26f, 2.855f, 1.60f - 0.26f), v3(2.60f + 0.26f, 2.855f, 1.60f - 0.26f),
+                               v3(2.60f + 0.26f, 2.855f, 1.60f + 0.26f), v3(2.60f - 0.26f, 2.855f, 1.60f + 0.26f) };
+                const float warm[3] = { 1.00f, 0.85f, 0.55f };
+                tex_quad_emit(f, cam, &wt, lens, v3(0, -1, 0), warm, 1);
+                V3 halo[4] = { v3(2.60f - 0.62f, 2.845f, 1.60f - 0.62f), v3(2.60f + 0.62f, 2.845f, 1.60f - 0.62f),
+                               v3(2.60f + 0.62f, 2.845f, 1.60f + 0.62f), v3(2.60f - 0.62f, 2.845f, 1.60f + 0.62f) };
+                const float soft[3] = { 0.18f, 0.15f, 0.10f };
+                tex_quad_emit(f, cam, &wt, halo, v3(0, -1, 0), soft, 1);
+            }
             {
                 float gc[3] = { 0.34f, 0.25f, 0.13f };
                 V3 g[4] = { v3(2.46f, 2.86f, 1.46f), v3(2.74f, 2.86f, 1.46f),

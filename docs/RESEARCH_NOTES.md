@@ -1,0 +1,95 @@
+# RESEARCH NOTES — what this engine knows, and how it knows it
+
+Everything here was measured on a real file with a tool in this repository. Nothing in this document is an impression.
+It exists so another agent can pick up the engine without repeating the work or re-deriving the numbers.
+
+---
+
+## 1. The instruments, and what each one is for
+
+| tool | how it is run | what it returns |
+|---|---|---|
+| `bin/cutscan` (`tools/cutscan.c`) | `ffmpeg -v error -i f.mp4 -f rawvideo -pix_fmt gray - \| bin/cutscan W H FPS THR TOPFRAC` | one `cut <time> <mean_abs_diff>` line per detected edit, plus a summary on stderr |
+| `bin/cutgrammar` | `bin/cutgrammar <header.h>` | cut statistics for a **compiled film header** (not a video) |
+| `WU_PICK=x,y` | env var on any film binary | `PICK tex 16x16 tint ... world X Y Z` — identifies the surface under a pixel |
+| `WU_PROF=1` | env var | per-phase frame timings on stderr |
+| `WU_FRAMING_DEBUG=1` | env var | camera distance / headroom arithmetic in `filmc` |
+| `WU_BED_DEBUG=1` | env var | each ground tile's screen rectangle |
+| `wu_ydiff` | two `.y4m` files | per-pixel difference between two renders |
+| md5 of a `.y4m` | `md5sum a.y4m b.y4m` | **the only proof that a change is inert** |
+
+### cutscan: the threshold is relative, not absolute
+A camera moving over a lit street returns a **mean absolute difference of 7.36 levels** on its own. A flat threshold
+therefore reports motion as edits: the first version called **493 "cuts" in 2988 frames**, two thirds of them mid-motion.
+The test that works is a **spike test**: a frame is a cut when its difference exceeds `THR` **and** is more than 2.5x the
+median of the previous 15 differences. The `TOPFRAC` argument restricts the measurement to the top N fraction of rows,
+because a word-by-word caption swaps a plate in the bottom band every few frames and that also reads as a cut.
+
+---
+
+## 2. Measured reference films
+
+Every row is a real file, measured, not estimated. Resolutions are as downloaded.
+
+| # | source | size | frames | duration | cuts | mean shot |
+|---|---|---|---|---|---|---|
+| 5 | vertical short | 1080x1920 | — | — | — | **1.26–1.34 s** |
+| 7 | `x.com/saccc_c/...2128368640344924161` | 1920x1080 | 390 | 13.056 s | 3 @ 0.12 (2 @ 0.35) | 3.26 s |
+| 8 | `x.com/agbap_s/...2128285587648004273` | 720x1280 | 684 | 22.827 s | 14 @ 0.10, 9 @ 0.16, 8 @ 0.25 | 1.52 s |
+| 9 | `x.com/justblox12/...2128630468145041895` | 720x1280, 30 fps | 2988 | **99.706 s** | **144 @ thr 9 / top 72 %** | **0.68 s** (median 0.50) |
+
+### What each reference taught
+
+**#5 / #7 — the cut grammar of a vertical short.** 1.2–3.3 s mean shot. A shot is a *beat*, not a scene.
+
+**#7 — a proof reel is a document with two columns.** "ORIGINAL" left, "100 % CODE" right, five named shots, sunset
+palettes sampled straight off the reference: sky **(192,32,112)** magenta, glow **(208,192,160)**, beach
+**(32,128,160)**. These became `{"sky":{"preset":"sunset"}}` in `filmc`, not a comment.
+
+**#8 — a running counter is a shot property.** A white plate reading "IQ" holds at the top of every frame while the
+number under it changes sign across cuts (−482, −159, −159, +267, +9126), red for negative, green for positive, gold for
+the joke number. The camera never moves; the cuts change what the character does. This became `TOON_SCORE[]` +
+`toon_hud_score()`.
+
+**#9 — long form is a montage, and 100 s of it is 144 shots.** One set per lyric line, a caption plate in the bottom
+band, cuts on the beat at a **0.68 s mean / 0.50 s median**. The story is carried entirely by the sequence of places; no
+single shot is on screen long enough to need a camera move.
+
+---
+
+## 3. Methods that survived contact
+
+- **Measure the cast on screen before trusting a distance formula.** `dist_for_size` assumed a **1.92 m** body; the
+  actor measured **2.57 m** (hair row 288 → sole 970 of 1280 at a 6.64 m lens, 4.83 m coverage). Every size class had
+  been 34 % too tight and it took a rendered frame to see it.
+- **A planar shadow is a colour, not an alpha blend.** `(26,27,32)` at alpha 97 rendered **pure black**; `(74,80,98)` at
+  the same alpha rendered the floor exactly. Two probes at one alpha is the only way to learn that alpha is ignored.
+- **A pass that is never called is indistinguishable from a pass that does not exist.** `wu_dof` was compiled, correct,
+  and unused by the TOON path; every frame was sharp end to end until a caller was wired.
+- **Value breaks separate limbs, percentages do not.** Sleeve at 78 % of shirt value = an 8/255 step on teal = invisible.
+  58 % reads. A magenta tint probe (5,091 px on screen) is how you prove a limb exists when you cannot see it.
+- **A countersemantics must be proven, not assumed.** `cutscan` "found" 493 cuts before the spike test; the number was
+  the instrument, not the film.
+- **`make` can silently not rebuild.** When a visual change is inert, hash the binary (`md5sum notforme`) before
+  re-examining the code.
+- **An empty string is not a default.** `"weather": ""` compiled to clear with no warning; a document field that is
+  present but empty must warn.
+- **An instrument can be silenced.** `ffmpeg -v error` hides `showinfo`'s INFO-level output, so
+  `select=gt(scene,0.30),showinfo` reported **zero cuts** on a video with hundreds. A measurement taken through a filter
+  that suppresses its own log reports a confident zero.
+
+## 4. Costs, measured on this box
+
+- 720x1280 frame: **0.78 s** (bilinear), **0.86 s** (with the mip pyramid).
+- Texture footprint on the ballast: **up to 25 texels per pixel**. A 4-tap box over that span covers 16 % of the area for
+  15 % of frame time and changes nothing; the pyramid changes the frame by a **mean of 0.17 levels** for +9 % time. Both
+  are behind `WU_TEXFILT=1` and off by default — the content was fixed by making the texture low-frequency instead.
+- Shadow map: **256** and 1024 are visually identical on this content (8.3 s vs 9.1 s), so 256 stays.
+
+## 5. House rules this repository runs on
+
+1. Never claim a number you did not print.
+2. A failed attempt stays in a code comment with its measurement, not deleted.
+3. Withdraw a claim when its own test contradicts it, in the same commit that shows it.
+4. Any change that is supposed to be inert must leave the frame **byte-identical** (`md5`), or it is not inert.
+5. Fix the instrument before believing the measurement.
