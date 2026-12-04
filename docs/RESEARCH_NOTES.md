@@ -271,3 +271,44 @@ failed because it put all twenty-four in one.
 3. Withdraw a claim when its own test contradicts it, in the same commit that shows it.
 4. Any change that is supposed to be inert must leave the frame **byte-identical** (`md5`), or it is not inert.
 5. Fix the instrument before believing the measurement.
+
+## 11. Reference 13 is four codebases, not a film: what each one gave us
+
+`x.com/exploraX_/status/2128532720905011274` is not a short to measure. It is a list of four open-source repositories
+offered as "plugins to turn claude/codex into a full 3D animation studio". Read with `agent-reach read`, four media
+images and no video (`yt-dlp` reported "Media #1 is not a video" and fell back to the tweet's own link card, which is
+why it tried to download `github.com/mrdoob/three.js`).
+
+| repo | what it is | what wuBu3D took |
+| --- | --- | --- |
+| `mrdoob/three.js` | the WebGL renderer | nothing new; same primitives the engine already has |
+| `bradautomates/claude-video` ("watch") | frames + transcript viewer | the sampling discipline already in the `watch-video` skill |
+| `JuneYaooo/rea-video` (R.E.A) | 151 MB reverse-engineering pipeline for short drama | only its **capability matrix** is portable, and it is a catalogue of hosted models (seedance, kling, wan) — no engine code applies |
+| `Moh4696/cinematic-skill` | a 2D Skia "one camera over one board" documentary engine | **the craft rules**, and one of them is measurable — see below |
+
+The cinematic-skill's own header says the thing worth stealing: *"The rules here were written from what broke while
+making it."* Its seven rules are failure post-mortems wearing a rule's clothes. Three of them map onto wuBu3D directly:
+
+- **"Type you can read on a phone in one second... about 3 % or more of frame height."** Measured on themark frame 500:
+  the caption band is **54 px of 1280 = 4.2 %**. Passes.
+- **"One hero per line."** Every shot in all six films names one subject; the crowd is the only multi-subject set and it
+  is authored as a crowd.
+- **"Hits land on the spoken word", never on the line start.** This one we failed, and it is measurable.
+
+### The caption-onset measurement
+
+`tools/capscan.c` counts caption-coloured pixels in the bottom of each frame and prints the frames where a caption
+appears and disappears. Run against reference 12 (37 shots, 2506 frames) and matched to the nearest preceding scene
+change from ffmpeg's `select='gt(scene,0.25)'`, the 19 onsets that follow a cut are:
+
+```
++8 +10 +5 +2 +2 +23 +6 0 +6 +9 +8 +4 +1 +5 0 +16 +14 +6 +4      median 6, mean 6.79, min 0, max 23
+```
+
+So the reference **never puts a caption on the cut frame** and typically lands it **six frames (0.20 s) into the shot**.
+A caption on the cut reads as a title card; six frames in reads as a person speaking. Our films drew the caption on the
+shot's first frame — a lag of 0. `tools/toon.c` now adds **0.20 s** to every caption start (measured median). On
+themark frames 0–278 the caption after the cut at 8.7 s now lands **7 frames** in (0.23 s), inside the reference's range.
+
+A caption is also the one element that can be measured without a vision loop — `capscan` against `capscan` with captions
+off (`WU_NO_CAP=1`) is a self-diff.

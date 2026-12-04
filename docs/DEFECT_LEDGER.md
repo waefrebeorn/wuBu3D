@@ -676,3 +676,14 @@ next lever is coverage in the set (treeline height, canopy) or per-shot exposure
 **Lesson.** A look that is authored for one set and applied to all of them does not fail loudly; it fails as a colour
 that the meter reads as "in band" while the frame is unshowable. `chanmean` named the dead channel, `pixcount` named the
 area, and only bisecting the pipeline stage by stage (`after finish` vs `after post`) found the pass.
+
+### Correction to the entry above: the draw path is fine
+
+A 0.40 x 1.20 x 0.40 m magenta probe box built with `mk_box` and drawn with the same `draw_mesh_deferred` call at the
+hero tree's position rendered **71,920 px**. So `mk_box` + deferred is not broken, and "the mesh is drawn and 0 px
+changed" was a statement about a **5 cm wide, 38 cm tall** chalk box at the edge of a telephoto insert lens, not about
+the rasteriser. The mark's remaining defect is **framing**: the shot that is supposed to show it has a lens whose field
+at that depth is smaller than the spacing between the chalk and the camera axis, and the hero tree added for it sits at
+2.6 m on the axis while the mark is offset from it. Next step is authored, not engine-side: place the mark in the lens's
+own basis (the same lesson the crowd took three attempts to learn) and verify with `pixcount 255 0 255` under
+`WU_CHALK_MAGENTA`.

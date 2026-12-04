@@ -956,6 +956,10 @@ bin/pixcount: tools/pixcount.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<
 
+bin/capscan: tools/capscan.c
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $<
+
 bin/chanmean: tools/chanmean.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<

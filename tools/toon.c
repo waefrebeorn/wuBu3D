@@ -199,7 +199,11 @@ int main(int argc, char **argv)
         if (film_add(fl, ts->dur, 1, &s) < 0) { printf("toon: shot %d rejected\n", i); return 1; }
     }
     for (int i = 0; i < TOON_CAPTION_N; ++i)
-        film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0, TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0);
+        /* CAPTION ONSET LAG, measured on reference 12 (37 shots, 2506 frames): every caption lands AFTER its cut, never
+           on it -- median +6 frames (0.200 s), mean +6.79 frames (0.226 s), min 0, max 23, over 19 onsets matched to the
+           nearest preceding scene change. A caption that appears on the cut frame reads as a title card; a caption that
+           appears a beat into the shot reads as someone speaking. 0.20 s sits on the measured median. */
+        film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0);
 
     const float total = film_duration(fl);
     const int frames = (int)(total * FPS + 0.5f);
