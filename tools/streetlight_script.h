@@ -302,18 +302,26 @@ static const ToonCaption TOON_CAPTION[10] = {
 };
 
 #define TOON_CAPTION_N 10
-static const ToonCaption TOON_WORD[10] = {
-    { "THE LIGHTS GO OUT AT NINE.", 0.000f, 1.342f },
-    { "EVERY NIGHT. THE WHOLE TOWN.", 2.453f, 3.571f },
-    { "MY DAD CALLS IT THE CURFEW.", 4.620f, 5.962f },
+static const ToonCaption TOON_WORD[18] = {
+    { "THE LIGHTS GO OUT AT", 0.000f, 1.032f },
+    { "NINE.", 1.084f, 1.342f },
+    { "EVERY NIGHT. THE WHOLE", 2.453f, 3.332f },
+    { "TOWN.", 3.371f, 3.571f },
+    { "MY DAD CALLS IT THE", 4.620f, 5.565f },
+    { "CURFEW.", 5.614f, 5.962f },
     { "I ASKED HIM WHY.", 7.135f, 8.030f },
-    { "HE SAID, DO NOT GO OUTSIDE.", 9.264f, 10.606f },
-    { "SO I WENT OUT AT EIGHT FIFTY.", 11.902f, 13.468f },
-    { "THE LAMP ABOVE ME CLICKED OFF.", 14.455f, 15.797f },
-    { "THEN SOMETHING WALKED THE STREET.", 16.723f, 17.841f },
-    { "IT COUNTED THE HOUSES OUT LOUD.", 19.199f, 20.541f },
+    { "HE SAID, DO NOT GO", 9.264f, 10.159f },
+    { "OUTSIDE.", 10.209f, 10.606f },
+    { "SO I WENT OUT AT EIGHT", 11.902f, 13.090f },
+    { "FIFTY.", 13.144f, 13.468f },
+    { "THE LAMP ABOVE ME", 14.455f, 15.216f },
+    { "CLICKED OFF.", 15.261f, 15.797f },
+    { "THEN SOMETHING WALKED", 16.723f, 17.435f },
+    { "THE STREET.", 17.469f, 17.841f },
+    { "IT COUNTED THE HOUSES", 19.199f, 20.108f },
+    { "OUT LOUD.", 20.152f, 20.541f },
     { "IT STOPPED AT MINE.", 21.405f, 22.300f },
 };
-#define TOON_WORD_N 10
+#define TOON_WORD_N 18
 
 #endif

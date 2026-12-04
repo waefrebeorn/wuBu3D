@@ -255,17 +255,24 @@ static const ToonCaption TOON_CAPTION[9] = {
 };
 
 #define TOON_CAPTION_N 9
-static const ToonCaption TOON_WORD[9] = {
-    { "I KNOW EVERY TREE ON THIS PATH.", 0.000f, 2.470f },
-    { "SAME BARK. SAME BEND. SAME WIND.", 3.346f, 5.463f },
+static const ToonCaption TOON_WORD[16] = {
+    { "I KNOW EVERY TREE ON", 0.000f, 1.593f },
+    { "THIS PATH.", 1.673f, 2.470f },
+    { "SAME BARK. SAME BEND.", 3.346f, 4.736f },
+    { "SAME WIND.", 4.802f, 5.463f },
     { "NOTHING OUT HERE IS NEW.", 6.145f, 7.909f },
-    { "NOT THE STILE. NOT THE CREEK.", 8.688f, 10.805f },
-    { "THIS MORNING ONE OF THEM WORE A MARK.", 11.682f, 14.505f },
-    { "A SLASH OF CHALK, WAIST HIGH.", 15.186f, 17.303f },
+    { "NOT THE STILE. NOT THE", 8.688f, 10.294f },
+    { "CREEK.", 10.367f, 10.805f },
+    { "THIS MORNING ONE OF THEM", 11.682f, 13.513f },
+    { "WORE A MARK.", 13.589f, 14.505f },
+    { "A SLASH OF CHALK, WAIST", 15.186f, 16.865f },
+    { "HIGH.", 16.938f, 17.303f },
     { "I DID NOT PUT IT THERE.", 17.888f, 20.005f },
-    { "IT POINTED BACK THE WAY I CAME.", 20.881f, 23.351f },
-    { "SO I WALKED HOME THE OTHER WAY.", 24.130f, 26.600f },
+    { "IT POINTED BACK THE WAY", 20.881f, 22.714f },
+    { "I CAME.", 22.793f, 23.351f },
+    { "SO I WALKED HOME THE", 24.130f, 25.724f },
+    { "OTHER WAY.", 25.803f, 26.600f },
 };
-#define TOON_WORD_N 9
+#define TOON_WORD_N 16
 
 #endif

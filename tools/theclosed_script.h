@@ -256,17 +256,26 @@ static const ToonCaption TOON_CAPTION[9] = {
 };
 
 #define TOON_CAPTION_N 9
-static const ToonCaption TOON_WORD[9] = {
-    { "EVERY MORNING THE SIGN SAID CLOSED.", 0.000f, 1.831f },
-    { "I NEVER ASKED WHAT IT WAS CLOSING.", 2.589f, 4.725f },
-    { "BY JUNE I KNEW THE SIGN BY HEART.", 5.399f, 7.840f },
-    { "THEN IT SAID OPEN, IN THE SAME PAINT.", 8.430f, 10.871f },
-    { "I WAITED ALL DAY FOR A CUSTOMER.", 11.545f, 13.681f },
-    { "NOBODY CAME. NOT ONE CAR.", 14.439f, 15.965f },
-    { "I ASKED THE OWNER WHAT CHANGED.", 16.639f, 18.470f },
-    { "HE SAID THE SIGN BELONGED TO NOBODY.", 19.059f, 21.195f },
-    { "THAT NIGHT IT SAID COME IN.", 21.869f, 23.700f },
+static const ToonCaption TOON_WORD[18] = {
+    { "EVERY MORNING THE SIGN", 0.000f, 1.151f },
+    { "SAID CLOSED.", 1.203f, 1.831f },
+    { "I NEVER ASKED WHAT IT", 2.589f, 3.908f },
+    { "WAS CLOSING.", 3.971f, 4.725f },
+    { "BY JUNE I KNEW THE SIGN", 5.399f, 7.100f },
+    { "BY HEART.", 7.174f, 7.840f },
+    { "THEN IT SAID OPEN, IN", 8.430f, 9.815f },
+    { "THE SAME PAINT.", 9.881f, 10.871f },
+    { "I WAITED ALL DAY FOR A", 11.545f, 13.013f },
+    { "CUSTOMER.", 13.080f, 13.681f },
+    { "NOBODY CAME. NOT ONE", 14.439f, 15.660f },
+    { "CAR.", 15.721f, 15.965f },
+    { "I ASKED THE OWNER WHAT", 16.639f, 17.938f },
+    { "CHANGED.", 17.997f, 18.470f },
+    { "HE SAID THE SIGN", 19.059f, 20.009f },
+    { "BELONGED TO NOBODY.", 20.068f, 21.195f },
+    { "THAT NIGHT IT SAID COME", 21.869f, 23.429f },
+    { "IN.", 23.497f, 23.700f },
 };
-#define TOON_WORD_N 9
+#define TOON_WORD_N 18
 
 #endif

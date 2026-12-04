@@ -283,18 +283,26 @@ static const ToonCaption TOON_CAPTION[10] = {
 };
 
 #define TOON_CAPTION_N 10
-static const ToonCaption TOON_WORD[10] = {
-    { "THE SIGNAL'S BEEN RED MY WHOLE LIFE.", 0.000f, 2.228f },
-    { "NOBODY REMEMBERS WHAT IT WAS WATCHING.", 3.195f, 5.105f },
-    { "SO I WAIT ON THE BALLAST EVERY NIGHT.", 5.984f, 8.531f },
-    { "A RED LIGHT MEANS SOMETHING IS COMING.", 9.585f, 11.814f },
+static const ToonCaption TOON_WORD[18] = {
+    { "THE SIGNAL'S BEEN RED MY", 0.000f, 1.486f },
+    { "WHOLE LIFE.", 1.548f, 2.228f },
+    { "NOBODY REMEMBERS WHAT IT", 3.195f, 4.401f },
+    { "WAS WATCHING.", 4.452f, 5.105f },
+    { "SO I WAIT ON THE BALLAST", 5.984f, 7.636f },
+    { "EVERY NIGHT.", 7.705f, 8.531f },
+    { "A RED LIGHT MEANS", 9.585f, 10.582f },
+    { "SOMETHING IS COMING.", 10.641f, 11.814f },
     { "TONIGHT IT WENT GREEN.", 12.692f, 13.966f },
-    { "NO TIMETABLE. JUST A TRAIN.", 15.196f, 16.787f },
-    { "IT CAME IN WITHOUT A SOUND.", 17.666f, 19.576f },
+    { "NO TIMETABLE. JUST A", 15.196f, 16.375f },
+    { "TRAIN.", 16.434f, 16.787f },
+    { "IT CAME IN WITHOUT A", 17.666f, 19.081f },
+    { "SOUND.", 19.152f, 19.576f },
     { "IT STOPPED AT MY FEET.", 20.455f, 22.047f },
-    { "THE DOORS OPENED ON NOTHING.", 22.925f, 24.517f },
-    { "I GOT ON. IT SAID MY NAME.", 25.572f, 27.800f },
+    { "THE DOORS OPENED ON", 22.925f, 24.005f },
+    { "NOTHING.", 24.062f, 24.517f },
+    { "I GOT ON. IT SAID MY", 25.572f, 27.286f },
+    { "NAME.", 27.371f, 27.800f },
 };
-#define TOON_WORD_N 10
+#define TOON_WORD_N 18
 
 #endif

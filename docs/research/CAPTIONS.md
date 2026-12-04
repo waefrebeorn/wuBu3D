@@ -39,6 +39,13 @@ Two steps, both in `filmc`'s caption emission, both printed to stderr when they 
 2. **Snap to the cut.** A line starting within 0.30 s of a cut starts *on* the cut, and no line runs past the next cut.
    The words and the boundaries they belong to are the two things a conform has to preserve.
 
+## And the text was still clipped
+
+Conforming the timing puts the right cue on the right shot; it does not make the cue fit the plate. The HUD sets 24
+characters and the films' lines are 30-37, so "THE SIGNAL'S BEEN RED MY WHOLE LIFE." was drawn as "the signal's" and "AND A
+RED LIGHT MEANS SOMETHING IS COMING" as "a red" -- measured on the masters, one frame after each cut. Lines are now split
+at word boundaries to the plate width, each chunk taking a share of the line's window proportional to its characters.
+
 ## The gate that found it
 
 `tools/script_check.c` — a C port of `tools/toon_script_check.py`, both run on the same 21 headers and diffed before the

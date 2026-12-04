@@ -1084,3 +1084,22 @@ rain write-ups that all depth-test).
 Status: written and built, **not yet seen in a rendered frame.** Rebuilding notforme for a single-frame probe costs about
 twelve minutes on this box because the shot planner reframes all sixteen shots before it renders one, and it was stealing
 CPU from the render chain, so it was killed and queued. The first film the chain builds after this change is the test.
+
+## The captions were conformed to the picture and then clipped to fragments
+
+Conforming the timing only made the wrong text arrive on time. The HUD plate fits **24 characters** -- `toon_script_check`
+has carried that number for as long as the gate has existed -- and every film's lines are 30 to 37. Measured on the
+finished masters, one frame sampled just after each cut: THE GREEN's "THE SIGNAL'S BEEN RED MY WHOLE LIFE." rendered as
+**"the signal's"**, "AND A RED LIGHT MEANS SOMETHING IS COMING" as **"a red"**, "TONIGHT IT WENT GREEN" as **"night I"**;
+NOT FOR ME's lines the same way. Sixteen to eighteen frames checked per film, every one of them a fragment.
+
+A caption split is standard practice: break the cue at a word boundary to fit the safe area, and give each piece a share
+of the line's time proportional to its share of the characters. `filmc` does that now, into the word track the HUD
+actually draws:
+
+    { "THE SIGNAL'S BEEN RED MY", 0.000f, 1.486f },
+    { "WHOLE LIFE.",              1.548f, 2.228f },
+
+Consequence, and it is the expensive kind: three masters rendered with fragments -- NOT FOR ME, THE GREEN twice -- are
+being re-rendered. The gate that would have caught it (`script_check`, 24-character rule) was red on ten of twenty-one
+headers when this session started, so it was never enforcing anything.

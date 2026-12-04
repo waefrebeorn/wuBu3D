@@ -408,6 +408,35 @@ static void uppercase_into(char *dst, size_t cap, const char *src)
     dst[i] = 0;
 }
 
+/* THE HUD PLATE IS 24 CHARACTERS WIDE, AND EVERY FILM'S LINES ARE 30-37. `toon_script_check.py` has documented the 24-char
+   limit for as long as the gate has existed, and filmc kept emitting whole sentences into a track the plate then clipped:
+   "THE SIGNAL'S BEEN RED MY WHOLE LIFE." rendered as "the signal's", "AND A RED LIGHT..." as "a red", "TONIGHT I..." as
+   "night I". Measured on the finished masters of THE GREEN and NOT FOR ME, one frame sampled just after each of 18 and 16
+   cuts. A caption split is standard practice -- the cue is broken at word boundaries to fit the safe area, and its share of
+   the line's time follows its share of the characters. */
+#define CAP_CHARS 24
+
+static int split_line(const char *s, char out[][48], int maxchunks)
+{
+    int n = 0;
+    const size_t len = strlen(s);
+    size_t pos = 0;
+    while (pos < len && n < maxchunks) {
+        size_t take = len - pos;
+        if (take > CAP_CHARS) {
+            take = CAP_CHARS;
+            while (take > 0 && s[pos + take] != ' ' && s[pos + take] != '\0') --take;
+            if (take == 0) take = CAP_CHARS;          /* one word longer than the plate: hard cut, nothing better */
+        }
+        while (take > 0 && s[pos + take - 1] == ' ') --take;
+        snprintf(out[n], 48, "%.*s", (int)take, s + pos);
+        ++n;
+        pos += take;
+        while (pos < len && s[pos] == ' ') ++pos;
+    }
+    return n;
+}
+
 /* THE LINE TIMES COME FROM THE VOICE, NOT FROM A DISTRIBUTION. filmsay measured every line it spoke and wrote the
    result to lines.txt; filmc used to re-derive the same numbers from the total length and the word counts, which put
    each line a few hundred milliseconds off the audio. Word assignment then matched almost nothing -- the header came out
@@ -1505,6 +1534,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
 
     int nw = 0;
     for (int i = 0; i < f->nbeats; ++i) nw += f->beats[i].nwords;
+    int word_n = (nw > 0) ? nw : f->nbeats;
     if (nw > 0) {
         fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", nw);
         for (int i = 0; i < f->nbeats; ++i)
@@ -1514,17 +1544,37 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                         (f->beats[i].t0 + f->beats[i].words[k].t1) * cap_scale);
         fprintf(o, "};\n");
     } else {
-        /* no word track: one entry a line, so the caption still has a table to read */
-        fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", f->nbeats);
-        for (int i = 0; i < f->nbeats; ++i) {
+        /* no word track: the line, SPLIT to the plate width, so the caption is readable rather than clipped */
+        static char parts[512][48];
+        static double t0s[512], t1s[512];
+        int nchunk = 0;
+        for (int i = 0; i < f->nbeats && nchunk < 500; ++i) {
             char up[512];
             uppercase_into(up, sizeof up, f->beats[i].line);
-            fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up,
-                    f->beats[i].t0 * cap_scale, (f->beats[i].t0 + f->beats[i].dur) * cap_scale);
+            char one[16][48];
+            const int np = split_line(up, one, 16);
+            if (np <= 0) continue;
+            const size_t total = strlen(up) ? strlen(up) : 1;
+            size_t off = 0;
+            for (int k = 0; k < np && nchunk < 512; ++k) {
+                const size_t plen = strlen(one[k]);
+                size_t cl = strlen(one[k]);
+                if (cl > sizeof parts[0] - 1) cl = sizeof parts[0] - 1;
+                memcpy(parts[nchunk], one[k], cl);
+                parts[nchunk][cl] = 0;
+                t0s[nchunk] = (f->beats[i].t0 + f->beats[i].dur * (double)off / (double)total) * cap_scale;
+                t1s[nchunk] = (f->beats[i].t0 + f->beats[i].dur * (double)(off + plen) / (double)total) * cap_scale;
+                ++nchunk;
+                off += plen + 1;
+            }
         }
+        fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", nchunk > 0 ? nchunk : f->nbeats);
+        for (int k = 0; k < nchunk; ++k)
+            fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", parts[k], t0s[k], t1s[k]);
         fprintf(o, "};\n");
+        word_n = (nchunk > 0) ? nchunk : f->nbeats;
     }
-    fprintf(o, "#define TOON_WORD_N %d\n\n#endif\n", nw > 0 ? nw : f->nbeats);
+    fprintf(o, "#define TOON_WORD_N %d\n\n#endif\n", word_n);
     fclose(o);
     printf("filmc: wrote %s (%d shots, %.2f s%s)\n", out_path, f->nshots, f->seconds,
            words_path ? ", word track" : ", no word track");
