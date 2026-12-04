@@ -393,17 +393,70 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             static Mesh chalk2;
             mesh_free(&chalk2);
             mesh_init(&chalk2);
-            if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk2, v3(0.0f, 1.57f, 0.0f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
-            else mk_box(&chalk2, v3(0.0f, 1.57f, 0.0f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
+            float hx = 0.026f, hy = 0.19f, hz = 0.010f;   /* WU_CHALK_HX sweeps the width: the mark is 5 cm wide and
+                                                             the renderer has never been asked for a 5 cm box before */
+            if (getenv("WU_CHALK_HX")) hx = (float)atof(getenv("WU_CHALK_HX"));
+            if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk2, v3(0.0f, 0.0f, 0.0f), v3(hx, hy, hz), 255, 0, 255);
+            else mk_box(&chalk2, v3(0.0f, 0.0f, 0.0f), v3(hx, hy, hz), 240, 236, 218);
+            /* A SLASH IS NOT A BAR. The mark was an upright 5 x 38 cm box captioned "a slash", and on screen it read as a
+               vertical stripe -- the one thing a slash is not. mk_box is axis-aligned and m4_trs has yaw but no roll, so
+               the diagonal is a shear in the picture plane: every vertex moves in x by 0.55 of its own height. */
+            for (int q = 0; q < chalk2.n; ++q)
+                for (int v = 0; v < 4; ++v) chalk2.q[q].v[v].x += chalk2.q[q].v[v].y * 0.55f;
             const float hd = 2.6f;
             V3 hp = v3(cam->eye.x + cam->fwd.x * hd, 0.0f, cam->eye.z + cam->fwd.z * hd);
+            if (getenv("WU_HELPDBG")) {
+                /* which way does cam->fwd actually point? project a point along it and along its negative; view z is
+                   positive in front of the lens, so the sign of z answers the question without guessing. */
+                float zp = 0.0f, zm = 0.0f, up = 0.0f, vp = 0.0f;
+                cam_project(cam, cam_view(cam, v3(cam->eye.x + cam->fwd.x, cam->eye.y, cam->eye.z + cam->fwd.z)), &up, &vp, &zp);
+                cam_project(cam, cam_view(cam, v3(cam->eye.x - cam->fwd.x, cam->eye.y, cam->eye.z - cam->fwd.z)), &up, &vp, &zm);
+                fprintf(stderr, "hero: z(eye+fwd) %.2f  z(eye-fwd) %.2f  hp %.2f %.2f  eye %.2f %.2f  tree_n %d\n",
+                        (double)zp, (double)zm, (double)hp.x, (double)hp.z, (double)cam->eye.x, (double)cam->eye.z,
+                        s->tree.n);
+
+            }
             /* the trunk mesh's own radius is 0.34; the chalk sits 2 cm proud of that face */
-            V3 cp2 = v3(cam->eye.x + cam->fwd.x * (hd - 0.36f), 0.0f, cam->eye.z + cam->fwd.z * (hd - 0.36f));
+            /* WHERE THE BARK ACTUALLY IS. The mark used to be placed `hd - 0.36 m` from the lens, on the assumption that
+               the trunk's half-depth was 0.36. It is not: the hero mesh is 36 quads and its front surface sits further out,
+               so the 5 cm chalk box ended in the plane of the bark and lost every depth test -- 0 magenta pixels at every
+               width from 5 cm to 40 cm. The offset is now measured from the mesh itself, plus 3 cm of clearance. */
+            float tree_front = 0.0f;
+            for (int q = 0; q < s->tree.n; ++q)
+                for (int v = 0; v < 4; ++v) {
+                    const float dz = cam->fwd.x * s->tree.q[q].v[v].x + cam->fwd.z * s->tree.q[q].v[v].z;
+                    if (dz > tree_front) tree_front = dz;      /* furthest toward the lens, in metres along fwd */
+                }
+            const float cd2 = hd - tree_front - 0.03f;
+            /* IN THE LENS'S OWN BASIS, HEIGHT INCLUDED. The mark was placed at a fixed y of 1.57 m -- eye height for a
+               standing actor -- but this insert looks DOWN at the bark, so a point at 1.57 projected to v -609, six
+               hundred pixels above the top edge, and no width from 5 cm to 40 cm ever appeared. The height now comes
+               from the camera's own forward vector, which is the same lesson the crowd layout took three attempts to
+               learn: author in world units and you get a shot that misses; author in the lens's basis and you get the
+               shot you asked for. */
+            V3 cp2 = v3(cam->eye.x + cam->fwd.x * cd2,
+                        cam->eye.y + cam->fwd.y * cd2,
+                        cam->eye.z + cam->fwd.z * cd2);
             draw_mesh_deferred(f, cam, &s->tree, m4_trs(hp, 0.0f, 1.0f), 0);
+            if (getenv("WU_CHALKDBG")) {
+                fprintf(stderr, "chalk: tree_front %.2f cd2 %.2f cp2 %.2f %.2f eye %.2f %.2f quads %d\n",
+                        (double)tree_front, (double)cd2, (double)cp2.x, (double)cp2.z,
+                        (double)cam->eye.x, (double)cam->eye.z, chalk2.n);
+                for (int q = 0; q < chalk2.n; ++q) {
+                    V3 ctr = v3(0, 0, 0);
+                    for (int v = 0; v < 4; ++v) ctr = vadd(ctr, chalk2.q[q].v[v]);
+                    ctr = v3(ctr.x * 0.25f + cp2.x, ctr.y * 0.25f, ctr.z * 0.25f + cp2.z);
+                    float u = 0, v2 = 0, z = 0;
+                    cam_project(cam, cam_view(cam, ctr), &u, &v2, &z);
+                    fprintf(stderr, "  q%d n %.1f %.1f %.1f  world %.2f %.2f %.2f  u %.0f v %.0f z %.2f\n",
+                            q, (double)chalk2.q[q].n.x, (double)chalk2.q[q].n.y, (double)chalk2.q[q].n.z,
+                            (double)ctr.x, (double)ctr.y, (double)ctr.z, (double)u, (double)v2, (double)z);
+                }
+            }
             draw_mesh_deferred(f, cam, &chalk2, m4_trs(cp2, 0.0f, 1.0f), 0);
             if (getenv("WU_CHALKDBG"))
-                fprintf(stderr, "chalk: hero tree at %.2f %.2f, mark at %.2f %.2f (%d quads)\n",
-                        (double)hp.x, (double)hp.z, (double)cp2.x, (double)cp2.z, chalk2.n);
+                fprintf(stderr, "chalk: hero tree at %.2f %.2f, mark at %.2f %.2f y %.2f (%d quads)\n",
+                        (double)hp.x, (double)hp.z, (double)cp2.x, (double)cp2.z, (double)cp2.y, chalk2.n);
         }
 
         /* Ground: one quad from 0.6 m in front of THIS camera out to 30 m, wide enough to leave the frame. It does not

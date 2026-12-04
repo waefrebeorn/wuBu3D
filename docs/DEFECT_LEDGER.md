@@ -721,3 +721,40 @@ levels (an unambiguous edit is not a judgement call).
 than THE_SAUCE's 1.25-1.69 s band does not change -- it gets stronger, since every corrected figure is further above the
 band than the one it replaces. The numbers in RESEARCH_NOTES sections 8-9 that came from the gray/rgb mismatch are marked
 with the corrected figures rather than silently overwritten.
+
+## The mark was never unrenderable: it was 609 pixels above the top edge
+
+Five sessions of probing concluded "the chalk writes no pixel" -- 12 of 12 triangles counted as culled, `imgdiff` on
+versus off identical at max delta 0, zero magenta at every placement including 1.2 m in front of the lens at 3x scale.
+Every one of those measurements was correct and the conclusion drawn from them was wrong: the mesh was fine, the draw
+path was fine, and the box was simply **not in the frame**.
+
+The decisive measurement is one line of `cam_project` on the mark's own centroid:
+
+```
+q0 n 0,0,-1 world -2.43 1.57 -2.20  u 360 v -609 z 1.22
+```
+
+u 360 is dead centre -- horizontally perfect -- and **v -609 is six hundred and nine pixels above the top edge**. The
+mark was placed at a fixed world y of **1.57 m**, "eye height for a standing actor", but this insert **looks down at the
+bark**. A world-space height is not a frame position; the camera's pitch decides where eye height lands, and here it
+landed outside the picture. The 0.4 x 1.2 x 0.4 m probe box that DID render (71,920 px) was tall enough to reach into
+the frame from the same off-screen centre, which is why it looked like proof the draw path worked and the small box
+looked like proof it did not.
+
+Two fixes, both in the lens's basis:
+
+1. **Height from the camera's forward vector** -- `cp2 = eye + fwd * cd2` including `fwd.y`, instead of a hard-coded
+   1.57. The mark now measures **15,094 px of magenta, bbox x 334..385, y 481..782** -- 52 x 302 px, mid-frame.
+2. **Depth from the mesh, not a constant.** The old offset was `hd - 0.36 m`, assuming a 0.36 m half-depth; the hero
+   tree's real front surface is 0.72 m out, so the chalk sat in the plane of the bark and lost every depth test. Measured
+   from `s->tree` and offset by 3 cm: `tree_front 0.72, cd2 1.85`.
+
+And it was a bar where the caption says "a slash": `mk_box` is axis-aligned and `m4_trs` has yaw but no roll, so the
+diagonal is a **picture-plane shear** (`x += y * 0.55`) applied to the built mesh. 21,045 pale px in the frame, and the
+frame finally shows a diagonal chalk mark on bark under the words "a slash".
+
+**Lesson, and it is the same one three times now.** The crowd was laid out in world z and landed behind the lens; the
+trunk selection used `cam_project` on a world point; the mark used a world height and landed above the frame. In this
+engine, anything that has to appear at a particular place on screen must be authored in the **lens's basis** -- forward,
+right, and the projection's own vertical -- never in world coordinates that the camera is free to look away from.
