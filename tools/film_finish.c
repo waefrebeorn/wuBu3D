@@ -39,7 +39,14 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         /* NAMES MATTER: WU_EXPO and WU_SAT ARE ALREADY TAKEN by film_post's tone-mapping diagnostics. The first version
            of this block reused them, so "WU_EXPO=0.05" was read by BOTH the grade and the exposure pass: the frame came
            back at half the brightness with a third of the saturation and the grade looked broken. These are GLOOK_*. */
-        static float ge = 0.10f, gc = 0.05f, gs = -0.70f;
+        /* MEASURED, 2026-12-04, with tools/filmstat.c against the reference band in docs/THE_SAUCE.md
+           (sat 0.34-0.54, mean luma 75-136, luma p95 161-200). The previous defaults were ge 0.10 / gs **-0.70** --
+           the comment above claimed "+0.10 saturation" while the code desaturated by seventy per cent. Every film came
+           back under the band: thegreen 0.233 saturation, notforme 0.256, thelamphill 0.222, streetlight 0.233, and mean
+           luma 61-67 against a floor of 75. With ge 0.40 / gs +0.02 thegreen measures sat 0.535, mean luma 77.8 and p95
+           161 -- all three axes inside the band for the first time. A comment that disagrees with its own constant is not
+           a preset, it is a bug with a note attached. */
+        static float ge = 0.40f, gc = 0.05f, gs = 0.02f;
         if (grade_on < 0) {
             const char *e = getenv("WU_GLOOK");
             grade_on = (e && e[0] == '0') ? 0 : 1;

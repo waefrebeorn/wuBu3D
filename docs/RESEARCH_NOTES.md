@@ -107,7 +107,38 @@ never examined:
 A gate that skips rows is worse than no gate: it reports clean. Every one of these was found by running the C tool and
 the Python tool side by side and diffing the output line by line.
 
-## 6. House rules this repository runs on
+## 6. The grade was desaturating every film by 70 %, against its own comment
+
+`docs/THE_SAUCE.md` set the target band from nine reference films: **saturation 0.34–0.54, mean luma 75–136, luma p95
+161–200**, and recorded my films at 0.25–0.30 with the note "the grade push to 1.42 was made after that measurement and
+has not been re-measured yet". `tools/filmstat.c` now measures it, and the first run put **all six masters outside the
+band on saturation**:
+
+| film | mean luma | p95 | sat |
+|---|---|---|---|
+| thegreen v25 | 61.5 | 128 | 0.288 |
+| notforme v2 | 65.8 | 140 | 0.256 |
+| theclosed v3 | 82.8 | 170 | 0.271 |
+| thelamphill v1 | 62.4 | 113 | 0.222 |
+| themark v9 | 143.3 | 225 | 0.322 |
+| streetlight | 66.7 | 168 | 0.233 |
+
+The cause was a default, not a look: `film_finish.c` carried `gs = -0.70f` — a **seventy per cent desaturation** — under a
+comment that read "+0.10 saturation". A comment that disagrees with its own constant is not a preset, it is a bug with a
+note attached. Measured through `WU_GLOOK_SAT`/`WU_GLOOK_EXPO` on 45-frame renders:
+
+| setting | luma | p95 | sat |
+|---|---|---|---|
+| old default (0.10 EV, −0.70) | 63.3 | 124 | 0.233 |
+| +0.10 sat | 62.5 | 122 | 0.518 |
+| 0.40 EV, +0.02 sat | **77.8** | **161** | **0.535** |
+
+New defaults: **0.40 EV, +0.05 contrast, +0.02 saturation**. thegreen re-rendered from the binary: luma **79.2**, p95
+**157**, sat **0.544** — the band's edge on two axes rather than its centre, which is recorded rather than rounded up.
+Night films (notforme, thelamphill) still sit below the luma floor at 64, which is a look decision the band does not
+model; they are documented, not "fixed" by lifting them into daylight.
+
+## 7. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.
