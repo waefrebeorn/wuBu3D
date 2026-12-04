@@ -89,8 +89,9 @@ single shot is on screen long enough to need a camera move.
 ## 5. Two gates are now C, and the parser bugs that took
 
 `tools/hdrcheck.c` replaces `tools/header_check.py`, `tools/scriptcheck.c` replaces `tools/toon_script_check.py`,
-`tools/inccheck.c` replaces `include_check.py` and `tools/alloccheck.c` replaces `alloc_check.py`; `make headers`,
-`make script_gate`, `make include_check` and `make alloc_check` call the C binaries. Both were run against their Python originals and return the
+`tools/inccheck.c` replaces `include_check.py`, `tools/alloccheck.c` replaces `alloc_check.py`, `tools/test_census.c`
+replaces `tools/test_census.py` and `tools/dupscan.c` covers the exact half of `tools/dupcheck.py`; `make headers`,
+`make script_gate`, `make include_check` and `make alloc_check`, `make test_census` and `make dupscan` call the C binaries. Each was run against its Python original and returns the
 **same verdict**: 58 headers compile alone, 11 of 21 script headers clean, 80 project includes with none removable, and
 every frame_alloc matched. One honest difference: `alloccheck` walks **807** function bodies against Python's 804 -- a
 superset, because my signature test accepts a form the Python regex rejects -- and both report zero leaks.
@@ -237,7 +238,33 @@ to 1.5 s mean and wonders why the dialogue feels clipped.
 **Warm again dominates** (0.3115 mean, 0.6224 peak) — string lights over a market, i.e. warm as the base like reference 11,
 the opposite of reference 10's single ember.
 
-## 10. House rules this repository runs on
+## 10. What a crowd costs the frame, measured on our own shot
+
+Reference 11 fits about twenty bodies into 9:16. Ours now does the same by ring placement (half the ranks in front of the
+subject, half behind) and the numbers from `imgdiff` on `streetlight` frame 609 are worth keeping next to reference 11's:
+
+| | our frame, crowd 0 vs 24 |
+|---|---|
+| pixels changed | 451,535 |
+| share of frame | 48.995 % |
+| max channel delta | 204 |
+| bounding box | x 0..719, y 0..850 (100 % x 66 %) |
+
+**The 49 % is not bodies.** It is bodies *plus their shadows on the wet street*, which is why the bounding box runs the
+full width of the road and two thirds of the frame height while only two or three figures are actually visible at the
+edges. Anyone reading "half the frame changed" as "half the frame is people" would be wrong by an order of magnitude --
+the same trap as reading an md5 as a measurement.
+
+Depth ordering matters for the same reason: at the same count, behind-only ranks measured 2.3 % of frame and read as
+nothing, because a body 4-6 m away at night is 15 px of low-contrast blob. Foreground bodies need no detail at all.
+
+The staging literature says the same thing in words: depth layering is the practice of splitting a scene into foreground,
+middle ground and background zones (aeliavision.com's depth-layers guide), and blocking guides are blunt that a scene should
+be staged **across depth rather than in a flat line** (stillslab.com, "How to Block a Scene for the Camera"). Both describe
+what the pixels measured: the ring works because it puts bodies in three depth zones at once, and the flat-behind version
+failed because it put all twenty-four in one.
+
+## 11. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.

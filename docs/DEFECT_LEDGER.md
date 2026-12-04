@@ -598,3 +598,16 @@ a night street.
   Jaccard half stays in Python because a near-duplicate is a question to read, not a verdict to gate.
 
 Both are wired as `make dupscan` and `make test_census`, with `bin/` rules, so `make check` can call the binaries.
+
+## What the crowd costs, and what this box cannot measure
+
+Five 20-frame runs of the same shot, alternating crowd 24 and crowd 0, returned **1224, 1272, 1340, 1890, 1819** ms/frame.
+The spread between two identical runs is larger than the difference between the two configurations, so on this machine a
+20-frame timing **cannot resolve** what 24 figures and their shadows cost. The one longer measurement -- a 69-frame run of
+the shot at **1387 ms/frame** against a **1260 ms/frame** baseline for the film -- is 1.10x, which is inside the same
+spread.
+
+That is the honest number to carry: **below the noise floor, somewhere at or under 10 %**, and the earlier "the crowd costs
+2x the frame time" reading stays retracted (it was taken from a frame that had no crowd in it). Measuring it properly needs
+a repeatable harness: fixed frame count, interleaved runs, and enough repetitions to get a confidence interval -- not one
+shot at a time between other work.
