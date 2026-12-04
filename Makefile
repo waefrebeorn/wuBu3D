@@ -770,9 +770,21 @@ pace_all: pace
 
 # test_census: every test file on disk must be reachable from test_all(). A test that is compiled and never called
 # contributes nothing while the reported total still reads like it does.
+# dupscan: the exact half of tools/dupcheck.py in C -- same name twice, or identical bodies under different names. The
+# Jaccard half stays in Python because a near-duplicate is a question to read, not a verdict to gate on.
+.PHONY: dupscan
+dupscan: bin/dupscan
+	@bin/dupscan src
+
+bin/dupscan: tools/dupscan.c
+	$(CC) $(CFLAGS) -o bin/dupscan tools/dupscan.c
+
 .PHONY: test_census
-test_census:
-	@python3 tools/test_census.py
+test_census: bin/test_census
+	@bin/test_census src
+
+bin/test_census: tools/test_census.c
+	$(CC) $(CFLAGS) -o bin/test_census tools/test_census.c
 
 # flags_gate: every film flag must change the output, and the EXR export must not. Fails on a flag that parses and does
 # nothing — proven by breaking one and watching it fail.

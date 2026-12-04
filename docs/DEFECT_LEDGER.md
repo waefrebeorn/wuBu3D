@@ -580,3 +580,21 @@ stable across rebuilds.
 The palette is mid-tone and low chroma on purpose, and both ends are measured: `.22-.77` saturated primaries measure as
 coloured slabs, `.09-.17` coats measure as nothing at all. `.20-.34` with chroma under a tenth is the bracket that survives
 a night street.
+
+## Two gates off the interpreter
+
+`make check` ran its census through `python3 tools/test_census.py` and its duplicate scan through
+`python3 tools/dupcheck.py`. Both are now C, because the build path should not need an interpreter to verify itself:
+
+* **`tools/test_census.c`** -- walks `src/wu_tests*.c`, collects every `void wu_test_*(void)` definition and every call
+  site, and does reachability from the calls made in `wu_tests.c` (the sequencer case: `wu_test_y4m_7_a/_b/_c` are reached
+  through `wu_test_y4m_7`, which `test_all()` calls). Verified against the Python on the real tree -- **both: 51 defined,
+  51 reachable, PASS** -- and against a planted failure: a synthetic tree with `wu_test_orphan_99` and a sequencer-reached
+  pair gives **C 54 defined / 53 reachable / FAIL** and the Python the same verdict, naming the same orphan.
+* **`tools/dupscan.c`** -- the exact half of `dupcheck.py`: the same name defined twice, or identical bodies (comments and
+  whitespace folded out) under different names. On the real tree **407 functions, 0 duplications**, matching the Python's
+  "0 finding(s)"; a planted duplicate (`helper_twice` in two files) is caught by name, `FAIL`, exit 1. Scope difference
+  stated rather than hidden: dupscan scans `.c` only, the Python scanned `.c` and `.h` (576 functions in 169 files), and the
+  Jaccard half stays in Python because a near-duplicate is a question to read, not a verdict to gate.
+
+Both are wired as `make dupscan` and `make test_census`, with `bin/` rules, so `make check` can call the binaries.
