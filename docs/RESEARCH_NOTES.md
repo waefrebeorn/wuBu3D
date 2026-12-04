@@ -329,3 +329,42 @@ Control: on themark frames 0-277 the tool returns the five authored cuts at 2.10
 identical to ffmpeg's. The "references run longer than the 1.25-1.69 s band" conclusion survives and is stronger: all
 three corrected means are further above the band than the figures they replace (ref 11 was published at 1.97 s, reads
 2.70 s now).
+
+## 12. Reference 14 (slickmanthing) is the closest thing to our own genre yet, and it breaks two of our targets
+
+`x.com/slickmanthing/status/2128623863915303063` — 576x1024, 30 fps, 2062 frames, **68.80 s**.
+
+Content: a low-poly 3D short. A character with a normal torso and an absurd, telescoping neck walks through a pastel
+seaside town — pink, teal, mustard facades, a clock tower, a bakery, a "HILL ST." sign — and the neck stretches until it
+is taller than the buildings. No dialogue. Every shot carries **one word**, lowercase, white with a thin dark outline,
+low-centre: *inch, scarf, problem, so, twenty, get, checked, growing, door, his, someone*.
+
+This is the first reference that is the same medium as wuBu3D (low-poly 3D, a character, a designed set, burned-in
+captions), and it contradicts two things we hold as targets:
+
+| measure | ref 14 | our band | verdict |
+| --- | --- | --- | --- |
+| mean shot | **1.43 s** (48 cuts, cutscan; 54, ffmpeg @0.20) | 1.25-1.69 s | **IN** — the first reference inside it |
+| mean luma | **144.4 / 174.7 / 163.6 / 82.0** at 5 / 20 / 40 / 60 s | 75-136 | **OUT, high**, by 8 to 39 levels |
+| p95 | 242 / 241 / 241 / 173 | 161-200 | **OUT, high** — white sky and pastel walls clip |
+| mean sat | 0.482 / 0.359 / 0.289 / 0.767 | 0.34-0.54 | in, in, low, **high** |
+
+So "the references run long" is not a law — this one cuts at 1.43 s, faster than our 1.6-2.4 s films, and it is a gag
+edit built for exactly that. And the brightness band we have been grading against is **darker than this genre actually
+looks**: a pastel daylight street sits at 145-175 mean luma with a p95 pinned at 241, which no film we have made would
+pass. Our day exterior at 115 luma is not "in band", it is **dark for the genre**.
+
+The caption rule is the sharper difference, because it is not a grade, it is an edit decision:
+
+- **ref 14**: 48 captions for 48 shots, **one word each**, changing on the cut, mean duration 1.43 s.
+- **themark**: 9 captions for 15 shots, **12 words each**, mean duration 2.44 s, held across two shots.
+
+Ours transcribe the narration; theirs label the image. Both are real styles, but only one of them was measured in this
+genre, and it is theirs. Recorded as an authored divergence with an option to close it (a per-shot `label` field), not
+as a defect — a caption that quotes the voice-over is not wrong, it is a different film.
+
+**What this reference says about the engine.** The character is a lofted tube with a big head and a neck that scales —
+`mk_loft` and a scale on one joint, not a new primitive. The town is boxes with flat pastel albedo and no texture at all,
+and it reads because the palette is designed, not because it is detailed. The camera is almost always at chest height
+with strong leading lines (the street, the ladder, the tower). Nothing in it needs anything wuBu3D does not have; it
+needs a brighter grade and one-word captions.
