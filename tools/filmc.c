@@ -215,6 +215,10 @@ typedef struct {
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
     int crowd;      /* ranks of background figures, drawn from the camera basis */
+    float b2[2];    /* the second person's mark, from {"b": {...}} */
+    float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
+    int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
+    int   has_b;    /* the shot declared a second person */
     int has_mark;
     float insert_h;          /* the object's real height in metres: the class distance is computed from it, not from a 2 m actor */
     float eye_y;             /* camera height: for an insert 0 = the object + 0.35; for a character shot an
@@ -229,6 +233,8 @@ typedef struct {
     int score;               /* running counter badge for this shot, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
+    float byaw_deg;          /* B's body yaw, absolute like A's, in radians by the time it is emitted */
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
 
 
@@ -262,6 +268,8 @@ typedef struct {
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
     int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
+    int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
+    float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;
 
@@ -847,6 +855,16 @@ static Film *film_load(const char *path)
                     q->has_to = 1;
                 }
                 q->pose = (int)j_num(sp, "pose", 0);
+                /* {"b": {"x": .., "z": .., "yaw": .., "pose": ..}} -- the other person. A B MARK WITHOUT A POSE
+                   means "where he walks to", which is what every document written before today means by it. */
+                JVal *b2 = j_get(sp, "b");
+                if (b2 && b2->t == J_OBJ) {
+                    q->b2[0] = (float)j_num(b2, "x", 0.0);
+                    q->b2[1] = (float)j_num(b2, "z", 0.0);
+                    q->b_yaw = (float)j_num(b2, "yaw", 0.0);
+                    q->b_pose = (int)j_num(b2, "pose", 0);
+                    q->has_b = 1;
+                }
                 JVal *lk = j_get(sp, "look");
                 if (lk && lk->t == J_ARR && lk->n == 3) {
                     for (int i = 0; i < 3; ++i) q->look[i] = (float)lk->items[i]->num;
@@ -1237,6 +1255,18 @@ static void make_shots(Film *f)
                 s->yaw_deg = (float)(wyaw * 180.0 / 3.14159265358979);
             }
             s->pose_a = q->pose;
+            /* THE OTHER PERSON. A B mark with no pose stays what it always was -- a walk target -- so no document
+               written before today changes; a B mark WITH a pose is somebody standing there, and the lead stops walking
+               at him. B's yaw is baked the same way A's is, from the lens the shot already has. */
+            if (q->has_b && q->b_pose) {
+                s->bx = q->b2[0];
+                s->bz = q->b2[1];
+                s->pose_b = q->b_pose;
+                {
+                    double lyawb = atan2((double)s->eye[0] - (double)q->b2[0], (double)s->eye[2] - (double)q->b2[1]);
+                    s->byaw_deg = (float)(lyawb + (double)q->b_yaw * 3.14159265358979 / 180.0);
+                }
+            }
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two; s->crowd = q->crowd;
             /* A PLAN THAT SAYS NOTHING ABOUT EXPOSURE MUST NOT EXPOSE AT ZERO. Plans are built with memset, so an
@@ -1452,7 +1482,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
         if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "
+                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
@@ -1460,7 +1490,9 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
                 (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
-                s->pose_a, 0, s->line, s->night,
+                /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
+                (double)(s->byaw_deg * 3.14159265f / 180.0f),
+                s->pose_a, s->pose_b, s->line, s->night,
                 s->lamp, s->train_x10, s->train_two, s->want, s->crowd);
     }
     fprintf(o, "};\n\n");

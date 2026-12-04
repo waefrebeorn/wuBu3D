@@ -42,6 +42,15 @@ typedef struct {
     /* Out: what the shot's backdrop wrote this sub-frame (0 when the shot has none). The caller prints it once per
        shot, because a count that only exists in a render loop is a count nobody reads. */
     SkyStats *sky_st;
+    /* THE SECOND BODY. NULL whenever the shot has no B mark with a pose on it, and every film that exists today has
+       none -- so this is inert for them and cannot change a frame they draw. A two-hander fills cast2 with a body built
+       from its own CastLook (a different shirt, hair, face) and a held pose (cast_pose_still), because two people in a
+       shot have to be two people: the same look twice reads as a mirror, which is the defect this field exists to fix. */
+    FilmCast *cast2;
+    V3   stage2;
+    float yaw2;
+    int  pose2;                  /* 0 = nothing drawn */
+    int  cast2_walk;             /* 1: the second body walks its own mark, like cast_walk */
 } FilmDrawReq;
 
 /* Draws into `f` and leaves linear pixels in `lin`. `cam` is the camera for this sub-frame. */

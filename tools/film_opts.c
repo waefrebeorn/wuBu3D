@@ -39,9 +39,14 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     o->dof_focus = 0.0f;
     o->dof_band = 0.0f;
 
-    /* argv[0] is the program, argv[1] and argv[2] are the output paths, so flags start at 3. */
-    for (int i = 3; i < argc; ++i) {
+    /* FLAGS MAY COME BEFORE THE PATHS. This used to start at argv[3] on the assumption that argv[1] and argv[2] were
+       the two output paths, so `./themark --from=228 --to=230 out.y4m out.wav` handed "--from=228" to the video writer,
+       created a file with that name, and then rendered all 15 shots because --to was never parsed. Two runs and 757 MB
+       of disk went to that, and both times it looked like a hang rather than a usage error. A positional is now whatever
+       does not start with "--". */
+    for (int i = 1; i < argc; ++i) {
         const char *a = argv[i];
+        if (a[0] != '-' || a[1] != '-') continue;      /* a path, not a flag */
         if      (!strcmp(a, "--blur"))          o->blur = 1;
         else if (!strcmp(a, "--spline"))        o->spline = 1;
         else if (!strcmp(a, "--no-hold"))       o->skip_hold = 0;

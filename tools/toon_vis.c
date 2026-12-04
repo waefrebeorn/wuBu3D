@@ -222,8 +222,12 @@ int toon_vis_frames(const char *spec, int *out, int max)
 
 int toon_vis_args(int argc, char **argv, int *k0, int *k1, int *list, int max)
 {
+    /* FROM ARGV[1], NOT ARGV[3]. The same assumption that put output paths at argv[1] and argv[2] meant a run written
+       `./film --from=228 --to=230 out.y4m out.wav` had its range silently ignored: the film rendered start to finish,
+       which reads as a hang rather than as a usage error. Flags are matched by name wherever they appear. */
     int n = 0;
-    for (int i = 3; i < argc; ++i) {
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i][0] != '-' || argv[i][1] != '-') continue;
         if (!strncmp(argv[i], "--from=", 7)) *k0 = atoi(argv[i] + 7);
         else if (!strncmp(argv[i], "--to=", 5)) *k1 = atoi(argv[i] + 5);
         else if (!strncmp(argv[i], "--frames=", 9)) n = toon_vis_frames(argv[i] + 9, list, max);

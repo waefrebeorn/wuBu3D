@@ -1216,3 +1216,26 @@ transcript's words in caps. The card setter reads the first, so a phrase film sh
 `TOON_WORD` and checked "everything before" as the line table, so every card was reported as starting before the previous
 line ended -- a dozen impossible overlaps in nine_script.h that described the slice, not the header. Three regions now, one
 per table, **17/17 clean**.
+
+## The other person, and the flag that ate 757 MB
+
+`pose_b` and `talker` have been in the shot record with **no reader anywhere**: `bx,bz` meant only "where the lead walks
+to", so a document could not put two people in a room. A B mark that carries a pose is now the other person — built from
+its own `CastLook` (red shirt, flat cap, eyes only, worried brow, check pattern), drawn by `cast_draw_at`, held by the new
+`cast_pose_still` (arms crossed, hands in pockets, turned away, phone). No document has a `pose_b`, so every existing film
+is byte-identical; the run says nothing about a second body unless one is asked for.
+
+Verified on a frame, not in theory: NOT FOR ME shot 2 with `"b": {"x":1.4,"z":1.3,"yaw":-25,"pose":1}` renders the second
+figure standing on the ground at the lead's right, right scale, cap and red shirt distinct, arms in at the waist, no mesh
+defect. The document was reverted afterwards — "nobody else out here" is the line.
+
+**The flag bug.** `film_opts_parse` and `toon_vis_args` both started reading at `argv[3]`, because `argv[1]`/`argv[2]` were
+assumed to be the two output paths. `./themark --from=228 --to=230 out.y4m out.wav` therefore handed `--from=228` to the
+y4m writer — it created a file *named* `--from=228` (757 MB before anyone noticed) — and never parsed `--to`, so the "one
+frame" test rendered all 15 shots and looked like a hang. Two runs died to it. Flags are matched by name from `argv[1]`;
+the two output paths are the first two arguments that do not start with `--`. The same range render now writes 3 frames in
+16 s instead of 798 frames in 27 min.
+
+**Also found:** THE MARK's 6.9 s shot, rendered with `WU_NO_AUTOFIX=1`, is a frame of tree bark — the authored camera for
+that shot is inside a trunk and only the reframing pass rescues it. Not fixed; written down, because a shot list that only
+works when a planner is on is a shot list with an unwritten dependency.

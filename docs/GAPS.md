@@ -51,8 +51,13 @@ to a film; ours is furniture in a room.
    of drift over a stance, against **347.4 mm** for the knee-locked control. The walk is what found the autorig's
    joints sitting at the world origin (ten of fifteen), which is the same lesson one layer down: a rig is numbers,
    and numbers that were never checked are a guess with a name.
-2. **A second body and a second clip** — the two-hander is the format's unit. `cast_draw_at` places a second body;
-   nothing yet poses it differently, and the walk is the only clip in the tree.
+2. ~~**A second body and a second clip** — the two-hander is the format's unit.~~ **Placed, not yet clipped.** The
+   record's `bx,bz,byaw,pose_b` had no reader: `bx,bz` only ever meant "where the lead walks to", so a document could
+   not put two people in a room. A B mark that carries a pose is now the other person (`cast2`, built from its own
+   CastLook, drawn by `cast_draw_at`, posed by the new `cast_pose_still`: arms crossed, hands in pockets, turned away,
+   phone). No document had a `pose_b`, so every existing film is unchanged — the run prints no "second body rigged"
+   line. Still missing: a *clip* for the second body (it holds one pose), and its shadow (the set builder takes one
+   mesh). `docs/research/TWO_HANDER.md`.
 3. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done** (items 16–17). The body
    is a radiance function (`src/wu_sky.c`), not a quad; the per-shot record field is `FilmShot.sky`, converted by
    `sky_from_film()` and applied in `film_draw_subframe` before the post chain. Both descriptions carry it —

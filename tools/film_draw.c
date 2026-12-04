@@ -65,6 +65,13 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
 
     /* drawn after the set, before shading, so the character is lit and shadowed like the ground it stands on */
     if (r->cast) cast_draw_shift(r->cast, f, cam, shift);
+    /* The second body, after the set and after the lead, holding a pose rather than running a clip. Its shadow is not
+       cast: film_build_set receives one mesh and this is drawn past that call. A two-hander therefore wants a light setup
+       whose key does not need its shadow to read -- or the mesh list grows, which is a job for when a film needs it. */
+    if (r->cast2 && r->pose2) {
+        cast_pose_still(r->cast2, r->pose2);
+        cast_draw_at(r->cast2, f, cam, r->stage2, r->yaw2);
+    }
 
     shade_pass(f, cam);
 

@@ -245,6 +245,49 @@ static void solve_pose(FilmCast *c)
     }
 }
 
+/* THE SECOND BODY, HELD STILL. A two-hander does not need a clip system: one person talks, the other listens, and
+   listening is a pose that does not move. Names rather than indices, because the rig's order comes from the autorig and
+   changes with the mesh; a pose that grabbed joint 12 would be a pose that grabs a different body part after any edit.
+
+   The shoulder is rotated about its own axis to bring the arms in, the elbow is bent to bring the hands together, and the
+   spine/head carry the lean. Angles are in radians and were set by eye against a single frame per pose, not by mirroring
+   a motion-capture solve -- these are gesture silhouettes for a 720-wide frame, and the reference lane reads them as
+   shapes, not as anatomy. */
+int cast_pose_still(FilmCast *c, int id)
+{
+    if (!c) return 0;
+    cast_pose_idle(c, 0.0f);            /* arms down, head straight: the base every posed frame starts from */
+    int moved = 0;
+    for (int i = 0; i < c->sk.n; ++i) {
+        const char *n = cast_joint_name(c, i);
+        if (!n) continue;
+        /* WHICH SIDE COMES FROM THE RIG, NOT THE NAME. The first draft asked whether the joint name contained an "l",
+           which is true of "shoulder" and of "elbow" -- every arm joint came back left and both arms rotated the same
+           way, which reads as a man hugging one invisible object. The rest position's x is what actually says right. */
+        const float sgn = (c->rest[i].x > 0.0f) ? 1.0f : -1.0f;
+        /* upper arm: swing it in toward the ribs. "upperarm"/"shoulder"/"arm" all appear in autotrig names. */
+        const int is_upper = strstr(n, "upperarm") || strstr(n, "upper_arm") || strstr(n, "shoulder");
+        const int is_fore  = strstr(n, "forearm") || strstr(n, "fore_arm") || strstr(n, "elbow");
+        const int is_head  = strstr(n, "head") && !strstr(n, "fore");
+        const int is_spine = strstr(n, "spine") || strstr(n, "chest");
+        if (is_upper) {
+            if (id == 1)      { cast_joint_rotate(c, i, sgn * -0.95f, 0.30f); moved++; }   /* arms crossed */
+            else if (id == 2) { cast_joint_rotate(c, i, sgn * -0.10f, 0.05f); moved++; }   /* hands in pockets */
+            else if (id == 4) { cast_joint_rotate(c, i, sgn * -0.55f, 0.55f); moved++; }   /* phone up */
+        } else if (is_fore) {
+            if (id == 1)      { cast_joint_rotate(c, i, sgn * -1.15f, 0.0f); moved++; }
+            else if (id == 4) { cast_joint_rotate(c, i, sgn * -1.45f, 0.0f); moved++; }
+        } else if (is_head && id != 2) {
+            if (id == 3) { cast_joint_rotate(c, i, 0.85f, 0.0f); moved++; }                /* turned away */
+            else if (id == 4) { cast_joint_rotate(c, i, 0.0f, 0.35f); moved++; }            /* looking down at it */
+        } else if (is_spine && id == 3) {
+            cast_joint_rotate(c, i, 0.55f, 0.0f); moved++;
+        }
+    }
+    cast_apply_pose(c);
+    return moved;
+}
+
 int cast_pose_idle(FilmCast *c, float t)
 {
     if (!c) return 0;

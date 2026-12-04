@@ -47,6 +47,11 @@ void      cast_free(FilmCast *);
 /* Idle pose at time t: arms swing about the shoulder, head turns slightly. Returns the number of joints moved. */
 int  cast_pose_idle(FilmCast *c, float t);
 
+/* A HELD POSE, for the second person in a two-hander: no clip, no clock, the same body every frame of the shot.
+   1 arms crossed, 2 hands in pockets, 3 turned away (shoulders and head), 4 a phone held up in both hands.
+   Returns the number of joints moved; 0 or an unknown id leaves the rig at idle(t=0), which is the standing pose. */
+int  cast_pose_still(FilmCast *c, int id);
+
 /* The skinned, posed body in world space — what the shadow pass needs so the character casts instead of floating. */
 const Mesh *cast_mesh(const FilmCast *c);
 

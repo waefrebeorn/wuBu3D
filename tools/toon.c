@@ -194,8 +194,19 @@ int main(int argc, char **argv)
     card_mode = 1;
 #endif
 
-    const char *out = argc > 1 ? argv[1] : "toon.y4m";
-    const char *wav = argc > 2 ? argv[2] : "toon_cues.wav";
+    /* THE TWO PATHS ARE THE FIRST TWO NON-FLAGS, NOT argv[1] AND argv[2]. Taking them by index meant every command
+       that put a flag first wrote its video to a file named after the flag and then argued with --to. See the note in
+       tools/film_opts.c. */
+    const char *out = "toon.y4m", *wav = "toon_cues.wav";
+    {
+        int np = 0;
+        for (int i = 1; i < argc; ++i) {
+            if (argv[i][0] == '-' && argv[i][1] == '-') continue;
+            if (np == 0) out = argv[i];
+            else if (np == 1) wav = argv[i];
+            ++np;
+        }
+    }
     /* --from=k --to=k renders a frame range: checking one still per shot is how a shot list is judged,
        and re-rendering 47 s for one bad camera is how an afternoon disappears. */
     int k0 = 0, k1 = -1, fr_list[512];
