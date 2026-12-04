@@ -1280,6 +1280,24 @@ static void make_shots(Film *f)
                     cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
                     if (q->has_eye_y && q->eye_y > 0.0f) s->eye[1] = q->eye_y;
                 }
+                /* A TWO-SHOT IS FRAMED ON THE PAIR, NOT ON ONE OF THEM. `"look"` was parsed and then honoured only for
+                   inserts, so a document could not aim a lens between two people: the camera pointed at A, B stood 1.6 m
+                   to the side, and at `size` 0.40 the frame's half-width at that distance is ~1.15 m -- half a man out of
+                   shot, on every two-shot, with the reframe solver reporting "subject 1.00 visible" because a body outside
+                   the frame is never rasterised and so never counted as hidden. The authored look point now moves the LENS
+                   with it: same stand-off, same bearing, aimed where the document says. */
+                if (q->has_look && !q->insert[0]) {
+                    const float ox = s->look[0], oy = s->look[1], oz = s->look[2];
+                    const float dx = s->eye[0] - ox, dy = s->eye[1] - oy, dz = s->eye[2] - oz;
+                    const float d = sqrtf(dx * dx + dy * dy + dz * dz);
+                    if (d > 0.01f) {
+                        const float nx = dx / d, ny = dy / d, nz = dz / d;
+                        s->look[0] = q->look[0]; s->look[1] = q->look[1]; s->look[2] = q->look[2];
+                        s->eye[0] = s->look[0] + nx * d;
+                        s->eye[1] = s->look[1] + ny * d;
+                        s->eye[2] = s->look[2] + nz * d;
+                    }
+                }
                 snprintf(s->kind, sizeof s->kind, "%s", "portrait");
             }
             s->line = i;

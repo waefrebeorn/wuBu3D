@@ -598,7 +598,16 @@ int main(int argc, char **argv)
                 fprintf(stderr, "shot %d marks a(%.2f,%.2f) b(%.2f,%.2f) c(%.2f,%.2f) cam(%.2f,%.2f,%.2f)\n",
                         fr.shot, (double)sh->ax, (double)sh->az, (double)sh->bx, (double)sh->bz,
                         (double)sh->cx, (double)sh->cz, (double)sh->cam[0], (double)sh->cam[1], (double)sh->cam[2]);
-            if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
+            /* THE SOLVER DOES NOT FRAME TWO PEOPLE. It turns the lens around whichever body it picks and refuses
+               angles where one is occluded -- but a body pushed outside the frame is never rasterised, so it is never
+               counted as hidden, and it scored a half-visible second person 1.00 and called the shot clear. Until the
+               visibility metric knows about the crop, a shot that declares a second body keeps the framing its document
+               authored: `"look"` between the pair, `size` chosen to hold both. Printed, not silent. */
+            if (sh->pose_b > 0) {
+                if (getenv("WU_RF_DEBUG"))
+                    fprintf(stderr, "reframe: shot %d is a two-shot (pose_b %d) -- document framing kept, solver skipped\n",
+                            fr.shot, sh->pose_b);
+            } else if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
                 const ToonReframe *rf = &g_rf[fr.shot & 127];
                 if (rf->room)
                     fprintf(stderr, "standing room: shot %d, no angle cleared it; %c's mark moved %.1f m toward the "

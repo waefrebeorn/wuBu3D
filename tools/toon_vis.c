@@ -325,6 +325,18 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        verdict would name. `make subject_gate` runs it and must see the disagreement. */
     if (getenv("WU_RF_BODYA")) bd[1].ok = 0;
     int pick = toon_vis_pick(bd);
+    /* A TWO-SHOT HAS TO HOLD BOTH BODIES. toon_vis_pick names the body the verdict is about -- in a two-shot that is the
+       one in front -- and the solver then scored only that body, so a frame could slice the second person in half and
+       still read "subject 1.00 visible". Measured on twobit: B is 1.6 m to the side of A, and at `size` 0.44-0.50 four
+       of eight frames showed a torso and no head, with the solver reporting 0.96. When the shot declares a second body,
+       the score is the WORST of the two, so an angle that loses either one is not an angle. */
+    if (rq->pose_b > 0 && bd[0].ok && bd[1].ok) {
+        const float v0 = toon_vis_value(&bd[0]), v1 = toon_vis_value(&bd[1]);
+        pick = (v1 < v0) ? 1 : 0;
+        if (getenv("WU_RF_DEBUG"))
+            fprintf(stderr, "rf shot %d u %.2f two bodies: A %.2f B %.2f -> scoring %c\n",
+                    rq->index, (double)u, (double)v0, (double)v1, pick ? 'B' : 'A');
+    }
     if (getenv("WU_RF_DEBUG"))
         fprintf(stderr, "rf shot %d u %.2f az %+3.0f off %.1f/%.1f eye %.2f,%.2f,%.2f a %.2f,%.2f (seen %ld hid %ld "
                         "fit %ld) b %.2f,%.2f (seen %ld hid %ld fit %ld) pick %d\n",
