@@ -174,7 +174,36 @@ applies is not "add a warm lamp", it is "give the lamp one shot where it is the 
 Also worth recording: the reference is **2.39:1 at 24 fps**, not 9:16 at 30. `Frame.w/h` and the fps argument already
 support both, so this is a choice the document makes, not the engine.
 
-## 8. House rules this repository runs on
+## 8. Reference 11 — @averyrunsai: a crowd film, and the only reference so far that is in band on all three axes
+
+`x.com/averyrunsai/status/2128502723850985934` — **720x1280, 30 fps, 650 frames, 21.667 s**, measured with `bin/cutscan`
+and `bin/filmstat`:
+
+| measure | value |
+|---|---|
+| cut events | 30, but 19 of them are runs on consecutive frames (0.367; 1.033-1.133; 7.933-8.133; 10.933-11.100; 18.400-18.533) |
+| distinct shot starts | 0.37, 1.03, 3.03, 5.43, 6.60, 7.93, 10.93, 16.60, 17.80, 18.40, 20.03 -> **11 shots** |
+| mean shot | **1.97 s** (longer than the 1.25-1.69 vertical band, shorter than ref 10's 2.6 s) |
+| mean luma | 96.7 (**IN**) |
+| luma p95 | 185 (**IN**) |
+| mean saturation | 0.443 (**IN**) |
+| mean warm | 0.2554, peak 0.4605 |
+
+**This is the first measured reference inside the band on luma, p95 and saturation at once**, and the reason is daylight.
+Nine sampled frames: a Minecraft-register crowd battle on a hillside — ranks of blocky figures (robed hoods with crosses,
+skeletals, a red-eyed figure), a close-up of an orange-haired girl's face filling the frame, a wide that looks over the
+crowd down a stone terrace, an arena shot with a purple lightning creature, and a final wide of the ranks standing still.
+
+Two craft numbers worth keeping:
+
+- **Warm fraction 0.2554 mean** — a quarter of every frame is warm-lit. Compare ref 10's 0.0417 (a single ember in a blue
+  snowfield) and our thegreen at 0.0585. There are two ways to pass the same band: warm light as a **beat** (ref 10, mean
+  to peak 5.9x) or warm light as the **base** (ref 11, mean 0.26 with a peak only 1.8x above it). Our films do neither --
+  they hold one constant 6 % warm area -- and that is why they measure in band on luma and still read cold.
+- **Crowd massing with a hero in the foreground**: the wide shots put 20+ figures in ranks behind a close figure, and the
+  shot sizes alternate crowd-wide / face-close / crowd-wide. The reference never asks a single figure to carry a wide.
+
+## 9. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.
