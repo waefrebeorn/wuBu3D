@@ -389,7 +389,10 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
             best_worst = worst; best_az = RF_DA[ti]; best_samples = samples; best_who = who; best_u = u;
         }
         /* the first angle that clears at EVERY sample, not the best of five: the authored angle is tried first, so
-           a shot that never had a problem keeps the camera the director wrote */
+           a shot that never had a problem keeps the camera the director wrote.
+           `u` here is the PHASE within the shot (0.0 / 0.5 / 1.0 from the U table), NOT a screen coordinate. An earlier
+           pass read it as the subject's horizontal position and gated the search on it -- that would have changed which
+           angle wins on every shot for no reason at all, and it was reverted the moment the table was read. */
         if (worst >= RF_CLEAR) break;
     }
     if (best_worst < 0.0f) { frame_release(&probe); return 0; }

@@ -949,8 +949,13 @@ look point sits at x -0.6, so the board sat two thirds across the frame and "THE
 (frame 27, measured). After the change the same frame reads "THE ROOM", centred. Only `WU_SET_SIGN` knows its own bounds
 so far; every other insert still aims at its authored point, and adding a case is one line per set.
 
-**Next, recorded rather than patched blind:** the autofix solver scores a candidate by how much of the subject's mask is
-on screen, and accepts an actor whose mark is at **u 0.00** as "1.00 visible" (themark shot 2, full render). Coverage is
-not composition -- a body against the frame edge is all on screen and badly framed. A safe-area test (mask centroid and
-extremes inside u 0.12..0.88) belongs in the score, but it changes framing on every shot of every film, so it wants a
-render per film to judge, not a blind edit while one is in flight.
+**WITHDRAWN the same hour it was written.** The autofix print reads `subject 1.00 visible (actor A at u 0.00)`, and the
+first reading of that line was "the mark is on the frame's left edge, so coverage is scoring an unframed body 1.00".
+It is not. `u` in `rf_worst` is `U[si]` from `static const float U[RF_SAMPLES] = { 0.0f, 0.5f, 1.0f }` -- the PHASE within
+the shot that the worst sample came from, not a screen coordinate. A safe-area gate was written on the misreading,
+measured on themark frame 100 (it changed nothing on shot 1, which is why the table got read at all), and reverted. The
+lesson is the one this project keeps relearning: a variable named `u` in a renderer is usually a coordinate, and here it
+is not, and the only reason this did not become a shipped change is that it was tested before it was believed.
+
+**Still open:** nothing in the solver scores composition at all -- only coverage. That is a real gap, but it needs a
+screen-space term computed from the mask (extremes and centroid), not a phase from a time table.
