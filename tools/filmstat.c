@@ -28,6 +28,10 @@ int main(int argc, char **argv)
     long hist[256];
     for (int i = 0; i < 256; ++i) hist[i] = 0;
     double sum_sat_sq = 0.0;
+    /* WARM FRACTION: how much of the frame is lit by a warm source -- an ember, a lamp, a bulb. The reference shorts
+       never light a night scene with one colour only; there is a small, hot, warm area that the eye finds in the first
+       frame. Counted as r clearly above b and bright enough to be a source rather than tinted snow. */
+    double sum_warm = 0.0, peak_warm = 0.0;
 
     /* one-second window report, so a film that is in band on average but out of band in one act is visible */
     int win_frames = (int)(fps + 0.5);
@@ -35,7 +39,7 @@ int main(int argc, char **argv)
     int win_n = 0;
 
     while (fread(px, 1, n, stdin) == n) {
-        double fl = 0.0, fs = 0.0;
+        double fl = 0.0, fs = 0.0; long warm = 0;
         for (size_t i = 0; i < n; i += 3) {
             const int r = px[i], g = px[i + 1], b = px[i + 2];
             const double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -44,9 +48,11 @@ int main(int argc, char **argv)
             int mx = r > g ? r : g; if (b > mx) mx = b;
             int mn = r < g ? r : g; if (b < mn) mn = b;
             fs += (mx > 0) ? (double)(mx - mn) / (double)mx : 0.0;
+            if (r > 90 && (double)r > 1.35 * (double)b) warm += 1;
         }
         fl /= (double)(w * h);
         fs /= (double)(w * h);
+        { const double fw = (double)warm / (double)(w * h); sum_warm += fw; if (fw > peak_warm) peak_warm = fw; }
         sum_luma += fl;
         sum_sat += fs;
         sum_sat_sq += fs * fs;
@@ -73,6 +79,8 @@ int main(int argc, char **argv)
     printf("\nfilmstat: %ld frames, %.1f s\n", frames, (double)frames / fps);
     printf("  mean luma %.1f  (band 75-136) %s\n", ml, (ml >= 75.0 && ml <= 136.0) ? "IN" : "OUT");
     printf("  luma p5 %d  p95 %d  (p95 band 161-200) %s\n", p05, p95, (p95 >= 161 && p95 <= 200) ? "IN" : "OUT");
+    printf("  mean warm %.4f  peak %.4f  (fraction lit by a warm source: an ember, a lamp, a bulb)\n",
+           sum_warm / (double)frames, peak_warm);
     printf("  mean sat %.3f  sd %.3f  (band 0.34-0.54) %s\n", ms, sqrt(var > 0 ? var : 0), (ms >= 0.34 && ms <= 0.54) ? "IN" : "OUT");
     return 0;
 }

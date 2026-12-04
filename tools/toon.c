@@ -602,6 +602,7 @@ int main(int argc, char **argv)
                 float u = 0.37f * (float)fr.shot;
                 u -= (float)(int)u;
                 toon_actor_gait_phase(A, gait_cycle() * u);
+                toon_actor_gait_rate(A, sp);   /* clip rate follows the mark, so the planted foot stays planted on screen */
             }
             toon_actor_pose(A, pose_a, t, envA, motion, sp);
             if (toon_actor_gait_on(A)) {

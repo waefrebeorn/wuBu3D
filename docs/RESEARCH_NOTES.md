@@ -138,7 +138,43 @@ New defaults: **0.40 EV, +0.05 contrast, +0.02 saturation**. thegreen re-rendere
 Night films (notforme, thelamphill) still sit below the luma floor at 64, which is a look decision the band does not
 model; they are documented, not "fixed" by lifting them into daylight.
 
-## 7. House rules this repository runs on
+## 7. Reference 10 — @chetaslua: a cinematic-scope short, and the warm source as a beat
+
+`x.com/chetaslua/status/2127470136512954771` — **1920x804 (2.388:1), 24 fps, 509 frames, 21.208 s**, downloaded and
+measured with the same instruments as the vertical references:
+
+| measure | value |
+|---|---|
+| cuts (cutscan, thr 9.0, 480 px wide) | 8, of which 5 inside the first 0.21 s (an opening flash-cut) |
+| real cuts after that | 3.250, 3.292, 6.333, 6.375, 8.708, 16.583 s |
+| mean shot after the opening | **~2.6 s** (long next to the 1.25-1.69 s vertical band) |
+| mean luma | 77.4 (band 75-136, **IN**) |
+| luma p95 | 139 (band 161-200, **OUT**) |
+| mean saturation | 0.453 (band 0.34-0.54, **IN**) |
+| **warm fraction** | mean **0.0417**, peak **0.2445** |
+
+Nine sampled frames show what it is: a fluffy chick in a snowstorm holding a single glowing ember, alternating between an
+extreme wide where the bird is a few pixels of silhouette in a vast blue field, an extreme close-up where the eyes fill the
+frame, and a three-quarter medium — then the aurora reveal. Slow camera, shallow depth of field, sleet as a volumetric
+layer, and one warm source that is the only warm thing in every frame.
+
+**The measurable lesson is the last row.** The warm fraction says how much of the frame a warm source occupies, and the
+reference's mean-to-peak ratio is **5.9x**: most frames keep the ember small, and at least one shot lets it take **a
+quarter of the frame**. Our films, measured with the same tool:
+
+| film | mean warm | peak warm | ratio |
+|---|---|---|---|
+| reference 10 | 0.0417 | 0.2445 | 5.9x |
+| thegreen (frames 200-240) | 0.0585 | 0.0610 | **1.04x** |
+
+thegreen carries as much warm light on average as the reference does and still reads colder, because **our warm light is
+dressing, not a beat**: it is the same size in every frame, so it never becomes the subject. The craft rule the reference
+applies is not "add a warm lamp", it is "give the lamp one shot where it is the biggest thing in the picture".
+
+Also worth recording: the reference is **2.39:1 at 24 fps**, not 9:16 at 30. `Frame.w/h` and the fps argument already
+support both, so this is a choice the document makes, not the engine.
+
+## 8. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.

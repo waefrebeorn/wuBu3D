@@ -3,3 +3,11 @@
 7	1920	1080	30	390	13.056	3	0.12	3.26	-	ffmpeg scene	proof reel ORIGINAL vs 100% CODE; sunset sky (192,32,112)
 8	720	1280	30	684	22.826667	31	0.10/0.16/0.25	1.52	-	ffmpeg scene	running IQ counter; static camera; red/green/gold score
 9	720	1280	30	2988	99.706009	144	9.0 (top 72% rows)	0.68	0.50	bin/cutscan	lyric montage; one set per line; caption plate in the bottom band
+10	1920	804	24	509	21.208333	8	9.0 (thr, 480px)	2.60	-	bin/cutscan+	chetaslua: cinematic 2.388:1, chick+ember, aurora reveal; 5 of the 8 cuts are inside the first 0.21 s
+
+# grade and light, measured with bin/filmstat (rgb24 through a pipe). Two different schemas on purpose: a film can be
+# in band on cuts and out of band on light, and one row cannot say both without a column soup.
+# reference   mean_luma   luma_p95   mean_sat   sat_sd   mean_warm   peak_warm   tool        notes
+10            77.4        139        0.453      0.150    0.0417      0.2445      bin/filmstat  warm source takes a quarter of one frame; mean:peak 5.9x
+thegreen@200-240  79.5     139        0.542      0.035    0.0585      0.0610      bin/filmstat  our warm light never becomes the subject; mean:peak 1.04x
+thelamphill@200-240 71.2   112        0.174      0.005    0.0000      0.0000      bin/filmstat  old binary (pre-grade-default); lamp reads cold in the stat

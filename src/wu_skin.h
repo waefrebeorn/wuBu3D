@@ -65,11 +65,16 @@ int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *
 
 /* --- auto-rigging, ingested from legacy/rig.c ------------------------------------------------------ */
 
-#define WU_RIG_JOINTS 15
+#define WU_RIG_JOINTS 15   /* what skin_autorig LAYS OUT: a fixed anatomical count, not a capacity */
+
+/* The rig's CAPACITY. A consumer may add joints the autorig does not lay out -- film_cast adds a zero-length sole bone
+   per foot so the shoe translates with the ankle instead of orbiting the knee -- and Skeleton has to have room for them.
+   Keeping one macro for both numbers made the rig "full at 15 joints", which is why the shoe had nowhere to bind. */
+#define WU_SKIN_JOINTS 19
 
 typedef struct { V3 pos; int parent; } Joint;
 
-typedef struct { Joint j[WU_RIG_JOINTS]; int n; char name[WU_RIG_JOINTS][16]; } Skeleton;
+typedef struct { Joint j[WU_SKIN_JOINTS]; int n; char name[WU_SKIN_JOINTS][16]; } Skeleton;
 
 /* R15-proportion auto-rig: 15 joints placed from the mesh's own silhouette. Each joint sits at a fixed
    fraction of total height, on the medial axis for the spine and out at a side cluster for the limbs.

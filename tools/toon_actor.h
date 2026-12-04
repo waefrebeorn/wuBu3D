@@ -21,6 +21,7 @@ typedef struct {
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */
     float     gait_phase; /* per-shot clip phase seed, so consecutive cuts do not land on the same footfall */
+    float     gait_rate;  /* metres per second the mark travels; the clip plays at the rate that keeps the stance foot planted */
     int       gait_on;    /* 1 when gait_pose drove the legs this frame */
     int       arm_l, arm_r, head, spine, leg_l, leg_r;
 } Actor;
@@ -37,6 +38,10 @@ void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion, flo
 /* Per-shot clip phase for the walking pose: without it every shot starts at clip time 0, so a sequence of cuts lands on
    the same footfall and reads as a stutter across the cut. */
 void  toon_actor_gait_phase(Actor *a, float phase);
+/* The world speed the mark is travelling at, in metres per second. The clip plays at exactly the rate that makes its
+   stance foot travel backwards at that speed, so the planted foot stays planted on screen and not merely in body space.
+   Zero or unset plays the clip at 1:1, which is right when nobody is translating the mark. */
+void  toon_actor_gait_rate(Actor *a, float mps);
 /* The drop the planted-foot solver applied, in metres, so the caller can lower the mark it draws at. Zero when the sine
    walk drove the pose (no named legs, or WU_TOON_GAIT=0). */
 float toon_actor_gait_drop(const Actor *a);

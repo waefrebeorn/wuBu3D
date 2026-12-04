@@ -16,17 +16,17 @@ struct FilmCast {
     Mesh      body;        /* rest mesh, 36 quads */
     Mesh      posed;       /* same topology, vertices moved by skinning */
     Skeleton  sk;
-    V3        rest[WU_RIG_JOINTS];
-    V3        posed_j[WU_RIG_JOINTS];
-    float     rot[WU_RIG_JOINTS];      /* per-joint yaw about y, radians (forward/back swing) */
-    float     pit[WU_RIG_JOINTS];      /* per-joint pitch about x, radians (raise/lower) */
+    V3        rest[WU_SKIN_JOINTS];
+    V3        posed_j[WU_SKIN_JOINTS];
+    float     rot[WU_SKIN_JOINTS];      /* per-joint yaw about y, radians (forward/back swing) */
+    float     pit[WU_SKIN_JOINTS];      /* per-joint pitch about x, radians (raise/lower) */
     float    *W;                       /* n_slots * bones */
     float    *mats;                    /* 16 * bones */
     float    *pos;                     /* 3 * n_slots */
     int       slots;
     V3        origin;
     float     scale;
-    int       leg[2][3];   /* hip, knee, ankle — found by name, -1 when the rig has no such joint */
+    int       leg[2][4];   /* hip, knee, ankle, and the SOLE this module adds at the ankle — see cast_new */
     int       arm[2][3];   /* upper arm, lower arm, hand — the swing needs all three (see cast_arm_joints) */
 };
 
@@ -83,8 +83,8 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     if (rc != 0 || c->sk.n < 4) { mesh_free(&c->body); free(c); return NULL; }
 
     c->slots = c->body.n * 4;
-    c->W = calloc((size_t)c->slots * WU_RIG_JOINTS, sizeof(float));
-    c->mats = calloc((size_t)16 * WU_RIG_JOINTS, sizeof(float));
+    c->W = calloc((size_t)c->slots * WU_SKIN_JOINTS, sizeof(float));
+    c->mats = calloc((size_t)16 * WU_SKIN_JOINTS, sizeof(float));
     c->pos = calloc((size_t)c->slots * 3, sizeof(float));
     if (!c->W || !c->mats || !c->pos) { cast_free(c); return NULL; }
 
@@ -93,7 +93,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     /* The limbs, by the names the autorig gives them. An index written here (9, 10, 11) is a copy of that module's
        internal order: the day the autorig gains a joint, the walk drives somebody's head. */
     for (int s2 = 0; s2 < 2; ++s2)
-        for (int k = 0; k < 3; ++k) c->leg[s2][k] = -1;
+        for (int k = 0; k < 4; ++k) c->leg[s2][k] = -1;
     for (int s2 = 0; s2 < 2; ++s2) for (int k = 0; k < 3; ++k) c->arm[s2][k] = -1;
     {
         static const char *leg_name[2][3] = {
@@ -112,6 +112,30 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         }
     }
 
+    /* A FOOT NEEDS A BONE WHOSE HEAD IS THE ANKLE. `solve_pose` maps each joint's REST SEGMENT onto its posed segment, so
+       a vertex weighted to the ankle bone (knee -> ankle) rotates about the KNEE. For the shirt that is invisible; for the
+       shoe it is a 0.4 m lever, and a 25 degree shin tilt swings the sole ~17 cm off the leg. Measured on thegreen with the
+       planted-foot gait on and off: gait off, both shoes on their ankles; gait on, ankles bare and one shoe lying on the
+       ground, while the IK residual read 0.000 on both feet. The fix is the joint a real foot rig has and this one did not:
+       a zero-length bone AT the ankle. An unrotated child segment maps to itself, so weights on it translate with the ankle
+       and never rotate about the knee. */
+    for (int s2 = 0; s2 < 2; ++s2) {
+        int fi = c->leg[s2][2];
+        if (fi < 0) continue;
+        int n = c->sk.n;
+        if (n >= WU_SKIN_JOINTS) { if (getenv("WU_SOLE_DEBUG")) fprintf(stderr, "sole: rig full at %d joints\n", n); break; }
+        c->sk.j[n].parent = fi;
+        snprintf(c->sk.name[n], sizeof c->sk.name[n], "%sSole", s2 ? "R" : "L");
+        c->rest[n] = v3(c->rest[fi].x, c->rest[fi].y - 0.015f * c->scale, c->rest[fi].z + 0.02f * c->scale);
+        c->posed_j[n] = c->rest[n];
+        c->rot[n] = 0.0f;
+        c->pit[n] = 0.0f;
+        c->leg[s2][3] = n;
+        c->sk.n = n + 1;
+        if (getenv("WU_SOLE_DEBUG"))
+            fprintf(stderr, "sole %d at ankle %d: rest y %.3f z %.3f\n", n, fi, (double)c->rest[n].y, (double)c->rest[n].z);
+    }
+
     /* vertex positions in a flat array, as the skinning API wants them */
     for (int q = 0; q < c->body.n; ++q)
         for (int k = 0; k < 4; ++k) {
@@ -122,7 +146,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         }
 
     /* one bone per joint: the segment from its parent to itself */
-    V3 a[WU_RIG_JOINTS], b[WU_RIG_JOINTS];
+    V3 a[WU_SKIN_JOINTS], b[WU_SKIN_JOINTS];
     for (int i = 0; i < c->sk.n; ++i) {
         int p = c->sk.j[i].parent;
         a[i] = p >= 0 ? c->rest[p] : c->rest[i];
@@ -141,6 +165,9 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         int jl = joint_named(c, "LFoot"), jr = joint_named(c, "RFoot");
         if (jl < 0) jl = joint_named(c, "LeftFoot");
         if (jr < 0) jr = joint_named(c, "RightFoot");
+        /* the shoe binds to the SOLE when the rig has one, so it lowers with the ankle instead of orbiting the knee */
+        if (c->leg[0][3] >= 0) jl = c->leg[0][3];
+        if (c->leg[1][3] >= 0) jr = c->leg[1][3];
         if (jl >= 0 && jr >= 0) {
             int nv = c->body.n * 4, nb = c->sk.n;
             float miny = 1e9f;

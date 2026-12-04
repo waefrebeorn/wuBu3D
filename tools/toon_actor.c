@@ -172,9 +172,21 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
             if (gait_enable < 0) { const char *e = getenv("WU_TOON_GAIT"); gait_enable = (e && e[0] == '1') ? 1 : 0;  /* DEFAULT OFF: measured, the solver works and the SHOE detaches
                                                           from the ankle -- see the ledger entry. WU_TOON_GAIT=1 to watch it. */ }
             GaitFrame gf;
-            if (gait_enable && gait_pose_phased(a->c, t, a->gait_phase, &gf) > 0) {
+            /* MATCH THE CLIP RATE TO THE MARK. gait_speed() is the rate the stance foot travels back in body space; the
+               mark moves at gait_rate m/s in world space. Playing the clip at 1:1 while the mark moves at any other speed
+               skates the planted foot across the floor -- the exact artefact the solver exists to remove. */
+            const float gs = gait_speed();
+            float tt = t;
+            if (a->gait_rate > 0.01f && gs > 0.01f) tt = t * (a->gait_rate / gs);
+            if (gait_enable && gait_pose_phased(a->c, tt, a->gait_phase, &gf) > 0) {
+                if (getenv("WU_GAITDBG2"))
+                    fprintf(stderr, "gaitrate mps %.3f gait_speed %.3f clip_t %.3f\n", (double)a->gait_rate, (double)gs, (double)tt);
                 a->gait_on = 1;
                 a->gait_drop = gf.drop;
+                if (getenv("WU_GAITDBG2"))
+                    fprintf(stderr, "gait2 t %.3f drop %.3f advance %.3f miss %.3f/%.3f footL z%.3f y%.3f footR z%.3f y%.3f\n",
+                            (double)t, (double)gf.drop, (double)gf.advance, (double)gf.miss[0], (double)gf.miss[1],
+                            (double)gf.foot[0][0], (double)gf.foot[0][1], (double)gf.foot[1][0], (double)gf.foot[1][1]);
                 return;   /* the solver posed every joint it owns, arms included */
             }
         }
@@ -362,5 +374,6 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
 }
 
 void toon_actor_gait_phase(Actor *a, float phase) { if (a) a->gait_phase = phase; }
+void toon_actor_gait_rate(Actor *a, float mps) { if (a) a->gait_rate = mps; }
 float toon_actor_gait_drop(const Actor *a) { return a ? a->gait_drop : 0.0f; }
 int toon_actor_gait_on(const Actor *a) { return a ? a->gait_on : 0; }

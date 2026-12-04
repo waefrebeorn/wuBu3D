@@ -420,7 +420,20 @@ any set.
 frame (0.055, 0.051, 0.047, 0.043 over 0.1 s) — the solver is driving the production pipeline. Rendered frame 14 shows the
 legs in a stride.
 
-**It ships OFF (`WU_TOON_GAIT=1` to enable) because the render showed the next defect in the chain:** a pale shoe shape
-sits detached at knee height, off the ankle. That is the known "the shoe does not follow the foot" entry — `film_cast_body`
-builds the shoe as its own island in the rest mesh and the skin weights do not carry it through the IK pose. Fixing the
-binding is the next step; turning the walk on before that would replace a skating walk with a detached shoe.
+**It ships OFF (`WU_TOON_GAIT=1` to enable) because the render showed the next defect in the chain, and the cause is now
+measured rather than guessed.** Same frame, same shot, only the flag flipped:
+
+- `WU_TOON_GAIT=0` (sine walk): **both shoes sit on their ankles.** The binding is fine.
+- `WU_TOON_GAIT=1` (planted-foot gait): the ankles are bare and one shoe lies flat on the ground ~20 cm away.
+
+The IK residual is **0.000 on both feet** and the foot targets are exactly on the ground (`y 0.060`), so the solver is
+right and the shoe is wrong. Cause: `solve_pose` builds each bone matrix from the **rest segment (knee -> ankle) mapped to
+the posed segment**, so a vertex weighted to the ankle rotates about the **knee**, not the ankle — a 0.4 m lever, and a
+25 degree shin tilt swings the shoe ~17 cm. Under the sine walk the shin stays near vertical, so the lever never shows.
+The rig has three joints per leg and no bone whose head is the ankle, which is exactly what a foot needs.
+
+**The fix, designed but not built:** a fourth joint per leg (`sole`) at the ankle, parented to it, rest offset a couple of
+centimetres down, with its pitch written as **zero** — under this rig an unrotated child segment maps to itself, so the
+shoe would transform about the ankle and stay level. Then re-weight the shoe island (the bottom 10 % of vertices, which
+`film_cast_body` already binds rigidly to the foot joint) to `sole`. Turning the walk on before that replaces a skating
+walk with a shoe that flies off the leg.
