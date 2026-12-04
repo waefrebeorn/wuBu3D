@@ -772,7 +772,14 @@ int main(int argc, char **argv)
         double pt4 = prof ? wu_now() : 0.0;
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
-        film_post_frame(&f, lin, RW, RH, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
+        /* A SHOT'S EXPOSURE COMES FROM THE DOCUMENT, VIA TOON_EXPO. FilmShot.expo is emitted as the literal 0.850f in
+           a positional initialiser that cannot take a new column without re-pairing every argument after it (see the
+           filmc comment), so the per-shot value travels as its own table, exactly as rain, score and chalk do. */
+        float shot_expo = sh->expo;
+#ifdef TOON_HAS_EXPO
+        if (fr.shot >= 0 && fr.shot < TOON_SHOT_N) shot_expo = TOON_EXPO[fr.shot];
+#endif
+        film_post_frame(&f, lin, RW, RH, sh->set, sh->night, shot_expo, (unsigned)(fr.shot * 31 + fr.frame));
         { const char *e = getenv("WU_ALBDBG");
           if (e) {
               int px = 0, py = 0;

@@ -229,6 +229,9 @@ typedef struct {
     int score;               /* running counter badge for this shot, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
+
+
 } ShotPlan;
 typedef struct {
     char *line;
@@ -820,7 +823,13 @@ static Film *film_load(const char *path)
                    number for the whole reel and passed, while shotqa shows one nine-second stretch of themark cutting
                    from 119 to 183. The document may now set it; absent, 0.85 is what every existing film was rendered
                    with, so the default changes no frame. */
-                q->expo = (float)j_num(sp, "expo", 0.85);
+                /* THE FILMS WERE NEVER EXPOSED AT 0.85. film_post_exposure has a branch that fires only when the
+                   override is exactly 0.85f, and the emitted row carried 0.660f, so every shot of every film has been
+                   rendered at a plain 0.660 and the calibrated woods exposure (0.283) has never been used by anything.
+                   0.660 is therefore the default: it is the value the six films were graded with, and a document that
+                   says nothing must not move a frame. */
+                q->expo = (float)j_num(sp, "expo", 0.660);
+                if (getenv("FILMC_EXPO_DBG")) fprintf(stderr, "expo dbg: cue=%s expo=%.3f\n", q->cue, (double)q->expo);
                 q->lamp      = (int)j_num(sp, "lamp", 0);
                 q->crowd     = (int)j_num(sp, "crowd", 0);   /* figures in ranks behind the subject; 0 = none */
                 q->train_x10 = (int)j_num(sp, "train", 0);
@@ -1184,6 +1193,10 @@ static void make_shots(Film *f)
             s->pose_a = q->pose;
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two; s->crowd = q->crowd;
+            /* A PLAN THAT SAYS NOTHING ABOUT EXPOSURE MUST NOT EXPOSE AT ZERO. Plans are built with memset, so an
+               absent key arrives as 0.0 here; film_post_exposure treats 0 as a scale of zero and the shot goes black.
+               0.85 is what every shot of every film has been rendered with, so that is the fallback. */
+            s->expo = (q->expo > 0.05f) ? q->expo : 0.660f;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->score = q->score;
             s->chalk = q->chalk;
@@ -1365,12 +1378,22 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].chalk);
     fprintf(o, " };\n\n");
 
+    /* EXPOSURE AS A PARALLEL TABLE, not a column. The shot row is a positional initialiser with literal 0.000f and
+       0.850f in the middle of it; adding a specifier there does not shift a field, it silently re-pairs every argument
+       after it (the first attempt printed 1073741824 where a float belonged). rain, score and chalk already solved
+       this by living in their own arrays, and a shot property with no camera meaning belongs in one too. */
+    fprintf(o, "#define TOON_HAS_EXPO 1\n");
+    fprintf(o, "static const float TOON_EXPO[%d] = {", f->nshots);
+    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.3ff", i ? ", " : " ", (double)f->shots[i].expo);
+    fprintf(o, " };\n\n");
+
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
     for (int i = 0; i < f->nshots; ++i) {
         Shot *s = &f->shots[i];
+        if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "
-                   "%d, 0.000f, %d, %.3ff, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
+                   "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 s->ax, s->az, s->bx, s->bz,
@@ -1378,7 +1401,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
                 (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
                 s->pose_a, 0, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->expo, s->want, s->crowd);
+                s->lamp, s->train_x10, s->train_two, s->want, s->crowd);
     }
     fprintf(o, "};\n\n");
 

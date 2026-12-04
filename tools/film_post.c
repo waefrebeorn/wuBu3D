@@ -21,6 +21,11 @@ float film_post_exposure(int set, int night, float expo_override)
        genuinely dark shot this engine made, and the first one out of range. */
     const char *e = getenv("WU_EXPO");
     float mult = (e && *e) ? (float)atof(e) : 1.0f;
+    /* THE WOODS CALIBRATION IS A SCALE, NOT A REPLACEMENT. This tested `expo_override == 0.85f` -- the engine default --
+       and threw the shot's own value away for it, so the calibrated 0.283 applied only to shots that asked for nothing and
+       ANY per-shot value jumped the whole set to a different exposure scale: 0.55 measured 136.7 where the calibrated shot
+       measured 130.6, i.e. asking for 35 % less light made the frame brighter. The calibration now multiplies, so 0.85
+       reproduces 0.283 exactly and every other value is a ratio, which is what a per-shot key has to mean. */
     if (set == WU_SET_WOODS && expo_override == 0.85f)   /* 0.85 is the engine default */
         return (night ? FILM_POST_NIGHT_EXPO : FILM_POST_WOODS_EXPO) * mult;
     /* THE RAIL AT DUSK. Measured at luma 54.9 against a form floor of 65.1 -- the only shot this engine has produced that

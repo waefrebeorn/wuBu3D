@@ -215,7 +215,20 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const int street_set = (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL ||
                                 shot->set == WU_SET_WORKSHOP);
         /* the street sets paint asphalt, so they must paint on asphalt, not on the room's brown floor */
-        float zprev = cam->eye.z - step_m[0];
+        /* THE GROUND WAS ONLY IN FRONT OF THE FILM, NOT IN FRONT OF THE CAMERA. Every strip ran from eye.z - 0.08 out
+           to eye.z - 40 and spanned x in [-halfx, halfx] in WORLD axes, so the floor existed in one direction only:
+           a shot that yawed past 90 degrees - themark's reverse angle at 186 - looked back at ground that had never
+           been built, and the clear colour showed under the character. WU_PICK at 200,900 of frame 686 says exactly
+           that: alb 0 0 0, z 1e21, i.e. no surface at all. The strips are now built in all four compass directions
+           around the camera's own ground point. The street sets keep the single forward set: they paint their own
+           18 m of road and a second ground under it is the snowfield this comment was written about. */
+        static const float QUAD_D[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+        const int nquad = street_set ? 1 : 4;
+        for (int quad = 0; quad < nquad; ++quad) {
+            const float dx = QUAD_D[quad][0], dz = QUAD_D[quad][1];
+            const float px = -dz, pz = dx;                  /* lateral axis in the ground plane */
+            const float gx = cam->eye.x, gz = cam->eye.z;   /* the camera's own point, projected on the ground */
+            float tprev = step_m[0];
         const int NX = 9;
         const float xstep = 2.0f * halfx / (float)NX;
         /* For the street sets these strips ARE the road: same proven tile-and-column layout, asphalt tint, drawn
@@ -230,18 +243,24 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float street_tint[3] = { 0.30f, 0.32f, 0.38f };
         const float *gtint = street_set ? street_tint : s->one;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
-            float znext = cam->eye.z - step_m[si];
+            const float tnext = step_m[si];
             for (int cxi = 0; cxi < NX; ++cxi) {
-                float xa = -halfx + xstep * (float)cxi, xb = xa + xstep;
-                float sy = street_set ? 0.02f : 0.0f;
-                V3 strip[4] = { v3(xa, sy, zprev), v3(xb, sy, zprev), v3(xb, sy, znext), v3(xa, sy, znext) };
-                int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), gtint, 1,
-                            (xa + halfx) * 0.25f, (cam->eye.z - zprev) * 0.25f,
-                            xstep * 0.25f, (zprev - znext) * 0.25f);
+                const float sa = -halfx + xstep * (float)cxi, sb = sa + xstep;
+                const float sy = street_set ? 0.02f : 0.0f;
+                V3 strip[4] = {
+                    v3(gx + dx * tprev + px * sa, sy, gz + dz * tprev + pz * sa),
+                    v3(gx + dx * tprev + px * sb, sy, gz + dz * tprev + pz * sb),
+                    v3(gx + dx * tnext + px * sb, sy, gz + dz * tnext + pz * sb),
+                    v3(gx + dx * tnext + px * sa, sy, gz + dz * tnext + pz * sa)
+                };
+                const int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), gtint, 1,
+                                           (sa + halfx) * 0.25f, tprev * 0.25f,
+                                           xstep * 0.25f, (tnext - tprev) * 0.25f);
                 if (getenv("FILM_SET_DEBUG") && cxi == 0)
-                    printf("film_sets: strip %u z %.2f..%.2f wrote %d\n", si, (double)zprev, (double)znext, wr);
+                    printf("film_sets: quad %d strip %u t %.2f..%.2f wrote %d\n", quad, si, (double)tprev, (double)tnext, wr);
             }
-            zprev = znext;
+            tprev = tnext;
+        }
         }
     }
 

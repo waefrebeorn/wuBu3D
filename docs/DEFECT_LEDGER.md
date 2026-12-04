@@ -814,3 +814,45 @@ mean of a film cannot fail for a defect that is a *difference inside the film*.
 This is the same class of error as the green-pixel census: the measurement was of the wrong aggregation. Whole-film luma
 answers "is this reel correctly exposed"; per-shot luma answers "does the cut jar". Only one of those is visible to a
 viewer.
+
+## The films were never exposed at 0.85, and the ground only existed in one direction
+
+Two defects of the same shape: a value or a surface that was correct in the one case it was written for and silently
+wrong in every other.
+
+**The exposure branch could not fire.** `film_post_exposure` carried `if (set == WU_SET_WOODS && expo_override == 0.85f)`
+with a calibrated 0.283 behind it and a comment claiming 0.85 was "the engine default". The emitted shot row put **0.660f**
+in that field, so no shot of any film ever matched, every woods frame was rendered at a flat 0.660, and the calibration
+that `docs/METER.md` records was never used by a single frame. Worse, the branch's failure mode pointed the other way:
+attaching a per-shot exposure made the frame BRIGHTER when it asked for less light, because 0.55 was compared against
+0.283 instead of against 0.660.
+
+The fix is a per-shot key that means what it says: `expo` in the document is the scale itself, defaulting to **0.660** -
+the value the six films were actually graded with - and `film_post_exposure` is left alone. Verified as a no-op where it
+must be: themark frame 100 measured **118.5 before and 118.5 after** with the key absent, and the regenerated header is
+byte-identical to the committed one for a film that sets no exposures.
+
+**The ground was built in front of the film, not around the camera.** The floor strips ran from `eye.z - 0.08` to
+`eye.z - 40`, spanning world x in ±16. Every shot whose camera yawed past 90 degrees looked at ground that had never been
+built, and the clear colour showed through: `WU_PICK` at (200,900) of themark frame 686 reported `alb 0 0 0, z 1e21` - no
+surface at all - and the frame showed the character standing in blue. The strips are now generated in four compass
+directions around the camera's own ground point; the same pixel reports `alb 56 70 42, z 5.95, world 0.46 0.00 1.67`,
+i.e. grass. The street sets keep the single forward set, because they paint their own road.
+
+**What that exposed about the grade.** With the ground correct, the per-shot sweep could do its job. Fifteen mid-shot
+frames of themark, all at the 0.660 default, measured:
+
+```
+143.2 118.5 133.2 139.2 110.2 152.4 152.6 115.1 136.5 114.2 140.3 116.6 136.9 161.3 155.7
+```
+
+51 levels between the darkest and the brightest shot of one woodland. After one measured iteration (response measured at
+luma proportional to expo^0.49, not the gamma 0.45 a naive model predicts, because ACES compresses the shoulder):
+
+```
+124.5 125.3 124.9 125.1 125.7 122.8 120.6 125.6 125.4 125.9 125.2 125.5 125.3 126.7 126.9
+```
+
+**6.3 levels**, mean 125.0, every shot inside the band. The keys span 0.437 to 0.847 - a 1.9x range - because the shots
+genuinely differ (open sky over a bright clear against deep canopy), which is exactly why a single film-wide exposure
+could not serve them and why the whole-film gate kept passing.
