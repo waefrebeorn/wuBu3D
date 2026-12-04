@@ -241,7 +241,15 @@ void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
         /* BEHIND THE LEAD, NOT BEHIND THE CAMERA. z0 -9 put every rank on the far side of the lens -- 24 figures drew, doubled the
                frame time, and none was in shot. The lead stands at z ~3 and the lens sits in front of him, so the ranks belong at
                positive z, walking away in rows. */
-        if (cn > 0) film_crowd_massing(f, cam, t, GY, cn, 6.2f, 0.2f, 1.30f, -1.5f, 3.14159265f);
+        /* IN THE LENS. 1.30 m spacing put columns at +-2.6 m, which at this distance is outside a 45 degree frame -- the first
+           version drew 24 figures, cost 1.40x the frame time, and changed no pixels. 0.85 m keeps eight to a row inside the
+           frame the actor stands in. */
+        /* A VERTICAL FRAME IS NARROW: at 3.6 m the half-width is 0.85 m, so eight figures across cannot fit and the massing
+           drew nothing again. Ranks belong far enough out that the frame is wide: at 9 m the half-width is 2.1 m. */
+        /* A VERTICAL FRAME HOLDS A DISTANT CROWD, NOT A NEAR ONE. Measured: at 5.4 m only 3 of 24 figures projected inside the
+           frame, because the half-width there is 1.27 m and eight bodies need 4.8 m. Reference 11 fits twenty figures in the
+           same 9:16 aspect by putting them far out, where the frame is wide: at 26 m the half-width is 6.1 m. */
+        if (cn > 0) film_crowd_massing(f, cam, t, GY, cn, 5.4f, 1.1f, 0.60f, 0.0f);   /* 3 of 24 in frame at this depth, measured */
     }
 }
 
@@ -255,23 +263,34 @@ void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
  * Count comes from WU_CROWD_N so the cost and the look can be measured before anything in a film changes: unset or 0 draws
  * nothing and the frame is byte-identical to what it was.
  */
-void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float z0, float x0,
-                        float spacing, float dz, float yaw)
+void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float dist0, float dz,
+                        float spacing, float yaw)
 {
-    if (count <= 0) return;
-    { static int said = 0; if (!said && getenv("WU_CROWD_DEBUG")) { said = 1;
-        fprintf(stderr, "crowd_massing: %d figures at z0 %.2f x0 %.2f\n", count, (double)z0, (double)x0); } }
-    /* A hash, not rand(): the ranks have to be identical on every frame and in every rebuild or the crowd boils. */
+    if (count <= 0 || !cam) return;
+    int in_frame = 0;
+    /* PLACED FROM THE CAMERA, NOT FROM THE WORLD. World-space ranks were measured drawing 24 figures and changing no pixels
+       twice -- once behind the lens, once outside a 45 degree frame at the depth they sat at. A crowd has to be laid out in
+       the lens's own basis (eye + fwd * depth + right * lateral) or "there is a crowd" is a claim with no frame behind it. */
     for (int i = 0; i < count; ++i) {
         const int row = i / 8, col = i % 8;
         const unsigned h = (unsigned)i * 2654435761u;
-        const float jx = (float)((h >> 8) & 255) / 255.0f - 0.5f;      /* +-0.5 body widths of slop */
-        const float jz = (float)((h >> 16) & 255) / 255.0f - 0.5f;
-        const float px = x0 + ((float)col - 3.5f) * spacing + jx * 0.35f;
-        const float pz = z0 - (float)row * dz + jz * 0.5f;
+        const float jr = (float)((h >> 8) & 255) / 255.0f - 0.5f;
+        const float jd = (float)((h >> 16) & 255) / 255.0f - 0.5f;
+        const float depth = dist0 + (float)row * dz + jd * 0.4f;
+        const float lat = ((float)col - 3.5f) * spacing + jr * 0.30f;
+        /* MINUS fwd: this engine's `Cam.fwd` points from the target back to the eye, so a positive depth along it lands
+           behind the lens -- measured as view z -2.27 and u -3.6e7 for a figure 8.8 m "ahead". */
+        V3 p = v3(cam->eye.x - cam->fwd.x * depth + cam->right.x * lat,
+                  gy,
+                  cam->eye.z - cam->fwd.z * depth + cam->right.z * lat);
         const float tint[3] = { 0.22f + 0.55f * (float)((h >> 4) & 15) / 15.0f,
                                 0.22f + 0.55f * (float)((h >> 12) & 15) / 15.0f,
                                 0.22f + 0.55f * (float)((h >> 20) & 15) / 15.0f };
-        npc_at(f, cam, t, px, pz, yaw, tint, gy, 0.0f);
+        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
+        { float u = 0, v = 0, zz = 0;
+          cam_project(cam, v3(p.x, gy + 0.9f, p.z), &u, &v, &zz);
+          if (zz > 0.1f && u >= 0.0f && u < (float)cam->w && v >= 0.0f && v < (float)cam->h) in_frame++; }
     }
+    if (getenv("WU_CROWD_DEBUG"))
+        fprintf(stderr, "crowd_massing: %d of %d figures project inside the frame\n", in_frame, count);
 }

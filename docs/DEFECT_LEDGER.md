@@ -456,7 +456,26 @@ so the function never ran; an earlier "the crowd costs 2x frame time" reading wa
 on every frame and every rebuild, drawn only when `WU_CROWD_N` is set. It is wired at the end of `film_street_crowd()`, i.e.
 wherever the existing crowd already runs, and it is byte-identical when the variable is unset.
 
-**What is left:** the crowd is reachable only from the set that calls `film_street_crowd`, which no film uses. Wiring the
-ranks into the platform/hill branch is a set-building job, not a switch: `film_street.c`'s `after_practicals` block is
-where the sets our films actually use get dressed. Until that is done, "the film has a crowd" is a claim this tree cannot
-support.
+**CORRECTION, same session.** The paragraph above said no shipped film reaches the crowd. That was **wrong**, and the test
+that contradicted it is this one: `streetlight` is six shots on `WU_SET_CITY` (5), which *is* the set that calls
+`film_street_crowd()`. Re-running with `streetlight` rebuilt (the earlier runs used stale binaries -- `make filmgen` had only
+been run for thelamphill and thegreen) prints `crowd_massing: 24 figures at z 0.20`, so the crowd is reachable today. The
+lesson is the one this file keeps relearning: *hash the binary when a change seems inert.* Testing a stale build is
+indistinguishable from testing code that does nothing.
+
+**What was measured after that, in `streetlight`'s widest shot (size 0.375, t 21.5 s):**
+
+| placement | figures projecting inside the frame |
+|---|---|
+| 5.4 m from the eye, 0.60 m apart | **3 of 24** |
+| 26 m from the eye, 0.90 m apart | **0 of 24** |
+
+and in the rendered frame at 5.4 m **none of those three is visible** -- they sit behind the actor or in unlit shadow. So the
+massing is placed, counted and reachable, and it still does not produce a crowd. The measured reason: a 9:16 frame is
+narrow (0.235 x depth half-width), so a rank of eight bodies only fits from about 5 m out at 0.3 m spacing, which is body
+overlap. Reference 11 gets twenty figures into the same aspect by **authoring a shot for the crowd** -- camera back, figures
+far, hero in the foreground -- not by bolting figures into a shot composed for one man.
+
+**The next job is therefore not a constant to tune: it is a crowd shot.** The instrument is in place (`WU_CROWD_N`,
+`WU_CROWD_DEBUG` prints how many of N project inside the frame), so the work is to author a wide with the lens pulled back
+and prove the count in the debug line before it goes in a film.
