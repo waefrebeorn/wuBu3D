@@ -1008,3 +1008,28 @@ Measured on THE MARK frame 234, rendering the same frame twice and diffing:
 So the mechanism works and the choice is a story decision: the accent must be the colour the story is *about*, and when
 that is not the protagonist's own colour, the protagonist mutes with the world. THE MARK's document is back to
 accent-off; the first film to use it needs a frame checked before it counts.
+
+## The cut detector was miscounting, and so was I
+
+Three separate things were wrong at once, and each one was hiding behind the previous.
+
+**1. The 40-frame default I passed suppressed real cuts.** On THE GREEN's finished master, `shotqa ... 8.0 40` reported
+15 shots for an 18-shot document: the cut at 6.00 s sits 39 frames after the one at 4.70 s, one frame inside the gap.
+With the tool's own default (15) it reported 16, and the remaining two were real detector failures.
+
+**2. Rain makes the mean-difference test unreachable.** In the rain half the running median delta is ~8.9, because every
+frame differs from the last by falling streaks, so `d_now > 2.5 * med` demands 22. The 18.40 s cut measures **19.7** --
+a cut between two setups with the same background where only the actor moved. It was never detectable by that rule.
+
+**3. And the fix for that over-detected on real footage.** A relaxed "spike that ends" rule (19.7 against a 9.0
+baseline, ending at 9.0) found all 18 cuts in THE GREEN, and invented **14 extra cuts in 60 s of live-action reference**
+-- a camera move behind real rain satisfies it constantly. It is now opt-in (`WU_CUT_RAIN=1`) for the films this engine
+renders, where rain is uniform by construction. The area test that goes with it (a sixth of the frame changing) was also
+removed from the strict path, where it had turned that same 60 s reference from 26 shots into 36.
+
+**And a claim of mine withdrawn.** I reported the reference as "26 shots, 2.29 s mean, slower than our band". Measured
+with the tool's default gap it is **35 cuts, 36 shots, 1.66 s mean** -- the 26 was the 40-frame gap eating real cuts. The
+reference cuts at our rate (THE GREEN 1.54 s, THE MARK 1.77 s), which is a better and more useful fact.
+
+Verified after the change: THE GREEN **17 cuts / 18 shots** (matches the document), THE MARK **14 / 15** (matches), the
+live-action reference **35 / 36** (unchanged from strict).
