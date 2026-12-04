@@ -608,12 +608,12 @@ host_gate: host
 # alloc_check: every frame_alloc needs its frame_release in the same function. Found by cutting a slice one line short
 # and taking the release with it — the file still balanced, still compiled, still passed its own assertion, and leaked.
 alloc_check:
-	@python3 tools/alloc_check.py
+	@bin/alloccheck
 
 # include_check: a project #include that can be deleted and the file still compiles, PROVEN by deleting it and compiling.
 # src/ only — the hosts build under -DWU_HAVE_WUA, where includes that look removable are load-bearing.
 include_check:
-	@python3 tools/include_check.py
+	@bin/inccheck
 
 # opaque_check: a type with a constructor must not expose its fields. Handles are opaque, values are open — the rule and
 # the measurement (including why an access COUNT is unusable) are in docs/OPAQUE.md.
@@ -927,6 +927,12 @@ bin/hdrcheck: tools/hdrcheck.c
 
 bin/scriptcheck: tools/scriptcheck.c
 	$(CC) $(CFLAGS) -o bin/scriptcheck tools/scriptcheck.c -lm
+
+bin/alloccheck: tools/alloccheck.c
+	$(CC) $(CFLAGS) -o bin/alloccheck tools/alloccheck.c
+
+bin/inccheck: tools/inccheck.c
+	$(CC) $(CFLAGS) -o bin/inccheck tools/inccheck.c
 
 cutscan: tools/cutscan.c
 	$(CC) $(CFLAGS) -o bin/cutscan tools/cutscan.c -lm

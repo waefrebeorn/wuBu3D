@@ -88,9 +88,12 @@ single shot is on screen long enough to need a camera move.
 
 ## 5. Two gates are now C, and the parser bugs that took
 
-`tools/hdrcheck.c` replaces `tools/header_check.py` and `tools/scriptcheck.c` replaces `tools/toon_script_check.py`;
-`make headers` and `make script_gate` call the C binaries. Both were run against their Python originals and return the
-**same verdict**: 58 headers compile alone, 11 of 21 script headers clean.
+`tools/hdrcheck.c` replaces `tools/header_check.py`, `tools/scriptcheck.c` replaces `tools/toon_script_check.py`,
+`tools/inccheck.c` replaces `include_check.py` and `tools/alloccheck.c` replaces `alloc_check.py`; `make headers`,
+`make script_gate`, `make include_check` and `make alloc_check` call the C binaries. Both were run against their Python originals and return the
+**same verdict**: 58 headers compile alone, 11 of 21 script headers clean, 80 project includes with none removable, and
+every frame_alloc matched. One honest difference: `alloccheck` walks **807** function bodies against Python's 804 -- a
+superset, because my signature test accepts a form the Python regex rejects -- and both report zero leaks.
 
 Getting there meant finding three ways a *parser* silently does nothing, each of which had made the gate pass films it
 never examined:
