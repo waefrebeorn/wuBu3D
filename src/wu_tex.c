@@ -98,6 +98,72 @@ int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3]
     return 1;
 }
 
+/* --- the pyramid ------------------------------------------------------------------------------------
+   Measured, not assumed: the ballast covers up to 25 texels per pixel, and re-averaging that per pixel is a 16% area
+   sample for 15% of the frame time. A pyramid pays the reduction ONCE and then reads one texel: level n is the box average
+   of 2^n x 2^n source texels, built on first use and cached by source pointer. Four levels cover a 16x16 footprint and six
+   cover 64x64, which is the widest anything here measures. */
+#define WU_MIP_MAX_LEVELS 6
+#define WU_MIP_CACHE 8
+static struct {
+    const uint8_t *key; int w, h, n;
+    uint8_t *px[WU_MIP_MAX_LEVELS]; int lw[WU_MIP_MAX_LEVELS], lh[WU_MIP_MAX_LEVELS];
+} g_mipcache[WU_MIP_CACHE];
+static int g_mipcache_n = 0;
+
+static int mip_build(const Tex *t)
+{
+    if (!t || !t->px || t->w < 2 || t->h < 2) return -1;
+    for (int i = 0; i < g_mipcache_n; ++i)
+        if (g_mipcache[i].key == t->px && g_mipcache[i].w == t->w && g_mipcache[i].h == t->h) return i;
+    if (g_mipcache_n >= WU_MIP_CACHE) return -1;
+    int k = g_mipcache_n++;
+    g_mipcache[k].key = t->px; g_mipcache[k].w = t->w; g_mipcache[k].h = t->h;
+    int w = t->w, h = t->h, n = 0;
+    g_mipcache[k].px[0] = NULL; g_mipcache[k].lw[0] = w; g_mipcache[k].lh[0] = h;
+    while (n + 1 < WU_MIP_MAX_LEVELS && w > 1 && h > 1) {
+        int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
+        uint8_t *dst = (uint8_t *)malloc((size_t)nw * (size_t)nh * 3);
+        if (!dst) break;
+        const uint8_t *src = (n == 0) ? t->px : g_mipcache[k].px[n];
+        for (int y = 0; y < nh; ++y)
+            for (int x = 0; x < nw; ++x) {
+                int acc[3] = { 0, 0, 0 }, cnt = 0;
+                for (int dy = 0; dy < 2; ++dy)
+                    for (int dx = 0; dx < 2; ++dx) {
+                        int sx = x * 2 + dx, sy = y * 2 + dy;
+                        if (sx >= w || sy >= h) continue;
+                        const uint8_t *p = src + ((size_t)sy * (size_t)w + (size_t)sx) * 3;
+                        acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2]; ++cnt;
+                    }
+                uint8_t *q = dst + ((size_t)y * (size_t)nw + (size_t)x) * 3;
+                q[0] = (uint8_t)(acc[0] / (cnt ? cnt : 1));
+                q[1] = (uint8_t)(acc[1] / (cnt ? cnt : 1));
+                q[2] = (uint8_t)(acc[2] / (cnt ? cnt : 1));
+            }
+        ++n;
+        g_mipcache[k].px[n] = dst; g_mipcache[k].lw[n] = nw; g_mipcache[k].lh[n] = nh;
+        w = nw; h = nh;
+    }
+    g_mipcache[k].n = n;
+    return k;
+}
+
+int tex_sample_mip(const Tex *t, float u, float v, float footprint, float out[3])
+{
+    if (!t || !t->px || t->w <= 0 || t->h <= 0) return 0;
+    int k = mip_build(t);
+    if (k < 0) return tex_sample(t, u, v, out);
+    float lf = 0.0f;
+    if (footprint > 1.0f) lf = log2f(footprint);
+    int lvl = (int)(lf + 0.5f);
+    if (lvl < 0) lvl = 0;
+    if (lvl > g_mipcache[k].n) lvl = g_mipcache[k].n;
+    if (lvl == 0) return tex_sample(t, u, v, out);
+    Tex lv = { g_mipcache[k].px[lvl], g_mipcache[k].lw[lvl], g_mipcache[k].lh[lvl] };
+    return tex_sample(&lv, u, v, out);
+}
+
 int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
 {
     float s[3];
@@ -159,6 +225,11 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
            per pixel, and a 4-tap box over that span covers 16% of the area -- it costs 15% of frame time and does not
            change the image. Tap-averaging is the wrong answer to a 25-texel footprint; that needs a mip pyramid. The
            capability is kept behind WU_TEXFILT=1 so the pyramid has something to be compared against. */
+        /* DEFAULT OFF. The pyramid is correct and costs what a pyramid costs, but on the content this engine ships it is
+           not worth it: measured on notforme shot 6, the mean absolute difference against plain bilinear is **0.17 levels**
+           with a peak of 10 over 39 pixels, and the frame takes **9% longer** (0.86 s vs 0.78 s, best of two). The ballast
+           was the aliasing case and it was already fixed by making the texture low-frequency; the pyramid only pays once
+           something in frame actually covers many texels per pixel. WU_TEXFILT=1 turns it on for that comparison. */
         if (no_filt < 0) { const char *e = getenv("WU_TEXFILT"); no_filt = (e && e[0] == '1') ? 0 : 1; }
         int taps_row = 1;
         float fp_row = 1.0f;
@@ -250,7 +321,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (y == 60 && (x % 10) == 0) printf("  x %3d  z %.3f  u %.4f  v %.4f\n", x, (double)z, (double)uu, (double)ev);
 #endif
             float s[3];
-            if (!tex_sample_avg(t, uu, ev, fp_row, s)) return;
+            if (!tex_sample_mip(t, uu, ev, fp_row, s)) return;
             if (emit) {
                 for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += s[k] * tint[k];
                 if (f->emis_z && (f->emis_z[i] == 0.0f || z < f->emis_z[i])) f->emis_z[i] = z;

@@ -45,6 +45,10 @@ int tex_sample(const Tex *t, float u, float v, float out[3]);
    thing that projects the triangle. */
 int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3]);
 
+/* Pyramid sample: level chosen from the pixel's footprint in texels (1 = the plain sample). The pyramid is built on first
+   use and cached by source pointer, because a Tex is a view and nothing here owns pixels. */
+int tex_sample_mip(const Tex *t, float u, float v, float footprint, float out[3]);
+
 /* The same sample as an 8-bit triple, for writing into a G-buffer directly. */
 int tex_sample8(const Tex *t, float u, float v, uint8_t out[3]);
 

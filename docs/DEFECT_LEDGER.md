@@ -383,10 +383,19 @@ What the instrument says, and it is the useful result: the ballast's footprint i
 over a 25-texel span covers **16% of the area**, so it costs **15% of frame time** (4.5 s vs 3.9 s on one frame) and leaves
 the image unchanged — measured sd 25.1 vs 25.2 before and after, twice, with two different foot-print rules.
 
-**Conclusion: tap-averaging is the wrong answer to this.** A 25-texel footprint needs a mip pyramid, where the reduction is
-precomputed once instead of re-averaged 16 times per pixel. The capability is kept behind `WU_TEXFILT=1` as the comparison
-baseline for that work and is **off by default**; with it off the frame is **byte-identical** to the pre-change render
-(md5 4899d6509191fbb4b68b3f306ed61d77 on both), which is how a switch should behave.
+**Conclusion: tap-averaging is the wrong answer to this.** So the pyramid got built: `tex_sample_mip` boxes the source down
+level by level on first use, cached by source pointer, and `tex_tri` picks the level from the row's footprint.
+
+**The pyramid is also not a win on this content, and that is the second honest answer.** Measured on notforme shot 6 against
+plain bilinear: mean absolute difference **0.17 levels**, peak **10** over **39 pixels** of 921,600, and the frame takes
+**9% longer** (0.86 s vs 0.78 s, best of two; an earlier reading of 3x faster was page-cache noise, not the filter). The
+ballast was the aliasing case and it had already been fixed by making the texture low-frequency, so nothing in frame now
+covers many texels per pixel and the pyramid has nothing to do.
+
+Both paths stay behind `WU_TEXFILT=1` as the comparison baseline and are **off by default**; with them off the frame is
+**byte-identical** to the pre-change render (md5 4899d6509191fbb4b68b3f306ed61d77), which is how a switch should behave.
+What would make the pyramid pay: a real material at a real repeat (gravel, brick, fabric), which is an authoring decision,
+not an engine one.
 
 Two implementation faults found and recorded: the first version took a tap COUNT and stepped one texel per tap, so the blur
 never spanned the footprint at all and the render came back identical; and the first footprint rule measured only the row
