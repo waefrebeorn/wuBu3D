@@ -1,364 +1,384 @@
 {
-  "sky": {
-    "strength": 1.0,
-    "zenith":  [10, 12, 22],
-    "horizon": [46, 52, 74],
-    "ground":  [24, 27, 36],
-    "gamma": 1.25,
-    "sun": [0.25, 0.30, -0.92],
-    "sun_radius": 0.018,
-    "sun_soft": 0.010,
-    "sun_col": [206, 212, 226],
-    "glow": 0.55,
-    "glow_pow": 7.0
-  },
-  "register": "label",
-  "width": 720,
-  "height": 1280,
-  "night": 1,
-  "weather": "",
-  "logline": "A man waits at a rural platform for a train that has already stopped running, and the sign board tells him he is early.",
-  "turn": "He is not waiting for a train. He is the reason the line closed, and the board is willing to say so.",
-  "beats": [
+ "sky": {
+  "strength": 1.0,
+  "zenith": [
+   10,
+   12,
+   22
+  ],
+  "horizon": [
+   46,
+   52,
+   74
+  ],
+  "ground": [
+   24,
+   27,
+   36
+  ],
+  "gamma": 1.25,
+  "sun": [
+   0.25,
+   0.3,
+   -0.92
+  ],
+  "sun_radius": 0.018,
+  "sun_soft": 0.01,
+  "sun_col": [
+   206,
+   212,
+   226
+  ],
+  "glow": 0.55,
+  "glow_pow": 7.0
+ },
+ "register": "label",
+ "width": 720,
+ "height": 1280,
+ "night": 1,
+ "weather": "",
+ "logline": "A man waits at a rural platform for a train that has already stopped running, and the sign board tells him he is early.",
+ "turn": "He is not waiting for a train. He is the reason the line closed, and the board is willing to say so.",
+ "beats": [
+  {
+   "line": "rain",
+   "gap": 0.9,
+   "shots": [
     {
-      "line": "rain",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 105.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": 30,
-          "eye_y": 1.7,
-          "cue": "rain",
-          "why": "a high wide that puts him alone on the platform with the rails running out of frame"
-        }
-      ]
-    },
-    {
-      "line": "nobody else",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.3,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -70.0,
-          "mark": [
-            0.3,
-            1.55
-          ],
-          "yaw": -40,
-          "eye_y": 1.55,
-          "cue": "nobody",
-          "why": "looking down the empty platform so the length of it is the subject"
-        }
-      ]
-    },
-    {
-      "line": "the board said 9:40",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 14.0,
-          "mark": [
-            0.1,
-            1.55
-          ],
-          "yaw": 20,
-          "eye_y": 1.48,
-          "cue": "9:40",
-          "why": "close on him but the signal standing over his shoulder, so the promise sits in frame with him"
-        }
-      ]
-    },
-    {
-      "line": "it said 9:40 yesterday",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.2,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 120.0,
-          "mark": [
-            0.1,
-            1.55
-          ],
-          "yaw": -75,
-          "eye_y": 1.2,
-          "cue": "yesterday",
-          "why": "the reverse: he is looking the other way down the line, toward where a train would come from"
-        }
-      ]
-    },
-    {
-      "line": "a light",
-      "gap": 0.6,
-      "shots": [
-        {
-          "dur": 2.0,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 6.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": 0,
-          "eye_y": 1.5,
-          "cue": "light",
-          "why": "he turns, so the reaction lands before the light is explained"
-        }
-      ]
-    },
-    {
-      "line": "far off",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 78.0,
-          "mark": [
-            0.4,
-            1.55
-          ],
-          "yaw": 60,
-          "eye_y": 1.7,
-          "cue": "far",
-          "why": "high and wide: the rails run the whole height of the frame and the light is at the vanishing point"
-        }
-      ]
-    },
-    {
-      "line": "it did not move",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.3,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -28.0,
-          "mark": [
-            0.1,
-            1.55
-          ],
-          "yaw": 35,
-          "eye_y": 1.52,
-          "cue": "did not",
-          "why": "three-quarter low: the stillness has to be legible on him"
-        }
-      ]
-    },
-    {
-      "line": "I walked to it",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 150.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": -50,
-          "eye_y": 1.1,
-          "cue": "walked",
-          "why": "from behind, so the walk has somewhere to go"
-        }
-      ]
-    },
-    {
-      "line": "the signal was green",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 2.2,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -12.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": 25,
-          "eye_y": 1.6,
-          "cue": "green",
-          "why": "the green has to be behind him in the same frame as the word",
-          "to": [
-            -1.4,
-            1.55
-          ]
-        }
-      ]
-    },
-    {
-      "line": "closed in 1962",
-      "gap": 1.0,
-      "shots": [
-        {
-          "dur": 2.6,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 34.0,
-          "mark": [
-            0.3,
-            1.55
-          ],
-          "yaw": 40,
-          "eye_y": 2.4,
-          "cue": "1962",
-          "why": "the widest shot in the film: the platform, the board, and nothing on the rails"
-        }
-      ]
-    },
-    {
-      "line": "so who lit it",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.3,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 4.0,
-          "mark": [
-            0.15,
-            1.55
-          ],
-          "yaw": 0,
-          "eye_y": 1.45,
-          "cue": "lit",
-          "why": "the question on his face, tight, the only close-up in the film"
-        }
-      ]
-    },
-    {
-      "line": "the board said 9:40",
-      "gap": 0.8,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -140.0,
-          "mark": [
-            0.1,
-            1.55
-          ],
-          "yaw": 80,
-          "eye_y": 1.3,
-          "cue": "board",
-          "why": "he turns back to the board, so the film returns to its first promise"
-        }
-      ]
-    },
-    {
-      "line": "I waited anyway",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.5,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -100.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": -85,
-          "eye_y": 1.7,
-          "cue": "waited",
-          "why": "high wide from behind: he is a small shape between two rails"
-        }
-      ]
-    },
-    {
-      "line": "the light came on",
-      "gap": 0.7,
-      "shots": [
-        {
-          "dur": 2.2,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 20.0,
-          "mark": [
-            0.2,
-            1.55
-          ],
-          "yaw": 45,
-          "eye_y": 1.7,
-          "cue": "came on",
-          "why": "side-on, so the signal's face and his face are both in the frame"
-        }
-      ]
-    },
-    {
-      "line": "it always comes on",
-      "gap": 0.9,
-      "shots": [
-        {
-          "dur": 2.4,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": -8.0,
-          "mark": [
-            0.1,
-            1.55
-          ],
-          "yaw": 10,
-          "eye_y": 1.5,
-          "cue": "always",
-          "why": "close: the word that turns the film from hope to routine"
-        }
-      ]
-    },
-    {
-      "line": "not for me",
-      "gap": 1.4,
-      "shots": [
-        {
-          "dur": 3.0,
-          "set": 6,
-          "pose": 6,
-          "size": 0.4,
-          "ang": 96.0,
-          "mark": [
-            0.3,
-            1.55
-          ],
-          "yaw": 70,
-          "eye_y": 2.5,
-          "cue": "not for me",
-          "why": "the last shot holds the empty platform long enough for the line to land"
-        }
-      ]
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 105.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": 30,
+     "eye_y": 1.7,
+     "cue": "rain",
+     "why": "a high wide that puts him alone on the platform with the rails running out of frame"
     }
-  ]
+   ]
+  },
+  {
+   "line": "nobody *else*",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.3,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -70.0,
+     "mark": [
+      0.3,
+      1.55
+     ],
+     "yaw": -40,
+     "eye_y": 1.55,
+     "cue": "nobody",
+     "why": "looking down the empty platform so the length of it is the subject"
+    }
+   ]
+  },
+  {
+   "line": "the board said 9:40",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 14.0,
+     "mark": [
+      0.1,
+      1.55
+     ],
+     "yaw": 20,
+     "eye_y": 1.48,
+     "cue": "9:40",
+     "why": "close on him but the signal standing over his shoulder, so the promise sits in frame with him"
+    }
+   ]
+  },
+  {
+   "line": "it said 9:40 yesterday",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.2,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 120.0,
+     "mark": [
+      0.1,
+      1.55
+     ],
+     "yaw": -75,
+     "eye_y": 1.2,
+     "cue": "yesterday",
+     "why": "the reverse: he is looking the other way down the line, toward where a train would come from"
+    }
+   ]
+  },
+  {
+   "line": "a light",
+   "gap": 0.6,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 6.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": 0,
+     "eye_y": 1.5,
+     "cue": "light",
+     "why": "he turns, so the reaction lands before the light is explained"
+    }
+   ]
+  },
+  {
+   "line": "far off",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 78.0,
+     "mark": [
+      0.4,
+      1.55
+     ],
+     "yaw": 60,
+     "eye_y": 1.7,
+     "cue": "far",
+     "why": "high and wide: the rails run the whole height of the frame and the light is at the vanishing point"
+    }
+   ]
+  },
+  {
+   "line": "it did not move",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.3,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -28.0,
+     "mark": [
+      0.1,
+      1.55
+     ],
+     "yaw": 35,
+     "eye_y": 1.52,
+     "cue": "did not",
+     "why": "three-quarter low: the stillness has to be legible on him"
+    }
+   ]
+  },
+  {
+   "line": "the signal was *green*",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 150.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": -50,
+     "eye_y": 1.1,
+     "cue": "walked",
+     "why": "from behind, so the walk has somewhere to go"
+    }
+   ]
+  },
+  {
+   "line": "the signal was green",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 2.2,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -12.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": 25,
+     "eye_y": 1.6,
+     "cue": "green",
+     "why": "the green has to be behind him in the same frame as the word",
+     "to": [
+      -1.4,
+      1.55
+     ]
+    }
+   ]
+  },
+  {
+   "line": "closed in 1962",
+   "gap": 1.0,
+   "shots": [
+    {
+     "dur": 2.6,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 34.0,
+     "mark": [
+      0.3,
+      1.55
+     ],
+     "yaw": 40,
+     "eye_y": 2.4,
+     "cue": "1962",
+     "why": "the widest shot in the film: the platform, the board, and nothing on the rails"
+    }
+   ]
+  },
+  {
+   "line": "so who lit it",
+   "gap": 0.9,
+   "shots": [
+    {
+     "dur": 2.3,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 4.0,
+     "mark": [
+      0.15,
+      1.55
+     ],
+     "yaw": 0,
+     "eye_y": 1.45,
+     "cue": "lit",
+     "why": "the question on his face, tight, the only close-up in the film"
+    }
+   ]
+  },
+  {
+   "line": "the board said 9:40",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -140.0,
+     "mark": [
+      0.1,
+      1.55
+     ],
+     "yaw": 80,
+     "eye_y": 1.3,
+     "cue": "board",
+     "why": "he turns back to the board, so the film returns to its first promise"
+    }
+   ]
+  },
+  {
+   "line": "I waited anyway",
+   "gap": 0.9,
+   "shots": [
+    {
+     "dur": 2.5,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -100.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": -85,
+     "eye_y": 1.7,
+     "cue": "waited",
+     "why": "high wide from behind: he is a small shape between two rails"
+    }
+   ]
+  },
+  {
+   "line": "the light came on",
+   "gap": 0.7,
+   "shots": [
+    {
+     "dur": 2.2,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 20.0,
+     "mark": [
+      0.2,
+      1.55
+     ],
+     "yaw": 45,
+     "eye_y": 1.7,
+     "cue": "came on",
+     "why": "side-on, so the signal's face and his face are both in the frame"
+    }
+   ]
+  },
+  {
+   "line": "it always comes on",
+   "gap": 0.9,
+   "shots": [
+    {
+     "dur": 2.4,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": -8.0,
+     "mark": [
+      0.1,
+      1.55
+     ],
+     "yaw": 10,
+     "eye_y": 1.5,
+     "cue": "always",
+     "why": "close: the word that turns the film from hope to routine"
+    }
+   ]
+  },
+  {
+   "line": "not for me",
+   "gap": 1.4,
+   "shots": [
+    {
+     "dur": 3.0,
+     "set": 6,
+     "pose": 6,
+     "size": 0.4,
+     "ang": 96.0,
+     "mark": [
+      0.3,
+      1.55
+     ],
+     "yaw": 70,
+     "eye_y": 2.5,
+     "cue": "not for me",
+     "why": "the last shot holds the empty platform long enough for the line to land"
+    }
+   ]
+  }
+ ]
 }

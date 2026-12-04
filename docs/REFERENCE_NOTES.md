@@ -99,3 +99,27 @@ Six frames sampled evenly, every one a different shot, and they say the look is 
 What that means for our films: the grammar of one-word cuts I already had, but the *look* — bright, high key, saturated,
 full-body, feet and shadow visible — is the opposite of the night rigs I have been grading, and it is the difference the
 user keeps seeing.
+
+## Reference 7 — `x.com/saccc_c/status/2128368640344924161`
+
+**Not a short: a side-by-side proof reel.** 1920 x 1080 landscape, 30 fps, 390 frames, **13.056 s**, and only **3 cuts at
+0.12** (2 at 0.35) — a 3.26 s mean shot, roughly 2.5x the shot length of the vertical shorts. Every frame is a paired panel:
+"ORIGINAL" on the left, "100% CODE (Step 5)" on the right, with the scene's name and a spec line under each pair
+(SUNSET COAST, DUSK SEDAN, SUNSET SILHOUETTE, SACRED PALM, PRIVATE BEACH).
+
+That pairing is the useful part: it is a claim of visual equivalence, printed with its own evidence, which is exactly the
+format this project's own work should be shown in.
+
+Measured palettes, original vs code panel, sampled at 6 px on the sky band:
+
+| shot | ORIGINAL | CODE |
+|---|---|---|
+| sunset (t 2.0) | (192,32,112) magenta sky, (208,192,160) and (224,208,176) sun glow | (192,32,112), (208,112,176), (224,208,176) |
+| beach (t 11.0) | (208,208,192) pale sky, (32,128,160) teal, (208,144,160) blush | (208,192,192), (32,128,160), (208,208,192) |
+
+The code panel reproduces the original's dominant colours to within one quantisation step and differs mainly in the mid
+tones. Composition is consistent across all five scenes: sun sitting ON the horizon line at frame centre, palms or a car
+framing the edges, figures in near-black silhouette, and **no caption** — the only type is the panel's own label.
+
+Lesson for this project: a sunset is a palette plus a horizon, not a gradient. The measured numbers are now a named sky
+preset (`"preset": "sunset"` in a film document) rather than a colour picked by eye.

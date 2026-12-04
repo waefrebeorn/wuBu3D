@@ -397,13 +397,13 @@ static const float TOON_ENV[3641] = {
 
 static const ToonCaption TOON_CAPTION[16] = {
     { "RAIN", 0.000f, 0.909f },
-    { "NOBODY ELSE", 1.809f, 3.627f },
+    { "NOBODY *ELSE*", 1.809f, 3.627f },
     { "THE BOARD SAID 9:40", 4.427f, 8.064f },
     { "IT SAID 9:40 YESTERDAY", 8.764f, 12.400f },
     { "A LIGHT", 13.200f, 15.018f },
     { "FAR OFF", 15.618f, 17.436f },
     { "IT DID NOT MOVE", 18.136f, 21.773f },
-    { "I WALKED TO IT", 22.573f, 26.209f },
+    { "THE SIGNAL WAS *GREEN*", 22.573f, 26.209f },
     { "THE SIGNAL WAS GREEN", 27.009f, 30.645f },
     { "CLOSED IN 1962", 31.345f, 34.073f },
     { "SO WHO LIT IT", 35.073f, 38.709f },
@@ -417,13 +417,13 @@ static const ToonCaption TOON_CAPTION[16] = {
 #define TOON_CAPTION_N 16
 static const ToonCaption TOON_WORD[16] = {
     { "RAIN", 0.000f, 0.909f },
-    { "NOBODY ELSE", 1.809f, 3.627f },
+    { "NOBODY *ELSE*", 1.809f, 3.627f },
     { "THE BOARD SAID 9:40", 4.427f, 8.064f },
     { "IT SAID 9:40 YESTERDAY", 8.764f, 12.400f },
     { "A LIGHT", 13.200f, 15.018f },
     { "FAR OFF", 15.618f, 17.436f },
     { "IT DID NOT MOVE", 18.136f, 21.773f },
-    { "I WALKED TO IT", 22.573f, 26.209f },
+    { "THE SIGNAL WAS *GREEN*", 22.573f, 26.209f },
     { "THE SIGNAL WAS GREEN", 27.009f, 30.645f },
     { "CLOSED IN 1962", 31.345f, 34.073f },
     { "SO WHO LIT IT", 35.073f, 38.709f },

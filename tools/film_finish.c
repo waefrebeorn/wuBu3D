@@ -69,7 +69,9 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
             /* LOOKED AT, not measured: blowing the reference frames up 3x shows the captions are ONE OR TWO SMALL
                WORDS in white with a thin dark outline — there is no plate behind them. At 0.145 of frame height with a
                4 px outline my face_fit drew a black box with a red rim and the word sat in it like a title card. */
-            text_face_fit(f, cap, 0.755f, 0.058f, 0.92f, cap_col, cap_out, 2, NULL);
+            /* KEYWORD RUNS. Both reference shorts colour one word of the line; a single fill could not. */
+            { static const uint8_t cap_hi[3] = { 255, 214, 74 };
+              text_face_fit_runs(f, cap, 0.755f, 0.058f, 0.92f, cap_col, cap_hi, cap_out, 2, NULL); }
         }
     }
     return dust_px;

@@ -51,6 +51,18 @@ int  text_face_to_buffer(uint8_t *rgb, int w, int h, const char *s, float y_frac
                          const uint8_t col[3], const uint8_t out_col[3], int thick);
 /* width of `s` in pixels at that same scale, for centring and for fitting a caption to a narrow frame */
 int  text_face_width(const char *s, float px);
+/* --- keyword runs ------------------------------------------------------------------------------------
+   Both reference shorts colour one word of the caption and leave the rest white ("work has been CRAZY" with CRAZY in
+   red, "I gave you EVERYTHING" with EVERYTHING in yellow). One fill colour per line cannot express that, so the line
+   is drawn as runs: text between asterisks is drawn in `hi`, everything else in `col`, and the whole line stays
+   centred as one string. The asterisks are markup and never draw. */
+int  text_face_draw_runs(Frame *f, const char *s, float y_frac, float px,
+                         const uint8_t col[3], const uint8_t hi[3],
+                         const uint8_t out_col[3], int thick);
+/* Same, fitted to (max_frac_h, max_frac_w) of the frame like text_face_fit. */
+int  text_face_fit_runs(Frame *f, const char *s, float y_frac, float max_frac_h, float max_frac_w,
+                        const uint8_t col[3], const uint8_t hi[3],
+                        const uint8_t out_col[3], int thick, float *used_px);
 
 /* Fit-to-frame caption, which is how the reference films actually set type: three films measured at 1080x1920
    give cap heights of 8.1% and 8.2% for one word, 4.5% and 3.5% for a two-word line — the size follows the

@@ -322,3 +322,18 @@ existed, at 78% of the shirt's value, which is an 8/255 step on a teal costume: 
 **A ballast tile can only show four tones.** The stone hash took 16-texel blocks, so a 64x64 source held 4x4 distinct
 stones and the platform rendered as ~0.5 m squares in a chess pattern — on a railway. 4-texel stones give 256 tones over the
 same tile and the surface reads continuous.
+
+## Added: keyword runs in captions, and a measured sunset preset
+
+**One fill colour per line cannot say what the references say.** Both reference shorts colour a single word and leave the
+rest white. `text_face_blit` had one colour for the whole string, so the line is now drawn as runs: text between asterisks
+goes in `hi`, the asterisks never draw, and the line stays centred as one string. All outlines are drawn before any fill, so
+a run's outline cannot bite into its neighbour's fill, and runs break only at the asterisks, so the seam lands in the gap
+between words. Every caption setter was switched — there are two, which is why the first attempt drew "nobody *else*" with
+the markup still visible: one setter had the runs path and the other painted over it.
+
+**A sunset is measured numbers, not a gradient.** Reference 7 (a side-by-side ORIGINAL / "100% CODE" proof reel, 1920x1080,
+13.056 s, 3 cuts) samples to magenta (192,32,112) with a cream glow near (224,208,176) in both panels. Those numbers are now
+`{"sky":{"preset":"sunset"}}`, emitting zenith 176/32/112, horizon 224/208/176, ground 32/128/160, sun (208,192,160).
+Rendered on the rail set: a warm horizon instead of a flat navy band — and it also shows the rail set's grade is a night
+grade, so a sunset backdrop over near-black ballast is the wrong pairing; that is a set/lighting job, recorded here.

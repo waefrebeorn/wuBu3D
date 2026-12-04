@@ -321,6 +321,69 @@ int text_face_to_buffer(uint8_t *rgb, int w, int h, const char *s, float y_frac,
     return text_face_blit(&t, s, y_frac, px, col, out_col, thick);
 }
 
+/* --- keyword runs ----------------------------------------------------------------------------------
+   The outline is drawn for every run first, then every fill, so a run's outline can never bite into the fill of the
+   run beside it. Runs break on the asterisks only, never inside a word, so the outline seam lands in the gap between
+   words, where a caption has one anyway. */
+static int face_blit_runs(TextTarget *t, const char *s, float y_frac, float px,
+                          const uint8_t col[3], const uint8_t hi[3], const uint8_t out_col[3], int thick)
+{
+    if (!t || !t->px || !s || px <= 0.0f) return 0;
+    char clean[512];
+    unsigned char flag[512];
+    int n = 0, on = 0;
+    for (const char *p = s; *p && n < 511; ++p) {
+        if (*p == '*') { on = !on; continue; }
+        clean[n] = *p; flag[n] = (unsigned char)on; ++n;
+    }
+    clean[n] = 0; flag[n] = 0;
+    if (!n) return 0;
+    float scale = px * (1.0f / (float)WU_ANTON_PX);
+    int total = text_face_width(clean, px);
+    int x = (t->w - total) / 2;
+    int y = (int)(y_frac * (float)t->h);
+    int ink = 0;
+    int i = 0;
+    while (i < n) {
+        int j = i;
+        while (j < n && flag[j] == flag[i]) ++j;
+        char run[512];
+        memcpy(run, clean + i, (size_t)(j - i));
+        run[j - i] = 0;
+        if (thick > 0 && out_col)
+            for (int dy = -thick; dy <= thick; ++dy)
+                for (int dx = -thick; dx <= thick; ++dx) {
+                    if (!dx && !dy) continue;
+                    if (dx * dx + dy * dy > thick * thick + 1) continue;
+                    ink += anton_ink(t, run, x, y, scale, out_col, dx, dy);
+                }
+        x += text_face_width(run, px);
+        i = j;
+    }
+    x = (t->w - total) / 2;
+    i = 0;
+    while (i < n) {
+        int j = i;
+        while (j < n && flag[j] == flag[i]) ++j;
+        char run[512];
+        memcpy(run, clean + i, (size_t)(j - i));
+        run[j - i] = 0;
+        ink += anton_ink(t, run, x, y, scale, flag[i] ? hi : col, 0, 0);
+        x += text_face_width(run, px);
+        i = j;
+    }
+    return ink;
+}
+
+int text_face_draw_runs(Frame *f, const char *s, float y_frac, float px,
+                        const uint8_t col[3], const uint8_t hi[3],
+                        const uint8_t out_col[3], int thick)
+{
+    if (!f || !s || !f->rgb) return 0;
+    TextTarget t = { f->rgb, f->w, f->h };
+    return face_blit_runs(&t, s, y_frac, px, col, hi, out_col, thick);
+}
+
 int text_face_fit(Frame *f, const char *s, float y_frac, float max_frac_h, float max_frac_w,
                   const uint8_t col[3], const uint8_t out_col[3], int thick, float *used_px)
 {
@@ -334,4 +397,24 @@ int text_face_fit(Frame *f, const char *s, float y_frac, float max_frac_h, float
     }
     if (used_px) *used_px = px;
     return text_face_draw(f, s, y_frac, px, col, out_col, thick);
+}
+
+int text_face_fit_runs(Frame *f, const char *s, float y_frac, float max_frac_h, float max_frac_w,
+                       const uint8_t col[3], const uint8_t hi[3],
+                       const uint8_t out_col[3], int thick, float *used_px)
+{
+    if (!f || !s) return 0;
+    char clean[512];
+    int n = 0;
+    for (const char *p = s; *p && n < 511; ++p) if (*p != '*') clean[n++] = *p;
+    clean[n] = 0;
+    float cap = max_frac_h * (float)f->h;
+    int w_cap = text_face_width(clean, cap);
+    float px = cap;
+    if (w_cap > 0) {
+        float room = max_frac_w * (float)f->w;
+        if ((float)w_cap > room) px = cap * room / (float)w_cap;
+    }
+    if (used_px) *used_px = px;
+    return text_face_draw_runs(f, s, y_frac, px, col, hi, out_col, thick);
 }

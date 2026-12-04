@@ -110,7 +110,8 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        shot. A viewer reads that as two different caption systems. Clamped to the reference band's lower edge. */
     if (y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
-        text_face_fit(f, w[0], y0, 0.050f, 0.62f, white, black, 5, NULL);
+        { static const uint8_t hi5[3] = { 255, 214, 74 };
+        text_face_fit_runs(f, w[0], y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
         return 1;
     }
     float acc = 0.0f, cut = a * (float)total;
@@ -128,7 +129,8 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
         snprintf(phrase, sizeof phrase, "%s %s", w[pick], w[pick + 1]);
     else
         snprintf(phrase, sizeof phrase, "%s", w[pick]);
-    text_face_fit(f, phrase, y0, 0.050f, 0.62f, white, black, 5, NULL);
+    { static const uint8_t hi5[3] = { 255, 214, 74 };
+        text_face_fit_runs(f, phrase, y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
     return 1;
 }
 
@@ -240,11 +242,13 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
             for (const char *c = q->cap; *c && n < (int)sizeof up - 1; ++c) up[n++] = (char)toupper((unsigned char)*c);
             up[n] = 0;
             static const uint8_t top_col[3] = { 255, 255, 255 };
-            text_face_fit(f, up, 0.045f, 0.050f, 0.90f, top_col, cap_out, 4, NULL);
+            { static const uint8_t hi4[3] = { 255, 214, 74 };
+        text_face_fit_runs(f, up, 0.045f, 0.050f, 0.90f, top_col, hi4, cap_out, 4, NULL); }
         }
         else {
             cap_plate(f, 0.745f);
-            text_face_fit(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_out, 3, NULL);
+            { static const uint8_t cap_hi[3] = { 255, 214, 74 };
+              text_face_fit_runs(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_hi, cap_out, 3, NULL); }
         }   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */

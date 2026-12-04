@@ -731,6 +731,26 @@ static Film *film_load(const char *path)
                 f->sky.sun_col[k] = (float)j_arr_num(j_get(sk, "sun_col"), k, 0.0);
             }
             f->sky.gamma = (float)j_num(sk, "gamma", 1.0);
+            /* NAMED PRESETS, BECAUSE A SUNSET IS MEASURED NUMBERS. Reference 7 is a side-by-side proof reel whose whole
+               claim is that a code panel reproduces an original's palette; sampled at 6 px over the sky band it gives
+               magenta (192,32,112) with a cream sun glow around (224,208,176), and the code panel reproduces it to within
+               one quantisation step. Those numbers belong in the engine, not in a comment: a document can now say
+               {"sky":{"preset":"sunset"}} and the fields below are only consulted for whatever it overrides. */
+            {
+                const JVal *ps = j_get(sk, "preset");
+                if (ps && ps->t == J_STR && ps->str && !strcmp(ps->str, "sunset")) {
+                    const float zen[3] = { 176, 32, 112 }, hor[3] = { 224, 208, 176 };
+                    const float gnd[3] = { 32, 128, 160 }, sun[3] = { 208, 192, 160 };
+                    for (int k = 0; k < 3; ++k) {
+                        f->sky.zenith[k] = zen[k]; f->sky.horizon[k] = hor[k];
+                        f->sky.ground[k] = gnd[k]; f->sky.sun_col[k] = sun[k];
+                    }
+                    f->sky.sun[0] = 0.0f; f->sky.sun[1] = 0.06f; f->sky.sun[2] = -1.0f;
+                    f->sky.gamma = 1.10f;
+                    f->sky.strength = 1.0f;
+                    f->sky.on = 1;
+                }
+            }
             f->sky.sun_radius = (float)j_num(sk, "sun_radius", 0.02);
             f->sky.sun_soft = (float)j_num(sk, "sun_soft", 0.01);
             f->sky.glow = (float)j_num(sk, "glow", 0.0);
