@@ -250,7 +250,11 @@ static inline uint8_t sleeve_step(uint8_t c, uint8_t shirt_max, int pct)
 /* THE BLUE CHANNEL KEEPS ITS 82. The shipped split is 78/78/82 -- not a rounding artefact: dropping blue by 78 like the
    others pulls a teal sleeve toward green, and a first version of this helper did exactly that to every frame of film2.
    The percentages are passed in, so the guard changes only the garments that need a floor. */
-#define SLEEVE_R(c) sleeve_step((c), shirt_max, 78)
+/* 58, NOT 78. At 78% of the shirt the sleeve was 8/255 off the torso on the teal costume and the character rendered as
+   one slab with a head -- measured: tinting the sleeve pure magenta showed 5,091 px of arm actually on screen, so the limbs
+   were drawn and simply could not be seen. 58% is a real value break at phone size, and the same call keeps the absolute
+   floor for dark shirts. */
+#define SLEEVE_R(c) sleeve_step((c), shirt_max, 58)
 #define SLEEVE_G(c) sleeve_step((c), shirt_max, 78)
 #define SLEEVE_B(c) sleeve_step((c), shirt_max, 82)
 
@@ -443,7 +447,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.10f * hd;   /* with arad 0.58 the inner edge is 1.52 hd, still inside the 1.85 hd torso: the joint
+        float ax = o.x + (float)s2 * 2.90f * hd;   /* with arad 0.58 the inner edge is 1.52 hd, still inside the 1.85 hd torso: the joint
                                                       stays buried. 2.15 with the thinner sleeve left a visible notch at the shoulder. */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is

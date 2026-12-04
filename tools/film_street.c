@@ -355,7 +355,11 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        made it vanish, proving the pattern was the hash and not the shadow map, the tiles or the PCF.
                        4-texel stones over a 1 m repeat read as aggregate; a two-multiply avalanche plus an xor-shift
                        decorrelates every neighbour, and the per-texel jitter stops each stone being one value. */
-                    uint32_t hx = (uint32_t)(bx2 >> 4), hy = (uint32_t)(by >> 4);
+                    /* FOUR BLOCKS ACROSS THE WHOLE TILE IS A CHECKERBOARD. With a 16-texel stone the 64x64 source holds
+                       only 4x4 distinct stones, so the ground could show at most sixteen tones and neighbours alternated --
+                       which is exactly what the render showed: ~0.5 m squares in a chess pattern, on a railway platform.
+                       4-texel stones give 16x16 = 256 tones, so the same simple hash can no longer be periodic. */
+                    uint32_t hx = (uint32_t)(bx2 >> 2), hy = (uint32_t)(by >> 2);
                     uint32_t h = hx * 0x27d4eb2du ^ hy * 0x165667b1u;
                     h ^= h >> 15;
                     h *= 0x2545f491u;

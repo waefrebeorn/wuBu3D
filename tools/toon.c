@@ -47,6 +47,7 @@ static int g_planar_shadow = 1;
 #include "film_light.h"
 #include "film_post.h"
 #include "film_finish.h"
+#include "wu_dof.h"
 #include "film_sets.h"
 #include "film_cast.h"
 #include "film_framing.h"
@@ -717,6 +718,26 @@ int main(int argc, char **argv)
             if (sky_from_film(&fs.sky, &sk)) sky_apply(&f, &c, &sk, &sst);
         }
 #endif
+        /* THE LENS HAD NO APERTURE IN THIS PIPELINE. wu_dof has been in src/ the whole time and film_cut wires it, but no
+           TOON film ever reached a focus record, so every frame rendered sharp from the sole to the far street -- which is
+           the single biggest difference between these frames and the reference shorts, where the background is a bokeh wall
+           and the figure is the only thing in focus (reference 6, 60 s, 44 cuts, every one of them a tight figure against
+           a blurred street). The focal plane is the distance to the cast's mark, which is what a real focus puller would
+           do on a shot like this; the band is 55% of that distance, and three levels reach a 6 px radius. */
+        if (!getenv("WU_NO_DOF")) {
+            float fz = cam_view(&c, v3(pa.x, 1.30f, pa.z)).z;
+            if (fz > 0.6f) {
+                DofParams dp;
+                dp.focus_z = fz;
+                dp.band = 0.55f * fz;
+                dp.max_radius = 6.0f;
+                dp.levels = 3;
+                DofStats dst; memset(&dst, 0, sizeof dst);
+                dof_pass_stats(&f, dp, &dst);
+                if (prof) fprintf(stderr, "  dof focus %.2f band %.2f touched %d mean_coc %.2f peak %.2f\n",
+                                  dp.focus_z, dp.band, dst.px, dst.coc_mean, dst.coc_max);
+            }
+        }
         double ptv = prof ? wu_now() : 0.0;   /* overlay: planar shadows, titles, captions, fade */
         /* The shadow plane sat 3.6 cm above the road. That lift was there to stop the projected silhouette fighting the
            pavement, but a shoe is thinner than a shoe-and-a-bit, so the figure stood on a shadow it was not touching:

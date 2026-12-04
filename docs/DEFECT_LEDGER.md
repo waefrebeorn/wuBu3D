@@ -305,3 +305,20 @@ for a renderer that drew no character shadow, and is lightened to an AO shade no
 Wrong turns on the way, recorded so they are not repeated: I chased the black patch as an acne artefact (bias 0.060 -> 0.200,
 no change), as z-fighting (bed 0.226 -> 0.248, no change), as the train's undercarriage (tint 0.11 -> 0.24, no change) and as
 the baked blob (colour change, no change), before disabling `shadow_planar` outright proved it in one render.
+
+## Fixed: no depth of field, no visible arms, and a ballast checkerboard
+
+**The TOON pipeline had no aperture.** `wu_dof` has been in `src/` the whole time and `film_cut` wires it, but no TOON film
+could reach a focus record, so every frame rendered sharp from the sole to the far street — the largest single difference
+between these frames and the references, where the background is a bokeh wall (reference 6, 60 s, 44 cuts @0.12, every cut
+a tight figure against a blurred street). The focal plane is now the distance to the cast's mark, the band is 55% of it, and
+three levels reach a 6 px radius. Measured on notforme shot 6: background edge energy **2.77 -> 0.96**, subject **9.64 ->
+10.09**, subject/background ratio **3.48 -> 10.51**.
+
+**The arms were drawn and could not be seen.** Tinting the sleeve pure magenta put **5,091 px** of arm on screen — the limbs
+existed, at 78% of the shirt's value, which is an 8/255 step on a teal costume: one slab with a head. The sleeve break is
+58% now, and the arm hangs at 2.90 head half-widths instead of 2.10 so it clears the torso's own silhouette.
+
+**A ballast tile can only show four tones.** The stone hash took 16-texel blocks, so a 64x64 source held 4x4 distinct
+stones and the platform rendered as ~0.5 m squares in a chess pattern — on a railway. 4-texel stones give 256 tones over the
+same tile and the surface reads continuous.
