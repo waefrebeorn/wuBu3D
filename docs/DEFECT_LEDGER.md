@@ -437,3 +437,26 @@ centimetres down, with its pitch written as **zero** — under this rig an unrot
 shoe would transform about the ankle and stay level. Then re-weight the shoe island (the bottom 10 % of vertices, which
 `film_cast_body` already binds rigidly to the foot joint) to `sole`. Turning the walk on before that replaces a skating
 walk with a shoe that flies off the leg.
+
+## The crowd has one caller, and no shipped film reaches it
+
+Reference 11 (`@averyrunsai`, 11 shots, 1.97 s mean, in band on luma/p95/saturation) gets its scale from **ranks of twenty
+figures behind a hero**. Reaching for the engine equivalent found this: `film_street_crowd()` has exactly **one** caller,
+`film_street_city.c:489`, and no shipped film reaches that branch. Measured, not assumed — `WU_CROWD_N=24` was set with a
+debug line inside the massing loop:
+
+| film | crowd_massing printed |
+|---|---|
+| thelamphill | nothing |
+| thegreen | nothing |
+
+so the function never ran; an earlier "the crowd costs 2x frame time" reading was noise on a frame that had no crowd in it.
+
+**What was added:** `film_crowd_massing()` — N figures in ranks, positions and tints from a hash so the crowd is identical
+on every frame and every rebuild, drawn only when `WU_CROWD_N` is set. It is wired at the end of `film_street_crowd()`, i.e.
+wherever the existing crowd already runs, and it is byte-identical when the variable is unset.
+
+**What is left:** the crowd is reachable only from the set that calls `film_street_crowd`, which no film uses. Wiring the
+ranks into the platform/hill branch is a set-building job, not a switch: `film_street.c`'s `after_practicals` block is
+where the sets our films actually use get dressed. Until that is done, "the film has a crowd" is a claim this tree cannot
+support.

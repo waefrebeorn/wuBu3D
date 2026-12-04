@@ -235,4 +235,43 @@ void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
         npc_seated(f, cam, t, bench_x - 0.42f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.55f, 0.30f, 0.55f }, GY, seat_top);
         npc_seated(f, cam, t, bench_x + 0.48f, bench_z + 0.60f, 0.0f, (const float[3]){ 0.30f, 0.45f, 0.62f }, GY, seat_top);
     }
+    {
+        static int cn = -1;
+        if (cn < 0) { const char *e = getenv("WU_CROWD_N"); cn = e ? atoi(e) : 0; if (cn < 0) cn = 0; }
+        /* BEHIND THE LEAD, NOT BEHIND THE CAMERA. z0 -9 put every rank on the far side of the lens -- 24 figures drew, doubled the
+               frame time, and none was in shot. The lead stands at z ~3 and the lens sits in front of him, so the ranks belong at
+               positive z, walking away in rows. */
+        if (cn > 0) film_crowd_massing(f, cam, t, GY, cn, 6.2f, 0.2f, 1.30f, -1.5f, 3.14159265f);
+    }
+}
+
+/* CROWD MASSING -- ranks of figures behind the lead, which is how reference 11 gets its scale.
+ *
+ * Measured from @averyrunsai (720x1280, 30 fps, 21.667 s, 11 shots at 1.97 s mean): its wides put twenty-plus figures in
+ * ranks behind a hero and it never asks one figure to carry a wide. This file's crowd was ten hand-placed citizens dressed
+ * into a pavement -- good for a street, useless for a battle, and unreachable from a document because every position is a
+ * literal.
+ *
+ * Count comes from WU_CROWD_N so the cost and the look can be measured before anything in a film changes: unset or 0 draws
+ * nothing and the frame is byte-identical to what it was.
+ */
+void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float z0, float x0,
+                        float spacing, float dz, float yaw)
+{
+    if (count <= 0) return;
+    { static int said = 0; if (!said && getenv("WU_CROWD_DEBUG")) { said = 1;
+        fprintf(stderr, "crowd_massing: %d figures at z0 %.2f x0 %.2f\n", count, (double)z0, (double)x0); } }
+    /* A hash, not rand(): the ranks have to be identical on every frame and in every rebuild or the crowd boils. */
+    for (int i = 0; i < count; ++i) {
+        const int row = i / 8, col = i % 8;
+        const unsigned h = (unsigned)i * 2654435761u;
+        const float jx = (float)((h >> 8) & 255) / 255.0f - 0.5f;      /* +-0.5 body widths of slop */
+        const float jz = (float)((h >> 16) & 255) / 255.0f - 0.5f;
+        const float px = x0 + ((float)col - 3.5f) * spacing + jx * 0.35f;
+        const float pz = z0 - (float)row * dz + jz * 0.5f;
+        const float tint[3] = { 0.22f + 0.55f * (float)((h >> 4) & 15) / 15.0f,
+                                0.22f + 0.55f * (float)((h >> 12) & 15) / 15.0f,
+                                0.22f + 0.55f * (float)((h >> 20) & 15) / 15.0f };
+        npc_at(f, cam, t, px, pz, yaw, tint, gy, 0.0f);
+    }
 }
