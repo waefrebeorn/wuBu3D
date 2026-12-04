@@ -86,7 +86,25 @@ single shot is on screen long enough to need a camera move.
   are behind `WU_TEXFILT=1` and off by default — the content was fixed by making the texture low-frequency instead.
 - Shadow map: **256** and 1024 are visually identical on this content (8.3 s vs 9.1 s), so 256 stays.
 
-## 5. House rules this repository runs on
+## 5. Two gates are now C, and the parser bugs that took
+
+`tools/hdrcheck.c` replaces `tools/header_check.py` and `tools/scriptcheck.c` replaces `tools/toon_script_check.py`;
+`make headers` and `make script_gate` call the C binaries. Both were run against their Python originals and return the
+**same verdict**: 58 headers compile alone, 11 of 21 script headers clean.
+
+Getting there meant finding three ways a *parser* silently does nothing, each of which had made the gate pass films it
+never examined:
+
+1. `#define TOON_TOTAL ` is **nineteen** characters. Skipping twenty ate the leading digit, so a 12.47 s film measured as
+   2.47 s and every caption in it "ran past the end".
+2. Searching a row for a quote anywhere made **every shot row a caption**, because shot rows carry tag strings ("WUBU
+   [NPC 8]") far to the right — a header with 41 shots reported "no TOON_SHOT rows".
+3. Accepting any float as a duration counted an unrelated array — **3508 s of "shots" in a 59.72 s film**.
+
+A gate that skips rows is worse than no gate: it reports clean. Every one of these was found by running the C tool and
+the Python tool side by side and diffing the output line by line.
+
+## 6. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.

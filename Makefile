@@ -535,11 +535,6 @@ film2: $(OBJS)
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c $(SHIP_OBJS) -lm
 
-film4: $(OBJS)
-	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film4_script.h"' -o film4 $(TOONSRC) tools/film_sets.c tools/film_street.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
-	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast_body.c tools/film_gait.c \
-	      tools/film_framing.c $(SHIP_OBJS) -lm
-
 # film4: the standard-gauge explainer — the myth is the hook, the mechanism is the film.
 .PHONY: film4
 film4: $(OBJS)
@@ -846,8 +841,8 @@ pedantic:
 # Every header must compile alone: a header that only works after something else was included makes every consumer
 # carry an invisible include order. The negative control (a header using V3 with no wu_math.h) proves the check fails.
 .PHONY: headers
-headers:
-	@python3 tools/header_check.py
+headers: bin/hdrcheck
+	@bin/hdrcheck
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
@@ -927,6 +922,12 @@ framingctl: film2
 .PHONY: run example clean regenerate pedantic headers check
 
 # cutscan -- measure reference films without ffmpeg's scene filter, which is loud about being wrong only at INFO level.
+bin/hdrcheck: tools/hdrcheck.c
+	$(CC) $(CFLAGS) -o bin/hdrcheck tools/hdrcheck.c -lm
+
+bin/scriptcheck: tools/scriptcheck.c
+	$(CC) $(CFLAGS) -o bin/scriptcheck tools/scriptcheck.c -lm
+
 cutscan: tools/cutscan.c
 	$(CC) $(CFLAGS) -o bin/cutscan tools/cutscan.c -lm
 
