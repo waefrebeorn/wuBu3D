@@ -201,6 +201,16 @@ void film_post_rain(Frame *f, double t, float amount)
         yy = fmodf(yy, (float)h + 2.0f * len) - len;                      /* wrap above the frame */
         float dx = -0.20f * len;                                          /* slant: wind from the left */
         float alpha = 0.40f;                                              /* per streak, over the graded RGB */
+        /* RAIN DREW THROUGH THE ACTOR. Every streak was composited over the finished frame with one alpha, so a drop
+           five metres behind a man two metres from the lens was painted across his face: measured on notforme's contact
+           sheet, the streaks crossed the subject at the same brightness as the streaks in open air, which reads as a
+           filter over the picture rather than weather in the world. The frame already carries the raster's depth buffer
+           (f->zb, smaller = nearer, cleared to 1e30), so a drop has a depth and a pixel nearer than the drop rejects it.
+           The depth also sets the alpha, because the far field of drops is not as bright as the near field -- that is
+           what turns a flat veil into a volume. */
+        uint32_t h4 = rain_hash((uint32_t)i * 1103515245u + 12345u);
+        float depth = 1.5f + 40.0f * ((float)(h4 >> 8) / 16777216.0f) * ((float)(h4 >> 8) / 16777216.0f);
+        alpha = 0.46f - 0.26f * (depth / 41.5f);                          /* near drops brighter, far drops dimmer */
         for (float s2 = 0.0f; s2 < len; s2 += 1.0f) {
             float px = x + dx * (s2 / len);
             float py = yy + s2;
@@ -208,6 +218,10 @@ void film_post_rain(Frame *f, double t, float amount)
             if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
             float taper = 1.0f - fabsf(s2 / len - 0.5f) * 1.4f;           /* bright middle, soft ends */
             if (taper <= 0.0f) continue;
+            if (f->zb) {
+                const float zscene = f->zb[(size_t)iy * (size_t)w + (size_t)ix];
+                if (zscene > 0.0f && zscene < depth) continue;            /* the scene is in front of this drop */
+            }
             float a2 = alpha * taper;
             uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * 3];
             q[0] = (uint8_t)((float)q[0] * (1.0f - a2) + 236.0f * a2);

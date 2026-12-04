@@ -1068,3 +1068,19 @@ nobody read its output.
 `film_sets.c` is 625 lines of a single `film_build_set()` switch -- the same shape `film_street` was already split out of
 (city/sky/crowd/props/dress). The split is scheduled; it is a refactor of the code path every film renders through, so it
 does not belong in the middle of a six-film render chain.
+
+## Rain was drawn through the actor
+
+On NOT FOR ME's contact sheet (ten frames across 38 s) the streaks cross the character's face at the same brightness as the
+streaks in open sky behind him. One alpha, one pass, no depth test: a drop five metres behind a man two metres from the lens
+was painted on top of him, and the result reads as a filter over the picture rather than weather in a street.
+
+The frame already carries the raster's depth buffer (`f->zb`, smaller = nearer, cleared to 1e30). `film_post_rain` now
+gives each streak a depth in 1.5-41.5 m (squared distribution, so most drops are far) and rejects a streak pixel where the
+scene is nearer than the drop, with the alpha scaled by depth (0.46 near, 0.20 far). Sources and reasoning:
+`docs/research/RAIN_DEPTH.md` (Lagarde on depth-map-driven rain and splashes, fxguide's rain section, the screen-space
+rain write-ups that all depth-test).
+
+Status: written and built, **not yet seen in a rendered frame.** Rebuilding notforme for a single-frame probe costs about
+twelve minutes on this box because the shot planner reframes all sixteen shots before it renders one, and it was stealing
+CPU from the render chain, so it was killed and queued. The first film the chain builds after this change is the test.
