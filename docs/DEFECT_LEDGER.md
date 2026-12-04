@@ -361,3 +361,14 @@ timetable is the only practical within 3 m of the standing mark, so it is the on
 **Wrong turn, recorded:** I cut the head's albedo to 74% believing it clipped to white. It does not — sampled at full frame
 the head is (87,74,82), dark, and the "white metal" was a 300 px crop upscaling a small bright patch of cap. Reverted; the
 darkness was the rig's, not the material's.
+
+## Added: a signed score badge, and what it took to make one drawable
+
+Reference 8 holds a white "IQ" plate at the top of frame for a whole clip with a number under it that changes sign across
+cuts. Nothing in this renderer could draw one: the HUD had a tag and a system panel, both fixed strings. `toon_hud_score`
+now draws the plate, the label and a signed number coloured by sign (red below zero, green at zero and up, gold from 1000),
+and `TOON_SCORE[]` carries it as a parallel table next to `TOON_RAIN[]` so nothing positional moves in the shot row.
+
+Two things went wrong on the way and both are the same old disease: the plate was 52 px with the label at 0.30 of its
+height, so the glyphs ran off the top edge of their own plate (fixed: 64 px, label at 0.42); and the compiler refused
+`snprintf` because `toon_hud.c` had never included `<stdio.h>` — it had never formatted a number before.

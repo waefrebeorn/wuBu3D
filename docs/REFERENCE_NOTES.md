@@ -123,3 +123,18 @@ framing the edges, figures in near-black silhouette, and **no caption** — the 
 
 Lesson for this project: a sunset is a palette plus a horizon, not a gradient. The measured numbers are now a named sky
 preset (`"preset": "sunset"` in a film document) rather than a colour picked by eye.
+
+## Reference 8 — `x.com/agbap_s/status/2128285587648004273`
+
+720 x 1280, 30 fps, 684 frames, **22.827 s**, **14 cuts at 0.10** (9 at 0.16, 8 at 0.25) — 1.52 s mean shot, the same beat
+as every other vertical short measured here.
+
+The form is a **running counter**: a white rounded plate reading "IQ: <brain>" is fixed at the top of frame for the whole
+clip and the number under it changes across cuts, **-482, -159, -159, +267, +9126**, colour-coded by sign (red negative,
+green positive) with the last one in gold. The set is one Roblox bedroom — purple bed, teal curtains, a wall poster, a
+night window with stars and a moon, a lit bedside lamp — and the camera does not move: the cuts change what the character
+is doing, not where the lens is. One shot breaks to a black creature standing on a road, which is the punchline.
+
+What it taught the renderer: a score badge is a shot property, not an overlay someone bakes in. `TOON_SCORE[]` is now a
+parallel table next to `TOON_RAIN[]`, and `toon_hud_score` draws the plate, the label and a signed number coloured by sign
+(red / green / gold at 1000+).

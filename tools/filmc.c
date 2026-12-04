@@ -225,6 +225,7 @@ typedef struct {
     int night;               /* 1 = the set is lit for night: no sky, lamps on, the story's own hour */
     int lamp, train_x10, train_two;
     int rain;                /* weather: -1 inherit the document, 0 off, 1 on */
+    int score;               /* running counter badge for this shot, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
 } ShotPlan;
@@ -253,6 +254,7 @@ typedef struct {
     int night;
     int lamp, train_x10, train_two;
     int rain;                /* weather for this shot, resolved at emit time */
+    int score;               /* running counter badge, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
 } Shot;
@@ -778,7 +780,7 @@ static Film *film_load(const char *path)
                 JVal *sp = plan->items[k];
                 ShotPlan *q = &out->plan[k];
                 q->rain = -1;                     /* inherit the document's weather unless stated */
-                { JVal *dv = j_get(sp, "dur"); q->has_dur = (dv && dv->t == J_NUM); q->dur = j_num(sp, "dur", 1.0); }
+                { JVal *dv = j_get(sp, "dur"); q->has_dur = (dv && dv->t == J_NUM); q->dur = j_num(sp, "dur", 1.0); q->score = (int)j_num(sp, "score", 0);}
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
                 q->set = (int)j_num(sp, "set", 0);
@@ -1172,6 +1174,7 @@ static void make_shots(Film *f)
             s->night = q->night;
             s->lamp = q->lamp; s->train_x10 = q->train_x10; s->train_two = q->train_two;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
+            s->score = q->score;
             s->chalk = q->chalk;
             s->yaw_deg = q->yaw_deg;
             /* THE DOCUMENT'S DURATION WAS PARSED AND THEN THROWN AWAY. `q->dur` is read from the shot's own "dur" key
@@ -1332,6 +1335,14 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     fprintf(o, "#define TOON_HAS_RAIN 1\n");
     fprintf(o, "static const int TOON_RAIN[%d] = {", f->nshots);
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].rain);
+    fprintf(o, " };\n\n");
+
+    /* THE RUNNING COUNTER. Reference 8 holds a score badge at the top of every shot and changes the number across cuts;
+       that is the entire joke of the clip and no film could ask for it. A parallel table like rain, so nothing
+       positional moves. */
+    fprintf(o, "#define TOON_HAS_SCORE 1\n");
+    fprintf(o, "static const int TOON_SCORE[%d] = {", f->nshots);
+    for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%d", i ? ", " : " ", f->shots[i].score);
     fprintf(o, " };\n\n");
 
     /* A shot property with no camera meaning, exactly like rain: the woods story needs a chalk mark that is only

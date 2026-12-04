@@ -19,4 +19,11 @@ void toon_hud_panel(Frame *f, const char *line1, const char *line2, const char *
 /* The glitch: bands of rows shifted sideways plus a channel split, deterministic in seed. */
 void toon_hud_glitch(Frame *f, unsigned seed);
 
+/* --- the score badge ---------------------------------------------------------------------------------
+   Reference 8 is a running counter: a white "IQ: <brain>" plate held at the top of frame for the whole clip with the
+   number under it changing sign across cuts -- red when negative, green when positive, gold when it is a joke number.
+   The badge is the whole joke of that clip and nothing in this renderer could draw one. `score` is signed; the colour
+   follows the sign, and the sign is always printed so a "+" is not mistaken for a typo. */
+void toon_hud_score(Frame *f, const char *label, int score);
+
 #endif

@@ -762,6 +762,14 @@ int main(int argc, char **argv)
         }
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));
+#ifdef TOON_HAS_SCORE
+        /* THE RUNNING COUNTER. Reference 8 keeps a score badge at the top of frame for the whole clip; the number is a
+           shot property, so it is a parallel table like weather rather than a column in the shot row. */
+        if (fr.shot < (int)(sizeof TOON_SCORE / sizeof TOON_SCORE[0])) {
+            int sc = TOON_SCORE[fr.shot];
+            if (sc) toon_hud_score(&f, "IQ", sc);
+        }
+#endif
 
         /* TITLES. Moved to toon_titles.c (item 25): the caption line, the nametag plates and the diagnostic
            panel. The references carry no plates and no panel, but the positioning lived in this loop; the device

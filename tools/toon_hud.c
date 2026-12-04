@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* toon_hud.c - see toon_hud.h. Screen-space overlays: a nametag, a system panel, a glitch tear.
 
 Each is drawn into a small RGB scratch buffer and blitted over the finished frame, after the tonemap, the way the
@@ -99,4 +100,30 @@ void toon_hud_glitch(Frame *f, unsigned seed)
         if (((h >> 21) & 7) == 0)
             for (int x = 1; x < f->w - 1; ++x) row[x * 3] = row[(x + 2) * 3];
     }
+}
+
+void toon_hud_score(Frame *f, const char *label, int score)
+{
+    if (!f || !f->rgb) return;
+    /* 224x64, label at 0.42: at 52 px with the label at 0.30 the glyphs ran off the top edge of their own plate. */
+    const int W2 = 224, H2 = 64;
+    static uint8_t buf[224 * 64 * 3];
+    const int cx = f->w / 2, cy = (int)(0.055f * (float)f->h);
+    for (int i = 0; i < W2 * H2 * 3; i += 3) { buf[i] = 250; buf[i + 1] = 250; buf[i + 2] = 252; }
+    for (int x = 0; x < W2; ++x)
+        for (int y = 0; y < 3; ++y) {
+            int a = (y * W2 + x) * 3, b = ((H2 - 1 - y) * W2 + x) * 3;
+            buf[a] = buf[a + 1] = buf[a + 2] = 18;
+            buf[b] = buf[b + 1] = buf[b + 2] = 18;
+        }
+    const uint8_t ink[3] = { 12, 12, 14 }, clear[3] = { 250, 250, 252 };
+    text_face_to_buffer(buf, W2, H2, label ? label : "IQ", 0.42f, 26.0f, ink, clear, 0);
+    blit(f, buf, W2, H2, cx - W2 / 2, cy - H2 / 2);
+    char num[32];
+    snprintf(num, sizeof num, "%+d", score);
+    /* gold from 1000 up: the reference goes red, green, then a number so large the colour has to change again. */
+    static const uint8_t red[3] = { 226, 62, 74 }, green[3] = { 46, 190, 96 }, gold[3] = { 240, 178, 38 };
+    const uint8_t *col = score >= 1000 ? gold : (score >= 0 ? green : red);
+    static const uint8_t out[3] = { 10, 10, 12 };
+    text_face_draw(f, num, 0.100f, 0.040f * (float)f->h, col, out, 3);
 }
