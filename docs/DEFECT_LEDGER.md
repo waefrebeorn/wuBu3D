@@ -372,3 +372,22 @@ and `TOON_SCORE[]` carries it as a parallel table next to `TOON_RAIN[]` so nothi
 Two things went wrong on the way and both are the same old disease: the plate was 52 px with the label at 0.30 of its
 height, so the glyphs ran off the top edge of their own plate (fixed: 64 px, label at 0.42); and the compiler refused
 `snprintf` because `toon_hud.c` had never included `<stdio.h>` — it had never formatted a number before.
+
+## Measured: the ballast footprint is 25 texels per pixel, and tap-averaging cannot fix that
+
+Added `tex_sample_avg` and a per-row footprint measurement in `tex_tri`: the rasteriser walks the row once to find its first
+and last covered pixel, evaluates u,v at both ends (and one scanline down, because on a receding floor the COLUMN step is the
+one that covers texels and the row step is tiny), and asks the sampler for a box over that footprint.
+
+What the instrument says, and it is the useful result: the ballast's footprint is **up to 25 texels per pixel**. A 4-tap box
+over a 25-texel span covers **16% of the area**, so it costs **15% of frame time** (4.5 s vs 3.9 s on one frame) and leaves
+the image unchanged — measured sd 25.1 vs 25.2 before and after, twice, with two different foot-print rules.
+
+**Conclusion: tap-averaging is the wrong answer to this.** A 25-texel footprint needs a mip pyramid, where the reduction is
+precomputed once instead of re-averaged 16 times per pixel. The capability is kept behind `WU_TEXFILT=1` as the comparison
+baseline for that work and is **off by default**; with it off the frame is **byte-identical** to the pre-change render
+(md5 4899d6509191fbb4b68b3f306ed61d77 on both), which is how a switch should behave.
+
+Two implementation faults found and recorded: the first version took a tap COUNT and stepped one texel per tap, so the blur
+never spanned the footprint at all and the render came back identical; and the first footprint rule measured only the row
+direction, which on a grazing floor is the direction that is nearly constant.

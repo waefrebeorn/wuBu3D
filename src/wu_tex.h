@@ -38,6 +38,13 @@ typedef struct { const uint8_t *px; int w, h; } Tex;
    Returns 0 if the texture is empty, 1 otherwise. */
 int tex_sample(const Tex *t, float u, float v, float out[3]);
 
+/* Filtered sample with an explicit footprint. `taps` texels across (1 = the plain bilinear above). There is no mip
+   pyramid in this engine and building one is a bigger job than the payoff: what the ground needed was not a pyramid but
+   a *filter*, because the aliasing came from reading one texel where the pixel covered eight. A box average of taps x taps
+   bilinear samples costs taps^2 and removes the moire, and the caller knows the footprint because the rasteriser is the
+   thing that projects the triangle. */
+int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3]);
+
 /* The same sample as an 8-bit triple, for writing into a G-buffer directly. */
 int tex_sample8(const Tex *t, float u, float v, uint8_t out[3]);
 

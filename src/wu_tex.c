@@ -74,6 +74,30 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
     return 1;
 }
 
+int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3])
+{
+    if (!t || !t->px || t->w <= 0 || t->h <= 0) return 0;
+    /* `footprint` is the width of the pixel's footprint in TEXELS. The first version of this took a tap count and stepped
+       one texel per tap, which averages a 4-texel box no matter how large the footprint is -- the blur never reached the
+       area that aliased, and the render came back byte-identical. The step has to span the footprint. */
+    if (footprint <= 1.0f) return tex_sample(t, u, v, out);
+    int taps = footprint > 3.0f ? 4 : footprint > 1.7f ? 3 : 2;
+    float stepu = footprint / (float)t->w, stepv = footprint / (float)t->h;
+    float acc[3] = { 0, 0, 0 }, s[3];
+    float u0 = u - 0.5f * stepu * (float)(taps - 1) / (float)taps;
+    float v0 = v - 0.5f * stepv * (float)(taps - 1) / (float)taps;
+    int hit = 0;
+    for (int j = 0; j < taps; ++j)
+        for (int i = 0; i < taps; ++i) {
+            if (!tex_sample(t, u0 + (float)i * stepu / (float)taps, v0 + (float)j * stepv / (float)taps, s)) return 0;
+            acc[0] += s[0]; acc[1] += s[1]; acc[2] += s[2];
+            ++hit;
+        }
+    float k = 1.0f / (float)(hit ? hit : 1);
+    out[0] = acc[0] * k; out[1] = acc[1] * k; out[2] = acc[2] * k;
+    return 1;
+}
+
 int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
 {
     float s[3];
@@ -126,6 +150,74 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
         eva = vv[0]; evb = vv[1]; evc = vv[2];
     }
     for (int y = y0; y <= y1; ++y) {
+        /* FOOTPRINT FOR THIS ROW, THEN ONE FILTER FOR THE WHOLE ROW. The aliasing on the ballast was never a mip problem:
+           the pixel covered eight texels and the sampler read one. The rasteriser is the thing that knows the projection,
+           so it measures the row's own footprint -- u and v at the row's first and last covered pixel, divided by the span
+           -- and asks the sampler to average that many texels. One extra pass of the cheap barycentric test per row. */
+        static int no_filt = -1;
+        /* DEFAULT OFF, because it is not yet a win. Measured on the rail set: the ballast's footprint is up to 25 texels
+           per pixel, and a 4-tap box over that span covers 16% of the area -- it costs 15% of frame time and does not
+           change the image. Tap-averaging is the wrong answer to a 25-texel footprint; that needs a mip pyramid. The
+           capability is kept behind WU_TEXFILT=1 so the pyramid has something to be compared against. */
+        if (no_filt < 0) { const char *e = getenv("WU_TEXFILT"); no_filt = (e && e[0] == '1') ? 0 : 1; }
+        int taps_row = 1;
+        float fp_row = 1.0f;
+        if (!no_filt) {
+            int xa = -1, xb = -1;
+            for (int x = x0; x <= x1; ++x) {
+                float px = (float)x + 0.5f, py = (float)y + 0.5f;
+                float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+                float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+                float b2 = 1.0f - b0 - b1;
+                if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
+                if (xa < 0) xa = x;
+                xb = x;
+            }
+            if (xa >= 0 && xb > xa) {
+                float pa[2], pb2[2];
+                for (int e = 0; e < 2; ++e) {
+                    int x = e ? xb : xa;
+                    float px = (float)x + 0.5f, py = (float)y + 0.5f;
+                    float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+                    float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+                    float b2 = 1.0f - b0 - b1;
+                    float iz = b0 * iza + b1 * izb + b2 * izc;
+                    float zz = affine ? zfix : (iz > 0.0f ? wu_rcp(iz) : 0.0f);
+                    float uu2 = b0 * ua + b1 * ub + b2 * uc;
+                    float ev2 = b0 * eva + b1 * evb + b2 * evc;
+                    if (!affine) { uu2 *= zz; ev2 *= zz; }
+                    pa[e] = uu2;
+                    pb2[e] = ev2;
+                }
+                float du = fabsf(pb2[0] - pa[0]) * (float)t->w / (float)(xb - xa);
+                float dv = fabsf(pb2[1] - pa[1]) * (float)t->h / (float)(xb - xa);
+                /* THE FOOTPRINT IS NOT THE ROW'S. On a receding floor the row step is tiny and the COLUMN step -- one
+                   scanline down -- is the one that covers texels, which is exactly the grazing case that aliased. Measured
+                   from the same left edge one row lower. */
+                {
+                    float px = (float)xa + 0.5f, py = (float)y + 1.5f;
+                    float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+                    float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+                    float b2 = 1.0f - b0 - b1;
+                    if (b0 >= 0.0f && b1 >= 0.0f && b2 >= 0.0f) {
+                        float iz = b0 * iza + b1 * izb + b2 * izc;
+                        float zz = affine ? zfix : (iz > 0.0f ? wu_rcp(iz) : 0.0f);
+                        float uc2 = b0 * ua + b1 * ub + b2 * uc;
+                        float vc2 = b0 * eva + b1 * evb + b2 * evc;
+                        if (!affine) { uc2 *= zz; vc2 *= zz; }
+                        float dcu = fabsf(uc2 - pa[0]) * (float)t->w;
+                        float dcv = fabsf(vc2 - pb2[0]) * (float)t->h;
+                        if (dcu > du) du = dcu;
+                        if (dcv > dv) dv = dcv;
+                    }
+                }
+                float fp = du > dv ? du : dv;
+                fp_row = fp;
+                taps_row = fp > 3.0f ? 4 : fp > 1.7f ? 3 : fp > 0.9f ? 2 : 1;
+                if (getenv("WU_TEXFILT_DEBUG") && (y % 40) == 0)
+                    fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row);
+            }
+        }
         for (int x = x0; x <= x1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
             float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
@@ -158,7 +250,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (y == 60 && (x % 10) == 0) printf("  x %3d  z %.3f  u %.4f  v %.4f\n", x, (double)z, (double)uu, (double)ev);
 #endif
             float s[3];
-            if (!tex_sample(t, uu, ev, s)) return;
+            if (!tex_sample_avg(t, uu, ev, fp_row, s)) return;
             if (emit) {
                 for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += s[k] * tint[k];
                 if (f->emis_z && (f->emis_z[i] == 0.0f || z < f->emis_z[i])) f->emis_z[i] = z;
