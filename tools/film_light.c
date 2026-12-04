@@ -119,7 +119,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         glow_clear(f);
         /* rig_add's falloff is 1/(1+d^2) un-normalised — a light 11 m up at strength 2.2 contributes 0.018 — so the sun is
            the preset's key, which normalises at its working distance. */
-        rig_three_point(rig, v3(3.0f, 7.5f, -3.5f), 9.0f, 2.6f,
+        rig_three_point(rig, v3(3.0f, 7.5f, -3.5f), 9.0f, 2.0f,
                         v3(1.00f, 0.96f, 0.86f),    /* sunlit */
                         v3(0.72f, 0.82f, 1.00f),    /* sky fill */
                         v3(0.90f, 0.88f, 0.80f));

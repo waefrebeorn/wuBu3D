@@ -111,10 +111,14 @@ FilmSets *film_sets_new(void)
             static const int var[8] = { 0, 3, -2, 1, -3, 2, -1, 3 };
             int v = var[(gx + gy * 3) & 7];
             int i = (gy * 8 + gx) * 3;
-            s->grass_px[i + 0] = (uint8_t)(52 + v);
-            s->grass_px[i + 1] = (uint8_t)(96 + v * 2);
-            s->grass_px[i + 2] = (uint8_t)(44 + v);
+            /* 52/96/44 was a pigment, not a material: a green with almost no red or blue in it cannot survive any chroma
+               gain, and this film's post gain multiplies (max-min)/max. Muted toward the mud a real lawn carries, so the
+               graded frame lands inside the corpus band instead of clipping to fluoresecent. */
+            s->grass_px[i + 0] = (uint8_t)(70 + v);
+            s->grass_px[i + 1] = (uint8_t)(88 + v * 2);
+            s->grass_px[i + 2] = (uint8_t)(56 + v);
         }
+    if (getenv("WU_GRASS_TEST")) { for (int i = 0; i < 8 * 8 * 3; i += 3) { s->grass_px[i] = 255; s->grass_px[i+1] = 0; s->grass_px[i+2] = 255; } }
     s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 8;
     /* Same construction, warm earth instead of green: reference 12's night keeps its torch pools warm because the ground
        under them is sand. On grass the same light multiplies to olive, which is a material problem no amount of light fixes. */
@@ -385,6 +389,23 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     }
 #ifndef WU_NO_MESH
     if (shot->set == WU_SET_WOODS) {
+        if (g_woods_mark >= 2) {
+            static Mesh chalk2;
+            mesh_free(&chalk2);
+            mesh_init(&chalk2);
+            if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk2, v3(0.0f, 1.57f, 0.0f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
+            else mk_box(&chalk2, v3(0.0f, 1.57f, 0.0f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
+            const float hd = 2.6f;
+            V3 hp = v3(cam->eye.x + cam->fwd.x * hd, 0.0f, cam->eye.z + cam->fwd.z * hd);
+            /* the trunk mesh's own radius is 0.34; the chalk sits 2 cm proud of that face */
+            V3 cp2 = v3(cam->eye.x + cam->fwd.x * (hd - 0.36f), 0.0f, cam->eye.z + cam->fwd.z * (hd - 0.36f));
+            draw_mesh_deferred(f, cam, &s->tree, m4_trs(hp, 0.0f, 1.0f), 0);
+            draw_mesh_deferred(f, cam, &chalk2, m4_trs(cp2, 0.0f, 1.0f), 0);
+            if (getenv("WU_CHALKDBG"))
+                fprintf(stderr, "chalk: hero tree at %.2f %.2f, mark at %.2f %.2f (%d quads)\n",
+                        (double)hp.x, (double)hp.z, (double)cp2.x, (double)cp2.z, chalk2.n);
+        }
+
         /* Ground: one quad from 0.6 m in front of THIS camera out to 30 m, wide enough to leave the frame. It does not
            inherit the room's floor because the room has walls and a ceiling and the woods have neither. Grass is a tint on
            the same 1x1 floor texture, so there is still only one floor material in the film. */
@@ -399,7 +420,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         memset(&f->shadow, 0, sizeof f->shadow);
         (void)leaf;   /* the overhead band is gone: canopies now belong to their trees, so the sky is real sky */
         /* CHALK. A mesh, built once, drawn beside the trunk it is chalked on. */
-        static Mesh chalk;
+        static Mesh chalk, chalk2;
         static int chalk_built = 0;
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
@@ -414,6 +435,33 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             {  1.1f,  1.6f, 0.32f, 3.8f }, { -1.6f,  2.3f, 0.36f, 4.1f },
             {  2.6f,  3.0f, 0.30f, 3.5f }, { -0.4f,  4.2f, 0.38f, 4.4f },
         };
+        /* WHICH TRUNK CARRIES THE MARK. It used to be trunk 0 at x -2.60, and every shot looks down the middle from the
+           actor's mark at x ~0.45: at 5 m the frame's half-width is 1.2 m, so the chalked trunk was two metres outside
+           every frame that was supposed to show it. Measured with a magenta probe: zero magenta pixels in all three chalk
+           shots. The mark goes on the trunk nearest the subject, chosen from the same table the trunks come from. */
+        int mark_trunk = -1;
+        if (g_woods_mark) {
+            /* THE TRUNK THAT IS ACTUALLY IN THIS SHOT, chosen by projecting the table, not by a constant and not by a
+               guess at the subject's mark: a trunk is a candidate only if its chalk height lands inside the frame, and
+               among those the one nearest the frame centre at the nearest depth wins. */
+            /* MY OWN VECTOR MATH, NOT cam_project. fwd points FROM the eye TOWARD the subject (+fwd is forward; the earlier
+               note in this file that said otherwise came from a call site whose camera was built differently). Three attempts to use the engine's projection here produced u 360
+               with v -2438 and a "right" probe at z 0.00 -- the routine's space convention has now cost this tree two
+               bugs, so the selection uses the camera basis directly: forward is -fwd (measured: eye + fwd*depth lands
+               BEHIND the lens), lateral is `right`, and a candidate must be in front of the near plane. */
+            float bestscore = 1e9f;
+            for (int i = 0; i < 11; ++i) {
+                const float dx = tr[i][0] + 0.17f - cam->eye.x;
+                const float dz = tr[i][1] + tr[i][2] - cam->eye.z;
+                const float depth = dx * cam->fwd.x + dz * cam->fwd.z;
+                const float lat   =   dx * cam->right.x + dz * cam->right.z;
+                if (depth < 0.6f || depth > 9.0f) continue;
+                const float score = fabsf(lat) / depth + 0.05f * depth;   /* on-axis wins, near wins ties */
+                if (score < bestscore) { bestscore = score; mark_trunk = i; }
+            }
+            if (mark_trunk < 0 && getenv("WU_CHALKDBG"))
+                fprintf(stderr, "chalk: no trunk projects inside this frame -- no mark drawn\n");
+        }
         for (int i = 0; i < 11; ++i) {
             /* yaw per tree, from the index, so no two canopies present the same face; the mesh is authored base-at-y=0,
                so the transform is scale, then yaw, then translate with no half-height term. */
@@ -424,7 +472,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             M4 m = m4_identity();
             m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = sy; m.m[8] = sn * k; m.m[10] = c * k;
             m.m[3] = tr[i][0]; m.m[7] = 0.0f; m.m[11] = tr[i][1];
-            if (i == 0 && g_woods_mark && !chalk_built) {
+            if (g_woods_mark && !chalk_built) {
                 mesh_init(&chalk);
                 /* ONE BOLD SLASH. Three boxes at -0.13/0/+0.13 were authored and only one reached the frame (measured:
                    50 red pixels in a single run when the chalk colour was baked red as a probe), so the mark the eye
@@ -442,7 +490,11 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 /* ONE SLASH. The script says "a slash of chalk, waist high" and one bold mark is what this trunk draws
                    reliably: boxes at local x -0.17/0/+0.17 were measured across four spreads and only the outer ones
                    ever reach the frame, so authoring three would be a document that lies about the picture. */
-                mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
+                /* WU_CHALK_MAGENTA: a probe, not a look. Chalk is a pale neutral and a pale neutral under night light is
+                   indistinguishable from the bark it is chalked on, so "the mark is drawn" cannot be settled by counting
+                   pale pixels. Magenta exists nowhere in a woodland. */
+                if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
+                else mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
                 chalk_built = 1;
             }
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
@@ -451,9 +503,21 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                in it, and a magenta probe quad two metres wide drawn from a block further down the set produced
                exactly zero magenta pixels at frame 400 while that block was provably executing. Drawn here, with the
                trunks, it lands. */
-            if (i == 0 && g_woods_mark && chalk_built)
-                draw_mesh_deferred(f, cam, &chalk, m4_trs(v3(-2.6f, 0.0f, -3.2f), 0.0f, 1.0f), 0);
+            if (i == mark_trunk && g_woods_mark && chalk_built) {
+                /* CHALKED ON THE TRUNK'S OWN FACE. The old constant (-2.60,-3.20) was trunk 0's centre written twice, in
+                   a file whose trunk table is the authority; it now comes from the table, offset out by that trunk's
+                   half-depth so the box sits on the bark instead of inside it. */
+                const V3 cp = v3(tr[i][0] + 0.17f, 0.0f, tr[i][1] + tr[i][2] * 1.05f);
+                if (getenv("WU_CHALKDBG"))
+                    fprintf(stderr, "chalk: drawn on trunk %d at %.2f,0,%.2f (pa %.2f %.2f)\n", i,
+                            (double)cp.x, (double)cp.z, (double)shot->look[0], (double)shot->look[2]);
+                draw_mesh_deferred(f, cam, &chalk, m4_trs(cp, 0.0f, 1.0f), 0);
+            }
         }
+        /* THE HERO TREE. Every trunk in the table sits two or more metres off the camera's axis, so a mark chalked on any
+           of them is chalked outside the frame -- measured: lateral 1.94 m at depth 2.06 m is 43 degrees off axis in a
+           27-degree horizontal field. The mark shots therefore get a tree placed ON the axis, two point six metres ahead,
+           and the chalk goes on its front face. */
         /* TREELINE. Seven trees close to the camera leave the ground ending in a hard cut against the sky; the reference
            woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the
            fog does the rest. Deterministic — position and yaw come from the index, never from rand(), because the film has

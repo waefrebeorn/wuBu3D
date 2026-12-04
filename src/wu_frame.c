@@ -38,8 +38,11 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->deferred = deferred;
     f->y0 = 0;
     f->y1 = h;
-    f->shadow.pcf = 1;             /* hard edges unless a caller asks for the filter */
-    f->shadow.pcf_texels = 1.0f;
+    /* SHADOWS GET A PENUMBRA BY DEFAULT. With a single tap the actor's shadow is a straight-edged wedge with no
+       falloff, which under his feet reads as a hole in the floor rather than a shadow -- measured on a zoom crop and
+       the first thing the eye caught. Four taps over 2.5 texels costs a few percent and removes the knife edge. */
+    f->shadow.pcf = 4;
+    f->shadow.pcf_texels = 2.5f;
     for (int i = 0; i < 8; ++i) f->lcol[i] = v3(1.0f, 1.0f, 1.0f);   /* white until a rig says otherwise */
     f->ink_near = 2.5f;            /* inside the close-up range the line carries its full weight */
     f->ink_far = 35.0f;            /* a wide shot's back wall */

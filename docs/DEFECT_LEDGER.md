@@ -611,3 +611,68 @@ That is the honest number to carry: **below the noise floor, somewhere at or und
 2x the frame time" reading stays retracted (it was taken from a frame that had no crowd in it). Measuring it properly needs
 a repeatable harness: fixed frame count, interleaved runs, and enough repetitions to get a confidence interval -- not one
 shot at a time between other work.
+
+## THE MARK has no mark: a mesh that is drawn is not a mesh that renders
+
+`themark` (26.6 s, 15 shots) is a film about a chalk mark on a tree. Shot 9 is the insert that is supposed to show
+it. Measured on the shipped frame 500 and 462:
+
+- `chanmean` on the frame: **R 69.3 / G 206.1 / B 2.28**. Not a "neon green bug" and not a dead blue channel in the
+  renderer -- the blue mean is 2.28 because the frame is the inside of a leaf canopy 1.2 m from the lens, and nothing
+  blue is in it. The earlier reading of the frame as "broken colour" was wrong; `chanmean` is what settled it.
+- `pixcount 240 236 218 tol 22` over the top two thirds: **258 px, bbox y 916..970** -- the caption band. Zero pixels of
+  chalk anywhere in the picture.
+- The chalk mesh is intact at draw time: **6 quads**, corners ±0.026 / ±0.19 / ±0.010, normal (0,0,-1), colour
+  255,0,255 (magenta probe), alpha 255.
+- The chalk is **drawn**: a hero tree placed 2.6 m dead ahead of the camera changes **58.122 %** of the frame
+  (535,651 px, max delta 195) when it is added, while the 6-quad chalk box drawn 0.36 m in front of that same tree
+  changes **0 px** -- `imgdiff` reports the two frames byte-identical above threshold 4, max channel delta 0.
+
+So: same frame, same camera, same call, same moment. A file-loaded tree renders; a `mk_box` mesh does not. That is the
+defect to chase next, and it is not specific to this film -- every `mk_*` primitive in a deferred frame goes through the
+same path, and the mark has been invisible in **all three chalk shots (frames 411, 462, 603) with all eleven trunks
+chalked at once**.
+
+**Lesson.** "The draw call runs" and "pixels changed" are different claims, and only `imgdiff` or `pixcount` can tell
+them apart. This film's mark was declared fixed in an earlier note on the strength of the first claim.
+
+**Two instruments added for it.** `bin/chanmean` (per-channel means + dead-channel verdict, because a channel that
+stops being written reads as a colour cast that luma and saturation both pass) and `bin/pixcount` (pixels within a
+tolerance of a colour, with a bounding box, because "I can see it" and "it is not there" look the same in foliage).
+
+## The street grade ran on every film: THE MARK was a neon-green woodland
+
+`film_post_frame` gained a "daylight grade" written for street footage -- "every street frame was rendered neutral" --
+and nothing gated it. It multiplied every frame by **1.62** and then pushed chroma by **1.42**, on top of the **1.5**
+already spent in `post_process`. On a mid-green albedo that stack drives red and blue negative and the clamps send them
+to zero.
+
+Measured, themark frame 100, before the fix:
+
+- ground pixel after shading **76,133,78**; after finish **98,178,101**; after post **0,237,0**.
+- `pixcount 0 255 0 tol 40`: **192,476 px** -- 21 % of a 720x1280 frame in saturated green; at frame 411 it was
+  **575,846 px (62 %)**.
+- only `themark` was affected, because it is the only **day** film: `thegreen`, `thelamphill` (night woods),
+  `theclosed` (interior) and `streetlight` (night city) measured **0** green pixels.
+
+**The fix is a split, not a deletion**, and that distinction is the whole entry: gating the *gain* off took `thelamphill`
+from 85.9 mean luma to **63.1**, below the 75 floor -- the 1.62 was the exposure the night sets were metered with. So:
+
+- **gain** stays for every set, except day exteriors (a sunlit wood metered **148.3** at 1.62 against a 136 ceiling, and
+  **1.22** puts frames 100 and 500 at 127.3 and 134.0).
+- **chroma** (the 1.42 push and the warm/cool split) is daylight-street only.
+- `pp.saturation` is **1.5** for daylight street, **1.12** elsewhere: a flat 1.5 on a base that is already chromatic
+  clipped the grass to **(10,182,19)** even with the grade gated.
+- the grass albedo itself was 52/96/44 -- a pigment, not a material; **70/88/56** survives a chroma gain.
+
+After: frame 500's saturation went **0.988 -> 0.499** (band 0.34-0.54), frame 100 **0.441**, and `pixcount` green is
+**0 px**. The other five films re-metered unchanged where they should be (`thegreen` 79.6/0.544, `streetlight` 124.1/0.543,
+`thelamphill` 80.0/0.373, `theclosed` 102.4/0.511, `notforme` 77.9/0.430).
+
+**Residual, recorded rather than hidden.** themark frames 30 / 300 / 650 still meter **153.3 / 187.5 / 167.9** mean luma
+(ceiling 136) and **p95 213-221** (ceiling 200). Those are shots that see a lot of open sky over a bright clear, so the
+next lever is coverage in the set (treeline height, canopy) or per-shot exposure in the document -- not the post chain.
+
+**Lesson.** A look that is authored for one set and applied to all of them does not fail loudly; it fails as a colour
+that the meter reads as "in band" while the frame is unshowable. `chanmean` named the dead channel, `pixcount` named the
+area, and only bisecting the pipeline stage by stage (`after finish` vs `after post`) found the pass.

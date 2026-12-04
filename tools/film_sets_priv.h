@@ -92,5 +92,5 @@ void film_street_crowd_lead(V3 p);
 
 /* Ranks of N figures behind a lead: the crowd scale reference 11 measures. WU_CROWD_N, 0 = no change. */
 void film_set_crowd(int n);
-void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float dist0, float dz,
+void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float tm, float dist0, float dz,
                         float spacing, float yaw);

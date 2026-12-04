@@ -139,6 +139,23 @@ static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
     film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.14f, z + 0.72f), v3(0.34f, 0.22f, 0.44f), iron, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.02f, z + 0.72f), v3(0.26f, 0.08f, 0.34f),
                           (const float[3]){ 1.00f, 0.86f, 0.58f }, 1);
+    /* A LAMP WITH NO LIGHT IS A POST. The fixture above is lit as a surface, so at night it renders as a dark box under a
+       bare arm -- measured on the frame: the post terminates in a T-shaped silhouette with nothing bright anywhere on it.
+       The lens is drawn as an EMITTER now (emission is added without a depth write, which is what a lamp needs), and a
+       second, wider and dimmer quad stands in for the halo a wet night puts around a sodium lamp. */
+    {
+        static uint8_t white2[12];
+        if (!white2[0]) for (int i = 0; i < 12; ++i) white2[i] = 255;
+        Tex wt = { white2, 2, 2 };
+        V3 lens[4] = { v3(x - 0.22f, 3.985f, z + 0.40f), v3(x + 0.22f, 3.985f, z + 0.40f),
+                       v3(x + 0.22f, 3.985f, z + 1.04f), v3(x - 0.22f, 3.985f, z + 1.04f) };
+        const float warm[3] = { 1.00f, 0.84f, 0.52f };
+        tex_quad_emit(f, cam, &wt, lens, v3(0, -1, 0), warm, 1);
+        V3 halo[4] = { v3(x - 0.46f, 3.975f, z + 0.16f), v3(x + 0.46f, 3.975f, z + 0.16f),
+                       v3(x + 0.46f, 3.975f, z + 1.28f), v3(x - 0.46f, 3.975f, z + 1.28f) };
+        const float soft[3] = { 0.16f, 0.13f, 0.08f };
+        tex_quad_emit(f, cam, &wt, halo, v3(0, -1, 0), soft, 1);
+    }
     /* bin, because a lamp post on its own looks like a lollipop */
     /* BIN WITH A LID, A BASE AND A SHADOW. As one green box it read as a shipping container standing in the street: no lid,
        no base, and nothing under it. Three boxes and a contact patch read as a bin at any distance. */

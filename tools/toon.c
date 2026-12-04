@@ -589,6 +589,38 @@ int main(int argc, char **argv)
         film_build_set(&f, &c, &drawn_shot, sets, fr.local, sh->dur, glow_gain, NULL, pa, sh->night);
         double pt1 = prof ? wu_now() : 0.0;
 
+        /* THE LENS CAN BE INSIDE THE SET AND NOTHING SAYS SO. themark's mark insert (look target -2.43,1.6,-2.86 at size
+           0.9) put the eye inside a canopy and rendered a frame of pure neon green with a brown slab across it -- a broken
+           shot that no test caught, because every gate looks at luma and geometry counts, not at where the eye ended up.
+           Sample the world-position buffer: if the nearest surface is closer than a near plane, the camera is inside
+           something and the shot is not the shot the document describes. */
+        { static int g_cam_probe[128];
+          if (f.gwp && !g_cam_probe[fr.shot & 127]) {
+              g_cam_probe[fr.shot & 127] = 1;
+              float best = 1e9f; int bu = 0, bv = 0;
+              for (int sy = 1; sy <= 3; ++sy) {
+                  for (int sx = 1; sx <= 3; ++sx) {
+                      const int px = f.w * sx / 4, py = f.h * sy / 4;
+                      const float *w = &f.gwp[((size_t)py * (size_t)f.w + (size_t)px) * 3];
+                      if (w[0] == 0.0f && w[1] == 0.0f && w[2] == 0.0f) continue;    /* sky, nothing written */
+                      const float dx = w[0] - c.eye.x, dy = w[1] - c.eye.y, dz = w[2] - c.eye.z;
+                      const float d = sqrtf(dx * dx + dy * dy + dz * dz);
+                      if (d < best) { best = d; bu = px; bv = py; }
+                  }
+              }
+              if (getenv("WU_CAMPROBE")) {
+                  float cu = 0, cv = 0, cz = 0;
+                  cam_project(&c, cam_view(&c, v3(-2.43f, 1.57f, -2.844f)), &cu, &cv, &cz);
+                  fprintf(stderr, "toon: campobe chalk projects u %.0f v %.0f z %.2f (frame %dx%d)\n",
+                          (double)cu, (double)cv, (double)cz, f.w, f.h); }
+              if (getenv("WU_CAMPROBE"))
+                  fprintf(stderr, "toon: campobe shot %d gwp %d best %.3f m at (%d,%d) eye %.2f %.2f %.2f\n", fr.shot,
+                          f.gwp != NULL, (double)best, bu, bv, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z);
+              if (best < 0.35f)
+                  fprintf(stderr, "toon: shot %d LENS INSIDE GEOMETRY -- nearest surface %.3f m at (%d,%d); this frame is "
+                                  "not the shot the document describes\n", fr.shot, (double)best, bu, bv);
+          } }
+
         float envA = (sh->talker == 1) ? env : 0.0f;
         float envB = (sh->talker == 2) ? env : 0.0f;
         /* A FIGURE THAT TRAVELS AND DOES NOT WALK IS SLIDING FURNITURE. The gait existed -- P_WALK swings the legs
@@ -685,6 +717,17 @@ int main(int argc, char **argv)
         double pt2 = prof ? wu_now() : 0.0;
 
         shade_pass(&f, &c);
+        { const char *e = getenv("WU_ALBDBG");
+          if (e) {
+              int px = 0, py = 0;
+              if (sscanf(e, "%d,%d", &px, &py) == 2 && px >= 0 && py >= 0 && px < f.w && py < f.h) {
+                  const size_t i = (size_t)py * (size_t)f.w + (size_t)px;
+                  fprintf(stderr, "albdbg: (%d,%d) alb %d,%d,%d gnrm %.2f,%.2f,%.2f z %.2f rgb %d,%d,%d\n", px, py,
+                          f.alb[i*3], f.alb[i*3+1], f.alb[i*3+2],
+                          (double)f.gnrm[i*3], (double)f.gnrm[i*3+1], (double)f.gnrm[i*3+2], (double)f.zb[i],
+                          f.rgb[i*3], f.rgb[i*3+1], f.rgb[i*3+2]);
+              }
+          } }
         toon_ink_interior(&f);
         double pt3 = prof ? wu_now() : 0.0;
 
@@ -694,10 +737,28 @@ int main(int argc, char **argv)
         memset(&fq, 0, sizeof fq);
         fq.fl = NULL; fq.t = t; fq.cam = &c; fq.fps = FPS;
         film_finish_frame(&f, &fq);
+        { const char *e = getenv("WU_ALBDBG");
+          if (e) {
+              int px = 0, py = 0;
+              if (sscanf(e, "%d,%d", &px, &py) == 2 && px >= 0 && py >= 0 && px < f.w && py < f.h) {
+                  const size_t i = (size_t)py * (size_t)f.w + (size_t)px;
+                  fprintf(stderr, "albdbg: after finish (%d,%d) rgb %d,%d,%d\n", px, py,
+                          f.rgb[i*3], f.rgb[i*3+1], f.rgb[i*3+2]);
+              }
+          } }
         double pt4 = prof ? wu_now() : 0.0;
 
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
         film_post_frame(&f, lin, RW, RH, sh->set, sh->night, sh->expo, (unsigned)(fr.shot * 31 + fr.frame));
+        { const char *e = getenv("WU_ALBDBG");
+          if (e) {
+              int px = 0, py = 0;
+              if (sscanf(e, "%d,%d", &px, &py) == 2 && px >= 0 && py >= 0 && px < f.w && py < f.h) {
+                  const size_t i = (size_t)py * (size_t)f.w + (size_t)px;
+                  fprintf(stderr, "albdbg: after post (%d,%d) rgb %d,%d,%d\n", px, py,
+                          f.rgb[i*3], f.rgb[i*3+1], f.rgb[i*3+2]);
+              }
+          } }
         /* COMPOSITION, measured AFTER the frame is shaded and graded. Six earlier attempts read rgb before shade_pass
            ran, which is why the actor's mean luma came back as exactly 37.0 on every frame of every film -- a constant,
            not a scene. It reads the graded buffer here, before titles and fades, so a caption is not counted as scenery. */

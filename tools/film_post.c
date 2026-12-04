@@ -67,7 +67,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        blur bled it one row into every dark shape below the horizon. Threshold up, strength down: highlights still
        glow, silhouettes stay clean. */
     pp.bloom_threshold = 0.92f;
-    pp.bloom_strength = 0.38f;   /* 1.25/0.30 was tried while chasing the chest dashes; it changed the picture and did not
+    pp.bloom_strength = getenv("WU_NO_BLOOM") ? 0.0f : 0.38f;   /* 1.25/0.30 was tried while chasing the chest dashes; it changed the picture and did not
                                     remove them, so it is reverted rather than kept as an unverified change. */
     pp.bloom_radius = 10;
     pp.grain = 0.006f;
@@ -81,7 +81,11 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
        (0.407) for one point of highlight cost over 1.35, and the rest has to come from albedo -- repainting surface
        colours, which two attempts at (the road constant, the pavement constant) moved by 0.002 between them, so the
        dominant grey is a surface I have not identified yet. That is a census job, not a guess job. */
-    pp.saturation = 1.5f;
+    /* 1.5 IS A STREET VALUE. It was calibrated on asphalt and brick, where the base is near-neutral and the gain buys
+       colour without clipping. On a green woodland a flat 1.5 drives the grass albedo's red and blue to the floor: measured,
+       the ground held at (10,182,19) with the street grade already gated off. Other sets get a gain that respects a base
+       which is already chromatic. */
+    pp.saturation = (!night && (set == WU_SET_CITY || set == WU_SET_RAIL || set == WU_SET_WORKSHOP)) ? 1.5f : 1.12f;
     {
         const char *e = getenv("WU_SAT");
         if (e && *e) pp.saturation = (float)atof(e);
@@ -89,15 +93,21 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     pp.seed = seed;                      /* quantised upstream, or the grain re-rolls on a held frame */
     post_process(lin, w, h, pp);
 
-    /* DAYLIGHT GRADE. Every street frame was rendered neutral, and neutral daylight in a linear tonemap reads as
-       grey-blue: the references are warm — orange brick, gold sun, violet shadow. This is a lift/gamma/gain look
-       applied to linear: warm the highlights, cool and slightly lift the shadows, and add ~15% saturation. It is a
-       grade, not a relight, so it costs one pass over the pixels and no render time. */
-    {
-        for (int p2 = 0; p2 < w * h; ++p2) {
-            /* MEASURED (docs/THE_SAUCE.md): the references sit at mean luma 124-136 and use the full range; my frames measured
-               81-92 after a 1.28 gain. 1.62 is the step that lands in their band. Gain first, then the look. */
-            float r = lin[p2 * 3] * 1.62f, g = lin[p2 * 3 + 1] * 1.62f, b = lin[p2 * 3 + 2] * 1.62f;
+    /* THE CHROMA OF THE STREET GRADE WAS APPLIED TO EVERY FILM. The ×1.62 gain is the exposure lift every set was tuned
+       against -- gating it off took thelamphill from 85.9 mean luma to 63.1, below the 75 floor -- but the 1.42 chroma push
+       and the warm/cool split are authored for daylight asphalt. On a green woodland that stack drove red and blue negative
+       and clamped them to zero: measured on themark frame 100 the ground went from a graded (98,178,101) to (0,237,0), with
+       192,476 pure-green pixels in the frame -- a neon woodland for a film about a chalk mark. Gain for everyone, chroma for
+       the sets it was authored for. */
+    const int daylight_street = !night && (set == WU_SET_CITY || set == WU_SET_RAIL || set == WU_SET_WORKSHOP);
+    /* ONE GAIN CANNOT SERVE A NIGHT ROOM AND A SUNLIT WOOD. 1.62 is what the night and interior sets were metered with
+       (without it thelamphill falls to 63.1, below the 75 floor); a day woodland under a 2.6 key needs less, and at 1.62 it
+       metered 148.3 against a 136 ceiling. Day exteriors get 1.35, everything else keeps the metered 1.62. */
+    const float gain = (!night && set == WU_SET_WOODS) ? 1.22f : 1.62f;
+    if (getenv("WU_POSTDBG")) fprintf(stderr, "post: set %d night %d gain %.2f sat %.2f street %d\n", set, night, (double)gain, (double)pp.saturation, daylight_street);
+    for (int p2 = 0; p2 < w * h; ++p2) {
+        float r = lin[p2 * 3] * gain, g = lin[p2 * 3 + 1] * gain, b = lin[p2 * 3 + 2] * gain;
+        if (daylight_street) {
             float L = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             /* shadow tint: WARM. Cool shadows were the single biggest palette miss: measured against ref22 our frames
                averaged (61,54,67) and (39,35,53) — blue-violet — while the reference's dark tones are (53,47,42) and
@@ -106,21 +116,17 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
             r += 0.030f * sh * (0.400f - r);
             g += 0.030f * sh * (0.356f - g);
             b += 0.030f * sh * (0.316f - b);
-            /* highlight warmth */
-            float hi = L * L;
+            float hi = L * L;                    /* highlight warmth */
             r *= 1.0f + 0.10f * hi;
             g *= 1.0f + 0.03f * hi;
             b *= 1.0f - 0.06f * hi;
-            /* saturation */
-            /* 1.42: measured saturation 0.25 against the references' 0.39-0.42. A 16% push cannot close a 60% gap on a
-               grey-blue base; the contrast has to come from the grade because the albedos are shared with other sets. */
-            r = L + (r - L) * 1.42f;
+            r = L + (r - L) * 1.42f;             /* chroma: 1.42 measured against the references' 0.39-0.42 */
             g = L + (g - L) * 1.42f;
             b = L + (b - L) * 1.42f;
-            lin[p2 * 3] = r < 0.0f ? 0.0f : r;
-            lin[p2 * 3 + 1] = g < 0.0f ? 0.0f : g;
-            lin[p2 * 3 + 2] = b < 0.0f ? 0.0f : b;
         }
+        lin[p2 * 3] = r < 0.0f ? 0.0f : r;
+        lin[p2 * 3 + 1] = g < 0.0f ? 0.0f : g;
+        lin[p2 * 3 + 2] = b < 0.0f ? 0.0f : b;
     }
     post_encode(lin, f->rgb, w * h);
 }

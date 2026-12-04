@@ -952,6 +952,14 @@ bin/hdrcheck: tools/hdrcheck.c
 bin/scriptcheck: tools/scriptcheck.c
 	$(CC) $(CFLAGS) -o bin/scriptcheck tools/scriptcheck.c -lm
 
+bin/pixcount: tools/pixcount.c
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $<
+
+bin/chanmean: tools/chanmean.c
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $<
+
 bin/imgdiff: tools/imgdiff.c
 	$(CC) $(CFLAGS) -o bin/imgdiff tools/imgdiff.c -lm
 
