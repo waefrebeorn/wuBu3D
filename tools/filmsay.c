@@ -17,6 +17,11 @@
  *
  * usage: filmsay <film.json> <work-dir> [--piper dir] [--model file] [--rate 1.0]
  */
+/* strtok_r IS NOT DECLARED BY <string.h> IN STRICT C11. Without a POSIX feature level the compiler meets the name
+   inside a for-init, decides it is an implicitly declared function, and -Wpedantic reports "declaration of non-variable
+   'strtok_r' in for loop initial declaration" -- which is how this file sat failing `make pedantic`, and with it the
+   whole `make check` chain, behind a pointer that looked fine. */
+#define _POSIX_C_SOURCE 200809L
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>

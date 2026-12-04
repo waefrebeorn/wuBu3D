@@ -75,14 +75,22 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         frame_clear(f, 30, 38, 58);      /* the reference night sky is a visible blue-grey, not black: at 9/12/22 the
                                             street read as a void with a face floating in it */
         glow_clear(f);
-        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 1.45f, 0.34f,
+        /* MEASURED, THEN RAISED. The night street as tuned measured 10-26 mean luma across the fifteen night shots of
+           a finished film -- the genre's own band is 75-136, and a phone at arm's length in a lit room cannot read 15.
+           The moon was doing 0.34 of the key's work and the two street lamps were EMISSIVE PROPS, i.e. geometry that
+           glows without lighting anything, so the pavement they stand on got nothing from them. The lamps are lights now
+           (the crosswalk beacons stand at x +-3.60, z -1.70, globes at 2.32 m) and the moon is up to 0.62. */
+        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 1.45f, 0.78f,
                         v3(0.62f, 0.70f, 0.98f),    /* moon */
-                        v3(0.28f, 0.35f, 0.58f),    /* sky */
-                        v3(0.50f, 0.58f, 0.82f));   /* rim from the sky */
-        rig_add(rig, v3(0.0f, -0.5f, -3.0f), 1.60f, v3(0.22f, 0.23f, 0.28f));   /* cold asphalt bounce */
+                        v3(0.34f, 0.42f, 0.68f),    /* sky */
+                        v3(0.56f, 0.64f, 0.88f));   /* rim from the sky */
+        rig_add(rig, v3(0.0f, -0.5f, -3.0f), 1.60f, v3(0.24f, 0.25f, 0.30f));   /* cold asphalt bounce */
+        /* the two street lamps, as lights: warm sodium, close enough to the pavement to pool */
+        rig_add(rig, v3(-3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
+        rig_add(rig, v3( 3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
         f->fogd = 0.004f; f->fogh = 0.05f; f->fogc = v3(0.09f, 0.11f, 0.18f);
-        f->amb_sky      = v3(0.24f, 0.28f, 0.42f);
-        f->amb_ground   = v3(0.14f, 0.14f, 0.18f);
+        f->amb_sky      = v3(0.38f, 0.42f, 0.56f);
+        f->amb_ground   = v3(0.26f, 0.26f, 0.31f);
         f->shadow_floor = 0.35f;
         return rig;
     }

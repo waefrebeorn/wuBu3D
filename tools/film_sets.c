@@ -157,6 +157,13 @@ FilmSets *film_sets_new(void)
 int film_insert_aim(int set, float out[3])
 {
     if (!out) return 0;
+    if (set == WU_SET_WOODS) {
+        /* THE CHALKED TRUNK, BY ITS WORLD POSITION. This function knew only the sign's board, so a woods insert had no
+           aim at all and the framing fell back to the lens's own look point -- which is how an insert of "the mark"
+           came out as a frame of the inside of a trunk. */
+        out[0] = 0.881f; out[1] = 1.15f; out[2] = 2.796f;
+        return 1;
+    }
     if (set == WU_SET_SIGN) {
         /* the board's own corners, averaged: x -1.2..1.6, y 0.55..1.75, z -2.95..-4.05 */
         out[0] = 0.20f; out[1] = 1.15f; out[2] = -3.50f;
@@ -464,8 +471,14 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                the diagonal is a shear in the picture plane: every vertex moves in x by 0.55 of its own height. */
             for (int q = 0; q < chalk2.n; ++q)
                 for (int v = 0; v < 4; ++v) chalk2.q[q].v[v].x += chalk2.q[q].v[v].y * 0.55f;
-            const float hd = 2.6f;
-            V3 hp = v3(cam->eye.x + cam->fwd.x * hd, 0.0f, cam->eye.z + cam->fwd.z * hd);
+            /* THE MARKED TREE IS A PLACE, NOT A DIRECTION. `hd = 2.6 m along the lens's forward`, recomputed every
+               frame, meant the tree the whole film is about followed the camera: every shot got "a trunk two and a half
+               metres ahead", which is why the woods read as wallpaper and why the insert shot pointing at the bark
+               pointed at whatever happened to be in front of the lens that frame. This is the same defect the props had
+               before they were given world coordinates. The tree now stands at a fixed coordinate in front of the
+               actor's marks and the chalk is on the face that looks back at them. */
+            const V3 tree_at = v3(1.15f, 0.0f, 3.05f);
+            V3 hp = tree_at;
             if (getenv("WU_HELPDBG")) {
                 /* which way does cam->fwd actually point? project a point along it and along its negative; view z is
                    positive in front of the lens, so the sign of z answers the question without guessing. */
@@ -482,22 +495,24 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                the trunk's half-depth was 0.36. It is not: the hero mesh is 36 quads and its front surface sits further out,
                so the 5 cm chalk box ended in the plane of the bark and lost every depth test -- 0 magenta pixels at every
                width from 5 cm to 40 cm. The offset is now measured from the mesh itself, plus 3 cm of clearance. */
+            /* the face that looks back at the marks (they sit around x 0.05..0.45, z 1.5..2.9) */
+            float nx = 0.25f - tree_at.x, nz = 2.20f - tree_at.z;
+            { const float nl = sqrtf(nx * nx + nz * nz); if (nl > 1e-6f) { nx /= nl; nz /= nl; } }
             float tree_front = 0.0f;
             for (int q = 0; q < s->tree.n; ++q)
                 for (int v = 0; v < 4; ++v) {
-                    const float dz = cam->fwd.x * s->tree.q[q].v[v].x + cam->fwd.z * s->tree.q[q].v[v].z;
-                    if (dz > tree_front) tree_front = dz;      /* furthest toward the lens, in metres along fwd */
+                    const float dn = s->tree.q[q].v[v].x * nx + s->tree.q[q].v[v].z * nz;
+                    if (dn > tree_front) tree_front = dn;      /* furthest out along that face normal */
                 }
-            const float cd2 = hd - tree_front - 0.03f;
+            const float cd2 = tree_front + 0.03f;
             /* IN THE LENS'S OWN BASIS, HEIGHT INCLUDED. The mark was placed at a fixed y of 1.57 m -- eye height for a
                standing actor -- but this insert looks DOWN at the bark, so a point at 1.57 projected to v -609, six
                hundred pixels above the top edge, and no width from 5 cm to 40 cm ever appeared. The height now comes
                from the camera's own forward vector, which is the same lesson the crowd layout took three attempts to
                learn: author in world units and you get a shot that misses; author in the lens's basis and you get the
                shot you asked for. */
-            V3 cp2 = v3(cam->eye.x + cam->fwd.x * cd2,
-                        cam->eye.y + cam->fwd.y * cd2,
-                        cam->eye.z + cam->fwd.z * cd2);
+            /* waist high, on the face: the line is "a slash of chalk, waist high", and 1.15 m is a waist */
+            V3 cp2 = v3(tree_at.x + nx * cd2, 1.15f, tree_at.z + nz * cd2);
             draw_mesh_deferred(f, cam, &s->tree, m4_trs(hp, 0.0f, 1.0f), 0);
             if (getenv("WU_CHALKDBG")) {
                 fprintf(stderr, "chalk: tree_front %.2f cd2 %.2f cp2 %.2f %.2f eye %.2f %.2f quads %d\n",
@@ -514,7 +529,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                             (double)ctr.x, (double)ctr.y, (double)ctr.z, (double)u, (double)v2, (double)z);
                 }
             }
-            draw_mesh_deferred(f, cam, &chalk2, m4_trs(cp2, 0.0f, 1.0f), 0);
+            draw_mesh_deferred(f, cam, &chalk2, m4_trs(cp2, atan2f(nx, nz), 1.0f), 0);   /* thin axis along the face normal */
             if (getenv("WU_CHALKDBG"))
                 fprintf(stderr, "chalk: hero tree at %.2f %.2f, mark at %.2f %.2f y %.2f (%d quads)\n",
                         (double)hp.x, (double)hp.z, (double)cp2.x, (double)cp2.z, (double)cp2.y, chalk2.n);

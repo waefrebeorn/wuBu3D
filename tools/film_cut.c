@@ -19,6 +19,7 @@ to a sign without one of them looking wrong.
 #include "film_post.h"
 #include "film_camera.h"
 #include "film_draw.h"
+#include "film_cast2.h"
 #include "film_finish.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_shutter.h"
@@ -239,23 +240,7 @@ int main(int argc, char **argv)
         cast = cast_new(v3(0.0f, 0.0f, 0.0f), 1.0f);
         if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
         printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
-        /* A SECOND BODY, ONLY IF THE RECORD ASKS FOR ONE. Two marks a metre apart with the same shirt and the same hair
-           is a mirror, not a conversation: the look here is deliberately the neighbour's -- a red shirt, the flat cap,
-           a worried brow -- and a film that wants someone else overrides it through its own document. Built at the
-           origin like the lead, then placed by the shot's B mark. */
-        int wants_two = 0;
-        for (int i = 0; i < fl->nshots; ++i) if (fl->shots[i].pose_b) { wants_two = 1; break; }
-        if (wants_two) {
-            CastLook l2;
-            cast_look_default(&l2);
-            l2.shirt[0] = 0.62f; l2.shirt[1] = 0.16f; l2.shirt[2] = 0.14f;
-            l2.pants[0] = 0.16f; l2.pants[1] = 0.18f; l2.pants[2] = 0.26f;
-            l2.hair[0] = 0.10f; l2.hair[1] = 0.09f; l2.hair[2] = 0.08f;
-            l2.hair_style = 2; l2.face = 2; l2.mood = 3; l2.pattern = 4;
-            cast2 = cast_new_look(v3(0.0f, 0.0f, 0.0f), 1.0f, &l2);
-            if (!cast2) printf("film_cut: could not rig the second body\n");
-            else printf("film_cut: second body rigged from %d joints\n", cast_joints(cast2));
-        }
+        { int any_b = 0; for (int i = 0; i < fl->nshots; ++i) any_b |= (fl->shots[i].pose_b != 0); cast2 = film_cast2_new(any_b); }
     }
 
     /* A frame range makes a full-resolution comparison possible at all: 1080x1920 is 6.22 MB per frame and the whole
@@ -499,13 +484,8 @@ int main(int argc, char **argv)
                 /* A B MARK WITH A POSE IS THE OTHER PERSON, NOT A WALK DESTINATION. Until now the only thing a second
                    mark could mean was "where he walks to", so a shot that put two people in a room walked the lead into
                    the neighbour and drew nobody. */
-                const int two = (cast2 != NULL && sh.pose_b != 0);
+                const int two = film_cast2_fill(&dr, sh.pose_b, sh.bx, sh.bz, sh.byaw, cast2);
                 dr.cast_walk = two ? 0 : ((cast != NULL) && (has_target || set_now == WU_SET_WOODS));
-                dr.cast2 = two ? cast2 : NULL;
-                dr.pose2 = two ? sh.pose_b : 0;
-                dr.cast2_walk = 0;
-                dr.stage2 = two ? v3(sh.bx, 0.0f, sh.bz) : v3(0.0f, 0.0f, 0.0f);
-                dr.yaw2 = sh.byaw;
             }
             dr.stage = place;
             dr.frame = fr.frame;
