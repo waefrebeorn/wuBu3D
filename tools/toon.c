@@ -41,6 +41,9 @@ the failure mode; the envelope is measured, so it does both.
 /* pa.y IS THE FLOOR, and `stand_on` is a flag, not a height. Passing stand_on + 0.002 put the plane at y = 1.002, so the
    character's projected silhouette lay across his hips at hand height -- which I first read as a modelling defect and then as
    a broken projection. The plane is the cast's own feet. */
+/* WU_LABELS=1 draws one word per shot instead of the word track (the captioning reference 14 uses). Read once in main. */
+static int g_labels;
+
 static int g_planar_shadow = 1;
 
 #include "../src/wu_text.h"
@@ -163,6 +166,7 @@ int main(int argc, char **argv)
        and re-rendering 47 s for one bad camera is how an afternoon disappears. */
     int k0 = 0, k1 = -1, fr_list[512];
     int nfr = toon_vis_args(argc, argv, &k0, &k1, fr_list, 512);   /* --from, --to, --frames */
+    g_labels = getenv("WU_LABELS") != NULL;
 
     /* --w and --h: the film is authored at 540x960, but the engine is a renderer for any resolution, and a claim like that
        has to be verifiable or it is marketing. These override the generated size for the render path only -- the shot table,
@@ -204,6 +208,21 @@ int main(int argc, char **argv)
            nearest preceding scene change. A caption that appears on the cut frame reads as a title card; a caption that
            appears a beat into the shot reads as someone speaking. 0.20 s sits on the measured median. */
         film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0);
+    /* ONE WORD PER SHOT (WU_LABELS=1). Reference 14 -- the only reference that is also a low-poly 3D character film --
+       carries 48 captions for 48 shots, one word each, changing on the cut, mean 1.43 s. Ours carries 9 captions for 15
+       shots at 12 words each over 2.44 s: ours transcribes the voice-over, theirs labels the image. The shot's own cue
+       word already exists in the document (TOON_MOTIVE[i].cue, the word the shot starts on), so this is a second caption
+       track built from data that was already there, not a new field. The sentence track stays the default; the switch is
+       off unless asked for. Captions keep their 0.20 s measured onset lag and end 0.25 s before the cut. */
+    if (g_labels) {
+        float lt = 0.0f;
+        for (int i = 0; i < TOON_SHOT_N; ++i) {
+            const float d = TOON_SHOT[i].dur;
+            if (TOON_MOTIVE[i].cue && TOON_MOTIVE[i].cue[0] && d > 0.6f)
+                film_caption(fl, TOON_MOTIVE[i].cue, lt + 0.20f, d - 0.25f);
+            lt += d;
+        }
+    }
 
     const float total = film_duration(fl);
     const int frames = (int)(total * FPS + 0.5f);
@@ -818,7 +837,7 @@ int main(int argc, char **argv)
                 dp.levels = 3;
                 DofStats dst; memset(&dst, 0, sizeof dst);
                 dof_pass_stats(&f, dp, &dst);
-                if (prof) fprintf(stderr, "  dof focus %.2f band %.2f touched %d mean_coc %.2f peak %.2f\n",
+                if (prof) fprintf(stderr, "  dof focus %.2f band %.2f touched %ld mean_coc %.2f peak %.2f\n",
                                   dp.focus_z, dp.band, dst.px, dst.coc_mean, dst.coc_max);
             }
         }
@@ -870,9 +889,15 @@ int main(int argc, char **argv)
                 /* WHEN THERE IS A WORD TRACK, NOTHING ELSE GETS TO PUT TEXT ON SCREEN. The fallback printed the whole
                    line whenever no word was current -- so the 1.8 s of silence after a line carried the entire sentence
                    as a caption while nobody was speaking. With a word track the gaps are meant to be empty. */
+                /* THE CUE LIST WAS DEAD CODE IN EVERY FILM. A word track is generated for all six films, and the
+                   #ifdef below set the caption from the word track ALONE -- so every film_caption() ever added, including
+                   the whole-sentence track and the 0.20 s onset lag measured off reference 12, was never drawn. The word
+                   track is the right caption for a film with narration, so it stays the default, but the cue list is now
+                   reachable on purpose: WU_LABELS=1 prefers it, which is what the one-word-per-shot track needs. */
                 const char *wnow = film_word_at(t);
+                const char *lab = g_labels ? film_caption_at(fl, t, &cap_a) : NULL;
 #ifdef TOON_WORD_N
-                tq.cap = wnow;
+                tq.cap = lab ? lab : wnow;
 #else
                 tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
 #endif

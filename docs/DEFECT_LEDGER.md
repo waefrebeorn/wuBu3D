@@ -758,3 +758,32 @@ frame finally shows a diagonal chalk mark on bark under the words "a slash".
 trunk selection used `cam_project` on a world point; the mark used a world height and landed above the frame. In this
 engine, anything that has to appear at a particular place on screen must be authored in the **lens's basis** -- forward,
 right, and the projection's own vertical -- never in world coordinates that the camera is free to look away from.
+
+## Eleven rows, thirty iterations, and a caption path that never ran
+
+Two defects found by finally reading the compiler instead of the frames.
+
+**The woods table was walked out of bounds.** `static const float tr[11][4]` was iterated as `for (int i = 0; i < 30;
+++i)` in **two** places -- the trunk draw loop and the shadow-scene builder. Nineteen "trunks" were drawn and shadow-cast
+from the 131 floats that follow the table in `.data`, which is undefined behaviour and, on this build, garbage geometry
+with garbage positions in the shadow map. gcc only said so once the louder warnings in the same translation unit were
+cleared: `iteration 11 invokes undefined behavior [-Waggressive-loop-optimizations]`. Fixed with one count taken from the
+table (`const int NT = sizeof tr / sizeof tr[0]`) used by every loop. A warning that has been in the build for months was
+hidden behind six others.
+
+**`disc_emit` was dead.** The woods' lamp housing was rebuilt on `film_street_disc_v` and the emissive `disc_emit` was
+left behind with no callers; every other emissive disc in the set draws at its own call site. Removed, with the reason in
+a comment where it stood.
+
+**A caption buffer could truncate mid-word.** `char phrase[128]` took `"%s %s"` of two word tokens with no length bound
+(`-Wformat-truncation`: "up to 335 bytes into a region of size 128"). Tokens come from the document and nothing in the
+tokeniser promises a length; the precision is now explicit (`%.60s %.60s`), which is 121 bytes worst case.
+
+**And the one that matters most: the cue list was dead in every film.** See the correction in RESEARCH_NOTES: the word
+track won unconditionally, so every `film_caption()` ever added -- including the 0.20 s onset lag measured off reference
+12 -- was written to a list the renderer never read. `WU_LABELS=1` now reaches it, which is what the one-word-per-shot
+track needed, and the frame 40 test (`imgdiff` 7,033 px, bbox the caption lane only) proves the path is live.
+
+**The build is now warning-free** across all six films: `make filmgen` for thegreen, themark, theclosed, notforme,
+thelamphill, streetlight returns 0 with no warnings at all. That is the first time, and it is the only way the next UB
+warning will be visible when it appears.

@@ -124,11 +124,15 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        screen and advance it, so the eye has something to parse without the words piling up. The window
        advances with the same progress that picked the word, and the fitter shrinks the face to stay inside
        the lane's 0.62 width. */
+    /* THE WINDOW IS BOUNDED AT BOTH ENDS. gcc warned that "%s %s" could write 335 and 383 bytes into 128, and it was
+       right: a word token comes from the document, and nothing in the tokeniser promises a length. A phrase that silently
+       truncates mid-word is a caption defect that only shows up on the one line that is too long, so the precision is now
+       explicit -- two words of at most 60 characters, which cannot overflow 128 with the separator. */
     char phrase[128];
     if (pick + 1 < nw)
-        snprintf(phrase, sizeof phrase, "%s %s", w[pick], w[pick + 1]);
+        snprintf(phrase, sizeof phrase, "%.60s %.60s", w[pick], w[pick + 1]);
     else
-        snprintf(phrase, sizeof phrase, "%s", w[pick]);
+        snprintf(phrase, sizeof phrase, "%.60s", w[pick]);
     { static const uint8_t hi5[3] = { 255, 214, 74 };
         text_face_fit_runs(f, phrase, y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
     return 1;

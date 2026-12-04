@@ -473,7 +473,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         memset(&f->shadow, 0, sizeof f->shadow);
         (void)leaf;   /* the overhead band is gone: canopies now belong to their trees, so the sky is real sky */
         /* CHALK. A mesh, built once, drawn beside the trunk it is chalked on. */
-        static Mesh chalk, chalk2;
+        static Mesh chalk;   /* chalk2 belongs to the hero-tree block above, which declares its own */
         static int chalk_built = 0;
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
@@ -488,6 +488,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             {  1.1f,  1.6f, 0.32f, 3.8f }, { -1.6f,  2.3f, 0.36f, 4.1f },
             {  2.6f,  3.0f, 0.30f, 3.5f }, { -0.4f,  4.2f, 0.38f, 4.4f },
         };
+        /* THE TABLE HAS ELEVEN ROWS AND TWO LOOPS RAN TO THIRTY. `tr[11][4]` was walked to i < 30 in the draw loop and
+           again in the shadow-scene builder, so nineteen phantom trunks were drawn and shadow-cast from whatever the next
+           131 floats in .data happened to hold -- undefined behaviour that gcc only reported once -Waggressive-loop-
+           optimizations had nothing louder to say. One count, taken from the table itself, and every loop uses it. */
+        const int NT = (int)(sizeof tr / sizeof tr[0]);
+
         /* WHICH TRUNK CARRIES THE MARK. It used to be trunk 0 at x -2.60, and every shot looks down the middle from the
            actor's mark at x ~0.45: at 5 m the frame's half-width is 1.2 m, so the chalked trunk was two metres outside
            every frame that was supposed to show it. Measured with a magenta probe: zero magenta pixels in all three chalk
@@ -503,7 +509,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                bugs, so the selection uses the camera basis directly: forward is -fwd (measured: eye + fwd*depth lands
                BEHIND the lens), lateral is `right`, and a candidate must be in front of the near plane. */
             float bestscore = 1e9f;
-            for (int i = 0; i < 11; ++i) {
+            for (int i = 0; i < NT; ++i) {
                 const float dx = tr[i][0] + 0.17f - cam->eye.x;
                 const float dz = tr[i][1] + tr[i][2] - cam->eye.z;
                 const float depth = dx * cam->fwd.x + dz * cam->fwd.z;
@@ -515,7 +521,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             if (mark_trunk < 0 && getenv("WU_CHALKDBG"))
                 fprintf(stderr, "chalk: no trunk projects inside this frame -- no mark drawn\n");
         }
-        for (int i = 0; i < 11; ++i) {
+        for (int i = 0; i < NT; ++i) {
             /* yaw per tree, from the index, so no two canopies present the same face; the mesh is authored base-at-y=0,
                so the transform is scale, then yaw, then translate with no half-height term. */
             float ang = 0.6f * (float)i + 0.35f;
@@ -575,7 +581,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the
            fog does the rest. Deterministic — position and yaw come from the index, never from rand(), because the film has
            to render to the same pixels on every machine. */
-        for (int i = 0; i < 30; ++i) {
+        for (int i = 0; i < NT; ++i) {
             float a = -1.30f + 2.60f * (float)i / 29.0f;              /* an arc across the view */
             float r = 15.0f + 7.0f * (float)((i * 7) % 4);            /* 15..36 m, cycled */
             float x = cam->eye.x + sinf(a) * r;
@@ -605,7 +611,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             sh.root = node_new("root", v3(0, 0, 0));
             sh.count = 0;
             if (sh.root) {
-                for (int i = 0; i < 30; ++i) {
+                for (int i = 0; i < NT; ++i) {
                     Node *n = node_new("trunk", v3(tr[i][0], tr[i][3] * 0.5f, tr[i][1]));
                     if (!n) continue;
                     n->has_mesh = 1;

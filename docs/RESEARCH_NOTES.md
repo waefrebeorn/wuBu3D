@@ -368,3 +368,33 @@ as a defect — a caption that quotes the voice-over is not wrong, it is a diffe
 and it reads because the palette is designed, not because it is detailed. The camera is almost always at chest height
 with strong leading lines (the street, the ladder, the tower). Nothing in it needs anything wuBu3D does not have; it
 needs a brighter grade and one-word captions.
+
+### Correction to §11 and §12: the cue list was dead code in every shipped film
+
+Both of those sections compare our captions on the assumption that the `film_caption()` cue list is what reaches the
+screen. It is not. Every one of the six films generates a **word track** (`TOON_WORD`), and `tools/toon.c` had
+
+```c
+#ifdef TOON_WORD_N
+    tq.cap = wnow;                       /* the word track, and nothing else */
+#else
+    tq.cap = wnow ? wnow : film_caption_at(fl, t, &cap_a);
+#endif
+```
+
+so with a word track present the cue list was **never consulted**. Two published claims inherit the error:
+
+1. **The 0.20 s caption-onset lag (§11) had no effect on any film.** It shifts `film_caption()` cues, which were not
+   drawn. The measurement itself stands -- reference 12 really does land its captions a median 6 frames after the cut --
+   but the fix did not reach the screen. On themark frames 0-277 the caption after the cut at 8.7 s sits 7 frames into
+   the shot because that is where the *word* falls, not because of the lag.
+2. **"12 words per caption over 2.44 s" (§12) describes the cue, not the picture.** The word track reveals a spoken line
+   two words at a time: at 1.33 s of a twelve-word line the frame reads **"i know"**, and at 17.2 s it reads
+   **"a slash"**. So our captions are already short chunks -- the real difference from reference 14 is *what the chunk
+   is*: ours is a fragment of a sentence being spoken, theirs is a single label for the whole shot, held static.
+
+The cue list is now reachable on purpose. `WU_LABELS=1` prefers it over the word track, and `tools/toon.c` builds a
+**one-word-per-shot track** from data the document already carried (`TOON_MOTIVE[i].cue`, the word each shot starts on),
+each label starting at the measured 0.20 s lag and ending 0.25 s before the cut. Verified on themark frame 40:
+`imgdiff` default versus `WU_LABELS` = **7,033 px (0.763 %), max delta 255, bbox x 270..447 y 907..977** -- the caption
+lane and nothing else -- with the frame reading **"i know"** by default and **"know"** under the label track.

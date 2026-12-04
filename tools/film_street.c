@@ -164,19 +164,9 @@ static int emit_off(int line)
     return atoi(e) == line;
 }
 
-static void disc_emit(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
-{
-    for (int i = 0; i < segs; ++i) {
-        float a0 = 6.28318531f * (float)i / (float)segs;
-        float a1 = 6.28318531f * (float)(i + 1) / (float)segs;
-        V3 q[4];
-        q[0] = c;
-        q[1] = v3(c.x + cosf(a0) * r, c.y + sinf(a0) * r, c.z);
-        q[2] = v3(c.x + cosf(a1) * r, c.y + sinf(a1) * r, c.z);
-        q[3] = q[2];
-        if (!emit_off(__LINE__)) tex_quad_emit(f, cam, t, q, n, tint, 0);
-    }
-}
+/* disc_emit lived here and nothing called it: film_street_disc_v (below) is the same fan through tex_quad, and every
+   emissive disc in this set is drawn at its own call site. Dead since the lamp housing was rebuilt; kept as a warning in
+   the build until the compiler was finally read. */
 
 void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
 
