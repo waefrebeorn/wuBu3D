@@ -309,13 +309,16 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
                                 ck * (0.22f + 0.55f * (float)((h >> 20) & 15) / 15.0f) };
         npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
         { float u = 0, v = 0, zz = 0;
-          cam_project(cam, v3(p.x, gy + 0.9f, p.z), &u, &v, &zz);
+          /* cam_project takes a VIEW-SPACE point -- every other caller wraps with cam_view(). Handed a world point it returns
+             nonsense (u -2365 px, v -344 px) and the counter reported 0 of 24 on a frame where the crowd was plainly
+             standing in shot. */
+          cam_project(cam, cam_view(cam, v3(p.x, gy + 0.9f, p.z)), &u, &v, &zz);
           if (getenv("WU_CROWD_DEBUG") && i < 3)
               fprintf(stderr, "  fig %d lat %.2f depth %.2f -> u %.3f v %.3f z %.2f\n", i, (double)lat, (double)depth,
                       (double)u, (double)v, (double)zz);
           /* cam_project's u,v are NORMALISED (about -1..1), not pixels: a counter written against cam->w reported 0 of 20
              on a frame where nine figures were plainly standing in shot. */
-          if (zz > 0.1f && u > -1.0f && u < 1.0f && v > -1.0f && v < 1.0f) in_frame++; }
+          if (zz > 0.1f && u >= 0.0f && u < (float)cam->w && v >= 0.0f && v < (float)cam->h) in_frame++; }
     }
     if (getenv("WU_CROWD_DEBUG"))
         fprintf(stderr, "crowd_massing: %d of %d figures project inside the frame (lead %d, depth0 %.1f)\n",

@@ -506,3 +506,24 @@ frame whose half-width at the hero's depth is 0.5 m.
 `film_crowd_massing`, camera-basis placement, `Cam.fwd` sign corrected by measurement), and it cannot produce a crowd in a
 shot composed for one figure. Reference 11 gets twenty figures in the same aspect because its crowd wides put the lens ten
 metres back. The crowd shot has to be authored, then proved with `imgdiff` -- not tuned inside a close-up.
+
+## The counter was lying: cam_project takes view space
+
+`crowd_massing` printed "0 of 24 figures project inside the frame" on a frame where **twenty-plus figures were plainly
+standing behind the hero**. The cause is one line: `cam_project()` — as its own callers show (`cam_view(cam, p)` in
+`wu_shadow.c:150`, `wu_tex.c:185-187`, `wu_tests_dof_26.c`) — takes a **view-space** point, and I handed it a world point.
+Measured nonsense was the tell: u -2365 px, v -344 px, z 2.00 for a figure that stood 14.7 m away in view depth. With
+`cam_view()` wrapped around the point the same frame reads **24 of 24 inside the frame, u 319-364, v 608-611, view z 14.7**.
+
+Two lessons, both cheap and both already true elsewhere in this tree:
+
+* **A debug counter is an instrument and can be wrong.** It is not evidence until it has been checked against something
+  visible; the crowd was there and the counter said no.
+* **An engine API that silently accepts the wrong space** costs an hour. `cam_project(world)` compiled, ran, and returned
+  plausible-looking pixels; only the magnitudes gave it away.
+
+**The crowd wide is now real.** `streetlight` shot 10 carries `"size": 0.10, "crowd": 24`: the lens pulls back ten metres,
+the hero drops to a tenth of frame height, and the ranks read as a mass of bodies behind him — `imgdiff` on frame 609
+measures **20,687 px differing (2.245 % of frame), max delta 84, bbox 33 % x 18 %**, against a self-diff control that prints
+identical. Reference 11 fits twenty figures in 9:16 by doing exactly this; the earlier three placements failed because they
+tried to squeeze them into a close-up.
