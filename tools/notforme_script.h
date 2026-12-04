@@ -61,7 +61,7 @@ static const ToonMotive TOON_MOTIVE[16] = {
 };
 
 #define TOON_HAS_RAIN 1
-static const int TOON_RAIN[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const int TOON_RAIN[16] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 #define TOON_HAS_CHALK 1
 static const int TOON_CHALK[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };

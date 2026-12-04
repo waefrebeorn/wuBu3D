@@ -335,5 +335,14 @@ the markup still visible: one setter had the runs path and the other painted ove
 **A sunset is measured numbers, not a gradient.** Reference 7 (a side-by-side ORIGINAL / "100% CODE" proof reel, 1920x1080,
 13.056 s, 3 cuts) samples to magenta (192,32,112) with a cream glow near (224,208,176) in both panels. Those numbers are now
 `{"sky":{"preset":"sunset"}}`, emitting zenith 176/32/112, horizon 224/208/176, ground 32/128/160, sun (208,192,160).
-Rendered on the rail set: a warm horizon instead of a flat navy band — and it also shows the rail set's grade is a night
-grade, so a sunset backdrop over near-black ballast is the wrong pairing; that is a set/lighting job, recorded here.
+Rendered on the rail set: a warm horizon instead of a flat navy band. **Correction to my own first read:** I called the
+result an exposure mismatch and it is not one. Measured on that frame, sky rows 60-300 sit at **183-195** and the platform
+at **78-95** — a ground-to-sky ratio of about 0.45, which is what dusk actually looks like. The frame only looked black in a
+400 px thumbnail; the numbers did not support the claim and it is withdrawn.
+
+## Fixed: the film said it was raining and the compiler said it was clear
+
+`notforme`'s first caption is "rain" and its document carried `"weather": ""`. `filmc` tests the value for the substring
+"rain", so an **empty string compiled silently to clear** — `TOON_RAIN[16]` was all zeros, and nothing in any log said the
+film had no weather. The document now says `"weather": "rain"`, `TOON_RAIN` is all ones, and the rendered frame is streaked
+with rain. The compiler also warns now when `weather` is present but empty, because "unanswered" is not "clear".

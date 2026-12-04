@@ -692,6 +692,11 @@ static Film *film_load(const char *path)
          camera move in it, so weather belongs to the document, not to the renderer's env. */
         JVal *w = j_get(root, "weather");
         f->rain = (w && w->t == J_STR && w->str && strstr(w->str, "rain")) ? 1 : 0;
+        /* AN EMPTY STRING IS NOT "CLEAR", IT IS UNANSWERED. notforme was authored with "weather": "" and a script whose
+           first word is "rain"; the compiler treated the empty value as clear without a word, so nothing anywhere said the
+           film had no weather. A present-but-unreadable value now says so. */
+        if (w && w->t == J_STR && (!w->str || !w->str[0]))
+            fprintf(stderr, "filmc: %s: \"weather\" is empty -- the film renders CLEAR. Write \"rain\" or drop the key.\n", path);
     }
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;

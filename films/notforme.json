@@ -36,7 +36,7 @@
  "width": 720,
  "height": 1280,
  "night": 1,
- "weather": "",
+ "weather": "rain",
  "logline": "A man waits at a rural platform for a train that has already stopped running, and the sign board tells him he is early.",
  "turn": "He is not waiting for a train. He is the reason the line closed, and the board is willing to say so.",
  "beats": [
