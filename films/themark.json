@@ -95,7 +95,7 @@
      "dur": 1.8,
      "set": 3,
      "pose": 6,
-     "size": 0.72,
+     "size": 0.62,
      "ang": 4.0,
      "mark": [
       0.1,
@@ -118,7 +118,7 @@
      "dur": 1.6,
      "set": 3,
      "pose": 6,
-     "size": 0.34,
+     "size": 0.62,
      "ang": 34.0,
      "mark": [
       0.1,
@@ -131,7 +131,7 @@
       -2.86
      ],
      "eye_y": 1.4,
-     "insert_h": 1.1,
+     "insert_h": 1.5,
      "cue": "STILE",
      "expo": 0.5,
      "why": "the things he is naming, so the line is not just a list in the voice",
@@ -165,7 +165,7 @@
      "dur": 1.9,
      "set": 3,
      "pose": 6,
-     "size": 0.7,
+     "size": 0.62,
      "ang": 12.0,
      "mark": [
       0.1,
@@ -182,7 +182,7 @@
      "dur": 1.7,
      "set": 3,
      "pose": 6,
-     "size": 0.9,
+     "size": 0.62,
      "ang": -10.0,
      "mark": [
       0.1,
@@ -190,12 +190,12 @@
      ],
      "insert": "trunk",
      "look": [
-      -2.43,
-      1.6,
-      -2.86
+      -2.6,
+      1.15,
+      -2.83
      ],
      "eye_y": 1.6,
-     "insert_h": 0.55,
+     "insert_h": 1.5,
      "cue": "WORE",
      "expo": 0.615,
      "why": "the object itself, at the distance he would see it from (front-on: a mark seen edge-on is a hairline)",
@@ -212,7 +212,7 @@
      "dur": 1.6,
      "set": 3,
      "pose": 6,
-     "size": 0.35,
+     "size": 0.62,
      "ang": 0.0,
      "mark": [
       0.05,
@@ -220,12 +220,12 @@
      ],
      "insert": "trunk",
      "look": [
-      -2.43,
-      1.6,
-      -2.86
+      -2.6,
+      1.15,
+      -2.83
      ],
      "eye_y": 1.6,
-     "insert_h": 0.55,
+     "insert_h": 1.5,
      "cue": "SLASH",
      "expo": 0.777,
      "why": "the mark itself filling the frame: the film's whole plot is three pale lines (front-on: a mark seen edge-on is a hairline)",
@@ -259,7 +259,7 @@
      "dur": 1.7,
      "set": 3,
      "pose": 0,
-     "size": 0.66,
+     "size": 0.62,
      "ang": 16.0,
      "mark": [
       0.0,
@@ -282,7 +282,7 @@
      "dur": 1.6,
      "set": 3,
      "pose": 6,
-     "size": 0.9,
+     "size": 0.62,
      "ang": -10.0,
      "mark": [
       -0.15,
@@ -290,12 +290,12 @@
      ],
      "insert": "trunk",
      "look": [
-      -2.43,
-      1.6,
-      -2.86
+      -2.6,
+      1.15,
+      -2.83
      ],
      "eye_y": 1.6,
-     "insert_h": 0.55,
+     "insert_h": 1.5,
      "cue": "POINTED",
      "expo": 0.614,
      "why": "the same mark from behind his shoulder: read against the direction he came from (front-on: a mark seen edge-on is a hairline)",

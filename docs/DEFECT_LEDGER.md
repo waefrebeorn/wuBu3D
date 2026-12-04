@@ -1268,3 +1268,13 @@ is no longer in the path. `make pedantic` failed on `strtok_r` declared inside a
 translation units, 0 warnings**. `size_gate` is what `make check` now stops on: `toon.c` 1074 and `film_sets.c` 836 over the
 600-line limit. `film_cut.c` was 620 after the second-body work and is back under, with the look and the placement moved to
 `film_cast2.c`.
+
+## The insert of the mark drew nothing, four times over
+
+Four separate faults, each found by a tool: (1) the chalk was raycast from `cam->fwd` and on the insert the ray missed,
+so the mark was not drawn at all -- 0 magenta px in fifty frames; (2) a second "hero tree" drawn at `eye + fwd * 2.6 m`
+ran on exactly those shots and showed a bare trunk two and a half metres away; (3) `film_insert_aim()` gained a WOODS
+case that aimed at the far side of the wood and made it worse, now removed; (4) the insert stood 0.84 m from a 0.68 m
+trunk (`insert_h 0.55`, `size 0.9`), i.e. bark floor to ceiling with the mark below the bottom edge. The chalk is placed
+from the trunk table now, the hero tree is gone, and the four insert shots stand 3.3 m back looking at the mark itself.
+Details and measurements: docs/research/INSERT_FRAMING.md.
