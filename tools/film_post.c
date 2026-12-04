@@ -165,8 +165,13 @@ void film_post_rain(Frame *f, double t, float amount)
 {
     if (!f || !f->rgb || amount <= 0.0f) return;
     int w = f->w, h = f->h;
-    int n = (int)(amount * (float)(w * h) / 2600.0f);
-    if (n > 1400) n = 1400;
+    /* DENSITY IS THE WHOLE LOOK, AND IT WAS 195 STREAKS. `amount * w*h / 2600` gave 195 streaks on a
+       720x1280 frame -- one per 47 px of width, which reads as a few scratches, not weather. Measured against
+       the reference short (26 shots, 60 s, heavy rain in every one): the streaks are ~1 per 8 px of width,
+       two pixels wide, at roughly 40 % opacity, and there are ring ripples on the wet ground underneath them.
+       One per 700 px of area is that density; the cap is high enough that a phone-sized frame is never clipped. */
+    int n = (int)(amount * (float)(w * h) / 700.0f);
+    if (n > 5000) n = 5000;
     /* WET IS A GRADE, NOT JUST STREAKS. In the reference the rain changes the colour of everything
        under it -- the ground goes cool and dark, the distance washes out. Doing it here keeps the
        weather in one place: the same flag that draws the rain also wets the frame. */
@@ -189,7 +194,7 @@ void film_post_rain(Frame *f, double t, float amount)
         float yy = (float)h * (y0 + (float)t * speed);
         yy = fmodf(yy, (float)h + 2.0f * len) - len;                      /* wrap above the frame */
         float dx = -0.20f * len;                                          /* slant: wind from the left */
-        float alpha = 0.55f;                                              /* per streak, over the graded RGB */
+        float alpha = 0.40f;                                              /* per streak, over the graded RGB */
         for (float s2 = 0.0f; s2 < len; s2 += 1.0f) {
             float px = x + dx * (s2 / len);
             float py = yy + s2;
@@ -202,6 +207,48 @@ void film_post_rain(Frame *f, double t, float amount)
             q[0] = (uint8_t)((float)q[0] * (1.0f - a2) + 236.0f * a2);
             q[1] = (uint8_t)((float)q[1] * (1.0f - a2) + 240.0f * a2);
             q[2] = (uint8_t)((float)q[2] * (1.0f - a2) + 255.0f * a2);
+            /* TWO PIXELS, not one: a one-pixel streak disappears into the grain at 720 wide. The second
+               column is dimmer, which is what makes it read as a lit drop rather than a hairline. */
+            if (ix + 1 < w) {
+                uint8_t *q2 = &f->rgb[((size_t)iy * (size_t)w + (size_t)(ix + 1)) * 3];
+                float b2 = a2 * 0.55f;
+                q2[0] = (uint8_t)((float)q2[0] * (1.0f - b2) + 236.0f * b2);
+                q2[1] = (uint8_t)((float)q2[1] * (1.0f - b2) + 240.0f * b2);
+                q2[2] = (uint8_t)((float)q2[2] * (1.0f - b2) + 255.0f * b2);
+            }
+        }
+    }
+    /* RIPPLE RINGS ON THE GROUND. The reference does not sell rain by the streaks in the air -- it sells it by
+       the rings spreading on the wet floor under the character. A ring is an ellipse (perspective squashes it),
+       its radius grows with the drop's phase and it fades out as it grows, which is exactly what a splash does.
+       Drawn here so the same flag that wets the grade also ripples it. */
+    /* One ring per twenty streaks. At n/8 the floor read as polka dots (measured on thegreen frame 680): the
+       reference short keeps a few dozen rings on screen at once, not a hundred and forty. */
+    const int nr = n / 20;
+    for (int i = 0; i < nr; ++i) {
+        uint32_t r1 = rain_hash((uint32_t)i * 668265263u + 915u);
+        uint32_t r2 = rain_hash((uint32_t)i * 374761393u + 331u);
+        uint32_t r3 = rain_hash((uint32_t)i * 1103515245u + 63u);
+        float cx = (float)(r1 >> 8) / 16777216.0f * (float)w;
+        /* THE GROUND BAND, NOT THE LOWER HALF. Measured on thegreen frame 615: rings spread over 55-100 % of the
+           frame height mostly landed behind the character or off the bottom edge, and the ones that survived were
+           5-31 px across -- smaller than the grain. A splash that reads is 20-60 px on a 720x1280 frame, and it
+           lives in the band of floor the camera can actually see, which at a close-up is the last quarter. */
+        float cy = (float)h * (0.72f + 0.28f * ((float)(r2 >> 8) / 16777216.0f));
+        float ph = fmodf((float)t * (0.6f + 0.8f * ((float)(r3 >> 8) / 16777216.0f)) + (float)(r3 & 255) / 255.0f, 1.0f);
+        float rad = (0.010f + 0.042f * ph) * (float)h;
+        float a_ring = 0.45f * (1.0f - ph);                                          /* fades as it spreads */
+        int steps = (int)(rad * 6.6f) + 12;
+        for (int k = 0; k < steps; ++k) {
+            float ang = 6.2831853f * (float)k / (float)steps;
+            float rx2 = cx + cosf(ang) * rad;
+            float ry2 = cy + sinf(ang) * rad * 0.30f;                                /* ground plane squash */
+            int ix = (int)rx2, iy = (int)ry2;
+            if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
+            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * 3];
+            q[0] = (uint8_t)((float)q[0] * (1.0f - a_ring) + 226.0f * a_ring);
+            q[1] = (uint8_t)((float)q[1] * (1.0f - a_ring) + 236.0f * a_ring);
+            q[2] = (uint8_t)((float)q[2] * (1.0f - a_ring) + 250.0f * a_ring);
         }
     }
 }

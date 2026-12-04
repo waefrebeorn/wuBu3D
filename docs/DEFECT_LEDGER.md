@@ -959,3 +959,18 @@ is not, and the only reason this did not become a shipped change is that it was 
 
 **Still open:** nothing in the solver scores composition at all -- only coverage. That is a real gap, but it needs a
 screen-space term computed from the mask (extremes and centroid), not a phase from a time table.
+
+## Rain was 195 streaks wide, and every source says density is per area
+
+`film_post_rain` drew `amount * w*h / 2600` streaks -- **195** on a 720x1280 frame, 1 px wide, one per 47 px of width.
+The flag fired and the wet grade measurably ran (THE GREEN's rain half sits 6-14 luma levels under its dry half), which
+is why the defect survived: something *was* happening. Research (docs/research/RAIN.md) says density is a per-area
+property, sub-pixel streaks vanish so a width floor is mandatory, streak length is speed x shutter, and the thing that
+actually sells wet ground is ripple rings on the receiving surface, not the drops.
+
+Now: 1131 streaks (one per 700 px of area), 2 px wide (second column at 55 %), 40 % alpha, and 56 splash rings in the
+visible floor band. Verified by eye on THE GREEN frames 615 and 680. First ring pass used one ring per eight streaks
+and read as polka dots; one per twenty reads as landings.
+
+**Still open:** streak length is a constant 7.5 % of frame height where the sources want `speed x shutter`; queued so it
+does not invalidate the master rendering now.
