@@ -555,6 +555,9 @@ bin/filmc: tools/filmc.c
 bin/script_check: tools/script_check.c
 	$(CC) $(CFLAGS) -o bin/script_check tools/script_check.c -lm
 
+bin/usage_audit: tools/usage_audit.c
+	$(CC) $(CFLAGS) -o bin/usage_audit tools/usage_audit.c
+
 FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
 
 # MAKE DELETED THE CACHE IT HAD JUST BUILT. A header produced by this pattern rule is, to make, an *intermediate* file:
@@ -645,7 +648,7 @@ opaque_check:
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
 dead_modules:
-	@python3 tools/dead_modules.py
+	@bin/usage_audit --gate
 
 # abi_gate: bind to the ABI the way a P/Invoke declaration does — by name, at run time, out of the shared object. If
 # libwu3d.so stops exporting wu_new/wu_prim, or the struct stops being opaque, this fails here instead of in a .NET
