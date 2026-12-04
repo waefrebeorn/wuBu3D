@@ -920,3 +920,37 @@ only one of the nine that is right for a reason instead of by measurement.
 **Still open:** the framing pass aims below the shot's `look` point. That is why the mark lands at y 0.14 (the base of the
 trunk) instead of the "waist high" the script asks for, and it is a composition bug that affects every insert, not just
 this one.
+
+## An insert is aimed with the ACTOR's feet rule, and it shows
+
+The camera solver in `toon.c` walks the look height down 8 cm at a time (up to 1.6 m) until the actor's ground contact
+point lands inside the bottom of the frame. That rule is right for a portrait and meaningless for an insert, which is a
+shot of an object and has no feet -- but the loop ran on inserts too, and on themark's mark insert it put the lens on the
+roots: the chalk board, raycast onto the bark, landed at **y 0.14** instead of the chest height the shot asks for. It
+also explains six failed placements: a ray toward the shot's look point left the top of the frame, because the lens was
+aimed a metre and a half below it.
+
+Fixed by making the descent conditional on the shot not being an insert (`TOON_INSERT(sh) < 0`). Verified on the same
+frame: the board is now at **y 1.60**, fills the frame as a proper chalk slash on bark, and the magenta probe counts
+128,877 px where it counted 0.
+
+**This changed every insert in every film, and it exposed the next defect rather than closing the topic.** Measured on
+THE CLOSED's sign insert (frame 27): the board is centred about two thirds across the frame and "THE ROOM" is cut off at
+the right edge. The vertical aim is now honest and the horizontal aim was never solved -- an insert is pointed at an
+authored `look` point, not at the object's own projected bounds, so a board whose centre is 0.6 m off that point is
+off-centre by however much the geometry moved. The fix is the same "aim by measurement" the actor path already uses,
+applied to the insert's own bounding box.
+
+## An insert was aimed at a guessed point, and the sign lost a word
+
+`film_insert_aim` (new, `film_sets.h`) returns where a set's fixed object actually is, and the camera asks it for insert
+shots instead of trusting the document's `look` point. On THE CLOSED the sign board spans x -1.2..1.6 while the authored
+look point sits at x -0.6, so the board sat two thirds across the frame and "THE ROOM" was clipped to "THE ROO"
+(frame 27, measured). After the change the same frame reads "THE ROOM", centred. Only `WU_SET_SIGN` knows its own bounds
+so far; every other insert still aims at its authored point, and adding a case is one line per set.
+
+**Next, recorded rather than patched blind:** the autofix solver scores a candidate by how much of the subject's mask is
+on screen, and accepts an actor whose mark is at **u 0.00** as "1.00 visible" (themark shot 2, full render). Coverage is
+not composition -- a body against the frame edge is all on screen and badly framed. A safe-area test (mask centroid and
+extremes inside u 0.12..0.88) belongs in the score, but it changes framing on every shot of every film, so it wants a
+render per film to judge, not a blind edit while one is in flight.

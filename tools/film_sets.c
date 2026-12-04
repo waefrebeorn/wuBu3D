@@ -154,6 +154,17 @@ FilmSets *film_sets_new(void)
     return s;
 }
 
+int film_insert_aim(int set, float out[3])
+{
+    if (!out) return 0;
+    if (set == WU_SET_SIGN) {
+        /* the board's own corners, averaged: x -1.2..1.6, y 0.55..1.75, z -2.95..-4.05 */
+        out[0] = 0.20f; out[1] = 1.15f; out[2] = -3.50f;
+        return 1;
+    }
+    return 0;
+}
+
 void film_sets_free(FilmSets *s)
 {
     if (!s) return;

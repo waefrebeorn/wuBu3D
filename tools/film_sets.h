@@ -17,6 +17,11 @@ typedef struct FilmSets FilmSets;    /* opaque: albedo, the sign buffer, the box
 
 FilmSets *film_sets_new(void);
 void      film_sets_free(FilmSets *);
+/* WHERE AN INSERT'S SUBJECT ACTUALLY IS, in world space, for the shots whose object has a fixed home in the set.
+   Returns 1 when the set knows, 0 when it does not (the caller keeps the authored look point). The camera uses this
+   because an insert is pointed at an authored look point, not at the object: on THE CLOSED the sign spans x -1.2..1.6
+   while the look point sits at x -0.6, and the board came out two thirds across the frame with "THE ROOM" clipped. */
+int       film_insert_aim(int set, float out[3]);
 
 /* Draw the set for one shot: floor strips, room walls, ceiling, sign board and the two mesh boxes with their shadow map. */
 /* `s` is not const: draw_mesh_deferred takes Mesh *, and the engine is not const-correct. The protection is that

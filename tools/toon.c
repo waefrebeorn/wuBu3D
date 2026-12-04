@@ -368,7 +368,12 @@ int main(int argc, char **argv)
            projects below the bottom edge. A shot whose subject has no visible ground under him stands in a void, and
            nothing done to the ground can fix that. Guidance for 9:16 is explicit: the tall frame defaults to
            head-to-waist and you have to leave canvas for the feet. So aim lower until they are inside it. */
-        {
+        /* ...BUT NOT ON AN INSERT. The rule above is about an actor's feet, and an insert is a shot of an OBJECT: it has
+           no feet to protect, and the descent still ran, pulling the lens down by up to 1.6 m toward the actor's mark.
+           Measured on themark's mark insert (frame 627): the camera was aimed at the roots, the chalk board that was
+           raycast onto the bark landed at y 0.14 instead of the chest height the shot asks for, and six placements
+           along the shot's own look direction left the top of the frame for that reason. An insert aims at its subject. */
+        if (!ins) {
             float ly = look[1];
             V3 fp = v3(sh->ax, 0.0f, sh->az);
             for (int it = 0; it < 20; ++it) {
@@ -380,6 +385,11 @@ int main(int argc, char **argv)
             }
             look[1] = ly;
         }
+        /* AN INSERT IS AIMED AT ITS SUBJECT, NOT AT A GUESSED POINT. The authored look point is where the shot's
+           author thought the object was; when the set's own geometry disagrees, the object sits off-centre and a board
+           loses a word off the edge (measured on THE CLOSED frame 27: "THE ROOM" clipped to "THE ROO"). The set knows
+           where its fixed objects are, so for inserts the camera asks it. */
+        if (ins) { float aim[3]; if (film_insert_aim(sh->set, aim)) { look[0] = aim[0]; look[1] = aim[1]; look[2] = aim[2]; } }
         Cam c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
 
         /* AIM BY MEASUREMENT, not by authored numbers. Every camera experiment this project tried in the builder
