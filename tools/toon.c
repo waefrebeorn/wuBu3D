@@ -75,7 +75,8 @@ static int g_planar_shadow = 1;
 #include "toon_insert.h"
 
 /* film_street_crowd.c: the per-shot background ranks (film_sets_priv.h is private to the set builders). */
-void film_set_crowd(int n);   /* AFTER the script header, see the file */
+void film_set_crowd(int n);
+void film_set_post(int state);   /* AFTER the script header, see the file */
 
 /* THE WORD THAT IS BEING SAID, from the transcript's own times. The title device can divide a card by character
    count, which is a guess bounded by the card; this is the alternative when the builder has written TOON_WORD:
@@ -529,6 +530,9 @@ int main(int argc, char **argv)
 
         FilmShot drawn_shot = fs;
         film_set_lamp(sh->lamp);
+        /* THE LAMP IN THE WOODS. `lamp` above is the rail signal's three lenses and does nothing on this set, which is
+           why THE LAMP HILL lit a lamp that was never in frame. `post` is the fixture the film is named after. */
+        film_set_post(sh->post);
         film_set_train(sh->train_x10, sh->train_two);
 #ifdef TOON_HAS_RAIN
         film_set_wet((fr.shot < (int)(sizeof TOON_RAIN / sizeof TOON_RAIN[0])) ? TOON_RAIN[fr.shot] : 0);

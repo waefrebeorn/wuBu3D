@@ -3,7 +3,44 @@
 /* THE MARK: a per-shot woodland prop (see draw_quad block below). Kept beside the rail properties for the same
    reason they live here -- a shot property that no other set has is not worth a field on FilmShot. */
 static int g_woods_mark = 0;
+static int g_woods_lamp = 0;      /* 0 = no post; 1..3 = its head, cold to bright */
+static int g_in_woods = 0;        /* the last set built was the woods: what the lens-clearance query needs */
 void film_set_mark(int on) { g_woods_mark = on; }
+void film_set_post(int state) { g_woods_lamp = state; }
+/* The lighting rig asks the set where the fixture is: a lamp that emits but lights nothing is the defect this tree
+   already paid for twice (the sign in THE CLOSED, the street lamps in STREETLIGHT). */
+int  film_post_state(void) { return g_woods_lamp; }
+/* THE WOODS TRUNK TABLE, at file scope because the lens-clearance query is not inside the set builder: a camera
+   that stands inside a tree is a fact about the set, and the solver has to be able to ask. x, z, half-width, height. */
+static const float tr[11][4] = {          /* x, z, half-width, height */
+            { -2.6f, -3.2f, 0.34f, 3.9f }, { -0.4f, -5.4f, 0.44f, 4.6f }, {  1.7f, -3.8f, 0.30f, 3.4f },
+            {  3.1f, -6.6f, 0.38f, 4.2f }, { -4.4f, -7.2f, 0.42f, 4.4f }, {  0.9f, -9.0f, 0.36f, 4.0f },
+            { -1.55f, -2.55f, 0.26f, 3.0f },   /* was (-2.2,-3.0): centres 0.45 m from the marked trunk with radii
+                                                    summing 0.60, so it interpenetrated the bark and hid the mark */
+            /* BEHIND THE START. Every other trunk is at z -3..-9, in front of the walk; the film's last four shots
+               look the other way and stood in open sky with one thin post. A wood has to exist in both directions. */
+            {  1.1f,  1.6f, 0.32f, 3.8f }, { -1.6f,  2.3f, 0.36f, 4.1f },
+            {  2.6f,  3.0f, 0.30f, 3.5f }, { -0.4f,  4.2f, 0.38f, 4.4f },
+        };
+
+#define NT 11
+
+/* HOW MUCH ROOM THE LENS HAS, in metres from bark to glass. The woods set has never told the camera where its trunks
+   are, so a shot can be framed from inside a tree: THE LAMP HILL frames 836-842 are 60 percent trunk with one cap
+   peeking out, and no gate said a word, because the subject was "visible" -- a sliver of him was. 1e9 means "this set
+   has no trunks to hit". */
+float film_woods_lens_clear(float x, float z)
+{
+    float best = 1e9f;
+    if (!g_in_woods) return best;                   /* not the woods: no trunks to hit */
+    for (int i = 0; i < NT; ++i) {
+        const float dx = x - tr[i][0], dz = z - tr[i][1];   /* the table is x, z, half-width, height */
+        const float d = sqrtf(dx * dx + dz * dz) - tr[i][2];
+        if (d < best) best = d;
+    }
+    return best;
+}
+void film_post_at(float out[3]) { out[0] = 0.20f; out[1] = 4.02f; out[2] = 0.60f; }
 
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
@@ -423,6 +460,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_emit(f, cam, &s->sign_tex, board, bn, glow_gain, 1);
     }
 #ifndef WU_NO_MESH
+    g_in_woods = (shot->set == WU_SET_WOODS);
     if (shot->set == WU_SET_WOODS) {
         /* THE HERO TREE IS GONE, AND IT WAS THE INSERT'S WHOLE DEFECT. This block drew a second tree -- a fixed mesh at
            `eye + fwd * 2.6 m`, recomputed every frame -- with its own chalk, on the shots whose TOON_CHALK is 2. So the
@@ -455,21 +493,10 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
            placement is authored here so the shot is reproducible to the pixel. */
-        static const float tr[11][4] = {          /* x, z, half-width, height */
-            { -2.6f, -3.2f, 0.34f, 3.9f }, { -0.4f, -5.4f, 0.44f, 4.6f }, {  1.7f, -3.8f, 0.30f, 3.4f },
-            {  3.1f, -6.6f, 0.38f, 4.2f }, { -4.4f, -7.2f, 0.42f, 4.4f }, {  0.9f, -9.0f, 0.36f, 4.0f },
-            { -1.55f, -2.55f, 0.26f, 3.0f },   /* was (-2.2,-3.0): centres 0.45 m from the marked trunk with radii
-                                                    summing 0.60, so it interpenetrated the bark and hid the mark */
-            /* BEHIND THE START. Every other trunk is at z -3..-9, in front of the walk; the film's last four shots
-               look the other way and stood in open sky with one thin post. A wood has to exist in both directions. */
-            {  1.1f,  1.6f, 0.32f, 3.8f }, { -1.6f,  2.3f, 0.36f, 4.1f },
-            {  2.6f,  3.0f, 0.30f, 3.5f }, { -0.4f,  4.2f, 0.38f, 4.4f },
-        };
         /* THE TABLE HAS ELEVEN ROWS AND TWO LOOPS RAN TO THIRTY. `tr[11][4]` was walked to i < 30 in the draw loop and
            again in the shadow-scene builder, so nineteen phantom trunks were drawn and shadow-cast from whatever the next
            131 floats in .data happened to hold -- undefined behaviour that gcc only reported once -Waggressive-loop-
            optimizations had nothing louder to say. One count, taken from the table itself, and every loop uses it. */
-        const int NT = (int)(sizeof tr / sizeof tr[0]);
 
         /* WHICH TRUNK CARRIES THE MARK. It used to be trunk 0 at x -2.60, and every shot looks down the middle from the
            actor's mark at x ~0.45: at 5 m the frame's half-width is 1.2 m, so the chalked trunk was two metres outside
@@ -616,6 +643,28 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k * 1.35f; m.m[8] = sn * k; m.m[10] = c * k;
             m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
             draw_mesh_deferred(f, cam, &s->bare, m, 0);
+        }
+        /* THE LAMP ITSELF, which this set has never had. THE LAMP HILL asks for `lamp` on ten of its twenty-four shots
+           and `film_set_lamp()` is the RAIL SIGNAL's three lenses (red, amber, green) -- a different object, on a
+           different set, wired to a state the woods cannot use. So the film is named after a lamp that is never in
+           frame: the light pools on the grass were the night rig's torches with nothing standing in them. A post now
+           stands at a fixed world point beside the walk, its head going from cold to bright as the state rises. */
+        if (g_woods_lamp) {
+            static Mesh postpole, posthead;
+            static int post_built = 0;
+            if (!post_built) {
+                mesh_init(&postpole); mesh_init(&posthead);
+                /* 4.2 m: the film says "one light, high up", and a figure standing under it should have to look up */
+                mk_box(&postpole, v3(0.0f, 0.0f, 0.0f), v3(0.045f, 2.10f, 0.045f), 46, 44, 42);   /* cast iron */
+                mk_box(&postpole, v3(0.0f, 4.18f, 0.0f), v3(0.17f, 0.03f, 0.17f), 52, 50, 48);   /* the cap */
+                /* the head: warm glass, brighter with the state, so the pools on the grass have a source in frame */
+                const int g3 = (g_woods_lamp >= 3) ? 255 : (g_woods_lamp == 2 ? 214 : 150);
+                mk_box(&posthead, v3(0.0f, 4.02f, 0.0f), v3(0.115f, 0.155f, 0.115f), 255, g3, (int)(g3 * 0.62f));
+                post_built = 1;
+            }
+            const V3 at = v3(0.20f, 0.0f, 0.60f);
+            draw_mesh_deferred(f, cam, &postpole, m4_trs(at, 0.0f, 1.0f), 0);
+            draw_mesh_deferred(f, cam, &posthead, m4_trs(at, 0.0f, 1.0f), 0);
         }
         /* CLOUDS: removed after three passes, and the reason is a composition finding rather than a code one. Reference 14
            runs its daylight under open sky with cloud; the woodland has 9 m canopies filling the upper frame, so the only sky

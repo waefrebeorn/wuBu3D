@@ -216,6 +216,7 @@ typedef struct {
     int has_look;
     int crowd;      /* ranks of background figures, drawn from the camera basis */
     float b2[2];    /* the second person's mark, from {"b": {...}} */
+    int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
     float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
     int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
     int   has_b;    /* the shot declared a second person */
@@ -270,6 +271,7 @@ typedef struct {
     int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
     float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */
+    int   post;              /* the WOODS lamp post; 0 = the set has none */
     float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;
@@ -856,6 +858,8 @@ static Film *film_load(const char *path)
                     q->has_to = 1;
                 }
                 q->pose = (int)j_num(sp, "pose", 0);
+                /* {"post": 1|2|3} -- the lamp in the WOODS set. Not `lamp`: that key is the rail signal's three lenses. */
+                q->post = (int)j_num(sp, "post", 0);
                 /* {"b": {"x": .., "z": .., "yaw": .., "pose": ..}} -- the other person. A B MARK WITHOUT A POSE
                    means "where he walks to", which is what every document written before today means by it. */
                 JVal *b2 = j_get(sp, "b");
@@ -1256,6 +1260,7 @@ static void make_shots(Film *f)
                 s->yaw_deg = (float)(wyaw * 180.0 / 3.14159265358979);
             }
             s->pose_a = q->pose;
+            s->post = q->post;
             /* THE OTHER PERSON. A B mark with no pose stays what it always was -- a walk target -- so no document
                written before today changes; a B mark WITH a pose is somebody standing there, and the lead stops walking
                at him. B's yaw is baked the same way A's is, from the lens the shot already has. */
@@ -1411,6 +1416,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                "    int line;\n    float line_t0;\n    int night;\n    float light_strength, light_dist, expo;\n"
                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n    int crowd;\n"
+               "    int post;              /* the WOODS lamp post: 0 = none, 1..3 = head brightness */\n"
                "} ToonShot;\n\n"
                "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
     fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
@@ -1492,7 +1498,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
-                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d },\n",
+                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 s->ax, s->az, s->bx, s->bz,
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
@@ -1504,7 +1510,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
                 /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
                 (double)(s->byaw_deg * 3.14159265f / 180.0f),
                 s->pose_a, s->pose_b, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->want, s->crowd);
+                s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post);
     }
     fprintf(o, "};\n\n");
 

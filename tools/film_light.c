@@ -1,5 +1,6 @@
 /* film_light — see film_light.h for why this is its own module. */
 #include "film_light.h"
+#include "film_sets.h"        /* film_post_state/film_post_at: where the woods lamp stands, asked by the rig */
 #include "../src/wu_glow.h"     /* glow_clear: the clear and the glow buffer are cleared together */
 
 WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
@@ -30,6 +31,15 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
         rig_add(rig, v3(-2.20f, 1.25f, -1.00f), 5.0f, v3(1.00f, 0.62f, 0.26f));   /* at 1.35 m and strength 9 he was spotlit */
         rig_add(rig, v3(2.9f, 1.20f, -5.2f), 11.0f, v3(1.00f, 0.58f, 0.22f));
         rig_add(rig, v3(-1.4f, 1.10f, -9.0f), 9.0f, v3(1.00f, 0.55f, 0.20f));
+        /* THE POST IS A LIGHT, NOT A PROP. When the set has one standing, its head is what makes the pool under it --
+           otherwise the film shows a glowing box on a pole with a torch-lit puddle three metres away, which is exactly
+           the "emissive prop" defect that made the night street unreadable before its lamps were made real. */
+        { const int ps = film_post_state();
+          if (ps) {
+              float pa[3]; film_post_at(pa);
+              rig_add(rig, v3(pa[0], pa[1], pa[2]), (ps >= 3 ? 22.0f : (ps == 2 ? 15.0f : 8.0f)),
+                      v3(1.00f, 0.64f, 0.30f));
+          } }
         /* Haze slightly lighter than the sky, and a touch denser. At 0.09/0.12/0.20 the fog was DARKER than the trunks it was
            supposed to separate, so the mid-ground collapsed into one mass; distance has to read as lighter than the thing in
            front of it for the eye to order the depth. */

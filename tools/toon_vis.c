@@ -21,6 +21,7 @@ rather than believed. The fit number is the check: of the mask pixels nothing oc
 #include <string.h>
 
 #include "toon_lens.h"
+#include "film_sets.h"        /* film_woods_lens_clear: a lens inside a tree is not a shot */
 
 /* A NEGATIVE ASK IS AN INSERT (film2 writes want = -1 for the shots that leave the actor out on purpose). The field
    only exists behind TOON_SHOT_WANT, so the other films expand this to 0 and never take the path. A macro, not a
@@ -374,6 +375,19 @@ static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float of
     return worst;
 }
 
+/* WHERE THE LENS WOULD STAND FOR A CANDIDATE ANGLE, so a tree can be asked before a frame is spent measuring it.
+   Same construction rf_measure uses, plus the orbit about the subject that the solver applies to the answer. */
+static void rf_cam_at(const ToonReframeReq *rq, float az, float cam[3])
+{
+    float look[3] = { rq->shot->look[0], rq->shot->look[1], rq->shot->look[2] };
+    const float sx = 0.5f * (rq->ax + rq->bx), sz = 0.5f * (rq->az + rq->bz);
+    toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
+                  0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
+    const float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
+    cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
+    cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
+}
+
 int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
 {
     if (!rq || !out || !rq->shot || !rq->sets || !rq->actor || !rq->actor->c) return 0;
@@ -387,6 +401,19 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
     for (int ti = 0; ti < RF_ANGLES; ++ti) {
         int samples = 0, who = -1;
         float tallest = 0.0f, u = 0.0f;
+        /* A LENS INSIDE A TREE IS NOT A SHOT. Visibility cannot see this: at THE LAMP HILL frame 836 a trunk covers
+           sixty percent of the frame and the subject still "reads" because a cap is showing past its edge, so the
+           solver scored the shot clear and kept a camera 0.2 m from the bark. The set is asked instead. */
+        if (rq->shot->set == WU_SET_WOODS) {
+            float cq[3];
+            rf_cam_at(rq, RF_DA[ti], cq);
+            const float clr = film_woods_lens_clear(cq[0], cq[2]);
+            if (clr < 0.45f) {
+                if (getenv("WU_LENSCLR"))
+                    fprintf(stderr, "lens clear: %.0f deg skipped, %.2f m from bark\n", (double)(RF_DA[ti] * 57.2958f), (double)clr);
+                continue;
+            }
+        }
         float worst = rf_worst(rq, &probe, RF_DA[ti], 0.0f, 0.0f, 0, &samples, &tallest, &who, &u);
         if (samples == 0) continue;
         if (worst > best_worst) {
