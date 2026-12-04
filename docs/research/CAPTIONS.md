@@ -39,12 +39,18 @@ Two steps, both in `filmc`'s caption emission, both printed to stderr when they 
 2. **Snap to the cut.** A line starting within 0.30 s of a cut starts *on* the cut, and no line runs past the next cut.
    The words and the boundaries they belong to are the two things a conform has to preserve.
 
-## And the text was still clipped
+## What the caption actually does on screen (and a claim withdrawn)
 
-Conforming the timing puts the right cue on the right shot; it does not make the cue fit the plate. The HUD sets 24
-characters and the films' lines are 30-37, so "THE SIGNAL'S BEEN RED MY WHOLE LIFE." was drawn as "the signal's" and "AND A
-RED LIGHT MEANS SOMETHING IS COMING" as "a red" -- measured on the masters, one frame after each cut. Lines are now split
-at word boundaries to the plate width, each chunk taking a share of the line's window proportional to its characters.
+A contact sheet at one frame per shot shows "the", "the board", "i waited" and reads like clipped subtitles. It is not:
+`cap_word_draw` sets one word at a time, and `film_word_window` joins the next word when it begins within 0.20 s and the
+pair fits 20 characters. Read at full resolution (a 720x200 crop at 4.0 s of the finished master), the band shows
+"the board" complete and centred, 258 px in a 720 px frame, touching neither edge. The style is measured off a real lane
+(720x1280, 160 s, 702 words, 126 cuts of the mask film, one lower-case word over the picture) and documented at the top of
+`tools/toon_titles.c`.
+
+So there was never a clipping defect, and the "24-character plate" reading of those frames was my error. The card split
+`filmc` now emits still earns its place for the card styles (`WU_CAP_STYLE=top`, `WU_CAP_WORD=0`) and for
+`script_check`'s 24-character rule; for the one-word lane it changes nothing.
 
 ## The gate that found it
 

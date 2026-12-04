@@ -1122,3 +1122,27 @@ and a Jaccard-1.00 pair fails with all three reported and exit 1; and the negati
 
 The FNV-1a hash replaces MD5 because it is used only for body equality, and the token sets are interned integers sorted
 for a merge, which is what makes the pair loop linear rather than a billion comparisons.
+
+### WITHDRAWN: "the captions were clipped to fragments"
+
+That claim was wrong, and one full-resolution frame was enough to refute it. Sampling a contact sheet at one frame per
+shot shows single words and two-word pairs -- "the", "the board", "i waited", "not for" -- and I read that as a 24-character
+plate clipping 30-character lines. Rendering the caption band at 3x (`crop=720:200:0:820` at 4.0 s of the finished NOT FOR
+ME master) shows **"the board"** set complete, centred, in white with a black outline, 258 px wide inside a 720 px frame,
+touching neither edge.
+
+The fragments are the caption *style*: `cap_word_draw` in `tools/toon_titles.c` sets one word at a time, and
+`film_word_window` joins the next word when it starts within 0.20 s and the pair fits 20 characters. It is a measured
+choice from a real lane (the mask film: 720x1280, 160 s, 702 words, 126 cuts, one lower-case word over the picture), and it
+is documented at the top of that function. Nothing is clipped; the words advance as they are "said".
+
+What survives from that pass, because it is independent of the style:
+
+* the caption track really was built from the narration estimate and drifted off the picture in every film (THE LAMP HILL
+  ran 85.47 s of cues over a 57.50 s edit) -- that is fixed, and the numbers are in the section above;
+* `filmc`'s fallback card is now split to the plate width, which matters for the card styles (`WU_CAP_STYLE=top`,
+  `WU_CAP_WORD=0`) and for the 24-character rule `script_check` enforces, and is inert for the word lane.
+
+The lesson is the one this ledger keeps relearning: a contact sheet of one frame per shot cannot tell a caption style
+from a caption defect, because it samples the middle of a word-by-word reveal. The band has to be read at full resolution,
+and in sequence.
