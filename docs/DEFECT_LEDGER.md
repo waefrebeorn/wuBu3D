@@ -974,3 +974,37 @@ and read as polka dots; one per twenty reads as landings.
 
 **Still open:** streak length is a constant 7.5 % of frame height where the sources want `speed x shutter`; queued so it
 does not invalidate the master rendering now.
+
+## A filename where the width belongs is an infinite loop
+
+`filmstat` reads rgb24 from stdin, so `filmstat /tmp/wu/q.rgb 720 1280` sets `w = atoi("/tmp/wu/q.rgb") = 0`, `h = 720`
+and `n = 0`; `fread(px, 1, 0, stdin)` then returns 0, which **equals** `n`, so the read loop never terminates. It printed
+**678,000 seconds of "-nan luma"** and 22 MB of log before it was killed, and the same shape was in `capscan`. Both now
+validate the geometry and exit 2 with a message. A measurement tool that fails silently and forever is worse than one
+that refuses: every number in this project comes from these binaries.
+
+## Two renders, one output file
+
+A `pkill` that matched the wrapper but not the child left a `thegreen` from the previous run alive; a new render was
+started on the same `_r.y4m`, and the frame counter read **2 / 834** while two processes wrote the same file. Nothing
+detects this: both processes are healthy, both report progress, and the output is interleaved garbage. The check that
+would have caught it is `pgrep -c thegreen` == 1 before starting. Both were killed and the render restarted from zero.
+
+## One accent hue, and what a bad choice does
+
+New door: `film_post_accent` + document keys `accent` / `accent_keep` / `accent_world`, compiled to `TOON_ACCENT_DEG`
+(off = -1, pixel-identical). Research in `docs/research/ACCENT.md`: the genre keeps a muted world and one saturated
+prop, and the reference short measures exactly that (0.20-0.33 saturation for the world, 0.53-0.60 on the yellow
+shots).
+
+Measured on THE MARK frame 234, rendering the same frame twice and diffing:
+
+- linear falloff, accent 120 (green), keep 40, world 0.55: mean sat **0.406 -> 0.380** -- nearly invisible, because a
+  brown trunk 90 degrees off the accent only travels 36 % of the way toward the mute.
+- squared falloff, accent 200 (the character's blue), keep 25, world 0.40: the forest visibly mutes and the shirt stays
+  saturated -- **but the character's orange hair goes dull brown**, and on a film called THE GREEN the greens themselves
+  are what got muted.
+
+So the mechanism works and the choice is a story decision: the accent must be the colour the story is *about*, and when
+that is not the protagonist's own colour, the protagonist mutes with the world. THE MARK's document is back to
+accent-off; the first film to use it needs a frame checked before it counts.

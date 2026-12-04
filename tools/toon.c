@@ -790,6 +790,11 @@ int main(int argc, char **argv)
         if (fr.shot >= 0 && fr.shot < TOON_SHOT_N) shot_expo = TOON_EXPO[fr.shot];
 #endif
         film_post_frame(&f, lin, RW, RH, sh->set, sh->night, shot_expo, (unsigned)(fr.shot * 31 + fr.frame));
+        /* the accent sits AFTER the grade (so it mutes the graded colour, not the linear albedo) and BEFORE the rain
+           (so the rain is never muted into the ground it is falling on) */
+#ifdef TOON_ACCENT_DEG
+        if (TOON_ACCENT_DEG >= 0.0f) film_post_accent(&f, TOON_ACCENT_DEG, TOON_ACCENT_KEEP, TOON_ACCENT_WORLD);
+#endif
         { const char *e = getenv("WU_ALBDBG");
           if (e) {
               int px = 0, py = 0;

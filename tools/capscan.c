@@ -24,6 +24,12 @@ int main(int argc, char **argv)
         return 2;
     }
     const int w = atoi(argv[1]), h = atoi(argv[2]);
+    /* same trap as filmstat: a filename where the width belongs makes the frame size zero, `fread(buf,1,0)` returns 0,
+       which equals `frame`, and the loop spins forever printing nothing useful. Fail loudly instead. */
+    if (w <= 0 || h <= 0) {
+        fprintf(stderr, "capscan: bad geometry %dx%d -- usage: capscan <w> <h> [mode] [min_px] ... reading rgb24 on stdin\n", w, h);
+        return 2;
+    }
     const double frac = argc > 3 ? atof(argv[3]) : 0.30;
     const int min_px = argc > 4 ? atoi(argv[4]) : 12;
     const int use_rgb = argc >= 8;

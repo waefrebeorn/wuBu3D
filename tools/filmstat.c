@@ -19,7 +19,17 @@ int main(int argc, char **argv)
     if (argc < 3) { fprintf(stderr, "usage: filmstat <w> <h> [fps]\n"); return 2; }
     const int w = atoi(argv[1]), h = atoi(argv[2]);
     const double fps = (argc > 3) ? atof(argv[3]) : 30.0;
+    /* A FILENAME IN A STDIN TOOL IS AN INFINITE LOOP, NOT A MISTAKE YOU GET TOLD ABOUT. filmstat reads raw frames from
+       stdin, so `filmstat /tmp/x.rgb 720 1280` sets w = atoi("/tmp/x.rgb") = 0 and n = 0; then `fread(px,1,0)` returns
+       0, which equals n, so the read loop never terminates -- it printed 678,000 seconds of "-nan luma" into the log and
+       filled 22 MB before it was killed. Validating the geometry is the only way a wrong invocation fails loudly. */
+    if (w <= 0 || h <= 0 || fps <= 0.0) {
+        fprintf(stderr, "filmstat: bad geometry %dx%d at %.1f fps -- usage: filmstat <w> <h> [fps] reading rgb24 on stdin\n",
+                w, h, fps);
+        return 2;
+    }
     const size_t n = (size_t)w * (size_t)h * 3;
+    if (n == 0) return 2;
     unsigned char *px = malloc(n);
     if (!px) return 1;
 

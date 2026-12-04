@@ -182,7 +182,13 @@ void film_post_rain(Frame *f, double t, float amount)
         q[1] = (uint8_t)((float)q[1] * 0.90f);
         q[2] = (uint8_t)((float)q[2] * 0.95f + 6.0f);
     }
-    const float lenf = 0.075f;               /* streak length as a fraction of frame height */
+    /* STREAK LENGTH FOLLOWS SPEED. Every source on the subject gives the same law -- a 180-degree shutter smears a
+       drop over half a frame, so length = speed x frame_time x 0.5, aligned to travel (docs/research/RAIN.md). Here the
+       smear was a flat 7.5 % of frame height for every drop, which is why the field read as a texture rather than as
+       drops: fast and slow rain drew identical strokes. The x5 is stylisation -- a physically exact 0.5-frame smear is
+       0.9-2.2 % of height at these speeds, a hairline, and the reference short's own streaks are much longer than that.
+       With the factor, the slowest drop draws 4.6 % and the fastest 10.8 %, mean ~7.4 %: the old look, now correlated. */
+    const float shutter = (1.0f / 60.0f) * 5.0f;   /* half-frame shutter, stylised five times for the reference look */
     for (int i = 0; i < n; ++i) {
         uint32_t h1 = rain_hash((uint32_t)i * 2654435761u + 12345u);
         uint32_t h2 = rain_hash((uint32_t)i * 40503u + 977u);
@@ -190,7 +196,7 @@ void film_post_rain(Frame *f, double t, float amount)
         float x = (float)(h1 >> 8) / 16777216.0f * (float)w;
         float y0 = (float)(h2 >> 8) / 16777216.0f;
         float speed = 0.55f + 0.75f * ((float)(h3 >> 8) / 16777216.0f);   /* frame heights per second */
-        float len = lenf * (float)h * (0.55f + 0.9f * ((float)(h3 & 255) / 255.0f));
+        float len = speed * shutter * (float)h;
         float yy = (float)h * (y0 + (float)t * speed);
         yy = fmodf(yy, (float)h + 2.0f * len) - len;                      /* wrap above the frame */
         float dx = -0.20f * len;                                          /* slant: wind from the left */
@@ -250,5 +256,41 @@ void film_post_rain(Frame *f, double t, float amount)
             q[1] = (uint8_t)((float)q[1] * (1.0f - a_ring) + 236.0f * a_ring);
             q[2] = (uint8_t)((float)q[2] * (1.0f - a_ring) + 250.0f * a_ring);
         }
+    }
+}
+
+void film_post_accent(Frame *f, float hue_deg, float keep_deg, float world)
+{
+    if (!f || !f->rgb || world >= 1.0f) return;
+    size_t npx = (size_t)f->w * (size_t)f->h;
+    for (size_t i = 0; i < npx; ++i) {
+        uint8_t *q = &f->rgb[i * 3];
+        float r = (float)q[0], g = (float)q[1], b = (float)q[2];
+        float mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        float mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        float d = mx - mn;
+        if (mx <= 1.0f || d <= 1.0f) continue;                 /* grey stays grey: nothing to mute */
+        /* hue of the pixel, 0..360 */
+        float hdeg;
+        if (mx == r)      hdeg = 60.0f * fmodf((g - b) / d, 6.0f);
+        else if (mx == g) hdeg = 60.0f * (((b - r) / d) + 2.0f);
+        else              hdeg = 60.0f * (((r - g) / d) + 4.0f);
+        if (hdeg < 0.0f) hdeg += 360.0f;
+        float dd = fabsf(hdeg - hue_deg);
+        if (dd > 180.0f) dd = 360.0f - dd;
+        if (dd <= keep_deg) continue;                          /* the accent itself is left alone */
+        /* outside the accent cone: scale chroma toward the pixel's own luma, harder the further the hue */
+        /* The falloff is squared rather than linear. Measured on themark frame 234 with a linear ramp: a brown trunk
+           ninety degrees off a green accent only lost 16 % of its chroma, so the frame looked untouched -- the mute has
+           to leave the accent cone quickly or it is invisible. Squaring takes that same trunk to 59 % of the way to
+           `world`, which is the strength the reference's structure actually needs. */
+        float t = (dd - keep_deg) / (180.0f - keep_deg);
+        if (t > 1.0f) t = 1.0f;
+        t = 1.0f - (1.0f - t) * (1.0f - t);
+        float w2 = 1.0f - (1.0f - world) * t;
+        float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+        q[0] = (uint8_t)(luma + (r - luma) * w2);
+        q[1] = (uint8_t)(luma + (g - luma) * w2);
+        q[2] = (uint8_t)(luma + (b - luma) * w2);
     }
 }

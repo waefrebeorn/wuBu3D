@@ -26,3 +26,10 @@ void film_post_fade(Frame *f, float k);
 
 #endif
 void film_post_rain(Frame *f, double t, float amount);
+/* ONE ACCENT HUE, THE REST MUTED. The genre's own colour discipline (see docs/research/ACCENT.md): the plot-critical
+   prop owns the only saturated colour in a muted frame -- the reference short is 26 shots of grey-blue rain with a
+   yellow raincoat, barrel, car, tunnel and cup as the only saturated thing in every one. Without an engine door for it,
+   every film saturates uniformly and none can say "this object is the story". `hue_deg` is the accent in degrees
+   (0 = red, 120 = green); pixels within `keep_deg` of it keep their saturation, everything else is scaled toward
+   `world` (1.0 = untouched, 0.5 = half). Opt-in: a film that does not set TOON_ACCENT_DEG is pixel-identical. */
+void film_post_accent(Frame *f, float hue_deg, float keep_deg, float world);

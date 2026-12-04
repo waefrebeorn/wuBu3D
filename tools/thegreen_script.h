@@ -72,6 +72,9 @@ static const int TOON_SCORE[18] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 #define TOON_HAS_CHALK 1
 static const int TOON_CHALK[18] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
+#define TOON_ACCENT_DEG -1.0f
+#define TOON_ACCENT_KEEP 40.0f
+#define TOON_ACCENT_WORLD 0.550f
 #define TOON_HAS_EXPO 1
 static const float TOON_EXPO[18] = { 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f };
 

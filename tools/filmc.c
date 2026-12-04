@@ -277,6 +277,9 @@ typedef struct {
     int nshots;
     int fails;
     int rain;                /* the document's weather: 1 when "weather" names rain */
+    float accent_deg;        /* one accent hue, degrees; < 0 = off (default) */
+    float accent_keep;       /* degrees either side of the accent that keep their colour */
+    float accent_world;      /* saturation multiplier for everything outside the accent cone */
     FilmSky sky;             /* the document's backdrop; zero = the set's clear colour */
 } Film;
 
@@ -708,6 +711,17 @@ static Film *film_load(const char *path)
         if (w && w->t == J_STR && (!w->str || !w->str[0]))
             fprintf(stderr, "filmc: %s: \"weather\" is empty -- the film renders CLEAR. Write \"rain\" or drop the key.\n", path);
     }
+    { /* ONE ACCENT HUE, ON BY REQUEST. The genre's colour discipline is a muted world with a single saturated prop
+         (docs/research/ACCENT.md); a document that wants it writes "accent": <degrees> and may tune the cone and the
+         mute. Unset is -1, and an off accent is pixel-identical, so every existing document keeps exactly the grade it
+         was measured with. */
+        f->accent_deg = (float)j_num(root, "accent", -1.0);
+        f->accent_keep = (float)j_num(root, "accent_keep", 40.0);
+        f->accent_world = (float)j_num(root, "accent_world", 0.55);
+        if (f->accent_deg < 0.0f && j_get(root, "accent"))
+            fprintf(stderr, "filmc: %s: \"accent\" is negative -- the grade is left untouched\n", path);
+    }
+
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     char name[128];
@@ -1391,6 +1405,13 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
        0.850f in the middle of it; adding a specifier there does not shift a field, it silently re-pairs every argument
        after it (the first attempt printed 1073741824 where a float belonged). rain, score and chalk already solved
        this by living in their own arrays, and a shot property with no camera meaning belongs in one too. */
+    /* ONE ACCENT HUE (see film_post_accent). A film-level key, not a per-shot one: the accent belongs to the story's
+       prop, so it does not change shot to shot. Absent or negative means off, and an off accent is pixel-identical --
+       which is the only kind of switch that may sit in the grade. */
+    fprintf(o, "#define TOON_ACCENT_DEG %.1ff\n", (double)f->accent_deg);
+    fprintf(o, "#define TOON_ACCENT_KEEP %.1ff\n", (double)f->accent_keep);
+    fprintf(o, "#define TOON_ACCENT_WORLD %.3ff\n", (double)f->accent_world);
+
     fprintf(o, "#define TOON_HAS_EXPO 1\n");
     fprintf(o, "static const float TOON_EXPO[%d] = {", f->nshots);
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.3ff", i ? ", " : " ", (double)f->shots[i].expo);
