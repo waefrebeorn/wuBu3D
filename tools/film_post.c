@@ -21,11 +21,6 @@ float film_post_exposure(int set, int night, float expo_override)
        genuinely dark shot this engine made, and the first one out of range. */
     const char *e = getenv("WU_EXPO");
     float mult = (e && *e) ? (float)atof(e) : 1.0f;
-    /* THE WOODS CALIBRATION IS A SCALE, NOT A REPLACEMENT. This tested `expo_override == 0.85f` -- the engine default --
-       and threw the shot's own value away for it, so the calibrated 0.283 applied only to shots that asked for nothing and
-       ANY per-shot value jumped the whole set to a different exposure scale: 0.55 measured 136.7 where the calibrated shot
-       measured 130.6, i.e. asking for 35 % less light made the frame brighter. The calibration now multiplies, so 0.85
-       reproduces 0.283 exactly and every other value is a ratio, which is what a per-shot key has to mean. */
     /* THE 0.85 TRIPWIRE IS GONE. It fired only for a shot that asked for exactly 0.85, and no film has ever asked for
        0.85 -- the emitted default was 0.660 -- so the calibrated values below it were unreachable. Now that a document
        CAN set a per-shot exposure, leaving it in would turn the legitimate value 0.85 into a hidden mode three times

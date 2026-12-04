@@ -829,6 +829,7 @@ static Film *film_load(const char *path)
                    0.660 is therefore the default: it is the value the six films were graded with, and a document that
                    says nothing must not move a frame. */
                 q->expo = (float)j_num(sp, "expo", 0.660);
+                /* FILMC_EXPO_DBG: print every shot's parsed exposure; diagnostic only, never changes the header. */
                 if (getenv("FILMC_EXPO_DBG")) fprintf(stderr, "expo dbg: cue=%s expo=%.3f\n", q->cue, (double)q->expo);
                 q->lamp      = (int)j_num(sp, "lamp", 0);
                 q->crowd     = (int)j_num(sp, "crowd", 0);   /* figures in ranks behind the subject; 0 = none */
@@ -1390,6 +1391,7 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
     for (int i = 0; i < f->nshots; ++i) {
         Shot *s = &f->shots[i];
+        /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
         if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, 40.000f,40.000f, 0.000f, %d, %d, 1, "

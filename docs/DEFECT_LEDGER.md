@@ -856,3 +856,29 @@ luma proportional to expo^0.49, not the gamma 0.45 a naive model predicts, becau
 **6.3 levels**, mean 125.0, every shot inside the band. The keys span 0.437 to 0.847 - a 1.9x range - because the shots
 genuinely differ (open sky over a bright clear against deep canopy), which is exactly why a single film-wide exposure
 could not serve them and why the whole-film gate kept passing.
+
+## Every master in renders/ was silent, and the bed generator was never wired to anything
+
+`docs/RESEARCH_NOTES.md` and `docs/research/BED_MUSIC.md` describe a researched six-layer tension bed, and
+`tools/bed_synth.c` implements it in C11 with no dependencies. Nothing in the render path called it. The cue track that
+`toon` writes alongside the y4m is built from the caption/voice windows, and **no film document has a voice**, so the
+track was digital silence:
+
+```
+$ ffmpeg -i themark_master.wav -af volumedetect -f null -
+mean_volume: -91.0 dB   max_volume: -91.0 dB      # -91 dB is all-zero PCM
+```
+
+Every master shipped so far has a silent AAC stream. The video was never the whole film.
+
+`tools/render_film.sh` is the wiring: build, render, synthesise the bed at the film's **own measured length**, mix,
+loudnorm to the same target the masters used (I=-14.8, TP=-2.1, LRA=11), mp4. It also takes `--video existing.mp4`,
+which remuxes sound onto a master that is already rendered without touching a single frame - that is how the silent
+masters get fixed without a two-hour re-render each.
+
+Verified on themark: integrated **-14.1 LUFS**, mean **-15.9 dB**, peak **-1.2 dB**, both streams **26.600 s**. The bed
+renders in under a second; the whole remux is 14 s against 25 minutes for the video.
+
+**The lesson is the same one this ledger keeps recording.** The feature existed, was documented, was tested in isolation,
+and had no caller. "It is implemented" and "it is in the film" are different claims, and only a measurement of the
+delivered file - `volumedetect` on the master, not on the generator - can tell them apart.

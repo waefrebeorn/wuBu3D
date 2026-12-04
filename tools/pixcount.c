@@ -30,8 +30,10 @@ int main(int argc, char **argv)
             const size_t i = ((size_t)y * (size_t)w + (size_t)x) * 3;
             if (abs((int)b[i] - tr) <= tol && abs((int)b[i + 1] - tg) <= tol && abs((int)b[i + 2] - tb) <= tol) {
                 ++cnt;
-                if (x < x0) x0 = x; if (x > x1) x1 = x;
-                if (y < y0) y0 = y; if (y > y1) y1 = y;
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
             }
         }
     }
