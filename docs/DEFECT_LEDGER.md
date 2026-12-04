@@ -1053,3 +1053,18 @@ line that starts within 0.30 s of a cut onto that cut and never let it run past 
 **A render was killed for this.** notforme had been rendering twenty minutes from a header with a 59.27 s caption track
 over a 38.00 s edit; the correct header changes every caption's time. Killing it cost twenty minutes and saved a
 fifty-minute render of a film whose subtitles were all early.
+
+## size_gate was red, and behind the red was a real monolith
+
+`tools/thelamphill_script.h` tripped the 600-line limit at 610 -- a *generated* file, exempt in principle ("generated
+data is exempt and named explicitly") but not in the exemption list, because the film headers are a newer kind of
+generated file than the one baked bitmap the list was written for. Capping a cache caps how long a film is allowed to be.
+
+Exempting `tools/*_script.h` (counted and printed on every run) immediately exposed the two files the gate had been trying
+to name: **tools/film_sets.c at 836 lines** (236 over) and **tools/film_street.c at 690** (90 over). Both are hand-written
+and both are over the doctrine's own number, which means `make check` has been red on this gate for long enough that
+nobody read its output.
+
+`film_sets.c` is 625 lines of a single `film_build_set()` switch -- the same shape `film_street` was already split out of
+(city/sky/crowd/props/dress). The split is scheduled; it is a refactor of the code path every film renders through, so it
+does not belong in the middle of a six-film render chain.
