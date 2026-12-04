@@ -308,7 +308,6 @@ static int count_words(const char *s)
 #define ACTOR_Y 1.26
 #define ACTOR_Z 0.15
 #define RADIUS  3.10
-static const double ANG[6] = { 6.0, -14.0, 22.0, -30.0, 34.0, -6.0 };
 
 /* THE LENS IS DERIVED FROM THE SIZE CLASS, and the size class is what the frame must show: a 1.92 m figure filling
    `frac` of the frame height at a 40 degree lens sits d = h / (2 tan(fov/2) frac) from the lens. A 0.42 class is a wide
@@ -463,7 +462,10 @@ static int tok_cost(const char *script, const char *asr)
     return 3;
 }
 
-static void align_words_to_script(Film *f)
+/* NO FILM HAS A VOICE YET, SO NOTHING CALLS THIS. It is the DP aligner that will put ASR words onto the script's beats
+ * (substitution cost from script_similar above), and deleting it because it is currently uncalled would throw away the
+ * only implementation of the hard part. Suppressed deliberately; when a document gains a voice track this becomes live. */
+static void __attribute__((unused)) align_words_to_script(Film *f)
 {
     char tok[64][64];
     for (int i = 0; i < f->nbeats; ++i) {
@@ -1222,7 +1224,8 @@ static void make_shots(Film *f)
                    from the door and 6 m from the man, which is a wide of nothing. The class distance is measured from
                    the object's own point. */
                 float lx = q->look[0], ly = q->look[1], lz = q->look[2];
-                float e2[3], l2[3], w2 = 0.0f;
+                float e2[3];
+                int w2 = 0;
                 /* size is a fraction of the OBJECT's height for a cutaway, and of a 2 m actor otherwise */
                 {
                     /* the class distance is along the LINE OF SIGHT, and eye_y then moves the lens vertically, so the
@@ -1241,7 +1244,12 @@ static void make_shots(Film *f)
                     float ar = (float)(q->ang * 3.14159265 / 180.0);
                     e2[0] = lx + sinf(ar) * dh;
                     e2[1] = lz + cosf(ar) * dh;
-                    w2 = (int)(2.0f * 57.2958f * atanf(dh / (2.0f * 0.36397f)));
+                    w2 = (int)(2.0f * 57.2958f * atanf(dh / (2.0f * 0.36397f)));   /* the angle the object subtends at
+                        this distance, in degrees: printed under FILMC_EMIT_DBG, because a number the emitter computes and
+                        discards is either a diagnostic that lost its print or a size that lost its consumer. */
+                    if (getenv("FILMC_EMIT_DBG"))
+                        fprintf(stderr, "filmc: insert eye %.2f %.2f -> %.2f %.2f, dist %.2f m, subtends ~%d deg\n",
+                                (double)e2[0], (double)e2[1], (double)lx, (double)lz, (double)dh, w2);
                 }
                 s->eye[0] = e2[0];
                 /* AN INSERT AT THE OBJECT'S OWN HEIGHT LOOKS DOWN THE PLATFORM: aimed level from 3.5 m up, the ground

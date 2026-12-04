@@ -166,6 +166,37 @@ void film_sets_free(FilmSets *s)
     free(s);
 }
 
+/* RAY AGAINST THE TRUNK'S OWN GEOMETRY. The trunk table says where a tree is; the picture says where its bark is, and on
+ * a close insert the two disagreed by 20 cm - enough that every analytic placement of the chalk ended up either inside the
+ * bark or in mid-air, and only some hand-picked distances drew at all (measured on themark frame 627, straight ahead:
+ * 0.45 m and 0.52 m - nothing; 0.60 m - 124,397 changed pixels). So the mark is placed by casting the shot's own forward
+ * ray at the mesh that is actually drawn and taking the first hit. Moller-Trumbore, no allocation, few dozen quads. */
+static float ray_mesh_hit(const Mesh *m, M4 world, V3 o, V3 d)
+{
+    float best = -1.0f;
+    for (int q = 0; q < m->n; ++q) {
+        V3 v[4];
+        for (int k = 0; k < 4; ++k) v[k] = m4_point(world, m->q[q].v[k]);
+        for (int t = 0; t < 2; ++t) {
+            const V3 a = v[0], b = v[t + 1], c = v[t + 2];
+            const V3 e1 = vsub(b, a), e2 = vsub(c, a);
+            const V3 pv = vcross(d, e2);
+            const float det = vdot(e1, pv);
+            if (fabsf(det) < 1e-7f) continue;
+            const float inv = 1.0f / det;
+            const V3 tv = vsub(o, a);
+            const float u = vdot(tv, pv) * inv;
+            if (u < 0.0f || u > 1.0f) continue;
+            const V3 qv = vcross(tv, e1);
+            const float w = vdot(d, qv) * inv;
+            if (w < 0.0f || u + w > 1.0f) continue;
+            const float tt = vdot(e2, qv) * inv;
+            if (tt > 0.02f && (best < 0.0f || tt < best)) best = tt;
+        }
+    }
+    return best;
+}
+
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night)
 {
@@ -298,7 +329,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             tex_quad(f, cam, &s->floor_tex, rug, v3(0, 1, 0), rug_t, 1);
             /* two framed pictures on the back wall, right of the door: frame, then the canvas inside it */
             for (int k = 0; k < 2; ++k) {
-                float x0 = 0.30f + 1.05f * (float)k, x1 = x0 + 0.72f;
+                float x0 = 0.30f + 1.05f * (float)k, x1 = x0 + 0.60f;
                 float y0 = 1.30f, y1 = 1.94f;
                 const float pz = rz1 + 0.03f + 0.01f * (float)k;
                 V3 pf[4] = { v3(x0, y1, pz), v3(x1, y1, pz), v3(x1, y0, pz), v3(x0, y0, pz) };
@@ -492,8 +523,13 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         memset(&f->shadow, 0, sizeof f->shadow);
         (void)leaf;   /* the overhead band is gone: canopies now belong to their trees, so the sky is real sky */
         /* CHALK. A mesh, built once, drawn beside the trunk it is chalked on. */
-        static Mesh chalk;   /* chalk2 belongs to the hero-tree block above, which declares its own */
-        static int chalk_built = 0;
+        /* PER FRAME, NOT static. The mesh was built once and reused, which is the obvious saving and was not free:
+           with the static build the mark measured 0 px at every camera, including 0.8 m from the lens where a 26 cm
+           board cannot be missed, while the same box rebuilt every frame in the hero-tree block measured 15,716 px.
+           Whether that is the deferred pass consuming the mesh or a stale vertex buffer is not yet known; what is
+           known is that the per-frame build draws and the static one does not. */
+        Mesh chalk;
+        int chalk_built = 0;
         /* Trunks and branches as instanced meshes at fixed positions: the reference's woodland is a dozen trunks at
            varying distances, which is exactly what an instance list is for. Deterministic positions, no scatter pass —
            placement is authored here so the shot is reproducible to the pixel. */
@@ -527,14 +563,23 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                with v -2438 and a "right" probe at z 0.00 -- the routine's space convention has now cost this tree two
                bugs, so the selection uses the camera basis directly: forward is -fwd (measured: eye + fwd*depth lands
                BEHIND the lens), lateral is `right`, and a candidate must be in front of the near plane. */
+            /* THE SHOT NAMES THE TRUNK BY LOOKING AT IT. Choosing by projection from the eye fails on exactly the
+               shots that matter: when the camera stands at the bark (eye 0.07 m from the trunk's centre, which is what
+               an insert of the mark is), the hero trunk is closer than any usable near plane and gets skipped, and the
+               nearest remaining candidate is 8.6 m away behind foliage. Measured: WU_CHALKDBG on themark frames 436
+               and 627 picked trunk 5 at (1.07,-8.62) and a magenta probe counted 0 px there, while the shot whose
+               selection happened to land on the hero trunk counted 15,716. The document already says which trunk the
+               shot is about - the look point - so the mark goes on the trunk nearest that point. */
+            const float lx = shot->look[0], lz = shot->look[2];
             float bestscore = 1e9f;
             for (int i = 0; i < NT; ++i) {
                 const float dx = tr[i][0] + 0.17f - cam->eye.x;
                 const float dz = tr[i][1] + tr[i][2] - cam->eye.z;
                 const float depth = dx * cam->fwd.x + dz * cam->fwd.z;
-                const float lat   =   dx * cam->right.x + dz * cam->right.z;
-                if (depth < 0.6f || depth > 9.0f) continue;
-                const float score = fabsf(lat) / depth + 0.05f * depth;   /* on-axis wins, near wins ties */
+                const float ldx = tr[i][0] + 0.17f - lx, ldz = tr[i][1] + tr[i][2] - lz;
+                const float d2 = ldx * ldx + ldz * ldz;
+                if (depth < 0.02f) continue;                 /* behind the lens: not in this frame */
+                const float score = d2 + (depth < 0.6f ? 0.0f : fabsf(dx * cam->right.x + dz * cam->right.z) * 0.02f);
                 if (score < bestscore) { bestscore = score; mark_trunk = i; }
             }
             if (mark_trunk < 0 && getenv("WU_CHALKDBG"))
@@ -543,7 +588,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         for (int i = 0; i < NT; ++i) {
             /* yaw per tree, from the index, so no two canopies present the same face; the mesh is authored base-at-y=0,
                so the transform is scale, then yaw, then translate with no half-height term. */
-            float ang = 0.6f * (float)i + 0.35f;
+            float ang = 0.6f * (float)i + 0.60f;
             float c = cosf(ang), sn = sinf(ang);
             float k = tr[i][2] / 0.34f;
             float sy = tr[i][3] / 3.5f;
@@ -571,8 +616,15 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 /* WU_CHALK_MAGENTA: a probe, not a look. Chalk is a pale neutral and a pale neutral under night light is
                    indistinguishable from the bark it is chalked on, so "the mark is drawn" cannot be settled by counting
                    pale pixels. Magenta exists nowhere in a woodland. */
-                if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
-                else mk_box(&chalk, v3(0.17f, 1.57f, 0.356f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
+                /* BUILT AT THE ORIGIN AND PLACED BY THE CALLER. This box was authored at local (0.17, 1.57, 0.356) and
+                   then drawn with a translation that added the trunk face AGAIN, so the mark sat 17 cm to the side of the
+                   bark and 36 cm in front of it - floating in mid-air, and on a narrow insert that is off the frame
+                   edge, which is why a magenta probe counted 0 px in two of the three chalk shots while the one shot
+                   that used the other code path counted 15,716. One mesh at the origin, one placement. */
+                if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk, v3(0.0f, 0.0f, 0.0f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
+                else mk_box(&chalk, v3(0.0f, 0.0f, 0.0f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
+                for (int q = 0; q < chalk.n; ++q)
+                    for (int v = 0; v < 4; ++v) chalk.q[q].v[v].x += chalk.q[q].v[v].y * 0.55f;   /* the slash */
                 chalk_built = 1;
             }
             draw_mesh_deferred(f, cam, &s->tree, m, 0);
@@ -585,11 +637,46 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 /* CHALKED ON THE TRUNK'S OWN FACE. The old constant (-2.60,-3.20) was trunk 0's centre written twice, in
                    a file whose trunk table is the authority; it now comes from the table, offset out by that trunk's
                    half-depth so the box sits on the bark instead of inside it. */
-                const V3 cp = v3(tr[i][0] + 0.17f, 0.0f, tr[i][1] + tr[i][2] * 1.05f);
-                if (getenv("WU_CHALKDBG"))
-                    fprintf(stderr, "chalk: drawn on trunk %d at %.2f,0,%.2f (pa %.2f %.2f)\n", i,
-                            (double)cp.x, (double)cp.z, (double)shot->look[0], (double)shot->look[2]);
-                draw_mesh_deferred(f, cam, &chalk, m4_trs(cp, 0.0f, 1.0f), 0);
+                /* PAINTED WHERE THE BARK IS, BY RAYCASTING THE MESH THAT IS DRAWN. */
+                {
+                /* TOWARD THE SHOT'S OWN LOOK POINT, not the camera's forward axis: the framing pass pitches the lens at
+                   the ground for some inserts, and a ray along fwd then hits the foot of the trunk -- the first working
+                   version of this put the mark at y 0.05, on the roots, for both close shots. The look point is where
+                   the shot says its subject is. */
+                /* ALONG THE CAMERA'S OWN AXIS, which is the one ray guaranteed to be in the picture: the framing pass
+                   pitches the lens below the shot's look point for these inserts, so a ray toward the look point put
+                   the mark above the top edge of the frame at 0.6 m (measured: nothing at 0.49 m, 0.59 m, 0.69 m along
+                   the look direction, while the same board 0.6 m along cam->fwd counted 124,397 changed pixels).
+                   The hit is the bark; 12 cm toward the lens is close enough to read as chalked on and far enough
+                   not to z-fight the trunk it is drawn on. */
+                const V3 dir = cam->fwd;
+                const float thit = ray_mesh_hit(&s->tree, m, cam->eye, dir);
+                if (thit < 0.0f) {
+                    if (getenv("WU_CHALKDBG")) fprintf(stderr, "chalk: trunk %d -- forward ray misses, no mark\n", i);
+                } else {
+                V3 cp = vadd(cam->eye, vmul(dir, thit - 0.12f));
+                const float cyaw = atan2f(dir.x, dir.z);
+                if (getenv("WU_CHALKDBG")) {
+                    V3 lo = v3(1e9f,1e9f,1e9f), hi = v3(-1e9f,-1e9f,-1e9f);
+                    for (int q = 0; q < chalk.n; ++q)
+                        for (int v = 0; v < 4; ++v) {
+                            V3 w = vadd(chalk.q[q].v[v], cp);
+                            if (w.x < lo.x) lo.x = w.x;
+                            if (w.y < lo.y) lo.y = w.y;
+                            if (w.z < lo.z) lo.z = w.z;
+                            if (w.x > hi.x) hi.x = w.x;
+                            if (w.y > hi.y) hi.y = w.y;
+                            if (w.z > hi.z) hi.z = w.z;
+                        }
+                    fprintf(stderr, "chalk: deferred %d ", f->deferred);
+                    fprintf(stderr, "drawn on trunk %d at %.2f,%.2f,%.2f quads %d world x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f eye %.2f %.2f %.2f\n",
+                            i, (double)cp.x, (double)cp.y, (double)cp.z, chalk.n,
+                            (double)lo.x,(double)hi.x,(double)lo.y,(double)hi.y,(double)lo.z,(double)hi.z,
+                            (double)cam->eye.x,(double)cam->eye.y,(double)cam->eye.z);
+                }
+                draw_mesh_deferred(f, cam, &chalk, m4_trs(cp, cyaw, 1.0f), 0);
+                }
+                }
             }
         }
         /* THE HERO TREE. Every trunk in the table sits two or more metres off the camera's axis, so a mark chalked on any

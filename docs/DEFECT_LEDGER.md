@@ -882,3 +882,41 @@ renders in under a second; the whole remux is 14 s against 25 minutes for the vi
 **The lesson is the same one this ledger keeps recording.** The feature existed, was documented, was tested in isolation,
 and had no caller. "It is implemented" and "it is in the film" are different claims, and only a measurement of the
 delivered file - `volumedetect` on the master, not on the generator - can tell them apart.
+
+## The chalk mark was invisible in two of the three shots that carry it, and every geometric answer was wrong
+
+THE MARK's story turns on a mark chalked into bark. Three shots set `chalk`; a magenta probe found the board in **one**
+of them and counted 0 px in the other two.
+
+```
+shot 8  WORE     t 14.55   0 px  (the 9,562 "chalk-coloured" pixels were the caption band, bbox y 912..978)
+shot 9  SLASH    t 16.20   21,076 px   <- the hero-tree block, a different code path
+shot 12 POINTED  t 20.90   0 px
+```
+
+The debug line said the draw was happening (`chalk: drawn on trunk 5`), the mesh had six quads, `f->deferred` was 1, and
+`draw_mesh_deferred` was not being rejected - the trunk loop was live. What followed was six placements, each measured by
+rendering the frame twice (once with the albeido forced magenta) and diffing:
+
+| placement | result |
+| --- | --- |
+| mesh authored at local (0.17, 1.57, 0.356), drawn at a position that also added the trunk face | 0 px - double offset, 36 cm in front of the bark |
+| mesh at the origin, 3 cm proud | 0 px |
+| 3.5, 12, 30 and 60 cm proud, on the diagonal-corrected face | 0 px |
+| 30 cm wide instead of 5 cm, same place | 0 px - so it was not size |
+| 0.6 m straight down `cam->fwd` | **124,397 px** |
+| 0.45 m and 0.52 m down `cam->fwd` | 0 px |
+| toward the shot's look point at 0.49 / 0.59 / 0.69 / 1.2 / 1.45 / 1.62 m | 0 px, all of them |
+| **`cam->fwd` raycast against the drawn trunk mesh, 12 cm in front of the hit** | **6,501 px, both frames** |
+
+Two lessons, both of the kind this ledger exists for. **The look point is not the aim point**: the framing pass pitches
+the lens below the documented look target on these inserts, so a ray toward `look` leaves the top of the frame at close
+range, which is why six look-directed placements drew nothing while the forward axis worked. And **a picture is not a
+table**: the trunk table put the bark 20 cm from where the rendered mesh has it, so every analytic placement either
+buried the board or floated it. The fix casts the shot's own forward ray at the mesh that is actually drawn
+(`ray_mesh_hit`, Möller-Trumbore over the trunk's quads) and puts the mark 12 cm in front of the first hit. It is the
+only one of the nine that is right for a reason instead of by measurement.
+
+**Still open:** the framing pass aims below the shot's `look` point. That is why the mark lands at y 0.14 (the base of the
+trunk) instead of the "waist high" the script asks for, and it is a composition bug that affects every insert, not just
+this one.
