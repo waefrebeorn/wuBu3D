@@ -425,23 +425,43 @@ static const ToonCaption TOON_CAPTION[16] = {
 };
 
 #define TOON_CAPTION_N 16
+static const ToonCaption TOON_CARD[16] = {
+    { "rain", 0.000f, 0.583f },
+    { "nobody *else*", 1.160f, 2.325f },
+    { "the board said 9:40", 2.838f, 5.170f },
+    { "it said 9:40 yesterday", 5.618f, 7.950f },
+    { "a light", 8.463f, 9.628f },
+    { "far off", 10.013f, 11.179f },
+    { "it did not move", 11.627f, 13.959f },
+    { "the signal was *green*", 14.471f, 16.803f },
+    { "the signal was green", 17.316f, 19.647f },
+    { "closed in 1962", 20.096f, 21.844f },
+    { "so who lit it", 22.485f, 24.817f },
+    { "the board said 9:40", 25.394f, 27.725f },
+    { "I waited anyway", 28.238f, 29.986f },
+    { "the light came on", 30.563f, 32.894f },
+    { "it always comes on", 33.343f, 35.675f },
+    { "not for me", 36.252f, 38.000f },
+};
+
+#define TOON_CARD_N 16
 static const ToonCaption TOON_WORD[16] = {
-    { "RAIN", 0.000f, 0.583f },
-    { "NOBODY *ELSE*", 1.160f, 2.325f },
-    { "THE BOARD SAID 9:40", 2.838f, 5.170f },
-    { "IT SAID 9:40 YESTERDAY", 5.618f, 7.950f },
-    { "A LIGHT", 8.463f, 9.628f },
-    { "FAR OFF", 10.013f, 11.179f },
-    { "IT DID NOT MOVE", 11.627f, 13.959f },
-    { "THE SIGNAL WAS *GREEN*", 14.471f, 16.803f },
-    { "THE SIGNAL WAS GREEN", 17.316f, 19.647f },
-    { "CLOSED IN 1962", 20.096f, 21.844f },
-    { "SO WHO LIT IT", 22.485f, 24.817f },
-    { "THE BOARD SAID 9:40", 25.394f, 27.725f },
-    { "I WAITED ANYWAY", 28.238f, 29.986f },
-    { "THE LIGHT CAME ON", 30.563f, 32.894f },
-    { "IT ALWAYS COMES ON", 33.343f, 35.675f },
-    { "NOT FOR ME", 36.252f, 38.000f },
+    { "rain", 0.000f, 0.583f },
+    { "nobody *else*", 1.160f, 2.325f },
+    { "the board said 9:40", 2.838f, 5.170f },
+    { "it said 9:40 yesterday", 5.618f, 7.950f },
+    { "a light", 8.463f, 9.628f },
+    { "far off", 10.013f, 11.179f },
+    { "it did not move", 11.627f, 13.959f },
+    { "the signal was *green*", 14.471f, 16.803f },
+    { "the signal was green", 17.316f, 19.647f },
+    { "closed in 1962", 20.096f, 21.844f },
+    { "so who lit it", 22.485f, 24.817f },
+    { "the board said 9:40", 25.394f, 27.725f },
+    { "I waited anyway", 28.238f, 29.986f },
+    { "the light came on", 30.563f, 32.894f },
+    { "it always comes on", 33.343f, 35.675f },
+    { "not for me", 36.252f, 38.000f },
 };
 #define TOON_WORD_N 16
 

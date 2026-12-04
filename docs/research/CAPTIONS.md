@@ -63,3 +63,24 @@ a gate.
 
 It now reports **17/17 live headers clean**, with four orphan artefacts (`sl_test`, `sl_t2`, `film4`, `nine` — no
 document left in `films/`) named and printed rather than silently accepted.
+
+
+## Two supplied references, two caption systems
+
+| reference | length | caption | case | colour | position |
+|---|---|---|---|---|---|
+| yellow raincoat (@philosophymeme0) | 59.6 s, 36 shots | **phrases**: "keep your body dry", "you hit a puddle", "with a moving walkway," | mixed | white + black outline, no plate | lower third |
+| story short (@0xfrosteeze) | 131.5 s, 3943 frames | **one word**: "lightning", "whispered", "cities", "standing" | lower | white + black outline, no plate | centred, ~0.70 of height |
+
+Measured, not remembered: the phrase lane read from six crops at 60/300/600/900/1200/1500 frames; the word lane from a
+720x640 crop at 60 s, where "lightning" measures 258 px wide and about 40 px of type on a 1280 frame.
+
+This box runs the word lane by default, because that is what the longer, newer reference does, and because the one-word
+setter (`cap_word_draw`) is the same look: lower case, white, heavy black outline, no band. A film that wants phrases asks
+for them -- `WU_CAP_PHRASE=1` at run time, or a `TOON_CAP_PHRASE` define in its own generated header. Both setters are in
+`tools/toon_titles.c`; the card setter keeps the script's own case (`TOON_CARD`), the word lane folds to lower case off the
+transcript.
+
+The lesson worth keeping: a caption lane is a *film* parameter, not an engine one. Two references from the same feed, made
+in the same week, in the same aspect ratio, for the same audience, disagree -- and an engine that picks one and calls it
+"the measurement" will be wrong for half the films it renders.

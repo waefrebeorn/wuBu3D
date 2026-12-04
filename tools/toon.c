@@ -110,14 +110,19 @@ static const char *film_word_window(int i)
    as written. */
 static const char *film_card_at(float t)
 {
+#ifdef TOON_CARD_N
+    for (int i = 0; i < TOON_CARD_N; ++i) {
+        if (TOON_CARD[i].text && TOON_CARD[i].text[0] && t >= TOON_CARD[i].t0 && t < TOON_CARD[i].t1)
+            return TOON_CARD[i].text;
+    }
+#endif
 #ifdef TOON_WORD_N
     for (int i = 0; i < TOON_WORD_N; ++i) {
         if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
             return TOON_WORD[i].text;
     }
-#else
-    (void)t;
 #endif
+    (void)t;
     return NULL;
 }
 
@@ -177,10 +182,17 @@ static double wu_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, 
 
 int main(int argc, char **argv)
 {
-    /* CARD BY DEFAULT, because the reference this box was handed sets phrases. WU_CAP_WORD=1 restores the one-word
-       lane measured off the mask film; see tools/toon_titles.h. */
-    const char *cm_env = getenv("WU_CAP_WORD");
-    const int card_mode = !(cm_env && cm_env[0] == '1');
+    /* ONE WORD BY DEFAULT, and the two references this box was handed disagree, so the measurement is what decides:
+       the yellow-raincoat short (720x1280, 60 s) sets PHRASES -- "keep your body dry", "you hit a puddle" -- white,
+       outlined, lower third; the story short (720x1280, 131 s, 3943 frames) sets ONE WORD -- "lightning", "whispered",
+       "cities" -- lower case, white with a black outline, centred at 0.70 of the height, no plate. This film lane is the
+       second one, so the word lane is the default and a film that wants phrases asks with WU_CAP_PHRASE=1 or a
+       TOON_CAP_PHRASE define in its own header. */
+    const char *ph_env = getenv("WU_CAP_PHRASE");
+    int card_mode = (ph_env && ph_env[0] == '1');
+#ifdef TOON_CAP_PHRASE
+    card_mode = 1;
+#endif
 
     const char *out = argc > 1 ? argv[1] : "toon.y4m";
     const char *wav = argc > 2 ? argv[2] : "toon_cues.wav";

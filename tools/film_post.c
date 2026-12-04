@@ -209,6 +209,11 @@ void film_post_rain(Frame *f, double t, float amount)
            The depth also sets the alpha, because the far field of drops is not as bright as the near field -- that is
            what turns a flat veil into a volume. */
         uint32_t h4 = rain_hash((uint32_t)i * 1103515245u + 12345u);
+        /* WU_RAIN_NODEPTH=1 draws every drop through the scene, which is the pre-depth behaviour and the control for
+           counting what the depth test actually removes: with the switch the streaks over a subject are the same density
+           as the streaks in the sky behind him, and without it they are not. */
+        static int no_depth = -1;
+        if (no_depth < 0) no_depth = getenv("WU_RAIN_NODEPTH") != NULL;
         float depth = 1.5f + 40.0f * ((float)(h4 >> 8) / 16777216.0f) * ((float)(h4 >> 8) / 16777216.0f);
         alpha = 0.46f - 0.26f * (depth / 41.5f);                          /* near drops brighter, far drops dimmer */
         for (float s2 = 0.0f; s2 < len; s2 += 1.0f) {
@@ -218,7 +223,7 @@ void film_post_rain(Frame *f, double t, float amount)
             if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
             float taper = 1.0f - fabsf(s2 / len - 0.5f) * 1.4f;           /* bright middle, soft ends */
             if (taper <= 0.0f) continue;
-            if (f->zb) {
+            if (f->zb && !no_depth) {
                 const float zscene = f->zb[(size_t)iy * (size_t)w + (size_t)ix];
                 if (zscene > 0.0f && zscene < depth) continue;            /* the scene is in front of this drop */
             }

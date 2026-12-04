@@ -1200,3 +1200,19 @@ The split found two things that would have broken a film build without it:
   rather than papered over with a cast.
 
 size_gate is down from four files over the limit to three: `filmc.c` 1620, `toon.c` 1051, `film_sets.c` 836.
+
+## The caption lane is a film parameter (and the default flipped back)
+
+The yellow-raincoat reference sets phrases; the story reference supplied an hour later sets one word at a time, lower case,
+white with a black outline, centred at 0.70 of the height. Same feed, same week, same aspect ratio, opposite systems.
+
+For an hour the default was the phrase card, on the strength of the first reference. It is the word lane again, because the
+second reference is longer, newer, and belongs to the story lane these six films are in. A phrase film asks for it:
+`WU_CAP_PHRASE=1`, or `#define TOON_CAP_PHRASE` in its header.
+
+`filmc` now emits `TOON_CARD` -- the script's own line, split to the plate, **case preserved** -- beside `TOON_WORD`, the
+transcript's words in caps. The card setter reads the first, so a phrase film shows "keep your body dry" rather than
+"KEEP YOUR BODY DRY". Adding that table broke `script_check` in a way worth recording: the gate sliced the header in two at
+`TOON_WORD` and checked "everything before" as the line table, so every card was reported as starting before the previous
+line ended -- a dozen impossible overlaps in nine_script.h that described the slice, not the header. Three regions now, one
+per table, **17/17 clean**.

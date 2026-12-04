@@ -155,11 +155,22 @@ static int check(const char *path)
        lines repeated (the documented fallback when a film has no word track) is not held to the 24-character HUD limit */
     static Cap lines_see[4096];
     int nlines_see = 0;
+    /* THREE TABLES NOW, NOT TWO. TOON_CARD carries the script's own line, split to the plate, with its case kept, and
+       it sits before TOON_WORD -- so the old two-way split at TOON_WORD folded the cards into the "line" pass and reported
+       every card as starting before the previous line ended: nine_script.h alone produced a dozen impossible overlaps
+       that were an artefact of the slice, not of the header. Each table gets its own region. */
+    const char *card_at = strstr(src, "TOON_CARD[");
     const char *word_at = strstr(src, "TOON_WORD[");
-    for (int pass = 0; pass < 2; ++pass) {
-        const char *from = pass == 0 ? src : word_at;
-        const char *to = pass == 0 ? (word_at ? word_at : src + strlen(src)) : src + strlen(src);
-        if (!from) continue;
+    const char *src_end = src + strlen(src);
+    const char *reg_from[3], *reg_to[3];
+    int nreg = 0, word_reg = -1;
+    reg_from[nreg] = src; reg_to[nreg] = card_at ? card_at : (word_at ? word_at : src_end); ++nreg;
+    if (card_at) { reg_from[nreg] = card_at; reg_to[nreg] = word_at ? word_at : src_end; ++nreg; }
+    if (word_at) { word_reg = nreg; reg_from[nreg] = word_at; reg_to[nreg] = src_end; ++nreg; }
+    for (int pass = 0; pass < nreg; ++pass) {
+        const char *from = reg_from[pass];
+        const char *to = reg_to[pass];
+        if (!from || from >= to) continue;
         size_t chunk = (size_t)(to - from);
         char *sub = malloc(chunk + 1);
         if (!sub) break;
@@ -168,7 +179,7 @@ static int check(const char *path)
 
         static Cap cap[4096];
         const int ncaps = scan_caps(sub, cap, (int)(sizeof cap / sizeof cap[0]));
-        int is_word = (pass == 1);
+        int is_word = (pass == word_reg);
         if (pass == 0) { for (int i = 0; i < ncaps; ++i) lines_see[i] = cap[i]; nlines_see = ncaps; }
         else if (ncaps == nlines_see) {                       /* identical to the lines = the fallback, not a word track */
             int same = 1;

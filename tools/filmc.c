@@ -1532,6 +1532,37 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     free(cut_at);
     fprintf(o, "};\n\n#define TOON_CAPTION_N %d\n", f->nbeats);
 
+    /* TOON_CARD: THE SCRIPT'S OWN LINE, SPLIT TO THE PLATE, CASE PRESERVED. The word track is a word-by-word transcript
+       in caps, and the caption setter's default is now a phrase card (tools/toon_titles.h). Reading the cards off the
+       words would put the transcript's case on screen; reading them off the line keeps what the story was written in --
+       the supplied reference sets "keep your body dry", not "KEEP YOUR BODY DRY". */
+    {
+        int ncard = 0;
+        for (int i = 0; i < f->nbeats; ++i) {
+            char one[16][48];
+            ncard += split_line(f->beats[i].line, one, 16);
+        }
+        fprintf(o, "static const ToonCaption TOON_CARD[%d] = {\n", ncard > 0 ? ncard : 1);
+        /* times: each card takes its characters' share of the line's own window, then the same cut snap the caption
+           track takes, so a card never straddles a cut */
+        int ci = 0;
+        for (int i = 0; i < f->nbeats; ++i) {
+            const size_t total = strlen(f->beats[i].line) ? strlen(f->beats[i].line) : 1;
+            size_t off = 0;
+            char one[16][48];
+            const int np = split_line(f->beats[i].line, one, 16);
+            for (int k = 0; k < np; ++k) {
+                const size_t plen = strlen(one[k]);
+                const double a = (f->beats[i].t0 + f->beats[i].dur * (double)off / (double)total) * cap_scale;
+                const double b = (f->beats[i].t0 + f->beats[i].dur * (double)(off + plen) / (double)total) * cap_scale;
+                fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", one[k], a, b);
+                off += plen + 1;
+                ++ci;
+            }
+        }
+        fprintf(o, "};\n\n#define TOON_CARD_N %d\n", ci > 0 ? ci : 1);
+    }
+
     int nw = 0;
     for (int i = 0; i < f->nbeats; ++i) nw += f->beats[i].nwords;
     int word_n = (nw > 0) ? nw : f->nbeats;
@@ -1549,8 +1580,11 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         static double t0s[512], t1s[512];
         int nchunk = 0;
         for (int i = 0; i < f->nbeats && nchunk < 500; ++i) {
+            /* THE CARD KEEPS THE CASE IT WAS WRITTEN IN. The supplied reference sets "keep your body dry" and
+               "you hit a puddle" in lower case; a card shouted in caps is the other lane. TOON_CAPTION stays upper case
+               because the gates and the script index read it. */
             char up[512];
-            uppercase_into(up, sizeof up, f->beats[i].line);
+            snprintf(up, sizeof up, "%s", f->beats[i].line);
             char one[16][48];
             const int np = split_line(up, one, 16);
             if (np <= 0) continue;
