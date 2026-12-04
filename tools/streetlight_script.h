@@ -73,6 +73,9 @@ static const int TOON_SCORE[19] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 #define TOON_HAS_CHALK 1
 static const int TOON_CHALK[19] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
+#define TOON_ACCENT_DEG -1.0f
+#define TOON_ACCENT_KEEP 40.0f
+#define TOON_ACCENT_WORLD 0.550f
 #define TOON_HAS_EXPO 1
 static const float TOON_EXPO[19] = { 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f, 0.660f };
 
@@ -286,30 +289,30 @@ static const float TOON_ENV[2168] = {
 };
 
 static const ToonCaption TOON_CAPTION[10] = {
-    { "THE LIGHTS GO OUT AT NINE.", 0.000f, 2.174f },
-    { "EVERY NIGHT. THE WHOLE TOWN.", 3.974f, 5.786f },
-    { "MY DAD CALLS IT THE CURFEW.", 7.486f, 9.659f },
-    { "I ASKED HIM WHY.", 11.559f, 13.009f },
-    { "HE SAID, DO NOT GO OUTSIDE.", 15.009f, 17.183f },
-    { "SO I WENT OUT AT EIGHT FIFTY.", 19.283f, 21.819f },
-    { "THE LAMP ABOVE ME CLICKED OFF.", 23.419f, 25.593f },
-    { "THEN SOMETHING WALKED THE STREET.", 27.093f, 28.904f },
-    { "IT COUNTED THE HOUSES OUT LOUD.", 31.104f, 33.278f },
-    { "IT STOPPED AT MINE.", 34.678f, 36.128f },
+    { "THE LIGHTS GO OUT AT NINE.", 0.000f, 1.300f },
+    { "EVERY NIGHT. THE WHOLE TOWN.", 2.400f, 3.150f },
+    { "MY DAD CALLS IT THE CURFEW.", 4.620f, 5.350f },
+    { "I ASKED HIM WHY.", 7.250f, 8.030f },
+    { "HE SAID, DO NOT GO OUTSIDE.", 9.300f, 10.606f },
+    { "SO I WENT OUT AT EIGHT FIFTY.", 11.902f, 12.600f },
+    { "THE LAMP ABOVE ME CLICKED OFF.", 14.700f, 15.700f },
+    { "THEN SOMETHING WALKED THE STREET.", 16.900f, 17.841f },
+    { "IT COUNTED THE HOUSES OUT LOUD.", 19.050f, 20.100f },
+    { "IT STOPPED AT MINE.", 21.500f, 22.300f },
 };
 
 #define TOON_CAPTION_N 10
 static const ToonCaption TOON_WORD[10] = {
-    { "THE LIGHTS GO OUT AT NINE.", 0.000f, 2.174f },
-    { "EVERY NIGHT. THE WHOLE TOWN.", 3.974f, 5.786f },
-    { "MY DAD CALLS IT THE CURFEW.", 7.486f, 9.659f },
-    { "I ASKED HIM WHY.", 11.559f, 13.009f },
-    { "HE SAID, DO NOT GO OUTSIDE.", 15.009f, 17.183f },
-    { "SO I WENT OUT AT EIGHT FIFTY.", 19.283f, 21.819f },
-    { "THE LAMP ABOVE ME CLICKED OFF.", 23.419f, 25.593f },
-    { "THEN SOMETHING WALKED THE STREET.", 27.093f, 28.904f },
-    { "IT COUNTED THE HOUSES OUT LOUD.", 31.104f, 33.278f },
-    { "IT STOPPED AT MINE.", 34.678f, 36.128f },
+    { "THE LIGHTS GO OUT AT NINE.", 0.000f, 1.342f },
+    { "EVERY NIGHT. THE WHOLE TOWN.", 2.453f, 3.571f },
+    { "MY DAD CALLS IT THE CURFEW.", 4.620f, 5.962f },
+    { "I ASKED HIM WHY.", 7.135f, 8.030f },
+    { "HE SAID, DO NOT GO OUTSIDE.", 9.264f, 10.606f },
+    { "SO I WENT OUT AT EIGHT FIFTY.", 11.902f, 13.468f },
+    { "THE LAMP ABOVE ME CLICKED OFF.", 14.455f, 15.797f },
+    { "THEN SOMETHING WALKED THE STREET.", 16.723f, 17.841f },
+    { "IT COUNTED THE HOUSES OUT LOUD.", 19.199f, 20.541f },
+    { "IT STOPPED AT MINE.", 21.405f, 22.300f },
 };
 #define TOON_WORD_N 10
 

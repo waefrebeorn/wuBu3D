@@ -552,6 +552,9 @@ film4: $(OBJS)
 bin/filmc: tools/filmc.c
 	$(CC) $(CFLAGS) -o bin/filmc tools/filmc.c -lm
 
+bin/script_check: tools/script_check.c
+	$(CC) $(CFLAGS) -o bin/script_check tools/script_check.c -lm
+
 FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
 
 tools/%_script.h: films/%.json bin/filmc
@@ -608,7 +611,7 @@ film9: $(OBJS)
 # overlaps, no cue the HUD cannot set, shot durations that sum to TOON_TOTAL).
 .PHONY: script_gate
 script_gate:
-	python3 tools/toon_script_check.py
+	bin/script_check
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than
 # in somebody's P/Invoke stack trace.

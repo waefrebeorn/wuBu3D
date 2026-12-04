@@ -1033,3 +1033,23 @@ reference cuts at our rate (THE GREEN 1.54 s, THE MARK 1.77 s), which is a bette
 
 Verified after the change: THE GREEN **17 cuts / 18 shots** (matches the document), THE MARK **14 / 15** (matches), the
 live-action reference **35 / 36** (unchanged from strict).
+
+## Every film's captions were timed to a different film than the one rendered
+
+The caption track is built from the line/voice estimate; the shot durations are the edit. Nothing compared the two, so
+every one of the six documents carried a track longer than its own picture: streetlight **36.13 s over 22.30** (62 %
+over), notforme **59.27 over 38.00**, THE LAMP HILL **85.47 over 57.50** -- twenty-eight seconds of captions timed into a
+film that had already ended -- THE CLOSED 28.14 over 23.70, THE GREEN 31.64 over 27.80, THE MARK 27.31 over 26.60.
+
+The HUD draws from `TOON_WORD`/`TOON_CAPTION` by timestamp, so this was not cosmetic: every line in every film arrived
+early relative to its shot and the tail of each film had no captions at all. Found by porting `toon_script_check.py` to C
+(`tools/script_check.c`) and fixing the three checks that were wrong about the format -- at which point the gate went
+from "10 of 21 headers fail with hundreds of lines" to "17/17 live headers clean" and the remaining failures were real.
+
+The fix is a two-step conform in `filmc`, both steps printed to stderr: scale the track onto the edit length, then snap a
+line that starts within 0.30 s of a cut onto that cut and never let it run past the next one. Research and sources:
+`docs/research/CAPTIONS.md`.
+
+**A render was killed for this.** notforme had been rendering twenty minutes from a header with a 59.27 s caption track
+over a 38.00 s edit; the correct header changes every caption's time. Killing it cost twenty minutes and saved a
+fifty-minute render of a film whose subtitles were all early.

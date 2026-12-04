@@ -1452,12 +1452,52 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
     fprintf(o, "};\n\n");
     free(env);
 
+    /* A CAPTION TRACK THAT OUTLIVES ITS PICTURE. Beat times come from the line/voice estimate; shot durations are the
+       edit. Where the edit is shorter than the narration, every caption after the last cut is timed into a film that has
+       already ended: measured by the script gate, THE LAMP HILL's track runs to 85.47 s over a 57.50 s edit -- twenty-eight
+       seconds of captions nobody can ever see -- and five of the six films had it (streetlight 36.13 over 22.30, notforme
+       60.67 over 38.00, theclosed 29.44 over 23.70, thegreen 32.64 over 27.80). The track is scaled onto the edit, and
+       the scale is printed, because a silent rewrite of timing is how a desync gets discovered by a viewer instead. */
+    double edit_len = 0.0;
+    for (int i = 0; i < f->nshots; ++i) edit_len += f->shots[i].dur;
+    double beat_end = f->nbeats ? f->beats[f->nbeats - 1].t0 + f->beats[f->nbeats - 1].dur : 0.0;
+    double cap_scale = 1.0;
+    if (beat_end > edit_len + 0.05 && beat_end > 0.0) {
+        cap_scale = edit_len / beat_end;
+        fprintf(stderr, "filmc: %s: caption track is %.2f s over a %.2f s edit -- scaled by %.4f to land on the picture\n",
+                f->name ? f->name : "film", beat_end, edit_len, cap_scale);
+    }
+
+    /* A CAPTION THAT CHANGES MID-SHOT IS THE VISIBLE HALF OF THE DESYNC. Scaling puts the track inside the picture, but
+       a line that lands 0.2 s after a cut reads as a subtitle lagging the edit. Where a line starts within 0.30 s of a
+       cut, it starts ON the cut, and it never runs past the next cut. These are the two things a caption conform has to
+       preserve: the words, and the boundaries they belong to. */
+    double *cut_at = malloc(sizeof(double) * (size_t)(f->nshots + 1));
+    int ncuts = 0;
+    if (cut_at) {
+        cut_at[ncuts++] = 0.0;
+        double acc = 0.0;
+        for (int i = 0; i < f->nshots && ncuts <= f->nshots; ++i) { cut_at[ncuts++] = acc; acc += f->shots[i].dur; }
+        cut_at[ncuts++] = edit_len;
+    }
     fprintf(o, "static const ToonCaption TOON_CAPTION[%d] = {\n", f->nbeats);
     for (int i = 0; i < f->nbeats; ++i) {
         char up[512];
         uppercase_into(up, sizeof up, f->beats[i].line);
-        fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up, f->beats[i].t0, f->beats[i].t0 + f->beats[i].dur);
+        double t0 = f->beats[i].t0 * cap_scale, t1 = (f->beats[i].t0 + f->beats[i].dur) * cap_scale;
+        if (cut_at) {
+            int best = -1;
+            for (int k = 0; k < ncuts; ++k) {
+                const double d = t0 > cut_at[k] ? t0 - cut_at[k] : cut_at[k] - t0;
+                if (d <= 0.30 && (best < 0 || d < (t0 > cut_at[best] ? t0 - cut_at[best] : cut_at[best] - t0))) best = k;
+            }
+            if (best >= 0) t0 = cut_at[best];
+            for (int k = 0; k < ncuts; ++k)
+                if (cut_at[k] > t0 + 0.05 && cut_at[k] < t1) { t1 = cut_at[k]; break; }
+        }
+        fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up, t0, t1);
     }
+    free(cut_at);
     fprintf(o, "};\n\n#define TOON_CAPTION_N %d\n", f->nbeats);
 
     int nw = 0;
@@ -1467,7 +1507,8 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         for (int i = 0; i < f->nbeats; ++i)
             for (int k = 0; k < f->beats[i].nwords; ++k)
                 fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", f->beats[i].words[k].w,
-                        f->beats[i].t0 + f->beats[i].words[k].t0, f->beats[i].t0 + f->beats[i].words[k].t1);
+                        (f->beats[i].t0 + f->beats[i].words[k].t0) * cap_scale,
+                        (f->beats[i].t0 + f->beats[i].words[k].t1) * cap_scale);
         fprintf(o, "};\n");
     } else {
         /* no word track: one entry a line, so the caption still has a table to read */
@@ -1475,7 +1516,8 @@ static void emit_header(Film *f, const char *out_path, const char *words_path)
         for (int i = 0; i < f->nbeats; ++i) {
             char up[512];
             uppercase_into(up, sizeof up, f->beats[i].line);
-            fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up, f->beats[i].t0, f->beats[i].t0 + f->beats[i].dur);
+            fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", up,
+                    f->beats[i].t0 * cap_scale, (f->beats[i].t0 + f->beats[i].dur) * cap_scale);
         }
         fprintf(o, "};\n");
     }
