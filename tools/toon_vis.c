@@ -34,13 +34,52 @@ rather than believed. The fit number is the check: of the mask pixels nothing oc
 
 float toon_vis_value(const ToonVisBody *b)
 {
+    /* CLIPPED PIXELS ARE NOT VISIBLE PIXELS. The mask only holds what fit in the frame, so the ratio below is
+       "unoccluded where drawn", not "how much of this body is on screen". Multiplying by the projected-box crop makes the
+       number mean what every caller already assumed it meant. */
     long tot = b->seen + b->hidden;
-    return tot > 0 ? (float)b->seen / (float)tot : 0.0f;
+    float v = tot > 0 ? (float)b->seen / (float)tot : 0.0f;
+    return v * (b->crop > 0.0f ? b->crop : 0.0f);
 }
 
 static float fit_fraction(long fit, long seen)
 {
     return seen > 0 ? (float)fit / (float)seen : 0.0f;
+}
+
+/* THE CROP, FROM THE PROJECTED BOX. Every vertex of the posed body goes through the camera; the axis-aligned screen box
+   of the result, intersected with the frame, over the box's own area. The bounding-box approximation is the standard one
+   (Eurographics Symposium on Rendering 2006, probabilistic occlusion culling: the exact screen coverage "would require an
+   occlusion query by itself"), and it is exact for the one question asked here: is the body hanging off an edge. A body
+   with a vertex behind the lens returns 1.0 -- a straddled camera is a different defect, caught by the other tests. */
+static float vis_crop(const FilmCast *fc, Cam *c, int W, int H)
+{
+    const Mesh *m = fc ? cast_mesh(fc) : NULL;
+    if (!m || m->n < 1 || !m->q) return 1.0f;
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    int n = 0;
+    for (int i = 0; i < m->n; ++i) {
+        for (int k = 0; k < 4; ++k) {
+            float sx = 0, sy = 0, d = 0;
+            /* cam_project takes VIEW space -- its v.z is the depth. Handing it world coordinates returns the far
+               sentinel for a body standing 3 m away, and the first version of this function therefore reported a crop
+               of 1.00 for a man cut in half. */
+            cam_project(c, cam_view(c, m->q[i].v[k]), &sx, &sy, &d);
+            if (d <= 0.02f) return 1.0f;
+            if (sx < x0) x0 = sx;
+            if (sx > x1) x1 = sx;
+            if (sy < y0) y0 = sy;
+            if (sy > y1) y1 = sy;
+            ++n;
+        }
+    }
+    if (n < 3) return 1.0f;
+    const float bw = x1 - x0, bh = y1 - y0;
+    if (bw < 1.0f || bh < 1.0f) return 1.0f;
+    const float ix0 = x0 < 0 ? 0 : x0, ix1 = x1 > W ? (float)W : x1;
+    const float iy0 = y0 < 0 ? 0 : y0, iy1 = y1 > H ? (float)H : y1;
+    if (ix1 <= ix0 || iy1 <= iy0) return 0.0f;
+    return ((ix1 - ix0) * (iy1 - iy0)) / (bw * bh);
 }
 
 int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
@@ -63,6 +102,7 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
     if (oka) {
         out[0].seen = ca.seen; out[0].hidden = ca.hidden; out[0].below = ca.below; out[0].fit = ca.fit;
         out[0].over = ca.over; out[0].stray = ca.stray; out[0].touch = ca.touch; out[0].fh = ca.fh;
+        out[0].crop = A ? vis_crop(A->c, c, W, H) : 1.0f;
         out[0].ok = 1;
     }
     /* A reading that covers every pixel is not a body, it is a degenerate mesh -- the camera inside the actor.
@@ -70,6 +110,7 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
     if (okb && (cb.seen + cb.hidden) < (long)(0.95 * (double)(W * H))) {
         out[1].seen = cb.seen; out[1].hidden = cb.hidden; out[1].below = cb.below; out[1].fit = cb.fit;
         out[1].over = cb.over; out[1].stray = cb.stray; out[1].touch = cb.touch; out[1].fh = cb.fh;
+        out[1].crop = B ? vis_crop(B->c, c, W, H) : 1.0f;
         out[1].ok = 1;
     }
     /* BOTH READINGS, on demand: the veto's denominator (seen) and the attribution counts are what a reader needs to

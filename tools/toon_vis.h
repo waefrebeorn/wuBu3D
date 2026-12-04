@@ -34,6 +34,11 @@ typedef struct {
     long  seen, hidden, below, fit;
     long  over, stray, touch; /* hidden behind the OTHER body / agreeing with no surface / touching it */
     float fh;
+    /* THE FRACTION OF THE BODY'S PROJECTED BOX THAT LANDS INSIDE THE FRAME. A mask only contains in-frame pixels, so
+       without this a body half outside the edge reads as fully visible -- measured: a clipped second person scored 1.00
+       and the solver called the shot clear. Clip first, then measure (docs/research/CROP_BLIND_METRIC.md). 1.0 means no
+       clipping, or nothing projected. */
+    float crop;
     int   ok;                 /* the cast drew something, and it did not cover the whole frame */
 } ToonVisBody;
 

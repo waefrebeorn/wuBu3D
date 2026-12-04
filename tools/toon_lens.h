@@ -122,9 +122,10 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
     if (!ok_a && hfa >= 0.70f) ok_a = toon_head_framed(&hold, sx, sz);
     if (!ok_b && hfb >= 0.70f) ok_b = toon_head_framed(&hold, cx, cz);
     if (getenv("WU_CAMDBG"))
-        fprintf(stderr, "camdbg subj(%.2f,%.2f) hfa %.3f hfb %.3f ok_a %d ok_b %d cam(%.2f,%.2f,%.2f)\n",
+        fprintf(stderr, "camdbg subj(%.2f,%.2f) hfa %.3f hfb %.3f ok_a %d ok_b %d cam(%.2f,%.2f,%.2f) look(%.2f,%.2f,%.2f)\n",
                 (double)sx, (double)sz, (double)hfa, (double)hfb, ok_a, ok_b,
-                (double)cam[0], (double)cam[1], (double)cam[2]);
+                (double)cam[0], (double)cam[1], (double)cam[2],
+                (double)look[0], (double)look[1], (double)look[2]);
     if (!ok_a || !ok_b) {
         /* AIM BY MEASURING, NOT BY ARITHMETIC. The analytic distance d = 2.11 / (2 tan(fov/2) ask) is exact only for a
            subject plane square to the lens and centred in it. A tight crop pitches the eye up at the face, and the
@@ -181,7 +182,14 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
         }
     }
     (void)verbose;
-    return toon_lens_at(cam, look, u, t, motion);
+    if (getenv("WU_CAMDBG2"))
+        fprintf(stderr, "camdbg2 after guards cam(%.2f,%.2f,%.2f) look(%.2f,%.2f,%.2f) u %.2f\n",
+                (double)cam[0], (double)cam[1], (double)cam[2], (double)look[0], (double)look[1], (double)look[2], (double)u);
+    float bd_ret = toon_lens_at(cam, look, u, t, motion);
+    if (getenv("WU_CAMDBG2"))
+        fprintf(stderr, "camdbg2 drawn cam(%.2f,%.2f,%.2f) look(%.2f,%.2f,%.2f)\n",
+                (double)cam[0], (double)cam[1], (double)cam[2], (double)look[0], (double)look[1], (double)look[2]);
+    return bd_ret;
 }
 
 

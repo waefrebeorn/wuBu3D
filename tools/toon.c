@@ -458,8 +458,17 @@ int main(int argc, char **argv)
                re-aimed onto the actor and the insert rendered as another portrait of him"); the aim solver needed
                the same guard and did not have it. */
             if (!ins && !(aim && aim[0] == '0')) {
+                /* A TWO-SHOT IS CENTRED ON THE PAIR. This loop yaws the lens until the subject's head sits in the middle
+                   band of the frame -- and "the subject" was always A's mark. A document could therefore aim its lens
+                   between two people, emit a correct camera row, survive every guard, and still ship a frame with A
+                   dead centre and B clipped by the right edge: measured on twobit, cam(0.81,1.57,11.25) look(0.81,...)
+                   as written, and the drawn frame with A at x 0.49 of width and B cut. The centre of a two-shot is the
+                   midpoint of the two marks; with no second body this reduces to exactly what it was. */
+                const int two = sh->pose_b > 0 && (sh->cx * sh->cx + sh->cz * sh->cz) < 225.0f;
+                const float tgx = two ? 0.5f * (sh->ax + sh->cx) : sh->ax;
+                const float tgz = two ? 0.5f * (sh->az + sh->cz) : sh->az;
                 for (int it = 0; it < 6; ++it) {
-                    V3 sv = cam_view(&c, v3(sh->ax, 1.05f, sh->az));
+                    V3 sv = cam_view(&c, v3(tgx, 1.05f, tgz));
                     if (sv.z <= 0.20f) break;                 /* behind or on the lens: nothing to frame */
                     float px = 0.0f, py = 0.0f, pz = 0.0f;
                     cam_project(&c, sv, &px, &py, &pz);
@@ -603,7 +612,7 @@ int main(int argc, char **argv)
                counted as hidden, and it scored a half-visible second person 1.00 and called the shot clear. Until the
                visibility metric knows about the crop, a shot that declares a second body keeps the framing its document
                authored: `"look"` between the pair, `size` chosen to hold both. Printed, not silent. */
-            if (sh->pose_b > 0) {
+            if (sh->pose_b > 0 && !getenv("WU_RF_TWOSHOT")) {
                 if (getenv("WU_RF_DEBUG"))
                     fprintf(stderr, "reframe: shot %d is a two-shot (pose_b %d) -- document framing kept, solver skipped\n",
                             fr.shot, sh->pose_b);
