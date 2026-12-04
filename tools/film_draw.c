@@ -19,7 +19,21 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
     if (r->cast) {
         if (r->cast_walk) {
             GaitFrame gf;
-            gait_pose(r->cast, r->local, &gf);
+            /* PER-SHOT PHASE SEED. gait time is already per-shot (cut_local_at subtracts the shot start), so the old
+               ledger claim that a cut "jumps the cycle" was wrong -- but the opposite artifact is real: every shot starts
+               at clip time 0, so consecutive cuts of a walking actor land on the SAME footfall and read as a stutter.
+               The phase moves the joints only; `advance` stays a function of r->local so the body never teleports. */
+            static int seed_on = -1;
+            if (seed_on < 0) { const char *e = getenv("WU_GAIT_SEED"); seed_on = (e && e[0] == '0') ? 0 : 1; }
+            float phase = 0.0f;
+            if (seed_on) {
+                float u = 0.37f * (float)r->shot;
+                u -= (float)(int)u;
+                phase = gait_cycle() * u;
+            }
+            if (getenv("WU_GAITDBG"))
+                fprintf(stderr, "gaitdbg shot %d local %.3f phase %.3f\n", r->shot, r->local, phase);
+            gait_pose_phased(r->cast, r->local, phase, &gf);
             shift = v3(shift.x + gf.body.x, shift.y + gf.body.y, shift.z + gf.body.z);
         } else {
             cast_pose_idle(r->cast, r->t);

@@ -19,6 +19,9 @@ typedef struct {
     float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */
     float     blink_phase;
     float     s;          /* the scale the body was built at */
+    float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */
+    float     gait_phase; /* per-shot clip phase seed, so consecutive cuts do not land on the same footfall */
+    int       gait_on;    /* 1 when gait_pose drove the legs this frame */
     int       arm_l, arm_r, head, spine, leg_l, leg_r;
 } Actor;
 
@@ -30,6 +33,14 @@ void   toon_actor_free(Actor *a);
 /* Apply a named pose at time t; `env` is the mouth envelope and `motion` the film's motion dial (WU_MOTION). */
 /* speed is metres per second along the shot's path: the stride has to match the ground, or the feet skate. */
 void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float speed);
+
+/* Per-shot clip phase for the walking pose: without it every shot starts at clip time 0, so a sequence of cuts lands on
+   the same footfall and reads as a stutter across the cut. */
+void  toon_actor_gait_phase(Actor *a, float phase);
+/* The drop the planted-foot solver applied, in metres, so the caller can lower the mark it draws at. Zero when the sine
+   walk drove the pose (no named legs, or WU_TOON_GAIT=0). */
+float toon_actor_gait_drop(const Actor *a);
+int   toon_actor_gait_on(const Actor *a);
 /* Draw the body, then the mouth in the same world transform. */
 void   toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open);
 /* Two actors in one shot look at each other: 55% of the angle, clamped to 31 degrees, only inside 92 degrees of

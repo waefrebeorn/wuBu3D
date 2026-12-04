@@ -47,4 +47,12 @@ float gait_speed(void);
    rig has no named legs. */
 int gait_pose(FilmCast *c, float t, GaitFrame *out);
 
+/* The same walk with the CLIP sampled at `t + phase` while the body still advances from `t`.
+ *
+ * WHY: cut_local_at() already makes gait time per-shot, so a cut cannot "jump the cycle" -- that ledger entry was wrong.
+ * The real artifact is the opposite one: every shot starts at clip time 0, so two cuts of a walking actor land on the
+ * SAME footfall, which reads as a stutter across a sequence of shots. A per-shot phase fixes it, and the phase must move
+ * the joints only: `advance` has to stay a function of t or the body teleports at every cut. */
+int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out);
+
 #endif /* FILM_GAIT_H */

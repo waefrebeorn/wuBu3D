@@ -471,7 +471,15 @@ int main(int argc, char **argv)
             /* A walk needs somewhere to walk. The three room shots are on a mark — the shot list composes around a
                standing figure — and the closing exterior is the shot with continuous ground, which is the same reason
                item 17 put the backdrop there. So the cast stands in the rooms and walks in the clearing. */
-            dr.cast_walk = (cast != NULL) && (set_now == WU_SET_WOODS);
+            /* A WALK IS A PROPERTY OF THE SHOT, NOT OF THE SET. This was hardcoded to WU_SET_WOODS, and measured across the
+               corpus: no film sets a walk target at all (bx/bz appear in no document), and the only set that could walk is
+               the one no film uses -- so the entire gait system, its IK, its planted-foot solver and its gate had no
+               production caller. Ask the shot instead: two marks more than a centimetre apart is a walk, anywhere. */
+            {
+                float dx = sh.bx - sh.ax, dz = sh.bz - sh.az;
+                const int has_target = (dx * dx + dz * dz) > 1e-4f;
+                dr.cast_walk = (cast != NULL) && (has_target || set_now == WU_SET_WOODS);
+            }
             dr.stage = place;
             dr.frame = fr.frame;
             dr.night = o.night; dr.expo = expo; dr.seed = (unsigned)(fr.shot * 1000 + fr.frame);

@@ -58,6 +58,7 @@ static int g_planar_shadow = 1;
 #include "toon_titles.h"
 #include "toon_vis.h"
 #include "toon_actor.h"
+#include "film_gait.h"
 #include "film_shadow.h"
 #include "toon_dial.h"
 #include "toon_lens.h"
@@ -596,7 +597,20 @@ int main(int argc, char **argv)
         {   /* ground speed for the stride: the path length over the shot's duration */
             float dxs = sh->bx - sh->ax, dzs = sh->bz - sh->az;
             float sp = sqrtf(dxs * dxs + dzs * dzs) / (sh->dur > 0.01f ? sh->dur : 0.01f);
+            {
+                /* per-shot phase seed: consecutive cuts of a walking actor must not land on the same footfall */
+                float u = 0.37f * (float)fr.shot;
+                u -= (float)(int)u;
+                toon_actor_gait_phase(A, gait_cycle() * u);
+            }
             toon_actor_pose(A, pose_a, t, envA, motion, sp);
+            if (toon_actor_gait_on(A)) {
+                /* the planted-foot solver lowered the body; the mark has to follow or he sinks into the ground */
+                pa.y -= toon_actor_gait_drop(A);
+                if (getenv("WU_GAITDBG"))
+                    fprintf(stderr, "gaitdbg shot %d local %.3f drop %.3f pose %d\n", fr.shot, (double)t,
+                            (double)toon_actor_gait_drop(A), pose_a);
+            }
         }
         toon_actor_pose(B, sh->pose_b, t, envB, motion, 0.0f);
         if (getenv("WU_ACTOR_DEBUG")) {

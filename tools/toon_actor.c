@@ -5,6 +5,7 @@
 #include "../src/wu_ink.h"
 #include "film_cast.h"
 #include "toon_actor.h"
+#include "film_gait.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -159,6 +160,24 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
         cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
     } else if (pose == P_WALK) {
+        /* THE PLANTED-FOOT WALK, WHICH THE TOON PIPELINE COULD NOT REACH. `gait_pose` (film_gait.c) samples a keyed clip
+           and folds the knee with `ik2` so the stance foot stays where it is; its gate measures the skate in millimetres
+           and it has a control build that prints what the FK-only sine below costs. It was wired only into film_draw.c,
+           which the TOON films do not link -- so every produced film walked on the sine, hip only, no planted foot. The
+           rig is the same FilmCast, so the good walk was one call away the whole time. */
+        a->gait_on = 0;
+        a->gait_drop = 0.0f;
+        {
+            static int gait_enable = -1;
+            if (gait_enable < 0) { const char *e = getenv("WU_TOON_GAIT"); gait_enable = (e && e[0] == '1') ? 1 : 0;  /* DEFAULT OFF: measured, the solver works and the SHOE detaches
+                                                          from the ankle -- see the ledger entry. WU_TOON_GAIT=1 to watch it. */ }
+            GaitFrame gf;
+            if (gait_enable && gait_pose_phased(a->c, t, a->gait_phase, &gf) > 0) {
+                a->gait_on = 1;
+                a->gait_drop = gf.drop;
+                return;   /* the solver posed every joint it owns, arms included */
+            }
+        }
         /* cast_joint_rotate(c, i, YAW, PITCH). The swing was being passed as yaw, and a leg rotated about the
            vertical axis is a leg twisted in place -- invisible in a front view, which is most of the film. The same
            mistake is documented two poses above for the pointing arm, and I repeated it here: 0.55 rad of "gait"
@@ -341,3 +360,7 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
     }
     return hf >= 0.15f && hf <= 0.92f;
 }
+
+void toon_actor_gait_phase(Actor *a, float phase) { if (a) a->gait_phase = phase; }
+float toon_actor_gait_drop(const Actor *a) { return a ? a->gait_drop : 0.0f; }
+int toon_actor_gait_on(const Actor *a) { return a ? a->gait_on : 0; }

@@ -96,7 +96,7 @@ static float knee_angle(const FilmCast *c, int side)
     return acosf(clampf(vdot(a, b) / (la * lb), -1.0f, 1.0f));
 }
 
-int gait_pose(FilmCast *c, float t, GaitFrame *out)
+int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out)
 {
     if (!c) return 0;
     make_walk();
@@ -105,12 +105,12 @@ int gait_pose(FilmCast *c, float t, GaitFrame *out)
 
     float fz[2], lift[2];
     for (int s = 0; s < 2; ++s) {
-        float ts = t + (s == 1 ? T * 0.5f : 0.0f);   /* the second leg is the same curve half a cycle later */
+        float ts = t + phase + (s == 1 ? T * 0.5f : 0.0f);   /* the second leg is the same curve half a cycle later */
         fz[s]   = clip_channel(cl, "foot_z", ts);
         lift[s] = clip_channel(cl, "foot_lift", ts);
     }
-    const float drop = clip_channel(cl, "body_y", t);
-    const float arm  = clip_channel(cl, "arm", t);
+    const float drop = clip_channel(cl, "body_y", t + phase);
+    const float arm  = clip_channel(cl, "arm", t + phase);
 
     cast_pose_clear(c);
 
@@ -144,7 +144,7 @@ int gait_pose(FilmCast *c, float t, GaitFrame *out)
                    difference. The first control attempt drove the angle from the keyed foot Z, which is
                    asin(fz / leg) and therefore only differs from the keyed position by the sine's third-order term:
                    4 mm, which is not a defect anybody would ship a solver for. */
-                float th = 0.30f * sinf(TAU * t / gait_cycle() + (s == 1 ? PI : 0.0f));
+                float th = 0.30f * sinf(TAU * (t + phase) / gait_cycle() + (s == 1 ? PI : 0.0f));
                 cast_joint_rotate(c, ki2, 0.0f, -th);  /* the thigh and the shin turn by the SAME absolute angle: no knee */
                 cast_joint_rotate(c, fi2, 0.0f, -th);
             }
@@ -188,4 +188,10 @@ int gait_pose(FilmCast *c, float t, GaitFrame *out)
     }
     if (out) *out = g;
     return drove;
+}
+
+/* gait_pose: phase 0, the form every existing caller uses. Kept as a wrapper so the seeded form is additive. */
+int gait_pose(FilmCast *c, float t, GaitFrame *out)
+{
+    return gait_pose_phased(c, t, 0.0f, out);
 }

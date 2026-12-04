@@ -400,3 +400,27 @@ not an engine one.
 Two implementation faults found and recorded: the first version took a tap COUNT and stepped one texel per tap, so the blur
 never spanned the footprint at all and the render came back identical; and the first footprint rule measured only the row
 direction, which on a grazing floor is the direction that is nearly constant.
+
+## The good walk had no caller in the renderer that makes the films
+
+`gait_pose` (film_gait.c) samples a keyed clip and folds the knee with `ik2` so the stance foot stays planted; it has a
+gate that measures foot skate in millimetres and a control build (`WU_GAIT_NO_IK`) that prints what the FK-only walk
+costs. It was wired into **film_draw.c**, which the TOON films do not link — `make filmgen` links toon.c and never
+film_draw.c or film_cut.c. So every produced film walked on `toon_actor.c`'s P_WALK: one hip joint, a sine, no knee, no
+planted foot. The measured ledger line "gait phase uses absolute film time" was also wrong twice over: `cut_local_at()`
+already subtracts the shot start, and the gait never ran at all.
+
+**What was done.** `gait_pose_phased(c, t, phase, out)` samples the clip at `t + phase` while `advance` stays a function of
+`t`, so the joints can be seeded without teleporting the body. `toon_actor`'s P_WALK branch calls it on the same
+`FilmCast` the actor already owns and reports the drop it applied, which `toon.c` subtracts from the mark so he does not
+sink. `film_cut.c` no longer restricts walking to `WU_SET_WOODS` — a walk is two marks more than a centimetre apart, on
+any set.
+
+**Verified:** with a walk target added to thegreen shot 0, `WU_GAITDBG=1` reports `pose 4` and a drop that varies per
+frame (0.055, 0.051, 0.047, 0.043 over 0.1 s) — the solver is driving the production pipeline. Rendered frame 14 shows the
+legs in a stride.
+
+**It ships OFF (`WU_TOON_GAIT=1` to enable) because the render showed the next defect in the chain:** a pale shoe shape
+sits detached at knee height, off the ankle. That is the known "the shoe does not follow the foot" entry — `film_cast_body`
+builds the shoe as its own island in the rest mesh and the skin weights do not carry it through the IK pose. Fixing the
+binding is the next step; turning the walk on before that would replace a skating walk with a detached shoe.
