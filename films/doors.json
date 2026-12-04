@@ -1,0 +1,18 @@
+{
+  "title": "Doors",
+  "format": "talker",
+  "cast": ["wubu"],
+  "set": "STAGE",
+  "note": "The door story, expressed as data instead of a 700-line builder. First film of the rework: same nine lines that shipped in film4, now checked by tools/filmcheck.py before any renderer sees them.",
+  "beats": [
+    { "line": "In this town, doors cost a year.", "gap": 1.7, "shot": "hook",  "object": null },
+    { "line": "I only open mine once a month.",     "gap": 1.5, "shot": "ins",   "object": "door" },
+    { "line": "My neighbour opens his every day.",  "gap": 1.9, "shot": "port",  "object": null },
+    { "line": "He looks younger than me now.",      "gap": 1.6, "shot": "port",  "object": null },
+    { "line": "I asked him how.",                   "gap": 1.9, "shot": "port",  "object": null },
+    { "line": "He said he never opens his own.",    "gap": 1.7, "shot": "port",  "object": null },
+    { "line": "I stopped opening mine last year.",  "gap": 2.1, "shot": "port",  "object": null },
+    { "line": "He came through it anyway.",         "gap": 0.0, "shot": "port",  "object": null },
+    { "line": "He is wearing my face. I let him in.", "gap": 0.0, "shot": "ins", "object": "door" }
+  ]
+}

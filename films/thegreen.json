@@ -24,7 +24,8 @@
      ],
      "cue": "THE",
      "why": "the rule stated against the thing that enforces it",
-     "rain": 0
+     "rain": 0,
+     "crowd": 0
     },
     {
      "dur": 1.4,
