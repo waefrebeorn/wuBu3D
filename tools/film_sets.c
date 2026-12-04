@@ -114,9 +114,9 @@ FilmSets *film_sets_new(void)
             /* 52/96/44 was a pigment, not a material: a green with almost no red or blue in it cannot survive any chroma
                gain, and this film's post gain multiplies (max-min)/max. Muted toward the mud a real lawn carries, so the
                graded frame lands inside the corpus band instead of clipping to fluoresecent. */
-            s->grass_px[i + 0] = (uint8_t)(70 + v);
-            s->grass_px[i + 1] = (uint8_t)(88 + v * 2);
-            s->grass_px[i + 2] = (uint8_t)(56 + v);
+            s->grass_px[i + 0] = (uint8_t)(56 + v);
+            s->grass_px[i + 1] = (uint8_t)(70 + v * 2);
+            s->grass_px[i + 2] = (uint8_t)(42 + v);
         }
     if (getenv("WU_GRASS_TEST")) { for (int i = 0; i < 8 * 8 * 3; i += 3) { s->grass_px[i] = 255; s->grass_px[i+1] = 0; s->grass_px[i+2] = 255; } }
     s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 8;
