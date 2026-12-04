@@ -26,8 +26,15 @@ float film_post_exposure(int set, int night, float expo_override)
        ANY per-shot value jumped the whole set to a different exposure scale: 0.55 measured 136.7 where the calibrated shot
        measured 130.6, i.e. asking for 35 % less light made the frame brighter. The calibration now multiplies, so 0.85
        reproduces 0.283 exactly and every other value is a ratio, which is what a per-shot key has to mean. */
-    if (set == WU_SET_WOODS && expo_override == 0.85f)   /* 0.85 is the engine default */
-        return (night ? FILM_POST_NIGHT_EXPO : FILM_POST_WOODS_EXPO) * mult;
+    /* THE 0.85 TRIPWIRE IS GONE. It fired only for a shot that asked for exactly 0.85, and no film has ever asked for
+       0.85 -- the emitted default was 0.660 -- so the calibrated values below it were unreachable. Now that a document
+       CAN set a per-shot exposure, leaving it in would turn the legitimate value 0.85 into a hidden mode three times
+       darker than the shot next to it, which is the exact class of bug this file has already produced once. The woods
+       calibration lives in the document default (0.660, the value the six films were graded with); the night and woods
+       constants below stay as the record of how that number was reached. */
+    /* `night` no longer changes the exposure here: the night films are lit and cleared for night by the rig, and a
+       second, hidden scale for it is what this file is being cured of. */
+    (void)FILM_POST_WOODS_EXPO; (void)FILM_POST_NIGHT_EXPO; (void)night;
     /* THE RAIL AT DUSK. Measured at luma 54.9 against a form floor of 65.1 -- the only shot this engine has produced that
        is outside the corpus on the dark side. Measured up the ramp: x1.6 -> 68.6, x2.0 -> 76.9, x2.4 -> 84.7, with
        clipping flat at 0.3% the whole way (it is dark, so there is nothing to blow out). 2.0 puts it at 76.9, inside the
