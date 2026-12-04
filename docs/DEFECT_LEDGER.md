@@ -346,3 +346,18 @@ at **78-95** — a ground-to-sky ratio of about 0.45, which is what dusk actuall
 "rain", so an **empty string compiled silently to clear** — `TOON_RAIN[16]` was all zeros, and nothing in any log said the
 film had no weather. The document now says `"weather": "rain"`, `TOON_RAIN` is all ones, and the rendered frame is streaked
 with rain. The compiler also warns now when `weather` is present but empty, because "unanswered" is not "clear".
+
+## Fixed: the mittens hung off the sleeves, and the cast sat 24 levels above the ballast
+
+**A glove cleared its own sleeve by 2.5 cm.** The mitten's centre sat 1.10 sleeve-radii below the sleeve's end with a
+half-height of 0.95, so the wrist was outside the arm and the hands read as blocks floating at his hips. Telescoped to 0.55:
+the wrist is inside the sleeve and there is no gap to see.
+
+**The near practical is the only thing separating the cast from the ground.** Measured on notforme shot 6: cast head mean
+**(87,74,82)** against a platform at **(63,64,82)** — 24 levels, a silhouette at phone size. The standard lamp beside the
+timetable is the only practical within 3 m of the standing mark, so it is the one that matters: 6.0 -> 9.5 takes the head to
+**(108,94,101)** with the platform unmoved, a 45-level separation.
+
+**Wrong turn, recorded:** I cut the head's albedo to 74% believing it clipped to white. It does not — sampled at full frame
+the head is (87,74,82), dark, and the "white metal" was a 300 px crop upscaling a small bright patch of cap. Reverted; the
+darkness was the rig's, not the material's.

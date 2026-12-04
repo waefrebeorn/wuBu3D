@@ -56,7 +56,10 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
            bench, one on a standard by the timetable -- so the props are lit by something the
            audience can see. */
         rig_add(rig, v3(-3.85f, 2.45f, -1.55f), 7.0f, v3(1.00f, 0.74f, 0.44f));
-        rig_add(rig, v3(2.60f, 2.72f, 1.60f), 6.0f, v3(1.00f, 0.78f, 0.50f));
+        /* 6.0 -> 9.5. This is the standard lamp beside the timetable, and it is the only practical within 3 m of the standing
+           mark, so it is what separates the cast from the ballast. Measured with it at 6.0: cast head mean (87,74,82) against
+           a platform at (63,64,82) -- 24 levels, which at phone size is a silhouette. */
+        rig_add(rig, v3(2.60f, 2.72f, 1.60f), 9.5f, v3(1.00f, 0.78f, 0.50f));
         f->fogd = 0.030f; f->fogh = 0.30f; f->fogc = v3(0.30f, 0.31f, 0.42f);
         f->amb_sky    = v3(0.19f, 0.22f, 0.32f);
         f->amb_ground = v3(0.13f, 0.13f, 0.14f);

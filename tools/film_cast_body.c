@@ -508,7 +508,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            different result. 62% keeps the hue and cannot clip. */
         /* a MITT, not a disc: radius 0.10 of its own half-width instead of 0.30, and taller than it is deep, so it reads as
            a hand hanging at the end of a sleeve rather than a round cap plugging it. */
-        mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad - arad * 1.10f + 0.040f * u, o.z + arad * 0.06f),
+        /* THE MITT HUNG OFF THE SLEEVE. Its centre sat 1.10 sleeve-radii below the sleeve's own end, and its half-height is
+           0.95 of that, so it cleared the sleeve by 0.15 arad -- about 2.5 cm of background between a glove and the arm it
+           is supposed to be on, which is why the hands read as blocks floating at his hips. Telescoped to 0.55 so the wrist
+           is inside the sleeve and there is no gap to see. */
+        mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad - arad * 0.55f + 0.040f * u, o.z + arad * 0.06f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
                 arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
                 (uint8_t)(look->skin[2] * 62 / 100));
@@ -551,6 +555,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        over the collar, because a capsule centred between two boxes always shows its round side above the shirt line. This
        blocky style does not need a neck: the head sits on the collar, which is what the reference characters do. */
     (void)0;
+    /* NOT CLIPPED, DIM -- and I had it backwards for a build. The head looked like white metal in a 300 px crop, so it was
+       cut to 74% albedo; sampled at full frame it is (87,74,82) mean, i.e. dark, and the crop had simply upscaled a small
+       bright patch of cap. Skin stays at full albedo; the darkness is the rail rig's, not the material's. */
     mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
             look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
