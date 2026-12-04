@@ -553,3 +553,30 @@ Verified both directions: touching `films/thegreen.json` regenerates `tools/theg
 in a row invokes `bin/filmc` **zero** times (still incremental), and setting `"crowd": 7` on a shot and rebuilding puts a
 literal `7` in that film's `TOON_SHOT` row -- then reverting it puts `0` back. Six films re-rendered clean afterwards:
 thegreen 18 shots/27.80 s, themark 15/26.60, theclosed 13/23.70, notforme 16/38.00, thelamphill 24/57.50, streetlight 19/22.30.
+
+## A crowd reads at the edges, not in the middle distance
+
+Five placements were measured with `imgdiff` before one read as people. The numbers, all on `streetlight` frame 609, crowd
+0 vs N, self-diff control identical:
+
+| placement / palette | px differ | % frame | max delta | verdict (vision) |
+|---|---|---|---|---|
+| ranks back from the hero, saturated tints | 13,881 | 1.506 % | 40 | invisible |
+| back ranks, tint x1.7 | 15,485 | 1.680 % | 62 | coloured slabs |
+| along the street axis | 22,393 | 2.430 % | 109 | 1-2 bodies at the edge |
+| back ranks, mid-tone coats | 21,332 | 2.315 % | **38** | invisible again |
+| **ring: half in front, half behind** | **451,535** | **48.995 %** | **204** | **reads as a group** |
+
+The ring wins for a reason that has nothing to do with tint: **a body between the lens and the subject needs no detail to
+read**. The foreground ranks are big, mostly soft, and half out of frame, which is exactly how a crowd is normally framed,
+and their numbers in the frame come from their **shadows on the wet street** -- the 49 % figure is not 49 % bodies, and
+telling that apart from "the crowd has filled the frame" is why `imgdiff` reports a bounding box as well as a count
+(here 100 % x 66 %, all the way down the road).
+
+Four frames across the shot (2, 12, 24, 34) hold: the same group, no popping, nobody walking through the hero. Two
+centimetres of per-figure sway at 0.3 Hz, phased from the same hash as the tint, keeps them from reading as statues and is
+stable across rebuilds.
+
+The palette is mid-tone and low chroma on purpose, and both ends are measured: `.22-.77` saturated primaries measure as
+coloured slabs, `.09-.17` coats measure as nothing at all. `.20-.34` with chroma under a tenth is the bracket that survives
+a night street.

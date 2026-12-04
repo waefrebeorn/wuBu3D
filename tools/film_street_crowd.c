@@ -254,7 +254,7 @@ void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
         /* A VERTICAL FRAME HOLDS A DISTANT CROWD, NOT A NEAR ONE. Measured: at 5.4 m only 3 of 24 figures projected inside the
            frame, because the half-width there is 1.27 m and eight bodies need 4.8 m. Reference 11 fits twenty figures in the
            same 9:16 aspect by putting them far out, where the frame is wide: at 26 m the half-width is 6.1 m. */
-        if (cn > 0) film_crowd_massing(f, cam, t, GY, cn, 1.2f, 1.0f, 0.9f, 0.0f);
+        if (cn > 0) film_crowd_massing(f, cam, t, GY, cn, local, 1.2f, 1.6f, 0.9f, 0.0f);   /* rows recede to 4.4 m, like a queue down the street */
     }
 }
 
@@ -268,7 +268,7 @@ void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy)
  * Count comes from WU_CROWD_N so the cost and the look can be measured before anything in a film changes: unset or 0 draws
  * nothing and the frame is byte-identical to what it was.
  */
-void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float dist0, float dz,
+void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float tm, float dist0, float dz,
                         float spacing, float yaw)
 {
     if (count <= 0 || !cam) return;
@@ -290,24 +290,49 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            shopfront: the ranks measured a 28% x 17% bbox exactly over the facade strip and never once showed a body. The
            row axis is the lens's right vector (the street runs across the frame), the rank axis is the back vector. */
         const int side_axis = getenv("WU_CROWD_AXIS") && getenv("WU_CROWD_AXIS")[0] == 's';
-        const float depth = side_axis ? (dist0 * 0.4f + jd * 0.25f) : (dist0 + (float)row * dz + jd * 0.4f);
+        /* FOREGROUND RANKS. Behind-the-hero ranks at 4-6 m in a night street are 2.3 % of frame and read as nothing
+           (measured three palettes: delta 37, 38, 64). Bodies between the lens and the subject need no detail to read --
+           a dark shoulder at each edge is a crowd, because that is how a crowd is normally framed. */
+        const int fg = getenv("WU_CROWD_FG") && getenv("WU_CROWD_FG")[0] == '1';
+        /* A RING, NOT A SLAB. Half the ranks stand between the lens and the subject, half behind: the front bodies need no
+           detail to read as people (a shoulder at the edge is enough) and the back ones give the street depth. Measured
+           before the split: behind-only ranks changed 2.3 % of frame and read as nothing; foreground-only filled 49 % of
+           the frame and put bodies on both edges of a shot that the hero still owned. */
+        const int front = fg ? 1 : (i & 1);
+        float depth = side_axis ? (dist0 * 0.4f + jd * 0.25f) : (dist0 + (float)row * dz + jd * 0.4f);
+        if (front) depth = -(0.9f + (float)(row % 2) * 0.7f + jd * 0.2f);
         const float along = side_axis ? ((float)row - 1.5f) * dz : 0.0f;
         /* A FAN, NOT A FIXED PITCH. A 9:16 frame's half-width is 0.235 x depth, so a fixed 0.9 m spacing puts the outer
            columns 3.3 m off-axis at 1 m depth -- measured u -2365 px, i.e. miles outside the frame. Scaling the lateral
            offset with depth keeps every rank inside the wedge the lens actually sees, which is also how a real crowd
            recedes. */
         const float lat = ((float)col - 3.5f) * spacing * (0.06f * depth) + jr * 0.30f;
-        V3 p = v3(origin.x + back.x * depth + cam->right.x * (lat + along), gy,
-                  origin.z + back.z * depth + cam->right.z * (lat + along));
-        /* AT NIGHT AN UNLIT CROWD IS INVISIBLE. Measured on the first working placement: the ranks changed 1.5% of the
-           frame and the crop's p95 stayed at 97, i.e. the figures sat at the same luma as the shopfronts behind them.
-           These are background bodies with no individual light, so they get a modest key of their own rather than being
-           asked to find one. */
-        const float ck = 1.7f;
-        const float tint[3] = { ck * (0.22f + 0.55f * (float)((h >> 4) & 15) / 15.0f),
-                                ck * (0.22f + 0.55f * (float)((h >> 12) & 15) / 15.0f),
-                                ck * (0.22f + 0.55f * (float)((h >> 20) & 15) / 15.0f) };
-        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
+        /* BODIES BREATHE. Twenty-four statues in a row read as scenery, not as a crowd -- reference 11's ranks shift weight
+           and turn their heads. Two centimetres of sway at 0.3 Hz per figure, phase from the same hash that sets the tint,
+           so the motion is stable frame to frame and identical across rebuilds. */
+        const float ph = (float)(h >> 24) / 255.0f * 6.2831853f;
+        const float sway = 0.02f * sinf(1.9f * tm + ph) + 0.008f * sinf(4.1f * tm + 2.0f * ph);
+        const float swayz = 0.015f * sinf(1.4f * tm + 1.7f * ph);
+        V3 p = v3(origin.x + back.x * depth + cam->right.x * (lat + along) + cam->right.x * sway, gy,
+                  origin.z + back.z * depth + cam->right.z * (lat + along) + back.z * swayz);
+        /* COATS, NOT SWATCHES. The first palette threw saturated primaries at a night street and the ranks read as coloured
+           slabs (measured: crop diff showed green/yellow/red blocks behind the hero). A crowd wears dark, desaturated
+           clothing; the variation should be in value and a little in hue, not in chroma. */
+        static const float coats[6][3] = {
+            /* MID-TONE, LOW CHROMA. Two measured failures bracket this: saturated primaries at 0.22-0.77 read as coloured
+               slabs (max delta 64), and dark coats at 0.09-0.17 read as nothing at all (max delta 37, invisible in the
+               crop). A night crowd is silhouetted against whatever is lit behind it, so its value has to sit just above
+               the street: 0.20-0.34, chroma under a tenth. */
+            { 0.215f, 0.220f, 0.235f },   /* charcoal */
+            { 0.185f, 0.205f, 0.265f },   /* navy */
+            { 0.245f, 0.205f, 0.170f },   /* brown */
+            { 0.200f, 0.220f, 0.185f },   /* olive */
+            { 0.255f, 0.180f, 0.180f },   /* maroon */
+            { 0.300f, 0.300f, 0.310f },   /* light grey */
+        };
+        const int ci = (int)((h >> 4) % 6u);
+        const float vshake = 0.90f + 0.22f * (float)((h >> 12) & 15) / 15.0f;
+        const float tint[3] = { coats[ci][0] * vshake, coats[ci][1] * vshake, coats[ci][2] * vshake };        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
         { float u = 0, v = 0, zz = 0;
           /* cam_project takes a VIEW-SPACE point -- every other caller wraps with cam_view(). Handed a world point it returns
              nonsense (u -2365 px, v -344 px) and the counter reported 0 of 24 on a frame where the crowd was plainly
