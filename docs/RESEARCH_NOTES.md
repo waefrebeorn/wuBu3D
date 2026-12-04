@@ -203,7 +203,41 @@ Two craft numbers worth keeping:
 - **Crowd massing with a hero in the foreground**: the wide shots put 20+ figures in ranks behind a close figure, and the
   shot sizes alternate crowd-wide / face-close / crowd-wide. The reference never asks a single figure to carry a wide.
 
-## 9. House rules this repository runs on
+## 9. Reference 12 — @memesps2: dialogue drives the cut, and a third data point for it
+
+`x.com/memesps2/status/2128455816802148837` — **720x720 square, 30 fps, 2506 frames, 83.533 s**. Measured with the same
+instruments:
+
+| measure | value |
+|---|---|
+| cut events | 61, clustering to **37 shots** (runs on consecutive frames folded at a 0.25 s window) |
+| mean shot | **2.14 s**, median 2.25 s, longest 3.53 s |
+| mean luma | 72.1 (just under the 75 floor, **OUT**) |
+| luma p95 | 186 (**IN**) |
+| mean saturation | 0.369 (**IN**) |
+| mean warm | 0.3115, peak 0.6224 |
+
+Nine sampled frames: a 3D-animated comedy skit at a German Christmas market — two men and a woman at a gluhwein table, a
+sausage twice as long as the bread, a gingerbread heart, and a closing wide of a man in sunglasses snapping his fingers.
+**Burned-in yellow captions sit in the bottom band of every shot**, and the whole film is dialogue.
+
+**The finding is the shot length, and it is now three references deep:**
+
+| reference | form | mean shot |
+|---|---|---|
+| 10 (chetaslua) | cinematic, no dialogue | 2.60 s |
+| 11 (averyrunsai) | crowd battle, no dialogue | 1.97 s |
+| 12 (memesps2) | dialogue skit | **2.14 s** |
+
+All three sit **above** the 1.25-1.69 s band that THE_SAUCE derived from nine vertical shorts, and the two with the least
+dialogue are the two longest. The band is a property of the **short-form montage** those nine films were, not of "good
+video": a film with a line to land holds the shot until the line lands. That is worth recording before anyone tunes a film
+to 1.5 s mean and wonders why the dialogue feels clipped.
+
+**Warm again dominates** (0.3115 mean, 0.6224 peak) — string lights over a market, i.e. warm as the base like reference 11,
+the opposite of reference 10's single ember.
+
+## 10. House rules this repository runs on
 
 1. Never claim a number you did not print.
 2. A failed attempt stays in a code comment with its measurement, not deleted.
