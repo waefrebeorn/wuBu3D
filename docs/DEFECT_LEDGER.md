@@ -1278,3 +1278,24 @@ case that aimed at the far side of the wood and made it worse, now removed; (4) 
 trunk (`insert_h 0.55`, `size 0.9`), i.e. bark floor to ceiling with the mark below the bottom edge. The chalk is placed
 from the trunk table now, the hero tree is gone, and the four insert shots stand 3.3 m back looking at the mark itself.
 Details and measurements: docs/research/INSERT_FRAMING.md.
+
+## film_sets.c: 788 -> 482 lines, and the woods still renders
+
+`size_gate` has been red on `film_sets.c` since the lamp post went in. The woods block was 271 lines of one function and
+the only set carrying per-shot props, so it was the seam: `tools/film_sets_woods.c` now owns the builder, the trunk
+table, the two prop states (`mark`, `post`) and the lens-clearance query, because "is the camera inside a tree" is a
+fact about that set and nobody else can answer it.
+
+The dispatcher keeps one line:
+
+    if (shot->set == WU_SET_WOODS) film_woods_build(f, cam, shot, s, local, extra, extra_pos, night);
+    else                           film_woods_leave();
+
+**Verified by picture, not by compiler.** A clean build says nothing about whether a set still draws: film frame 209 of
+THE LAMP HILL re-rendered from the split binary shows the same night woodland (trunks, canopy, ground, the man, his
+caption) and the lamp head at the right edge with its pool at its foot. `theclosed` and `thegreen` also build clean
+against the new link list.
+
+Remaining over the gate: `filmc.c` 1703 and `toon.c` 1079. Both need the struct definitions hoisted into a header before
+any function can leave, and filmc.c is the tool that generates every film header -- the only safe way to split it is a
+seam at a time, with the regenerated header diffed byte for byte against the previous one.
