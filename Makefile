@@ -558,6 +558,9 @@ bin/script_check: tools/script_check.c
 bin/usage_audit: tools/usage_audit.c
 	$(CC) $(CFLAGS) -o bin/usage_audit tools/usage_audit.c
 
+bin/opaque_check: tools/opaque_check.c
+	$(CC) $(CFLAGS) -o bin/opaque_check tools/opaque_check.c
+
 FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
 
 # MAKE DELETED THE CACHE IT HAD JUST BUILT. A header produced by this pattern rule is, to make, an *intermediate* file:
@@ -643,7 +646,7 @@ include_check:
 # opaque_check: a type with a constructor must not expose its fields. Handles are opaque, values are open — the rule and
 # the measurement (including why an access COUNT is unusable) are in docs/OPAQUE.md.
 opaque_check:
-	@python3 tools/opaque_check.py
+	@bin/opaque_check
 
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
