@@ -86,6 +86,10 @@ typedef struct {
     float sun_col[3];      /* sRGB levels at the disc centre */
     float glow;            /* peak level added at the disc centre by the halo */
     float glow_pow;        /* halo falloff exponent */
+    /* THE SKY COLOURS THE LIGHT, not only the backdrop. Zero keeps every film that predates this field byte-identical;
+       1 tints the set's ambient by the sky's horizon colour, so a document can warm a room or cool a street without a
+       new set or a grade pass. A lamp that emits but lights nothing is the defect this tree keeps paying for. */
+    int   amb_from_sky;
 } FilmSky;
 
 /* The shot's focus, as data — the other half of depth of field.

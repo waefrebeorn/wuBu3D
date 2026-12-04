@@ -61,10 +61,11 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n    int crowd;\n"
                "    int post;              /* the WOODS lamp post: 0 = none, 1..3 = head brightness */\n"
+               "    float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */\n"
                "} ToonShot;\n\n"
                "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
     fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
-               "%.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff };\n",
+               "%.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, %d };\n",
             f->sky.on, f->sky.strength,
             f->sky.zenith[0], f->sky.zenith[1], f->sky.zenith[2],
             f->sky.horizon[0], f->sky.horizon[1], f->sky.horizon[2],
@@ -73,7 +74,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
             f->sky.sun[0], f->sky.sun[1], f->sky.sun[2],
             f->sky.sun_radius, f->sky.sun_soft,
             f->sky.sun_col[0], f->sky.sun_col[1], f->sky.sun_col[2],
-            f->sky.glow, f->sky.glow_pow);
+            f->sky.glow, f->sky.glow_pow, f->sky.amb_from_sky);
     fprintf(o, "#define TOON_SKY_ON %d\n\n", f->sky.on);
 
     /* THE MOTIVE TABLE. Framing tells you where the camera is; this says why it cut. It is emitted before the shot table
@@ -142,7 +143,8 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
         fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
-                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d },\n",
+                   "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
+                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff} },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 s->ax, s->az, s->bx, s->bz,
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
@@ -154,7 +156,10 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
                 (double)(s->byaw_deg * 3.14159265f / 180.0f),
                 s->pose_a, s->pose_b, s->line, s->night,
-                s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post);
+                s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post,
+                (double)s->key[0], (double)s->key[1], (double)s->key[2],
+                (double)s->fill[0], (double)s->fill[1], (double)s->fill[2],
+                (double)s->rim[0], (double)s->rim[1], (double)s->rim[2]);
     }
     fprintf(o, "};\n\n");
 

@@ -372,12 +372,15 @@ int main(int argc, char **argv)
         const ToonShot *sh = &shc;
         FilmShot fs;
         if (!film_shot(fl, fr.shot, &fs)) break;
-#if TOON_SKY_ON
         /* THE BACKDROP COMES FROM THE DOCUMENT. FilmSky and sky_apply both existed and no film could reach them: the shot
            record's sky was always zero, so the pass never ran. It is parsed from the film JSON, emitted beside the shot
-           table, and set here for every shot of the film. */
+           table, and set here for every shot of the film.
+
+           Copied UNCONDITIONALLY, which it was not: the copy used to sit inside `#if TOON_SKY_ON`, so a document that
+           asked its ambient to follow its sky (FilmSky.amb_from_sky) while leaving the backdrop off got a zeroed record
+           and no tint -- the switch would have read 1 and changed nothing. Drawing the backdrop is still gated on
+           `fs.sky.on`; carrying the numbers is not. */
         fs.sky = TOON_SKY;
-#endif
 
         float u = fr.local / (sh->dur > 0 ? sh->dur : 1.0f);
         /* MEASURED: the references change 45.5 (mean abs frame difference at 180x320, 2 fps) inside a shot; our films
@@ -653,10 +656,16 @@ int main(int argc, char **argv)
         lr.key_pos[1] = 2.55f;
         lr.key_pos[2] = talk_at.z + 2.1f;
         if (sh->set == WU_SET_WOODS) lr.key_pos[0] = lr.key_pos[1] = lr.key_pos[2] = 0.0f;
-        lr.key[0] = 1.0f; lr.key[1] = 0.96f; lr.key[2] = 0.90f;
-        lr.fill[0] = 0.62f; lr.fill[1] = 0.68f; lr.fill[2] = 0.82f;
-        lr.rim[0] = 0.78f; lr.rim[1] = 0.80f; lr.rim[2] = 0.92f;
+        /* THE KEY'S COLOUR IS THE DOCUMENT'S WHEN IT SAYS ONE. These three lines used to be unconditional, and
+           FilmLight has carried key/fill/rim since it was written: the record could hold a sodium key and the renderer
+           overwrote it with 1.0/0.96/0.90 for every shot of every film. Zero means "the renderer's default", so every
+           document written before this changes by exactly nothing. */
+        const int has_lc = (sh->key[0] || sh->key[1] || sh->key[2]);
+        lr.key[0] = has_lc ? sh->key[0] : 1.0f; lr.key[1] = has_lc ? sh->key[1] : 0.96f; lr.key[2] = has_lc ? sh->key[2] : 0.90f;
+        lr.fill[0] = has_lc ? sh->fill[0] : 0.62f; lr.fill[1] = has_lc ? sh->fill[1] : 0.68f; lr.fill[2] = has_lc ? sh->fill[2] : 0.82f;
+        lr.rim[0] = has_lc ? sh->rim[0] : 0.78f; lr.rim[1] = has_lc ? sh->rim[1] : 0.80f; lr.rim[2] = has_lc ? sh->rim[2] : 0.92f;
         rig_free(rig);
+        lr.sky = &fs.sky;    /* the document may ask the set's ambient to follow its sky (FilmSky.amb_from_sky) */
         rig = film_light_build(&f, &c, &lr);
         rig_apply(rig, &f);
         film_light_after(&f, &c, sh->set, sh->night);

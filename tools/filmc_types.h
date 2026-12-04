@@ -33,6 +33,7 @@ typedef struct {
     int crowd;      /* ranks of background figures, drawn from the camera basis */
     float b2[2];    /* the second person's mark, from {"b": {...}} */
     int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
+    float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
     int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
     int   has_b;    /* the shot declared a second person */
@@ -88,6 +89,7 @@ typedef struct {
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
     float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */
     int   post;              /* the WOODS lamp post; 0 = the set has none */
+    float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;

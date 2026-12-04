@@ -35,6 +35,8 @@ typedef struct {
        a two-hander stages its key per shot, in front of the actor who is talking, because a key at waist height
        between two people lights the floor and leaves both faces in shadow. */
     float key_pos[3];
+    /* The shot's sky, when the document asked its light to follow it. NULL is the old behaviour exactly. */
+    const FilmSky *sky;
 } FilmLightReq;
 
 /* Builds a rig for the set, clears the frame to the set's sky/background, and sets the set's ambient and fog. Returns a

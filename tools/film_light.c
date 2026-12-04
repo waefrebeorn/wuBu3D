@@ -3,7 +3,8 @@
 #include "film_sets.h"        /* film_post_state/film_post_at: where the woods lamp stands, asked by the rig */
 #include "../src/wu_glow.h"     /* glow_clear: the clear and the glow buffer are cleared together */
 
-WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
+
+static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
 {
     (void)cam;   /* the interior rig is placed in shot space; only the exterior's sun needs the eye */
     if (!f || !r) return NULL;
@@ -187,6 +188,24 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
        there is no global illumination. Dim, warm and low, scaled up with distance so the relative falloff across the floor
        flattens while the level stays — the standard reason photographers use big far sources. */
     (void)rig_add(rig, v3(0.0f, r->bounce_y, -2.0f), r->bounce, v3(0.62f, 0.60f, 0.64f));
+    return rig;
+}
+
+/* THE SET'S AMBIENT FOLLOWS THE SKY WHEN THE DOCUMENT SAYS SO. Preserves the ambient's own level and takes the sky's
+   hue: a red sky at dusk must not also make the walls brighter, only redder. */
+static void amb_follow_sky(Frame *f, const FilmSky *sk)
+{
+    if (!f || !sk || !sk->amb_from_sky) return;
+    const float m = (sk->horizon[0] + sk->horizon[1] + sk->horizon[2]) / 3.0f;
+    if (m < 1.0f) return;                       /* no usable hue: leave the set alone */
+    const float kx = sk->horizon[0] / m, ky = sk->horizon[1] / m, kz = sk->horizon[2] / m;
+    f->amb_sky = v3(f->amb_sky.x * kx, f->amb_sky.y * ky, f->amb_sky.z * kz);
+}
+
+WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
+{
+    WuRig *rig = light_build_inner(f, cam, r);
+    if (r) amb_follow_sky(f, r->sky);
     return rig;
 }
 

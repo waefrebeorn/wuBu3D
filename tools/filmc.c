@@ -688,6 +688,8 @@ static Film *film_load(const char *path)
                 f->sky.sun_col[k] = (float)j_arr_num(j_get(sk, "sun_col"), k, 0.0);
             }
             f->sky.gamma = (float)j_num(sk, "gamma", 1.0);
+            /* {"sky": {"amb_from_sky": 1, "horizon": [...]}} tints the set's ambient with the sky's hue. 0 = off. */
+            f->sky.amb_from_sky = (int)j_num(sk, "amb_from_sky", 0);
             /* NAMED PRESETS, BECAUSE A SUNSET IS MEASURED NUMBERS. Reference 7 is a side-by-side proof reel whose whole
                claim is that a code panel reproduces an original's palette; sampled at 6 px over the sky band it gives
                magenta (192,32,112) with a cream sun glow around (224,208,176), and the code panel reproduces it to within
@@ -748,6 +750,14 @@ static Film *film_load(const char *path)
                 q->pose = (int)j_num(sp, "pose", 0);
                 /* {"post": 1|2|3} -- the lamp in the WOODS set. Not `lamp`: that key is the rail signal's three lenses. */
                 q->post = (int)j_num(sp, "post", 0);
+                /* {"key":[1,.86,.70]} -- THE KEY'S COLOUR, which FilmLight has carried since it was written and neither
+                   this tool nor the renderer ever read: toon.c hardcoded 1.0/0.96/0.90 for every shot of every film, so
+                   a document could not say "sodium" and a room could not be warmed. Zero keeps the old numbers. */
+                for (int k = 0; k < 3; ++k) {
+                    q->key[k]  = (float)j_arr_num(j_get(sp, "key"),  k, 0.0);
+                    q->fill[k] = (float)j_arr_num(j_get(sp, "fill"), k, 0.0);
+                    q->rim[k]  = (float)j_arr_num(j_get(sp, "rim"),  k, 0.0);
+                }
                 /* {"b": {"x": .., "z": .., "yaw": .., "pose": ..}} -- the other person. A B MARK WITHOUT A POSE
                    means "where he walks to", which is what every document written before today means by it. */
                 JVal *b2 = j_get(sp, "b");
@@ -1149,6 +1159,7 @@ static void make_shots(Film *f)
             }
             s->pose_a = q->pose;
             s->post = q->post;
+            for (int k = 0; k < 3; ++k) { s->key[k] = q->key[k]; s->fill[k] = q->fill[k]; s->rim[k] = q->rim[k]; }
             /* THE OTHER PERSON. A B mark with no pose stays what it always was -- a walk target -- so no document
                written before today changes; a B mark WITH a pose is somebody standing there, and the lead stops walking
                at him. B's yaw is baked the same way A's is, from the lens the shot already has. */
