@@ -94,9 +94,16 @@ static void tree(Frame *f, Cam *cam, FilmSets *s, float x, float z, float h, int
     const float leaf_b[3] = { 0.20f, 0.46f, 0.18f };
     film_street_box_quads(f, cam, &white1, v3(x, h * 0.28f, z), v3(0.26f, h * 0.56f, 0.26f), bark, 0);
     float cy = h * 0.66f;
-    film_street_box_quads(f, cam, &white1, v3(x, cy, z), v3(2.30f + variant * 0.20f, 1.60f, 2.30f), leaf_a, 0);
-    film_street_box_quads(f, cam, &white1, v3(x + 0.55f, cy + 0.72f, z - 0.35f), v3(1.50f, 1.30f, 1.60f), leaf_b, 0);
-    film_street_box_quads(f, cam, &white1, v3(x - 0.62f, cy + 0.40f, z + 0.30f), v3(1.30f, 1.10f, 1.40f), leaf_b, 0);
+    /* A CANOPY IS NOT A RECTANGLE, AND AT 25 m THE SILHOUETTE IS ALL THAT SURVIVES. Three masses with nearly the same
+       centre read as one 4.6 m slab once the depth of field spreads them - which is why this tree came back as a green
+       signboard on a pole in the one frame that shows it. A blur destroys detail but it cannot destroy an OUTLINE, so the
+       outline is what has to change: four masses, each smaller than the one under it, pushed out to different sides so the
+       edge steps in and out instead of running straight up. Same trunk, same colour family, a shape that is a tree from
+       thirty metres and still a tree from three. */
+    film_street_box_quads(f, cam, &white1, v3(x, cy, z), v3(1.90f + variant * 0.20f, 0.85f, 1.85f), leaf_a, 0);
+    film_street_box_quads(f, cam, &white1, v3(x + 1.25f, cy + 0.95f, z + 0.15f), v3(1.25f, 0.75f, 1.30f), leaf_b, 0);
+    film_street_box_quads(f, cam, &white1, v3(x - 1.30f, cy + 1.05f, z - 0.20f), v3(1.05f, 0.70f, 1.15f), leaf_b, 0);
+    film_street_box_quads(f, cam, &white1, v3(x - 0.15f, cy + 1.85f, z + 0.05f), v3(0.80f, 0.65f, 0.85f), leaf_a, 0);
 }
 
 /* A parked car: body, cabin, four wheels. Reads at 12 m, which is all it has to do. */

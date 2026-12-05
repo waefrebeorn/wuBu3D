@@ -498,7 +498,19 @@ void toon_actor_look(Actor *a, float add_yaw, float add_pitch)
     if (!a || a->head < 0) return;
     float y = 0.0f, p = 0.0f;
     if (!cast_joint_rotation(a->c, a->head, &y, &p)) return;
-    cast_joint_rotate(a->c, a->head, y + add_yaw, p + add_pitch);
+    /* THE CLAMP LIVES HERE, NOT IN THE CALLER. This function's own header says "clamped by the caller: a head cannot
+       swivel", and no caller did it: frame 30 came back with both men's heads turned about ninety degrees off a
+       front-facing body, which rotates the face plane - eyes, nose, mouth - out of view and leaves an eyeless yellow slab
+       under a hair cap. A head turns 55 degrees from the body at most before the neck is doing the work, so the total is
+       clamped to that here, where the joint is actually set. Looking at a person a metre away from a body facing front
+       needs 60-70 degrees; at 55 the head is turned toward him and still a face. */
+    {
+        const float lim = 0.96f;   /* 55 degrees */
+        float tot = y + add_yaw;
+        if (tot > y + lim) tot = y + lim;
+        if (tot < y - lim) tot = y - lim;
+        cast_joint_rotate(a->c, a->head, tot, p + add_pitch);
+    }
     cast_apply_pose(a->c);
 }
 
