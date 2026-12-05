@@ -269,7 +269,11 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    built at 1.76, so every blink since that rebuild has drawn the shutter 0.24 m low -- below the eyes,
                    over the nose, invisible. Same stale-constant family as the mouth anchor: the head moved, the
                    offsets pinned to it did not. */
-                V3 lp = v3((float)s2 * 0.090f, 1.76f + 0.18f * 0.28f, 0.190f);   /* z 0.190, the plane build_face draws the eye on
+                /* THE LID NOW USES THE FACE BUILDER'S OWN NUMBERS. film_cast_body builds the head as hw 0.250, hh 0.150, hdp 0.178
+                   and puts the eyes at o.x + 0.36*hw, cy + 0.18*hh, on the face at hdp + 6 mm. The lid had a copy of
+                   that arithmetic with 0.28 where hh belongs -- 0.28 was a half-height from a head two rebuilds ago --
+                   which put the shutter 23 mm high. Same constants, written once, here as literals with their source. */
+                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, 0.178f + 0.006f);   /* z 0.190, the plane build_face draws the eye on
                                                                       (depth 0.178 + 6 mm of proud); 0.205 floated the
                                                                       shutter 15 mm in front of the face */   /* 1.76 + 0.05 = the eye line, measured from the
                                                                                      lid print at 2.15 world with 1.87 */
