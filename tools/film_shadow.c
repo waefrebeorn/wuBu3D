@@ -76,7 +76,10 @@ static void pool(Frame *f, Cam *cam, float x, float y, float z, float rx, float 
 {
     enum { NSEG = 20 };
     const float ring_r[3] = { 0.30f, 0.66f, 1.00f };
-    const float ring_a[3] = { 1.00f, 0.50f, 0.0f };
+    /* 1.00 WAS SOLID BLACK. The innermost ring blended to pure black at full alpha, so every contact shadow read as a
+       hole punched in the pavement rather than shade under a body -- the loudest object in the wide shots. A shadow is a
+       darkening of the ground, not a paint layer over it. */
+    const float ring_a[3] = { 0.52f, 0.24f, 0.0f };
 
     for (int r = 0; r < 2; ++r) {
         float r0 = ring_r[r], r1 = ring_r[r + 1];
