@@ -71,7 +71,11 @@ FilmSets *film_sets_new(void)
             int board = py / 4;
             static const int bv[4] = { 0, 5, -4, 2 };
             int v = bv[board] + ((px * 3 + board * 7) % 5) - 2;
-            if ((py & 3) == 0) v -= 14;
+            /* THE BOARD SEAM WAS THE GRID IN EVERY STREET WIDE. A 14-step dark line every fourth row of a 16-pixel texture
+               is a nice floorboard at room scale; tiled at three metres across a pavement it becomes graph paper, and it
+               survived every tint applied to the surface because it is painted into the texel, not the material. Three
+               steps instead of fourteen: still a board joint up close, invisible as a lattice at street distance. */
+            if ((py & 3) == 0) v -= 3;
             int i = (py * 16 + px) * 3;
             s->floor_px[i + 0] = (uint8_t)(126 + v);
             s->floor_px[i + 1] = (uint8_t)(104 + v);
