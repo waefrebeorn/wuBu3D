@@ -84,8 +84,11 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
       film_prop_box_quads(f, cam, b, v3(2.50f, 2.60f, 10.50f),
                           getenv("WU_BUS_MAGENTA") ? mag : dim); }
     /* glazing: inside the shell so the paint shows either side of it, upper half where a bus's windows are */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.62f, b.z), v3(2.52f, 0.86f, 9.60f),
-                        (const float[3]){ 0.30f, 0.38f, 0.46f });
+    /* PANES, not a stripe. One 9.60 m quad read as a black painted band with no glass in it; eight bays with 0.20 m
+       pillars between them read as a windscreen row, which is what tells the eye "vehicle" at street distance. */
+    for (int i = 0; i < 8; ++i)
+        film_prop_box_quads(f, cam, v3(b.x, b.y + 0.62f, b.z - 4.20f + 1.20f * (float)i), v3(2.52f, 0.86f, 1.00f),
+                            (const float[3]){ 0.30f, 0.38f, 0.46f });
     /* the one high-contrast mark every bus has: a white destination board under the roofline */
     /* a board, not a roof: at 6.40 m long it covered the whole roofline and the bus read WHITE with a yellow stripe */
     film_prop_box_quads(f, cam, v3(b.x, b.y + 1.16f, b.z + 3.20f), v3(2.30f, 0.18f, 1.80f),
