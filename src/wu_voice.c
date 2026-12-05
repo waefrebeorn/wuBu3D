@@ -21,6 +21,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -92,6 +93,56 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
 
     /* one character of text = one syllable, spread evenly over the take; a space is a gap, which is where the mouth
        closes and the hand comes down */
+    /* A PRONUNCIATION DICTIONARY, BECAUSE LETTER RULES CANNOT SAY "the". English is not spelled phonetically and this
+       script's own words prove it: "the" is /ðə/ not t-h-e, "said" is /sɛd/ not s-a-i-d, "was" is /wʌz/ not /wɔz/, "of" is
+       /ʌv/, "again" is /əˈgɛn/, "his" is /hɪz/. The words in this film are known in advance - there are about forty of them -
+       so each is spelled the way it is SAID, in the same letter vocabulary the digraph pass below already understands, and
+       the dictionary is applied before that pass. Anything not in the table falls through to the letter rules, which is the
+       right behaviour for a synthesiser that will meet new words: known words are pronounced, unknown words are spelled. */
+    typedef struct { const char *w, *p; } Pron;
+    static const Pron PRON[] = {
+        {"the","he"},      {"said","sed"},     {"was","wuz"},      {"of","uv"},
+        {"again","ugen"},  {"his","hiz"},      {"here","her"},     {"there","ther"},
+        {"already","olredy"}, {"waiting","wayting"}, {"when","wen"}, {"watched","woched"},
+        {"nothing","nuthing"}, {"louder","lowder"}, {"turned","turnd"}, {"head","hed"},
+        {"about","ubout"}, {"two","tu"},      {"came","kaym"},    {"nobody","nobudy"},
+        {"one","wun"},     {"come","kum"},    {"love","luv"},     {"some","sum"},
+        {"done","dun"},    {"does","duz"},    {"who","hu"},       {"you","yu"},
+        {"what","wot"},    {"were","wer"},    {"all","ol"},       {"are","ar"},
+        {"to","tu"},       {"me","mi"},       {"be","bi"},        {"we","wi"},
+        {"been","bin"},    {"have","hav"},    {"give","giv"},     {"live","liv"},
+    };
+    const char *src_text = text;
+    static char say[520];
+    {
+        int w = 0, r = 0;
+        while (text[w] && r < 500) {
+            char ch0 = text[w];
+            if ((ch0 >= 'a' && ch0 <= 'z') || (ch0 >= 'A' && ch0 <= 'Z')) {
+                char word[32];
+                int n = 0;
+                while (text[w] && n < 31) {
+                    char cc = (char)(text[w] | 32);
+                    if (cc < 'a' || cc > 'z') break;
+                    word[n++] = cc; w++;
+                }
+                word[n] = 0;
+                const char *rep = 0;
+                for (unsigned q2 = 0; q2 < sizeof PRON / sizeof PRON[0]; ++q2)
+                    if (!strcmp(word, PRON[q2].w)) { rep = PRON[q2].p; break; }
+                const char *srcw = rep ? rep : word;
+                for (const char *q2 = srcw; *q2 && r < 500; ++q2) say[r++] = *q2;
+            } else say[r++] = text[w++];
+        }
+        say[r] = 0;
+        src_text = text;
+        text = say;
+        len = (int)strlen(say);
+    }
+    /* WU_VOICEDBG prints the dictionary's work, because a table that is never consulted looks exactly like one that
+       works: the take still has a duration and still has energy, and only the words are wrong. */
+    if (getenv("WU_VOICEDBG"))
+        fprintf(stderr, "say_in '%s'\nsay_out '%s'\n", src_text, say);
     /* DIGRAPHS ARE ONE SOUND. Two letters read as two phones
        is why "the" came out as t-h-e and "said" as s-a-i-d: the sibilant in "said" is /s/, the letters after it are /e/ and
        /d/, and "ai" is not two vowels - it is one. The text is expanded into phones before any synthesis happens, using the
