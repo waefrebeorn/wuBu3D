@@ -97,8 +97,13 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
            as a burn-in error at the bottom edge, not as a choice. */
         const int fills_frame = (q->subj_bot - q->subj_top) > 0.55f;
         if (overlap && !fills_frame) {
-            if (q->subj_bot + 0.06f + 0.050f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
-            else if (q->subj_top - 0.06f - 0.050f >= 0.04f) y0 = q->subj_top - 0.06f - 0.050f; /* over the head */
+            /* HEADROOM FIRST. This test was written under the feet first and over the head second, and on a wide
+               two-shot that put the word on the pavement between two pairs of shoes - the case the paragraph above calls
+               a burn-in at the bottom edge rather than a choice. Above the head is subtitle space: the sky and the
+               building tops carry nothing, so a word there reads as placed and never as spilled. Below the feet is still
+               the fallback, for the frame where the figure really does run to the top edge. */
+            if (q->subj_top - 0.06f - 0.050f >= 0.04f) y0 = q->subj_top - 0.06f - 0.050f;     /* over the head */
+            else if (q->subj_bot + 0.06f + 0.050f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
             else y0 = 0.86f;   /* A FACE THAT FILLS THE FRAME HAS NOWHERE TO STEP ASIDE. On a head close-up the
                                   subject runs from the top of frame to below it, so neither branch above fits and the line
                                   stayed at its 0.545 default -- exactly the mouth, on the one shot built to show a mouth
