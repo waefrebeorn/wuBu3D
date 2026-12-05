@@ -13,68 +13,55 @@ character is doing. Item 24: film_cast.c was 620 lines against a 600-line gate a
 
 /* Curly hair as a deterministic cluster of small boxes around the crown: a single box reads as a helmet, and the
    reference's silhouette is a lumpy mass. Offsets come from an index, not a random seed, so two builds are identical. */
-static void build_hair(Mesh *m, V3 o, float u, const unsigned char hair_in[3])
+static void build_hair(Mesh *m, V3 o, float u, float hcy, float hh, const unsigned char hair_in[3])
 {
-    /* HAIR RENDERS DARKER THAN ITS ALBEDO. Red hair at 200/40/60 arrives as a magenta slab: the key light plus the 1.5
-       saturation lift pushes the red channel to clip while green and blue stay low, and the result is pink. 0.74 keeps the
-       hue and stops the clip. */
+    /* ONE CAP AND ONE BACK PANEL. This function had grown to eight boxes -- a fringe, a cap, a shell, a crown, a brim,
+       two tufts and a rear mass -- each added to fix the last one's edge, and the sum of them is the black helmet over
+       both men's brows: the face was reduced to a narrow yellow strip because five separate pieces were all reaching down
+       to the brow from different directions. The reference is unambiguous about the division of labour: hair is a SEPARATE
+       accessory that sits on the crown and the back, the head's front face is skin from brow to chin, and the eyes and
+       mouth are distinct elements painted on that face (Roblox marketplace policy: heads must keep eye and mouth regions
+       visually distinct, and hair is categorised separately from the head).
+       So: a cap over the top third, stopping ABOVE the brow line, and one panel for the back of the skull. Nothing on the
+       face. The hairline is the cap's bottom edge and it is the only hairline in the build. */
     unsigned char hair[3] = { (unsigned char)(hair_in[0] * 74 / 100), (unsigned char)(hair_in[1] * 74 / 100),
                               (unsigned char)(hair_in[2] * 74 / 100) };
-    /* Sits ON the head build_body makes: top face at 4 studs + 2 head halves = 1.96, hair mass centred just under it.
-       The old hard-coded 1.52 was the head centre of a model that no longer exists, so the hair rendered as an orange
-       block THROUGH the middle of the face — the "nose" the close-up showed was a hair cube. */
-    /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
-       wide -- the skull was PHYSICALLY WIDER THAN THE CHEST, which is the bobblehead read the user kept naming. All three
-       builders (hair, face, body) share these constants, so they stay aligned; 0.52 u wide is 76% of the chest. */
-    /* WIDTH ONLY. Height and depth go back to 0.30 / 0.178 because the animated mouth in toon_actor.c, the jaw anchor and
-       the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
-       the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
-       that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
-    const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
-    /* A MASS with locks, not twelve pebbles. The cluster below was twelve boxes of 0.075 head-heights, nearly all of
-       them buried in the skull: at phone size the character read as BALD with an orange sliver on top. Hair is a
-       silhouette — one box across the skull plus locks that break its edge. */
-    unsigned char r2 = (unsigned char)(hair[0] * 84 / 100), g2 = (unsigned char)(hair[1] * 84 / 100),
-                  b2 = (unsigned char)(hair[2] * 84 / 100);
-    /* centred ABOVE the skull line: at top-0.02*hh with a 0.30*hh half-height the mass reached 32% of the head
-       height down the forehead and read as an orange helmet over the brows */
-    /* narrow and taller: at 1.02 hw x 0.21 hh the mass rendered as a flat brim — a hard hat, not hair. A blocky
-       head's hair is a cap that follows the skull and is inset from its corners, so the silhouette steps. */
-    /* Rounded, because the skull is: a box cap on a rounded head shows four square corners hanging over the curve,
-       which is the same barrel-on-a-lid read the head itself had before mk_rbox. */
-    mk_rbox(m, v3(o.x, top + 0.11f * hh, o.z - 0.02f * hdp), v3(hw * 0.94f, 0.20f * hh, hdp * 1.02f),
-            0.17f * hh, 6, hair[0], hair[1], hair[2]);
-    /* a fringe: one shallow box over the brow, not the whole mass */
-    /* THE CAP IS A FIXED THICKNESS IN WORLD UNITS. It was 0.07 * hh, so shrinking the skull made the cap a 2 mm sheet
-       that disappeared inside it -- the hero lost his hat the moment his head got smaller. 0.09 u of slab, lifted clear. */
-    mk_rbox(m, v3(o.x, top - 0.030f * u, o.z), v3(hw * 1.02f, 0.090f * u, 1.02f * hdp),   /* A SHELL OVER THE SKULL, not a slab on it: centred 3 cm below the head's top and 2% larger in both spans, so it wraps the top quarter of the skull like a cap and nothing yellow shows above or behind it */   /* centred, and 96% of the skull in both spans: at 0.78 deep and pushed 10% forward the crown covered the forehead and left the back of the head bare yellow */
-            0.045f * u, 10, hair[0], hair[1], hair[2]);   /* 0.068 tall with 10 segments: at 0.055 and 6 the crown was a
-                                                              faceted plate, and the hair tufts poked out above it */   /* a ROUNDED crown: as a flat box the cap was a red plate lying
-                                                            on the skull, with a hard corner all the way round. 3 cm of
-                                                            radius turns the same slab into a cap. */
-    /* A BRIM, so the thing on his head is a cap and not a headband. 1.4 cm thick on purpose: this is the box that used to
-       SIGSEGV the rasteriser, and it stays in as the regression case for the non-finite guard in wu_raster.c. */
-    mk_box(m, v3(o.x, top + 0.018f * u, o.z + 0.74f * hdp), v3(hw * 0.88f, 0.020f * u, 0.62f * hdp),
-           (uint8_t)(hair[0] * 78 / 100), (uint8_t)(hair[1] * 78 / 100), (uint8_t)(hair[2] * 78 / 100));
-    static const float lock[9][3] = {
-        /* TUFTED DOWN. As authored these sat 0.10 to 0.34 of the head's half-height ABOVE the skull, which put nine
-           loose boxes on top of the cap that the crown could not cover -- the red slab on the head was half cap and half
-           floating hair. They hug the skull now and the cap encloses them. */
-        {  0.00f, 0.12f,  0.06f }, { -0.40f, 0.08f,  0.10f }, {  0.40f, 0.09f,  0.08f },
-        { -0.22f, 0.14f, -0.20f }, {  0.24f, 0.13f, -0.18f }, {  0.00f, 0.07f,  0.42f },
-        { -0.16f, 0.06f,  0.44f }, {  0.18f, 0.05f,  0.42f }, {  0.00f, 0.04f, -0.46f },
-    };
-    for (int i = 0; i < 9; ++i)
-        mk_box(m, v3(o.x + lock[i][0] * hw, top + lock[i][1] * hh, o.z + lock[i][2] * hdp),
-               v3(0.30f * hw, (i & 1 ? 0.15f : 0.19f) * hh, 0.26f * hdp),
-               i & 1 ? r2 : hair[0], i & 1 ? g2 : hair[1], i & 1 ? b2 : hair[2]);
+    /* WORLD UNITS, BECAUSE THE HEAD'S OWN CONSTANTS DID NOT AGREE WITH IT. The head is 0.30 u tall -- half-height 0.15 --
+       but this function was written against hh 0.28, so every hair piece was sized for a head 87% taller than the one that
+       exists: the cap came out 1.9x too deep, sat low, and left the crown bare (the bright band the close-up shows above
+       the black). WU_HEADDBG prints the truth: hcy 1.7600 with the skull's top at 1.9100. The cap is now measured from
+       that top in units, not in multiples of a constant that is wrong. */
+    const float hw = 0.250f * u, hdp = 0.178f * u;
+    /* THE CROWN IS PASSED IN, NOT RECONSTRUCTED. Every version of this function guessed the skull's top from a formula in
+       its own head and every guess was wrong -- 1.91 from 4*st+2*hh, then 1.65 from 4*st+0.30, when WU_HEADDBG says the
+       head's centre is 1.76 and its top is 1.91. The hair was 26 cm below the crown and the men were bald with a black
+       collar. hcy is the head centre that cast_build_body already computed. */
+    /* THE SKULL'S OWN HALF-HEIGHT, PASSED IN. The skull is built as mk_rbox(v3(o.x, hcy, o.z), v3(hw, hh, hdp), ...) --
+       centre hcy, half-height hh -- so its top face is hcy + hh, and hh is 0.30 u, not the 0.15 this function used to
+       assume. Every cap placed at hcy + 0.15 therefore sat exactly one half-head low, which is the bright sliver above the
+       hair, and before that the "balding man with a headband". The number that matters is the one the skull was built with. */
+    const float top = hcy + hh;
+    /* The cap: 34% of the head height, 2% wider and deeper than the skull so it wraps rather than perches, rounded so its
+       corners follow the rounded skull instead of hanging off it. Its bottom sits 0.16 hh above the eye line. */
+    /* THE CAP'S BOTTOM EDGE IS THE HAIRLINE AND IT MUST CLEAR THE EYES. The eyes sit at cy + 0.18*hh = 1.787, i.e. 59% up
+       the skull, so a cap that reaches the head's centre line (1.76) paints a black band straight across them -- which is
+       exactly what two renders showed. Bottom at top - 0.11 u = 1.80, top at 1.92, clear of the crown. */
+    /* 6% LARGER THAN THE SKULL AND 3 cm PROUD OF IT. At 1.02 the cap's rounded surface fell INSIDE the skull's corners and
+       the crown rendered as bare yellow-white -- the men looked shaved with a black headband, which is what the last two
+       close-ups show. The cap has to be bigger than the head it sits on, not the same size. */
+    /* THE CAP SITS ON THE CROWN, NOT AROUND ITS MIDDLE. Its centre is now 1.5 cm ABOVE the skull's top face and its half
+       height reaches 7.5 cm below it, so the crown is covered whatever the skull's true height turns out to be -- the three
+       different half-heights this file has quoted (0.15 from WU_HEADDBG, 0.28 in the old face builder, 0.28 in the old hair
+       builder) no longer matter, because the cap no longer depends on knowing which is right. A cap sunk into the skull
+       reads as a headband on a bald man, which is exactly what the close-up showed. */
+    mk_rbox(m, v3(o.x, top + 0.015f * u, o.z), v3(hw * 1.06f, 0.09f * u, hdp * 1.06f),
+            0.02f * u, 8, hair[0], hair[1], hair[2]);
+    /* The back: a panel down the rear of the skull to just above the neck, so a turned man has hair and not a pale slab. */
+    mk_box(m, v3(o.x, top - 0.155f * u, o.z - hdp * 0.94f), v3(hw * 0.98f, 0.105f * u, 0.08f * hdp),
+           (unsigned char)(hair[0] * 92 / 100), (unsigned char)(hair[1] * 92 / 100), (unsigned char)(hair[2] * 92 / 100));
 }
 
-/* Eyes and mouth as small dark blocks on the head's front face. A painted decal would be a texture; at these sizes a
-   pair of 2 cm blocks reads the same and costs four quads. `with_mouth` is 0 when the animator draws a mouth that
-   opens: a static block under a talking mouth reads as a second, smaller mouth. */
-static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *skin, int mood)
+static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const uint8_t *skin, int mood)
 {
     /* Anchored to the head build_body actually makes: 2 studs wide, 1.8 tall, 1 deep. */
     /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
@@ -84,8 +71,13 @@ static void build_face(Mesh *m, V3 o, float u, int with_mouth, const uint8_t *sk
        the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
        the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
        that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
-    const float cy = o.y + 4 * st + hh - 0.01f * u;
+    /* THE FACE WAS BUILT ON A HEAD THAT DOES NOT EXIST. hh was 0.280 and cy was derived as 4*st+hh-0.01 = 1.63, while the
+       head cast_build_body actually makes has half-height 0.15 and its centre at 1.76 (WU_HEADDBG). So every feature was
+       drawn 13 cm low AND scaled for a skull 87% taller: the eyes landed in the lower half of the face, the brow came out
+       above them, and the hairline -- correctly placed on the real crown -- read as a black band across the brow. Both
+       builders now take the same head centre and the same half-height. */
+    const float hw = 0.250f * u, hh = 0.15f * u, hdp = 0.178f * u;
+    const float cy = hcy;
     /* MIRRORED to -hdp: with features on +z the lead of film 2 rendered a completely blank skull while the crowd, built
        the same way, showed faces -- so the head is turned such that the lens sees its -z side. Drawing on -z puts the
        features where the camera is. */
@@ -190,6 +182,7 @@ static void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix)
  */
 /* Hair as named styles, because in the references hair is an object with volume and a silhouette: a side-part with a
    wave, a spiky crop, a bob with a cut edge, a shaved skull. One cluster of cubes cannot be any of those. */
+
 static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3], int style)
 {
     /* HEAD 0.28 x 0.235 x 0.15, down from 0.352 x 0.30 x 0.178. The old head was 0.704 u wide against a torso 0.68 u
@@ -203,6 +196,13 @@ static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3]
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     unsigned char r = hair[0], g = hair[1], b = hair[2];
     unsigned char r2 = (unsigned char)(r * 82 / 100), g2 = (unsigned char)(g * 82 / 100), b2 = (unsigned char)(b * 82 / 100);
+
+    /* THE BACK OF THE SKULL IS HAIR FOR EVERY STYLE THAT IS ONLY A CAP. Until the staging could turn a body, no frame in
+       this project ever showed a character from behind, so a cap-style haircut was never seen to end at the ears and leave
+       a bald pale slab above the neck -- three renders after the yaw fix showed exactly that. The bob (style 3) already
+       carries its own rear slab; the rest get one here. */
+    if (style != 3)
+        mk_box(m, v3(o.x, top - 0.44f * hh, o.z - 0.50f * hdp), v3(hw * 1.00f, 0.56f * hh, 0.52f * hdp), r2, g2, b2);
 
     if (style == 3) {                       /* BOB: a slab round the back and sides, a fringe across the brow */
         mk_box(m, v3(o.x, top - 0.34f * hh, o.z - 0.35f * hdp), v3(hw * 1.06f, 0.62f * hh, hdp * 1.22f), r2, g2, b2);
@@ -254,9 +254,25 @@ static inline uint8_t sleeve_step(uint8_t c, uint8_t shirt_max, int pct)
    one slab with a head -- measured: tinting the sleeve pure magenta showed 5,091 px of arm actually on screen, so the limbs
    were drawn and simply could not be seen. 58% is a real value break at phone size, and the same call keeps the absolute
    floor for dark shirts. */
-#define SLEEVE_R(c) sleeve_step((c), shirt_max, 58)
-#define SLEEVE_G(c) sleeve_step((c), shirt_max, 78)
-#define SLEEVE_B(c) sleeve_step((c), shirt_max, 82)
+/* 92, NOT 58. The sleeve was drawn at 58% of the shirt's value, so the arm was a much darker slab bolted to the side of
+   the shirt. Turned three-quarter that dark slab reads as a separate wedge with a band down its inner edge -- the user's
+   word for it was "trapezoidal" -- and it is a shading artefact, not geometry: the arm has been a square box
+   (mk_box at arad, ahh+arad, arad) since the capsule was removed. In the reference the arm IS the garment: same colour,
+   separated by a real 1 cm gap, not by value. */
+/* NO VALUE SPLIT AT ALL. 58 % drew a dark trapezoid on the arm; 92 % dissolved the arm into the shirt AND turned the
+   stranger's sleeve lavender, because sleeve_step lifts dark garments. Neither number is right, because the split is the
+   wrong tool: the arm already stands 0.47 hd clear of the torso, which is a real gap at film size, and in the reference
+   the sleeve is simply the same fabric. Same colour, separated by space. */
+/* ONE FACTOR ON ALL THREE CHANNELS, AND THAT IS THE WHOLE POINT. The sleeve has now been three things in turn: 78/78/82
+   (three different multipliers, which is a HUE rotation -- the blue shirt's sleeve came out pink), then 100/100/100 (no
+   change at all, which is why the red man renders as a red slab with a head: a 0.47 hd gap is two pixels at this distance
+   and there is no value break to read a limb by), and now a single uniform 82% on R, G and B together. Scaling every
+   channel by the same number keeps the hue exactly and moves only the value, which is the separation a flat-shaded box
+   needs against an identical flat-shaded box beside it. */
+static inline uint8_t sleeve_v(uint8_t c) { return (uint8_t)((int)c * 82 / 100); }
+#define SLEEVE_R(c) sleeve_v(c)
+#define SLEEVE_G(c) sleeve_v(c)
+#define SLEEVE_B(c) sleeve_v(c)
 
 void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
 {
@@ -410,7 +426,22 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        was 2.1 heads across and the character read as a slab with paddles hung on it -- the "bad proportions" read, and the
        single biggest thing between this and the reference rigs, where the chest is about 1.5 heads. At 1.85 the chest is
        1.55 heads and the arms can hang from a shoulder instead of from a wall. */
-    mk_torso(m, v3(o.x, o.y + hy, o.z), v3(1.85f * hd, tst, hd + 0.006f * u), look->shirt, look->pattern ? 1 : 0);
+    if (getenv("WU_ARMDBG"))
+        fprintf(stderr, "torso: u %.3f col %d,%d,%d pattern %d o (%.2f,%.2f) hy %.3f tst %.3f\n", (double)u,
+                (int)look->shirt[0], (int)look->shirt[1], (int)look->shirt[2], look->pattern,
+                (double)o.x, (double)o.z, (double)hy, (double)tst);
+    {
+        /* WU_TORSO_MAGENTA: paint the torso, not the sleeve, so a known surface can be told apart from whatever is drawn
+           over it. Switch, not an edit -- it changes nothing when it is off. */
+        static const unsigned char probe[3] = { 255, 0, 255 };
+        /* HALF-EXTENTS, AND 1.85 hd IS THE FULL WIDTH -- NOT THE HALF. mk_torso builds a box from c +/- half, so passing
+           1.85 hd here made a shirt 3.70 hd wide: exactly twice the width the comment beside it, and every arm offset in
+           this file, was written against. That is why the arm sits either buried inside the body or hanging in space --
+           six numbers were tuned against a face plane that was twice as far out as the author believed. The shirt is
+           1.85 hd wide and about 1 hd deep; the arms then touch it at 0.925 hd + arad. */
+        mk_torso(m, v3(o.x, o.y + hy, o.z), v3(0.925f * hd, tst, 0.5f * hd + 0.006f * u),
+                 getenv("WU_TORSO_MAGENTA") ? probe : look->shirt, look->pattern ? 1 : 0);
+    }
     /* arms: one box each, flush against the torso sides — bare skin below a short sleeve. Flush sleeves in the shirt's
        own colour merged into the torso at this light: a 1.36 m teal slab with no arms on it. Skin arms separate
        themselves at any distance and match how these characters are drawn in the references. */
@@ -447,8 +478,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            down the sleeve. At 2.24 the wall is 0.26 hd inside the torso, so the intersection curve is buried in solid
            geometry and the only arm surface on screen is the part outside the body. Too far out was the "wings" defect,
            too far in is invisible -- 2.24 is inside with 0.26 hd to spare. */
-        float ax = o.x + (float)s2 * 2.90f * hd;   /* with arad 0.58 the inner edge is 1.52 hd, still inside the 1.85 hd torso: the joint
-                                                      stays buried. 2.15 with the thinner sleeve left a visible notch at the shoulder. */
+        float ax = o.x + (float)s2 * (0.925f * hd + hd * 0.58f);  /* side sign AND the body's own x (hd*0.58 IS arad;
+           it cannot be named here because arad is declared below, in the block that owns the arm's size). A previous edit replaced this
+           with the bare offset -- no o.x, no s2 -- and drew both arms at one world point a metre off the man: the bodies
+           rendered with no arms at all and two hands floating in the air beside them. */
         /* NO sleeve overlay. A box 0.1% larger than the arm, stacked on the arm, is two coplanar side faces and a
            coplanar seam — it rendered as a bright line along the shoulder and a white sliver down the arm. The arm is
            one box in the shirt colour with the hand end darker, which gives a sleeve without any second surface. */
@@ -478,14 +511,27 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            anywhere. The reference arms are rectangular tubes that hang straight off a rectangular torso. Same extents, so
            every other number here still holds: the top is 1.44, five centimetres under the shirt's 1.49 shoulder line, and
            the sleeve now starts where the shoulder ends. */
-        const uint8_t shirt_max = (uint8_t)(look->shirt[0] > look->shirt[1]
-                                   ? (look->shirt[0] > look->shirt[2] ? look->shirt[0] : look->shirt[2])
-                                   : (look->shirt[1] > look->shirt[2] ? look->shirt[1] : look->shirt[2]));
+        /* shirt_max is gone with the value split: it existed only to feed sleeve_step, and the sleeve is now the shirt. */
+        /* THE ARM IS SHOULDER TO HIP, AND IT TOUCHES THE SHOULDER. `ahh + arad` made the box 1.12 m long on a 1.7 m body and
+           put its TOP at 1.73 u -- a quarter metre above the shirt's 1.49 shoulder line -- so it read as a bar standing
+           beside the man rather than an arm hanging from him. One arm is 0.54 u: top at the shoulder (1.44), wrist at the
+           hip (0.90), which is where the hand already is. The centre goes out to the torso's half-width plus half the arm
+           so the inner face just meets the shirt: attached at the shoulder, still split from it by value. 0.55 arad BURIED the
+           arm by 0.45 arad -- the men rendered as bare slabs with hands floating beside them, which is the exact failure this
+           number keeps producing when it is measured against the wrong face. mk_torso takes half-extents, so the side face
+           is at 1.85 hd and touching needs 1.85 hd + arad, exactly. */
         mk_box(m, v3(ax, o.y + 1.17f * u, o.z), v3(arad, ahh + arad, arad),
                    /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
                       does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
                       86 is the same shirt with a shading break. */
                    SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
+        /* WU_ARMDBG: the sleeve is built from look->shirt, so if the sleeve and the torso render different colours it is
+           because they were never given the same numbers. Print both at the moment the arm is made. */
+        if (getenv("WU_ARMDBG"))
+            fprintf(stderr, "arm: u %.3f shirt %d,%d,%d sleeve %d,%d,%d ax %.3f arad %.3f\n",
+                    (double)u, (int)look->shirt[0], (int)look->shirt[1], (int)look->shirt[2],
+                    (int)SLEEVE_R(look->shirt[0]), (int)SLEEVE_G(look->shirt[1]), (int)SLEEVE_B(look->shirt[2]),
+                    (double)ax, (double)arad);
         /* AND ON A DARK SHIRT THE SLEEVE IS LIGHTER, NOT DARKER. 78% of navy is navy: the second character's shirt is
            (26,41,77), so his sleeve is (20,31,63) -- a 6/255 step that no film frame shows, and he stood in shot 21 as a
            head on a slab with two hands floating beside him. A percentage has no floor, so below a threshold the split
@@ -550,7 +596,17 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        every angle, with the face geometry buried in the skull. One number, three builders, or they drift. */
     const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
-    const float hcy = o.y + 4 * st + hh - 0.01f * u + LIFT - (st - tst);
+    /* THE HEAD HANGS OFF THE COLLAR, NOT OFF A SUM OF SCALE TERMS. It was placed at `o.y + 4*st + hh + LIFT - (st - tst)`
+       -- four scaled terms and two of them subtracted from each other -- and on the taller of the two characters that landed
+       the skull above and forward of the shoulders, overhanging the back with a notch at the front. Front on it read as a
+       thick neck; in profile it was a floating head, and it is also why that character's face has looked like a blank slab
+       all along: the face is built from the same point. The torso's top face is known exactly (mk_torso is centred at
+       o.y + hy with half-height tst), so the head is placed on it. No scale can separate them again. */
+    const float torso_top = o.y + hy + tst;
+    const float hcy = torso_top + hh - 0.01f * u;
+    if (getenv("WU_HEADDBG"))
+        fprintf(stderr, "head: u %.4f st %.4f tst %.4f LIFT %.4f torso_top %.4f hcy %.4f\n",
+                (double)u, (double)st, (double)tst, (double)LIFT, (double)torso_top, (double)hcy);
     /* NO NECK CAPSULE. Three sizes tried -- 0.088, then 0.062 half-radius -- and every one reads as a yellow drip hanging
        over the collar, because a capsule centred between two boxes always shows its round side above the shirt line. This
        blocky style does not need a neck: the head sits on the collar, which is what the reference characters do. */
@@ -561,7 +617,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
             look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
-    else if (look->hair_style == 1) build_hair(m, o, u, look->hair);
+    else if (look->hair_style == 1) build_hair(m, o, u, hcy, hh, look->hair);
     else if (look->hair_style == 2)
         mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
@@ -576,7 +632,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        A face has no meaningful "off": the flag only ever chose between large eyes and small ones. */
     {
         int before = m->n;
-        build_face(m, o, u, look->face == 1, look->skin, look->mood);
+        build_face(m, o, u, hcy, look->face == 1, look->skin, look->mood);
         if (getenv("WU_FACE_DEBUG"))
             fprintf(stderr, "build_face: pushed %d quads (mesh %d -> %d), head centre y %.3f z %.3f hdp %.3f\n",
                     m->n - before, before, m->n, (double)hcy, (double)o.z, (double)hdp);

@@ -50,20 +50,17 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
     for (int i = 0; i < f->nbeats; ++i) if (f->beats[i].nplan > 0) planned = 1;
     fprintf(o, "#define TOON_PLANNED %d\n", planned);
     fprintf(o, "#define TOON_SHOT_N %d\n#define TOON_W %d\n#define TOON_H %d\n", f->nshots, f->w, f->h);
-    fprintf(o, "#define TOON_ENV_RATE 60\n#define TOON_TOTAL %.3ff\n#define TOON_ENV_N 1\n", f->seconds);
+    /* TOON_ENV_N WAS A LIE. It is written here as 1 and the table below is written with `got` samples -- 1555 of them on
+       twobit, one per sixtieth of a second. Anything that sizes or clamps by TOON_ENV_N therefore believes the film has a
+       single envelope sample, while env_at() indexes by sizeof() and sees the real table: two answers to "how long is the
+       envelope", and the one the guards use is the wrong one. The count is not known until the voice is read, so the
+       #define moves down to where the table is emitted. */
+    fprintf(o, "#define TOON_ENV_RATE 60\n#define TOON_TOTAL %.3ff\n", f->seconds);
     fprintf(o, "#define TOON_SCRIPT_TEXT \"%s\"\n#define TOON_SHOT_WANT 1\n\n", f->beats[0].line);
 
-    /* the renderer's own struct layout, unchanged: this header must drop into toon.c as-is */
-    fprintf(o, "typedef struct {\n"
-               "    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
-               "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n    int pose_a, pose_b, talker;\n"
-               "    int line;\n    float line_t0;\n    int night;\n    float light_strength, light_dist, expo;\n"
-               "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
-               "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n    int crowd;\n"
-               "    int post;              /* the WOODS lamp post: 0 = none, 1..3 = head brightness */\n"
-               "    float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */\n"
-               "} ToonShot;\n\n"
-               "typedef struct { int off, n; } ToonEnvSpan;\ntypedef struct { const char *text; float t0, t1; } ToonCaption;\n\n");
+    /* THE LAYOUT IS NOT EMITTED. It lives in tools/toon_shot.h so that a generated film and a hand-written demo
+       script cannot disagree about the record they are both filling in. */
+    fprintf(o, "#include \"toon_shot.h\"\n\n");
     fprintf(o, "static const FilmSky TOON_SKY = { %d, %.4ff, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
                "%.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, {%.4ff,%.4ff,%.4ff}, %.4ff, %.4ff, %d };\n",
             f->sky.on, f->sky.strength,
@@ -131,6 +128,15 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
     fprintf(o, "#define TOON_ACCENT_WORLD %.3ff\n", (double)f->accent_world);
 
     fprintf(o, "#define TOON_HAS_EXPO 1\n");
+    /* THE RECORD GROWS, THE OLD SCRIPTS STILL COMPILE. TOON_HAS_RAIN / _CHALK / _COVER / _HYDRANT already worked this
+       way; the fields added since -- the woods lamp post, the sky record on the shot, the light colours -- were used
+       unconditionally and silently broke every hand-written script that predates them (tools/toon_script.h, film2,
+       film10, and with them seven make targets: vis_gate, subject_gate, lua_gate, film_sky_gate, stage_gate, dof_gate,
+       flags_gate). A feature that is off must compile to nothing, not to an error. */
+    fprintf(o, "#define TOON_HAS_POST 1\n");
+    fprintf(o, "#define TOON_HAS_SKYREC 1\n");
+    fprintf(o, "#define TOON_HAS_KEYCOL 1\n");
+    fprintf(o, "#define TOON_HAS_MOTIVE 1\n");
     fprintf(o, "static const float TOON_EXPO[%d] = {", f->nshots);
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.3ff", i ? ", " : " ", (double)f->shots[i].expo);
     fprintf(o, " };\n\n");
@@ -168,7 +174,13 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
     int env_n = (int)(f->seconds * 60.0) + 1;
     int got = 0;
     float *env = f->voice_wav ? envelope_from_wav(f->voice_wav, env_n, &got) : NULL;
+    /* SAY SO WHEN THE MEASURED ENVELOPE IS MISSING. The emit quietly fills 0.550 -- the Python builder's flat stand-in --
+       when there is no voice or when the reader refuses the file, and a flat envelope is indistinguishable in the header
+       from a real one that happens to be quiet. That is a film whose mouths never open, with nothing in the log. */
+    if (!env) fprintf(stderr, "filmc: NO ENVELOPE (voice_wav %s, %d samples wanted): the table will be flat 0.55\n",
+                      f->voice_wav ? f->voice_wav : "(unset)", env_n);
     fprintf(o, "static const ToonEnvSpan TOON_ENV_SPAN[1] = {\n    { 0, %d },\n};\n", got ? got : env_n);
+    fprintf(o, "#define TOON_ENV_N %d\n", got ? got : env_n);
     fprintf(o, "static const float TOON_ENV[%d] = {\n", got ? got : env_n);
     int nn = got ? got : env_n;
     for (int i = 0; i < nn; i += 12) {

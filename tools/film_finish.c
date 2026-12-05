@@ -78,7 +78,9 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
                4 px outline my face_fit drew a black box with a red rim and the word sat in it like a title card. */
             /* KEYWORD RUNS. Both reference shorts colour one word of the line; a single fill could not. */
             { static const uint8_t cap_hi[3] = { 255, 214, 74 };
-              text_face_fit_runs(f, cap, 0.755f, 0.058f, 0.92f, cap_col, cap_hi, cap_out, 2, NULL); }
+              /* 0.865, NOT 0.755. At 0.755 the word landed across the men's shins and shoes in every wide shot -- the caption
+                  had to be read through a leg. A shorts caption belongs in the lower third under the subject, not on him. */
+              text_face_fit_runs(f, cap, 0.865f, 0.058f, 0.92f, cap_col, cap_hi, cap_out, 2, NULL); }
         }
     }
     return dust_px;

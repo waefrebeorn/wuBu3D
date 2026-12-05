@@ -87,18 +87,18 @@ void film_set_post(int state);   /* AFTER the script header, see the file */
    caller only holds the pointer for the frame. */
 static const char *film_word_window(int i)
 {
+    /* THE WORD TRACK IS THE FRAGMENT SOURCE. This is what actually reached the screen: the spoken word plus the next one
+       whenever they were back to back, which is why "of us." appeared on a shot whose cue was NOBODY, and why two
+       rewrites of the cue track left the frame byte-identical -- the cue track was never the one drawing. With
+       WU_LABELS the label track owns the caption, so the word window stands down. */
 #ifdef TOON_WORD_N
     static char buf[96];
     if (i < 0 || i >= TOON_WORD_N || !TOON_WORD[i].text) return NULL;
     snprintf(buf, sizeof buf, "%s", TOON_WORD[i].text);
-    if (i + 1 < TOON_WORD_N && TOON_WORD[i + 1].text && TOON_WORD[i + 1].text[0]
-        && TOON_WORD[i + 1].t0 - TOON_WORD[i].t1 < 0.20f) {
-        size_t have = strlen(buf), more = strlen(TOON_WORD[i + 1].text);
-        if (have + 1 + more < sizeof buf - 1 && have + 1 + more <= 20) {
-            buf[have] = ' ';
-            memcpy(buf + have + 1, TOON_WORD[i + 1].text, more + 1);
-        }
-    }
+    /* ONE WORD, AND IT IS THE WORD BEING SAID. The join below used to glue the next word on whenever the gap was under
+       0.20 s, which is where "of us." and "here but" came from; and the hand-authored cue track, which is not tied to the
+       audio at all, was allowed to replace it. Text on screen must be the spoken word at the moment it is spoken, so the
+       window returns exactly one word and the cue track no longer draws. */
     return buf;
 #else
     (void)i;
@@ -164,8 +164,20 @@ static const char *film_word_at(float t)
 #endif
 #define FPS TOON_FPS
 
+static int g_env_probe = -1;
 static float env_at(const ToonShot *sh, float t_abs)
 {
+    if (g_env_probe < 0 && getenv("WU_ENVDBG")) {
+        g_env_probe = 1;
+        fprintf(stderr, "envprobe: N=%d first=%d samples: %.3f %.3f %.3f %.3f\n",
+                (int)(sizeof(TOON_ENV) / sizeof(TOON_ENV[0])),
+#ifdef TOON_ENV_N
+                (int)TOON_ENV_N,
+#else
+                -1,
+#endif
+                (double)TOON_ENV[0], (double)TOON_ENV[1], (double)TOON_ENV[2], (double)TOON_ENV[3]);
+    }
     /* ABSOLUTE TIME: the table is the whole film at 60 Hz. Indexed by (local - line_t0) it read a different part of the
        film on every shot -- voice correlation 0.031, 150 of 306 silent frames with an open mouth (tools/audio_rms.c). */
     (void)sh;
@@ -253,6 +265,9 @@ int main(int argc, char **argv)
            on it -- median +6 frames (0.200 s), mean +6.79 frames (0.226 s), min 0, max 23, over 19 onsets matched to the
            nearest preceding scene change. A caption that appears on the cut frame reads as a title card; a caption that
            appears a beat into the shot reads as someone speaking. 0.20 s sits on the measured median. */
+        if (!g_labels)   /* one track or the other, never both: with WU_LABELS the sentence track was still being laid down
+                            underneath the cue track, and whichever cue the clock landed on won -- so the same film showed
+                            "late" on one shot and "here but" on the next. */
         film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0);
     /* ONE WORD PER SHOT (WU_LABELS=1). Reference 14 -- the only reference that is also a low-poly 3D character film --
        carries 48 captions for 48 shots, one word each, changing on the cut, mean 1.43 s. Ours carries 9 captions for 15
@@ -260,16 +275,65 @@ int main(int argc, char **argv)
        word already exists in the document (TOON_MOTIVE[i].cue, the word the shot starts on), so this is a second caption
        track built from data that was already there, not a new field. The sentence track stays the default; the switch is
        off unless asked for. Captions keep their 0.20 s measured onset lag and end 0.25 s before the cut. */
-    if (g_labels) {
+    if (g_labels && getenv("WU_CUE_TRACK")) {
         float lt = 0.0f;
         for (int i = 0; i < TOON_SHOT_N; ++i) {
             const float d = TOON_SHOT[i].dur;
-            if (TOON_MOTIVE[i].cue && TOON_MOTIVE[i].cue[0] && d > 0.6f)
-                film_caption(fl, TOON_MOTIVE[i].cue, lt + 0.20f, d - 0.25f);
+#ifdef TOON_HAS_MOTIVE
+            if (TOON_MOTIVE[i].cue && TOON_MOTIVE[i].cue[0] && d > 0.30f)   /* 0.30, not 0.6: shots shorter than 0.6 s fell back
+                                                                      to the word track and showed two words ("nobody here")
+                                                                      in a film whose whole point is one word a shot. */
+            {
+                /* ONE WORD, WHATEVER THE DOCUMENT SAID. filmc's planner derives a shot's cue from the words of the line,
+                   so half of them arrived as two ("of us."), and a caption that reads "of us." is a fragment no matter
+                   where it sits. Pick the longest word of the cue, drop punctuation, lowercase -- one complete word per
+                   shot, which is the reference's own rule. */
+                char w[64]; int bn = 0, bl = 0, cl = 0, k = 0;
+                for (const char *c = TOON_MOTIVE[i].cue; *c; ++c) {
+                    if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || *c == '\'') {
+                        if (cl < (int)sizeof(w) - 1) { w[cl++] = (*c >= 'A' && *c <= 'Z') ? (char)(*c + 32) : *c; }
+                    } else {
+                        if (cl > bl) { bl = cl; bn = k; for (int j = 0; j <= bl && j < (int)sizeof(w); ++j) ; }
+                        cl = 0; ++k;
+                    }
+                    if (cl > 40) { cl = 40; }
+                }
+                (void)bn;
+                /* second pass: keep the longest run, nothing cleverer than that */
+                {
+                    char best[64]; int bst = 0, ln = 0, st = 0;
+                    for (int q = 0; q <= (int)strlen(TOON_MOTIVE[i].cue); ++q) {
+                        char c = (q < (int)strlen(TOON_MOTIVE[i].cue)) ? TOON_MOTIVE[i].cue[q] : ' ';
+                        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+                            if (ln < (int)sizeof(best) - 1) best[ln] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+                            ++ln;
+                        } else {
+                            if (ln > bst) { bst = ln; best[ln] = 0; }
+                            ln = 0;
+                        }
+                        (void)st;
+                    }
+                    if (bst > 0) { best[bst] = 0; /* A shot with no word on it is a hole. The 0.20 s onset lag and the 0.25 s tail left a quarter second of bare frame
+                       at every cut, and a sample two frames past a cut landed in it. The word now starts almost on the cut and
+                       holds to the end of the shot. */
+                    film_caption(fl, best, lt + 0.05f, d - 0.06f); }
+                }
+            }
+#endif
             lt += d;
         }
     }
 
+    /* WU_CAPDBG=1: what the caption store actually holds, sampled every tenth of a second for the first four seconds.
+       Three byte-identical frames came out of two different caption edits, so the string on screen is produced somewhere
+       these edits do not reach. Read, do not guess. */
+    if (getenv("WU_CAPDBG")) {
+        for (int q = 0; q <= 40; ++q) {
+            float a = 0.0f;
+            const char *c = film_caption_at(fl, 0.1f * (float)q, &a);
+            fprintf(stderr, "capdbg t=%.1f alpha=%.2f text=%s\n", (double)(0.1f * (float)q), (double)a, c ? c : "(none)");
+        }
+    }
     const float total = film_duration(fl);
     const int frames = (int)(total * FPS + 0.5f);
     printf("toon: %d shots, %.2f s, %d frames at %dx%d/%d fps\n", film_count(fl), (double)total, frames, W, H, FPS);
@@ -314,17 +378,27 @@ int main(int argc, char **argv)
 #endif
     james.pattern = 1;                    /* checked cloth: the references all wear printed fabric */                       /* the mouth is the animator's */
     james.shirt[0] = 44; james.shirt[1] = 116; james.shirt[2] = 126;   /* teal: the room's walls are pale violet */
+    /* james.hair[] WAS NEVER SET. Only hair_style came through TOON_HAIR, so the lead's hair colour was whatever
+       cast_look_default leaves in the struct -- and on screen his head is a white lid with pink at the temples and a red
+       band across the brow: three colours that belong to no one. The other character was always given a full block of
+       colours here; this one was not. Dark brown, which is what the reference lead wears. */
+    james.hair[0] = 40; james.hair[1] = 28; james.hair[2] = 24;
 
     /* WUBU, the agent: aluminium body, a flat cap of a head-top, no hair mass. Identity beyond colour is
        height (1.06) and the cap, because a recolour is not a character. */
     /* MID ALUMINIUM, NOT 214/218/224. At that value every channel clipped under the key light and B rendered as a white
        slab with no form -- a mannequin standing beside a saturated lead. 150/158/170 keeps the metal read (a slight blue
        bias in the shadow) and never clips; the shirt drops to steel blue so it stops matching the skin. */
-    wubu.shirt[0] = 96;  wubu.shirt[1] = 112; wubu.shirt[2] = 138;
-    wubu.pants[0] = 52;  wubu.pants[1] = 56;  wubu.pants[2] = 70;
-    wubu.hair[0] = 26;   wubu.hair[1] = 28;   wubu.hair[2] = 34;
-    wubu.skin[0] = 150;  wubu.skin[1] = 158;  wubu.skin[2] = 170;
-    wubu.hair_style = 2; wubu.face = 2;
+    /* A MAN, NOT AN AGENT. This character was cast as "the agent: aluminium body, a flat cap of a head-top, no hair mass"
+       -- skin 150/158/170, hair_style 2 (a lid), face 2 (eyes, no mouth). In a two-hander about waiting for a bus that
+       reads as a refrigerator with eyes standing next to a person, and it is what the eye kept rejecting: pale metal skin
+       under a warm key clips to white, a flat lid is not hair, and a face with no mouth cannot be a man who has nothing
+       to say. Same height (1.06) keeps him the taller of the two; the rest is a person. */
+    wubu.shirt[0] = 138; wubu.shirt[1] = 66;  wubu.shirt[2] = 52;    /* rust, saturated enough to hold against the key */
+    wubu.pants[0] = 54;  wubu.pants[1] = 62;  wubu.pants[2] = 84;
+    wubu.hair[0] = 44;   wubu.hair[1] = 32;   wubu.hair[2] = 26;
+    wubu.skin[0] = 176;  wubu.skin[1] = 128;  wubu.skin[2] = 96;    /* warm mid-brown, not aluminium */
+    wubu.hair_style = 1; wubu.face = 1;
 
     Actor *A = toon_actor_new(&james, 1.0f);
     Actor *B = toon_actor_new(&wubu, 1.06f);
@@ -380,7 +454,9 @@ int main(int argc, char **argv)
            asked its ambient to follow its sky (FilmSky.amb_from_sky) while leaving the backdrop off got a zeroed record
            and no tint -- the switch would have read 1 and changed nothing. Drawing the backdrop is still gated on
            `fs.sky.on`; carrying the numbers is not. */
+#ifdef TOON_HAS_SKYREC
         fs.sky = TOON_SKY;
+#endif
 
         float u = fr.local / (sh->dur > 0 ? sh->dur : 1.0f);
         /* MEASURED: the references change 45.5 (mean abs frame difference at 180x320, 2 fps) inside a shot; our films
@@ -544,7 +620,9 @@ int main(int argc, char **argv)
         film_set_lamp(sh->lamp);
         /* THE LAMP IN THE WOODS. `lamp` above is the rail signal's three lenses and does nothing on this set, which is
            why THE LAMP HILL lit a lamp that was never in frame. `post` is the fixture the film is named after. */
+#ifdef TOON_HAS_POST
         film_set_post(sh->post);
+#endif
         film_set_train(sh->train_x10, sh->train_two);
 #ifdef TOON_HAS_RAIN
         film_set_wet((fr.shot < (int)(sizeof TOON_RAIN / sizeof TOON_RAIN[0])) ? TOON_RAIN[fr.shot] : 0);
@@ -588,7 +666,9 @@ int main(int argc, char **argv)
            owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
         static ToonReframe g_rf[128];
         static int g_rf_done[128];
+#ifdef TOON_HAS_CROWD
         film_set_crowd(sh->crowd);   /* ranks behind the subject, authored per shot */
+#endif
         if (toon_autofix_on() && sets && !ins && !g_rf_done[fr.shot & 127]) {   /* !ins: see toon_insert.h */
             ToonReframeReq rq;
             memset(&rq, 0, sizeof rq);
@@ -654,6 +734,59 @@ int main(int argc, char **argv)
            shopfront stand, and the travel/sway in toon_lens_at. The guard decides with toon_framing_holds, so the
            landed number is measured with the same function on the final camera -- one line per shot, on its first
            frame, or 23 answers turn into 69. A film whose every line reads 0.60 is a film with one setup. */
+        /* THE LADDER MUST SURVIVE THE GUARD. The generator asks for a size by placing the eye at a distance, and the
+           framing guard then re-aims and backs the eye out of whatever it thinks it is standing in -- so an authored
+           0.60 landed at 0.47 and a 0.42 at 0.33, and a four-class ladder arrived as one medium shot. That is why every
+           frame of this film looked the same. The guard's own measure is the truth, so close the loop on it: move the eye
+           along the view ray until toon_framing_holds reports the size the beat asked for. Bounded to two metres either
+           side and stopped early when the guard refuses the shot outright. */
+#ifdef TOON_SHOT_WANT
+        if (sh->want > 0.02f) {
+            for (int it = 0; it < 7; ++it) {
+                float fa = 0.0f;
+                if (!toon_framing_holds(&c, sh->ax, sh->az, &fa)) break;
+                if (fabsf(fa - sh->want) < 0.025f) break;
+                const float d = sqrtf((c.eye.x - sh->ax) * (c.eye.x - sh->ax) +
+                                      (c.eye.z - sh->az) * (c.eye.z - sh->az));
+                if (d < 0.10f) break;
+                float nd = d * (fa / sh->want);          /* the fraction goes as 1/distance for a fixed subject */
+                if (nd > d + 2.0f) nd = d + 2.0f;
+                if (nd < d - 2.0f) nd = d - 2.0f;
+                if (nd < 0.55f) nd = 0.55f;             /* never inside the subject */
+                const float k = nd / d;
+                c.eye.x = sh->ax + (c.eye.x - sh->ax) * k;
+                c.eye.z = sh->az + (c.eye.z - sh->az) * k;
+                /* AIM HIGHER AS THE SHOT GETS TIGHTER. Pulling the eye in to reach a 0.60 frame without lifting the aim
+                   put the top of the man's head through the top edge -- a close-up of a chin. The authored look is a
+                   standing-eye point (about 0.98); a face shot wants the head (about 1.5), and the two blend in over the
+                   range where the ladder goes from medium to close. */
+                /* WIDE SHOTS SIT LOW IN FRAME. With the aim at standing-chest height the men landed in the top half and
+                   more than half the picture was empty asphalt. Raising the aim drops the subject down the frame, so a wide
+                   aims 30 cm above the chest. */
+                float aimy = look[1] + (sh->want < 0.30f ? 0.30f : 0.0f);
+                if (sh->want > 0.30f) {
+                    float f2 = (sh->want - 0.30f) / 0.35f;
+                    if (f2 > 1.0f) f2 = 1.0f;
+                    aimy = look[1] + (1.62f - look[1]) * f2;   /* 1.62, not 1.52: at 1.52 the hair still touched the top edge */
+                }
+                c = cam_make(c.eye, v3(look[0], aimy, look[2]), sh->fov, RW, RH);
+            }
+        }
+        /* THE AIM HAS TO BE APPLIED EVEN WHEN THE SIZE IS ALREADY RIGHT. It was computed inside the size loop, and that
+           loop exits on its first test when the framing already matches the ask -- so on every wide shot, where the size
+           lands without correction, the aim was never recomputed and the men stayed pinned to the top of the frame. Proven
+           by a byte-identical frame after the change. Applied here, once, outside the loop. */
+        {
+            float ay = look[1];
+            if (sh->want < 0.30f) ay = look[1] + 0.30f;
+            else {
+                float f2 = (sh->want - 0.30f) / 0.35f;
+                if (f2 > 1.0f) f2 = 1.0f;
+                ay = look[1] + (1.62f - look[1]) * f2;
+            }
+            c = cam_make(c.eye, v3(look[0], ay, look[2]), sh->fov, RW, RH);
+        }
+#endif
         toon_report_size(&c, sh, fr.shot);
         const int profL = getenv("WU_PROF") != NULL;
         double pl0 = profL ? wu_now() : 0.0;
@@ -678,10 +811,18 @@ int main(int argc, char **argv)
            FilmLight has carried key/fill/rim since it was written: the record could hold a sodium key and the renderer
            overwrote it with 1.0/0.96/0.90 for every shot of every film. Zero means "the renderer's default", so every
            document written before this changes by exactly nothing. */
+#ifdef TOON_HAS_KEYCOL
+        /* THE KEY'S COLOUR IS THE DOCUMENT'S WHEN IT SAYS ONE (zero = the renderer's default, so nothing changes for a
+           film that never sets it). A script that predates the field expands to the defaults alone. */
         const int has_lc = (sh->key[0] || sh->key[1] || sh->key[2]);
-        lr.key[0] = has_lc ? sh->key[0] : 1.0f; lr.key[1] = has_lc ? sh->key[1] : 0.96f; lr.key[2] = has_lc ? sh->key[2] : 0.90f;
+        lr.key[0]  = has_lc ? sh->key[0]  : 1.00f; lr.key[1]  = has_lc ? sh->key[1]  : 0.96f; lr.key[2]  = has_lc ? sh->key[2]  : 0.90f;
         lr.fill[0] = has_lc ? sh->fill[0] : 0.62f; lr.fill[1] = has_lc ? sh->fill[1] : 0.68f; lr.fill[2] = has_lc ? sh->fill[2] : 0.82f;
-        lr.rim[0] = has_lc ? sh->rim[0] : 0.78f; lr.rim[1] = has_lc ? sh->rim[1] : 0.80f; lr.rim[2] = has_lc ? sh->rim[2] : 0.92f;
+        lr.rim[0]  = has_lc ? sh->rim[0]  : 0.78f; lr.rim[1]  = has_lc ? sh->rim[1]  : 0.80f; lr.rim[2]  = has_lc ? sh->rim[2]  : 0.92f;
+#else
+        lr.key[0] = 1.00f; lr.key[1] = 0.96f; lr.key[2] = 0.90f;
+        lr.fill[0] = 0.62f; lr.fill[1] = 0.68f; lr.fill[2] = 0.82f;
+        lr.rim[0] = 0.78f; lr.rim[1] = 0.80f; lr.rim[2] = 0.92f;
+#endif
         rig_free(rig);
         lr.sky = &fs.sky;    /* the document may ask the set's ambient to follow its sky (FilmSky.amb_from_sky) */
         rig = film_light_build(&f, &c, &lr);
@@ -803,6 +944,10 @@ int main(int argc, char **argv)
         /* the second actor's facing: the lead's rule, applied to him too */
         float lens_yaw_b = atan2f(c.eye.x - pb.x, c.eye.z - pb.z);
         float byaw = sh->byaw;   /* world orientation, same rule as the lead */
+        if (getenv("WU_YAWDBG2"))
+            fprintf(stderr, "yawdbg2 shot %d: ayaw %.1f deg  byaw %.1f deg  B at (%.2f,%.2f) pose_b %d\n",
+                    (int)fr.shot, (double)(sh->ayaw * 57.2958f), (double)(byaw * 57.2958f),
+                    (double)pb.x, (double)pb.z, (int)sh->pose_b);
         { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') byaw = toon_yaw_to_lens(lens_yaw_b + sh->byaw, c.eye.x, c.eye.z, pb.x, pb.z); }
         toon_look_pair(A, pa, ayaw, B, pb, byaw);
         /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */

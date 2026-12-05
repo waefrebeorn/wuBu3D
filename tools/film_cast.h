@@ -51,6 +51,8 @@ int  cast_pose_idle(FilmCast *c, float t);
    1 arms crossed, 2 hands in pockets, 3 turned away (shoulders and head), 4 a phone held up in both hands.
    Returns the number of joints moved; 0 or an unknown id leaves the rig at idle(t=0), which is the standing pose. */
 int  cast_pose_still(FilmCast *c, int id);
+int  cast_pose_at(FilmCast *c, int id, float t);
+int  cast_gesture(FilmCast *c, float t, float amp);   /* a periodic move laid on top of the pose */   /* the same pose, evaluated at the film clock: limbs keep moving */
 
 /* The skinned, posed body in world space — what the shadow pass needs so the character casts instead of floating. */
 const Mesh *cast_mesh(const FilmCast *c);

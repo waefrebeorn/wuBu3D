@@ -464,6 +464,71 @@ void skin_fkik_blend(const float fk[4], const float ik[4], float w, float out[4]
     qnorm4(out);
 }
 
+/* A MASKED BIND: only the bones in `mask` may claim a vertex. Distance alone cannot separate two parts that touch -- the
+   rig's arms are flush against the torso (Roblox spec), so the arm bone is nearer the chest's outer columns than the
+   spine is, and every distance field in the world will hand that strip of chest to the arm. The chest then shears into a
+   parallelogram whenever the arm moves. The mask is the part the vertex actually belongs to. */
+int skin_weights_by_distance_masked(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                                    const unsigned char *mask, float power, float *W)
+{
+    if (!a || !b || !pos || !W || bones < 1 || n < 1 || !mask) return -1;
+    if (power <= 0.0f) power = 2.0f;
+    for (int i = 0; i < n; ++i) {
+        const float px = pos[i * 3 + 0], py = pos[i * 3 + 1], pz = pos[i * 3 + 2];
+        float *w = W + (size_t)i * bones;
+        float sum = 0.0f;
+        for (int k = 0; k < bones; ++k) {
+            w[k] = 0.0f;
+            if (!mask[k]) continue;
+            const float d = skin_seg_distance(v3(px, py, pz), a[k], b[k], NULL);
+            const float ww = 1.0f / (powf(d, power) + 1e-6f);
+            w[k] = ww; sum += ww;
+        }
+        if (sum > 0.0f) for (int k = 0; k < bones; ++k) w[k] /= sum;
+    }
+    return 0;
+}
+
+/* ONE BONE PER VERTEX, ALL OR NOTHING: the binding a rig of bricks wants. Blending along a limb is what skews it -- a
+   vertex half-owned by the upper arm and half by the hand is dragged into a parallelogram whenever the two disagree, and
+   an arm becomes a slanted slab with a ragged edge instead of a box. Every vertex keeps its strongest bone and loses the
+   rest, so each part moves rigidly and the limb cannot stretch. Seams at the joints are the accepted cost; a blocky
+   character is supposed to look assembled. */
+int skin_rigidize(float *W, int n, int bones)
+{
+    if (!W || n < 1 || bones < 1) return -1;
+    for (int i = 0; i < n; ++i) {
+        float *w = W + (size_t)i * bones;
+        int best = -1;
+        float mx = 0.0f;
+        for (int k = 0; k < bones; ++k) if (w[k] > mx) { mx = w[k]; best = k; }
+        for (int k = 0; k < bones; ++k) w[k] = (k == best) ? 1.0f : 0.0f;
+    }
+    return 0;
+}
+
+/* KEEP THE STRONG BONES, DROP THE PASSERS-BY. Inverse-power weighting always gives every bone in the rig a non-zero
+   share, so a chest vertex near the shoulder ends up 50/50 between spine and upper arm and the torso shears when the arm
+   swings -- measured on the two-hander: his upper body rotated and warped across six consecutive frames while his legs
+   stood still. A blocky character is a set of rigid parts with a narrow blend at the joints, so anything below
+   `keep_frac` of the strongest bone's weight is noise from a bone the vertex does not belong to. Prune, then renormalise
+   so the weights still sum to one. */
+int skin_prune_weights(float *W, int n, int bones, float keep_frac)
+{
+    if (!W || n < 1 || bones < 1) return -1;
+    if (keep_frac <= 0.0f) return 0;
+    for (int i = 0; i < n; ++i) {
+        float *w = W + (size_t)i * bones;
+        float mx = 0.0f;
+        for (int k = 0; k < bones; ++k) if (w[k] > mx) mx = w[k];
+        if (mx <= 0.0f) continue;
+        const float thr = mx * keep_frac;
+        for (int k = 0; k < bones; ++k) if (w[k] < thr) w[k] = 0.0f;
+        skin_normalize(w, 1, bones);
+    }
+    return 0;
+}
+
 int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
                              float falloff, float *W)
 {

@@ -91,6 +91,9 @@ typedef struct {
     int   post;              /* the WOODS lamp post; 0 = the set has none */
     float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
+    float byaw_auth;         /* the document's own B yaw, in degrees from the lens; byaw_deg is derived from it once the
+                                eye is final (the bake used to run before the lens solver had placed the camera, and
+                                atan2 against an eye of (0,y,0) turned 168 degrees into 18) */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
 } Shot;
 

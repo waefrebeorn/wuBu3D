@@ -38,6 +38,8 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
         } else {
             cast_pose_idle(r->cast, r->t);
         }
+        /* the lead talks, so he carries the full gesture; the second actor carries a fraction of it */
+        if (r->cast) cast_gesture(r->cast, r->local, 1.0f);
     }
 
     film_build_set(f, cam, r->shot, r->sets, r->local, r->dur, r->glow_gain,
@@ -69,7 +71,12 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
        cast: film_build_set receives one mesh and this is drawn past that call. A two-hander therefore wants a light setup
        whose key does not need its shadow to read -- or the mesh list grows, which is a job for when a film needs it. */
     if (r->cast2 && r->pose2) {
-        cast_pose_still(r->cast2, r->pose2);
+        if (getenv("WU_YAWDBG"))
+            fprintf(stderr, "yawdbg frame %d shot %d: B stage (%.2f,%.2f) yaw2 %.4f rad (%.1f deg) pose2 %d\n",
+                    (int)r->frame, (int)(r->shot - r->shot0), (double)r->stage2.x, (double)r->stage2.z,
+                    (double)r->yaw2, (double)(r->yaw2 * 57.2958f), (int)r->pose2);
+        cast_pose_at(r->cast2, r->pose2, r->t);
+        cast_gesture(r->cast2, r->local, 0.45f);
         cast_draw_at(r->cast2, f, cam, r->stage2, r->yaw2);
     }
 

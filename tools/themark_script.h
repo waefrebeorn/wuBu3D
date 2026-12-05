@@ -12,33 +12,7 @@
 #define TOON_SCRIPT_TEXT "I know every tree on this path."
 #define TOON_SHOT_WANT 1
 
-typedef struct {
-    int set;
-    float dur;
-    float cam[3], look[3];
-    float fov;
-    float ax, az, bx, bz, ayaw;
-    float cx, cz, byaw;
-    int pose_a, pose_b, talker;
-    int line;
-    float line_t0;
-    int night;
-    float light_strength, light_dist, expo;
-    const char *tag_a, *tag_b, *panel;
-    int fx;
-    int lamp, train_x10, train_two;
-    const char *tag_c;
-    float tagc[3];
-    float car_x;
-    int stand_on;
-    float want;
-    int crowd;
-    int post;              /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
-    float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
-} ToonShot;
-
-typedef struct { int off, n; } ToonEnvSpan;
-typedef struct { const char *text; float t0, t1; } ToonCaption;
+#include "toon_shot.h"
 
 static const FilmSky TOON_SKY = { 0, 0.0000f, {0.0000f,0.0000f,0.0000f}, {0.0000f,0.0000f,0.0000f}, {0.0000f,0.0000f,0.0000f}, 0.0000f, {0.0000f,0.0000f,0.0000f}, 0.0000f, 0.0000f, {0.0000f,0.0000f,0.0000f}, 0.0000f, 0.0000f, 0 };
 #define TOON_SKY_ON 0
@@ -75,6 +49,10 @@ static const int TOON_CHALK[15] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 1, 0, 0 
 #define TOON_ACCENT_KEEP 40.0f
 #define TOON_ACCENT_WORLD 0.550f
 #define TOON_HAS_EXPO 1
+#define TOON_HAS_POST 1
+#define TOON_HAS_SKYREC 1
+#define TOON_HAS_KEYCOL 1
+#define TOON_HAS_MOTIVE 1
 static const float TOON_EXPO[15] = { 0.517f, 0.741f, 0.583f, 0.537f, 0.686f, 0.500f, 0.500f, 0.800f, 0.615f, 0.777f, 0.536f, 0.776f, 0.614f, 0.536f, 0.607f };
 
 static const ToonShot TOON_SHOT[15] = {

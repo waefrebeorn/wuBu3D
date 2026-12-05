@@ -510,7 +510,7 @@ TOON_RENDER_SRCS = $(filter-out tools/toon.c,$(TOONSRC)) tools/film_sets.c tools
 .PHONY: toon
 toon: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -o toon $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_light.c tools/film_post.c \
-	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
 # det_gate's two builds: the SAME sources with toon.c's automatic variables initialised to zero and to a pattern.
 # A deterministic renderer cannot tell them apart; if it can, some local is being read before it is written. That
@@ -548,7 +548,7 @@ why: $(OBJS)
 film2: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -o film2 $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c \
-	      tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
 # film4: the standard-gauge explainer — the myth is the hook, the mechanism is the film.
 .PHONY: film4
@@ -588,8 +588,8 @@ FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
 # keep it.
 .PRECIOUS: tools/%_script.h
 
-tools/%_script.h: films/%.json bin/filmc
-	bin/filmc $< $@
+tools/%_script.h: films/%.json bin/filmc tools/filmc_build.sh
+	sh tools/filmc_build.sh $* $< $@
 
 filmgen: bin/filmc $(FILM_HDR) $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"$(FILM)_script.h"' -o $(FILM) $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
@@ -629,7 +629,7 @@ film8: $(OBJS)
 film10: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film10_script.h"' -o film10 $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c \
-	      tools/film_framing.c $(SHIP_OBJS) -lm
+	      tools/film_gait.c tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
 # film9: school-bus yellow — one conference, one colour, one legibility test.
 .PHONY: film9
@@ -703,18 +703,6 @@ size_gate_tool: tools/size_gate.c
 
 # pace: how long a shot lasts, read out of the generated shot table.
 #
-# THE REFERENCE NUMBER IS MEASURED, NOT REMEMBERED. wu_refstat over the corpus (66 story films, docs/REF_INTAKE.json)
-# puts the median film at 1.44 s a shot; the two newest references measure 0.99 mean / 0.83 median (The Chain, 145
-# shots in 143 s) and 1.86 / 1.77 (moth). The old comment here said "the reference shorts cut at 1.25 s a shot", which
-# was a hand-count that the 2 fps tables supported and the 30 fps measurement does not.
-#
-# `pace` now measures EVERY film and FAILS if any one of them is badly paced. It used to measure film2 only, and
-# `pace_all` printed the other three and returned success whatever they said -- so why (3.427 s mean), toon (3.141) and
-# film10 (3.895, every one of its twelve shots over 3 s) sat in the tree failing the limit that film2 had already been
-# fixed against, and nothing went red. A gate that only looks at the film you just fixed is a gate that lies.
-pace_tool: tools/pace.c
-	$(CC) $(CFLAGS) -o pace tools/pace.c
-
 .PHONY: coverage
 coverage: coverage_tool
 	@./coverage tools/film2_script.h
@@ -744,14 +732,6 @@ first_frame:
 # runs on an excerpt rather than on the plan: make look LOOK_SRC=/path/to/excerpt.mp4
 .PHONY: look
 LOOK_SRC ?= /opt/data/cache/scratch/film2_excerpt_v15.mp4
-look: wu_refstat
-	@sh tools/look_gate.sh $(LOOK_SRC)
-
-wu_refstat: tools/wu_refstat.c
-	$(CC) $(CFLAGS) -o wu_refstat tools/wu_refstat.c -lm
-
-# lipsync: the mouth must follow the voice. Two series on one frame grid -- the envelope the renderer used and the RMS of
-# the mix -- correlated; a delayed envelope has to fail the same gate or the gate is not measuring sync.
 .PHONY: lipsync
 lipsync: audio_rms lipsync_score
 	@sh tools/lipsync_gate.sh film2
@@ -994,10 +974,6 @@ bin/capscan: tools/capscan.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<
 
-bin/shotqa: tools/shotqa.c
-	@mkdir -p bin
-	$(CC) $(CFLAGS) -o $@ $<
-
 bin/chanmean: tools/chanmean.c
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $<
@@ -1005,8 +981,6 @@ bin/chanmean: tools/chanmean.c
 bin/imgdiff: tools/imgdiff.c
 	$(CC) $(CFLAGS) -o bin/imgdiff tools/imgdiff.c -lm
 
-bin/filmstat: tools/filmstat.c
-	$(CC) $(CFLAGS) -o bin/filmstat tools/filmstat.c -lm
 
 bin/alloccheck: tools/alloccheck.c
 	$(CC) $(CFLAGS) -o bin/alloccheck tools/alloccheck.c

@@ -917,7 +917,13 @@ float *envelope_from_wav(const char *path, int env_n, int *got)
             fseek(fh, (long)sz + (long)(sz & 1), SEEK_CUR);
         }
     }
-    if (data_off < 0 || bits != 16 || ch < 1) { fclose(fh); return NULL; }
+    if (data_off < 0 || bits != 16 || ch < 1) {
+        fprintf(stderr, "envdbg: refused %s: data_off %ld bits %d ch %d rate %d len %ld\n",
+                path, data_off, bits, ch, rate, data_len);
+        fclose(fh); return NULL;
+    }
+    if (getenv("WU_ENVDBG")) fprintf(stderr, "envdbg: %s ok data_off %ld frames %ld ch %d rate %d\n",
+                                       path, data_off, data_len / (2 * ch), ch, rate);
     fseek(fh, data_off, SEEK_SET);
     long frames = data_len / (2 * ch);
     short *pcm = xmalloc((size_t)frames * sizeof(short));
@@ -1175,8 +1181,22 @@ static void make_shots(Film *f)
                 s->pose_b = q->b_pose;
                 if (!q->has_to) { s->bx = s->ax; s->bz = s->az; }   /* he stands; the neighbour is not his destination */
                 {
+                    /* DEGREES, LIKE THE FIELD'S NAME AND THE READER BOTH SAY. This line used to store RADIANS here and
+                       `filmc_emit.c` then multiplied by pi/180 a second time, so a body authored 168 degrees from the lens
+                       was emitted at 2.9 degrees: every second person in every two-hander faced the camera no matter what
+                       the document said, which is why no shot could stage a profile or a back. Seen, not measured -- both
+                       men stand square to the lens in every frame of twobit while the film asks for B at 168. */
                     double lyawb = atan2((double)s->eye[0] - (double)q->b2[0], (double)s->eye[2] - (double)q->b2[1]);
-                    s->byaw_deg = (float)(lyawb + (double)q->b_yaw * 3.14159265358979 / 180.0);
+                    /* KEEP THE AUTHOR'S ANGLE NOW, BAKE IT LATER. This block runs BEFORE the lens solver places the
+                       camera (s->eye is assigned further down), so atan2 against it was measuring the angle from an eye
+                       of (0,y,0): a body authored 168 degrees from the lens came out at 18, which is why every second
+                       person in every two-hander faced the camera. The bake moved to the pass after the shots are
+                       final; FILMC_YAWDBG prints both numbers. */
+                    s->byaw_auth = (float)q->b_yaw;
+                    (void)lyawb;
+                    if (getenv("FILMC_YAWDBG"))
+                        fprintf(stderr, "yawcalc: q->b_yaw %.2f  eye-at-this-point (%.2f,%.2f)  lyawb-would-be %.1f deg\n",
+                                (double)q->b_yaw, (double)s->eye[0], (double)s->eye[2], lyawb * 57.2958);
                 }
             }
             s->night = q->night;
@@ -1342,6 +1362,19 @@ int main(int argc, char **argv)
         if (ev) { place_words_on_audio(f, ev, g2); free(ev); }
     }
     make_shots(f);
+    /* BAKE B'S YAW NOW, WHEN THE EYE IS REAL. The authored angle is degrees away from the direction of the lens, so the
+       world angle is (where the camera stands, seen from him) plus that offset. Doing this inside the shot loop read an
+       eye that the lens solver had not written yet -- (0,y,0) -- and turned 168 into 18. */
+    for (int i = 0; i < f->nshots; ++i) {
+        Shot *s = &f->shots[i];
+        if (!s->pose_b) { s->byaw_deg = 0.0f; continue; }
+        const float lyawb = atan2f(s->eye[0] - s->b2[0], s->eye[2] - s->b2[1]);
+        s->byaw_deg = lyawb * 57.2957795f + s->byaw_auth;
+        if (getenv("FILMC_YAWDBG"))
+            fprintf(stderr, "yawbake shot %d: eye (%.2f,%.2f) b2 (%.2f,%.2f) lens-%.1f + auth %.1f = %.1f deg\n",
+                    i, (double)s->eye[0], (double)s->eye[2], (double)s->b2[0], (double)s->b2[1],
+                    (double)(lyawb * 57.2958), (double)s->byaw_auth, (double)s->byaw_deg);
+    }
     run_checks(f);
     if (!only_check) film_emit_header(f, argv[2], words);
     return f->fails ? 1 : 0;

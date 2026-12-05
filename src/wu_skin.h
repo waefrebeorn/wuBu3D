@@ -38,6 +38,18 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
 
 /* Weights from distance to each bone segment, with a falloff power; normalised afterwards. The cheap
    stand-in for heat diffusion, and what an auto-rigger uses before any smoothing pass. */
+/* Weights restricted to the bones `mask` allows (1 = allowed). Use it when parts touch and distance cannot tell them
+   apart: a flush arm shares a plane with the chest. */
+int skin_weights_by_distance_masked(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                                    const unsigned char *mask, float power, float *W);
+
+/* Hard-assign every vertex to its strongest bone: rigid parts, no blend along a limb. */
+int skin_rigidize(float *W, int n, int bones);
+
+/* Zero every weight below `keep_frac` of the vertex's strongest bone, then renormalise: rigid parts, narrow joint
+   blends. 0.0 disables. */
+int skin_prune_weights(float *W, int n, int bones, float keep_frac);
+
 int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *pos, int n,
                              float falloff, float *W);
 

@@ -153,8 +153,75 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         b[i] = c->rest[i];
         if (p < 0) b[i] = v3(c->rest[i].x, c->rest[i].y + 0.25f * c->scale, c->rest[i].z);
     }
-    skin_weights_by_distance(a, b, c->sk.n, c->pos, c->slots, 2.0f, c->W);
-    skin_normalize(c->W, c->slots, c->sk.n);
+    /* Stiff falloff and a prune pass: the cast is blocky rigid parts, not flesh. 2.0 was soft enough that a chest vertex
+       split its weight between the spine and the upper-arm bone, so swinging an arm sheared the torso. WU_SKIN_SOFT=1
+       restores the old numbers for a control render. */
+    const int soft = getenv("WU_SKIN_SOFT") != NULL;
+    const char *pr = getenv("WU_SKIN_PRUNE");      /* control: 0 disables the prune, 0.70 is the shipped value */
+    const float keep = pr ? (float)atof(pr) : 0.70f;
+    if (soft) {
+        skin_weights_by_distance(a, b, c->sk.n, c->pos, c->slots, 2.0f, c->W);
+        skin_normalize(c->W, c->slots, c->sk.n);
+    } else {
+        /* A VERTEX BELONGS TO ONE PART, AND THE PART DECIDES WHICH BONES MAY HOLD IT. The rig puts the arms flush against
+           the torso (Roblox's own spec: 1x2x1 arms on a 2x2x1 chest, no gap), so the upper-arm bone is nearer the chest's
+           outer columns than the spine bone is, and any distance field hands that strip of chest to the arm. When the arm
+           swings, the chest shears into a parallelogram -- seen on six consecutive frames of twobit, where the grey man's
+           torso ran past the line of his head and his left arm was welded into it. Thresholds come off the rig, not from
+           constants: the shoulder x is where the arm bone sits, the hip y is where the upper leg starts, the head y is the
+           head joint. WU_SKIN_SOFT=1 renders the old distance bind as a control. */
+        int jh = joint_named(c, "Head");
+        int jsp = joint_named(c, "Spine");
+        int legj = c->leg[0][0] >= 0 ? c->leg[0][0] : c->leg[1][0];
+        const float hipY = legj >= 0 ? c->rest[legj].y : c->rest[0].y;
+        const float headY = jh >= 0 ? c->rest[jh].y : 1e9f;
+        float shX = 1e9f;
+        for (int s2 = 0; s2 < 2; ++s2)
+            if (c->arm[s2][0] >= 0) {
+                const float ax = fabsf(c->rest[c->arm[s2][0]].x);
+                if (ax < shX) shX = ax;
+            }
+        const float tol = 0.02f * c->scale;
+        unsigned char mask[WU_SKIN_JOINTS];
+        for (int i = 0; i < c->slots; ++i) {
+            const float px = c->pos[i * 3 + 0], py = c->pos[i * 3 + 1];
+            const int s2 = px < 0.0f ? 0 : 1;
+            for (int k = 0; k < c->sk.n; ++k) mask[k] = 0;
+            if (jh >= 0 && py >= headY - 0.12f * c->scale) {
+                mask[jh] = 1;
+                if (jsp >= 0) mask[jsp] = 1;
+            } else if (shX < 1e8f && py > hipY && fabsf(px) > shX + tol) {
+                /* ONE BONE HOLDS A LIMB, NOT THE WHOLE CHAIN. The arm is a single 1x2x1 box; keeping upper arm, forearm
+                   and hand in the mask let the argmax give the box's top corners to the shoulder and its bottom corners to
+                   the forearm, and a pose that bends both (arms-crossed: 0.95 rad at the shoulder, 1.15 at the elbow)
+                   then pulled one box into two different places -- the stretched, curved arm in the user's screenshot.
+                   Rigid binding, in the textbook sense: each vertex follows exactly one bone, and a limb is one rigid
+                   part, so it can only rotate. Reference: Stanford CS248 skinning notes -- rigid skinning assigns every
+                   vertex to exactly one bone; blending near a joint is what creates the stretch, and a blocky robot
+                   character must not have it. Roblox's own rigs have no elbow: the whole arm swings at the shoulder. */
+                if (c->arm[s2][0] >= 0) mask[c->arm[s2][0]] = 1;
+                else for (int k = 0; k < 3; ++k) if (c->arm[s2][k] >= 0) { mask[c->arm[s2][k]] = 1; break; }
+            } else if (py < hipY) {
+                if (c->leg[s2][0] >= 0) mask[c->leg[s2][0]] = 1;
+                else for (int k = 0; k < 4; ++k) if (c->leg[s2][k] >= 0) { mask[c->leg[s2][k]] = 1; break; }
+            } else {
+                for (int k = 0; k < c->sk.n; ++k) mask[k] = 1;   /* the torso: every bone EXCEPT limbs and head */
+                for (int t = 0; t < 2; ++t) {
+                    for (int k = 0; k < 4; ++k) if (c->leg[t][k] >= 0) mask[c->leg[t][k]] = 0;
+                    for (int k = 0; k < 3; ++k) if (c->arm[t][k] >= 0) mask[c->arm[t][k]] = 0;
+                }
+                if (jh >= 0) mask[jh] = 0;
+            }
+            int any = 0;
+            for (int k = 0; k < c->sk.n; ++k) any += mask[k];
+            if (!any) for (int k = 0; k < c->sk.n; ++k) mask[k] = 1;   /* a rig with no names to classify by: old behaviour */
+            skin_weights_by_distance_masked(a, b, c->sk.n, c->pos + (size_t)i * 3, 1, mask, 7.0f, c->W + (size_t)i * c->sk.n);
+        }
+        skin_normalize(c->W, c->slots, c->sk.n);
+        /* WU_SKIN_BLEND=1 keeps the blended bind for a control render: the arm must read as a BOX with it off. */
+        if (!getenv("WU_SKIN_BLEND")) skin_rigidize(c->W, c->slots, c->sk.n);
+        else skin_prune_weights(c->W, c->slots, c->sk.n, keep);
+    }
 
     /* THE SHOE IS RIGIDLY PART OF THE FOOT. Distance weighting splits the sneaker between the foot bone and whatever else
        is near, and a shoe that half-follows the ankle slides out from under the leg when the hip swings -- the same class
@@ -218,8 +285,10 @@ float cast_hand_lift(const FilmCast *c)
 }
 
 /* Forward kinematics: rotate each joint about its parent, in hierarchy order, carrying its children with it.
-   Two axes per joint: yaw about y (a limb swinging forward/back) and pitch about x (a limb raising/lowering).
-   One axis was not enough to animate a character that has to point at someone and then talk to the camera. */
+   Two axes per joint. `rot` turns about y, which for a limb hanging down is ABDUCTION -- the arm lifting out to the side;
+   `pit` turns about x, which is the forward/back swing. The header had these the other way round for as long as the pose
+   table has existed, and every arm pose was authored into `rot`, so "arms crossed" swung both arms sideways at 54 degrees
+   and the limbs read as wedges fanning off the shoulders. See docs/research/ARM_AXIS.md. */
 static void solve_pose(FilmCast *c)
 {
     for (int i = 0; i < c->sk.n; ++i) c->posed_j[i] = c->rest[i];
@@ -253,10 +322,49 @@ static void solve_pose(FilmCast *c)
    spine/head carry the lean. Angles are in radians and were set by eye against a single frame per pose, not by mirroring
    a motion-capture solve -- these are gesture silhouettes for a 720-wide frame, and the reference lane reads them as
    shapes, not as anatomy. */
+/* A LINE IS A MOVE. The idle sways the arms by a quarter radian at 2.2 rad/s, which at film size is a shimmer, not an
+   actor: the film read as "cameras panning around a static set" because nothing on the set ever moved. A gesture is a
+   bigger periodic move laid ON TOP of whatever pose the shot asked for -- the speaker swings an arm and turns his head,
+   the listener does a fraction of it -- and it is re-applied after the pose so it composes with it instead of replacing
+   it. Amplitude is per actor: the man talking moves, the man listening mostly holds. */
+int cast_gesture(FilmCast *c, float t, float amp)
+{
+    if (!c || amp <= 0.0f) return 0;
+    int moved = 0;
+    for (int i = 0; i < c->sk.n; ++i) {
+        const char *n = cast_joint_name(c, i);
+        if (!n) continue;
+        const float sgn = (c->rest[i].x > 0.0f) ? 1.0f : -1.0f;
+        if (strstr(n, "upperarm") || strstr(n, "upper_arm") || strstr(n, "shoulder")) {
+            c->pit[i] += amp * 0.26f * (0.5f + 0.5f * sinf(t * 5.1f + (sgn > 0 ? 1.1f : 0.0f)));
+            c->rot[i] += amp * 0.06f * sgn;
+            moved++;
+        } else if (strstr(n, "head") && !strstr(n, "fore")) {
+            c->rot[i] += amp * 0.20f * sinf(t * 1.6f);
+            moved++;
+        } else if (strstr(n, "spine") || strstr(n, "chest")) {
+            c->rot[i] += amp * 0.05f * sinf(t * 1.6f + 0.7f);
+            moved++;
+        }
+    }
+    if (moved) cast_apply_pose(c);
+    return moved;
+}
+
+int cast_pose_at(FilmCast *c, int id, float t);
+
 int cast_pose_still(FilmCast *c, int id)
 {
+    /* A HELD POSE IS A FROZEN FRAME OF AN IDLE, AND THAT IS WHY NOBODY MOVES. The second actor was posed once at t=0 and
+       drawn that way for the whole shot, so across a twenty-six second film he stood perfectly still while the camera
+       panned around him. Same pose, evaluated at the film clock. */
+    return cast_pose_at(c, id, 0.0f);
+}
+
+int cast_pose_at(FilmCast *c, int id, float t)
+{
     if (!c) return 0;
-    cast_pose_idle(c, 0.0f);            /* arms down, head straight: the base every posed frame starts from */
+    cast_pose_idle(c, t);            /* arms down, head straight: the base every posed frame starts from */
     int moved = 0;
     for (int i = 0; i < c->sk.n; ++i) {
         const char *n = cast_joint_name(c, i);
@@ -270,18 +378,36 @@ int cast_pose_still(FilmCast *c, int id)
         const int is_fore  = strstr(n, "forearm") || strstr(n, "fore_arm") || strstr(n, "elbow");
         const int is_head  = strstr(n, "head") && !strstr(n, "fore");
         const int is_spine = strstr(n, "spine") || strstr(n, "chest");
+        /* AN ARM SWINGS FORWARD ABOUT X, NOT SIDEWAYS ABOUT Y. `rot` turns a joint about the vertical and `pit` about the
+           lateral axis; every arm pose here was authored into `rot`, so "arms crossed" swung both arms OUT to the sides
+           at 54 degrees and the arm -- a 1x2x1 box seen flat -- read as a wedge fanning off the shoulder. That is the
+           "their bodies stretch" the eye catches: nothing deforms, the limb simply points somewhere a person's arm does
+           not go. Forced to zero, the same arm hangs straight down as a clean box. So the big angle goes into `pit` and
+           `rot` keeps only the small tuck toward the ribs. Sign found by looking: +pit brings the arm forward. */
         if (is_upper) {
-            if (id == 1)      { cast_joint_rotate(c, i, sgn * -0.95f, 0.30f); moved++; }   /* arms crossed */
+            if (id == 1)      { cast_joint_rotate(c, i, sgn * -0.12f, 0.95f); moved++; }   /* arms crossed, brought forward */
             else if (id == 2) { cast_joint_rotate(c, i, sgn * -0.10f, 0.05f); moved++; }   /* hands in pockets */
-            else if (id == 4) { cast_joint_rotate(c, i, sgn * -0.55f, 0.55f); moved++; }   /* phone up */
+            else if (id == 4) { cast_joint_rotate(c, i, sgn * -0.12f, 0.55f); moved++; }   /* phone up */
         } else if (is_fore) {
-            if (id == 1)      { cast_joint_rotate(c, i, sgn * -1.15f, 0.0f); moved++; }
-            else if (id == 4) { cast_joint_rotate(c, i, sgn * -1.45f, 0.0f); moved++; }
+            if (id == 1)      { cast_joint_rotate(c, i, 0.0f, 1.15f); moved++; }
+            else if (id == 4) { cast_joint_rotate(c, i, 0.0f, 1.45f); moved++; }
         } else if (is_head && id != 2) {
-            if (id == 3) { cast_joint_rotate(c, i, 0.85f, 0.0f); moved++; }                /* turned away */
+            /* ZERO, NOT 0.85. "Turned away" was authored as a head-only turn of 49 degrees back when the body faced the
+               lens, so the head was the only thing that could turn. Now the shot's own yaw turns the whole figure, and this
+               angle stacked on top of it: the face went 49 degrees past the shoulders and, because the head joint is not the
+               neck, the skull swung off the collar and floated above it -- invisible front-on at yaw 0, obvious in profile.
+               Forcing the pose to idle put the head back on the shoulders, which is how this was found. */
+            if (id == 3) { cast_joint_rotate(c, i, 0.0f, 0.0f); moved++; }                /* turned away: the body yaw does it */
             else if (id == 4) { cast_joint_rotate(c, i, 0.0f, 0.35f); moved++; }            /* looking down at it */
         } else if (is_spine && id == 3) {
-            cast_joint_rotate(c, i, 0.55f, 0.0f); moved++;
+            /* THE BODY ALREADY TURNS, AND THE SPINE MUST NOT TURN IT AGAIN. A shot places this actor at a yaw (the
+               document's `b.yaw`), so the whole figure -- legs, torso, head -- is already facing where the shot wants.
+               Rotating the spine on top of that leaves the legs at the shot's yaw and the torso 31 degrees off them: the
+               torso becomes a parallelogram hanging off a body facing elsewhere, which is what reads as "his body
+               stretches". Measured by eye on six consecutive frames of twobit, where the grey man's chest was a wide
+               slab turned away from legs that faced the lens. The pose supplies the CHARACTER of the turn -- a head
+               brought round, a shoulder dropped -- and nothing else. */
+            cast_joint_rotate(c, i, 0.0f, 0.0f);
         }
     }
     cast_apply_pose(c);
@@ -356,6 +482,15 @@ int cast_joint_rotation(const FilmCast *c, int i, float *yaw, float *pitch)
 void cast_apply_pose(FilmCast *c)
 {
     if (!c) return;
+    /* DIAGNOSTIC, NOT A POSE: zero every arm joint's rotation before the matrices are solved, so a render shows whether
+       the splay comes from the pose or from the model's rest orientation. Arms that still fan out at zero are authored
+       that way; arms that drop to the sides were being splayed by the animation. */
+    if (getenv("WU_ARMS_ZERO"))
+        for (int s = 0; s < 2; ++s)
+            for (int k = 0; k < 3; ++k) {
+                const int j = c->arm[s][k];
+                if (j >= 0) { c->rot[j] = 0.0f; c->pit[j] = 0.0f; }
+            }
     solve_pose(c);
     float *out = calloc((size_t)c->slots * 3, sizeof(float));
     if (!out) return;
