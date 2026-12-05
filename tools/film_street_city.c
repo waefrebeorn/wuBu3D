@@ -184,7 +184,13 @@ static void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w,
 static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], float xa, float xb,
                          float za, float zb, float y, int nx, int nz, float dv, int line)
 {
-    (void)dv;   /* the step is authored by the caller's grid, not by this leaf */
+    /* dv IS THE PAVEMENT'S GRAIN AND IT USED TO BE DEAD. This leaf took a repeat argument and then threw it away -
+       `(void)dv; the step is authored by the caller's grid` - while the UV below hardcoded 0.25 for every tile of every
+       ground in the film. Two caller-side changes to that argument therefore did nothing at all, which is exactly what two
+       byte-identical renders said, and the hardcoded 0.25 is the paving lattice: 0.25 UV over an 8-texel road texture is
+       one texel per half metre, and at that magnification the grain reads as a grid of joints. Honouring the argument makes
+       the repeat a property of the surface instead of a fact about this function, and lets the near pavement be finer than
+       the far one without a second copy of the leaf. */
     /* THE GROUND HAD NO ADDRESS. Four colour edits went nowhere because this pass emits through tex_quad_uv, which the
        bq draw log never saw, so the plane the whole film stands on could not be named in a frame. Now it says who it is. */
     if (getenv("WU_DRAW_LOG"))
@@ -204,7 +210,7 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
                feet (so the ground texture is not its source) and it turned the pavement cream by dropping the material
                that darkens it. The road_tex stays; the patch lives in the cast. */
             int got = tex_quad_uv(f, cam, &s->road_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
-                                  (x1 - x0) * 0.25f, (z0 - z1) * 0.25f);
+                                  (x1 - x0) * dv, (z0 - z1) * dv);
             if (getenv("WU_GROUND_DEBUG") && iz == 1 && ix == 3) {
                 V3 a = cam_view(cam, q[0]), b = cam_view(cam, q[1]), c2 = cam_view(cam, q[2]), d2 = cam_view(cam, q[3]);
                 fprintf(stderr, "  tile(%d,%d) y=%.2f z %.2f..%.2f -> %d px  viewz %.2f %.2f %.2f %.2f\n",
@@ -374,7 +380,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.085f, 7.28f), v3(24.0f, 0.17f, 0.22f), kerb, 0);
         film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.020f, 7.52f), v3(24.0f, 0.04f, 0.28f), gut, 0);
     }
-    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 0.06f, __LINE__);
+    /* THE NEAR PAVEMENT, AND THE 0.06 WAS A METRE PER TEXEL. This call is the ground the two-hander stands on - the walk at
+       :410 is a far strip twenty metres behind and is not in shot, which is why editing that one's repeat changed nothing.
+       Here a 0.06 UV over a 16-texel floor texture puts roughly one texel per metre, and at that magnification the seam
+       rows in floor_px read as a grid of paving joints a metre apart, which is the lattice in every street wide. 0.5 gives
+       a repeat every two metres and a texel near twelve centimetres, so the same texture reads as aggregate instead of as
+       graph paper. */
+    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 2.0f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
        the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
