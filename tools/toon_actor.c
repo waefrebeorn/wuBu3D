@@ -295,7 +295,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    0.1 m quad at the eye -- so WU_LID_BIG multiplies it six-fold. If a giant lid appears, the mesh and the
                    draw path are fine and the fault is size; if even a 0.6 m lid is invisible, it is culling or winding. */
                 if (getenv("WU_LID_BIG")) { m.m[0] *= 6.0f; m.m[5] *= 6.0f; m.m[10] *= 6.0f; }
-                draw_mesh_deferred(fr, cam, &a->lid, m, 0);
+                /* WHICH HALF IS BROKEN, MESH OR TRANSFORM. With WU_LID_PROBE the shutter slot draws the MOUTH mesh at
+                   the same matrix: if a red box appears over the eye, the transform is good and the lid mesh is the
+                   fault; if nothing appears, draw_mesh_deferred itself is rejecting this call. */
+                draw_mesh_deferred(fr, cam, getenv("WU_LID_PROBE") ? &a->mouth : &a->lid, m, 0);
                 if (getenv("WU_LID_DEBUG"))
                     fprintf(stderr, "lid s2 %d world (%.2f,%.2f,%.2f) scale y %.3f tris %d\n",
                             s2, (double)wl.x, (double)wl.y, (double)wl.z, (double)m.m[5],
