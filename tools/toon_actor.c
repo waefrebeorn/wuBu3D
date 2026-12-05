@@ -64,7 +64,9 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        Squashing it is the shape a lid actually makes. */
     mesh_init(&a->lid);
     mesh_init(&a->hull);
-    mk_box(&a->lid, v3(0, 0, 0), v3(0.065f, 0.070f, 0.012f), look ? look->skin[0] : 205,
+    mk_box(&a->lid, v3(0, 0, 0), v3(0.065f, 0.039f, 0.012f)   /* THE SCLERA'S OWN SIZE: build_face draws each eye 0.26*hw x 0.26*hh with hw 0.250, hh 0.150
+                                     -- 0.065 x 0.039. At 0.070 tall the shutter was twice the eye's height and a forced
+                                     blink read as two square patches with white crescents at the outer corners. */, look ? look->skin[0] : 205,
             look ? look->skin[1] : 168, look ? look->skin[2] : 130);
     if (getenv("WU_LID_BUILD")) fprintf(stderr, "lid built: n %d\n", (int)a->lid.n);
     return a;
