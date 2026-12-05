@@ -359,7 +359,15 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* In strips, not one quad. A single 40 x 18 m quad viewed at a shallow angle projects to a thin sliver and
        the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
        ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
-    int road_px = 0;   /* the road itself is the generic strip pass, tinted asphalt, drawn before the set */
+    /* THE ROAD WAS BEHIND THE CAMERA. This counted zero for the whole film because the road, its kerb and its gutter were
+       all built at z +7.28 and +7.52 - that is 3.2 m IN FRONT of a lens standing at z 10.53, on the near side of the
+       pavement, so the only thing beyond the two men at z 2.72 was empty clear colour. A bus stop with no road is a
+       bench, and that is why every street frame read as a plaza. The road now lies on the far side of the men, z -1.60 to
+       -16, at the height the far pavement sits at, so there is road in the shot the bus arrives on and a surface under the
+       kerb they wait at. Tint is darker than the pavement on purpose: the two surfaces have to separate or the edge reads
+       as one plane with a line drawn on it. */
+    const float asphalt[3] = { 0.30f, 0.31f, 0.34f };
+    int road_px = street_ground(f, cam, s, asphalt, -12.0f, 12.0f, -1.60f, -16.0f, 0.02f, 12, 8, 2.0f, __LINE__);
     /* the near pavement starts at the camera, not behind it: a row that straddles the eye plane is rejected whole and
        takes the entire pavement with it */
     float nz0 = cam->eye.z + 0.60f > 3.20f ? 3.20f : cam->eye.z + 0.60f;
