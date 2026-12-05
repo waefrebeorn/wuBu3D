@@ -203,14 +203,25 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
         for (int ix = 0; ix < nx; ++ix) {
             float x0 = xa + (xb - xa) * (float)ix / (float)nx;
             float x1 = xa + (xb - xa) * (float)(ix + 1) / (float)nx;
-            V3 q[4] = { v3(x0, y, z0), v3(x1, y, z0), v3(x1, y, z1), v3(x0, y, z1) };
+            /* OVERLAP, DO NOT ABUT. These tiles meet edge to edge at one height, and two quads that abut rasterise a
+               hairline gap along every shared edge - which draws the pavement as a grid of squares the size of the tile,
+               about 1.7 m here. It is not the texture and not the UV: it is the join. Growing each tile 1.5 cm past its
+               neighbour closes the seam, and because both tiles sample the same material at the same height the overlap
+               is invisible where they share pixels. */
+            V3 q[4] = { v3(x0, y, z0), v3(x1 + 0.015f, y, z0), v3(x1 + 0.015f, y, z1 + 0.015f), v3(x0, y, z1 + 0.015f) };
             /* ROAD MATERIAL, not the room's floor. `tint` has always been an asphalt colour, but it was multiplying a
                BROWN WOOD material, and brown x asphalt-grey is tan -- the dirt field every city shot stood on. */
             /* TESTED AND REVERTED: sampling a flat white tile here did not remove the lavender patch at the actors'
                feet (so the ground texture is not its source) and it turned the pavement cream by dropping the material
                that darkens it. The road_tex stays; the patch lives in the cast. */
-            int got = tex_quad_uv(f, cam, &s->road_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
-                                  (x1 - x0) * dv, (z0 - z1) * dv);
+            /* THE GRID WAS A UV RESET, NOT A SEAM. tex_quad_uv takes u0/v0 and this call passed 0,0 for every tile, so each
+               tile restarted the texture at its own corner and the grain pattern jumped along every boundary - a grid the
+               size of the tile, about 1.7 m, drawn by the texture rather than by the geometry. (Overlapping the tiles by
+               1.5 cm first changed nothing, which is what proved the join was not the cause.) The origin now comes from the
+               tile's WORLD position, so the texture runs continuously across the whole pavement and the only thing repeating
+               is the material itself. */
+            int got = tex_quad_uv(f, cam, &s->road_tex, q, v3(0, 1, 0), tint, 1,
+                                  x0 * dv, z0 * dv, (x1 - x0) * dv, (z1 - z0) * dv);
             if (getenv("WU_GROUND_DEBUG") && iz == 1 && ix == 3) {
                 V3 a = cam_view(cam, q[0]), b = cam_view(cam, q[1]), c2 = cam_view(cam, q[2]), d2 = cam_view(cam, q[3]);
                 fprintf(stderr, "  tile(%d,%d) y=%.2f z %.2f..%.2f -> %d px  viewz %.2f %.2f %.2f %.2f\n",
