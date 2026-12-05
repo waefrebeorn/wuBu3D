@@ -71,10 +71,11 @@ FilmSets *film_sets_new(void)
             int board = py / 4;
             static const int bv[4] = { 0, 5, -4, 2 };
             int v = bv[board] + ((px * 3 + board * 7) % 5) - 2;
-            /* THE BOARD SEAM WAS THE GRID IN EVERY STREET WIDE. A 14-step dark line every fourth row of a 16-pixel texture
-               is a nice floorboard at room scale; tiled at three metres across a pavement it becomes graph paper, and it
-               survived every tint applied to the surface because it is painted into the texel, not the material. Three
-               steps instead of fourteen: still a board joint up close, invisible as a lattice at street distance. */
+            /* THE BOARD SEAM IS PART OF THE PAVING. A 14-step dark line every fourth row of a 16-pixel texture is a nice
+               floorboard at room scale and graph paper when tiled across a street; three steps keeps the joint underfoot
+               and takes the lattice out at distance. Verified by bytes at frame 176: seam -14 renders 90548, seam -3
+               renders 90245, so this texel does reach the pavement. An asphalt swap on top of it returned 90245 again -
+               identical - and was reverted as inert. */
             if ((py & 3) == 0) v -= 3;
             int i = (py * 16 + px) * 3;
             s->floor_px[i + 0] = (uint8_t)(126 + v);

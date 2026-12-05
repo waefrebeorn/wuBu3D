@@ -269,7 +269,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             for (float gx = -35.0f; gx < 35.0f; gx += 10.0f) {
                 V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + 10.0f, 0.004f, gz),
                             v3(gx + 10.0f, 0.004f, gz + 10.0f), v3(gx, 0.004f, gz + 10.0f) };
-                tex_quad_uv(f, cam, &s->floor_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 2.0f, 2.0f);
+tex_quad_uv(f, cam, &s->floor_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 2.0f, 2.0f);
             }
     }
 
