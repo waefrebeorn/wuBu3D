@@ -63,6 +63,20 @@ static inline M4 m4_trs(V3 pos, float rot_y, float scale)
     return r;
 }
 
+/* ROTATION ABOUT X, THE MISSING HINGE. m4_trs turns an actor about Y and nothing else, which is why every limb in this
+   engine hangs straight: a shoulder that cannot pitch forward cannot gesture, and no amount of mesh splitting changes
+   that. Row-major with column vectors, as m4_trs is: m[5]=c m[6]=-s m[9]=s m[10]=c turns +z toward +y, i.e. an arm
+   reaching forward. Compose it on the right of a limb's base transform: m4_mul(m4_trs(shoulder, yaw, s), m4_rotx(a))
+   hinges the limb about the shoulder in the actor's own frame. */
+static inline M4 m4_rotx(float a)
+{
+    float c = cosf(a), s = sinf(a);
+    M4 r = m4_identity();
+    r.m[5] = c;  r.m[6] = -s;
+    r.m[9] = s;  r.m[10] = c;
+    return r;
+}
+
 static inline V3 m4_point(M4 m, V3 p)
 {
     return v3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z + m.m[3],
