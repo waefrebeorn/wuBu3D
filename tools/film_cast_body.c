@@ -126,20 +126,22 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
     /* A NOSE THAT READS AT 540 px. At 0.07 hw it was 4 px wide and 78 % of skin -- invisible below close-up. 0.13 hw at
        68 % of skin is 8 px at phone size and still a tone, not a hole. */
+    /* LAYOUT: the mouth sat at cy - 0.34 hh with the nose at +0.085, leaving a cheek-high empty band between them and
+       a face that read as a mask. Mouth to -0.24, nose bridge to +0.030 and taller, nostrils and shadow with it. */
     /* A NOSE NEEDS A SHADOW UNDER IT, NOT A TINT. As one box at 68% skin it was geometrically present in every frame and
        read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
-    mk_box(m, v3(o.x, cy + 0.085f * hh, fz + 0.024f * u), v3(0.078f * hw, 0.060f * hh, 0.010f * u),
+    mk_box(m, v3(o.x, cy + 0.030f * hh, fz + 0.024f * u), v3(0.082f * hw, 0.105f * hh, 0.010f * u),
            (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
-    mk_box(m, v3(o.x, cy + 0.032f * hh, fz + 0.017f * u), v3(0.090f * hw, 0.022f * hh, 0.007f * u),
+    mk_box(m, v3(o.x, cy - 0.028f * hh, fz + 0.017f * u), v3(0.094f * hw, 0.024f * hh, 0.007f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
-        mk_box(m, v3(o.x + (float)n2 * 0.040f * hw, cy + 0.045f * hh, fz + 0.019f * u),
+        mk_box(m, v3(o.x + (float)n2 * 0.040f * hw, cy - 0.012f * hh, fz + 0.019f * u),
                v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
     if (with_mouth)
         /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
-        mk_ellipse(m, v3(o.x, cy - 0.34f * hh + mouth_dy * hh, fz + 0.010f * u),
+        mk_ellipse(m, v3(o.x, cy - 0.24f * hh + mouth_dy * hh, fz + 0.010f * u),
                    mouth_w * hw, mouth_h * hh * 3.2f, 18, ink[0], ink[1], ink[2]);
 }
 
