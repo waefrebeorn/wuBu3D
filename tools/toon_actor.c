@@ -55,7 +55,10 @@ Actor *toon_actor_new(const CastLook *look, float scale)
     classify(a);
     /* one mouth, authored at the origin with a half-height of 0.05 m; the pose scales it. */
     mesh_init(&a->mouth);
-    mk_box(&a->mouth, v3(0, 0, 0), v3(0.044f * a->s, 0.050f, 0.012f * a->s), 60, 36, 40);
+    /* A MOUTH, NOT A HOLE. At 0.044 wide and 0.050 tall the animated mouth is a square, and in a close-up - which is
+       most of this film - it reads as a black window punched in the face. A mouth is wider than it is tall: 0.056 by
+       0.022, on the same half-height anchor, and warm-dark rather than near-black. */
+    mk_box(&a->mouth, v3(0, 0, 0), v3(0.056f * a->s, 0.011f, 0.012f * a->s), 74, 40, 44);
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
        build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
        0.20 hh, so the lid is 0.054 by 0.058 and sits 0.020 in front of the face plane, ahead of the pupil at 0.012.
