@@ -86,9 +86,14 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
     /* glazing: inside the shell so the paint shows either side of it, upper half where a bus's windows are */
     /* PANES, not a stripe. One 9.60 m quad read as a black painted band with no glass in it; eight bays with 0.20 m
        pillars between them read as a windscreen row, which is what tells the eye "vehicle" at street distance. */
+    /* WINDOWS SIT ON THE SKIN, NOT INSIDE THE BODY. A 2.62 x 0.86 x 1.00 box centred on the shell's axis is enclosed by
+       the shell's own front and side faces - a closed box cannot show a window, which is why this vehicle read as a white
+       van for three commits and why tinting the panes magenta produced only a z-fighting smear at the seam. Each bay is
+       now a 6 cm panel proud of the skin on BOTH sides, 0.86 tall, in the same dark glazing colour. */
     for (int i = 0; i < 8; ++i)
-        film_prop_box_quads(f, cam, v3(b.x, b.y + 0.62f, b.z - 4.20f + 1.20f * (float)i), v3(2.52f, 0.86f, 1.00f),
-                            (const float[3]){ 0.30f, 0.38f, 0.46f });
+        for (int sd = 0; sd < 2; ++sd)
+            film_prop_box_quads(f, cam, v3(b.x + (sd ? 1.28f : -1.28f), b.y + 0.62f, b.z - 4.20f + 1.20f * (float)i),
+                                v3(0.06f, 0.86f, 1.00f), (const float[3]){ 0.30f, 0.38f, 0.46f });
     /* the one high-contrast mark every bus has: a white destination board under the roofline */
     /* a board, not a roof: at 6.40 m long it covered the whole roofline and the bus read WHITE with a yellow stripe */
     film_prop_box_quads(f, cam, v3(b.x, b.y + 1.16f, b.z + 3.20f), v3(2.30f, 0.18f, 1.80f),
