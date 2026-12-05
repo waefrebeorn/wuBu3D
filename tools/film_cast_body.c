@@ -418,9 +418,22 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         /* BOX LEGS, MATCHING THE BOX SLEEVES AND TORSO. Capsules read as soft trousers under a hard shirt and were the last
            round thing on a body that is otherwise all boxes. The old objection -- a box leg's 90-degree bottom edge reads as
            the character cut off at the shin -- is gone: there is a shoe there now to end the limb. */
-        mk_box(m, v3(lx, leg_cy, lz), v3(lrad, lhh + lrad, lrad),
-                   (uint8_t)(look->pants[0] * k / 100), (uint8_t)(look->pants[1] * k / 100),
-                   (uint8_t)(look->pants[2] * k / 100));
+        /* TWO BOXES PER LEG, NOT ONE. A single box from hem to ground has no ankle, so at full-body framing both men stood
+           on posts: the faces were the best thing in the film and the bodies under them were columns. The leg is now a
+           thigh box down to the knee and a shin box 14% narrower below it, overlapping by 2 cm so there is no seam of
+           background between them. Same box language, one extra call. */
+        {
+            float leg_top = leg_cy + lhh + lrad;
+            float knee_y  = o.y + (leg_top - o.y) * 0.52f;
+            float over    = 0.020f * u;
+            float t0 = knee_y - over, t1 = leg_top;
+            float s0 = o.y,           s1 = knee_y + over;
+            uint8_t pr = (uint8_t)(look->pants[0] * k / 100);
+            uint8_t pg = (uint8_t)(look->pants[1] * k / 100);
+            uint8_t pb2 = (uint8_t)(look->pants[2] * k / 100);
+            mk_box(m, v3(lx, 0.5f * (t0 + t1), lz), v3(lrad, 0.5f * (t1 - t0), lrad), pr, pg, pb2);
+            mk_box(m, v3(lx, 0.5f * (s0 + s1), lz), v3(lrad * 0.86f, 0.5f * (s1 - s0), lrad * 0.86f), pr, pg, pb2);
+        }
         /* SHOE. No feet was a rule taken from the platform's own character spec ("no separate protruding sneakers"), and
            it is right for a blocky avatar seen cropped at the waist. At full-body framing a rounded tube with nothing
            under it reads as unfinished, and the reference figures that show the ground all stand in something. A shoe is
