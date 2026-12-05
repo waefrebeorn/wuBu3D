@@ -184,7 +184,13 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 (double)s->key[0], (double)s->key[1], (double)s->key[2],
                 (double)s->fill[0], (double)s->fill[1], (double)s->fill[2],
                 (double)s->rim[0], (double)s->rim[1], (double)s->rim[2],
-                s->bus, (double)s->bus_x, (double)s->bus_z, s->head_frame, (double)s->head_fill);
+                /* THE EMITTER MUST FOLLOW THE STRUCT, NOT ITS OWN HISTORY. ToonShot declares bus_mode, head_frame, head_fill,
+         bus_x, bus_z -- and this row was writing bus_mode, bus_x, bus_z, head_frame, head_fill. Every generated header
+         used positional initialisers, so a shot with a vehicle set head_frame to the bus's X (1.6, 3.2, 4.6 ...), i.e.
+         every shot with a prop silently became a HEAD CLOSE-UP: that is the face that filled frame 712 while the row
+         said the lens was 11.6 m away. head_fill was reading bus_z, and the bus was being placed at (head_frame,
+         head_fill). Reordered to match the declaration. */
+            s->bus, s->head_frame, (double)s->head_fill, (double)s->bus_x, (double)s->bus_z);
     }
     fprintf(o, "};\n\n");
 
