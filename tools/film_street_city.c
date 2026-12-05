@@ -238,7 +238,9 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* COOL, not neutral. The key light is warm, so a neutral 0.52 grey renders as the beige field that filled the bottom
        of every city frame -- the surface was never the wrong material by then, it was the right material under a warm
        sun with nothing to push it back to grey. A cool tint cancels the light's warmth and lands on asphalt. */
-    const float walk[3]    = { 0.30f, 0.32f, 0.38f };   /* 0.95 was TRIED against the dark ground and changed nothing:
+    /* CONCRETE, NOT BLUE. 0.30/0.32/0.38 is a strongly cool tint; on a surface that now actually covers the standing line
+       it read as pale blue flagstone. Near-neutral, a touch warm, darker than the sky it used to be confused with. */
+    const float walk[3]    = { 0.345f, 0.335f, 0.305f };   /* 0.95 was TRIED against the dark ground and changed nothing:
                                                            this tint does not reach the pixels a mid shot stands on, so the
                                                            ground there is drawn by film_street.c's own 18 m of road and
                                                            pavement (film_sets.c says the street sets draw their own). */   /* was 0.30: at 0.68 exposure a sunlit pavement
