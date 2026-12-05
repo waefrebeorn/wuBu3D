@@ -56,6 +56,9 @@ typedef struct {
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
     int bus;                 /* the prop adapter's landing field: a vehicle standing at the kerb, 0 = none */
     float bus_x, bus_z;      /* where the document puts it; the builder no longer decides */
+    int head_frame;           /* 1 = frame the head, not the body: the lens solves distance from the skull
+                                instead of a 2.57 m figure, which is the only way a close-up exists */
+    float head_fill;          /* how much of the frame height the skull takes, 0.75 default */
     float orbit;             /* camera orbit around the look point, in degrees. Every shot in every film was front-on
                                 because the lens was solved from the mark and nothing else could move the eye; an
                                 orbit lets the same set be shot from the side, which is also the cheapest proof that
@@ -108,6 +111,8 @@ typedef struct {
     int bus;                 /* a vehicle in this shot's prop set, 0 = none */
     float bus_x, bus_z;
     float orbit;
+    int head_frame;
+    float head_fill;
 } Shot;
 
 typedef struct {

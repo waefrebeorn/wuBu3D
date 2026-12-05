@@ -281,6 +281,32 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
                 frac, dfrac, d, eye[0], eye[1], eye[2], look[0], look[1], look[2]);
 }
 
+/* HEAD FRAMING -- the shot that was never possible. dist_for_size computes the lens distance from a 2.57 m body and
+   floors it at 2.0 m so the camera never enters the cast; at 2.0 m a 40 degree lens covers 1.46 m of height, so a 0.30 m
+   skull is 20% of the frame no matter what `size` says. That is why every "close-up" in this project was a two-shot with
+   a bigger face in it. A close-up is a lens 0.5-0.8 m from a face, which is inside the 2.0 m body floor -- so the floor is
+   the bug, not the framing. This solves the distance from the SKULL's height (0.30 u, the same constant build_face uses),
+   aims at the eyes, and allows the lens in where a real close-up lives. */
+static void cam_head(float mark_x, float mark_z, double ang_deg, double fill, float head_y,
+                     float eye[3], float look[3], float *want)
+{
+    const double skull = 0.30;
+    if (fill < 0.30) fill = 0.30;
+    if (fill > 1.05) fill = 1.05;
+    double d = skull / (2.0 * tan(20.0 * PI / 180.0) * fill);
+    if (d < 0.42) d = 0.42;
+    double a = ang_deg * PI / 180.0;
+    eye[0] = (float)(mark_x + d * sin(a));
+    eye[2] = (float)(mark_z + d * cos(a));
+    eye[1] = head_y + 0.03f;
+    look[0] = mark_x;
+    look[1] = head_y;
+    look[2] = mark_z;
+    *want = (float)fill;
+    if (getenv("WU_FRAMING_DEBUG"))
+        fprintf(stderr, "cam_head fill %.2f -> d %.2f eye (%.2f,%.2f,%.2f)\n", fill, d, eye[0], eye[1], eye[2]);
+}
+
 static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
 {
     /* A DRIFT, NOT A SWING. The first version put every shot on one of six angles spread over 64 degrees, so consecutive
@@ -737,6 +763,9 @@ static Film *film_load(const char *path)
                 q->ang = j_num(sp, "ang", 0.0);
                 q->fov = (float)j_num(sp, "fov", 40.0);
                 q->orbit = (float)j_num(sp, "orbit", 0.0);
+                { const char *fr = j_str(sp, "frame", "");
+                  q->head_frame = (fr && !strcmp(fr, "head")) ? 1 : 0; }
+                q->head_fill = (float)j_num(sp, "fill", 0.75);
                 /* THE GENERIC DOOR, FIRST. props[] is what a document should say: a list of objects, each with a kind
                    and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
                    honest state of the migration and is reported by FILMC_EMIT_DBG. */
@@ -1176,6 +1205,8 @@ static void make_shots(Film *f)
             s->bus = q->bus;
             s->bus_x = q->bus_x;
             s->orbit = q->orbit;
+            s->head_frame = q->head_frame;
+            s->head_fill = q->head_fill;
             s->bus_z = q->bus_z;
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
@@ -1327,6 +1358,9 @@ static void make_shots(Film *f)
                     }
                 } else {
                     cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+                    /* THE HEAD, IF THE SHOT ASKS FOR IT. 1.76 is the skull centre build_body makes at u = 1.0. */
+                    if (q->head_frame)
+                        cam_head(q->mark[0], q->mark[1], q->ang, q->head_fill, 1.76f, s->eye, s->look, &s->want);
                     if (q->has_eye_y && q->eye_y > 0.0f) s->eye[1] = q->eye_y;
                 }
                 /* A TWO-SHOT IS FRAMED ON THE PAIR, NOT ON ONE OF THEM. `"look"` was parsed and then honoured only for
