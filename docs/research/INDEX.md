@@ -80,3 +80,14 @@ experiments on the builder side changed nothing (look point, actor mark, re-auth
 it worse (rotating the camera nudge about the actor instead of the look point) -- so the composition is decided
 in the renderer's staging path (`toon.c` / `toon_lens.h` `toon_shot_cam`), not in the builder. Read those two
 functions next, not `film4_build.py`.
+
+## Harvested source data (link history, read not skimmed)
+
+- `links_all.tsv` — every URL sent across every session (2,442 instances, 1,318 unique), with hit count and session count.
+- `tweets_captured.tsv` — 128 X post bodies (author, id, full text) from `yt-dlp --dump-json`; text only, no media.
+- `web_links_titles.tsv` — 787 fetched non-X URLs with `<title>` and meta description (491 readable).
+- `TWITTER_DIGEST.md` / `LINKS_DIGEST.md` — the same material grouped by theme, with sources named.
+- `raw_thread_links.txt`, `raw_blender_claude_article.txt` — verbatim captures, so a later agent reads the source rather than a summary of it.
+- `SCENE_PLAN.md`, `DIRECTING_ORDER.md`, `BLENDER_PIPELINE_RULES.md`, `REFERENCE_MONTAGE.md` — what the links taught, per link.
+
+Credential-bearing URLs are stripped from every published file.

@@ -1,0 +1,408 @@
+Article
+Conversation
+Semichenko
+@semichenkko
+How to Make 3D in Blender With Claude: Full Setup, 13 Rules and Every Prompt
+7 min read
+
+Claude can now open Blender, read your scene and build a 3D model from one prompt.
+
+Blender's own developers shipped an official connector for it. Claude writes the Python, Blender runs it, and you never touch the viewport.
+
+This guide takes you from zero to your first real model: how to connect the two, when to use Opus 5.5 and when Fable 5.2, the prompts that work, and the 13 rules that stop your models looking like toy robots.
+
+You don't need to know Blender. You need Blender (free), Claude, and the patience to check numbers instead of vibes.
+
+The short version
+Claude can drive Blender 2 ways: live, through an MCP server, or headless, by writing Python that Blender runs with no window
+Anything you could measure with a ruler (props, buildings, vehicles) gets built in pure code - free
+Anything you'd have to sculpt (characters, creatures) comes from a generator, then Claude cleans, rigs and animates it in Blender - free
+The secret isn't the prompt. It's a rules file, a reference you can measure, and a model that checks its own render against the picture
+01. The two ways Claude touches Blender
+
+Live (MCP). Blender stays open, an add-on opens a local port, and Claude sends commands into your running scene. You watch objects appear in the viewport. Best for exploring, fixing a scene, learning.
+
+Headless (scripts). Claude Code writes a Python file and runs Blender in the background with no window. No clicking. Best for repeatable builds - every step is a file you can rerun after any change.
+
+Most good workflows use both: explore live, then freeze what works into scripts.
+
+Proof it works without touching Blender: ハヤシモン built this rainy-night coin laundry (760K views) with Claude Code + Blender MCP and zero manual clicks. The flow from his thread: generate one picture of the finished look in ChatGPT, tell Claude "build this in Blender", go space -> models -> textures, start from grey boxes, then booleans for the drums and cloth simulation for the laundry, and finish with procedural grime (chipped edges, dust, drips) as one shared node group.
+
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+Claude Opus 5.5への指示でBlenderで雰囲気あるコインランドリーの3DCGを作成しました。
+Blenderを手動で操作することなく、すべてプロンプトだけで構築してみました。
+基本的な制作の流れはリプで⬇️
+00:00
+82
+561
+5.4K
+768K
+02. Setup A - the official Blender MCP (recommended)
+
+Blender's own developers shipped an official MCP server through Blender Lab. It's also listed as an official Claude connector.
+
+the official Blender Lab MCP page - read the security warning before you start
+Update to Blender 5.1 or newer
+Open blender.org/lab/mcp-server and install the add-on. If you drag and drop, you do it twice - the first drop adds the Blender Lab repository, the second installs the add-on (and you get update notifications)
+Edit > Preferences > System > turn on Allow Online Access
+Edit > Preferences > Add-ons > MCP > Start MCP Bridge Server. Status should say "Server is running"
+In Claude Desktop: Settings > Extensions, drop the .mcpb file onto the page (don't double-click it), fully restart Claude
+Blender is now an official connector in Claude, made by Blender Lab
+
+Test it with a read-only prompt first:
+
+markdown
+List every object in my open Blender scene with its type and dimensions.
+Take a screenshot of the viewport. Change nothing.
+
+If Claude names your default cube, you're in.
+
+03. Setup B - the community server (older Blender, Cursor, Codex)
+
+The original community project, MCP for Blender, still works and has extras like Poly Haven, Sketchfab and Hunyuan3D hooks.
+
+MCP for Blender - the community server, 35.8K stars on GitHub
+bash
+claude mcp add blender uvx mcp-for-blender
+uvx mcp-for-blender install-addon
+
+Then enable "Interface: MCP for Blender" in Add-ons and press N in the viewport to see the panel.
+
+One trap that burns an hour: the official add-on and the community add-on both use port 9876. Run one, disable the other.
+
+This is the post that made the community server blow up - 1.2M views for a 22-second demo of Claude building geometry from a text prompt:
+
+How To Prompt
+@HowToPrompt__
+Apr 10
+🚨 Someone just connected Claude directly to blender.
+
+you can now build complex 3d models and geometry just by typing a text prompt.
+00:00
+355
+1.3K
+9.6K
+1.2M
+04. Setup C - headless, the way the pros build
+
+Install Claude Code, make one project folder, and put this in CLAUDE.md:
+
+markdown
+# CLAUDE.md
+Run Blender as: blender -b file.blend --python script.py
+Save every step as its own .py file. Never edit a .blend by hand.
+After every build, render a PNG and open it.
+
+On a Mac the binary lives at /Applications/Blender.app/Contents/MacOS/Blender - tell Claude the exact path once and it never asks again.
+
+Why bother with headless if MCP exists? Tokens. A creator who had done 3D for exactly one week wrote up how they got their quality this high (144K views): use the strongest reasoning model you can, get a second chat to review every result, and let the AI run Blender's command line - in their experience it burns fewer tokens than MCP.
+
+AIであそぼ
+@patch2ptach
+Nov 21
+「AI＋Blenderで、どうやってそこまで品質を上げたの？」とご質問いただいたので、備忘録も兼ねてまとめました
+3Dを始めて1週間ほどなので、あくまで「初心者がどう品質を上げたか」という視点です。慣れている方には参考にならないかもしれません…！ Show more
+AIであそぼ
+@patch2ptach
+Nov 19
+ようやく形になってきました！（何か変なところがあれば、助言頂ければと助かります）
+きゃらくる始めて、もう1週間経ちますが、なっかなか進まないです
+もっと激しく動かすと、腕が髪にめり込んだりしますが、ボディはVRoidを使っていますし、大きな問題なしと思って、進めます😆
+00:00
+28
+188
+2.2K
+150K
+05. Opus 5.5 or Fable 5.2?
+
+Opus 5.5 is the workhorse. Fast, cheap enough to loop, great at Python and bpy. Run it for parts, cleanup, rigs, clips.
+
+Fable 5.2 is the director. Use it when the job is long and the risk is drift - a 40-step character pipeline, a whole scene with 200 props, a series where every model must match the same style. Let Fable plan and check, let Opus build.
+
+Rule of thumb: if the task fits in one prompt, Opus. If it needs a plan that survives 3 sessions, Fable.
+
+The best Fable 5.2 example right now did 780K views: give it a 2D floor plan and the client's photos, and it builds a walkable 3D home - Blender with Python for the shell, furniture and textures, three.js for the viewer. The part worth stealing is the critic loop: the builder never grades its own work, a fresh critic that has seen nothing gets the renders next to the real photos and returns at most 5 problems, each with a fix in numbers.
+
+Chris
+@everestchris6
+Nov 10
+claude fable 5.2 is f*cking insane
+
+it can turn 2d blueprints into full 3d walkthroughs that you can tour
+
+these go for $5k to $10k per plan and there's a huge market for them:
+
+> home builders selling homes off plan
+> architects presenting a design to a client
+> interior Show more
+00:00
+215
+640
+7.3K
+787K
+06. Pick the route by the object
+
+Kensei's rule is the best one-liner in AI 3D right now: code for anything you could measure with a ruler, a generator for anything you'd have to sculpt.
+
+Code (free): crates, guns, houses, whole city blocks, furniture, vehicles. Exact sizes, low triangle counts, every part editable by number
+Generator: characters, animals, anything organic. Hunyuan3D on your own GPU (free) or Tripo / Meshy (under $1 per model)
+Blender for everything after the mesh: cleanup, rig, weights, animation, export - free
+
+What went wrong for everyone at first: asking Claude to build a character in code. It comes out as a toy robot every time.
+
+This is what the code route looks like in practice. Claude Code on the left calls Blender tools one script at a time (rig, materials, animation), Blender on the right just shows the result. Nobody touches the viewport.
+
+Claude Code (left) drives Blender 5.2 (right): rig, materials and animation as scripts. frame from @rewind02
+
+And the generator is optional more often than you think. arafune gave Opus 5.5 permission to use Tripo for a full train-station scene - it used it for about 5% and modelled the rest itself, with procedural shaders:
+
+荒船泰廣
+@arafune
+Nov 6
+Blender × Claude Opus 5.5テスト
+かなり素晴らしいクオリティ
+tripoも使用許可したけど、5%くらいしか使ってなくて、ほぼ自分でモデリングしてた
+文字など一部のテクスチャにChatGPT使いつつ、シェーダーもほぼプロシージャルに仕上げてくれてる
+音はHunyuanVideo-Foley
+メイキングも作ってもらった
+00:00
+88
+522
+5.4K
+396K
+07. Give Claude a job description, not a prompt
+
+Nyxera's 3D animals did 562K views, and the trick wasn't the model. It was a file Claude reads before every build: what it should look like, what to check, and one rule above all - nothing gets rendered for real until you say yes.
+
+Here's a starter you can paste into CLAUDE.md:
+
+markdown
+You build 3D models in Blender with Python.
+- Units: metres. Origin at the base centre. Forward is -Y
+- Budget: [2,000] triangles per prop
+- Max 3 materials, flat colours unless I say otherwise
+- Bevel hard edges, apply modifiers before export
+- After every change: render the same view as the reference, side by side with it
+- Max 3 fix rounds, then stop and show me
+- When I correct you, the correction goes into this file
+
+That last line is the one that compounds. Build 5 stops repeating the mistakes of build 1.
+
+08. Make a reference Claude can measure
+
+The number one reason AI props come out as floating boxes: the reference is in perspective. Claude can look at it, but it can't measure it, so it guesses - and every guess is a gap.
+
+Ask any image model for this instead:
+
+markdown
+Orthographic [side] view of [object], perfectly flat, no perspective.
+White background, flat colours, no shadows.
+Same scale as the front and top views. Nothing cropped.
+
+One view per file. If a dimension is missing, give it by hand ("the handle is 4 cm wide").
+
+09. Numbers before geometry
+
+Before a single vertex:
+
+markdown
+Read side.png and front.png. Before modelling anything, write parts.json:
+every part with its start and end along the length in cm, its height,
+width, colour and which part it attaches to.
+Show me the list and wait for my OK.
+
+A wrong number here costs one line. After modelling, it costs a rebuild.
+
+10. One part per prompt, then the render loop
+markdown
+Build part "stock" from parts.json with bmesh in a Blender script.
+Trace its outline from side.png, extrude to its width, bevel.
+Render it next to the reference and list the differences in cm.
+Fix and rerender, max 3 rounds.
+
+Fresh session per part. A whole-prop prompt re-renders everything on every fix and the context fills with images. Simple parts on Sonnet, outlines and joints on Opus.
+
+Then the assembly check: gap between every part and its parent (must be 0), total triangles, bounding size vs parts.json, renders from front, side and 3/4.
+
+11. Measure, don't eyeball
+
+Self-grading lies. A model will tell you its moth looks great while it reads as a white diagram.
+
+So make Claude count:
+
+Proportions: measure the reference first (head = 0.44 of length, jaw = 0.36...) and compare numbers, not vibes. Nyxera's piranha came back as a crocodile until the jaw was measured: 0.52 vs 0.37
+Density: share of dark pixels in the object's bounding box, yours vs the reference. Below 0.8 is a fail
+For props: the gap between parts in mm
+
+Every fix that worked was a sentence with a number in it.
+
+12. Characters - generator in, Blender out
+Turnaround sheet: front, side, back, orthographic, A-pose, empty hands (anything held melts into the mesh)
+Each view in its own slot - a side view in the back slot gives the character a second face
+Clean before any bone: face forward, feet on 0, merge vertices, fix normals, decimate a copy to budget and bake the colour onto it
+Split the shell into parts (head, torso, arms, coat) - generators hand you one fused blob
+Joints from a grid render into joints.json, then bones. Use Mixamo names and Unity maps the rig by itself
+Weights by rules: torso and coat get 0 on arm bones, hands 100% on hand bones. That's what stops clothes stretching when an arm goes up
+Animate on one rest pose, check foot slide and loop seams in numbers, export FBX
+step 4 in action: turnaround in, cape cut free from the suit along 149 seam edges. frame from @0xKense1
+
+Want to skip steps 3-4 by hand? Kensei's follow-up chains open-source tools through Claude Code: one models, one fixes the topology, one unwraps the UVs, one paints the textures.
+
+Kensei
+@0xKense1
+Nov 20
+This is f*cking insane.
+
+you're spending days modeling, cleaning and exporting 3d characters by hand while claude code can drive most of the open source tools that do it for you.
+
+One tool models. One fixes the topology. One unwraps the UVs. One paints the textures. One shrinks Show more
+00:00
+Kensei
+@0xKense1
+Nov 6
+Article
+Create 3D Game Models for Free: Opus 5.5 + Blender + Tripo (15 Steps)
+The people telling you 3D is hard are the same people selling you the course. I made it free. You can make game-ready 3D models in Blender, which is free, with Opus writing the code. Props cost
+59
+235
+2K
+174K
+13. Don't skip this part
+
+The official Blender Lab page says it plainly: the MCP server runs model-generated code in Blender with no guards.
+
+Work on a copy of any .blend you care about
+Commit or back up before every big request
+Keep API keys out of the chat
+If an import "times out", check the scene before retrying - it usually finished, and a retry gives you a duplicate
+When it breaks
+Parts float → the reference was in perspective (08, 09)
+Session limit hit on one prop → one part per prompt (10)
+Toy-robot character → you built organic shapes in code (06)
+Second face on the back of the head → a view in the wrong slot (12)
+Clothes stretch with the arm → coat weighted to arm bones (12)
+"Connection refused" on 9876 → the bridge server isn't running, or two add-ons are fighting for the port (02, 03)
+Credit where it's due
+
+This guide stands on four people who did the hard part in public - go read the originals.
+
+Kensei
+@0xKense1
+Nov 6
+Article
+Create 3D Game Models for Free: Opus 5.5 + Blender + Tripo (15 Steps)
+The people telling you 3D is hard are the same people selling you the course. I made it free. You can make game-ready 3D models in Blender, which is free, with Opus writing the code. Props cost
+15
+151
+1.2K
+706K
+
+What would you build first - a prop in pure code or a character from a sheet?
+
+Nyxera
+@Nyxera0x
+Nov 6
+Article
+How I Turn One Image Into a 3D Simulator That Takes Itself Apart
+I gave Claude a job description instead of a prompt. Now one picture becomes a 3D build in code that Claude checks against the picture and films taking itself apart. Below: the brief, the checklist
+37
+177
+904
+573K
+rewind
+@rewind02
+Oct 14
+Article
+How to Build your own Game in Unity with Claude Opus 5.5 (Full Course)
+From an empty folder to a small game you can play, test and build: connect Opus 5.5 to the Unity Editor, make a level and its rules, add enemies, bring in your own models and sound, and prove it all
+27
+51
+434
+278K
+Movez
+@0xMovez
+Nov 12
+Article
+How to build a $1M AI animation studio with Fable 5.2 + Picsart
+Most people who try to make an AI series end up with one great clip and a stranger with the same name in the next one. They render before they direct. They pay for 1080p before they've seen a draft.
+35
+147
+423
+3.3M
+
+What would you build first - a prop in pure code or a character from a sheet?
+
+Semichenko
+professional ai model referee // dm for collabs
+More Articles
+Join 1,662 followers
+10:09 AM · Nov 25, 2026
+·
+691.8K
+Views
+6
+47
+242
+901
+DataBased
+@HardWarezz
+Nov 29
+Claude can NOT open Blender, read your scene and build a 3D model from one prompt.  
+
+Guy is building assets in Tripo/Meshy and pretending he discovered something.
+
+This is such a non useful workflow. I welcome anyone doing game design right now with AI to point your model to this repo and tell me how it's not clickbait. 
+
+Prove me wrong.
+2
+394
+Leandro
+@leandrotr
+Nov 27
+@grok traduza tudo em um bom português BR e como posso usar em meu projeto com base desse artigo. Explique claramente.
+1
+2
+517
+LEX
+@0xlexlab
+Nov 25
+checking numbers instead of vibes is the whole game with this. my first claude models all looked like toy robots too, bookmarking the 13 rules
+1
+1
+3.1K
+See all the replies
+Continue to X
+Log in or sign up for X
+
+See what’s happening and join the conversation
+
+Continue with phone
+Continue with Apple
+Continue with Google
+Continue with Google
+or
+Log in with username or email
+Relevant people
+Semichenko
+@semichenkko
+Follow
+professional ai model referee // dm for collabs
+What’s happening
+Show more
+Terms
+·
+Privacy
+·
+Cookies
+·
+Accessibility
+·
+US TIDA
+·
+Ads Info
+·
+More
+© 2026 X Corp.
+Scan to get the app

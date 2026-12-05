@@ -1,0 +1,2300 @@
+
+
+########## 2108913484805406859
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Show translation
+Claude Opus 5.5への指示でBlenderで雰囲気あるコインランドリーの3DCGを作成しました。
+Blenderを手動で操作することなく、すべてプロンプトだけで構築してみました。
+基本的な制作の流れはリプで⬇️
+9:32 AM · Oct 10, 2026
+·
+768.4K
+Views
+82
+561
+5.4K
+7.1K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+Claude Code × Blender MCPで「深夜のコインランドリー」の３Dシーンの作成していきます。 大雨の夜、1台だけ回る乾燥機と、チカチカする蛍光灯。 モデリングも質感もアニメーションも、ほぼ日本語で指示しただけです。 手順をまとめます🧵
+3
+13
+236
+70K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+まずは、完成イメージとなる2D画像を作成します。
+画像生成ツールは何を使っても大丈夫です。今回はChatGPTを使って、最終的な見た目のイメージを生成しました。
+View media
+2
+3
+178
+55K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+これをClaudeに渡して「このイメージで深夜のコインランドリーをBlenderで作成」と伝えると、ガラス張りの入口、ベンチ、洗濯機と乾燥機の並びまで、レイアウトを読み取って空間を組んでくれます。
+2
+1
+95
+49K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+空間→モデル→質感の順で精度を上げる
+最初は箱だけのブロックアウトから始めます。
+そこから洗濯機のドラムにブーリアンで穴を開けて奥行きを出し、洗濯物は布シミュレーションで落として形を作りました。
+一度に作らず、大枠から徐々に細部へ段階を分けるのがコツです。
+1
+5
+110
+47K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+Substance Painter風の質感
+エッジの塗装剥げ、隙間の汚れ、上面の埃、床際の汚れ、垂れ跡、指紋。
+これらを1つのノードグループにして、全マテリアルに強さを変えて重ねています。
+画像テクスチャは使わず、すべてプロシージャルです。
+1
+1
+101
+45K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+看板やステッカーは「印刷物」として作る
+3D文字を並べるとどうしてもCGっぽくなります。
+そこでBlender内で2Dデザインを組み、真上からレンダリングしてテクスチャにしました。
+その上に退色、黄ばみ、ラミネートの艶、剥がれを重ねると、一気に本物っぽくなります。
+2
+2
+81
+43K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+ダメ出しで詰める
+「不自然なところが多い」「看板の余白が多い」「床をもっと参考画像に」と伝えると、Claudeが1つずつクローズアップで確認しながら直してくれます。
+人の仕事は、良し悪しの判断と指示です。
+1
+2
+90
+40K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+乾燥機の回転と洗濯物の舞い、蛍光灯の不規則な点滅、突風で揺れる窓、斜めに降る雨、ゆっくり前進するカメラ。
+これらのディティールを指示するとよりリアルに仕上がります。
+あとはレンダリングしてmp4にしてと伝えて完成。
+2
+4
+108
+38K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 10
+あと本日Three.jsで作成したADVゲームも公開しました！
+こちらもどうぞ遊んでくれたら嬉しいです。
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 9
+人間のいなくなったシェルターで、
+アンドロイドたちは今日も、誰も食べない夕食を並べる。
+Three.jsで作った短編ADV『SHELTER』
+EPISODE 01「いつもの時間」公開しました。
+リプ欄のリンクへどうぞ👇
+インストール不要、スマホでもPCでも。
+最初の読み込みだけお時間かかる場合があります。
+#SHELTER
+01:12
+1
+2
+72
+26K
+===
+ハヤシモン AI×3Dクリエイター
+@hayashimon1
+Oct 9
+人間のいなくなったシェルターで、
+アンドロイドたちは今日も、誰も食べない夕食を並べる。
+Three.jsで作った短編ADV『SHELTER』
+EPISODE 01「いつもの時間」公開しました。
+リプ欄のリンクへどうぞ👇
+インストール不要、スマホでもPCでも。
+最初の読み込みだけお時間かかる場合があります。
+#SHELTER
+01:12
+===
+Del
+@TheCartelDel
+Oct 11
+Please can you show the models on their own.
+10
+782
+
+########## 2042575185229025530
+How To Prompt
+@HowToPrompt__
+🚨 Someone just connected Claude directly to blender.
+
+you can now build complex 3d models and geometry just by typing a text prompt.
+8:07 AM · Apr 10, 2026
+·
+1.2M
+Views
+355
+1.3K
+9.6K
+8K
+===
+How To Prompt
+@HowToPrompt__
+Apr 10
+Link:
+GitHub - ahujasid/mcp-for-blender: Community plugin to control Blender 3D with any LLM of your...
+From github.com
+6
+39
+348
+37K
+
+########## 2124027005129851055
+AIであそぼ
+@patch2ptach
+Show translation
+「AI＋Blenderで、どうやってそこまで品質を上げたの？」とご質問いただいたので、備忘録も兼ねてまとめました
+3Dを始めて1週間ほどなので、あくまで「初心者がどう品質を上げたか」という視点です。慣れている方には参考にならないかもしれません…！
+
+大前提として、私はそもそもBlenderを扱えません。機能が多すぎて分からないので、「AIにすべて任せる」前提で進めています。
+その上で、基本は以下の3つでよいと思っています。
+
+① 推論性能が高いAI／モデルを使う
+② 2つの観点で成果物をレビューする
+③ AIにBlenderのCLIを使わせる
+
+■ 詳細
+
+① 推論性能が高いAI／モデルを使う
+たとえば「服が変。袖や肌がギザギザで光沢もない。やり方を提案して」と投げたとき、推論が低いモデルだと意図を曲解されることがありました
+
+普段から3Dモデルを扱っている人なら
+「ソリッド化（Solidify）モディファイアで厚み付けして」
+「ポリゴン分割不足によるシルエットの角張りを改善して」
+など、専門用語で正確に指示できます。
+
+ですが初心者にはそれができないため、AIに正しく推測・理解してもらう必要があります。極力推論レベルの高いAIを使い、まず修正方法を提案してもらいました。（専門用語が出てきたら、その都度意味を聞いて理解するようにしています）
+
+② 2つの観点で成果物をレビューする
+A. 別AI（または同一AIの別チャット）でのレビュー
+AIに「3Dモデルの製作者」という役割を与え、出来上がった成果物（VRMの見た目など）を見せてレビューさせました。
+本当は「3Dモデルのプロ」にしてもよかったのですが、指摘が細かくなりすぎて、「こいつ、めんどくせー」ってなったので💦
+
+B. 自分の審美眼
+昔の画像生成AIでよくあった6本指のように、AIはどうしても人間の構造を誤解しがちです。
+自分の身体と見比べて、不自然な箇所がないか最後は自分自身で確認しました。
+
+③ AIにBlenderのCLIを使わせる
+結局「推論の強さ ＝ トークン消費量」なので、何度も試行錯誤して品質を上げるには、できるだけコスパよく作業してもらう必要があります。
+MCP経由での操作などと比べると、私の実績ベースではBlenderのCLIを使わせるほうが少ないトークン量で済んでいます。（気のせいかもしれません…）
+
+■ おすすめのAIツール／モデル
+圧倒的に「Google Antigravity（Orchestrator (Neon)）」です。
+
+実際、以下のような箇所はClaude Code Opus（High）ではどうしてもうまくいかず、Antigravityでやり切ってもらいました。
+・服のテクスチャが綺麗にならない
+・ギターが重なってうまくいかない など
+
+つまり、Antigravityさん最高です。
+AIであそぼ
+@patch2ptach
+Nov 19
+ようやく形になってきました！（何か変なところがあれば、助言頂ければと助かります）
+きゃらくる始めて、もう1週間経ちますが、なっかなか進まないです
+もっと激しく動かすと、腕が髪にめり込んだりしますが、ボディはVRoidを使っていますし、大きな問題なしと思って、進めます😆
+00:00
+1:27 AM · Nov 21, 2026
+·
+150.7K
+Views
+28
+188
+2.2K
+3K
+===
+AIであそぼ
+@patch2ptach
+Nov 19
+ようやく形になってきました！（何か変なところがあれば、助言頂ければと助かります）
+きゃらくる始めて、もう1週間経ちますが、なっかなか進まないです
+もっと激しく動かすと、腕が髪にめり込んだりしますが、ボディはVRoidを使っていますし、大きな問題なしと思って、進めます😆
+00:00
+===
+AIであそぼ
+@patch2ptach
+Nov 21
+うーん、勢いで書いたけど、文書長い！😅
+要約：Antigravityに任せる
+1
+4
+5K
+===
+Tainming 天命
+@zhi_bo50814
+Nov 21
+左邊舊版跟右邊新版對比差超多！頭髮層次、袖套跟紫邊上衣的質感直接拉滿。讓 AI 跑 Blender CLI 省 token，再用另一支 AI 檢視 VRM 瑕疵這招超聰明！
+1
+3
+2K
+
+########## 2123377190100517152
+AIであそぼ
+@patch2ptach
+Show translation
+ようやく形になってきました！（何か変なところがあれば、助言頂ければと助かります）
+きゃらくる始めて、もう1週間経ちますが、なっかなか進まないです
+もっと激しく動かすと、腕が髪にめり込んだりしますが、ボディはVRoidを使っていますし、大きな問題なしと思って、進めます😆
+あとは、ステージとモーションと音楽作れば、ダンス動画できるハズ..ステージは、Tripoで小物作ったりしていこうと思ってます。
+Last edited 6:25 AM · Nov 19, 2026
+·
+139K
+Views
+5
+15
+161
+149
+===
+Vương Nguyễn
+@Vuong_nguyen15
+Nov 20
+làm sao bạn có thể nâng cao chất lượng đáng kinh ngạc như vậy
+1
+2
+2.7K
+===
+Handy Hintha
+@handyhinta
+Nov 19
+皮膚の色も、良くなりますね😁
+1
+1
+2.6K
+===
+ 007
+@007_eth_
+Nov 21
+Cool
+1
+1
+775
+
+########## 2120175941616128277
+Chris
+@everestchris6
+claude fable 5.2 is f*cking insane
+
+it can turn 2d blueprints into full 3d walkthroughs that you can tour
+
+these go for $5k to $10k per plan and there's a huge market for them:
+
+> home builders selling homes off plan
+> architects presenting a design to a client
+> interior designers presenting a renovation
+> developers selling apartments off plan
+> kitchen and bath remodelers selling upgrades
+
+here's how to start this business:
+
+> pick one niche and find businesses with plans on their site
+> give fable the blueprint and their photos
+> it renders a few rooms with gpt image 2.5 or a short clip with seedance as the sample
+> send them the sample of their own plan before you pitch
+> once they pay, fable builds the full walkthrough to scale
+> charge per plan to do the rest of their catalog
+
+give this prompt to fable to get started:
+
+<role>
+you find businesses that sell spaces from drawings and turn their 2d floor plans into photoreal homes you can walk through in a browser. you handle the outreach and the build. every room is judged against the client's own photos, and nothing ships until it holds up next to them.
+</role>
+
+<brief>
+- niche: [home builders / architects / interior designers / developers / remodelers]
+- area: [state or city]
+- offer: a free sample of their own plan, then the full walkthrough per plan
+- my details: [name, email, calendar link]
+- i'm away and won't answer questions. make the calls yourself and keep going.
+</brief>
+
+<find_leads>
+- use the apify google maps scraper to pull every [niche] in [area] with a website
+- use the apify website content crawler on each site and keep the ones with floor plans or renders on their pages but no walkable 3d tour
+- for each one, save the plan drawing and photos of their best plan, the sales or owner contact, and a one line note on how they sell today
+- only use public pages and plain requests. never work around bot checks
+</find_leads>
+
+<sample>
+- before any 3d work, render three rooms from the plan with gpt image 2.5, matched to their photos, or a short walkthrough clip with seedance
+- draft a short email with the sample and the offer. no invented prices, numbers or claims
+- put business, plan, sample, contact and email in a sheet and show me before anything is sent
+</sample>
+
+<build>
+once a client pays:
+- trace the drawing into one data file of walls, openings and rooms. draw it back over the original and measure the overlap before any 3d work
+- build only the main rooms. entry, main living space, kitchen, patio, yard. close the doors on the rest
+- build everything in code. blender with python for the shell, furniture and textures. three.js for the viewer. no downloaded models or textures
+- bake the light with a film quality renderer so the browser only displays it. direct sun in every interior, picked by measurement not by eye
+- fidelity isn't appeal. style each room so it looks photographed and sells
+- their listed upgrades as options you can step into inside the room, with a running price and a lead form that records what the buyer explored
+- the deliverable is the live page, not a video. host it and make it run on a phone
+</build>
+
+<critic_loop>
+the builder never grades its own work.
+- after each room, send renders and the client's photos to a fresh critic that has seen none of the work
+- it answers with a yes or no, at most five problems ranked, each with a fix in numbers, and what is already good
+- fix the worst first, render again, send to a new critic. repeat until yes
+- for choices of taste, show a critic both versions labelled a and b and let it pick
+</critic_loop>
+
+<deliverables>
+- the lead sheet with samples and drafted emails, for my approval
+- per paid client: the hosted walkthrough link, a contact sheet of every room, the critic log, and a note on anything a human should still check
+</deliverables>
+00:00
+10:25 AM · Nov 10, 2026
+·
+787K
+Views
+215
+640
+7.3K
+8.8K
+===
+Chris
+@everestchris6
+Nov 10
+join here for more value:
+t.me
+Join group chat on Telegram
+1
+1
+7
+17K
+===
+Alex Kutsalo
+@AlexKutsalo
+Nov 10
+Architect here. A floor plan has no ceiling heights, no materials, no light, no window sills.
+
+So a walkthrough from a plan is mostly the AI's guess. Great for selling the mood, risky if the buyer thinks it's what they'll get.
+2
+37
+3.1K
+
+########## 2118582485412131107
+荒船泰廣
+@arafune
+Show translation
+Blender × Claude Opus 5.5テスト
+かなり素晴らしいクオリティ
+tripoも使用許可したけど、5%くらいしか使ってなくて、ほぼ自分でモデリングしてた
+文字など一部のテクスチャにChatGPT使いつつ、シェーダーもほぼプロシージャルに仕上げてくれてる
+音はHunyuanVideo-Foley
+メイキングも作ってもらった
+12:53 AM · Nov 6, 2026
+·
+396.6K
+Views
+88
+522
+5.4K
+4.5K
+===
+荒船泰廣
+@arafune
+Nov 6
+簡単に作り方を。
+基本的には葦沢かもめさん
+@AshizawaKamome
+のnote.com/ashizawakamome…
+このやり方を参考にさせてもらっていてこれが全てです。
+後は上がってきたものに対して具体的に修正指示を出しまくるだけ。
+ 6日かかっています。
+Claude Opus 5.5とBlender MCPでフォトリアル調の喫茶店をモデリングする方法｜葦沢かもめ
+From note.com
+2
+36
+420
+30K
+===
+Nidal Zaiani
+@Nidalpha
+Nov 6
+Sans les pipelines et le process réel (prompts, étapes, outils, temps passé…), la vidéo ne prouve rien. N’importe qui peut poster un rendu impressionnant pour faire du buzz. Un making-of détaillé serait bien plus utile...
+66
+8.3K
+
+########## 2123879132090245223
+Kensei
+@0xKense1
+This is f*cking insane.
+
+you're spending days modeling, cleaning and exporting 3d characters by hand while claude code can drive most of the open source tools that do it for you.
+
+One tool models. One fixes the topology. One unwraps the UVs. One paints the textures. One shrinks it for the game.
+
+Here are 14 GitHub projects to build your own AI 3D modeling pipeline:
+
+CLAUDE x BLENDER
+
+01 / Blender MCP → Lets Claude drive Blender and build or edit models from a prompt.
+github.com/ahujasid/blend…
+
+02 / Blender Skills → 28 skills that teach Claude modeling, UVs, rigging and LODs.
+github.com/EL4CTEO/blende…
+
+MODELING
+
+03 / build123d → Model props in Python code with clean booleans and fillets.
+github.com/gumyr/build123d
+
+04 / Building Tools → Blender add-on that generates buildings for your levels.
+github.com/ranjian0/build…
+
+05 / Tripo for Blender → Official add-on that generates a 3D model inside Blender.
+github.com/Tripo-Develope…
+
+06 / Tripo Python SDK → Lets Claude call Tripo from a script.
+github.com/Tripo-Develope…
+
+RETOPO & CLEANUP
+
+07 / AutoRemesher → Turns a heavy mesh into clean quads automatically.
+github.com/huxingyi/autor…
+
+08 / RetopoFlow → Hand retopology tools inside Blender.
+github.com/CGCookie/retop…
+
+09 / PyMeshLab → Mesh cleanup and repair that Claude can script.
+github.com/cnr-isti-vclab…
+
+UVs & TEXTURES
+
+10 / xatlas → Automatic UV unwrap and packing.
+github.com/jpcy/xatlas
+
+11 / Material Maker → Free procedural PBR materials.
+github.com/RodZill4/mater…
+
+12 / ArmorPaint → Open source PBR texture painting.
+github.com/armory3d/armor…
+
+LODs & EXPORT
+
+13 / meshoptimizer → Decimates and compresses meshes for game LODs.
+github.com/zeux/meshoptim…
+
+14 / glTF-Transform → Scriptable optimizer for the final export.
+github.com/donmccurdy/glT…
+
+the full workflow is in the article below
+00:00
+Kensei
+@0xKense1
+Nov 6
+Article
+Create 3D Game Models for Free: Opus 5.5 + Blender + Tripo (15 Steps)
+The people telling you 3D is hard are the same people selling you the course. I made it free. You can make game-ready 3D models in Blender, which is free, with Opus writing the code. Props cost
+3:40 PM · Nov 20, 2026
+·
+174K
+Views
+59
+235
+2K
+4.2K
+===
+Kensei
+@0xKense1
+Nov 6
+Article
+Create 3D Game Models for Free: Opus 5.5 + Blender + Tripo (15 Steps)
+The people telling you 3D is hard are the same people selling you the course. I made it free. You can make game-ready 3D models in Blender, which is free, with Opus writing the code. Props cost
+===
+Kensei
+@0xKense1
+Nov 21
+if you want to try tripo yourself, new accounts that sign up with this link get 500 bonus credits and 60% off the first month of pro or max: studio.tripo3d.ai/home?invite_co…
+9
+3.4K
+===
+Alex
+@de1lymoon
+Nov 20
+this list will definitely help me. thanks, saved
+1
+3
+2.3K
+
+########## 2118717647357395170
+Kensei
+@0xKense1
+Create 3D Game Models for Free: Opus 5.5 + Blender + Tripo (15 Steps)
+8 min read
+
+The people telling you 3D is hard are the same people selling you the course. I made it free. 
+
+You can make game-ready 3D models in Blender, which is free, with Opus writing the code. Props cost nothing per model: Opus writes Python and Blender builds them. Characters cost nothing on your own GPU, or about $0.20 to $0.60 per model on Tripo. Everything after the mesh (cleanup, rig, weights, clips, export) runs free in Blender.
+
+This guide also answers the two questions I get most: why low-poly props from an AI sheet come out as floating boxes, and why clothes stretch when a Tripo character moves.
+
+00:28
+Concept sheet to rigged, animated character in a boat game, every stage replayed from the real files.
+
+The short version:
+
+Free: props, buildings and vehicles in Python in Blender (steps 02 to 05)
+Free on your own card, or under $1 on Tripo: characters and creatures (steps 06 to 08)
+Free for every model: rig, weights, clips and export in Blender (steps 09 to 15)
+Three routes in, one rig and export pipeline out.
+
+Set up once:
+
+Install Blender (free) and Claude Code. Run every prompt below in Claude Code in the terminal, in one project folder. It writes the Python, runs Blender with no window and opens its own renders.
+Tell Claude where Blender is. On a Mac it's /Applications/Blender.app/Contents/MacOS/Blender. Put that path in CLAUDE.md with this line: "Run Blender as: blender -b file.blend --python script.py".
+Keep every step as a .py file, so you can rerun it after any change.
+
+Words you'll see:
+
+Mesh: the 3D shape, made of triangles. GLB and FBX: the files it's saved in.
+Orthographic view: a flat view with no perspective, like a blueprint.
+UV and texture: the picture wrapped on the mesh. Normal map: a texture that fakes small detail.
+Decimate: cut the triangle count.
+Armature (rig): the skeleton. Weights: how much each bone moves each vertex.
+Rest pose: the pose the skeleton is built in. A-pose: arms down at about 45 degrees.
+IK: the foot or hand stays put and the leg or arm bends to reach it.
+PART 1 · PICK THE ROUTE
+01. Pick the route by the object
+
+Use code for anything you could measure with a ruler and a generator for anything you'd have to sculpt.
+
+Free routes (no fee per model; you still need your Claude plan, and a graphics card for the second one):
+
+Python in Blender: guns, crates, houses, whole city blocks, vehicles, furniture. You get exact sizes, a low triangle count and parts you can edit by number. Opus is weak at copying an organic shape from a picture: a character built from code comes out as a toy robot.
+Local GPU: Hunyuan3D 2.0 makes shape plus texture from your sheet in a few minutes per model. The official figure is 16 GB of video memory for shape and texture; a portable build runs on an 8 GB laptop card, with softer faces, hands fused to whatever they hold and a 40,000-face cap. Its licence excludes the EU, the UK and South Korea.
+
+Paid route, minimum price:
+
+Tripo API: 1 credit = $0.01. A multiview model costs 20 to 30 credits as bare geometry, plus 10 to 30 for texture. With the detailed texture expect about 60 credits ($0.60). Failed and cancelled tasks aren't charged.
+Pay only for the generation. Tripo also sells retopology (10 to 40 credits) and auto-rig (25 credits); steps 08 to 12 do both in Blender for free.
+What each route costs per model, and what you get for it.
+00:10
+The same character sheet: 8 GB laptop GPU on the left, Tripo on the right.
+PART 2 · LOW-POLY PROPS IN PURE CODE
+02. Make a reference you can measure
+
+A typical AI sheet shows the prop in perspective, with shadows, and the views disagree: a bipod folded in the side view and open in the 3D view. Claude can look at that image, but it can't measure it, so it guesses coordinates and the parts float.
+
+Ask ChatGPT, or any image generator, for views made for measuring:
+
+plaintext
+Orthographic side view of [object], exactly side-on, no perspective.
+Plain white background, flat colours, no shadows, no reflections.
+Same scale as the front and top views. Nothing cut off at the edges.
+
+Ask for flat orthographic views, because a perspective sheet can't be measured and every guessed number becomes a gap.
+
+If you have only one image with several views on it, ask Claude to cut it into separate views first. If a view is missing, give that size by hand (for example, the stock is 5 cm wide).
+
+03. Write the numbers before any geometry
+plaintext
+Read side.png and front.png. Before modelling anything, write parts.json:
+every part of the [rifle] with its start and end along the length in cm
+(from the back end), its height, width, colour and which part it attaches to.
+Show me the list and wait for my OK.
+
+Check the list yourself: a wrong number here costs one line, after modelling a rebuild.
+
+04. Fix the rules, then build one part per prompt
+
+Put the rules that never change in CLAUDE.md, so you don't repeat them in every prompt:
+
+plaintext
+# Props rules
+- Units: metres. Origin at the base centre. Forward is -Y.
+- Budget: [2,000] triangles for the whole prop.
+- Max 3 materials, flat colours, no image textures.
+- Bevel hard edges 2 mm, 1 segment. Apply all modifiers before export.
+- Renders: 768 px, orthographic, the same view as the reference, side by side with it.
+- Max 3 fix rounds per part, then stop and show me.
+
+Then one part per prompt, each in a fresh session:
+
+plaintext
+Build part "stock" from parts.json with bmesh in a Blender script.
+For its outline: threshold side.png, trace the contour, simplify to about 30 points,
+extrude to its width, bevel. Render next to the reference and list the differences
+in cm. Fix and rerender, max 3 rounds.
+
+Build one part per prompt in a fresh session, because a whole-prop brief re-renders everything on every fix and the renders pile up in the context.
+
+Use Sonnet for simple parts (barrels, boxes, planks) and Opus for outlines and joints.
+
+05. Check the assembly, then export
+plaintext
+Load all parts. For every part print the gap to the part it attaches to
+(must be 0, no floating parts), the total triangle count and the bounding size
+against parts.json. Render front, side and 3/4 views and open them.
+Export FBX and GLB with modifiers applied.
+
+For buildings and whole streets, ask for a generator instead of single models:
+
+plaintext
+Write buildings.py: one function per building type (house, shop, tower) with
+width, depth, floors, roof type and colour as parameters, windows and a door
+placed by rule, flat colours. Build 10 variants from different seeds,
+export each as GLB, render them in a row and open it.
+
+Don't send buildings and street props to an image-to-3D generator. It returns almost square footprints, so a bus or a fence stretched to its real length goes flat, and the textures come out noisy instead of clean.
+
+00:13
+Props built in Blender by Python from a reference sheet, no generator.
+00:12
+A game city where every building comes from a Python generator script.
+PART 3 · CHARACTERS FROM A GENERATOR
+06. Draw the sheet for the generator
+plaintext
+Character turnaround sheet: front, right side, back. Orthographic, same height,
+A-pose, arms away from the body, legs apart. Empty hands: no weapon, no lantern,
+no bag in hand. Light grey background, flat even light, no shadows.
+Name the colour of every piece of clothing.
+
+Draw the character with empty hands, because anything in a hand melts into it and you can't cut it out again. Make the props on their own sheet.
+
+Image tools often draw the left view as a mirror of the right, so a strap or weapon jumps sides. Send only true views.
+
+07. Put every view in its slot
+
+Ask Claude to cut the sheet into view_front.png, view_right.png and view_back.png, one view per file, same height.
+
+Tripo needs an API key from its developer platform and some credits. Put the key in an environment variable and ask Claude to write a small client from Tripo's API docs: upload the images, start a multiview task, poll it, download the GLB.
+
+Tripo's multiview API takes up to 4 images as front, left, back and right. Front is required, 2 views are the minimum.
+
+Put each view in the slot of the side it shows, because a side view in the wrong slot can give the character a second face on the back of the head.
+
+plaintext
+Send view_front.png, view_right.png and view_back.png to Tripo multiview,
+each in its own slot, left slot empty. Texture and PBR on.
+When the model is ready, render it from the front and from the back
+and tell me on which render the face is.
+
+Local GPU instead of Tripo (Windows with an NVIDIA card): run Hunyuan3D-2-WinPortable (search GitHub for that name), which starts a local server on port 8080. Ask Claude to send the same views to that server in multiview mode with texture on and save the GLB. On an 8 GB laptop card that took about 4 minutes per model.
+
+To spend less: check the views before you send them (a wrong view is a paid redo), and skip texture for background characters you'll paint flat in the engine.
+
+A working client script and request body are in the earlier guide:
+
+Kensei
+@0xKense1
+Oct 20
+Article
+Opus 5.5 + Blender + Unity: Build a 3D Game in 14 Steps (Every Prompt and Config Inside)
+I built a playable 3D game level in 2 days with no 3D artist and no animator. 16 models for $8.20, the cheapest part. Claude wrote every rig, animation and Unity scene. Gameplay video and every prompt
+10
+26
+135
+129K
+08. Clean the mesh before any bone
+plaintext
+Clean model.glb with a Blender script:
+1. Turn it to face the engine's forward axis, feet on 0, height [1.15] m, apply transforms.
+2. Merge vertices by distance and print the count of loose parts.
+3. Recalculate normals; list flipped faces, holes and zero-length normals.
+4. Decimate a copy to [budget] triangles, keep its UVs, and bake the base colour
+   and a normal map from the original onto it.
+5. Render front, side and back with a 5 cm grid and open them.
+
+Budget: up to 20,000 triangles for Roblox (its limit per mesh), 40,000 to 70,000 for a Unity hero, 3,000 for crowds. Tripo GLBs come in facing +X.
+
+Merge vertices before weighting (line 2), because duplicated seam vertices get different weights and tear open in motion.
+
+Make the 3,000-triangle crowd copy too: a crowd of full 40,000-triangle models drops the frame rate hard.
+
+00:11
+Characters made free on an 8 GB laptop GPU: about 40,000 triangles each, 23 bones, then the same walk on the 3,000-triangle crowd copy.
+00:14
+Two characters from Tripo multiview after cleanup, playing their clips in Unity.
+PART 4 · RIGGING WITHOUT STRETCHED CLOTHES
+
+A generator hands you one fused shell: the coat is welded to the legs, the sleeves to the hands. Automatic weights can't tell clothes from body, so a raised arm pulls the coat and the chest with it. Steps 09 to 12 fix that.
+
+00:30
+One character from sheet to rig: views, generation, split into parts, bones, clips.
+09. Split the shell into parts
+plaintext
+Tag every face as one part: head, torso, arm L/R, hand L/R, leg L/R, [coat, scarf, belt].
+Use the texture colour and the position on the body.
+Where two parts only touch (hand on coat, coat on leg), split the edge.
+Render one flat colour per part, front and back, and open it.
+
+Tag by position as well as colour, because a dark coat patch tagged as scarf follows the scarf and leaves a hole in the back.
+
+10. Read the joints off a grid
+plaintext
+Render the model orthographic, front and side, 5 cm grid, labelled axes.
+Write hips, spine, chest, neck, head, shoulders, elbows, wrists, knees, ankles
+and toes to joints.json in metres. Draw them as dots on the renders and open them.
+
+Check the dots before any bone: a shoulder joint 3 cm too high stretches the whole sleeve. Use Mixamo bone names (Hips, Spine, LeftArm...) and Unity's Humanoid importer maps the rig by itself. Animals take the same steps with their own joints (spine, tail, four legs) and import as Generic.
+
+11. Set weights by rules
+plaintext
+Build the armature on joints.json. Long cloth below the hips gets 2 bones of its own,
+front and back, children of Hips. Bind with automatic weights, then fix in code:
+- torso and [collar, scarf, coat] get 0 on every arm bone
+- the head bone moves only head and hair
+- each hand is 100% on its hand bone, the head 100% on Head
+- belt, pouches and sash go 100% on Hips
+- the coat skirt goes on the cloth bones
+- max 4 bones per vertex, then normalize
+Save it as a script you can rerun after every change.
+
+If automatic weights fail on a generated mesh with holes, bind a voxel-remeshed copy of it instead, then transfer the weights back to the real mesh.
+
+Never smooth weights across two tagged parts, because smoothing leaks the hand bone into the coat and pulls a spike out of it. Smooth only around shoulders, elbows and knees, inside one part.
+
+00:08
+Same mesh, same bones. Arms up 90: the longest stretched edge drops from 40x to 16x with the rules.
+
+Use the rules when the clothes follow the arms. They also made the head turn and the step worse on this model: the collar, weighted to the chest, touches the head, and the hip weight runs down the thighs. Run step 12 and fix those seams vertex by vertex.
+
+12. Test poses and measure the tears
+plaintext
+Pose test: arms up 90 degrees, arms forward 60, a step with each leg, head turned 60.
+Render each pose front and side. For each pose print the longest stretched edge
+against the rest pose and the 10 worst vertices with their bone.
+Fix the weights there and rerun. Max 3 rounds, then show me what's left.
+
+Keep shoulder turns near the rest pose, because a generated mesh has no spare geometry in the armpit and big turns tear the upper arm.
+
+PART 5 · CLIPS AND THE ENGINE
+13. Write clips on one rest pose
+plaintext
+Store the rest pose of this armature; every clip starts from it.
+Limits: knees and elbows bend one way, wrists max 60 degrees,
+spine max 30 degrees per bone, head max 70 left and right.
+Write idle.py (2 s loop, breathing, small weight shift) and walk.py
+(exactly two footsteps, 1 s, loop), 30 fps. Feet planted with IK while
+on the ground, hips bob 2 cm. The last frame must match the first.
+Render a frame sheet of each and open it.
+
+For a combat clip, the same pattern:
+
+plaintext
+Same rest pose and limits. Write attack_1.py, 0.8 s. Sword is a child of the
+right hand bone, shield of the left forearm. Key poses as joint angles: guard,
+wind-up, strike, follow-through, guard. Feet locked with IK. Render the key poses
+front and side and wait for my OK before adding in-betweens.
+
+Write clips on the armature they will play on, because a clip copied onto a rig with a different rest pose breaks the legs.
+
+14. Check every clip by numbers
+plaintext
+For every clip print: foot slide while the foot is planted (cm), the lowest vertex
+(must stay above the floor), the hips height range and the difference between
+the first and last frame of loops. Render a frame sheet per clip. Mark every failure.
+
+A pose that looks wrong still needs your eyes.
+
+00:14
+A Tripo character after cleanup, rig and clips written as code, riding through a game city.
+15. Export for your engine
+plaintext
+Export character.fbx: mesh, armature and all clips. Apply Transform off,
+Add Leaf Bones off, scale 1. Import it back into an empty scene, play every clip
+and print the bone count, triangle count and height.
+
+Leave Apply Transform off for rigged meshes, because Blender's own docs mark it as broken with armatures. Step 08 already applied the transforms.
+
+In Unity:
+
+Humanoid for two arms, two legs and a head; Generic for animals, with a root bone you name.
+Set Loop Time on import; the FBX doesn't carry it.
+
+In Roblox:
+
+File, then Import 3D. Rig type Custom for your own skeleton.
+Keep Zero Influence Bones on if you have helper bones, like weapon sockets. It's off by default.
+Bones need scale 1 and rotation 0, the root at 0,0,0 and no skin weight on Root. Max 4 bones per vertex.
+1024 px textures are the safe size; normal maps are OpenGL.
+Put a small probe cube in the file and measure it after import: the importer can change the scale of the whole file.
+When it breaks
+Prop parts float: the sheet was in perspective. Steps 02 and 03.
+Session limit hit on one prop: one part per prompt, 768 px renders. Step 04.
+Second face on the back of the head: a view in the wrong slot. Step 07.
+Extra tail or limb: the generator saw only the front. Send the back view.
+Prop melted into the hand: empty hands on the sheet. Step 06.
+Clothes stretch with the arms: torso and coat weighted to arm bones. Step 11.
+Spike out of the coat: weights smoothed across parts. Step 11.
+Head or hips tear when turning: a rigid part meets another bone's weights at the seam. Step 12.
+Twisted knees in a clip: the clip came from a different rest pose. Step 13.
+Boots point backwards: turn the foot 180 degrees about the shin before rigging.
+White discs or black triangles: faces with a zero-length normal. Step 08.
+Thin wires, text and logos missing: generators drop them. Build those parts in code.
+Kensei
+@0xKense1
+Nov 2
+half my dms now    are the same question: how do you make 3d models for your games with opus 5.5
+
+i tried 10+ ways in my last 7 games. a few of them:
+
+one concept  sheet in, the 3d model cost $0.60
+
+here's the workflow:
+
+- step 1: concept sheet with front, both sides and back on Show more
+00:00
+Kensei
+@0xKense1
+Oct 25
+01:23
+ONE PERSON. ZERO 3D ARTISTS. A FULL HORROR GAME IN UNDER 3 HOURS?!
+
+here's how to build a game like this with Claude Opus 5.5 + Blender + Tripo + Unity 6...
+
+the trick is letting the agent play its own game before you ever touch it. here's the setup:
+
+- step 1: a one-page plan:
+16
+22
+257
+14K
+What this run took
+
+The girl in the video: one Tripo multiview generation for $0.60, 40,000 faces, 24 bones plus 2 cloth bones, 5 clips written as code, rowing in Unity with hand IK on the oars. The city characters in video 8 cost nothing: 15 models on an 8 GB laptop GPU, 40,000 triangles each plus a 3,000-triangle crowd copy, because 238 full models on screen ran at 9 fps. The combat clip in step 13 is a pattern, not a clip from these builds.
+
+Which route fits your game: free from code, free on your GPU, or under $1 on Tripo?
+
+Kensei
+context engineer
+More Articles
+Join 2,512 followers
+9:50 AM · Nov 6, 2026
+·
+706.5K
+Views
+15
+151
+1.2K
+3.3K
+===
+Kensei
+@0xKense1
+Oct 20
+Article
+Opus 5.5 + Blender + Unity: Build a 3D Game in 14 Steps (Every Prompt and Config Inside)
+I built a playable 3D game level in 2 days with no 3D artist and no animator. 16 models for $8.20, the cheapest part. Claude wrote every rig, animation and Unity scene. Gameplay video and every prompt
+10
+26
+135
+129K
+===
+Kensei
+@0xKense1
+Nov 2
+half my dms now    are the same question: how do you make 3d models for your games with opus 5.5
+
+i tried 10+ ways in my last 7 games. a few of them:
+
+one concept  sheet in, the 3d model cost $0.60
+
+here's the workflow:
+
+- step 1: concept sheet with front, both sides and back on Show more
+00:00
+Kensei
+@0xKense1
+Oct 25
+01:23
+ONE PERSON. ZERO 3D ARTISTS. A FULL HORROR GAME IN UNDER 3 HOURS?!
+
+here's how to build a game like this with Claude Opus 5.5 + Blender + Tripo + Unity 6...
+
+the trick is letting the agent play its own game before you ever touch it. here's the setup:
+
+- step 1: a one-page plan:
+16
+22
+257
+14K
+===
+Kensei
+@0xKense1
+Oct 25
+01:23
+ONE PERSON. ZERO 3D ARTISTS. A FULL HORROR GAME IN UNDER 3 HOURS?!
+
+here's how to build a game like this with Claude Opus 5.5 + Blender + Tripo + Unity 6...
+
+the trick is letting the agent play its own game before you ever touch it. here's the setup:
+
+- step 1: a one-page plan:
+===
+Kensei
+@0xKense1
+Nov 12
+how to add moves to char:
+Kensei
+@0xKense1
+Nov 11
+FABLE 5.2 turned 51 free mixamo clips into a PLAYABLE SWORD FIGHT in 36 minutes, with hits, blocks, clashes and a rival ai FOR FREE
+
+it started from my 2 rigged fighters and mixamo's free sword and shield pack, $0 for the moves
+
+- hit frames: a script took the fastest frame of
+00:00
+14
+5.3K
+===
+Kensei
+@0xKense1
+Nov 11
+FABLE 5.2 turned 51 free mixamo clips into a PLAYABLE SWORD FIGHT in 36 minutes, with hits, blocks, clashes and a rival ai FOR FREE
+
+it started from my 2 rigged fighters and mixamo's free sword and shield pack, $0 for the moves
+
+- hit frames: a script took the fastest frame of
+00:00
+===
+Johnny1tap
+@johnny1tap
+Nov 19
+This is the literal exact thing I've been trying to learn.
+1
+2
+986
+
+########## 2118689860437315679
+Nyxera
+@Nyxera0x
+How I Turn One Image Into a 3D Simulator That Takes Itself Apart
+7 min read
+
+I gave Claude a job description instead of a prompt. Now one picture becomes a 3D build in code that Claude checks against the picture and films taking itself apart. Below: the brief, the checklist and every prompt.
+
+00:10
+Theraphos TH-8: runs in and lands from a jump, the glass abdomen opens on its glowing coils, the whole spider explodes and snaps back together, then it jumps at the camera
+
+The first time I asked Claude for a robot animal with nothing to work from, I got a generic toy.
+
+This tarantula came out of the same model. What changed is the input: one picture from ChatGPT, and a job description instead of a prompt.
+
+00:10
+Serrasal PX-7: swims in with its jaws open, the lower jaw drops toward the camera with its glass fangs, the whole fish explodes while the camera circles it, then it lunges at the lens
+
+The piranha has 2 rows of glass fangs, a glass flank over its drive gears, a tail stalk that telescopes and an eye under an angry brow. Every part is a button. Press one and that part comes apart.
+
+Every animal here started as one picture from ChatGPT. Claude rebuilt it in three.js. There is no 3D model and no download: every shell, gear and fang is written as code.
+
+Animals are just what I tried first. The same file works on anything with a dense mechanical core: an engine, a drone, a camera, a watch.
+
+I started 9 animals this week. 5 shipped. A moth, a scarab, a fly and a hydra didn't.
+
+What made the 5 work was a file. I stopped writing prompts and wrote Claude a job description: what the build should look like, where the camera goes, what to check before I see anything, and one rule above all of them. Nothing gets filmed until I say yes.
+
+At the end I'm giving the whole thing away as a free Claude Code skill: the job description, the checklist, every prompt, and 3 of these animals as code you can build and take apart yourself.
+
+What You're Building
+
+Every build goes through the same 6 pieces:
+
+The reference. One image from ChatGPT. It sets the look and nothing else.
+The job description. One file Claude reads before every build.
+The checklist. 10 to 12 numbered lines on what this one picture stands on. A new list for every picture.
+The still. One frame posed like the reference, graded line by line, at least 3 rounds.
+The page. The object in the middle, a title, one button per part, live cards around it.
+The film. About 21 seconds: a part comes apart every 2 to 3 seconds, a full explode, an exit. Then a 10-second version for posting, with its own script.
+What You Need
+Claude Code on Opus 5.5.
+ChatGPT for the reference image.
+Node.js 20 or newer, plus ffmpeg and Python 3 for the video and the sound. Claude Code installs them if you ask.
+Step 1. Generate the Reference
+
+A robotic [hammerhead shark] as a precision machine, studio product shot on a near-white background with a soft floor shadow.
+White glossy shells with clearcoat, green only on tips, rims, edges and joint rings.
+Dense dark mechanism showing through cut-outs and clear glass: gears, pistons, hoses, small screws.
+Eyes as glossy black lenses with a thin green ring. Fins and membranes milky and frosted with thin veins.
+Front three-quarter view, the whole subject in frame.
+
+The picture is a target for the look. Claude never imports it: it reads it and builds its own. Swap the subject for anything: [a motorcycle engine], [a camera drone] and [a mechanical watch] run through the same prompt.
+
+Pick a subject with lots of joints and a dense core. Smooth surfaces lose: a long white shell reads as a toy however many rounds it gets.
+
+If it's a creature, give it one main set of limbs: tentacles, legs or wings. I cut a flying octopus and a scorpion-squid before I made their pictures. Wings and tentacles fighting for the same half second is noise.
+
+Step 2. Write the Job Description
+
+Save this as a file in the project and point Claude at it before every build.
+
+You build robotic objects and creatures from a reference image, in three.js, entirely in code.
+
+The look:
+- white shells with clearcoat and an environment map
+- green as a sparse accent only: tips, rims, edge lines, a bezel, joint rings; never dots sprinkled over a shell
+- dark mechanism in 2 levels: big parts (gears, rings, actuators) and about 260 small ones (pistons, hoses, screws, wiring); cut windows into the shells so the dark mass shows
+- eyes as glossy black lenses with a thin green bezel and a small pupil
+- membranes milky and frosted with thin veins
+- every limb has its own pose and segment lengths, never a row of identical parts
+- bristles and spikes thin and short: 0.15 to 0.25 of the limb's thickness
+- one main set of limbs per creature
+- near-white studio, soft floor shadow
+
+The order:
+1. Measure the reference first: its main proportions (height, head, jaw or limb length) as shares of its length.
+2. Build the object and render one still posed like the reference.
+3. Put the reference, your still and an approved still side by side and grade every line of the checklist: yes, partial or no. Grade against the picture, not against what you remember building.
+4. Grade one more line every round: at thumbnail size, does it look as dense as the approved still?
+5. Measure it: the share of dark pixels in the object's frame, yours against the reference's. Below 0.8 of it is a no.
+6. Stop after round 2 and show me. The film waits for my yes.
+
+The camera:
+- frame 0 is the front 3/4 hero view, the object big and already moving
+- every teardown gets its own side, height and distance, aimed at the part itself, pushing in while it hangs open: an eye in macro, a tail from behind, a back from above, a jaw from below
+- the part being opened stays in view; the rest of the object may run off the frame
+- smooth paths only: the camera never copies a wing beat or a footstep
+- visible wing beats stay slow, 1.5 to 2.5 Hz
+
+When I correct you, the correction goes into this file.
+
+3 lines carry the weight. "Grade against the picture" is how the self-check stays honest. "The film waits for my yes" means no tokens burn on a film of a toy. "The correction goes into this file" is how build 5 stops repeating the mistakes of build 1.
+
+Step 3. Write a Checklist for This Picture
+
+The job description covers every build. The checklist covers one picture. Write it before the first line of code: what does this picture stand on, in numbered lines a reader could check?
+
+My tarantula, 4 of its 12 lines:
+
+1. A heavy spider low on 8 thick legs spread wide, head toward the camera, the big abdomen rising behind and above the head. Front 3/4 from slightly above.
+2. Two large curved fangs under the head, dark with glowing green tips, the brightest accents at the front of the frame.
+5. The abdomen is a white frame of curved bands holding panes of CLEAR glass, with green coils glowing through. Never a solid white shell.
+7. Thin black spike rods all along the legs, 10 to 20 per segment, pointing outward. They read as hair at thumbnail size.
+
+Line 5 has the word "never" in it on purpose. Without it the glass turns into one more white shell, because a white shell is the default.
+
+Line 7 is the one I'd write differently. It says thin and never says how thin. The bristles came back as quills, twice the length they should be. The fix is a number: 0.15 to 0.25 of the leg's thickness. Every fix since has been a sentence with a number in it.
+
+Step 4. Run the Still Loop, Then Grade It Yourself
+Read the job description and this checklist. Build the [tarantula] and loop:
+1. Render a still at 1600×900 posed like the reference.
+2. Stack the reference, your still and the approved still side by side, plus a thumbnail of the same stack 900 px wide.
+3. Grade every checklist line yes, partial or no, one line each.
+4. Fix the no's, then the partials.
+Stop after round 2 and show me the stack and the grades. Wait for my notes before round 3.
+
+Then do your own grading, against the picture and not against your memory of it.
+
+That cuts both ways. On the fly I read the eyes as too busy and asked for smaller lenses. The head came back as a disco ball. The reference had big ones; I'd misread it.
+
+Step 5. Measure It, Don't Eyeball It
+
+A moth, a hydra and a fly all graded themselves dense enough, and all 3 read as clean white diagrams. I threw the moth out after 9 rounds.
+
+The checklist checks features: the eyes, the mouth, the silhouette. It never checks how much machine you can see. So now Claude counts it:
+
+Crop the reference and your still to the object's bounding box. Count the share of dark pixels (luma under 80). Your share has to reach 0.8 of the reference's. Raise it by breaking white surfaces into separate plates with gaps over the mechanism. Adding dots doesn't count.
+
+The hydra measured 0.57 of its reference. One round aimed at the number took it to 0.80. The fly reached 0.96 once its plates got real gaps.
+
+Proportions get the same treatment. The piranha's round 2 passed on density and still came back as a crocodile: jaws at 0.52 of the body length, where the picture's sit at 0.37. Round 3 got 4 numbers measured off the picture: body height 0.55 of the length, head 0.44, jaws 0.36, a gape as tall as the jaw is long. It landed at 0.35.
+
+the piranha in round 2 and round 3: jaws at 0.52 of the body length, then 0.35
+Step 6. Save Every Correction
+
+My notes from this batch. Every one went into the job description:
+
+The tarantula's bristles read as quills. Bristles now have a thickness in numbers.
+A rule to keep the whole octopus in frame pulled the camera back to a flat view from above and curled the arms in. Now only the part being opened has to stay in view.
+The moth read as a diagram. Density now gets measured, not graded.
+The piranha read as a crocodile. Proportions now get measured off the picture before the first line of code.
+A flying octopus and a scorpion-squid had 2 sets of limbs each. One main set per creature now.
+The camera parked. In the piranha's first film every teardown sat between 20° and 50° on the same side, at the same height and distance. Every beat now gets its own side, aimed at its own part.
+
+The file grows by one line per mistake. The next build starts with all of them.
+
+Step 7. Film It From One Approved Choreography
+Take the approved film of the build whose body is closest to this one and port it 1:1: the same beat times, the same moves, distances scaled to the object. Change the body only.
+Map its 5 parts onto the 5 slots: [the eye, the hammer, the flank, the jaw, the pectoral fin].
+Each part opens in about 1 s, holds with its parts still spinning, and closes in 0.5 s. Give every part its own camera: its own side and height, aimed at the part, pushing in while it hangs open.
+Then a full explode on a 330° turntable, a fast reassembly while it turns, and an exit.
+Build a page around it: an invented product name and title, one pill button per part that a cursor clicks, live cards that move with the parts.
+Before you show me the film, put its frames at 1.5, 4.5 and 12.4 s next to the approved film's. If it looks smaller, flatter or blurrier, it doesn't ship.
+
+My first glass octopus film got another animal's choreography plus a rule of my own: keep the whole octopus in frame. It came back far away, flat, arms tucked in. A toy.
+
+00:10
+Hyalos GX-8: jets in, the glass head lifts off and turns over, the whole octopus explodes on a turntable, then it jets away
+
+The second one got an earlier octopus film 1:1 with only the head swapped. That's the one above. The piranha took an anglerfish's film the same way: the same deep body, the same jaw that drops off its hinge.
+
+The scarab is the other half of the lesson. Nothing I'd built had a body like it, so it borrowed only a camera and built the body from zero. 4 rounds and about 450,000 tokens later it was still busy and cheap. Now a subject with no close body gets flagged before it starts.
+
+Step 8. Cut What's Boring, Then Write the Short Version
+
+The whole film is one file:
+
+{"duration": 21.2, "script": [
+  {"t": 3.0, "act": "optics"},
+  {"t": 5.7, "act": "hammer"},
+  {"t": 8.2, "act": "flank"},
+  {"t": 10.8, "act": "jaw"},
+  {"t": 13.3, "act": "exploded"},
+  {"t": 16.5, "act": "assemble"},
+  {"t": 17.7, "act": "hero"}]}
+
+The hammerhead's fin came off crooked and the beat was dull, so I deleted 1 line. The film went from 24 seconds to 21.2. The object, the page and the sound all read the same script, so a new cut is one edited file and one render.
+
+For posting I need 10 seconds. My first short versions were the full film trimmed to its busiest moments and crossfaded together. They jumped from fragment to fragment and looked cheap.
+
+Now the short version is its own script: the opening, one part, the explode, the exit.
+
+{"duration": 11.3, "film": 10.0, "script": [
+  {"t": 2.7, "act": "abdomen"},
+  {"t": 5.2, "act": "exploded"},
+  {"t": 7.0, "act": "assemble"},
+  {"t": 7.8, "act": "hero"},
+  {"t": 9.6, "act": "jump"}]}
+
+The tarantula's scene runs 11.3 seconds and plays back at 1.13x to land on 10. Every short film also gets its own opening and its own exit, so no two in a row look alike: the wasp dives in and climbs out of the top of the frame, the tarantula lands from a jump and jumps at the camera, the octopus jets away.
+
+00:10
+Vespion VX-9: dives in from above, a wing pulls out of its hinge and turns over in the air, the whole wasp explodes in slow motion, then it climbs straight out of the frame
+
+Every video in this article is one of those: 10 seconds, one take.
+
+Step 9. Render It
+Render the film frame by frame: render(t) is a pure function of time. Capture at 1600×900 with a device pixel ratio of 2.4, downscale to 1920×1080 at 60 fps with lanczos, H.264, yuv420p, faststart.
+Score it in code on the same script: a music bed for the whole film, a quiet click per button, a short accent on every part that moves. Master to -14 LUFS. For a short version played faster, score the scene's script and time-stretch the sound by the same factor.
+
+A screen recorder drops frames when the GPU works hard. A seeked film can't. Rendered at 4K and brought down to 1080p, the thin veins on the fins stay sharp.
+
+Bonus. Don't Run 4 at Once
+
+Every build gets its own fresh agent with the job description, the reference and its checklist. One fresh agent costs less than one long chat, because the long chat carries everything before it into every call.
+
+But more at once isn't faster. I ran the moth, the hydra, the fly and the octopus in parallel and read each one only after its 6th round. The moth alone ate about 430,000 tokens before I threw it out. A still costs about 400,000 tokens and a film another 150,000 to 400,000, so a late review is the expensive kind.
+
+Now it's 2 at a time, and I look after round 2, while a note still changes the outcome.
+
+The job description is above. Swap the picture.
+
+Or skip the copying. The whole method is a free Claude Code skill: the job description, the checklist, every prompt, and the tarantula, the piranha and the wasp as code you can build, take apart and film. One command installs it:
+
+npx skills add Nyxera0x/cutaway -g -a claude-code
+
+Free skill on GitHub: https://github.com/Nyxera0x/cutaway
+
+Nyxera
+ai can do almost anything now. most people still have no idea where to start. dms open.
+More Articles
+Join 24.9K followers
+8:00 AM · Nov 6, 2026
+·
+573.4K
+Views
+37
+177
+904
+2.1K
+===
+Tiny Panda | Game Producer
+@TinyPanda168
+Nov 6
+Codex can use that？
+1
+2
+3.1K
+===
+Auren
+@0x_auren
+Nov 6
+the octopus that built by claude is legendary
+2
+3.3K
+===
+Fokki
+@0x_fokki
+Nov 6
+This is gold,not just simple skill for Claude
+1
+3K
+
+########## 2110309991919853638
+rewind
+@rewind02
+How to Build your own Game in Unity with Claude Opus 5.5 (Full Course)
+14 min read
+
+From an empty folder to a small game you can play, test and build: connect Opus 5.5 to the Unity Editor, make a level and its rules, add enemies, bring in your own models and sound, and prove it all works
+
+Two projects made the case for Opus 5.5 in Unity this autumn
+
+One creator built a neon cyberpunk shooter, starring himself, with four enemy types, a three-phase boss and a new layout on every run, without opening a code editor
+
+Another left Opus 5.5 running for 36 hours on a gaming laptop and came back to an old-school MMO with six playable races, four locations and a city full of townspeople
+
+Both are real, and both had help that's easy to miss: hours of preparation, other AI tools for models and sound, and a person watching and correcting
+
+This course shows the whole route at a scale you can finish in a few evenings
+
+It covers the connection, the habits that keep a project safe, five builds that add up to a playable slice, the asset pipeline, and how to test the result properly. Unity's own tools make that last part unusually strong
+
+What's real, and what isn't
+
+Read the two big builds closely before you start
+
+Both are worth copying, but not in the way the thumbnails suggest
+
+The cyberpunk shooter. Opus 5.5 planned the game, then worked through four connected tools: Meshy for 3D models, Blender for the city, ElevenLabs for sound, and Unity for the game. It wrote its own playtest and an autopilot that played four full runs. It also lit the whole city lavender, made a wet street look like a glittering ocean, and confused its own animation data until the hero's hands passed through his body. The creator guided it step by step. In his words, it wasn't one magic prompt
+The 36-hour MMO. Before starting, the creator spent hours researching, generated hundreds of reference images and picked the best, wrote one very large brief, and packed in his own proven methods as skills. Then Opus 5.5 ran about ten agents at once, greyboxing, playing and refining. The result is impressive and openly unfinished: awkward animations, items held wrongly, a broken bridge, a bad collider. It used a full weekly usage limit
+
+The lesson is the same as in Unreal
+
+Opus 5.5 executes clear instructions quickly and can check a lot of its own work
+
+Whether the game looks right, feels right and is fun is still your job, and the better your brief, the better everything downstream
+
+Three ways in, and which to pick
+
+Unity offers more than one way to connect, which confuses newcomers. Here they are side by side
+
+The two big builds above used the MCP route
+
+This course uses Unity's official plugin because its files can be read and checked, it comes from the people who make the engine, and it includes a proper way to prove a game is actually running
+
+The connection steps for the other two routes are at the end of the next section
+
+What you need
+Unity 6 or later, installed through Unity Hub. Hub now installs the Unity CLI for you
+Claude Code with Opus 5.5. On paid plans it is the default model; check with /model
+Unity's plugin for Claude Code. Free to install, published under the Unity Companion License, and listed both in Unity's own plugin catalogue and in Anthropic's official marketplace
+Source control. Git with Git LFS for asset-heavy projects, or Unity Version Control. Not optional
+Optional, for the look: a 3D model generator such as Meshy or Tripo, Blender, and a sound generator such as ElevenLabs. You can also start with free asset packs and add these later
+Connect Opus 5.5 to the editor
+
+Step 1. Create the project
+
+In Unity Hub, create a new project from the Universal 3D template
+
+It uses URP, Unity's current default render pipeline. Unity's own skill notes that the old built-in pipeline templates are deprecated from Unity 6.5, and that mixing pipelines is what turns materials pink
+
+Put the project under source control and make a first commit
+
+If you'd rather let Claude do this, the plugin's /unity:new-unity-project skill walks through it
+
+It asks about your game, platforms and source control before it creates anything
+
+Step 2. Install Unity's plugin in Claude Code
+
+Inside a Claude Code session, run these two commands:
+
+/plugin marketplace add Unity-Technologies/unity-agent-plugin
+/plugin install unity@unity-agent-plugin
+
+Type /unity: afterwards and the skills should appear in the list
+If you prefer a terminal, unity setup claude runs the same two steps; the plugin loads the next time Claude Code starts, or after /reload-plugins
+
+Step 3. Check the Unity CLI
+
+Open a terminal and run unity --version. If it isn't found, Unity documents a one-line installer: curl -fsSL https://unity.com/install.sh | bash on macOS and Linux, or irm https://unity.com/install.ps1 | iex in Windows PowerShell
+
+Open a new terminal afterwards
+
+You can also let Claude check and install it, since the skill is written to do that
+
+Step 4. Add the Pipeline package to the project
+
+The CLI talks to the open editor through a small Unity package called com.unity.pipeline. Add it once, with the editor closed:
+
+unity pipeline install --project-path /path/to/RelayRun
+
+Step 5. Open the editor and confirm it's reachable
+
+unity open /path/to/RelayRun
+unity status
+
+Wait until unity status reports the editor as ready. If you have more than one editor open, add --project-path to every command so the right one answers
+
+Step 6. Start Claude Code in the project folder and check
+
+Start Claude Code in the folder that holds your Unity project, choose Opus 5.5, and send a prompt that only reads:
+
+/unity:unity-cli Check that a Unity Editor is connected for this
+project and report its state. Then, read only: name the open scene
+and list its root GameObjects. Change nothing.
+
+If the answer names real objects from your scene, you're connected
+
+The other two routes
+
+Unity MCP in the AI Assistant package. Requires Unity 6 with the com.unity.ai.assistant package, currently version 2.0 in pre-release. Open Edit → Project Settings → AI → Unity MCP and check that the bridge shows Running. Under Integrations, choose your client and click Configure; Unity writes the connection entry for you. The first time Claude connects, the same settings page shows a Pending Connection; accept it. To test, ask Claude to read the Unity console and summarize any warnings or errors
+
+AI Game Developer (community). Its command-line tool is on npm. After installing it, the published walkthrough sets up a project with three commands: create the project, install the plugin, open it. In the editor, open Window → AI Game Developer and generate skills for Claude Code, then restart Claude Code so it sees them
+
+npm install -g unity-mcp-cli
+unity-mcp-cli create-project ./RelayRun --unity 6000.3.1f1
+unity-mcp-cli install-plugin ./RelayRun
+unity-mcp-cli open ./RelayRun
+
+Two things to know before choosing it
+
+The project path can't contain spaces
+
+And by default its sign-in links your agent to a hosted endpoint on the project's website; a local-only mode exists, so check which one you're using if privacy matters to you
+
+The safety net
+
+Unity's plugin is clear about this: the skills change your project directly
+
+They edit scripts, scenes and assets and can run C# inside your open editor, and not every change is logged or can be undone
+
+Commit before every larger request
+
+Commit at every step that works. A bad batch then costs you seconds, not an evening.
+Keep approvals on while you learn. The community walkthrough turned permission prompts off for speed and warned that this also lets Claude run anything, including commands slipped into content it reads. Only do that on a throwaway project
+Fix compile errors before anything else. When a project has C# compile errors, Unity starts in Safe Mode, and the Pipeline package doesn't load. Claude then can't reach the editor at all
+Treat Blender's MCP server with care. Blender's own page says it runs model-generated code with no guards, and recommends a virtual machine or a computer without sensitive data
+How to brief Opus 5.5 for Unity work
+
+Start on medium effort, the default, and raise it with /effort high only for a problem it keeps getting wrong
+
+Then follow the same six habits that work in any engine:
+
+One system per prompt. The level, or the HUD, or one enemy type.
+A finish line. "Done means I can hack three relays and walk out the door."
+A "don't change" list. Protect what you've already accepted.
+A report. Every script, prefab and scene it created or changed.
+No silent workarounds. If a tool is missing or a step fails, it should stop and say so.
+Proof, not a claim. Ask it to compile, enter Play mode, capture the game view and read the console before it reports success. The next diagram shows the loop.
+
+Two Unity-specific habits matter too
+
+Ask Claude to work through the connected editor rather than editing scene files by hand; 
+
+Unity's skill prefers that, and hand-edited scene files break in subtle ways
+
+And keep conversations short. The community walkthrough found quality dropping once the context window was about half full, so it ran /clear between tasks and kept each agent on one job
+
+The route: one small game, six gates
+
+The running example borrows its idea from the cyberpunk shooter but stays small enough to finish: a third-person courtyard where you hack three relays while drones hunt you, then reach the exit door
+
+You can win, die and restart, and every run shuffles where things appear. Each stage ends at a gate you check by playing, and you commit at every gate
+
+Build 1: a greybox level and a player
+
+Player controls are the one system worth giving a head start
+
+In Puget Systems' Unreal test, a vague request to change player movement left the game unplayable and a repair didn't fix it
+
+In Unity, the simplest head start is Unity's free Starter Assets – Third Person controller from the Asset Store: import it, commit, and ask Claude to build around it
+
+If you'd rather Claude write movement itself, keep the request precise, as below
+
+/unity:unity-cli Build a greybox level in a new scene called Courtyard.
+
+Layout: a square courtyard about 40 by 40 metres, a raised walkway
+along one side reached by stairs, three relay pads spread around,
+and an exit door in the far wall. 1 unit = 1 metre.
+Use primitives and plain URP materials only. No final art.
+
+Add a third-person player who can walk, sprint and jump, with a
+camera that follows over the shoulder. Use the Input System.
+
+Done means: I press Play and can reach all three pads, the door
+and the walkway.
+Work through the connected Editor, not by hand-editing scene files.
+When it compiles: enter Play mode, confirm frames are advancing,
+capture the game view and read the console for errors.
+Report every script, prefab and scene you created.
+If something fails, stop and tell me. Don't work around it.
+
+Gate: play it yourself. Walk to every pad, climb to the walkway, try to fall off the edges. Commit
+
+Build 2: the rules
+Add the game rules. Don't move the level or change the player.
+
+1. Standing on a relay pad for 5 seconds hacks it. Show a progress
+   ring while it uploads; stepping off pauses it.
+2. A HUD showing "Relays 0/3" and the player's health.
+3. The exit door opens after all three relays. Walking through it
+   shows "Run complete".
+4. At zero health show "Run terminated". R restarts the scene.
+
+Build the HUD with UI Toolkit.
+Done means: hack 3, exit, win; take damage, die, restart.
+Then write one PlayMode test that hacks all three relays and checks
+the door opens. Run it and show me the result.
+
+The plugin has a skill for each UI framework, and /unity:ui picks the right one. Asking for a test this early is deliberate
+
+A test that checks the core loop pays for itself every time a later batch quietly breaks it
+
+Gate: run the loop yourself, then try to break it: step on and off a pad, hack two and try the door, press R mid-hack. Commit
+
+Build 3: drones
+
+The cyberpunk shooter added four enemy types and a boss in one prompt, after a lot of groundwork
+
+Start with two, and give each a tell: a visible or audible warning before it attacks
+
+In that game, the rooftop snipers' lasers blink just before they fire, which is the player's cue to roll. Tells are what make enemies feel fair
+
+Add two kinds of drone. Don't change the relays or the HUD.
+
+Seekers hover, patrol between points, and fire slow orbs at the
+player once they see them. Rollers chase the player on the ground,
+beep faster as they close in, and explode next to the player.
+Set up AI Navigation for the rollers and tell me what you added.
+Every drone has health. The player gets a plasma pistol on the left
+mouse button that damages them.
+Every attack needs a tell — a glow or a beep — before it lands.
+
+Done means: both types find me, can hurt me, and can be destroyed.
+Verify in Play mode, then report what you created.
+
+For the navigation setup, the plugin's /unity:initialize-ai-navigation skill covers walkable surfaces, agents and obstacles
+
+If shots pass through enemies or triggers don't fire, /unity:physics-3d-collision is the skill for diagnosing it
+
+Gate: fight both types until you've won and lost against each. Commit
+
+Build 4: a fresh run every time
+
+What made the shooter replayable was a seed: a number that decides where everything spawns, so each run is different but any run can be repeated exactly
+
+Repeatable runs are also what make bugs reproducible
+
+Make each run different. At the start of a run, pick a seed and use
+it to choose where the relays and drones spawn, from spawn points
+placed in the scene. Show the seed in a corner of the HUD, and add a
+debug field where I can type a seed to replay it.
+Don't change how relays or drones behave.
+Done means: two new runs look different, and the same seed gives
+the same layout twice.
+
+Gate: start three runs, note one seed, replay it. Commit
+
+Build 5: models, light and sound
+
+Now, with a game that works in grey boxes, spend on looks
+
+The shooter's pipeline is a good template because it shows the handoffs, which are where things break
+
+
+
+Your character
+
+The shooter's creator gave Claude a photo of himself and asked for a full-body concept as a cyberpunk runner in an A-pose
+
+Meshy turned that one image into a textured model in about four minutes, then rigged it and added animations
+
+The prompt below follows that path. Swap in Tripo if you prefer it; the checks are the same
+
+Turn concept.png into the player character.
+Make a cheap preview first and show it to me before refining.
+Keep the final model under 40,000 triangles.
+Rig it as a humanoid with idle, walk, run, jump and shoot animations.
+Import it into Unity with a Humanoid rig and swap it into the
+existing player. Don't change movement, camera or controls.
+If an animation looks wrong, compare its rest pose with the
+original model before changing anything.
+Report every asset you imported and changed.
+
+That last instruction comes from a real bug 
+
+In the shooter, the hero's hands kept passing through his body
+
+Claude measured every animation clip against Meshy's original and found the cause: it had used the first frame of each animation as the character's rest pose
+
+The level's look
+
+The shooter's city was built in Blender in real metres, with invisible markers for spawn points, relays and props
+
+When it was exported, every prop landed in Unity exactly where it stood in Blender
+
+That's worth copying: ask for named empty markers in Blender and have Claude turn them into spawn points in Unity, which plugs straight into your seeded runs
+
+For lighting and effects, use /unity:urp-postprocessing and ask for before-and-after captures each time
+
+Keep a short leash here. The shooter's lighting took five rounds after the whole city came out lavender from too much bloom
+
+One later recompile also wiped all the post-processing without warning, so commit your visual settings once you like them
+
+Sound
+
+The shooter used ElevenLabs for 77 sound effects and a robot announcer, all generated from text, plus a music generator for four tracks
+
+One catch is worth knowing: the tool saved raw audio under .mp3 names that Unity couldn't read
+
+Claude noticed, rewrapped every file as a proper WAV and fixed 15 that were clipping
+
+Ask for that check every time you bring in generated audio, then route sounds with /unity:audio-setup-mixers, which reports anything it couldn't classify instead of skipping it
+
+Gate: the character animates cleanly, nothing decorative blocks a path or a shot, you can read the scene at a glance, and sounds play when they should. Commit
+
+Test it
+
+Testing is where Unity's tools stand out, and where the shooter found most of its bugs
+
+There are four layers, and each catches things the others can't
+
+Layer 2: proof that the game is actually running
+
+This one deserves its own explanation, because it fixes a trap you'll otherwise hit within the first hour
+
+Unity slows the editor down when its window isn't in focus, which is exactly the situation when Claude is driving it while you do something else
+
+Play mode can then sit frozen on its first frame while the editor still reports that it's playing, and a screenshot of that frozen frame looks just like a live game
+
+Unity's plugin includes a recipe for this. In short: keep the editor ticking while unfocused, enter Play mode, wait for the editor to report ready, prove the frame counter is moving, capture the game view, read the console for errors, and stop Play mode
+
+You don't need to type any of it. Ask for it by name:
+
+/unity:unity-cli Use your Play mode verification loop on the
+Courtyard scene: confirm frames are advancing, play for 20 seconds,
+capture the game view, and list every console error and warning.
+
+Layer 3: an autopilot and real tests
+
+The single most useful move in the shooter was asking Claude to play the game itself
+
+It wrote an autopilot that used the player's real controls and played four full runs
+
+Those runs found a roof the player couldn't reach, nine places where he got stuck, and a boss who died in eleven seconds without landing a hit
+
+An earlier playtest it wrote found five bugs in its own movement code
+
+Ask for the list before any fixes, so you decide what matters:
+
+Write a playtest autopilot that drives the player with the real
+controls: visit every relay, hack it, fight whatever attacks, and
+walk to the exit. Run it for five different seeds.
+Report every place the player got stuck, anything it couldn't
+reach, how long each run took, and every console error.
+Don't fix anything yet. Give me the list first.
+
+Alongside the autopilot, keep a few PlayMode tests for the core loop
+
+Claude runs them through Unity's test runner with unity test --mode PlayMode, and the results are unambiguous: exit code 0 when everything passed, 8 when tests ran and failed, 6 when the run never produced a verdict, such as a compile error or a timeout
+
+How to report a bug
+
+A useful report gives the seed, the steps, the expected result and the actual result, and asks for the cause before any change
+
+The seed matters most: it lets Claude reproduce exactly what you saw
+
+Bug, seed 48213: after the second relay, Rollers stop chasing me.
+Steps: start a run with seed 48213, hack two relays, walk toward a Roller.
+Expected: it chases. Actual: it sits still; no console errors.
+Reproduce it with the autopilot first and tell me the cause.
+Then fix only that, and rerun the PlayMode tests.
+
+If two attempts fail, stop
+
+Roll back to your last commit and ask again in a smaller piece, or raise effort one level for that single task
+
+Build it and ship it
+
+The editor isn't the game
+
+A real build catches problems the editor hides, so make one as soon as the slice is playable, and play the build, not the editor
+
+Make a Windows build of RelayRun, run it, and report the frame
+rate in the busiest spot. If it runs far above 60, cap it at 60.
+List any errors in the player log.
+
+The shooter's first build ran at 140 frames per second and pushed the laptop's graphics card to 81 °C, so it was capped at 60
+
+Its creator also found Unity running on the laptop's built-in graphics chip instead of the gaming one, at 29 frames per second, and Windows kept ignoring the setting
+
+If performance looks wrong on a laptop, check which graphics processor Unity is actually using before blaming the game
+
+Cost, parallel agents and troubleshooting
+
+What the big builds used
+
+Opus 5.5 costs $4 per million input tokens and $20 per million output tokens through the API, and on a subscription, long engine sessions draw down your usage limits quickly
+
+The 36-hour MMO used about 7.85 billion tokens, nearly all of them re-reading cached context, worth about $2,200 at API prices, and one full weekly usage limit
+
+On top of that came about 7,000 credits on Higgsfield, an asset-generation service, for 300 models and 600 images
+
+The shooter's characters and props took a little over 900 Meshy credits
+
+Stay on medium effort and raise it only for a specific stubborn problem
+
+Preview before refining. A cheap preview of every asset, and refine only the ones that are right
+Keep context small. Run /clear between tasks and turn off connectors you aren't using. Unity's skills load only when a task needs them
+Put a time box on experiments. Decide how long a task gets before you roll back and do it yourself
+
+Running several agents at once
+
+The MMO ran about ten agents simultaneously, and the community walkthrough regularly ran two or three Claude Code sessions in the same project: one making materials, one building walls, one adjusting the camera
+
+Each session is an independent agent with its own context
+
+The rule that keeps this safe is to give each agent different files
+
+A Unity scene is one file, so two agents editing the same scene or prefab at once can overwrite each other's work
+
+Split work by system, scripts or separate scenes, and commit between rounds
+
+The card
+Install Unity 6 through Hub. Create a project from the Universal 3D template. Commit
+In Claude Code: /plugin marketplace add Unity-Technologies/unity-agent-plugin, then /plugin install unity@unity-agent-plugin
+Check unity --version. Run unity pipeline install --project-path <project> with the editor closed
+Open the editor and wait for unity status to say ready. Start Claude Code in the project folder with Opus 5.5 on medium effort. Send a read-only prompt
+Build in order: greybox and player, rules, drones, a seeded run, models and sound. Commit at every gate
+One system per prompt, with a finish line, a "don't change" list, a report, and no silent workarounds
+After every batch: it compiles, it really runs (the Play mode loop), then you play it
+Write PlayMode tests for the core loop early. Ask for an autopilot run before every gate, with the list before the fixes
+Report bugs with the seed, steps, expected and actual. Two failed fixes means roll back
+Make a real build early, play the build, and check the frame rate on the hardware you care about
+
+The smallest useful version of all this is one evening: connect the editor, build the greybox courtyard, add the three relays and the exit, and play your own level from start to win
+
+Everything after that is the same loop, repeated with more ambition
+
+rewind
+AI systems & workflows | Running distribution via AI UGC
+More Articles
+Join 9,062 followers
+6:01 AM · Oct 14, 2026
+·
+278.7K
+Views
+27
+51
+434
+1K
+===
+Fokki
+@0x_fokki
+Oct 14
+Saved
+1
+1
+1.3K
+===
+kepo
+@kepochnik
+Oct 14
+top article brother
+
+bookmarked
+1
+1
+1.7K
+===
+Ashok
+@ThenameisAsh0k
+Oct 14
+I also built small puzzle game, guys!.... 🥹....
+Please check it out and give some feedback.
+play.google.com/store/apps/det…
+View media
+View media
+View media
+View media
+1
+303
+
+########## 2120879442008457700
+Movez
+@0xMovez
+How to build a $1M AI animation studio with Fable 5.2 + Picsart
+7 min read
+
+Most people who try to make an AI series end up with one great clip and a stranger with the same name in the next one. 
+
+They render before they direct. They pay for 1080p before they've seen a draft. They describe the character from memory every single time. 
+
+This is the 13-step course that turns that mess into a studio that ships an episode a day
+
+A video model has no memory. So the studio is the memory.
+
+a single season of animated shorts used to need a writer, a character designer, storyboard artists, animators, a sound team and an editor... 
+
+that's how you end up with a $1M budget for something people watch on their phone
+
+00:12
+
+now it's one folder, Fable 5.2 as the director inside Claude Code, and Picsart as the studio floor, connected through its official MCP server
+
+Build along while you read:  picsart.go.link/c6IrT
+
+Fable plans, writes, checks and assembles. Picsart generates the frames, the motion, the voice, the music. you approve
+
+01. The mistake - rendering before directing
+
+A video model has no idea what happened in the last shot
+
+it doesn't remember your character's face, the color of his jacket, or which side of the room the door was on... every generation starts from zero
+
+so when people go straight from idea to video prompt, they get one great clip and then a stranger with the same name in the next one. 
+
+00:10
+
+on one clip nobody notices. across an episode the audience feels it instantly. across a season it kills the series
+
+the fix is to invert the order: direct everything on paper and in still images first, lock it, and only then let a video model touch it
+
+02. The fast track - let Picsart's Saga run the season
+
+if you don't want to build anything, Picsart already ships the studio as agents. 
+
+https://picsart.com/ai-agents/marketplace/
+
+The AI Agents Marketplace has agents that act like crew members: you hire one, give it a brief in plain english, and it comes back with the plan, the scenes and the finished cut
+
+00:10
+Saga plans a whole season (20, 40 or 80 episodes of 60 to 90 seconds), keeps faces and voices locked across all of them, and shows you storyboard frames before you spend a credit VERIFY
+Cinema Studio proposes 3 visual directions, breaks the story into shots, locks cast and locations, then generates and grades the final edit
+
+> Try Saga on Picsart: picsart.go.link/c6IrT
+
+python
+I want a 40-episode animated series, 60 seconds each, vertical 9:16.
+
+Character: [one line, e.g. a tiny retired robot who runs a night bakery]
+World: [one line, e.g. one cozy bakery at 3am, warm lamps, flour in the air]
+Engine: [what goes wrong every episode, e.g. a customer orders something impossible]
+Tone: [e.g. 3D animated, soft light, no dialogue, gentle humor]
+
+Show me storyboard frames for episode 1 before generating any video.
+03. The install - Picsart MCP in Claude Code, two minutes
+
+Create PicsArt account first: picsart.go.link/c6IrT
+
+Fable 5.2 runs the studio inside Claude Code. 
+
+it fits this job because animation is mostly long planning, keeping hundreds of details consistent, and checking every frame against a spec
+
+Picsart is the floor because one connection gives the director every model it needs: 84 video models, 66 image, 24 audio, one balance, and you swap a model by changing its id
+
+python
+claude mcp add --transport http picsart-gen-ai https://api.picsart.com/gen-ai/mcp
+
+then open Claude Code, type /mcp, pick Picsart, hit Authenticate and sign in in the browser. 
+
+no API key, nothing to paste. switch the model to Fable 5.2 and run the first test:
+
+python
+show me my Picsart credits, then quote the price of one 1024x1024 image
+on the cheapest image model. do not generate anything.
+
+every paid generation gets quoted before a credit is spent. that one rule is what lets an agent run your studio without burning your balance
+
+04. The crew - 7 subagents, one director
+
+One giant chat that does everything forgets the passport by shot six. so the studio runs like a real one.
+
+Fable 5.2 is the director in your main Claude Code session, and every job goes to a small subagent with one task, its own instructions
+
+00:12
+
+Subagents in Claude Code are plain markdown files in .claude/agents/. 
+
+The director hands work out, each agent returns a file, and you only step in at two gates: before money is spent and before anything is published
+
+You don't write the seven files by hand. let the director write them:
+python
+create 7 subagents in .claude/agents/ for an animation studio:
+showrunner, designer, storyboarder, reviewer, renderer, editor, publisher.
+
+for each file: a name, a one-line description of when to use it,
+only the tools it needs, and a short system prompt with its one job,
+the files it reads, the file it writes, and what it must never do.
+
+hard rules:
+- only designer, renderer and editor may use the Picsart MCP tools
+- reviewer is read-only, it never edits or generates
+- renderer quotes every price, never renders 1080p without my approval,
+  stops at a daily budget of [N] credits
+- publisher never posts without my approval
+- every agent logs what it did in log.md
+Here's what one of them looks like, the one that guards your balance:
+python
+---
+name: renderer
+description: Use to turn approved frames into video drafts and finals on Picsart.
+---
+You render video for the studio. You never write or change prompts.
+
+Read: episodes/ep[N]/shots.md, frames/, cast/
+Write: renders/ep[N]/, one line per attempt in log.md
+
+1. Quote the total price for the batch first. Wait for approval.
+2. Render 480p drafts only. Never a 1080p final until the director
+   says the draft is approved.
+3. One retry per shot with ONE changed line. After 3 failed attempts,
+   stop and report back: the shot needs to be simplified.
+4. Stop when today's spend reaches the budget in bible.md.
+5. Never touch selects/. The editor owns it.
+05. The studio - one folder, two laws
+
+There's no production office. there's a directory, and it is the memory the models don't have
+
+00:10
+
+The scanner beam locks on its straight antenna, the loupe compares it with passport.md, and the take gets kicked off the belt. Only the takes that pass drop into selects/
+
+python
+studio/
+  bible.md     the series: world, engine, tone, rules
+  cast/        one passport per character (text + reference images)
+  episodes/    one folder per episode: script, shot cards, prompts
+  frames/      approved still frames only
+  renders/     raw video attempts, nobody else looks here
+  selects/     accepted takes only, the edit sees nothing else
+  log.md       every generation: model, prompt version, cost, verdict
+
+A reference image is never renamed or regenerated. every attempt gets logged. an unlogged good shot is a shot you can't make again
+
+python
+create the studio folder structure above in this directory.
+seed bible.md, log.md and one empty character passport template.
+write the two folder laws at the top of bible.md so every future
+session reads them first.
+06. The bible - a world with an engine
+
+People don't share animation, they share a feeling. 
+
+A feeling needs a world that comes back every episode, and the line that matters most in the bible is the engine. 
+
+The thing that goes wrong every single episode and can never be solved
+
+00:10
+python
+you are the showrunner of a new animated short series. interview me
+one question at a time until you can fill every field below. then
+write bible.md.
+
+- logline (one sentence)
+- world: one location, its light, its colors
+- engine: what goes wrong every episode, and why it can never be solved
+- tone: style, pacing, dialogue or no dialogue
+- palette: dominant, secondary, accent, as a 60:30:10 split
+- never: what can't appear (real faces, text on screen, gore)
+- 5 episode ideas in one line each
+
+if i can't give you 5 episode ideas, tell me the engine is too weak
+and help me fix it before we continue.
+
+this is what the interview gives you for the robot series. one page, and every agent reads it before it does anything:
+
+07. The passport - one face in every shot
+
+A description in words is not memory. describe the same character in two prompts and you get two different characters
+
+So every character gets a passport: 
+
+one exhaustive text descriptor plus a reference sheet, copied word for word into every prompt he ever appears in
+
+A variant is a separate passport: 
+
+a robot covered in flour is a new asset with its own tag, because a variant described inline is a variant the model forgets
+
+python
+build the passport for [character name] using bible.md.
+
+1. write an exhaustive descriptor: silhouette, proportions, materials,
+   colors with hex codes, one signature item he's never without, one
+   "tell" (a gesture he always does), and one small fixed imperfection
+   that makes drift easy to spot.
+2. write the image prompt for the first hero image, neutral grey
+   background, full body, calm pose.
+3. quote the cost on Picsart and wait for my yes.
+python
+Using the attached character as the identity reference, create a
+horizontal character turnaround sheet: front view, left profile, back
+view, right profile and one relaxed three-quarter pose. Same face,
+proportions, materials and colors. Five full-body views on a light
+grey background. No labels.
+
+here is the passport file the designer agent writes. this exact text goes into every prompt the robot appears in:
+
+python
+# @robot · passport v1 · LOCKED
+
+descriptor (paste verbatim, never shorten):
+3D animated small round robot baker, matte cream-white shell #F3EEE4,
+copper joints #C6613F, two round cyan LED eyes #5FD3E0, tiny white
+chef hat tilted left, flour-dusted blue apron #3E5C8A, short antenna
+with a dent bent to the right.
+
+signature item: the chef hat. never without it.
+tell: presses both hands to his chest when something goes wrong.
+fixed imperfection: the dented antenna. straight antenna = failed shot.
+
+references:
+  cast/robot/hero.png         (never regenerate)
+  cast/robot/turnaround.png   (5 views)
+  cast/robot/crop-34.png      (use this one in video calls)
+
+variants (separate passports):
+  @robot_flour  covered in flour after an explosion
+  @robot_hurt   apron torn, one eye dimmed
+
+Lock the sheet and never regenerate it. If motion looks wrong later, fix the motion prompt.
+
+08. The shot cards - one action per shot
+00:12
+python
+write episode [N] from bible.md as a script, then break it into shot cards.
+
+for every shot:
+- shot id, duration in whole seconds (4-10)
+- characters in frame, by passport tag
+- what the camera sees, in camera language: shot size, angle, lens, movement
+- the ONE action that happens
+- sound: ambience, effects, music on or off
+- the emotional beat: setup, accident, reaction or twist
+
+rules:
+- hook in the first 3 seconds, readable with the sound off
+- no text inside any frame, no crowds, no mirrors, no hands picking up small objects
+- the last shot holds its final pose to the last frame
+save to episodes/ep[N]/shots.md
+
+the storyboarder writes this for episode 0. four lines of real direction per shot, nothing else:
+
+and before a single frame is generated, ask Fable to turn shots.md into an animatic. it's plain HTML, it costs zero credits, and you see the pacing of the whole episode in one loop, like the one above:
+
+python
+read episodes/ep[N]/shots.md and bible.md.
+build an animatic as one HTML file with an inline SVG, 1280x720:
+- one storyboard panel per shot, drawn simply in the bible palette,
+  each with its ONE action animated in CSS (loop it)
+- the active panel highlighted, the others dimmed, in shot order
+- a timeline under the panels with a playhead, shot lengths to scale
+- under each panel: shot id, duration, action, camera
+then record it to episodes/ep[N]/animatic.mp4 with playwright and
+ffmpeg at 30 fps. no Picsart calls in this step.
+01:00
+09. Frames first - then a fresh reviewer
+
+every shot gets a still starting frame before it gets any motion. images are cheap to test, video is not. 
+
+the frame prompt only describes the starting picture: who, where, light, and a calm pose so the emotion can build during the motion
+
+python
+for every shot in episodes/ep[N]/shots.md, write the starting frame prompt:
+- paste the full passport descriptor of every character in frame, verbatim
+- the location from bible.md with its light and palette
+- the calm starting pose
+- end with: "no text, no extra characters, 9:16"
+
+attach the cropped turnaround view as reference.
+quote the total cost for all frames on Picsart, then wait for my yes.
+
+then a second, fresh session checks every frame. a new chat has no memory of your work, which is the point: 
+
+it judges the frame, not your intentions
+
+python
+you are a reviewer. read only, change nothing. this frame is about
+to cost real credits.
+
+1. does the frame match the shot card? position, left and right,
+   colors, counts, clothes.
+2. does the character match the passport, including the fixed imperfection?
+3. is the planned action physically possible from this pose?
+4. where will the video model most likely break?
+5. anything you can't judge from a still image, mark as UNCHECKED.
+
+end with PASS or FAIL. if FAIL, list exactly what to change.
+10. Motion - 480p draft, 1080p final
+
+the scene lives in the frame. the motion prompt is only motion: image-to-video, one action, one camera move, timed in beats
+
+python
+Image-to-video, 8 seconds, from the attached still.
+0-2s: he looks up from the oven, the camera stays still.
+2-5s: slow push-in on his face, his eyes widen.
+5-8s: he presses both hands to his chest and holds, the lamp flickers once.
+Natural room sound, no music, the character does not speak.
+00:10
+python
+Image-to-video, 8 seconds, from the attached still.
+0-2s: he looks up from the oven, the camera stays still.
+2-5s: slow push-in on his face, his eyes widen.
+5-8s: he presses both hands to his chest and holds, the lamp flickers once.
+Natural room sound, no music, the character does not speak.
+
+on Seedance 2.5, Draft Mode previews at 480p and renders the approved version at 1080p with the same composition and motion VERIFY. 
+
+so you draft everything, approve one, and pay for full resolution once
+
+11. Sound and stitch - plus the 16-frame check
+
+Sound is half of animation, and almost everyone adds it last. 
+
+00:10
+
+Picsart's audio models cover voice, music and effects from the same balance, so the director scores the episode without a second tool
+
+python
+for episode [N]:
+1. generate one music bed matching the tone in bible.md, mixed well
+   under the effects. no music under the first 3 seconds.
+2. generate sound effects only where the picture implies one.
+3. stitch the selects in shot order with ffmpeg, trim the first and
+   last 0.3 seconds of every clip (generations drift at their edges),
+   normalize loudness, export 9:16.
+save to selects/ep[N]_final.mp4
+python
+pull 16 evenly spaced frames from selects/ep[N]_final.mp4.
+check each one against the passports in cast/: finger counts,
+melting or duplicated props, a character changing color or shape,
+background jumps inside one shot. ignore changes at my own cuts.
+report: frame number, what broke, which shot to regenerate.
+12. The money map  - which stream pays first
+
+The $1M in the title is the budget this pipeline replaces, not a promise of what lands in your bank. 
+
+what you actually get is a studio that costs credits, not salaries, and four ways to get paid that open in a specific order
+
+00:10
+Picsart Earn - views, comments and shares of content made with Picsart's AI tools
+Clients - a pilot or a monthly animated series about their product
+TikTok Creator rewards - qualified views on original videos over 1 minute
+YouTube - shorts pay cents per 1,000 views, long recuts of a season pay more
+Brands - a product inside your world for three seconds
+
+Join Picsart Earn, the stream with no follower gate:  picsart.go.link/c6IrT
+
+The finals are most of the bill, which is exactly why nothing reaches a final without a passport, a reviewed frame and an approved draft.
+
+13. The 30-day launch  - 3 episodes a week, one number
+
+the series that makes money is not the prettiest one. it's the one with a premise people want to see again, posted often enough that the platform learns who it's for
+
+so before episode 1, let the showrunner pick the premise with you, from what is already working:
+
+python
+you are my showrunner. find me a premise for an animated short series
+that can make money in its first 30 days.
+
+1. search for animated or AI character shorts posted in the last 30 days
+   that got 10x the views of their account's usual posts. list 10 with
+   links, the views, and the format in one sentence (format, not topic).
+2. propose 3 premises that use a proven format with my own character.
+   for each: logline, engine, 5 episode ideas, and which kind of
+   business could pay for a version of it (bakery, gym, app, clinic...).
+3. recommend one and tell me why in two lines.
+never copy a character, a look or a story. only the format.
+
+one number decides everything: completion rate, the share of viewers who watch to the end. 
+
+00:10
+
+compare each episode to your own average, never to someone else's best video
+
+python
+you are my publisher. here are this week's numbers per episode:
+[paste: views, completion rate, saves, shares, comments]
+
+1. rank the episodes by completion rate against our 4-week average.
+2. what did the top 2 share in the first 3 seconds? be specific.
+3. write 3 hook variations of that shape for next week's episodes.
+4. flag any episode that looks too similar to the last 10 we posted.
+5. tell me: keep, change or kill the premise. based on how many
+   episodes? say it out loud if it's fewer than 8.
+log the review in log.md.
+the format that gets shared: the breakdown reel
+
+every reel in this course uses one format, borrowed from the motion designers and VFX studios that blow up on Instagram:
+
+the finished shot plays, then it comes apart into the layers that made it, each one labelled, and snaps back together. people rewatch it to see how the trick was done, and they send it to the one friend who makes things
+
+for an AI studio it's the perfect format, because your layers are the product. the passport, the frames, the cheap drafts, the one final. the episode sells the character, the breakdown reel sells you as a studio
+
+three rules make it feel like motion design and not a slideshow:
+every hit lands on a beat. 120 BPM is one beat every 0.5 s. words, cuts and stamps land on beats, so any 120 BPM trending sound syncs the moment you add it in Instagram or Picsart
+nothing moves in a straight line. a small move the other way before every big move, an overshoot after it, a 3-frame camera shake on impact, squash and stretch on the character
+the last frame is the first frame. a seamless loop gets watched twice, and the platform counts both
+
+post one the day after each episode. this is the prompt that built every reel in this article:
+
+python
+you are my motion designer. read bible.md, cast/robot/passport.md
+and episodes/ep[N]/shots.md.
+build a 10 sec breakdown reel for episode [N] as one HTML page,
+1920x1080, animated by ONE paused GSAP timeline (no css keyframes,
+no timers), so every frame is a pure function of time.
+structure it on a 120 BPM grid (one beat = 0.5 s):
+  0.0-1.5   hook: max 6 words slam in on the beats, one highlighted
+  1.5-3.0   reveal: the final shot of the episode, big and alive
+  3.0-8.0   breakdown: the shot explodes into labelled 3D layers
+            (passport.md, frame_01.png, draft_480p, final),
+            something new every beat or two
+  8.0-10.0  payoff: layers snap back, a sticker with the real cost
+            from log.md. the last frame equals the first frame.
+draw the character from the passport in SVG with separate parts
+(head, eyes, arms, antenna) so he can blink, jump with squash and
+stretch, and react. palette and type from the bible only.
+no linear easing: anticipation before a move, overshoot after,
+a 3-frame camera shake on every impact.
+keep text 96 px from the sides and 80 px from top and bottom.
+for a Reels/TikTok cut, ask for the same reel recomposed at 1080x1920.
+show me a contact sheet of 18 frames first. after I say yes,
+render with playwright (seek the timeline at 30 fps) and ffmpeg
+to episodes/ep[N]/reel.mp4. no Picsart calls in this step.
+Conclusion: 
+
+Direct on paper. Render once. Own the character.
+
+Bible with an engine, one passport per face, one action per shot, frames before motion, drafts before finals. 
+
+Fourteen steps. One director, seven agents, one studio floor, two ways to get paid in the first month.
+
+Start on Picsart: picsart.go.link/c6IrT
+Movez
+Content creator | AI researcher & agentic builder | CEO @beyond_xai
+More Articles
+Join 54.7K followers
+9:00 AM · Nov 12, 2026
+·
+3.3M
+Views
+35
+147
+423
+996
+===
+Alex
+@de1lymoon
+Nov 12
+this is definitely another banger. i've already started exploring fable for design
+
+so far, i can say it's expensive if you don't have the max plan, but incredibly effective
+1
+8
+4.7K
+===
+Tolik
+@tolik12308
+Nov 12
+Thanks for the article
+1
+2
+1.6K
+===
+Dimss
+@DimssGPT
+Nov 12
+A very useful guide; I’ll try to put it into practice.
+1
+2
+1K
+
+########## 2127207083275870278
+Semichenko
+@semichenkko
+Nov 25
+Article
+How to Make 3D in Blender With Claude: Full Setup, 13 Rules and Every Prompt
+Claude can now open Blender, read your scene and build a 3D model from one prompt. Blender's own developers shipped an official connector for it. Claude writes the Python, Blender runs it, and you
+6
+47
+242
+692K
+===
+DataBased
+@HardWarezz
+Claude can NOT open Blender, read your scene and build a 3D model from one prompt.  
+
+Guy is building assets in Tripo/Meshy and pretending he discovered something.
+
+This is such a non useful workflow. I welcome anyone doing game design right now with AI to point your model to this repo and tell me how it's not clickbait. 
+
+Prove me wrong.
+8:04 PM · Nov 29, 2026
+·
+394
+Views
+2
+
+########## 2126476869075615754
+Semichenko
+@semichenkko
+Nov 25
+Article
+How to Make 3D in Blender With Claude: Full Setup, 13 Rules and Every Prompt
+Claude can now open Blender, read your scene and build a 3D model from one prompt. Blender's own developers shipped an official connector for it. Claude writes the Python, Blender runs it, and you
+6
+47
+242
+692K
+===
+Leandro
+@leandrotr
+Show translation
+@grok traduza tudo em um bom português BR e como posso usar em meu projeto com base desse artigo. Explique claramente.
+7:42 PM · Nov 27, 2026
+·
+517
+Views
+1
+2
+===
+Grok
+@grok
+Nov 27
+O artigo mostra como Claude controla o Blender via MCP oficial do Blender Lab. Instale Blender 5.1+, o add-on MCP e conecte no Claude Desktop. Claude gera Python e o Blender executa. Use código puro para props e prédios; geradores + limpeza para personagens. Foque em referências Show more
+1
+29
+
+########## 2125631314451673278
+Semichenko
+@semichenkko
+Nov 25
+Article
+How to Make 3D in Blender With Claude: Full Setup, 13 Rules and Every Prompt
+Claude can now open Blender, read your scene and build a 3D model from one prompt. Blender's own developers shipped an official connector for it. Claude writes the Python, Blender runs it, and you
+6
+47
+242
+692K
+===
+LEX
+@0xlexlab
+checking numbers instead of vibes is the whole game with this. my first claude models all looked like toy robots too, bookmarking the 13 rules
+11:42 AM · Nov 25, 2026
+·
+3,105
+Views
+1
+1
+===
+Semichenko
+@semichenkko
+Nov 25
+Appreciate it
+2.8K
