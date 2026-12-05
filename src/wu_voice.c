@@ -1,0 +1,156 @@
+/* wu_voice — a formant synthesiser, because the film had no voice at all.
+ *
+ * THE PROBLEM IT SOLVES. tools/toon.c synthesises its audio with film_cues_to_wav, which writes a CUE track: word
+ * markers, not speech. That track measures -91 dB, so TOON_ENV - the envelope every mouth and (now) every arm in the
+ * film reads - is a table of zeros. The mouths were shut on 150 of 306 talking frames and the correlation with the
+ * audio was 0.031, numbers tools/audio_rms.c had already measured and nobody had acted on.
+ *
+ * WHY FORMANT SYNTHESIS AND NOT A TTS DEPENDENCY. The project is C11 end to end and piped through a Makefile that
+ * must build on a bare box. A formant synth is a pulse source, three resonant filters and a table of vowel targets:
+ * no model files, no network, no black box, and every parameter is a number in this file that a reader can argue with.
+ *
+ * HOW IT WORKS. A glottal pulse train at f0 (plus jitter and a falling intonation) excites three biquad resonators
+ * tuned to F1/F2/F3 for the current vowel. Vowels are chosen per letter by a small table; consonants are a short noise
+ * burst (fricatives) or a closure followed by a burst (plosives). Amplitude follows a syllable envelope so the result
+ * has the same shape the mouth animates to - which is the point: the mouth and the sound read the same clock.
+ *
+ * WHAT IT IS NOT. It does not sound like a person. It sounds like a machine saying words, which is exactly what the
+ * film's caption style and blocky cast are. Intentional.
+ */
+#include <math.h>
+#include <string.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+typedef struct { float b0, b1, b2, a1, a2, z1, z2; } Res;
+
+static void res_tune(Res *r, float f, float bw, int rate)
+{
+    float w = 2.0f * (float)M_PI * f / (float)rate;
+    float rho = expf(-(float)M_PI * bw / (float)rate);
+    r->b0 = 1.0f - rho;
+    r->b1 = 0.0f; r->b2 = 0.0f;
+    r->a1 = -2.0f * rho * cosf(w);
+    r->a2 = rho * rho;
+}
+
+static float res_run(Res *r, float x)
+{
+    float y = r->b0 * x - r->a1 * r->z1 - r->a2 * r->z2;
+    r->z2 = r->z1; r->z1 = y;
+    return y;
+}
+
+/* Five vowels is enough for a five-line script and it is the honest number: more targets than the text distinguishes
+   would be decoration. Index: 0 a, 1 e, 2 i, 3 o, 4 u. */
+static const float VOWEL[5][3] = {
+    {  730.0f, 1090.0f, 2440.0f },   /* a  */
+    {  530.0f, 1840.0f, 2480.0f },   /* e  */
+    {  270.0f, 2290.0f, 3010.0f },   /* i  */
+    {  570.0f,  840.0f, 2410.0f },   /* o  */
+    {  300.0f,  870.0f, 2240.0f },   /* u  */
+};
+
+static int vowel_of(char c)
+{
+    switch (c) {
+    case 'a': return 0;
+    case 'e': return 1;
+    case 'i': case 'y': return 2;
+    case 'o': return 3;
+    case 'u': return 4;
+    default: return -1;
+    }
+}
+
+static uint32_t g_rng = 0x1234567u;
+static float frand(void)
+{
+    g_rng = g_rng * 1664525u + 1013904223u;
+    return (float)((g_rng >> 8) & 0xFFFFFF) / 8388608.0f - 1.0f;
+}
+
+/* Speak `text` into `out` at `rate`, taking `seconds` of it. Returns the peak sample so a caller can normalise, and so
+   a test can prove the thing is not silent. */
+float wu_voice_say(const char *text, float *out, int n, int rate, float f0, float seconds)
+{
+    Res f1, f2, f3;
+    const float bw[3] = { 90.0f, 110.0f, 160.0f };
+    memset(&f1, 0, sizeof f1); memset(&f2, 0, sizeof f2); memset(&f3, 0, sizeof f3);
+
+    int len = (int)strlen(text);
+    if (len <= 0) { for (int i = 0; i < n; ++i) out[i] = 0.0f; return 0.0f; }
+
+    /* one character of text = one syllable, spread evenly over the take; a space is a gap, which is where the mouth
+       closes and the hand comes down */
+    float per = seconds / (float)len;
+    if (per <= 0.0f) per = 0.05f;
+
+    float peak = 0.0f;
+    float phase = 0.0f;
+    int cur_v = -1, cur_k = -1;
+    for (int i = 0; i < n; ++i) {
+        float t = (float)i / (float)rate;
+        int k = (int)(t / per);
+        if (k >= len) k = len - 1;
+        char c = text[k];
+        if (k != cur_k) {
+            cur_k = k;
+            int v = vowel_of(c);
+            if (v >= 0) cur_v = v;
+            res_tune(&f1, VOWEL[cur_v < 0 ? 0 : cur_v][0] * (1.0f + 0.06f * frand()), bw[0], rate);
+            res_tune(&f2, VOWEL[cur_v < 0 ? 0 : cur_v][1] * (1.0f + 0.05f * frand()), bw[1], rate);
+            res_tune(&f3, VOWEL[cur_v < 0 ? 0 : cur_v][2], bw[2], rate);
+        }
+        if (c == ' ') { out[i] = 0.0f; continue; }
+
+        /* syllable position inside this character's slot: 0..1 */
+        float sp = (t - (float)k * per) / per;
+        float env;
+        if (sp < 0.10f)      env = sp / 0.10f;                 /* onset */
+        else if (sp < 0.75f) env = 1.0f;                        /* body   */
+        else                 env = (1.0f - sp) / 0.25f;         /* decay  */
+        if (env < 0.0f) env = 0.0f;
+
+        /* falling intonation across the take: every line ends down, which is how the film is played */
+        float pitch = f0 * (1.06f - 0.12f * (t / (seconds > 0.0f ? seconds : 1.0f))) + 1.5f * frand();
+        phase += pitch / (float)rate;
+        if (phase >= 1.0f) phase -= 1.0f;
+        /* glottal pulse: a narrow triangular puff, which has more low end than a sine and less buzz than a saw */
+        float src = (phase < 0.35f) ? (1.0f - phase / 0.35f) : -0.15f * (phase - 0.35f) / 0.65f;
+
+        /* fricatives are noise, plosives are a burst at the slot's start */
+        int fric = (c == 's' || c == 'f' || c == 'h' || c == 'z' || c == 'x');
+        int plos = (c == 't' || c == 'p' || c == 'k' || c == 'b' || c == 'd' || c == 'g');
+        if (fric) src = 0.6f * frand();
+        if (plos && sp < 0.12f) src = frand();
+
+        float y = 0.9f * res_run(&f1, src) + 0.55f * res_run(&f2, src) + 0.30f * res_run(&f3, src);
+        float s = y * env * 0.35f;
+        if (s > peak) peak = s;
+        if (-s > peak) peak = -s;
+        out[i] = s;
+    }
+    return peak;
+}
+
+#ifdef WU_VOICE_TEST
+/* Standalone proof, before anything in the film depends on it: synthesise the film's first line and report peak and
+   RMS. A synthesiser that returns silence is the exact failure this module exists to fix, so the test measures it. */
+int main(void)
+{
+    const int rate = 24000, secs = 2;
+    static float buf[24000 * 4];
+    int n = rate * secs;
+    float peak = wu_voice_say("Nobody here but the two of us.", buf, n, rate, 118.0f, (float)secs);
+    double acc = 0.0;
+    for (int i = 0; i < n; ++i) acc += (double)buf[i] * buf[i];
+    printf("peak %.4f  rms %.4f  nz %d\n", (double)peak, sqrt(acc / n),
+           (int)(peak > 0.001f));
+    return peak > 0.001f ? 0 : 1;
+}
+#endif
