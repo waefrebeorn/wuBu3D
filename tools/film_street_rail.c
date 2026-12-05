@@ -120,6 +120,12 @@ void film_street_rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float di
    on a post (that mistake shipped one frame of an octagonal mushroom cap). */
 void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
 {
+    /* THE DISC PASS HAD NO LOG. It draws every wheel, lamp and street contact disc through floor_tex, and a pale lavender
+       patch with two dark discs at the teal man's shoe could not be found in either the box or the prop log because it is
+       neither. Colours and centres now, same as the other two. */
+    if (getenv("WU_DRAW_LOG"))
+        fprintf(stderr, "dc c %7.2f %6.2f %7.2f  r %5.2f  col %.2f %.2f %.2f\n",
+                c.x, c.y, c.z, r, tint[0], tint[1], tint[2]);
     for (int i = 0; i < segs; ++i) {
         float a0 = 6.28318531f * (float)i / (float)segs;
         float a1 = 6.28318531f * (float)(i + 1) / (float)segs;
