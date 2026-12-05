@@ -37,6 +37,10 @@ typedef struct {
     int bus_mode;                    /* LEGACY, LAST IN THE RECORD ON PURPOSE. A vehicle is not a schema field: the
                                         document asks for it in props[] and the adapter lands here until the prop
                                         table is the only door. 0 = no vehicle, 1..3 = the three parked variants. */
+    int head_frame;                  /* 1 = this shot is a head close-up: the lens is placed and aimed from the
+                                        actor's OWN position each frame, not from the authored mark -- at half a
+                                        metre an error the author cannot see is the whole picture */
+    float head_fill;                 /* fraction of frame height the skull takes, 0.75 default */
     float bus_x, bus_z;              /* WHERE the vehicle stands. It used to be the literal (-6.50,-4.60) inside the
                                         builder -- a prop whose place is baked into its own body cannot be staged, which
                                         is why setting the mode and re-rendering changed nothing on camera. */

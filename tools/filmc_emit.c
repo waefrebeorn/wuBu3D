@@ -160,7 +160,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
-                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %.3ff, %.3ff },\n",
+                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %.3ff, %.3ff, %d, %.3ff },\n",
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 /* THE LEAD'S END MARK IS WHERE THE NEXT SHOT PUTS HIM. Every shot in every document carries ONE mark, and
                    the emitter wrote it to both ends, so toon_cast_place's lerp -- pa = ax + (bx-ax)*u -- resolved to a
@@ -184,7 +184,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 (double)s->key[0], (double)s->key[1], (double)s->key[2],
                 (double)s->fill[0], (double)s->fill[1], (double)s->fill[2],
                 (double)s->rim[0], (double)s->rim[1], (double)s->rim[2],
-                s->bus, (double)s->bus_x, (double)s->bus_z);
+                s->bus, (double)s->bus_x, (double)s->bus_z, s->head_frame, (double)s->head_fill);
     }
     fprintf(o, "};\n\n");
 

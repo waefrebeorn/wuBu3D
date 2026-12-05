@@ -611,6 +611,38 @@ int main(int argc, char **argv)
            staging choice, and the rule snaps it to the look point. */
         toon_cast_place(&pa, &pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y, 0, 0.0f, 0.0f,
                         c.eye.x, c.eye.z);
+        /* A HEAD CLOSE-UP IS AIMED AT THE MAN, NOT AT THE MARK. The generator solved the lens for the authored
+           mark, and the mark is not where the actor is: the walk rule interpolates him between marks, the framing
+           guard re-aims, and standing room shifts him. At 8 m none of that is visible; at 0.5 m it is a picture of
+           empty pavement. Unreal's Look At node takes a socket on the animated mesh for exactly this reason -- the
+           target is the thing, not the plan. Everything here is recomputed from pa, the position the cast rule just
+           produced, and from the shot's own lens. */
+        if (sh->head_frame) {
+            const float skull = 0.30f;
+            float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.75f;
+            float hid = sh->fov * 3.14159265f / 360.0f;
+            float d = skull / (2.0f * tanf(hid) * fill);
+            if (d < 0.42f) d = 0.42f;
+            float vx = c.eye.x - pa.x, vz = c.eye.z - pa.z;
+            float vl = sqrtf(vx * vx + vz * vz);
+            if (vl < 1e-4f) { vx = 0.0f; vz = 1.0f; vl = 1.0f; }
+            look[0] = pa.x; look[2] = pa.z;
+            /* THE SKULL SITS AT 1.76 IN WORLD TERMS, not 1.53 above the mark: pa.y is the ground contact the cast
+               rule reports (0 on the pavement), so adding 1.53 aimed the lens at the chest and filled the frame with
+               shirt. Height is measured from the ground the body stands on. */
+            look[1] = (pa.y > 0.05f ? pa.y : 0.0f) + 1.76f;
+            /* THE FACE IS ON THE OTHER SIDE OF THE SKULL. Standing 0.55 m from the head on the lens's own side framed
+               a blank yellow cap: build_face draws the features on the head's -z plane, so a close-up has to stand in
+               front of the face, not in front of the body. Flipping the approach vector puts the lens where the eyes
+               are looking. At 8 m the difference was invisible; at half a metre it is the whole shot. */
+            vx = -vx; vz = -vz;
+            c = cam_make(v3(pa.x + vx / vl * d, look[1] + 0.03f, pa.z + vz / vl * d),
+                         v3(look[0], look[1], look[2]), sh->fov, RW, RH);
+            if (getenv("WU_HEADDBG2"))
+                fprintf(stderr, "headdbg pa (%.2f,%.2f,%.2f) eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f) d %.2f fov %.1f\n",
+                        (double)pa.x, (double)pa.y, (double)pa.z, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
+                        (double)look[0], (double)look[1], (double)look[2], (double)d, (double)sh->fov);
+        }
         if (getenv("WU_YAW_DEBUG") && k == k0)
             fprintf(stderr, "shot %d ayaw %.2f rad (%.0f deg) az %.2f cam z %.2f  facing %s\n", (int)fr.shot,
                     (double)sh->ayaw, (double)(sh->ayaw * 57.2958f), (double)sh->az, (double)c.eye.z,

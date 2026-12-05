@@ -81,7 +81,10 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
     /* MIRRORED to -hdp: with features on +z the lead of film 2 rendered a completely blank skull while the crowd, built
        the same way, showed faces -- so the head is turned such that the lens sees its -z side. Drawing on -z puts the
        features where the camera is. */
-    const float fz = o.z + hdp;
+    /* THE FEATURES SIT ON THE SKULL'S OWN SURFACE, WHICH IS WHY A CLOSE-UP SHOWS NONE OF THEM. At 8 m the 4 mm of
+       coplanarity is invisible; at 0.55 m the eye is inside the face plane and the skull draws over it. Pushed 6 mm
+       proud so the feature is in front of the surface it belongs to, which is also what makes it catch light. */
+    const float fz = o.z + hdp + 0.006f * u;
     const unsigned char ink[3] = { 30, 26, 28 };
     const unsigned char white_ink[3] = { 238, 234, 228 };
     /* MOOD, as one box per feature. Two boxes per brow and three per mouth were tried first and read as a row of
