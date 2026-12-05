@@ -414,12 +414,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        rows in floor_px read as a grid of paving joints a metre apart, which is the lattice in every street wide. 0.5 gives
        a repeat every two metres and a texel near twelve centimetres, so the same texture reads as aggregate instead of as
        graph paper. */
-    /* dv 0.0 WAS THE TEST THAT ENDED THE TEXTURE HUNT. With the walk's UV extent at zero the pavement became one flat
-       olive sample - the material removed entirely - and the dark lines were still there, still blue-tinted, still crossing
-       in a skewed grid. So they are geometry drawn AFTER the walk: not the texture, not the tiling, not the joins, not the
-       UV origin, not the shadow map, not the planar pass, not the tessellation. The blue matches the window tint
-       0.16/0.21/0.28 and the centre-line tint used by the dash, so the next bisect starts at the drawing carried by the
-       city's own street marks and its window quads, one hidden at a time. */
+    /* dv 0.0 ENDED THE TEXTURE HUNT, and the answer was in the NEXT paragraph the whole time. The lines are PAVING
+       JOINTS, drawn on purpose twelve lines below this call so the largest, emptiest area in the frame carries a unit the
+       eye can measure the figures against. They survived every elimination because they were never a fault: not the
+       texture, not the joins between tiles, not the UV origin, not the shadow map, not the planar pass, not the
+       tessellation, not the road, not the props, not the crowd, not the crosswalk - each test was correct and each
+       returned the same frame for the honest reason that the feature is deliberate. LESSON: before bisecting a feature,
+       read the drawing code that comes AFTER the call being edited. Half a session went to a grid that was designed. */
     int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 2.0f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
