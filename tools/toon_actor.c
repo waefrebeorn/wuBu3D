@@ -62,10 +62,15 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        nothing framed it. A slightly larger box in a muted version of the skin sits 4 mm behind it: when the mouth is shut
        the pair reads as a lipped line, and when it opens the dark opening sits inside the lip instead of on the cheek.
        Same mesh, same transform, same clock - the lip cannot drift from the mouth it frames. */
-    mk_box(&a->mouth, v3(0, 0, -0.004f), v3(0.074f * a->s, 0.021f, 0.010f * a->s),
-           (uint8_t)((int)look->skin[0] * 92 / 100), (uint8_t)((int)look->skin[1] * 56 / 100),
-           (uint8_t)((int)look->skin[2] * 56 / 100));
-    mk_box(&a->mouth, v3(0, 0, 0), v3(0.056f * a->s, 0.011f, 0.012f * a->s), 74, 40, 44);
+    /* THE LIP WAS A SCARLET BAR. skin x 92/56/56 keeps the red channel almost untouched and drops green and blue by
+       half, which is a saturated orange-red on warm skin - so the framing shape was loud and the opening inside it was a
+       0.056 x 0.011 slot, and what read at four metres was lipstick on two men. A lip is only a shadowed edge around a
+       dark opening: 74/42/40 is a muted version of the skin, it is 4 mm narrower than it was, and the opening is wider
+       and taller than before, so the dark shape carries the mouth and the lip just holds its edge. */
+    mk_box(&a->mouth, v3(0, 0, -0.004f), v3(0.070f * a->s, 0.017f, 0.010f * a->s),
+           (uint8_t)((int)look->skin[0] * 74 / 100), (uint8_t)((int)look->skin[1] * 42 / 100),
+           (uint8_t)((int)look->skin[2] * 40 / 100));
+    mk_box(&a->mouth, v3(0, 0, 0), v3(0.062f * a->s, 0.014f, 0.012f * a->s), 62, 34, 36);
     /* THE ARMS, IN SHOULDER-LOCAL SPACE. Hanging straight down from their own origin, so the draw transform IS the
        shoulder joint. Numbers from film_cast_body: hd 0.17 u, shoulder x +-1.505 hd = +-0.25585, shoulder y
        1.17 u + (0.151 u + 0.58 hd) = 1.4196, half-width 0.0986, half-length 0.2496. Sleeve = 82% of shirt, uniform. */

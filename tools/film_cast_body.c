@@ -149,11 +149,22 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
         /* A LIP, THEN A MOUTH. A single maroon bar floating on flat yellow read as a slot painted on a mask at close
            range. A wider, darker ellipse a hair behind it gives the opening an edge and a taper, which is what makes
            the shape read as a mouth rather than a rectangle. */
+        /* THE LIP WAS THE MOUTH. The outer ellipse is skin at 82/60/56 - on this warm yellow that is a saturated red - and
+           the dark opening inside it was 1.00 x 1.35 against the lip's 1.16 x 1.55, so at any shooting distance the visible
+           shape was the red one and both men wore a scarlet bar where their mouth should be. That is a lipstick, not a
+           mouth. The opening now carries the shape (1.16 x 1.55) and the lip is only the edge around it (1.30 x 1.75), so
+           what reads at 4 m is a dark mouth with a thin lip, which is what a mouth looks like from across a street. */
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
-                   mouth_w * hw * 1.16f, mouth_h * hh * 1.55f, 24,
+                   mouth_w * hw * 1.30f, mouth_h * hh * 1.75f, 24,
                    (uint8_t)(skin[0] * 82 / 100), (uint8_t)(skin[1] * 60 / 100), (uint8_t)(skin[2] * 56 / 100));
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh, fz + 0.010f * u),
-                   mouth_w * hw * 1.00f, mouth_h * hh * 1.35f, 24, ink[0], ink[1], ink[2]);
+                   /* NOT ink[]. The opening was filled with the character's ink colour, and on the lead that colour is RED, so
+                      a dark mouth came out as a scarlet bar no matter how the ellipses were proportioned - the fix to the
+                      lip exposed the real cause one layer down. A mouth opening is dark because it is a hole: 18% of the
+                      skin is a near-black brown on every skin tone this film uses, derived rather than assigned, and it
+                      cannot pick up a character colour that was chosen for a shirt. */
+                   mouth_w * hw * 1.16f, mouth_h * hh * 1.55f, 24,
+                   (uint8_t)(skin[0] * 18 / 100), (uint8_t)(skin[1] * 16 / 100), (uint8_t)(skin[2] * 14 / 100));
     }
 }
 
