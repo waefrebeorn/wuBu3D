@@ -112,9 +112,9 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
            thumbnail in it is an extreme close-up of a face whose eyes are a third of the head. Ours were 0.19 hw, which
            reads as a polite cartoon at medium size and as a dot at phone size. 0.26 hw with a 0.13 pupil is the same
            silhouette the references use; the eye now covers the upper half of the face and the pupil fills most of it. */
-        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.185f * hw, 0.185f * hh, 20,
+        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.225f * hw, 0.225f * hh, 20,
                    white_ink[0], white_ink[1], white_ink[2]);
-        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.098f * hw, 0.108f * hh, 16,
+        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.118f * hw, 0.128f * hh, 16,
                    ink[0], ink[1], ink[2]);
         /* one brow, thick enough to read, sitting above the eye */
         /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
