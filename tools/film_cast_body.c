@@ -671,8 +671,11 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* NOT CLIPPED, DIM -- and I had it backwards for a build. The head looked like white metal in a 300 px crop, so it was
        cut to 74% albedo; sampled at full frame it is (87,74,82) mean, i.e. dark, and the crop had simply upscaled a small
        bright patch of cap. Skin stays at full albedo; the darkness is the rail rig's, not the material's. */
-    mk_rbox(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp), 0.26f * hh, 7,
-            look->skin[0], look->skin[1], look->skin[2]);
+    /* TEST: A FLAT HEAD. The rounded box has seven facets per corner; the cream band that runs from the hairline to the
+       jaw on the face's shaded side is being lit as though it faced the key. A plain box settles whether that band is the
+       rbox's corner normals or a colour of its own. */
+    mk_box(m, v3(o.x, hcy, o.z), v3(hw, hh, hdp),
+           look->skin[0], look->skin[1], look->skin[2]);
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
     else if (look->hair_style == 1) build_hair(m, o, u, hcy, hh, look->hair);
     else if (look->hair_style == 2)
