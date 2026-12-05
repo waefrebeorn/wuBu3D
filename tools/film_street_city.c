@@ -277,6 +277,15 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                    because it is the honest material for a pavement; the neutral result is recorded so the next pass does
                    not spend three builds rediscovering it. */
                 tex_quad_uv(f, cam, &s->road_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 6.0f, 6.0f);
+                /* THREE PROBES, THREE IDENTICAL FRAMES. This quad as asphalt, the kerb below, and the centre dash were each
+                   tinted magenta in turn and each came back at 136330, so none of them is the paving seen in the street
+                   shot. The one probe that MOVED was floor_px itself: the paving stayed brown and thin bright lines turned
+                   magenta, and the only floor_tex users left in this file are the lamp post and its head at :414-423, which
+                   a bottom-third crop cannot show.
+                   What that leaves: the paving comes from the ground STRIPS in film_sets.c - asphalt tint 0.26,0.27,0.31
+                   over road_tex, an 8x8 grain stretched across 10 m quads. That is 1.25 m per texel, exactly the size of
+                   the squares on screen, so the grid is a MAGNIFIED TEXTURE and not a seam or a tessellation. Tint
+                   road_tex's own pixels next, not a material that borrows it. */
             }
     }
 
