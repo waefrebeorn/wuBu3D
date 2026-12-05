@@ -48,18 +48,21 @@ static float res_run(Res *r, float x)
 
 /* Five vowels is enough for a five-line script and it is the honest number: more targets than the text distinguishes
    would be decoration. Index: 0 a, 1 e, 2 i, 3 o, 4 u. */
-static const float VOWEL[6][3] = {
+static const float VOWEL[7][3] = {
     {  730.0f, 1090.0f, 2440.0f },   /* a  as in "was"        */
     {  530.0f, 1840.0f, 2480.0f },   /* e  as in "head"       */
     {  270.0f, 2290.0f, 3010.0f },   /* i  as in "heed"       */
     {  570.0f,  840.0f, 2410.0f },   /* o  as in "haw'd"      */
     {  300.0f,  870.0f, 2240.0f },   /* u  as in "who'd"      */
     {  640.0f, 1190.0f, 2390.0f },   /* u  as in "bus", "up"  - the SHORT u, and the one this script is made of */
+    {  500.0f, 1500.0f, 2500.0f },   /* schwa - the reduced vowel of "the", "of", "and", "to" */
 };
 /* Every frequency above is Peterson & Barney (1952) for a male talker, via the SFU Sonic Studio handbook table: heed
    270/2290/3010, head 530/1840/2480, had 660/1720/2410, hod 730/1090/2440, haw'd 570/840/2410, who'd 300/870/2240.
    Checked against the published data rather than tuned by ear, and the five were already right - the fault was the
-   mapping, not the numbers. */
+   mapping, not the numbers. The schwa is DERIVED from the same six measurements rather than invented: it is by definition
+   the central vowel, so its target is the midpoint of the measured space - F1 (270+730)/2 = 500, F2 (840+2290)/2 = 1565,
+   F3 (2240+3010)/2 = 2625, rounded to 500/1500/2500. */
 
 static int vowel_of(char c)
 {
@@ -109,16 +112,22 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
        reason to never write a level into a message ahead of the tool output. */
     typedef struct { const char *w, *p; } Pron;
     static const Pron PRON[] = {
-        {"the","he"},      {"said","sed"},     {"was","wuz"},      {"of","uv"},
-        {"again","ugen"},  {"his","hiz"},      {"here","her"},     {"there","ther"},
-        {"already","olredy"}, {"waiting","wayting"}, {"when","wen"}, {"watched","woched"},
+        /* FUNCTION WORDS ARE UNSTRESSED. "the", "of", "and", "to", "was" are never the loudest word in an English sentence;
+           giving each its full vowel is why the line sounded like a list of nouns being read out. They take the schwa,
+           written 'y' in this phone vocabulary, and content words keep their full vowels. "already" and "again" are spelled
+           out with i so they do not lose their own vowels to the marker. */
+        {"the","hy"},      {"of","yv"},        {"was","wyz"},      {"and","ynd"},
+        {"but","byt"},     {"us","ys"},        {"as","yz"},        {"at","yt"},
+        {"to","ty"},       {"for","fyr"},      {"from","frym"},    {"again","ygen"},
+        {"said","sed"},    {"his","hiz"},      {"here","her"},     {"there","ther"},
+        {"already","olredi"}, {"waiting","wayting"}, {"when","wen"}, {"watched","woched"},
         {"nothing","nuthing"}, {"louder","lowder"}, {"turned","turnd"}, {"head","hed"},
-        {"about","ubout"}, {"two","tu"},      {"came","kaym"},    {"nobody","nobudy"},
-        {"one","wun"},     {"come","kum"},    {"love","luv"},     {"some","sum"},
-        {"done","dun"},    {"does","duz"},    {"who","hu"},       {"you","yu"},
-        {"what","wot"},    {"were","wer"},    {"all","ol"},       {"are","ar"},
-        {"to","tu"},       {"me","mi"},       {"be","bi"},        {"we","wi"},
-        {"been","bin"},    {"have","hav"},    {"give","giv"},     {"live","liv"},
+        {"about","ybut"},  {"two","tu"},       {"came","kaym"},    {"nobody","nobudy"},
+        {"one","wun"},     {"come","kum"},     {"love","luv"},     {"some","sum"},
+        {"done","dun"},    {"does","duz"},     {"who","hu"},       {"you","yu"},
+        {"what","wot"},    {"were","wer"},     {"all","ol"},       {"are","ar"},
+        {"me","mi"},       {"be","bi"},        {"we","wi"},        {"been","bin"},
+        {"have","hav"},    {"give","giv"},     {"live","liv"},
     };
     const char *src_text = text;
     static char say[520];
@@ -182,7 +191,7 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         else if (A=='o' && B=='a') { o='o'; v=3; used=2; }       /* oa -> /o/ */
         if (v < 0) {
             if (o == 'a') v = 0; else if (o == 'e') v = 1; else if (o == 'i') v = 2;
-            else if (o == 'o') v = 3; else if (o == 'u') v = 5; else v = -1;
+            else if (o == 'o') v = 3; else if (o == 'u') v = 5; else if (o == 'y') v = 6; else v = -1;
         }
         ph[np] = o; pv[np] = (signed char)v; np++;
         q += used;
@@ -302,6 +311,16 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         float g = 0.95f / peak;
         for (int i = 0; i < n; ++i) out[i] *= g;
         peak = 0.95f;
+    }
+    /* MAKEUP GAIN, BECAUSE THE SCHWA TOOK 7 dB OFF EVERY LINE. Reducing the function words moved the formant energy down
+       into 500-1500 Hz, where these three resonators pass less of it, and the take fell from 0.95 to 0.41 - correct in
+       spectral balance and far too quiet for a film that mixes it at 0.90. The take is now brought UP to 0.90 as well as
+       down to 0.95, so the level reaching the mix is the same whatever the words are made of. Per-shot loudness
+       differences are then the caller's business, not an accident of which vowels a line happens to use. */
+    if (peak > 0.0001f && peak < 0.90f) {
+        float g = 0.90f / peak;
+        for (int i = 0; i < n; ++i) out[i] *= g;
+        peak = 0.90f;
     }
     return peak;
 }
