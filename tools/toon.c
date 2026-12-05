@@ -645,7 +645,7 @@ int main(int argc, char **argv)
                measures hair row 288 to sole row 970 at 6.64 m), and 1.76 is the skull centre in the MESH's own units --
                the body is scaled on placement, so 1.76 put the lens at the collar and the face sat above the top edge.
                2.36 is that same skull centre after the scale. */
-            look[1] = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 2.55f);
+            look[1] = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.70f);
             /* THE FACE IS ON THE OTHER SIDE OF THE SKULL. Standing 0.55 m from the head on the lens's own side framed
                a blank yellow cap: build_face draws the features on the head's -z plane, so a close-up has to stand in
                front of the face, not in front of the body. Flipping the approach vector puts the lens where the eyes
@@ -854,10 +854,11 @@ int main(int argc, char **argv)
            last cam_make in the frame's path, which is the only place an override survives. */
         if (sh->head_frame) {
             const float skull = 0.40f;
-            float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.72f;
+            float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.55f;
+            if (getenv("WU_HEAD_FILL")) fill = (float)atof(getenv("WU_HEAD_FILL"));
             float d = skull / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * fill);
             if (d < 0.42f) d = 0.42f;
-            float hy = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 2.55f);
+            float hy = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f);
             float fx = sinf(sh->ayaw), fz2 = cosf(sh->ayaw);
             look[0] = pa.x + fx * 0.19f;
             look[1] = hy;

@@ -462,7 +462,9 @@
       0.98,
       2.45
      ],
-     "talker": 1
+     "talker": 1,
+     "frame": "head",
+     "fill": 0.55
     },
     {
      "dur": 1.2,
