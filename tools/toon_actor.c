@@ -284,12 +284,13 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
         /* THE GESTURE. `open` is the speech envelope the mouth already rides, so the arm lifts with the voice and falls
            with it: 0.22 rad of breathing at rest, up to ~0.77 rad forward on a stressed syllable. One parameter, the
            same clock, no new state - and it is a pure function of the frame index like everything else here. */
-        float sw = 0.22f * sinf(a->now * 1.9f) + 0.55f * open;
+        /* ONE HAND CARRIES THE LINE. Both arms lifting together is a dummy on strings; people gesture with the near arm
+           and the far one follows. Same clock, two gains and a phase offset: the left arm leads with 62% of the envelope,
+           the right takes 30% and trails by 1.1 rad of the breathing cycle, so they never move as a pair. */
         for (int sd = -1; sd <= 1; sd += 2) {
+            float sw = (sd < 0 ? 0.62f : 0.30f) * open
+                     + 0.22f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
-            /* Z, NOT X. A forward swing is along the lens axis on every camera this film uses and foreshortens to
-               nothing; lifting the arm away from the body turns about Z and is the motion that reads in a two-shot. The
-               forward hinge stays available for profile staging. */
             M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
         }
