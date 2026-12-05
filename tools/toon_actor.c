@@ -64,8 +64,9 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        Squashing it is the shape a lid actually makes. */
     mesh_init(&a->lid);
     mesh_init(&a->hull);
-    mk_box(&a->lid, v3(0, 0, 0), v3(0.054f, 0.064f, 0.005f), look ? look->skin[0] : 205,
+    mk_box(&a->lid, v3(0, 0, 0), v3(0.065f, 0.070f, 0.012f), look ? look->skin[0] : 205,
             look ? look->skin[1] : 168, look ? look->skin[2] : 130);
+    if (getenv("WU_LID_BUILD")) fprintf(stderr, "lid built: n %d\n", (int)a->lid.n);
     return a;
 }
 
