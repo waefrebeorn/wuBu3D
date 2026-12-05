@@ -160,7 +160,10 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
-                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %.3ff, %.3ff, %d, %.3ff },\n",
+                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff },\n",               /* %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
+                  "%d, %.3f, %.3f, %d, %.3f" -- four positions right and the WIDTHS swapped at both ends, so head_frame
+                  was formatted as a float (printing 0.000f into an int field) and bus_x as an int (1610612736, the bit
+                  pattern of a float). Ordering the fields correctly was not enough while their types still disagreed. */
                 s->set, s->dur, s->eye[0], s->eye[1], s->eye[2], s->look[0], s->look[1], s->look[2],
                 /* THE LEAD'S END MARK IS WHERE THE NEXT SHOT PUTS HIM. Every shot in every document carries ONE mark, and
                    the emitter wrote it to both ends, so toon_cast_place's lerp -- pa = ax + (bx-ax)*u -- resolved to a
