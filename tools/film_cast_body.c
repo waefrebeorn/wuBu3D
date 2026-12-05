@@ -689,7 +689,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     if (look->hair_style >= 3) build_hair_style(m, o, u, look->hair, look->hair_style);
     else if (look->hair_style == 1) build_hair(m, o, u, hcy, hh, look->hair);
     else if (look->hair_style == 2)
-        mk_box(m, v3(o.x, hcy + hh * 0.80f, o.z), v3(hw * 1.02f, 0.24f * hh, hdp * 1.04f),
+        /* STYLE 2 WAS INSIDE THE SKULL. Centre hcy + 0.80 hh with half-height 0.24 hh puts its top at 1.04 hh against a
+           skull top of 1.00 hh: four per cent of the hair stuck out, and at any shooting distance four per cent of a hair
+           slab is a thin dark line. That is the teal man's "bald head with a black edge" in every frame. A haircut has to
+           sit ON the crown and reach down the back and sides to a hairline that clears the eyes, so the slab is centred at
+           0.92 hh with a 0.20 hh half-height - top 1.12 hh, bottom 0.72 hh, well above the eye line at 0.59 hh - which is
+           a hair volume rather than a strip of paint inside a head. */
+        mk_box(m, v3(o.x, hcy + hh * 0.92f, o.z), v3(hw * 1.02f, 0.20f * hh, hdp * 1.04f),
                look->hair[0], look->hair[1], look->hair[2]);
     /* NO NECK. A capsule was added under the chin and lifted the head 9 cm to make room for it, and the throat rendered as a
        dark band -- a scarf, not a neck -- because a surface under a jaw is in that jaw's shadow and no albedo survives it at
