@@ -878,6 +878,11 @@ int main(int argc, char **argv)
                         (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
                         (double)look[0], (double)look[1], (double)look[2], (double)d);
         }
+        { static int tbl; if (getenv("WU_TBL") && !tbl) { tbl = 1;
+            for (int i = 0; i < TOON_SHOT_N; i++)
+                fprintf(stderr, "tbl %d bus %d head %d fill %.3f bx %.2f bz %.2f\n", i,
+                        TOON_SHOT[i].bus_mode, TOON_SHOT[i].head_frame, (double)TOON_SHOT[i].head_fill,
+                        (double)TOON_SHOT[i].bus_x, (double)TOON_SHOT[i].bus_z); } }
         if (getenv("WU_CAM2")) fprintf(stderr, "camafter shot %d eye (%.2f,%.2f,%.2f) fov %.1f head %d\n",
                                        fr.shot, (double)c.eye.x,(double)c.eye.y,(double)c.eye.z,(double)sh->fov, sh->head_frame);
         toon_report_size(&c, sh, fr.shot);
