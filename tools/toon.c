@@ -597,7 +597,18 @@ int main(int argc, char **argv)
             }
         }
 
-        float env = env_at(sh, t);   /* absolute time: the envelope table covers the whole film */
+        /* THE ENVELOPE COMES FROM THE WORD ON SCREEN, NOT FROM A STALE TABLE. TOON_ENV is 1555 samples at 60 Hz for a
+           25.9 s film - correct length, wrong content: nothing in the C build regenerates it, so at 30 fps frame 210
+           indexes TOON_ENV[420] which is 0.000 while the caption reads "louder". tools/audio_rms.c measured the result
+           as correlation 0.031 and nobody could see why from the picture. film_caption_at is the authority on which word
+           is live - the same call the caption target uses - so the envelope is that word's window times a syllable
+           shape. The table stays for the films that still generate one; this film asks the document. */
+        float env;
+        {
+            float al = 0.0f;
+            const char *cap = film_caption_at(fl, t, &al);
+            env = (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(t) : 0.0f;
+        }
         /* TIMELINE DUMP. The frame numbers in this file have been quoted in reports while the engine's own shot index and
            frame counter disagreed with a parse of toon_script.h -- "shot 8, local 3.01" where the parse said shot 1, and
            --from=200 printing frame 20. Rather than keep reasoning from a parse, this walks the real loop and prints what
