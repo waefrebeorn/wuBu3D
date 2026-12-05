@@ -273,7 +273,11 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    and puts the eyes at o.x + 0.36*hw, cy + 0.18*hh, on the face at hdp + 6 mm. The lid had a copy of
                    that arithmetic with 0.28 where hh belongs -- 0.28 was a half-height from a head two rebuilds ago --
                    which put the shutter 23 mm high. Same constants, written once, here as literals with their source. */
-                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, 0.178f + 0.006f);   /* z 0.190, the plane build_face draws the eye on
+                /* 4 mm IN FRONT OF THE SCLERA, not on it. The print shows the lid at local (-0.090, 1.787, 0.184) and the face
+                   builder draws the eye at exactly the same place -- so the shutter and the eye are coplanar and the eye wins
+                   the depth test. The orange tab I mistook for the lid in the last frame is the NOSE. A lid has to sit in front
+                   of what it covers. */
+                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, 0.178f + 0.010f);   /* z 0.190, the plane build_face draws the eye on
                                                                       (depth 0.178 + 6 mm of proud); 0.205 floated the
                                                                       shutter 15 mm in front of the face */   /* 1.76 + 0.05 = the eye line, measured from the
                                                                                      lid print at 2.15 world with 1.87 */
@@ -288,6 +292,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                     fprintf(stderr, "lid s2 %d world (%.2f,%.2f,%.2f) scale y %.3f tris %d\n",
                             s2, (double)wl.x, (double)wl.y, (double)wl.z, (double)m.m[5],
                             (int)(a->lid.n / 3));
+                if (getenv("WU_LID_DEBUG"))
+                    fprintf(stderr, "lidmat s %.3f  m0 %.3f m5 %.3f m10 %.3f  wl.x %.3f local.x %.3f\n",
+                            (double)a->s, (double)m.m[0], (double)m.m[5], (double)m.m[10],
+                            (double)wl.x, (double)lp.x);
             }
         }
     }
