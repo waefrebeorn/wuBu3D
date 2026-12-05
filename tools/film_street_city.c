@@ -298,7 +298,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                    lines turned magenta, so floor_tex paints the grid and this quad does not. Left on the road texture
                    because it is the honest material for a pavement; the neutral result is recorded so the next pass does
                    not spend three builds rediscovering it. */
-                tex_quad_uv(f, cam, &s->road_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 6.0f, 6.0f);
+                if (!getenv("WU_NO_GQUAD")) tex_quad_uv(f, cam, &s->road_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 6.0f, 6.0f);
                 /* THREE PROBES, THREE IDENTICAL FRAMES. This quad as asphalt, the kerb below, and the centre dash were each
                    tinted magenta in turn and each came back at 136330, so none of them is the paving seen in the street
                    shot. The one probe that MOVED was floor_px itself: the paving stayed brown and thin bright lines turned
