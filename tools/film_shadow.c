@@ -100,6 +100,7 @@ static void pool(Frame *f, Cam *cam, float x, float y, float z, float rx, float 
 
 void shadow_contact_at(Frame *f, Cam *cam, float x, float y, float z, float scale, float strength)
 {
+    if (getenv("WU_NO_SHADOW")) return;   /* elimination switch: is that patch the blend or the ground? */
     if (strength <= 0.0f) return;
     float rx = 0.44f * scale;
     float rz = 0.32f * scale;
