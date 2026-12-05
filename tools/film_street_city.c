@@ -430,7 +430,11 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            from the lens converge at grazing angles -- 21 of them in the foreground read as scratches drawn on the ground, not
            as slabs. 0.255 is a shade under the pavement, which is what a joint in a wet slab actually is, and 0.022 wide
            instead of 0.030 keeps the ones that survive perspective from becoming hard dark bars. */
-        const float joint[3] = { 0.255f, 0.275f, 0.325f };
+        /* THE JOINT WAS BLUER THAN THE PAVEMENT, WHICH IS WHY IT READ AS TAPE. 0.255/0.275/0.325 runs blue-up while the
+           walk tint is 0.345/0.335/0.305, warm - so every joint was a cold line laid on a warm surface, and at phone size the
+           eye reads that as something painted on rather than a gap between slabs. A joint is the SLAB, darker: this is the
+           walk tint at 74 %, which keeps whatever warmth the pavement has and cannot drift from it again. */
+        const float joint[3] = { walk[0] * 0.74f, walk[1] * 0.74f, walk[2] * 0.74f };
         /* THE JOINTS ONLY COVERED A BAND. They ran from z -1.85 to +0.3 while the pavement reaches z 3.2, so the bottom
            third of frame -- the largest empty area in every shot -- was the un-jointed near field. Joints now run the whole
            depth the pavement occupies, which is what gives the foreground its scale. */
