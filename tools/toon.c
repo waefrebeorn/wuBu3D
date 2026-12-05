@@ -1264,6 +1264,7 @@ int main(int argc, char **argv)
             }
             tq.cap_a = cap_a;
             tq.card_mode = card_mode;
+            tq.head_shot = sh->head_frame;
             {
                 /* the figure's head and feet, in frame heights, so the caption can step out of the way */
                 float sx, sy, sz;

@@ -38,6 +38,10 @@ typedef struct {
     int         card_mode;
     /* 0 = the setter's own default (0.072 tall, 0.84 wide). A probe that measures the ink needs to move them without
        touching the film's source, and a renderer that resizes a card must say what limit it used. */
+    /* A FACE IS NOT A BODY. The band at 0.545 is right over a figure because the references keep their
+       captions across the chest, but on a head close-up 0.545 IS the mouth -- the one shot built to show a
+       mouth speaking had the word printed over the lips. Head shots push the line to the lower safe area. */
+    int         head_shot;
     float       cap_max_h;
     float       cap_max_w;
 } ToonTitles;

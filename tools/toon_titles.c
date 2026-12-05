@@ -87,6 +87,7 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     /* NOTE: y0 is the TOP of the text box, not its baseline or centre. A 0.545 lane with a 0.15-tall
        box puts the glyphs' centre at ~0.62, which is where the reference captions sit. Reading the
        rendered frame as "too low" without this in mind led to three changes that did nothing. */
+    if (q->head_shot) y0 = 0.84f;   /* low, clear of a face that fills the picture */
     if (q->has_subj) {
         const float band_top = 0.545f, band_bot = 0.545f + 0.050f;
         int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);
@@ -98,6 +99,10 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
         if (overlap && !fills_frame) {
             if (q->subj_bot + 0.06f + 0.050f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
             else if (q->subj_top - 0.06f - 0.050f >= 0.04f) y0 = q->subj_top - 0.06f - 0.050f; /* over the head */
+            else y0 = 0.86f;   /* A FACE THAT FILLS THE FRAME HAS NOWHERE TO STEP ASIDE. On a head close-up the
+                                  subject runs from the top of frame to below it, so neither branch above fits and the line
+                                  stayed at its 0.545 default -- exactly the mouth, on the one shot built to show a mouth
+                                  speaking. Low, but inside the safe area. */
         }
     }
     /* DEBUG THE FINAL VALUE, not the default. Both earlier "fixes" edited the 0.545/0.815 defaults above and
