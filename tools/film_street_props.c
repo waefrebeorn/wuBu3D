@@ -73,43 +73,38 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
     /* LIFTED OFF THE GROUND. The body used to span y = 0 .. 2.10 with its wheels at x = +-1.02, i.e. INSIDE a body
        1.05 half-wide: the wheels were buried in the shell and the whole thing read as a yellow crate sitting on the
        road with no wheels at all. Raise the shell so there is daylight under it and let the wheels fill that gap. */
-    V3 b = v3(px, 1.42f, pz);
-    /* FAILED 2026-12-05: dropping the texture (NULL, flag 0) to let the shell take body_c[1] yellow turned the body
-       BLACK, not yellow -- so the 4th argument is not a texture switch but a shade/colour switch, and the shell's
-       colour is being sampled from floor_tex, which is why a mode-1 bus renders maroon-brown at every distance.
-       Reverted to the textured call; the real fix is a flat-colour draw path for props. */
+    /* PROPORTIONS, NOT PLACEMENT. The shell was 1.05 x 0.86 x 3.60 m on 0.84 m wheels -- a hand-cart, standing
+       knee-high, which is why a session of colour, lighting, aim and distance work never once made a viewer read a bus:
+       its door was half its length and its windows were a strip near the top of a box shorter than the men. A real
+       single-decker is about 2.5 wide, 3.2 tall, 11 long, on 1.24 m wheels. Every feature below is sized against that. */
+    const float WR = 0.62f;              /* wheel radius */
+    V3 b = v3(px, WR + 1.30f, pz);       /* shell centre: wheels on the road, body 2.60 tall */
     { static const float mag[3] = { 1.0f, 0.0f, 1.0f };
-      film_prop_box_quads(f, cam, b, v3(1.05f, 0.86f, 3.60f),
-                          getenv("WU_BUS_MAGENTA") ? mag : body_c[mode & 3]); }
-    /* FAILED 2026-12-05 and fixed: the band was 1.13 wide against a 1.05 shell (deliberately proud "so it is not a
-       stripe painted inside"), which from the side covered the whole flank and made a yellow bus read BLACK between two
-       men. Inside the shell (1.02/1.03) and thinner (0.22), so the glazing is a strip and the paint is the vehicle. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.02f, 0.22f, 3.34f),
-                          (const float[3]){ 0.06f, 0.07f, 0.09f });
-    /* A BUS HAS TO BE READ AS A BUS AT TEN METRES, not as a fence with wheels. Three things carry the read and none of
-       them were there: brighter glass so the window band is not dark-on-dark against a shaded flank, a white
-       destination board above it (the one high-contrast mark a bus always has), and a door on the kerb side so the
-       thing the story needs -- someone getting on -- has somewhere to happen. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.03f, 0.22f, 3.36f),
-                          (const float[3]){ 0.30f, 0.38f, 0.46f });
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.66f, b.z), v3(1.14f, 0.07f, 3.20f),
-                          (const float[3]){ 0.93f, 0.92f, 0.88f });
-    film_prop_box_quads(f, cam, v3(b.x - 1.08f, b.y - 0.06f, b.z + 2.35f),
-                          v3(0.03f, 0.62f, 0.50f), (const float[3]){ 0.86f, 0.86f, 0.84f });
-    /* THE FRONT FACE. A bus is legible by its end: a swept windscreen, a destination blind above it and two lamps
-       low down. Without these the body is a shed with windows from every angle but the flat side, which is exactly what
-       the bus beat rendered. z + 3.62 is the nose the street sees from the kerb, 2 cm proud of the shell so it is not z-fighting with the panel. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.40f, b.z + 3.62f), v3(0.86f, 0.42f, 0.03f),
-                          (const float[3]){ 0.22f, 0.27f, 0.32f });
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.74f, b.z + 3.60f), v3(0.80f, 0.11f, 0.04f),
-                          (const float[3]){ 0.90f, 0.88f, 0.70f });
+      float dim[3] = { body_c[mode & 3][0] * 0.42f, body_c[mode & 3][1] * 0.42f, body_c[mode & 3][2] * 0.42f };
+      film_prop_box_quads(f, cam, b, v3(2.50f, 2.60f, 10.50f),
+                          getenv("WU_BUS_MAGENTA") ? mag : dim); }
+    /* glazing: inside the shell so the paint shows either side of it, upper half where a bus's windows are */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.62f, b.z), v3(2.52f, 0.86f, 9.60f),
+                        (const float[3]){ 0.30f, 0.38f, 0.46f });
+    /* the one high-contrast mark every bus has: a white destination board under the roofline */
+    /* a board, not a roof: at 6.40 m long it covered the whole roofline and the bus read WHITE with a yellow stripe */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.16f, b.z + 3.20f), v3(2.30f, 0.18f, 1.80f),
+                        (const float[3]){ 0.93f, 0.92f, 0.88f });
+    /* kerb-side door, tall enough for a person: this is where the story's boarding happens */
+    film_prop_box_quads(f, cam, v3(b.x - 1.27f, b.y - 0.28f, b.z + 3.55f), v3(0.06f, 1.90f, 1.10f),
+                        (const float[3]){ 0.86f, 0.86f, 0.84f });
+    /* THE FRONT FACE: raked windscreen, blind above it, two lamps low. 2 cm proud of the shell to avoid z-fighting. */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.34f, b.z + 5.28f), v3(2.10f, 1.10f, 0.06f),
+                        (const float[3]){ 0.22f, 0.27f, 0.32f });
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.10f, b.z + 5.26f), v3(1.90f, 0.30f, 0.06f),
+                        (const float[3]){ 0.90f, 0.88f, 0.70f });
     for (int k = 0; k < 2; ++k)
         film_street_disc_v(f, cam, &s->floor_tex,
-                           v3(b.x + (k ? 0.62f : -0.62f), b.y - 0.34f, b.z + 3.63f),
-                           0.13f, v3(0, 0, 1.0f), (const float[3]){ 1.0f, 0.95f, 0.80f }, 10);
+                           v3(b.x + (k ? 0.86f : -0.86f), b.y - 0.62f, b.z + 5.31f),
+                           0.17f, v3(0, 0, 1.0f), (const float[3]){ 1.0f, 0.95f, 0.80f }, 10);
     for (int k = 0; k < 2; ++k)
         for (int j = 0; j < 2; ++j)
             film_street_disc_v(f, cam, &s->floor_tex,
-                               v3(b.x + (k ? 1.04f : -1.04f), 0.42f, b.z + (j ? 2.30f : -2.30f)),
-                               0.42f, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 14);
+                               v3(b.x + (k ? 1.16f : -1.16f), WR, b.z + (j ? 3.30f : -3.30f)),
+                               WR, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 18);
 }
