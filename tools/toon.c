@@ -1040,6 +1040,10 @@ int main(int argc, char **argv)
         /* WU_HIDE_ACTOR exists because there was no way to isolate the figure: with the set hidden a still shot
            still moved, and nothing could say whether that was the camera or the actor. A renderer without an
            isolate switch makes every motion question a guess. */
+        /* IS THE JAW STARVED OR JUST QUIET? A still mouth on a spoken line is two different faults: an envelope that never
+           varies, or one that varies and never reaches the draw. WU_ENV_DEBUG prints what is actually passed. */
+        if (getenv("WU_ENV_DEBUG") && ((int)k % 3) == 0)
+            fprintf(stderr, "env frame %d shot %d A %.3f B %.3f\n", (int)k, fr.shot, (double)envA, (double)envB);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_outline(&f, &c, A, pa, ayaw, INK_W);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(B, &f, &c, pb, byaw, envB);
