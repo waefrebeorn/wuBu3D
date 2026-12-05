@@ -222,6 +222,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        float local, const Mesh *extra, V3 extra_pos)
 {
     film_street_crowd_lead(extra_pos);   /* the crowd's clearance test runs in film_street_crowd.c */
+    if (getenv("WU_CITYDBG")) fprintf(stderr, "citydbg ENTER set %d local %.2f\n", (int)shot->set, (double)local);
     /* MAIN STREET. The reference's street is the film's whole world, so it has to survive being shot from six
        different angles: a road that recedes, a sidewalk with a step you can see, glass towers with a window
        grid, a legible street sign, a stand, a traffic light, and a car that keeps passing. Everything is the
@@ -344,6 +345,19 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        pixel under both men was the sky's clear colour (219,255,255 at the feet and at the zenith, identical) - the "pale
        ice ground" chased through four tint constants was not a tint, it was nothing at all. The walk now runs out to the
        kerb where the men actually stand. */
+    if (getenv("WU_CITYDBG")) fprintf(stderr, "citydbg AT-WALK before ground\n");
+    {
+        static const uint8_t kw[3] = { 255, 255, 255 };
+        static const Tex kwhite = { kw, 1, 1 };
+        /* THE KERB. A 9 cm upstand at this distance is three pixels and vanished; the magenta test at 0.60 tall drew
+           plainly, so the edge of the street had to be built at a size the lens can actually see. Concrete upstand
+           0.17 m proud, a darker gutter strip in front of it, and the road beyond - the first edge this pavement has
+           had, which is why every earlier frame read as figures standing on an endless plane. */
+        const float kerb[3] = { 0.54f, 0.53f, 0.50f };
+        const float gut[3]  = { 0.26f, 0.255f, 0.245f };
+        film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.085f, 7.28f), v3(24.0f, 0.17f, 0.22f), kerb, 0);
+        film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.020f, 7.52f), v3(24.0f, 0.04f, 0.28f), gut, 0);
+    }
     int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 0.4f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
