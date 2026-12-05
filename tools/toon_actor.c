@@ -290,6 +290,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    away, and on a character whose cast_scale is not exactly 1.0 the lid closed 6% short of the eye's rim and
                    left a white sliver under it -- a squint instead of a blink. */
                 m.m[5] = bl * a->s;
+                /* A SIZE PROBE. Whether the shutter is culled, mis-scaled or never built cannot be told apart from a
+                   0.1 m quad at the eye -- so WU_LID_BIG multiplies it six-fold. If a giant lid appears, the mesh and the
+                   draw path are fine and the fault is size; if even a 0.6 m lid is invisible, it is culling or winding. */
+                if (getenv("WU_LID_BIG")) { m.m[0] *= 6.0f; m.m[5] *= 6.0f; m.m[10] *= 6.0f; }
                 draw_mesh_deferred(fr, cam, &a->lid, m, 0);
                 if (getenv("WU_LID_DEBUG"))
                     fprintf(stderr, "lid s2 %d world (%.2f,%.2f,%.2f) scale y %.3f tris %d\n",
