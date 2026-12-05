@@ -550,6 +550,16 @@ film2: $(OBJS)
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c \
 	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
 
+# twobit: the two-hander at the bus stop — nine lines, one set, one clock. This target did not exist: the binary was
+# linked by hand in a session and never named in the build, so `make twobit` failed and every change to film_finish.c,
+# film_draw.c or the cast was invisible until someone remembered the manual link line. A film that cannot be rebuilt by
+# name is a film that silently stops tracking the engine.
+.PHONY: twobit
+twobit: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"twobit_script.h"' -o twobit $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
+	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c \
+	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
+
 # film4: the standard-gauge explainer — the myth is the hook, the mechanism is the film.
 .PHONY: film4
 film4: $(OBJS)

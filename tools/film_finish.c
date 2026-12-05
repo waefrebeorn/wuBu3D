@@ -5,6 +5,7 @@
 #include "../src/wu_aa.h"
 #include "../src/wu_text.h"
 
+
 int film_finish_frame(Frame *f, const FilmFinishReq *r)
 {
     int dust_px = 0;
@@ -65,6 +66,7 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         /* WU_NO_CAP=1 renders the film with no captions. Without it there is no way to measure a caption: sampling
            pixels by colour caught the amber signal lens and his white gloves and reported 92 px where the card was
            somewhere else entirely. Diff two renders and the caption is the only thing that changed. */
+
         const char *cap = getenv("WU_NO_CAP") ? NULL : film_caption_at(r->fl, r->t, &cap_a);
         if (cap) {
             /* YELLOW, NOT WHITE. All three reference shorts (@brooklyn9_84 twice, @_RobloxStories) set captions in a
@@ -77,6 +79,9 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
                WORDS in white with a thin dark outline — there is no plate behind them. At 0.145 of frame height with a
                4 px outline my face_fit drew a black box with a red rim and the word sat in it like a title card. */
             /* KEYWORD RUNS. Both reference shorts colour one word of the line; a single fill could not. */
+            { int n_chars = 0;
+              for (const char *q = cap; *q; ++q) if (*q != '*') ++n_chars;
+              (void)n_chars; }
             { static const uint8_t cap_hi[3] = { 255, 214, 74 };
               /* 0.865, NOT 0.755. At 0.755 the word landed across the men's shins and shoes in every wide shot -- the caption
                   had to be read through a leg. A shorts caption belongs in the lower third under the subject, not on him. */

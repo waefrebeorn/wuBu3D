@@ -112,6 +112,8 @@ is on the Hugging Face dataset (`docs/MEDIA.md`).
 | **Torso twice as wide as authored** | `mk_torso` takes half-extents, called with a full width | `v3(0.925·hd, tst, 0.5·hd)` | nine historical arm offsets were tuned against that wrong plane; they now converge |
 | **Hair one half-head low** | `build_hair` carried its own `hh = 0.15` against a skull built with `hh = 0.30` | `top = hcy + hh`, passed in from the skull's own call | cap on the crown, no bare skull (`HEAD_EXTENTS.md`) |
 | **Face 13 cm low** | `build_face` derived its own head centre (1.63) instead of the real 1.76 | takes `hcy` | features line up with the skull |
+| **`make twobit` did not exist** | the binary was linked by hand in an earlier session and never named in the Makefile, so engine changes to `film_finish.c`/`film_draw.c`/cast were invisible until someone remembered the link line | a `twobit` target, same link line as `film2` | `make twobit` relinks; `WU_NO_PLATE=1` vs default now produce different bytes |
+| **Caption had no background** | captions were bare white type with a 5 px outline — legible on pavement, a smudge on sky | a rounded dark pill behind the word (`cap_pill`, `toon_titles.c`), `WU_NO_PLATE=1` restores bare type | frame 200 with and without: the word reads on the same background in both, and the pill is the shape @Rebel_Roblox uses — `pill_compare.png` |
 | **Voice silently dropped by the build** | the `%.h` rule ran `filmc doc out.h` with no `--words/--voice`, so every rebuild produced a flat 0.550 envelope | `tools/filmc_build.sh` + `vo/<film>_{words,voice,seconds}` sidecars | `envprobe: N=1555`, timeline walks 0.000 → 0.705 |
 
 ### Open
