@@ -132,3 +132,27 @@ is on the Hugging Face dataset (`docs/MEDIA.md`).
 | **Only twobit has vo sidecars** | `vo/` holds twobit only | every other film still renders with a flat envelope and no word track | sidecars per film, `envprobe` non-flat |
 | **Mouth is an envelope, not phonemes** | `film_draw.c` opens the jaw on the voice envelope | references move the mouth per phoneme; `rhubarb-lip-sync` + `TLET/VRET` viseme maps are the known route | a letter→viseme table driving shapes from the word track |
 | **Eyes and hair are small/thin against the reference** | `film_cast_body.c` skull features | the reference look is a big readable silhouette with large eyes and a solid hair volume, not smaller detail | a frame compared side by side with `twelve_reference_thumbnails.png` |
+
+## F. Measured this session (closed, with the evidence that closed them)
+
+Each row is a fault whose cause was found by printing a number or by looking at a frame, not by reasoning about the code.
+
+| Fault | What it actually was | How it was closed |
+|---|---|---|
+| Nothing an author wrote could change composition | the lens was the literal `40.0f` in `filmc_emit.c`, in every shot of every film | `fov` parsed per shot, carried on `Shot`, emitted in place of the literal; 75° and 28° at the same frame are different pictures |
+| A close-up was impossible | `dist_for_size` solves from a 2.57 m body **and floors the distance at 2.0 m**; at 2 m a 40° lens covers 1.46 m, so a 0.30 m skull can never exceed 20% of frame | `frame: "head"`: distance solved from the skull, 0.42 m floor; first close-up in the project's history at 0.9 m |
+| ...and then the close-up framed empty pavement | the solve aimed at the shot's **mark**, not at the placed actor | solved after `toon_cast_place`, from `pa` |
+| ...and then a wide came back instead | the reframe guard fires because a head fills the frame and the body does not | guard skipped when `head_frame` |
+| ...and then the override vanished | the size ladder re-aims at 0.30–0.65 of frame **after** the shot prologue | solve applied at the last camera writer |
+| The mouth floated on the collar | anchored to a head centred at 1.53 (`1.36 + 0.30 − 0.132`); the cast builds one at 1.76, a number `build_face` prints every run | anchored to 1.76 − 0.44 head |
+| Blinks were never visible | the lid sat at **−z**, behind the skull, where the head hid it at any size; the mouth's matrix printed z 2.370 and the lid's 2.054 | moved to +z; shutter 10% over the sclera (0.072 × 0.044 vs 0.065 × 0.039) |
+| The crowd followed the camera | ranks were built from `cam->eye`/`fwd`/`right` — a billboard with extra steps | world-space basis, rows along X, ranks along −Z |
+| A prop's place lived in the builder | `film_street_bus` carried `v3(-6.50, 1.42, -4.60)` and `bus_mode` was behind an unsatisfied `#ifdef` | `props[]` in the document, `film_set_bus_place`, `#ifdef` removed |
+| The jaw never opens on a spoken line | `envA` is **a flat 0.550** for a whole shot — `TOON_ENV` is one value per line, not an amplitude curve | measured with `WU_ENV_DEBUG`; the emitter's envelope writer is the remaining work |
+
+### The rule that came out of it
+
+**Make it enormous before moving it.** Eight renders went into relocating an eyelid that had no geometry in the frame at all; the probe that ended it was one line multiplying its transform by six. An invisible feature is not misplaced — it is absent, and position, size and height cannot change a frame that contains nothing. Print the matrix, print the value, then look.
+
+**A constant that should vary is invisible in a still.** The flat envelope and the billboard crowd have the same signature: they look correct in one frame and are wrong in time or in space. Only a per-frame print or a second angle exposes them.
+
