@@ -287,7 +287,17 @@ int main(int argc, char **argv)
         if (!g_labels)   /* one track or the other, never both: with WU_LABELS the sentence track was still being laid down
                             underneath the cue track, and whichever cue the clock landed on won -- so the same film showed
                             "late" on one shot and "here but" on the next. */
-        film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0);
+        /* A LINE HOLDS UNTIL THE NEXT LINE. The table gives each line its SPOKEN length (6.10-6.70 for a 1.7 s beat),
+           so the caption covered the first third of the shot and the screen was bare for the rest - and the envelope,
+           which is gated to the live caption, went to zero with it. Printed proof: alpha 0.83 at t 6.83, gone by 6.90.
+           A cue now runs from its own start to the next line's start (or the end of the film), so the word is on screen
+           for as long as the beat plays and the mouth has something to follow for the whole line. */
+        {
+            float cend = (i + 1 < TOON_CAPTION_N) ? TOON_CAPTION[i + 1].t0 : film_duration(fl);
+            float cdur = cend - (TOON_CAPTION[i].t0 + 0.20f);
+            if (cdur < 0.10f) cdur = TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0;
+            film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, cdur);
+        }
     /* ONE WORD PER SHOT (WU_LABELS=1). Reference 14 -- the only reference that is also a low-poly 3D character film --
        carries 48 captions for 48 shots, one word each, changing on the cut, mean 1.43 s. Ours carries 9 captions for 15
        shots at 12 words each over 2.44 s: ours transcribes the voice-over, theirs labels the image. The shot's own cue
