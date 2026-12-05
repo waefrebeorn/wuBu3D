@@ -96,7 +96,10 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        lowering the whole brow and lengthening the face; angry raises them into a flat line; worried splits the
        difference. */
     float brow_dy = mood == 1 ? 0.17f : mood == 2 ? -0.10f : mood == 3 ? 0.08f : 0.0f;
-    float brow_h  = mood == 2 ? 0.030f : 0.038f;
+    /* LIGHTER BROW. There is no rake in this code - a brow is a flat axis-aligned box - so the "angry" read on both men
+       came from WEIGHT: a heavy black bar parked 0.28 of the half-height above a large pale sclera is what the eye calls a
+       lowered brow. 0.031 at the default instead of 0.038 loses a fifth of the bar without touching the mood system. */
+    float brow_h  = mood == 2 ? 0.026f : 0.031f;
     float mouth_dy = mood == 1 ? -0.16f : mood == 3 ? -0.09f : mood == 2 ? 0.06f : 0.0f;
     float mouth_w = mood == 1 ? 0.22f : mood == 2 ? 0.26f : 0.24f;
     float mouth_h = mood == 1 ? 0.030f : mood == 2 ? 0.022f : 0.026f;
@@ -126,7 +129,7 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
            touched and fused into one dark bar -- every face in the film read as wearing sunglasses. 0.35 hh leaves a
            band of skin between them, and 0.26 hw spans the eye instead of stopping short of it. */
         mk_box(m, v3(ex, ey + (0.28f + brow_dy) * hh, fz + 0.016f * u),
-               v3(0.26f * hw, brow_h * hh * 1.7f, 0.006f * u), ink[0], ink[1], ink[2]);
+               v3(0.21f * hw, brow_h * hh * 1.7f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
