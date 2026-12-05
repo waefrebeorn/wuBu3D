@@ -150,6 +150,18 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
     for (int n2 = -1; n2 <= 1; n2 += 2)
         mk_box(m, v3(o.x + (float)n2 * 0.042f * hw, cy - 0.082f * hh, fz + 0.019f * u),
                v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
+    /* A HEAD WITH NO NECK READS AS A HEAD OFF THE BODY. This cast was built neckless on purpose, and at a distance
+       that is invisible - the jaw meets the collar and the silhouette is a blocky man. At close range the head TURNS,
+       and a turned head over a straight shoulder line opens a wedge of background under the chin: the probe says the
+       head is centred exactly (x 0.000, y 1.692), so nothing is displaced - the gap is the neck's absence. A short
+       neck, 30 % of the head's width and 2/3 of its depth, sits under the jaw and closes the wedge without changing
+       the silhouette at distance. It is darker than the face (78 %) because a neck is in the jaw's shadow. */
+    /* TESTED AND REMOVED IN THE SAME BREATH: a neck box was built here, 30 % of the head's width, and frame 455 came
+       back BYTE-IDENTICAL (658706). That is the proof the neck is entirely occluded - the head's bottom is at 1.480 and
+       the torso's top at 1.49, so they already overlap and there is no geometric gap under the chin to fill. What reads
+       as a head sliding off the shoulder is the TURN: the head rotates and its silhouette moves sideways relative to a
+       shoulder line that stays straight. A neck cannot fix that; a narrower shoulder or a smaller head turn can. The box
+       is gone rather than left in as dead geometry, and the finding stays here. */
     if (with_mouth) {
         /* A LIP, THEN A MOUTH. A single maroon bar floating on flat yellow read as a slot painted on a mask at close
            range. A wider, darker ellipse a hair behind it gives the opening an edge and a taper, which is what makes
@@ -726,7 +738,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
         int before = m->n;
         build_face(m, o, u, hcy, look->face == 1, look->skin, look->mood);
         if (getenv("WU_FACE_DEBUG"))
-            fprintf(stderr, "build_face: pushed %d quads (mesh %d -> %d), head centre y %.3f z %.3f hdp %.3f\n",
-                    m->n - before, before, m->n, (double)hcy, (double)o.z, (double)hdp);
+            /* x WAS NEVER PRINTED, and x is the axis a head slides along when it stops agreeing with the body:
+               a head that reads as displaced to one side at film scale is an x offset, and no probe here reported it. */
+            fprintf(stderr, "build_face: pushed %d quads (mesh %d -> %d), head centre x %.3f y %.3f z %.3f hdp %.3f\n",
+                    m->n - before, before, m->n, (double)o.x, (double)hcy, (double)o.z, (double)hdp);
     }
 }

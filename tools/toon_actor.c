@@ -355,8 +355,14 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                WU_ARMS_ZERO could NOT show: that switch is not read anywhere in this path, so the control render was
                identical for a boring reason - the instrument was inert, not the arm. Real conversational gesture is
                15-25 degrees: 0.40 rad on the leading hand, 0.20 on the other, with the breathing sway on top. */
-            float sw = (sd < 0 ? 0.40f : 0.20f) * open
-                     + 0.12f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
+            /* ABDUCTION IS NOT A GESTURE. This rotation is about Z, which swings the arm SIDEWAYS out from the body -
+               it is the axis a jumping jack uses. It was carrying 0.40 and 0.20 rad of the speech envelope plus 0.12 of
+               sway, so on a stressed syllable the sleeve lifted 30 degrees clear of the torso and the frame read a man
+               with two wings and a gap at each shoulder. People gesture FORWARD: that is the rotx term below, which
+               already rides the same envelope. Z keeps only a breath of sway - enough that the arms are not bolted,
+               not enough to leave the body. */
+            float sw = (sd < 0 ? 0.10f : 0.06f) * open
+                     + 0.05f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
             M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
