@@ -88,6 +88,20 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
     if (getenv("WU_DRAW_LOG"))
         fprintf(stderr, "pq c %7.2f %6.2f %7.2f  s %6.2f %6.2f %6.2f  col %.2f %.2f %.2f\n",
                 c.x, c.y, c.z, s.x, s.y, s.z, col[0], col[1], col[2]);
+    /* INDEX TINT. Every vehicle quad in a unique flat colour, so a surface that will not answer to its own colour can be
+       named in ONE render by the colour it comes out. WU_INDEX_TINT=1, render, look: the colour IS the index. */
+    static const float pal[13][3] = { {1,0,0},{0,1,0},{0,0,1},{1,1,0},{1,0,1},{0,1,1},{1,1,1},
+                                      {1,.5f,0},{.5f,0,1},{.5f,.5f,.5f},{1,.75f,.8f},{.5f,1,0},{0,.5f,.5f} };
+    static int pq_idx = 0;
+    float idx_col[3];
+    const float *use = col;
+    if (getenv("WU_INDEX_TINT")) {
+        int k = pq_idx % 13;
+        idx_col[0] = pal[k][0]; idx_col[1] = pal[k][1]; idx_col[2] = pal[k][2];
+        use = idx_col;
+        if (getenv("WU_DRAW_LOG")) fprintf(stderr, "pq idx %d\n", k);
+        pq_idx++;
+    }
     float x0 = c.x - s.x * 0.5f, x1 = c.x + s.x * 0.5f;
     float y0 = c.y - s.y * 0.5f, y1 = c.y + s.y * 0.5f;
     float z0 = c.z - s.z * 0.5f, z1 = c.z + s.z * 0.5f;
@@ -96,11 +110,11 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
     V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
     V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
     V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
-    tex_quad_emit(f, cam, &flat, front, v3(0, 0, 1), col, 1);
-    tex_quad_emit(f, cam, &flat, back,  v3(0, 0, -1), col, 1);
-    tex_quad_emit(f, cam, &flat, left,  v3(-1, 0, 0), col, 1);
-    tex_quad_emit(f, cam, &flat, right, v3(1, 0, 0), col, 1);
-    tex_quad_emit(f, cam, &flat, top,   v3(0, 1, 0), col, 1);
+    tex_quad_emit(f, cam, &flat, front, v3(0, 0, 1), use, 1);
+    tex_quad_emit(f, cam, &flat, back,  v3(0, 0, -1), use, 1);
+    tex_quad_emit(f, cam, &flat, left,  v3(-1, 0, 0), use, 1);
+    tex_quad_emit(f, cam, &flat, right, v3(1, 0, 0), use, 1);
+    tex_quad_emit(f, cam, &flat, top,   v3(0, 1, 0), use, 1);
 }
 
 static void build_street_sign(uint8_t *px, int flip)
