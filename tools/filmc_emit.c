@@ -4,6 +4,7 @@
    built and prints the ToonShot table toon.c consumes. Verified inert by regenerating all seven film headers after the
    split and diffing them byte for byte against the copies taken before it. */
 
+#include <math.h>
 #include "filmc_types.h"
 #include "../src/wu_film.h"      /* FilmSky, emitted into every header */
 #include <stdio.h>
@@ -146,7 +147,16 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
         Shot *s = &f->shots[i];
         /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
         if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
-        fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.3ff, "
+        /* THE CAMERA MAY ORBIT ITS SUBJECT. eye was solved from the mark and could then only be nudged by size, so
+   every shot in every film was front-on: the same set, the same angle, panning. An orbit rotates the eye about
+   the look point in the XZ plane and leaves the aim alone. */
+            if (s->orbit != 0.0f) {
+                const float a = s->orbit * 3.14159265f / 180.0f, ca = cosf(a), sa = sinf(a);
+                const float dx = s->eye[0] - s->look[0], dz = s->eye[2] - s->look[2];
+                s->eye[0] = s->look[0] + dx * ca - dz * sa;
+                s->eye[2] = s->look[2] + dx * sa + dz * ca;
+            }
+            fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.3ff, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "

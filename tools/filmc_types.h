@@ -56,6 +56,10 @@ typedef struct {
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
     int bus;                 /* the prop adapter's landing field: a vehicle standing at the kerb, 0 = none */
     float bus_x, bus_z;      /* where the document puts it; the builder no longer decides */
+    float orbit;             /* camera orbit around the look point, in degrees. Every shot in every film was front-on
+                                because the lens was solved from the mark and nothing else could move the eye; an
+                                orbit lets the same set be shot from the side, which is also the cheapest proof that
+                                the world is real 3-D and not a picture standing up. */
     float fov;               /* this shot's LENS, in degrees. The emitter hardcoded 40.0f into every shot of every film, so
                                 focal length was not authorable and framing could only be changed by walking the camera
                                 (which changes the background). 0 = keep the 40 degree default. */
@@ -103,6 +107,7 @@ typedef struct {
     float fov;               /* this shot's lens in degrees; 40 is the default every film used to be stuck with */
     int bus;                 /* a vehicle in this shot's prop set, 0 = none */
     float bus_x, bus_z;
+    float orbit;
 } Shot;
 
 typedef struct {

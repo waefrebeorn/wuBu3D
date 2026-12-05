@@ -276,10 +276,14 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
     /* RANKS AROUND THE HERO, NOT AROUND THE ORIGIN. Everything before this placed figures in world z (behind the lens once,
        outside a 45 degree frame twice) -- three placements, three measured misses. The crowd belongs behind the figure the
        shot is about, so the basis is: the lead's own mark, the lens's right vector, and the direction away from the lens. */
-    V3 origin = g_lead_on ? g_lead_pos : v3(cam->eye.x - cam->fwd.x * dist0, gy, cam->eye.z - cam->fwd.z * dist0);
-    V3 back = v3(origin.x - cam->eye.x, 0.0f, origin.z - cam->eye.z);
-    const float bl = sqrtf(back.x * back.x + back.z * back.z);
-    if (bl > 1e-4f) { back.x /= bl; back.z /= bl; } else { back = v3(0, 0, 1); }
+    /* WORLD SPACE, NOT LENS SPACE. This block used to build the crowd out of cam->eye, cam->fwd and cam->right: the
+       ranks stood where the camera was looking, along the camera's own sideways vector, at depths measured from the
+       lens. That is a billboard with extra steps. Orbit the camera and the crowd orbits with it, so the world never
+       turns and nothing is ever seen from the side; the figures are a backdrop painted on the lens. The crowd now
+       stands on the pavement in world coordinates -- rows along world X, ranks along world -Z -- so the camera can
+       move through it. */
+    V3 origin = g_lead_on ? g_lead_pos : v3(0.0f, gy, 2.0f);
+    V3 back = v3(0.0f, 0.0f, -1.0f);
 
     for (int i = 0; i < count; ++i) {
         const int row = i / 8, col = i % 8;
@@ -313,8 +317,8 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
         const float ph = (float)(h >> 24) / 255.0f * 6.2831853f;
         const float sway = 0.02f * sinf(1.9f * tm + ph) + 0.008f * sinf(4.1f * tm + 2.0f * ph);
         const float swayz = 0.015f * sinf(1.4f * tm + 1.7f * ph);
-        V3 p = v3(origin.x + back.x * depth + cam->right.x * (lat + along) + cam->right.x * sway, gy,
-                  origin.z + back.z * depth + cam->right.z * (lat + along) + back.z * swayz);
+        V3 p = v3(origin.x + (lat + along) + sway, gy,
+                  origin.z + back.z * depth + swayz);
         /* COATS, NOT SWATCHES. The first palette threw saturated primaries at a night street and the ranks read as coloured
            slabs (measured: crop diff showed green/yellow/red blocks behind the hero). A crowd wears dark, desaturated
            clothing; the variation should be in value and a little in hue, not in chroma. */

@@ -49,50 +49,6 @@ static void cap_plate(Frame *f, float y0f)
    It is an approximation of the word onset, bounded by the card: the card's own times come from the transcript, so
    the error can never exceed one card. */
 
-/* THE PILL, FROM THE NEWEST REFERENCE. @Rebel_Roblox "Twisted town" (133 s, 24 frames sampled) sets every caption as
-   ONE WORD, white, in a soft dark rounded pill -- on cobblestone, on sky, on a night street, always legible. The lane
-   this file was built from (@_RobloxStories) uses a bare heavy outline instead, which works on pavement and fails on
-   sky: white type over a bright cloud is a smudge at arm's length. Both exist, so the pill is a switch
-   (WU_NO_PLATE=1 restores bare type) rather than a replacement.
-   The width is estimated at 0.58 em per character because measuring the glyph box would need a second text pass per
-   frame; at 5 px of error on a 40 px pill the edge is invisible, and the padding swallows it. */
-static void cap_pill(Frame *f, const char *s, float y0f, float hfrac)
-{
-    if (!f || !f->rgb || !s || !s[0]) return;
-    int n = 0;
-    for (const char *q = s; *q; ++q) ++n;
-    if (n <= 0) return;
-    float px = (float)f->h * hfrac;
-    float maxw = (float)f->w * 0.62f;
-    if ((float)n * 0.58f * px > maxw) px = maxw / ((float)n * 0.58f);
-    int bw = (int)((float)n * 0.58f * px) + (int)(px * 0.9f);
-    int bh = (int)(px * 1.55f);
-    int r = bh / 2;
-    int cx = f->w / 2;
-    int cy = (int)(y0f * (float)f->h) + (int)(px * 0.58f);
-    for (int y = cy - r - 2; y <= cy + r + 2; ++y) {
-        if (y < 0 || y >= f->h) continue;
-        for (int x = cx - bw / 2 - 2; x <= cx + bw / 2 + 2; ++x) {
-            if (x < 0 || x >= f->w) continue;
-            float qx = fabsf((float)x + 0.5f - (float)cx) - ((float)bw * 0.5f - (float)r);
-            float qy = fabsf((float)y + 0.5f - (float)cy) - ((float)bh * 0.5f - (float)r);
-            float sd;
-            if (qx > 0.0f && qy > 0.0f) sd = sqrtf(qx * qx + qy * qy) - (float)r;
-            else if (qx > qy) sd = qx - (float)r;
-            else sd = qy - (float)r;
-            float cov = 0.5f - sd * 0.5f;
-            cov = cov < 0.0f ? 0.0f : (cov > 1.0f ? 1.0f : cov);
-            float a = 0.52f * cov;
-            if (a <= 0.0f) continue;
-            uint8_t *p = f->rgb + ((size_t)y * (size_t)f->w + (size_t)x) * 3;
-            for (int k = 0; k < 3; ++k) {
-                float v = (float)p[k] * (1.0f - a) + 12.0f * a;
-                p[k] = (uint8_t)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
-            }
-        }
-    }
-}
-
 static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *q)
 {
     /* MEASURED OFF THE LANE, NOT CHOSEN. Frame-level read of _robloxstories "In This World, A Mask Follows
@@ -156,7 +112,6 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     if (y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
         { static const uint8_t hi5[3] = { 255, 214, 74 };
-        if (!getenv("WU_NO_PLATE")) cap_pill(f, w[0], y0, 0.050f);
         text_face_fit_runs(f, w[0], y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
         return 1;
     }
@@ -180,7 +135,6 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     else
         snprintf(phrase, sizeof phrase, "%.60s", w[pick]);
     { static const uint8_t hi5[3] = { 255, 214, 74 };
-        if (!getenv("WU_NO_PLATE")) cap_pill(f, phrase, y0, 0.050f);
         text_face_fit_runs(f, phrase, y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
     return 1;
 }

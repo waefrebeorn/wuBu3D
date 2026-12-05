@@ -736,6 +736,7 @@ static Film *film_load(const char *path)
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
                 q->fov = (float)j_num(sp, "fov", 40.0);
+                q->orbit = (float)j_num(sp, "orbit", 0.0);
                 /* THE GENERIC DOOR, FIRST. props[] is what a document should say: a list of objects, each with a kind
                    and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
                    honest state of the migration and is reported by FILMC_EMIT_DBG. */
@@ -1174,6 +1175,7 @@ static void make_shots(Film *f)
             s->fov = (q->fov > 1.0f) ? q->fov : 40.0f;
             s->bus = q->bus;
             s->bus_x = q->bus_x;
+            s->orbit = q->orbit;
             s->bus_z = q->bus_z;
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
