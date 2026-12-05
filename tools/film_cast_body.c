@@ -655,7 +655,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
     /* SAME CONSTANTS AS THE HAIR AND FACE BUILDERS. This line declared its own head size, so when those two were
        shrunk the skull stayed at 0.352/0.30/0.178 and the features were drawn 2.8 cm INSIDE it -- a blank head from
        every angle, with the face geometry buried in the skull. One number, three builders, or they drift. */
-    const float hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
+    /* FOUR HEADS, NOT THREE. The stylised range is 2 to 6 heads tall and this pair sat at 3.04 - a head of 0.56 u on a
+       body of 1.70 u - which is a child's proportion, and it is why two grown men at a bus stop read as toys: the skull
+       dominated every frame, especially the close ones. 0.424 u of head on the same body is 4.0 heads, the chunky end of
+       adult stylisation and the end this garment construction supports. Width tracks height at the ratio the build already
+       used (0.250/0.280), so the head does not become a lozenge, and every feature in build_face is expressed in hw/hh and
+       follows without being retouched - which is the whole reason those constants were consolidated. */
+    const float hw = 0.189f * u, hh = 0.212f * u, hdp = 0.135f * u;
     /* 1 cm low, so the head's bottom face intersects the torso instead of sitting coplanar with its top face */
     /* THE HEAD HANGS OFF THE COLLAR, NOT OFF A SUM OF SCALE TERMS. It was placed at `o.y + 4*st + hh + LIFT - (st - tst)`
        -- four scaled terms and two of them subtracted from each other -- and on the taller of the two characters that landed
