@@ -863,7 +863,10 @@ int main(int argc, char **argv)
             look[0] = pa.x + fx * 0.19f;
             look[1] = hy;
             look[2] = pa.z + fz2 * 0.19f;
-            float ax = sinf(sh->ayaw + 0.35f), az2 = cosf(sh->ayaw + 0.35f);
+            /* STAND IN FRONT OF HIM. yaw 0 faces the lens, so the actor's own forward is (sin, cos) AWAY from the
+               camera -- placing the lens there frames the back of his head, which is exactly what frame 430 showed once
+               the emit/struct bug stopped overriding this path. Negated, with the 20-degree three-quarter kept. */
+            float ax = -sinf(sh->ayaw + 0.35f), az2 = -cosf(sh->ayaw + 0.35f);
             float al = sqrtf(ax * ax + az2 * az2);
             c = cam_make(v3(look[0] + ax / al * d, look[1] + 0.02f, look[2] + az2 / al * d),
                          v3(look[0], look[1], look[2]), sh->fov, RW, RH);
