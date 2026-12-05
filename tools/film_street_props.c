@@ -78,27 +78,27 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        BLACK, not yellow -- so the 4th argument is not a texture switch but a shade/colour switch, and the shell's
        colour is being sampled from floor_tex, which is why a mode-1 bus renders maroon-brown at every distance.
        Reverted to the textured call; the real fix is a flat-colour draw path for props. */
-    film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 0.86f, 3.60f), body_c[mode & 3], 1);
+    film_prop_box_quads(f, cam, b, v3(1.05f, 0.86f, 3.60f), body_c[mode & 3]);
     /* window band proud of the shell by 4 cm on each side, else it is a stripe painted inside the body */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.44f, b.z), v3(1.10f, 0.30f, 3.34f),
-                          (const float[3]){ 0.06f, 0.07f, 0.09f }, 1);
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.10f, 0.30f, 3.34f),
+                          (const float[3]){ 0.06f, 0.07f, 0.09f });
     /* A BUS HAS TO BE READ AS A BUS AT TEN METRES, not as a fence with wheels. Three things carry the read and none of
        them were there: brighter glass so the window band is not dark-on-dark against a shaded flank, a white
        destination board above it (the one high-contrast mark a bus always has), and a door on the kerb side so the
        thing the story needs -- someone getting on -- has somewhere to happen. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.44f, b.z), v3(1.13f, 0.32f, 3.36f),
-                          (const float[3]){ 0.30f, 0.38f, 0.46f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.66f, b.z), v3(1.14f, 0.07f, 3.20f),
-                          (const float[3]){ 0.93f, 0.92f, 0.88f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x - 1.08f, b.y - 0.06f, b.z + 2.35f),
-                          v3(0.03f, 0.62f, 0.50f), (const float[3]){ 0.86f, 0.86f, 0.84f }, 1);
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.13f, 0.32f, 3.36f),
+                          (const float[3]){ 0.30f, 0.38f, 0.46f });
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.66f, b.z), v3(1.14f, 0.07f, 3.20f),
+                          (const float[3]){ 0.93f, 0.92f, 0.88f });
+    film_prop_box_quads(f, cam, v3(b.x - 1.08f, b.y - 0.06f, b.z + 2.35f),
+                          v3(0.03f, 0.62f, 0.50f), (const float[3]){ 0.86f, 0.86f, 0.84f });
     /* THE FRONT FACE. A bus is legible by its end: a swept windscreen, a destination blind above it and two lamps
        low down. Without these the body is a shed with windows from every angle but the flat side, which is exactly what
        the bus beat rendered. z + 3.62 is the nose the street sees from the kerb, 2 cm proud of the shell so it is not z-fighting with the panel. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.40f, b.z + 3.62f), v3(0.86f, 0.42f, 0.03f),
-                          (const float[3]){ 0.22f, 0.27f, 0.32f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.74f, b.z + 3.60f), v3(0.80f, 0.11f, 0.04f),
-                          (const float[3]){ 0.90f, 0.88f, 0.70f }, 1);
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.40f, b.z + 3.62f), v3(0.86f, 0.42f, 0.03f),
+                          (const float[3]){ 0.22f, 0.27f, 0.32f });
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.74f, b.z + 3.60f), v3(0.80f, 0.11f, 0.04f),
+                          (const float[3]){ 0.90f, 0.88f, 0.70f });
     for (int k = 0; k < 2; ++k)
         film_street_disc_v(f, cam, &s->floor_tex,
                            v3(b.x + (k ? 0.62f : -0.62f), b.y - 0.34f, b.z + 3.63f),

@@ -65,6 +65,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
    They are defined in film_street.c and declared here only because the props TU needs them: a second copy of
    "one box, six textured quads" is how two versions of the same prop start drifting apart. */
 void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided);
+void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3]);
 void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
 
 /* MAIN STREET (item 23): the city branch, moved whole out of film_street.c when that file hit 637 lines. The

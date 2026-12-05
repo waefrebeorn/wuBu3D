@@ -70,6 +70,17 @@ void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const f
     tex_quad_uv(f, cam, t, top,   v3(0, 1, 0), tint, two_sided, 0, 0, su, s.z * 0.55f);
 }
 
+/* FLAT COLOUR FOR PROPS. Every street prop took &floor_tex and had its colour multiplied by the pavement's brick, so
+   a school-bus-yellow shell rendered maroon-brown at every distance and no arrangement of the vehicle ever read as a
+   bus. Dropping the texture (NULL) renders black instead of the tint, because the sampler multiplies a real buffer.
+   One white 1x1 tile is the honest fix: tint * 1.0 is the colour the caller asked for. */
+void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
+{
+    static const uint8_t w1[3] = { 255, 255, 255 };
+    static const Tex flat = { w1, 1, 1 };
+    film_street_box_quads(f, cam, &flat, c, s, col, 1);
+}
+
 static void build_street_sign(uint8_t *px, int flip)
 {
     /* The reference's street sign is the film's title card as much as its location, so it is a legible plate and not a
