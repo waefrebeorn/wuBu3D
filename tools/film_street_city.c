@@ -208,7 +208,12 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
                about 1.7 m here. It is not the texture and not the UV: it is the join. Growing each tile 1.5 cm past its
                neighbour closes the seam, and because both tiles sample the same material at the same height the overlap
                is invisible where they share pixels. */
-            V3 q[4] = { v3(x0, y, z0), v3(x1 + 0.015f, y, z0), v3(x1 + 0.015f, y, z1 + 0.015f), v3(x0, y, z1 + 0.015f) };
+            /* 1.5 cm WAS NOT ENOUGH. The tile overlap was tried at 15 mm and the dark lines survived on a flat magenta
+               pavement, which is the proof that they are the ROAD showing through the joins rather than anything in the
+               material: with the walk tinted magenta the surface went magenta and the lines stayed dark. At this tile size
+               a 15 mm lap is under one per cent of the gap's visible width once perspective spreads it, so the lap is now
+               5 cm - still invisible where two tiles share pixels, and wide enough that no seam survives it. */
+            V3 q[4] = { v3(x0, y, z0), v3(x1 + 0.05f, y, z0), v3(x1 + 0.05f, y, z1 + 0.05f), v3(x0, y, z1 + 0.05f) };
             /* ROAD MATERIAL, not the room's floor. `tint` has always been an asphalt colour, but it was multiplying a
                BROWN WOOD material, and brown x asphalt-grey is tan -- the dirt field every city shot stood on. */
             /* TESTED AND REVERTED: sampling a flat white tile here did not remove the lavender patch at the actors'
@@ -378,6 +383,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        kerb they wait at. Tint is darker than the pavement on purpose: the two surfaces have to separate or the edge reads
        as one plane with a line drawn on it. */
     const float asphalt[3] = { 0.30f, 0.31f, 0.34f };
+    /* 5x3 WAS A TEST AND IT IS BACK TO 12x8. Changing the road's tile count left frame 30 BYTE-IDENTICAL (170550), which
+       proves the road is not in that crop - so the near ground under the two men is drawn by something else in this file
+       even though WU_NO_SET does change the frame. The road's own count is a real property: 12x8 over 24x16 m is 2 m
+       tiles, the size a road is laid in. */
     int road_px = street_ground(f, cam, s, asphalt, -12.0f, 12.0f, -1.60f, -16.0f, 0.02f, 12, 8, 2.0f, __LINE__);
     /* the near pavement starts at the camera, not behind it: a row that straddles the eye plane is rejected whole and
        takes the entire pavement with it */
