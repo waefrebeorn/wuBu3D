@@ -1213,6 +1213,11 @@ int main(int argc, char **argv)
             }
         }
         double ptv = prof ? wu_now() : 0.0;   /* overlay: planar shadows, titles, captions, fade */
+        /* SHADOW LENGTH IS A LIGHT ANGLE, NOT AN ALPHA. The rig's sun is shallow, so a projected silhouette ran twice the
+           height of the man who cast it and read as a slab lying on the pavement. Flattening the horizontal component of
+           the projection direction by half shortens the throw without touching where the shadow starts, which is the
+           feet. The contact pools under the shoes are unaffected: they are drawn separately. */
+        V3 ld_shadow = v3(ld.x * 0.45f, ld.y, ld.z * 0.45f);
         /* The shadow plane sat 3.6 cm above the road. That lift was there to stop the projected silhouette fighting the
            pavement, but a shoe is thinner than a shoe-and-a-bit, so the figure stood on a shadow it was not touching:
            a gap you read instantly as floating even when nothing else is wrong. 4 mm is above the road, below the
@@ -1224,7 +1229,7 @@ int main(int argc, char **argv)
             V3 va_ = cam_view(&c, v3(pa.x, 0.9f, pa.z));
             cam_project(&c, va_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f)
-                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld, pa.y + 0.002f, 0.22f);
+                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(A->c), m4_trs(pa, sh->ayaw, 1.0f), ld_shadow, pa.y + 0.002f, 0.22f);
             /* ONE ACTOR, ONE SHADOW. On a single-cast shot pb sits on pa, and both planar shadows were drawn on top of
                each other -- two 38% darkenings composited to 62%, which is why the contact shadow read as a hole in the
                platform rather than a shadow on it. The second cast is skipped unless it is genuinely somewhere else. */
@@ -1232,7 +1237,7 @@ int main(int argc, char **argv)
             cam_project(&c, vb_, &sx, &sy, &sz);
             if (sz > 0.0f && sx > -40.0f && sx < (float)RW + 40.0f && sy > -40.0f && sy < (float)RH + 40.0f
                 && (fabsf(pb.x - pa.x) > 0.05f || fabsf(pb.z - pa.z) > 0.05f))
-                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld, pb.y + 0.002f, 0.22f);
+                if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(&f, &c, cast_mesh(B->c), m4_trs(pb, sh->byaw, 1.0f), ld_shadow, pb.y + 0.002f, 0.22f);
         }
 
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(&f, (unsigned)(k / 3));
