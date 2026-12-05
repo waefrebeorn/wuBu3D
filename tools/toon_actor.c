@@ -360,6 +360,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     V3 w = m4_point(base, local);
     M4 m = m4_trs(w, yaw, 1.0f);
     m.m[5] = hh / 0.05f;
+    /* A MOUTH OPENS INTO A SHAPE, NOT A SLOT. The jaw box was scaled on Y only, so every talking frame showed the same
+       width with a taller bar under it. Narrow when closed, wider as it opens: the corners move out with the jaw, which
+       is what reads as a mouth working rather than a rectangle growing. */
+    m.m[0] *= (0.82f + 0.26f * openc);
     draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
     {
         static M4 g_lidm[2]; static int g_nlid;
