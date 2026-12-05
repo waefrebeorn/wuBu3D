@@ -156,16 +156,32 @@ static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
        The lens is drawn as an EMITTER now (emission is added without a depth write, which is what a lamp needs), and a
        second, wider and dimmer quad stands in for the halo a wet night puts around a sodium lamp. */
     {
-        static uint8_t white2[12];
-        if (!white2[0]) for (int i = 0; i < 12; ++i) white2[i] = 255;
-        Tex wt = { white2, 2, 2 };
+        /* A LAMP IS A FALLOFF, NOT A PLATE. Both of these were flat quads of solid white lying in the horizontal plane and
+           facing straight down, so from below they projected as long parallelograms - the hard-edged white BAR cutting
+           through the lamp head in the night frames, which is a plate seen at a grazing angle and never a glow. This is an
+           8x8 radial ramp instead: full at the centre, squared off to nothing at the rim, so the ellipse it projects is soft
+           at its edge from any camera height. The lens is a small bright core and the halo is the same texture at a quarter
+           of the gain over a wider quad, which is what a sodium lamp does to wet air. */
+        static uint8_t radial[64];
+        if (!radial[0]) {
+            for (int j = 0; j < 8; ++j)
+                for (int i = 0; i < 8; ++i) {
+                    float dx = ((float)i - 3.5f) / 3.5f, dy = ((float)j - 3.5f) / 3.5f;
+                    float rr = sqrtf(dx * dx + dy * dy);
+                    float vv = 1.0f - rr;
+                    if (vv < 0.0f) vv = 0.0f;
+                    vv *= vv;
+                    radial[j * 8 + i] = (uint8_t)(255.0f * vv);
+                }
+        }
+        Tex wt = { radial, 8, 8 };
         V3 lens[4] = { v3(x - 0.22f, 3.985f, z + 0.40f), v3(x + 0.22f, 3.985f, z + 0.40f),
                        v3(x + 0.22f, 3.985f, z + 1.04f), v3(x - 0.22f, 3.985f, z + 1.04f) };
         const float warm[3] = { 1.00f, 0.84f, 0.52f };
         tex_quad_emit(f, cam, &wt, lens, v3(0, -1, 0), warm, 1);
-        V3 halo[4] = { v3(x - 0.46f, 3.975f, z + 0.16f), v3(x + 0.46f, 3.975f, z + 0.16f),
-                       v3(x + 0.46f, 3.975f, z + 1.28f), v3(x - 0.46f, 3.975f, z + 1.28f) };
-        const float soft[3] = { 0.16f, 0.13f, 0.08f };
+        V3 halo[4] = { v3(x - 0.90f, 3.975f, z - 0.28f), v3(x + 0.90f, 3.975f, z - 0.28f),
+                       v3(x + 0.90f, 3.975f, z + 1.72f), v3(x - 0.90f, 3.975f, z + 1.72f) };
+        const float soft[3] = { 0.30f, 0.24f, 0.15f };
         tex_quad_emit(f, cam, &wt, halo, v3(0, -1, 0), soft, 1);
     }
     /* bin, because a lamp post on its own looks like a lollipop */
