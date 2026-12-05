@@ -477,7 +477,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                 v3(streak[i].x + streak[i].w * 1.9f, 0.018f, streak[i].z1),
                                 v3(streak[i].x - streak[i].w * 1.9f, 0.018f, streak[i].z1) };
                     if (!film_street_emit_off(__LINE__)) tex_quad_emit(f, cam, &s->road_tex, q, v3(0, 1, 0),
-                                  (const float[3]){ streak[i].r, streak[i].g, streak[i].b }, 0);
+                                  (const float[3]){ streak[i].r, streak[i].g, streak[i].b }, 0);;
                 }
                 /* a lit ripple under the standard lamp: one small bright ring folded into a quad */
                 V3 rq[4] = { v3(2.28f, 0.017f, 1.46f), v3(2.92f, 0.017f, 1.46f),
@@ -525,7 +525,12 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             {
                 V3 w1[4] = { v3(-9.0f, 4.60f, -0.72f), v3(9.0f, 4.55f, -0.72f),
                              v3(9.0f, 4.51f, -0.72f), v3(-9.0f, 4.56f, -0.72f) };
-                tex_quad(f, cam, &s->road_tex, w1, v3(0, 1, 0), (const float[3]){ 0.55f, 0.55f, 0.60f }, 1);
+                /* A WIRE IS DARK, NOT LIGHT GREY. At 0.55/0.55/0.60 this 18 m catenary - a quad 5 to 9 cm tall at 4.6 m -
+                   read as a hard white streak across the sky in every exterior that framed it. Five eliminations missed
+                   it: it is not a glow (grazing cull inert), not an indexed prop (grey ladder leaves it white), not the
+                   fence (darker iron changed the frame, not the line), not the wet streaks (g_wet 0). It is a wire
+                   painted the colour of a highlight. Steel against sky is dark: 0.14 with a touch of blue. */
+                tex_quad(f, cam, &s->road_tex, w1, v3(0, 1, 0), (const float[3]){ 0.140f, 0.145f, 0.160f }, 1);
                 film_street_box_quads(f, cam, &s->wall_tex, v3(5.20f, 2.30f, -1.86f), v3(0.10f, 4.60f, 0.10f), iron, 1);
             }
         }
