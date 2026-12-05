@@ -285,6 +285,8 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
     }
 }
 
+float wu_voice_say(const char *text, float *out, int n, int rate, float f0, float seconds);   /* src/wu_voice.c */
+
 int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
 {
     if (!f || !path || !(sr > 0.0f)) return 0;
@@ -299,6 +301,28 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
     for (int i = 0; i < f->n; ++i) {
         int at = (int)(t * sr + 0.5f);
         cue_render(f->shots[i].cue, f->shots[i].cue_gain, at, l, r, n, sr);
+        /* THE VOICE, AT LAST. Everything above draws a marker; this makes a sound. The text spoken is THE CAPTION LIVE AT
+           THAT INSTANT - film_caption_at, the same function the picture asks for its word - so the syllable that opens
+           the mouth, the word on screen and the sound in the mix are one thing. The shot's own cue is a WU_CUE_* id, not
+           text; an earlier attempt passed it here and the compiler said so in one line instead of inventing a word.
+           Pitch walks a little shot to shot so the two men never sound like the same machine. */
+        {
+            float alpha = 0.0f;
+            const char *txt = film_caption_at(f, t + 0.02f, &alpha);
+            float dur = cut_duration(f->cut, i);
+            if (txt && txt[0] && dur > 0.02f) {
+                int nv = (int)(dur * sr);
+                float *vbuf = (float *)calloc((size_t)nv, sizeof(float));
+                if (vbuf) {
+                    wu_voice_say(txt, vbuf, nv, (int)sr, 112.0f + 7.0f * (float)(i % 3), dur);
+                    for (int j = 0; j < nv && at + j < n; ++j) {
+                        l[at + j] += vbuf[j] * 0.90f;
+                        r[at + j] += vbuf[j] * 0.90f;
+                    }
+                    free(vbuf);
+                }
+            }
+        }
         t += cut_duration(f->cut, i);
     }
 
