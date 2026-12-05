@@ -259,6 +259,9 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     cast_draw_at(a->c, fr, cam, pos, yaw);
     {
         float bl = blink_at(a->now, a->blink_phase);
+        /* A SWITCH TO SEE THE LID. A blink is 4 frames in 100, so "the lid is fixed" can only be checked by hunting
+           for one -- and a fix you cannot look at is a guess. WU_BLINK_FORCE holds the shutter shut on every frame. */
+        if (getenv("WU_BLINK_FORCE")) bl = 1.0f;
         if (bl > 0.02f) {
             M4 baseL = m4_trs(pos, yaw, a->s);
             for (int s2 = -1; s2 <= 1; s2 += 2) {
