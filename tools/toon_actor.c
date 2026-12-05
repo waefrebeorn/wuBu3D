@@ -277,7 +277,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    builder draws the eye at exactly the same place -- so the shutter and the eye are coplanar and the eye wins
                    the depth test. The orange tab I mistook for the lid in the last frame is the NOSE. A lid has to sit in front
                    of what it covers. */
-                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, 0.178f + 0.010f);   /* z 0.190, the plane build_face draws the eye on
+                /* MINUS Z. build_face draws every feature on the head's -z side (its own comment: features on +z rendered a blank
+                   skull, so the head is turned and the lens sees -z). The lid sat at +0.188 -- the back of the skull, inside
+                   the geometry -- for as long as it has existed. Mirror it onto the face. */
+                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, -(0.178f + 0.010f));   /* z 0.190, the plane build_face draws the eye on
                                                                       (depth 0.178 + 6 mm of proud); 0.205 floated the
                                                                       shutter 15 mm in front of the face */   /* 1.76 + 0.05 = the eye line, measured from the
                                                                                      lid print at 2.15 world with 1.87 */
