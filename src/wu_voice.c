@@ -201,6 +201,11 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
        weights its phones: a vowel is roughly twice a stop, a sibilant is long, a silence is not a phone at all. The take is
        now divided by accumulated weight instead of by character count, and the syllable walk reads those boundaries. */
     len = np;
+    int last_letter = -1;
+    for (int q = 0; q < len; ++q) {
+        char cc = ph[q];
+        if ((cc >= 'a' && cc <= 'z')) last_letter = q;
+    }
     static float cum[260];
     float wsum = 0.0f;
     for (int q = 0; q < len && q < 259; ++q) {
@@ -210,6 +215,11 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         else if (strchr("aeiouy", cc)) w = 1.75f;
         else if (cc=='s'||cc=='z'||cc=='x'||cc=='f'||cc=='h'||cc=='v') w = 1.10f;
         else if (cc=='t'||cc=='p'||cc=='k'||cc=='b'||cc=='d'||cc=='g') w = 0.75f;
+        /* FINAL LENGTHENING. The last syllable of an utterance is longer than the others - the listener hears the end
+           coming - and without it every line stops dead on its final phone. Applied to the last LETTER rather than the
+           last character, because the last character is usually a full stop and lengthening punctuation is the kind of
+           thing that only happens in a synthesiser. */
+        if (q == last_letter) w *= 1.35f;
         cum[q] = wsum;
         wsum += w;
     }
@@ -263,8 +273,14 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         else                 env = (1.0f - sp) / 0.25f;         /* decay  */
         if (env < 0.0f) env = 0.0f;
 
-        /* falling intonation across the take: every line ends down, which is how the film is played */
-        float pitch = f0 * (1.06f - 0.12f * (t / (seconds > 0.0f ? seconds : 1.0f))) + 1.5f * frand();
+        /* DECLINATION IS AN ARC, NOT A DOWN-RAMP. A line of English does not start at its highest pitch: F0 begins at a
+           moderate level, rises to a peak around the first stressed word, and then falls across the rest of the sentence -
+           which is the tendency the prosody literature describes and which a straight line from 1.06 down to 0.94 misses.
+           Peak at a quarter of the take, ending well below where it began, plus the per-sample jitter that keeps a pulse
+           train from sounding like a tone generator. */
+        float u_take = t / (seconds > 0.0f ? seconds : 1.0f);
+        float rise = u_take < 0.25f ? (u_take / 0.25f) : 1.0f;
+        float pitch = f0 * (0.98f + 0.10f * rise - 0.16f * u_take) + 1.5f * frand();
         phase += pitch / (float)rate;
         if (phase >= 1.0f) phase -= 1.0f;
         /* glottal pulse: a narrow triangular puff, which has more low end than a sine and less buzz than a saw */
