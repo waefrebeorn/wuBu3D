@@ -139,7 +139,12 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
     mk_box(m, v3(o.x, cy - 0.020f * hh, fz + 0.024f * u), v3(0.125f * hw, 0.130f * hh, 0.012f * u),
-           (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
+           /* 86 % OF SKIN IS BRIGHTER THAN THE FACE IT SITS ON. The bridge's front face looks straight down the key
+              light while the cheek planes behind it are turned away, so a tone that is 86 % of skin in the material
+              arrives BRIGHTER on screen - which is why the nose read as a saturated orange muzzle in every wide. 72 %
+              keeps the silhouette break and the self-shadow under it (that is what makes a nose read) without letting
+              the albedo win the fight against the light. */
+           (uint8_t)(skin[0] * 72 / 100), (uint8_t)(skin[1] * 69 / 100), (uint8_t)(skin[2] * 66 / 100));
     mk_box(m, v3(o.x, cy - 0.098f * hh, fz + 0.017f * u), v3(0.108f * hw, 0.028f * hh, 0.007f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
