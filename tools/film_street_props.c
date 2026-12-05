@@ -79,7 +79,7 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        single-decker is about 2.5 wide, 3.2 tall, 11 long, on 1.24 m wheels. Every feature below is sized against that. */
     const float WR = 0.62f;              /* wheel radius */
     V3 b = v3(px, WR + 1.30f, pz);       /* shell centre: wheels on the road, body 2.60 tall */
-    { static const float mag[3] = { 1.0f, 0.0f, 1.0f };
+    { static const float mag[3] = { 0.93f, 0.92f, 0.88f };
       float dim[3] = { body_c[mode & 3][0] * 0.42f, body_c[mode & 3][1] * 0.42f, body_c[mode & 3][2] * 0.42f };
       film_prop_box_quads(f, cam, b, v3(2.50f, 2.60f, 10.50f),
                           getenv("WU_BUS_MAGENTA") ? mag : dim); }
