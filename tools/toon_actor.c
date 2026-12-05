@@ -58,6 +58,13 @@ Actor *toon_actor_new(const CastLook *look, float scale)
     /* A MOUTH, NOT A HOLE. At 0.044 wide and 0.050 tall the animated mouth is a square, and in a close-up - which is
        most of this film - it reads as a black window punched in the face. A mouth is wider than it is tall: 0.056 by
        0.022, on the same half-height anchor, and warm-dark rather than near-black. */
+    /* THE LIP, BEHIND THE OPENING. The mouth was a dark rectangle laid on a flat face - a slot, not a mouth, because
+       nothing framed it. A slightly larger box in a muted version of the skin sits 4 mm behind it: when the mouth is shut
+       the pair reads as a lipped line, and when it opens the dark opening sits inside the lip instead of on the cheek.
+       Same mesh, same transform, same clock - the lip cannot drift from the mouth it frames. */
+    mk_box(&a->mouth, v3(0, 0, -0.004f), v3(0.074f * a->s, 0.021f, 0.010f * a->s),
+           (uint8_t)((int)look->skin[0] * 92 / 100), (uint8_t)((int)look->skin[1] * 56 / 100),
+           (uint8_t)((int)look->skin[2] * 56 / 100));
     mk_box(&a->mouth, v3(0, 0, 0), v3(0.056f * a->s, 0.011f, 0.012f * a->s), 74, 40, 44);
     /* THE ARMS, IN SHOULDER-LOCAL SPACE. Hanging straight down from their own origin, so the draw transform IS the
        shoulder joint. Numbers from film_cast_body: hd 0.17 u, shoulder x +-1.505 hd = +-0.25585, shoulder y
