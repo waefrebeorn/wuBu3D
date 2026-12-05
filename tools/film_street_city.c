@@ -269,7 +269,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             for (float gx = -35.0f; gx < 35.0f; gx += 10.0f) {
                 V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + 10.0f, 0.004f, gz),
                             v3(gx + 10.0f, 0.004f, gz + 10.0f), v3(gx, 0.004f, gz + 10.0f) };
-tex_quad_uv(f, cam, &s->floor_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 2.0f, 2.0f);
+                /* PAVING IS ASPHALT, NOT BOARDS - and this quad is where the lattice in every street wide comes from.
+                   The UV test settled it: at one tile per quad the paving still showed a grid of seams, so the pattern is
+                   the texture's own 16x16 board with its dark line every fourth row, not the quad tessellation. It reads
+                   as brown planks underfoot at close range and as graph paper at distance. The lane beside it has always
+                   used road_tex, an 8x8 grain with no seams at all, and six repeats of that over the same quad gives a
+                   grain finer than the tiles are wide, which is what asphalt looks like at this scale. */
+                tex_quad_uv(f, cam, &s->road_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 6.0f, 6.0f);
             }
     }
 
