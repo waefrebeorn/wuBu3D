@@ -430,7 +430,8 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 #ifndef WU_NO_STREET_LANE
     /* WU_SET_RAIL, WU_SET_CITY and WU_SET_WORKSHOP live in tools/film_street.c. The per-shot switches were
        already set by the host; this is the one call that used to be three hundred lines. */
-    film_street_draw(f, cam, shot, s, local, dur, extra, extra_pos);
+    if (!getenv("WU_NO_SET"))   /* elimination switch: is that patch the street set at all? */
+        film_street_draw(f, cam, shot, s, local, dur, extra, extra_pos);
 #endif
 
     if (shot->set == WU_SET_BOXES) {
