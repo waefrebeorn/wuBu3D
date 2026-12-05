@@ -150,10 +150,10 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
            range. A wider, darker ellipse a hair behind it gives the opening an edge and a taper, which is what makes
            the shape read as a mouth rather than a rectangle. */
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
-                   mouth_w * hw * 1.12f, mouth_h * hh * 3.6f, 18,
+                   mouth_w * hw * 1.16f, mouth_h * hh * 2.0f, 24,
                    (uint8_t)(skin[0] * 62 / 100), (uint8_t)(skin[1] * 44 / 100), (uint8_t)(skin[2] * 42 / 100));
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh, fz + 0.010f * u),
-                   mouth_w * hw * 0.92f, mouth_h * hh * 2.8f, 18, ink[0], ink[1], ink[2]);
+                   mouth_w * hw * 1.00f, mouth_h * hh * 1.35f, 24, ink[0], ink[1], ink[2]);
     }
 }
 
