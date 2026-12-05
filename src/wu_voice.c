@@ -93,6 +93,13 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
     float peak = 0.0f;
     float phase = 0.0f;
     int cur_v = -1, cur_k = -1;
+    /* FORMANT GLIDE, WHICH IS WHAT MAKES IT SPEECH AND NOT A SEQUENCE OF TONES. The resonators were retuned in one step at
+       every syllable boundary, so each vowel began by snapping to its centre frequencies - the sound of a mouth that
+       teleports between shapes. A real one moves the formants over 30-60 ms, and that transition is most of what the ear
+       reads as a word: the glide from one vowel into the next tells you which consonants are between them. Targets are set
+       per syllable; the resonators walk toward them and are retuned every 64 samples. */
+    float cf[3] = { VOWEL[0][0], VOWEL[0][1], VOWEL[0][2] };
+    float tf[3] = { VOWEL[0][0], VOWEL[0][1], VOWEL[0][2] };
     for (int i = 0; i < n; ++i) {
         float t = (float)i / (float)rate;
         int k = (int)(t / per);
@@ -102,9 +109,16 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
             cur_k = k;
             int v = vowel_of(c);
             if (v >= 0) cur_v = v;
-            res_tune(&f1, VOWEL[cur_v < 0 ? 0 : cur_v][0] * (1.0f + 0.06f * frand()), bw[0], rate);
-            res_tune(&f2, VOWEL[cur_v < 0 ? 0 : cur_v][1] * (1.0f + 0.05f * frand()), bw[1], rate);
-            res_tune(&f3, VOWEL[cur_v < 0 ? 0 : cur_v][2], bw[2], rate);
+            const float *vv = VOWEL[cur_v < 0 ? 0 : cur_v];
+            tf[0] = vv[0] * (1.0f + 0.06f * frand());
+            tf[1] = vv[1] * (1.0f + 0.05f * frand());
+            tf[2] = vv[2];
+        }
+        if ((i & 63) == 0) {
+            for (int q = 0; q < 3; ++q) cf[q] += (tf[q] - cf[q]) * 0.35f;
+            res_tune(&f1, cf[0], bw[0], rate);
+            res_tune(&f2, cf[1], bw[1], rate);
+            res_tune(&f3, cf[2], bw[2], rate);
         }
         if (c == ' ') { out[i] = 0.0f; continue; }
 
