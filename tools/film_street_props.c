@@ -74,6 +74,10 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        1.05 half-wide: the wheels were buried in the shell and the whole thing read as a yellow crate sitting on the
        road with no wheels at all. Raise the shell so there is daylight under it and let the wheels fill that gap. */
     V3 b = v3(px, 1.42f, pz);
+    /* FAILED 2026-12-05: dropping the texture (NULL, flag 0) to let the shell take body_c[1] yellow turned the body
+       BLACK, not yellow -- so the 4th argument is not a texture switch but a shade/colour switch, and the shell's
+       colour is being sampled from floor_tex, which is why a mode-1 bus renders maroon-brown at every distance.
+       Reverted to the textured call; the real fix is a flat-colour draw path for props. */
     film_street_box_quads(f, cam, &s->floor_tex, b, v3(1.05f, 0.86f, 3.60f), body_c[mode & 3], 1);
     /* window band proud of the shell by 4 cm on each side, else it is a stripe painted inside the body */
     film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.44f, b.z), v3(1.10f, 0.30f, 3.34f),
