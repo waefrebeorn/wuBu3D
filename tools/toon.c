@@ -878,6 +878,8 @@ int main(int argc, char **argv)
                         (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
                         (double)look[0], (double)look[1], (double)look[2], (double)d);
         }
+        if (getenv("WU_CAM2")) fprintf(stderr, "camafter shot %d eye (%.2f,%.2f,%.2f) fov %.1f head %d\n",
+                                       fr.shot, (double)c.eye.x,(double)c.eye.y,(double)c.eye.z,(double)sh->fov, sh->head_frame);
         toon_report_size(&c, sh, fr.shot);
         const int profL = getenv("WU_PROF") != NULL;
         double pl0 = profL ? wu_now() : 0.0;
@@ -1050,6 +1052,8 @@ int main(int argc, char **argv)
            varies, or one that varies and never reaches the draw. WU_ENV_DEBUG prints what is actually passed. */
         if (getenv("WU_ENV_DEBUG") && ((int)k % 3) == 0)
             fprintf(stderr, "env frame %d shot %d A %.3f B %.3f\n", (int)k, fr.shot, (double)envA, (double)envB);
+        if (getenv("WU_CAM2")) fprintf(stderr, "camdraw eye (%.2f,%.2f,%.2f) fov %.1f pa (%.2f,%.2f)\n",
+                                       (double)c.eye.x,(double)c.eye.y,(double)c.eye.z,(double)sh->fov,(double)pa.x,(double)pa.z);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(A, &f, &c, pa, ayaw, envA);
         toon_actor_outline(&f, &c, A, pa, ayaw, INK_W);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(B, &f, &c, pb, byaw, envB);
