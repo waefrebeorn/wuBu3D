@@ -96,14 +96,17 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
     /* kerb-side door, tall enough for a person: this is where the story's boarding happens */
     film_prop_box_quads(f, cam, v3(b.x - 1.27f, b.y - 0.28f, b.z + 3.55f), v3(0.06f, 1.90f, 1.10f),
                         (const float[3]){ 0.86f, 0.86f, 0.84f });
-    /* THE FRONT FACE: raked windscreen, blind above it, two lamps low. 2 cm proud of the shell to avoid z-fighting. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.34f, b.z + 5.28f), v3(2.10f, 1.10f, 0.06f),
+    /* THE FRONT FACE: raked windscreen, blind above it, two lamps low. 2 cm proud of the shell to avoid z-fighting.
+       IT WAS ON THE FAR END. Built at b.z + 5.28, the front faced away from the kerb the scene is played on - the men and
+       the lens are on the -Z side, so every shot looked at the bus's unbuilt tail and the vehicle read as a yellow wall.
+       The front now meets the street. */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.34f, b.z - 5.28f), v3(2.10f, 1.10f, 0.06f),
                         (const float[3]){ 0.22f, 0.27f, 0.32f });
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.10f, b.z + 5.26f), v3(1.90f, 0.30f, 0.06f),
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.10f, b.z - 5.26f), v3(1.90f, 0.30f, 0.06f),
                         (const float[3]){ 0.90f, 0.88f, 0.70f });
     for (int k = 0; k < 2; ++k)
         film_street_disc_v(f, cam, &s->floor_tex,
-                           v3(b.x + (k ? 0.86f : -0.86f), b.y - 0.62f, b.z + 5.31f),
+                           v3(b.x + (k ? 0.86f : -0.86f), b.y - 0.62f, b.z - 5.31f),
                            0.17f, v3(0, 0, 1.0f), (const float[3]){ 1.0f, 0.95f, 0.80f }, 10);
     for (int k = 0; k < 2; ++k)
         for (int j = 0; j < 2; ++j)
