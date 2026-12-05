@@ -33,6 +33,27 @@ shifts. A state-only schema can express "two men, wide, 2.0 s" forever and never
 `cam` and `light` are already expressible by hand (`size`, `ang`, `key`, `fill`, `rim`); naming them makes the intent
 readable and lets the renderer refuse a shot that says "close" and passes a wide.
 
+## Correction: root translation is not missing, animation of it is
+Research (Unity/Unreal/Godot root-motion vs in-place) says the choice is between baking travel into a root bone and moving
+the object transform from the authored path. For a film the answer is the second: the path is authored, not driven by
+input, so poses stay in place and the placement moves.
+
+And the engine already has the placement. `toon.c` places the second actor from the shot's `b { x, z }`, and the lead from
+the shot's own position. What is missing is a **second keyframe**: every shot gives one position, sampled for the whole
+shot, so a man can stand somewhere and cannot go anywhere.
+
+So the smallest change that produces an event is not a rig feature. It is `b2 { x, z }` (and the lead's equivalent) plus a
+lerp across the shot's local time, with the walk cycle gated on `|Δ| > 0`:
+
+```json
+"b":  { "x": 1.62, "z": 2.72 },
+"b2": { "x": 4.10, "z": 2.72 }      // he leaves the kerb and steps to the door
+```
+
+That single pair makes "I got on. He stayed at the stop." stageable: the lead's `b2` walks him out of frame toward the bus
+door while the stranger's `b2` equals his `b` — he stays. Two lerps and a guard, not a new subsystem.
+
+
 ## Where the change has to land
 1. `films/<film>.json` — parse the new keys per shot (unknown keys are currently ignored, so old documents keep working).
 2. `tools/filmc_emit.c` — `TOON_SHOT` gains the action and prop channels; the header already carries a per-shot struct,

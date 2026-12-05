@@ -242,7 +242,12 @@ static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx,
     float dx = pb->x - pa->x, dz = pb->z - pa->z;
     float d = sqrtf(dx * dx + dz * dz);
     const float need = 1.10f;
-    if (d < need) {
+    /* AN AUTHORED MARK OUTRANKS THE SEPARATION CLAMP. cx,cz == 40,40 is the emitter's "the neighbour has no mark" placeholder;
+       anything else is a place the document put him, and a man who was told to stand on the kerb must not be dragged along
+       the pavement because the lead walked away from him. That clamp is why "He stayed at the stop" could not be staged:
+       the one character whose function in the scene is not to move was welded to the one who does. */
+    const int b_authored = (fabsf(cx) < 30.0f && fabsf(cz) < 30.0f);
+    if (!b_authored && d < need) {
         float vx = pa->x - ex, vz = pa->z - ez;
         float vl = sqrtf(vx * vx + vz * vz);
         float rx = 1.0f, rz = 0.0f, side = 1.0f;
