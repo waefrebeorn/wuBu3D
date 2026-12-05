@@ -78,15 +78,19 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        BLACK, not yellow -- so the 4th argument is not a texture switch but a shade/colour switch, and the shell's
        colour is being sampled from floor_tex, which is why a mode-1 bus renders maroon-brown at every distance.
        Reverted to the textured call; the real fix is a flat-colour draw path for props. */
-    film_prop_box_quads(f, cam, b, v3(1.05f, 0.86f, 3.60f), body_c[mode & 3]);
-    /* window band proud of the shell by 4 cm on each side, else it is a stripe painted inside the body */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.10f, 0.30f, 3.34f),
+    { static const float mag[3] = { 1.0f, 0.0f, 1.0f };
+      film_prop_box_quads(f, cam, b, v3(1.05f, 0.86f, 3.60f),
+                          getenv("WU_BUS_MAGENTA") ? mag : body_c[mode & 3]); }
+    /* FAILED 2026-12-05 and fixed: the band was 1.13 wide against a 1.05 shell (deliberately proud "so it is not a
+       stripe painted inside"), which from the side covered the whole flank and made a yellow bus read BLACK between two
+       men. Inside the shell (1.02/1.03) and thinner (0.22), so the glazing is a strip and the paint is the vehicle. */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.02f, 0.22f, 3.34f),
                           (const float[3]){ 0.06f, 0.07f, 0.09f });
     /* A BUS HAS TO BE READ AS A BUS AT TEN METRES, not as a fence with wheels. Three things carry the read and none of
        them were there: brighter glass so the window band is not dark-on-dark against a shaded flank, a white
        destination board above it (the one high-contrast mark a bus always has), and a door on the kerb side so the
        thing the story needs -- someone getting on -- has somewhere to happen. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.13f, 0.32f, 3.36f),
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.44f, b.z), v3(1.03f, 0.22f, 3.36f),
                           (const float[3]){ 0.30f, 0.38f, 0.46f });
     film_prop_box_quads(f, cam, v3(b.x, b.y + 0.66f, b.z), v3(1.14f, 0.07f, 3.20f),
                           (const float[3]){ 0.93f, 0.92f, 0.88f });
