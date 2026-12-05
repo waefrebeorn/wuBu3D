@@ -114,7 +114,11 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
     /* ONE LANE FOR THE FILM. Measured on a 2 fps contact sheet of the whole piece: the word sat at ~0.62 on
        character shots and at the bottom edge on inserts, because the "step out of the way" rule moves y0 per
        shot. A viewer reads that as two different caption systems. Clamped to the reference band's lower edge. */
-    if (y0 > 0.70f) y0 = 0.70f;
+    /* A HEAD CLOSE-UP IS THE ONE SHOT WHERE THE LANE IS WRONG. This clamp was the last writer and it pulled the
+       head-shot's deliberate 0.84 back down to 0.70 -- the mouth -- on every tight shot in the film, which is exactly
+       the frame built to show a mouth speaking. The clamp exists so wides share one lane; it does not apply to a face
+       that fills the picture. */
+    if (!q->head_shot && y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
         { static const uint8_t hi5[3] = { 255, 214, 74 };
         text_face_fit_runs(f, w[0], y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
