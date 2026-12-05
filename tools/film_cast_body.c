@@ -576,10 +576,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
             float a_bot   = a_mid_y - a_half;
             float elbow   = a_bot + (a_top - a_bot) * 0.47f;
             float ov      = 0.015f * u;
-            mk_box(m, v3(ax, 0.5f * (a_top + elbow - ov), o.z), v3(arad, 0.5f * (a_top - elbow + ov), arad),
-                   SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
-            mk_box(m, v3(ax, 0.5f * (elbow + ov + a_bot), o.z), v3(arad * 0.90f, 0.5f * (elbow + ov - a_bot), arad * 0.90f),
-                   SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
+            /* ARMS OUT OF THE BODY. A body mesh is built once and drawn through one transform, so a limb inside it can
+               never move; each arm is its own mesh now, drawn with m4_rotx about the shoulder. The numbers that lived
+               here - ax = o.x +- 1.505 hd, arad = 0.58 hd, ahh = 0.151 u - are the same ones the actor builds from. */
+            (void)elbow; (void)ov; (void)arad; (void)ahh; (void)a_top; (void)a_bot; (void)a_mid_y; (void)a_half;
         }
         /* (the single-slab arm box lived here; it is now the two-box arm above) */
         /* WU_ARMDBG: the sleeve is built from look->shirt, so if the sleeve and the torso render different colours it is

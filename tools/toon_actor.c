@@ -59,6 +59,17 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        most of this film - it reads as a black window punched in the face. A mouth is wider than it is tall: 0.056 by
        0.022, on the same half-height anchor, and warm-dark rather than near-black. */
     mk_box(&a->mouth, v3(0, 0, 0), v3(0.056f * a->s, 0.011f, 0.012f * a->s), 74, 40, 44);
+    /* THE ARMS, IN SHOULDER-LOCAL SPACE. Hanging straight down from their own origin, so the draw transform IS the
+       shoulder joint. Numbers from film_cast_body: hd 0.17 u, shoulder x +-1.505 hd = +-0.25585, shoulder y
+       1.17 u + (0.151 u + 0.58 hd) = 1.4196, half-width 0.0986, half-length 0.2496. Sleeve = 82% of shirt, uniform. */
+    for (int ai = 0; ai < 2; ++ai) {
+        Mesh *am = ai ? &a->arm_mesh_r : &a->arm_mesh_l;
+        mesh_init(am);
+        mk_box(am, v3(0, -0.2496f * a->s, 0), v3(0.0986f * a->s, 0.2496f * a->s, 0.0986f * a->s),
+               (uint8_t)((int)look->shirt[0] * 82 / 100),
+               (uint8_t)((int)look->shirt[1] * 82 / 100),
+               (uint8_t)((int)look->shirt[2] * 82 / 100));
+    }
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
        build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
        0.20 hh, so the lid is 0.054 by 0.058 and sits 0.020 in front of the face plane, ahead of the pupil at 0.012.
@@ -126,6 +137,8 @@ void toon_actor_free(Actor *a)
 {
     if (!a) return;
     mesh_free(&a->mouth);
+    mesh_free(&a->arm_mesh_l);
+    mesh_free(&a->arm_mesh_r);
     mesh_free(&a->lid);
     mesh_free(&a->hull);
     cast_free(a->c);
@@ -265,6 +278,16 @@ static float blink_at(float t, float phase)
 void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
 {
     cast_draw_at(a->c, fr, cam, pos, yaw);
+    /* THE SWING, and the proof that a limb can move at all: a slow counter-phase sway about each shoulder. */
+    {
+        M4 base = m4_trs(pos, yaw, a->s);
+        float sw = 0.22f * sinf(a->now * 1.9f);
+        for (int sd = -1; sd <= 1; sd += 2) {
+            V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
+            M4 m = m4_mul(m4_trs(sh, yaw, a->s), m4_rotx((float)sd * sw));
+            draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
+        }
+    }
     {
         float bl = blink_at(a->now, a->blink_phase);
         /* A SWITCH TO SEE THE LID. A blink is 4 frames in 100, so "the lid is fixed" can only be checked by hunting
