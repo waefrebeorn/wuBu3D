@@ -47,13 +47,18 @@ static float res_run(Res *r, float x)
 
 /* Five vowels is enough for a five-line script and it is the honest number: more targets than the text distinguishes
    would be decoration. Index: 0 a, 1 e, 2 i, 3 o, 4 u. */
-static const float VOWEL[5][3] = {
-    {  730.0f, 1090.0f, 2440.0f },   /* a  */
-    {  530.0f, 1840.0f, 2480.0f },   /* e  */
-    {  270.0f, 2290.0f, 3010.0f },   /* i  */
-    {  570.0f,  840.0f, 2410.0f },   /* o  */
-    {  300.0f,  870.0f, 2240.0f },   /* u  */
+static const float VOWEL[6][3] = {
+    {  730.0f, 1090.0f, 2440.0f },   /* a  as in "was"        */
+    {  530.0f, 1840.0f, 2480.0f },   /* e  as in "head"       */
+    {  270.0f, 2290.0f, 3010.0f },   /* i  as in "heed"       */
+    {  570.0f,  840.0f, 2410.0f },   /* o  as in "haw'd"      */
+    {  300.0f,  870.0f, 2240.0f },   /* u  as in "who'd"      */
+    {  640.0f, 1190.0f, 2390.0f },   /* u  as in "bus", "up"  - the SHORT u, and the one this script is made of */
 };
+/* Every frequency above is Peterson & Barney (1952) for a male talker, via the SFU Sonic Studio handbook table: heed
+   270/2290/3010, head 530/1840/2480, had 660/1720/2410, hod 730/1090/2440, haw'd 570/840/2410, who'd 300/870/2240.
+   Checked against the published data rather than tuned by ear, and the five were already right - the fault was the
+   mapping, not the numbers. */
 
 static int vowel_of(char c)
 {
@@ -126,6 +131,9 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         if (k != cur_k) {
             cur_k = k;
             int v = vowel_of(c);
+            /* SHORT U. "bus", "up", "us", "but" are /\xca\x8c/ - 640/1190/2390 - and mapping every u to /u/ (300/870/2240)
+               made them rhyme with "boos". One character, two vowels, and the script only ever uses the short one. */
+            if (c == 'u') v = 5;
             if (v >= 0) cur_v = v;
             const float *vv = VOWEL[cur_v < 0 ? 0 : cur_v];
             tf[0] = vv[0] * (1.0f + 0.06f * frand());
