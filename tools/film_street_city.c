@@ -448,10 +448,17 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         }
         /* and a kerb along the pavement edge, so the near field has one strong leading line instead of a grey field */
         film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.245f, -1.66f), v3(24.0f, 0.055f, 0.16f),
-                              (const float[3]){ 0.42f, 0.42f, 0.44f }, 1);
+                              /* THE GUTTER WAS THE LAST BLUE LINE. 0.42/0.42/0.44 is blue-up against a warm pavement, so the
+                                 one horizontal line in the foreground read as cool tape while the joints around it had
+                                 already been made warm. Kerb stone is the pavement's own stone, lighter: 1.22x the walk
+                                 tint keeps the warmth and cannot drift from the surface it borders. */
+                              (const float[3]){ walk[0] * 1.22f, walk[1] * 1.22f, walk[2] * 1.22f }, 1);
     }
     V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, 0.14f, -1.60f), v3(-12, 0.14f, -1.60f) };
-    tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
+    /* Same rule one surface over: the kerb face is the pavement's stone again, lighter still at 1.33x, instead of a
+       typed 0.46/0.45/0.43 that happened to be near it. */
+    tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1),
+                (const float[3]){ walk[0] * 1.33f, walk[1] * 1.33f, walk[2] * 1.33f }, 1, 0, 0, 9.0f, 0.2f);
     /* 0.25 BACK, AND THE ROAD IS THE STORY HERE. WU_ROAD_DEBUG on frame 30 prints
        "road 0/96  walkN 20/48  eye=(-0.16,2.19,10.53)": NOT ONE of the road's 96 tiles is drawn, so every square metre
        of ground in a street shot is pavement, and the lattice is that pavement's tile. Changing this repeat to 2.0 was
