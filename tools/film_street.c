@@ -95,7 +95,18 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
     static int pq_idx = 0;
     float idx_col[3];
     const float *use = col;
-    if (getenv("WU_INDEX_TINT")) {
+    /* GREY-LADDER ID. Thirteen palette colours identify a surface only if you can tell magenta from crimson at a glance;
+       a grey ladder can be READ BACK from the albedo buffer, because a pixel carries a number and no projection is
+       needed to ask "which prop is this". Each quad gets grey 0.06 + 0.92*k/13, so the albedo red channel recovers k. */
+    if (getenv("WU_INDEX_GREY")) {
+        int k = pq_idx % 14;
+        float gg = 0.06f + 0.92f * (float)k / 13.0f;
+        idx_col[0] = gg; idx_col[1] = gg; idx_col[2] = gg;
+        use = idx_col;
+        if (getenv("WU_DRAW_LOG")) fprintf(stderr, "pq grey %d %.3f c %.2f %.2f %.2f s %.2f %.2f %.2f\n", k, (double)gg,
+                                            (double)c.x, (double)c.y, (double)c.z, (double)s.x, (double)s.y, (double)s.z);
+        pq_idx++;
+    } else if (getenv("WU_INDEX_TINT")) {
         int k = pq_idx % 13;
         idx_col[0] = pal[k][0]; idx_col[1] = pal[k][1]; idx_col[2] = pal[k][2];
         use = idx_col;
