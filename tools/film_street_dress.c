@@ -84,14 +84,19 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
 /* A street tree: trunk and two overlapping canopies, so the silhouette is not a mushroom on a stick. */
 static void tree(Frame *f, Cam *cam, FilmSets *s, float x, float z, float h, int variant)
 {
+    /* FLAT COLOUR, NOT BRICK. Every box here was textured with s->wall_tex and tinted green, so leaf 0.16/0.38/0.16 came
+       out of the brick's orange and the canopies rendered as orange lozenges - the "floating orange blobs" that have been
+       in every exterior. One white 1x1 texel makes the tint the colour, the same fix the props already use. */
+    static const uint8_t tw[3] = { 255, 255, 255 };
+    static const Tex white1 = { tw, 1, 1 };
     const float bark[3] = { 0.26f, 0.19f, 0.14f };
     const float leaf_a[3] = { 0.16f, 0.38f, 0.16f };
     const float leaf_b[3] = { 0.20f, 0.46f, 0.18f };
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, h * 0.28f, z), v3(0.26f, h * 0.56f, 0.26f), bark, 0);
+    film_street_box_quads(f, cam, &white1, v3(x, h * 0.28f, z), v3(0.26f, h * 0.56f, 0.26f), bark, 0);
     float cy = h * 0.66f;
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, cy, z), v3(2.30f + variant * 0.20f, 1.60f, 2.30f), leaf_a, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x + 0.55f, cy + 0.72f, z - 0.35f), v3(1.50f, 1.30f, 1.60f), leaf_b, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x - 0.62f, cy + 0.40f, z + 0.30f), v3(1.30f, 1.10f, 1.40f), leaf_b, 0);
+    film_street_box_quads(f, cam, &white1, v3(x, cy, z), v3(2.30f + variant * 0.20f, 1.60f, 2.30f), leaf_a, 0);
+    film_street_box_quads(f, cam, &white1, v3(x + 0.55f, cy + 0.72f, z - 0.35f), v3(1.50f, 1.30f, 1.60f), leaf_b, 0);
+    film_street_box_quads(f, cam, &white1, v3(x - 0.62f, cy + 0.40f, z + 0.30f), v3(1.30f, 1.10f, 1.40f), leaf_b, 0);
 }
 
 /* A parked car: body, cabin, four wheels. Reads at 12 m, which is all it has to do. */
