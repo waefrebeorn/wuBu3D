@@ -1077,6 +1077,17 @@ int main(int argc, char **argv)
         /* the second actor's facing: the lead's rule, applied to him too */
         float lens_yaw_b = atan2f(c.eye.x - pb.x, c.eye.z - pb.z);
         float byaw = sh->byaw;   /* world orientation, same rule as the lead */
+        {
+            /* THE PARTNER MOVES IN THE SAME TAKE. Only the lead had an interpolated end orientation, so in every two-hander
+               one figure turned and the other stood as a statue beside him - worst in the beat where the partner is the one
+               who "watched the road and said nothing". Same clock as the bus approach: the partner eases ~7 degrees toward
+               the road across the shot, so both men are alive in the same frame. */
+            float pu = sh->dur > 0.01f ? fr.local / sh->dur : 0.0f;
+            if (pu < 0.0f) pu = 0.0f;
+            if (pu > 1.0f) pu = 1.0f;
+            float pe = pu * pu * (3.0f - 2.0f * pu);
+            if (sh->bus_mode > 0) byaw += 0.12f * pe;
+        }
         if (getenv("WU_YAWDBG2"))
             fprintf(stderr, "yawdbg2 shot %d: ayaw %.1f deg  byaw %.1f deg  B at (%.2f,%.2f) pose_b %d\n",
                     (int)fr.shot, (double)(sh->ayaw * 57.2958f), (double)(byaw * 57.2958f),
