@@ -87,8 +87,24 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
 
     /* one character of text = one syllable, spread evenly over the take; a space is a gap, which is where the mouth
        closes and the hand comes down */
-    float per = seconds / (float)len;
-    if (per <= 0.0f) per = 0.05f;
+    /* PHONES ARE NOT ALL THE SAME LENGTH. Every character was given an equal slice of the take, so "bus" spent as long
+       on its stop as on its vowel and the line came out as evenly-spaced clicks - which is a metronome, not a word. Speech
+       weights its phones: a vowel is roughly twice a stop, a sibilant is long, a silence is not a phone at all. The take is
+       now divided by accumulated weight instead of by character count, and the syllable walk reads those boundaries. */
+    static float cum[260];
+    float wsum = 0.0f;
+    for (int q = 0; q < len && q < 259; ++q) {
+        char cc = text[q];
+        float w = 1.0f;
+        if (cc == ' ') w = 0.55f;
+        else if (strchr("aeiouy", cc)) w = 1.75f;
+        else if (cc=='s'||cc=='z'||cc=='x'||cc=='f'||cc=='h'||cc=='v') w = 1.10f;
+        else if (cc=='t'||cc=='p'||cc=='k'||cc=='b'||cc=='d'||cc=='g') w = 0.75f;
+        cum[q] = wsum;
+        wsum += w;
+    }
+    cum[len] = wsum;
+    if (wsum <= 0.0f) wsum = 1.0f;
 
     float peak = 0.0f;
     float phase = 0.0f;
@@ -102,7 +118,9 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
     float tf[3] = { VOWEL[0][0], VOWEL[0][1], VOWEL[0][2] };
     for (int i = 0; i < n; ++i) {
         float t = (float)i / (float)rate;
-        int k = (int)(t / per);
+        float x = t * wsum / (seconds > 0.0f ? seconds : 1.0f);
+        int k = 0;
+        while (k + 1 < len && cum[k + 1] <= x) ++k;
         if (k >= len) k = len - 1;
         char c = text[k];
         if (k != cur_k) {
@@ -123,7 +141,9 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         if (c == ' ') { out[i] = 0.0f; continue; }
 
         /* syllable position inside this character's slot: 0..1 */
-        float sp = (t - (float)k * per) / per;
+        float w_k = cum[k + 1] - cum[k];
+        float sp = w_k > 0.0f ? (x - cum[k]) / w_k : 1.0f;
+        if (sp < 0.0f) sp = 0.0f; if (sp > 1.0f) sp = 1.0f;
         float env;
         if (sp < 0.10f)      env = sp / 0.10f;                 /* onset */
         else if (sp < 0.75f) env = 1.0f;                        /* body   */
@@ -170,6 +190,14 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         if (s > peak) peak = s;
         if (-s > peak) peak = -s;
         out[i] = s;
+    }
+    /* A LIMITER, BECAUSE A VOICE THAT CLIPS IS LOUDER NOT CLEARER. Weighting the phones took the peak to 1.0380 - over full
+       scale - and the film mixes this at 0.90, so it would have clipped there too. The whole take is scaled down rather
+       than compressed, so the envelope and the glide survive; what changes is only how hard it drives the mix. */
+    if (peak > 0.95f) {
+        float g = 0.95f / peak;
+        for (int i = 0; i < n; ++i) out[i] *= g;
+        peak = 0.95f;
     }
     return peak;
 }
