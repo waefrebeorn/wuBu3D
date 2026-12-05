@@ -92,14 +92,51 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
 
     /* one character of text = one syllable, spread evenly over the take; a space is a gap, which is where the mouth
        closes and the hand comes down */
+    /* DIGRAPHS ARE ONE SOUND. Two letters read as two phones
+       is why "the" came out as t-h-e and "said" as s-a-i-d: the sibilant in "said" is /s/, the letters after it are /e/ and
+       /d/, and "ai" is not two vowels - it is one. The text is expanded into phones before any synthesis happens, using the
+       standard English digraph set (ch sh th qu ng / ai ee ie oa ue oi ou oo ow igh): consonant digraphs collapse to the one
+       consonant they spell, and vowel digraphs are pinned to the single target that digraph has. The letter u keeps its
+       short value everywhere, because this script never uses the long one.
+       */
+    static char ph[260];
+    static signed char pv[260];
+    int np = 0;
+    for (int q = 0; q < len && np < 256; ) {
+        char a = text[q], b2 = (q + 1 < len) ? text[q + 1] : 0;
+        char A = (a >= 'A' && a <= 'Z') ? (char)(a + 32) : a;
+        char B = (b2 >= 'A' && b2 <= 'Z') ? (char)(b2 + 32) : b2;
+        char o = A;
+        int v = -1, used = 1;
+        if      (A=='t' && B=='h') { o='h'; used=2; }            /* th -> fricative, one phone */
+        else if (A=='s' && B=='h') { o='s'; used=2; }            /* sh -> sibilant */
+        else if (A=='c' && B=='h') { o='s'; used=2; }            /* ch -> sibilant (no place distinction yet) */
+        else if (A=='q' && B=='u') { o='k'; used=2; }            /* qu -> /k/ */
+        else if (A=='n' && (B=='g' || B=='k')) { o='n'; used=2; }/* ng, nk -> nasal */
+        else if (A=='o' && B=='o') { o='u'; v=4; used=2; }       /* oo -> /u/ as in "who'd" */
+        else if (A=='e' && B=='e') { o='i'; v=2; used=2; }       /* ee -> /i/ */
+        else if (A=='e' && B=='a') { o='i'; v=2; used=2; }       /* ea -> /i/ (head is the exception and not in this script) */
+        else if (A=='a' && B=='i') { o='e'; v=1; used=2; }       /* ai -> /e/ */
+        else if (A=='a' && B=='y') { o='e'; v=1; used=2; }       /* ay -> /e/ */
+        else if (A=='o' && B=='u') { o='o'; v=3; used=2; }       /* ou -> /o/ */
+        else if (A=='o' && B=='w') { o='o'; v=3; used=2; }       /* ow -> /o/ */
+        else if (A=='o' && B=='a') { o='o'; v=3; used=2; }       /* oa -> /o/ */
+        if (v < 0) {
+            if (o == 'a') v = 0; else if (o == 'e') v = 1; else if (o == 'i') v = 2;
+            else if (o == 'o') v = 3; else if (o == 'u') v = 5; else v = -1;
+        }
+        ph[np] = o; pv[np] = (signed char)v; np++;
+        q += used;
+    }
     /* PHONES ARE NOT ALL THE SAME LENGTH. Every character was given an equal slice of the take, so "bus" spent as long
        on its stop as on its vowel and the line came out as evenly-spaced clicks - which is a metronome, not a word. Speech
        weights its phones: a vowel is roughly twice a stop, a sibilant is long, a silence is not a phone at all. The take is
        now divided by accumulated weight instead of by character count, and the syllable walk reads those boundaries. */
+    len = np;
     static float cum[260];
     float wsum = 0.0f;
     for (int q = 0; q < len && q < 259; ++q) {
-        char cc = text[q];
+        char cc = ph[q];
         float w = 1.0f;
         if (cc == ' ') w = 0.55f;
         else if (strchr("aeiouy", cc)) w = 1.75f;
@@ -127,10 +164,10 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         int k = 0;
         while (k + 1 < len && cum[k + 1] <= x) ++k;
         if (k >= len) k = len - 1;
-        char c = text[k];
+        char c = ph[k];
         if (k != cur_k) {
             cur_k = k;
-            int v = vowel_of(c);
+            int v = pv[k] >= 0 ? (int)pv[k] : vowel_of(c);
             /* SHORT U. "bus", "up", "us", "but" are /\xca\x8c/ - 640/1190/2390 - and mapping every u to /u/ (300/870/2240)
                made them rhyme with "boos". One character, two vowels, and the script only ever uses the short one. */
             if (c == 'u') v = 5;
