@@ -200,6 +200,9 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
             V3 q[4] = { v3(x0, y, z0), v3(x1, y, z0), v3(x1, y, z1), v3(x0, y, z1) };
             /* ROAD MATERIAL, not the room's floor. `tint` has always been an asphalt colour, but it was multiplying a
                BROWN WOOD material, and brown x asphalt-grey is tan -- the dirt field every city shot stood on. */
+            /* TESTED AND REVERTED: sampling a flat white tile here did not remove the lavender patch at the actors'
+               feet (so the ground texture is not its source) and it turned the pavement cream by dropping the material
+               that darkens it. The road_tex stays; the patch lives in the cast. */
             int got = tex_quad_uv(f, cam, &s->road_tex, q, v3(0, 1, 0), tint, 1, 0, 0,
                                   (x1 - x0) * 0.25f, (z0 - z1) * 0.25f);
             if (getenv("WU_GROUND_DEBUG") && iz == 1 && ix == 3) {

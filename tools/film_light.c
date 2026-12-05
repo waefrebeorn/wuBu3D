@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdlib.h>
 /* film_light — see film_light.h for why this is its own module. */
 #include "film_light.h"
 #include "film_sets.h"        /* film_post_state/film_post_at: where the woods lamp stands, asked by the rig */
@@ -204,6 +206,7 @@ static void amb_follow_sky(Frame *f, const FilmSky *sk)
 
 WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
 {
+    if (getenv("WU_RIGDBG")) fprintf(stderr, "rig set %d night %d\n", (int)r->set, (int)r->night);
     WuRig *rig = light_build_inner(f, cam, r);
     if (r) amb_follow_sky(f, r->sky);
     return rig;
@@ -211,6 +214,7 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
 
 void film_light_after(Frame *f, const Cam *cam, int set, int night)
 {
+    if (getenv("WU_RIGDBG")) fprintf(stderr, "after set %d night %d shadow_floor %.2f\n", set, night, (double)f->shadow_floor);
     if (!f || (set != WU_SET_WOODS && set != WU_SET_CITY)) return;
     if (night) return;        /* the night rig is a moon and torches; there is no directional sun to mark */
     /* Light 0 is the sun: directional, so the treeline is lit by the same sun as the foreground instead of 1/(1+d^2) of

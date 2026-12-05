@@ -111,9 +111,19 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
         film_street_disc_v(f, cam, &s->floor_tex,
                            v3(b.x + (k ? 0.86f : -0.86f), b.y - 0.62f, b.z - 5.31f),
                            0.17f, v3(0, 0, 1.0f), (const float[3]){ 1.0f, 0.95f, 0.80f }, 10);
+    /* TYRE, RIM, HUB. One flat 0.06 disc of radius 0.62 read as a hole punched in the pavement at kerb
+       distance - it was mistaken for a lavender puddle for a whole session and survived every ground tint
+       because it is not ground. Three discs on the same axis: rubber, a grey rim, a small dark hub. */
     for (int k = 0; k < 2; ++k)
-        for (int j = 0; j < 2; ++j)
-            film_street_disc_v(f, cam, &s->floor_tex,
-                               v3(b.x + (k ? 1.16f : -1.16f), WR, b.z + (j ? 3.30f : -3.30f)),
-                               WR, v3(0, 0, k ? 1.0f : -1.0f), (const float[3]){ 0.06f, 0.06f, 0.07f }, 18);
+        for (int j = 0; j < 2; ++j) {
+            float wx = b.x + (k ? 1.16f : -1.16f);
+            float wz = b.z + (j ? 3.30f : -3.30f);
+            float nz = k ? 1.0f : -1.0f;
+            film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.010f), WR * 0.97f,
+                               v3(0, 0, nz), (const float[3]){ 0.07f, 0.07f, 0.08f }, 18);
+            film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.022f), WR * 0.54f,
+                               v3(0, 0, nz), (const float[3]){ 0.52f, 0.52f, 0.54f }, 16);
+            film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.030f), WR * 0.19f,
+                               v3(0, 0, nz), (const float[3]){ 0.22f, 0.22f, 0.24f }, 12);
+        }
 }
