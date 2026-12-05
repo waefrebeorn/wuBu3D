@@ -299,6 +299,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    the same matrix: if a red box appears over the eye, the transform is good and the lid mesh is the
                    fault; if nothing appears, draw_mesh_deferred itself is rejecting this call. */
                 draw_mesh_deferred(fr, cam, getenv("WU_LID_PROBE") ? &a->mouth : &a->lid, m, 0);
+                if (getenv("WU_LID_MAT"))
+                    fprintf(stderr, "LIDMAT %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g\n",
+                            (double)m.m[0],(double)m.m[1],(double)m.m[2],(double)m.m[3],
+                            (double)m.m[4],(double)m.m[5],(double)m.m[6],(double)m.m[7],
+                            (double)m.m[8],(double)m.m[9],(double)m.m[10],(double)m.m[11],
+                            (double)m.m[12],(double)m.m[13],(double)m.m[14],(double)m.m[15]);
                 if (getenv("WU_LID_DEBUG"))
                     fprintf(stderr, "lid s2 %d world (%.2f,%.2f,%.2f) scale y %.3f tris %d\n",
                             s2, (double)wl.x, (double)wl.y, (double)wl.z, (double)m.m[5],
@@ -336,6 +342,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     M4 m = m4_trs(w, yaw, 1.0f);
     m.m[5] = hh / 0.05f;
     draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
+    if (getenv("WU_LID_MAT"))
+        fprintf(stderr, "MOUTHMAT %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g\n",
+                (double)m.m[0],(double)m.m[1],(double)m.m[2],(double)m.m[3],
+                (double)m.m[4],(double)m.m[5],(double)m.m[6],(double)m.m[7],
+                (double)m.m[8],(double)m.m[9],(double)m.m[10],(double)m.m[11],
+                (double)m.m[12],(double)m.m[13],(double)m.m[14],(double)m.m[15]);
 }
 
 /* LOOK AT SOMETHING. Adds to whatever the pose already did to the head rather than replacing it, because the pose's head
