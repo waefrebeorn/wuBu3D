@@ -288,7 +288,7 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
            and the far one follows. Same clock, two gains and a phase offset: the left arm leads with 62% of the envelope,
            the right takes 30% and trails by 1.1 rad of the breathing cycle, so they never move as a pair. */
         for (int sd = -1; sd <= 1; sd += 2) {
-            float sw = (sd < 0 ? 0.62f : 0.30f) * open
+            float sw = (sd < 0 ? 0.95f : 0.34f) * open
                      + 0.22f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
             M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
