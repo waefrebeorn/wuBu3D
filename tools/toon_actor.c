@@ -281,10 +281,16 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     /* THE SWING, and the proof that a limb can move at all: a slow counter-phase sway about each shoulder. */
     {
         M4 base = m4_trs(pos, yaw, a->s);
-        float sw = 0.22f * sinf(a->now * 1.9f);
+        /* THE GESTURE. `open` is the speech envelope the mouth already rides, so the arm lifts with the voice and falls
+           with it: 0.22 rad of breathing at rest, up to ~0.77 rad forward on a stressed syllable. One parameter, the
+           same clock, no new state - and it is a pure function of the frame index like everything else here. */
+        float sw = 0.22f * sinf(a->now * 1.9f) + 0.55f * open;
         for (int sd = -1; sd <= 1; sd += 2) {
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
-            M4 m = m4_mul(m4_trs(sh, yaw, a->s), m4_rotx((float)sd * sw));
+            /* Z, NOT X. A forward swing is along the lens axis on every camera this film uses and foreshortens to
+               nothing; lifting the arm away from the body turns about Z and is the motion that reads in a two-shot. The
+               forward hinge stays available for profile staging. */
+            M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
         }
     }

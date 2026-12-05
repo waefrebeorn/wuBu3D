@@ -77,6 +77,18 @@ static inline M4 m4_rotx(float a)
     return r;
 }
 
+/* ROTATION ABOUT Z, THE ONE THAT READS FROM THE FRONT. m4_rotx swings a hanging arm forward, i.e. along the lens axis,
+   where it foreshortens into nothing; an arm that lifts AWAY from the body - the gesture a two-hander actually plays -
+   turns about Z, which moves it sideways in frame. Same layout and same composition rule as m4_rotx. */
+static inline M4 m4_rotz(float a)
+{
+    float c = cosf(a), s = sinf(a);
+    M4 r = m4_identity();
+    r.m[0] = c;  r.m[1] = -s;
+    r.m[4] = s;  r.m[5] = c;
+    return r;
+}
+
 static inline V3 m4_point(M4 m, V3 p)
 {
     return v3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z + m.m[3],
