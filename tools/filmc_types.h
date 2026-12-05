@@ -51,6 +51,7 @@ typedef struct {
     int score;               /* running counter badge for this shot, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    float yaw1_deg;          /* A's body yaw at the END of the shot, degrees. 0 = hold the start yaw */
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
     float byaw_deg;          /* B's body yaw, absolute like A's, in radians by the time it is emitted */
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
@@ -97,6 +98,7 @@ typedef struct {
     int score;               /* running counter badge, 0 = none */
     int chalk;               /* WOODS: 1 = this shot shows the mark on the near trunk */
     float yaw_deg;           /* A's body yaw in degrees: 0 faces the lens, +-90 is a profile */
+    float yaw1_deg;          /* A's body yaw at the END of the shot, degrees. 0 = hold the start yaw */
     int crowd;               /* background figures in ranks, drawn from the camera basis; 0 = none */
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
     float b2[2];             /* the second person's own mark, emitted to cx,cz -- the field the renderer reads */

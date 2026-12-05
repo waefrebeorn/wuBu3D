@@ -459,7 +459,8 @@
      ],
      "talker": 1,
      "frame": "head",
-     "fill": 0.42
+     "fill": 0.42,
+     "yaw1": 16
     },
     {
      "dur": 1.2,

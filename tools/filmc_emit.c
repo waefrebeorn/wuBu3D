@@ -160,7 +160,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
-                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff },\n",               /* %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
+                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff, %.3ff },\n",               /* %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
                   "%d, %.3f, %.3f, %d, %.3f" -- four positions right and the WIDTHS swapped at both ends, so head_frame
                   was formatted as a float (printing 0.000f into an int field) and bus_x as an int (1610612736, the bit
                   pattern of a float). Ordering the fields correctly was not enough while their types still disagreed. */
@@ -193,7 +193,8 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
          every shot with a prop silently became a HEAD CLOSE-UP: that is the face that filled frame 712 while the row
          said the lens was 11.6 m away. head_fill was reading bus_z, and the bus was being placed at (head_frame,
          head_fill). Reordered to match the declaration. */
-            s->bus, s->head_frame, (double)s->head_fill, (double)s->bus_x, (double)s->bus_z);
+            s->bus, s->head_frame, (double)s->head_fill, (double)s->bus_x, (double)s->bus_z,
+            ((double)s->yaw1_deg * 3.14159265 / 180.0));
     }
     fprintf(o, "};\n\n");
 

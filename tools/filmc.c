@@ -766,6 +766,7 @@ static Film *film_load(const char *path)
                 { const char *fr = j_str(sp, "frame", "");
                   q->head_frame = (fr && !strcmp(fr, "head")) ? 1 : 0; }
                 q->head_fill = (float)j_num(sp, "fill", 0.75);
+                q->yaw1_deg = (float)j_num(sp, "yaw1", 0.0);   /* degrees of body rotation at the END of the shot */
                 /* THE GENERIC DOOR, FIRST. props[] is what a document should say: a list of objects, each with a kind
                    and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
                    honest state of the migration and is reported by FILMC_EMIT_DBG. */
@@ -1269,6 +1270,7 @@ static void make_shots(Film *f)
             s->score = q->score;
             s->chalk = q->chalk;
             s->yaw_deg = q->yaw_deg;
+            s->yaw1_deg = q->yaw1_deg;
             /* THE DOCUMENT'S DURATION WAS PARSED AND THEN THROWN AWAY. `q->dur` is read from the shot's own "dur" key
                (default 1.0) and every shot then set its length from the beat bounds instead, so an authored 2.1 s shot
                rendered at whatever the line-timing model computed. That is why every checked-in header is shorter than

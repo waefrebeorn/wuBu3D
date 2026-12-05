@@ -459,6 +459,17 @@ int main(int argc, char **argv)
 #endif
 
         float u = fr.local / (sh->dur > 0 ? sh->dur : 1.0f);
+        /* A HEAD THAT TURNS INSTEAD OF A HEAD THAT IS TURNED. yaw was one number per shot, so a man could face the
+           road or face his neighbour but never do the thing the film is about. The turn holds for the first third of
+           the shot -- he is still -- then goes over 0.30 of it with a smoothstep, which is the snappy middle of the
+           10-14 frame move the animation references describe for a head turn, sitting on a 3 s shot. */
+        if (shc.ayaw1 != 0.0f && shc.ayaw1 != shc.ayaw) {
+            float tt = u < 0.0f ? 0.0f : (u > 1.0f ? 1.0f : u);
+            float p = (tt - 0.34f) / 0.30f;
+            p = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
+            float sm = p * p * (3.0f - 2.0f * p);
+            shc.ayaw = sh->ayaw + (shc.ayaw1 - sh->ayaw) * sm;
+        }
         /* MEASURED: the references change 45.5 (mean abs frame difference at 180x320, 2 fps) inside a shot; our films
            measured 1.37 — thirty-three times less. A 4% push-in is not motion, it is a still with a slow zoom. Every
            shot now TRUCKS sideways by 12% of the subject distance and carries a two-frequency handheld sway, so the
