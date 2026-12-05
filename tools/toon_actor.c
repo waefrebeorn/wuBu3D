@@ -67,10 +67,19 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        0.056 x 0.011 slot, and what read at four metres was lipstick on two men. A lip is only a shadowed edge around a
        dark opening: 74/42/40 is a muted version of the skin, it is 4 mm narrower than it was, and the opening is wider
        and taller than before, so the dark shape carries the mouth and the lip just holds its edge. */
+    /* MULTIPLYING CHANNELS UNEQUALLY IS HOW A LIP BECOMES LIPSTICK. skin x 92/56/56 drops green and blue by half and
+       leaves red almost whole, so the result is a saturated orange-red whatever the numbers are; dulling it to 74/42/40
+       changed the frame by twelve bytes and the bar stayed scarlet, which is the measurement that proved it. Multiplying
+       all three channels by ONE factor darkens the skin without moving its hue, so the lip stays a lip.
+       WU_NO_AMOUTH named this layer: with it off the face has brows, eyes and nose and no mouth at all, so the bar was
+       never the static face. Cavity at 20% of the skin is a near-black brown on every tone this film uses - a hole, not a
+       colour - and the lip at 62% is the same skin, shadowed. */
     mk_box(&a->mouth, v3(0, 0, -0.004f), v3(0.070f * a->s, 0.017f, 0.010f * a->s),
-           (uint8_t)((int)look->skin[0] * 74 / 100), (uint8_t)((int)look->skin[1] * 42 / 100),
-           (uint8_t)((int)look->skin[2] * 40 / 100));
-    mk_box(&a->mouth, v3(0, 0, 0), v3(0.062f * a->s, 0.014f, 0.012f * a->s), 62, 34, 36);
+           (uint8_t)((int)look->skin[0] * 62 / 100), (uint8_t)((int)look->skin[1] * 62 / 100),
+           (uint8_t)((int)look->skin[2] * 62 / 100));
+    mk_box(&a->mouth, v3(0, 0, 0), v3(0.062f * a->s, 0.014f, 0.012f * a->s),
+           (uint8_t)((int)look->skin[0] * 20 / 100), (uint8_t)((int)look->skin[1] * 20 / 100),
+           (uint8_t)((int)look->skin[2] * 20 / 100));
     /* THE ARMS, IN SHOULDER-LOCAL SPACE. Hanging straight down from their own origin, so the draw transform IS the
        shoulder joint. Numbers from film_cast_body: hd 0.17 u, shoulder x +-1.505 hd = +-0.25585, shoulder y
        1.17 u + (0.151 u + 0.58 hd) = 1.4196, half-width 0.0986, half-length 0.2496. Sleeve = 82% of shirt, uniform. */
@@ -442,7 +451,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
        width with a taller bar under it. Narrow when closed, wider as it opens: the corners move out with the jaw, which
        is what reads as a mouth working rather than a rectangle growing. */
     m.m[0] *= (0.82f + 0.26f * openc);
-    draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
+    /* WU_NO_AMOUTH names the layer. Two rounds of proportion edits changed the frame by nothing and by twelve bytes
+       while the scarlet bar stayed exactly where it was, which means the visible mouth is not necessarily this one. A
+       switch costs one build and answers in one render what a third estimate would not. */
+    if (!getenv("WU_NO_AMOUTH")) draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
     {
         static M4 g_lidm[2]; static int g_nlid;
         for (int i = 0; i < g_nlid; i++) draw_mesh_deferred(fr, cam, &a->lid, g_lidm[i], 0);
