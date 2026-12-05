@@ -353,8 +353,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            plainly, so the edge of the street had to be built at a size the lens can actually see. Concrete upstand
            0.17 m proud, a darker gutter strip in front of it, and the road beyond - the first edge this pavement has
            had, which is why every earlier frame read as figures standing on an endless plane. */
-        const float kerb[3] = { 0.54f, 0.53f, 0.50f };
-        const float gut[3]  = { 0.26f, 0.255f, 0.245f };
+        const float kerb[3] = { 0.315f, 0.310f, 0.300f };
+        const float gut[3]  = { 0.175f, 0.172f, 0.166f };
         film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.085f, 7.28f), v3(24.0f, 0.17f, 0.22f), kerb, 0);
         film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.020f, 7.52f), v3(24.0f, 0.04f, 0.28f), gut, 0);
     }
