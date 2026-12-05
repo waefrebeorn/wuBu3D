@@ -1272,8 +1272,15 @@ int main(int argc, char **argv)
             if (fz > 0.6f) {
                 DofParams dp;
                 dp.focus_z = fz;
-                dp.band = 0.55f * fz;
-                dp.max_radius = 6.0f;
+                /* THE BAND EDGE IS THE LINE ACROSS THE KERB. A band of 0.55x focus switches the blur on over a short
+                   stretch of depth, so the ground goes from sharp to fully smeared between one paving slab and the next
+                   and the transition reads as a line drawn on the set. A band as deep as the focus distance itself gives
+                   the ramp the whole mid-ground to happen in, which is what a real lens does.
+                   AND THE RADIUS IS A FRACTION OF THE FRAME, not six pixels: 6 px is a strong blur at 720 wide, a
+                   suggestion at 2160, and nothing at all at 3840 - the same fault as a hardcoded caption size. It is
+                   now the same ANGLE of blur at every resolution. */
+                dp.band = 1.10f * fz;
+                dp.max_radius = 0.0083f * (float)f.w;
                 dp.levels = 3;
                 DofStats dst; memset(&dst, 0, sizeof dst);
                 dof_pass_stats(&f, dp, &dst);
