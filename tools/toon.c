@@ -402,7 +402,10 @@ int main(int argc, char **argv)
 #ifdef TOON_HAIR
     james.hair_style = TOON_HAIR;         /* 1 curly, 3 bob, 4 spiky, 5 side-part */
 #endif
-#ifdef TOON_MOOD
+    /* NOT A MISSING DEFAULT. A sensible-looking "else james.hair_style = 1" was tried here on the theory that the lead's
+       hair lived only inside this #ifdef and defaulted to none. It built, it rendered, and frame 30 came back BYTE-
+       IDENTICAL (253681), which means the field was already set on this build. The bald-looking crown in the close crop is
+       therefore not a missing hair_style, and the guess is reverted rather than left in the source looking like a fix. */#ifdef TOON_MOOD
     james.mood = TOON_MOOD;               /* per-film emotional register: 1 sad, 2 angry, 3 worried */
 #endif
     james.pattern = 1;                    /* checked cloth: the references all wear printed fabric */                       /* the mouth is the animator's */
