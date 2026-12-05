@@ -608,6 +608,9 @@ int main(int argc, char **argv)
             float al = 0.0f;
             const char *cap = film_caption_at(fl, t, &al);
             env = (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(t) : 0.0f;
+            if (getenv("WU_ENVDBG"))
+                fprintf(stderr, "envd %d t %.2f cap '%s' alpha %.2f env %.3f\n", (int)fr.frame, (double)t,
+                        cap && cap[0] ? cap : "-", (double)al, (double)env);
         }
         /* TIMELINE DUMP. The frame numbers in this file have been quoted in reports while the engine's own shot index and
            frame counter disagreed with a parse of toon_script.h -- "shot 8, local 3.01" where the parse said shot 1, and
