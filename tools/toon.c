@@ -672,6 +672,12 @@ int main(int argc, char **argv)
             cam[1] = look[1] + 0.02f;
             cam[2] = look[2] + vz / vl * d;
             c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
+            /* THE ARRAY IS THE REAL CAMERA. Line 668 says the pipeline reconstructs the lens from cam[] and
+               look[], which is why a solve that writes only the struct gets discarded -- the same fault the
+               prologue path had. Write BOTH: c is what this frame draws with, cam[] is what a later rebuild reads. */
+            cam[0] = c.eye.x; cam[1] = c.eye.y; cam[2] = c.eye.z;
+            if (getenv("WU_CAMARR")) fprintf(stderr, "camarr cam[] (%.2f,%.2f,%.2f) c.eye (%.2f,%.2f,%.2f)\n",
+                (double)cam[0],(double)cam[1],(double)cam[2],(double)c.eye.x,(double)c.eye.y,(double)c.eye.z);
             if (getenv("WU_HEADDBG2"))
                 fprintf(stderr, "headdbg pa (%.2f,%.2f,%.2f) eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f) d %.2f fov %.1f\n",
                         (double)pa.x, (double)pa.y, (double)pa.z, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
