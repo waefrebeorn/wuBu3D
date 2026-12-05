@@ -137,7 +137,15 @@ FilmSets *film_sets_new(void)
     s->dirt_tex.px = s->dirt_px; s->dirt_tex.w = s->dirt_tex.h = 8;
     /* asphalt: 62/62/64 with +-6 of deterministic grain, so it reads as a surface with texture rather than a flat card */
     for (int i = 0; i < 64; ++i) {
-        int v = ((i * 37 + (i >> 3) * 11) % 13) - 6;
+        /* A MODULAR PATTERN IS NOT GRAIN. (i * 37 + (i >> 3) * 11) % 13 has period 13 in a 64-texel texture: 37 mod 13 is
+           11 and gcd(11,13) is 1, so the value marches around a fixed cycle and lays out as diagonal bands. At a 0.5 m
+           texel that reads as a lattice of squares on the pavement - the "grid" chased through the tile join, the UV
+           origin, the shadow pass and finally a single-quad ground, all of which changed the frame without touching it.
+           This is an avalanche hash instead: multiply-xor-shift on x and y separately, so neighbouring texels are
+           decorrelated and there is no period to see. */
+        unsigned hh2 = (unsigned)((i % 8) * 73856093) ^ (unsigned)((i / 8) * 19349663);
+        hh2 ^= hh2 >> 16; hh2 *= 0x7feb352du; hh2 ^= hh2 >> 15; hh2 *= 0x846ca68bu; hh2 ^= hh2 >> 16;
+        int v = (int)(hh2 % 13u) - 6;
         /* 118, not 62. The road tint (0.31) multiplies this, and 62 x 0.31 = 19/255 -- a black void that read as no
            ground at all. Asphalt under daylight reads ~90 after the key light, which needs a material around 118. */
         s->road_px[i * 3 + 0] = (uint8_t)(118 + v);
