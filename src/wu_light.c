@@ -68,7 +68,14 @@ int rig_apply(const WuRig *r, Frame *f)
 float rig_lit_value(const WuRig *r, V3 at, V3 nrm)
 {
     if (!r) return 0.0f;
-    float sr = 0.22f, sg = 0.22f, sb = 0.22f;
+    /* THE AMBIENT WAS 0.22 PER CHANNEL, AND IT IS WHAT CLIPPED THE HEAD. Probed at (160,540) on the left side face:
+       albedo 228,186,156 with geometric normal -0.94,0.00,0.34 arrived at rgb 255,239,183 - red pinned, the rest carried to
+       cream, which is the white band down the side of every skull in the film. The arithmetic: the key's direction
+       (-0.62,0.66,0.72) dots that normal at 0.828, so the face takes 0.828 of the key, and 0.22 of ambient on top of it is
+       1.05 of irradiance against an albedo whose red channel is already 0.89. A floor light is a CONSTANT, and a constant
+       added to a face that is already near full is a clip waiting for the one orientation that adds up. 0.09 keeps a
+       dark side dark and leaves the key responsible for the value. */
+    float sr = 0.09f, sg = 0.09f, sb = 0.09f;
     for (int i = 0; i < r->n; ++i) {
         V3 d = vsub(r->l[i].pos, at);
         float d2 = vdot(d, d);

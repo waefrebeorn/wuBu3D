@@ -1,6 +1,8 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_raster.h"   /* wu_rcp / wu_rsqrt: the shader is the hot half of the frame now */
+#include <stdio.h>
+#include <stdlib.h>
 #include "wu_shade.h"
 #include "wu_brdf.h"      /* brdf_ggx_d / brdf_fresnel: the specular lobe, from the module that already had them */
 #include <string.h>
@@ -302,7 +304,30 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
     /* Per-channel since the light rig arrived: a warm key and a cool fill are the whole of art direction at this
        level, and a scalar sum could not carry them. With the default white lights (frame_alloc sets every lcol white)
        the three channels stay equal and every earlier render is bit-for-bit what it was. */
-    float sr = 0.22f, sg = 0.22f, sb = 0.22f;
+    /* 0.22 OF AMBIENT IS WHAT WHITE-BANDED EVERY HEAD. This is the DEFERRED path (shade_pass over the G-buffer) and it is
+       the one the film actually goes through: the identical constants live in wu_light.c for the forward path, and editing
+       those changed nothing at all - three edits, three byte-identical frames, because the actor is drawn into a G-buffer
+       and shaded here.
+       The measurement, at (160,540) on the head's left side face: albedo 228,186,156, geometric normal -0.94,0.00,0.34, and
+       the key direction (-0.62,0.66,0.72) dots that normal at 0.828 - so the face takes 0.828 of a 1.0 key and 0.22 of
+       ambient on top, which is 1.05 of irradiance against a red albedo of 0.89. Red pins at 255 and the rest rides to cream.
+       A floor light is a constant, and a constant added to a face that is already near full is a clip waiting for the one
+       orientation where the terms add up. 0.09 leaves the dark side dark and the key responsible for the value. */
+    /* WU_RIGLIGHT prints the rig that is about to be summed, because the per-shot key/fill/rim columns in the DOCUMENT are
+       dead for this set - proven by three edits and three byte-identical frames - so the numbers that actually arrive here
+       are built somewhere else and there is no way to normalise a rig you cannot see. */
+    if (getenv("WU_RIGLIGHT")) {
+        float sum = 0.0f;
+        for (int l = 0; l < 8; ++l) {
+            sum += f->lint[l] * (f->lcol[l].x > f->lcol[l].y ? (f->lcol[l].x > f->lcol[l].z ? f->lcol[l].x : f->lcol[l].z)
+                                                             : (f->lcol[l].y > f->lcol[l].z ? f->lcol[l].y : f->lcol[l].z));
+            if (f->lint[l] > 0.0f)
+                fprintf(stderr, "rig[l] int %.3f col %.2f,%.2f,%.2f dir %d\n", (double)f->lint[l],
+                        (double)f->lcol[l].x, (double)f->lcol[l].y, (double)f->lcol[l].z, f->ldir[l]);
+        }
+        fprintf(stderr, "rig total %.3f\n", (double)sum);
+    }
+    float sr = 0.09f, sg = 0.09f, sb = 0.09f;
     for (int l = 0; l < 8; ++l) {
         float inten = f->lint[l];
         if (inten <= 0.0f) continue;
@@ -354,6 +379,18 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
                 sb += spec * f->lcol[l].z;
             }
         }
+    /* NO SURFACE RECEIVES MORE THAN UNIT IRRADIANCE. The rig is four lights summing to 5.883 - a directional key at 1.120
+       plus three points at 1.579, 2.841 and 1.600 - so a plane turned toward two of them is lit past 1.0 before albedo is
+       even applied, and every such plane clips. The head's left side face was the first one measured: albedo 228,186,156 on
+       a normal of -0.94,0.00,0.34 arriving at rgb 255,239,183, red pinned and the rest carried to cream.
+       Dividing by the largest channel when the sum exceeds 1 compresses over-unity illumination and leaves everything under
+       it untouched, which preserves the hue and the falloff while making a clip impossible. It is derived per pixel from the
+       numbers actually summed - not a light budget someone typed in, and not an exposure that would darken the whole film
+       to fix one face. */
+    {
+        float mx = sr > sg ? (sr > sb ? sr : sb) : (sg > sb ? sg : sb);
+        if (mx > 1.0f) { const float g2 = 1.0f / mx; sr *= g2; sg *= g2; sb *= g2; }
+    }
     }
     /* the normal-offset sampler: this is the one place the surface normal is known, and without it a face near edge-on to
        the key shadows itself in a lattice of one dark spot per shadow texel */
@@ -444,6 +481,19 @@ void shade_pass(Frame *f, Cam *cam)
             f->hdr[i * 3] = o[0] / 255.0f;
             f->hdr[i * 3 + 1] = o[1] / 255.0f;
             f->hdr[i * 3 + 2] = o[2] / 255.0f;
+        }
+        /* THE CLIP IS AT THE WRITE, NOT IN THE LIGHT SUM. Normalising the irradiance left this pixel at 255 anyway, because
+           the GGX specular highlight is added to the sum AFTER the light loop - so a face whose diffuse already sat at 228
+           gets a highlight on top and to8() pins it at 255 with the other channels riding high: cream, not a highlight.
+           The same derived rule therefore belongs at the one place the value becomes a pixel: divide by the largest channel
+           only when it exceeds 1, which compresses exactly the over-range highlight and leaves every pixel under it
+           untouched. Nothing here is a chosen number - the divisor is the value itself. */
+        {
+            float mx = o[0] > o[1] ? (o[0] > o[2] ? o[0] : o[2]) : (o[1] > o[2] ? o[1] : o[2]);
+            /* o[] IS ALREADY 0..255 HERE, not unit scale: dividing by its own maximum turned the frame black in one build
+               (rgb 1,0,0 at the probe), which is what a unit-scale assumption costs. The over-range value is whatever
+               exceeds 255, so the divisor is 255/mx and a pixel at or under the display maximum is untouched. */
+            if (mx > 255.0f) { const float g3 = 255.0f / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
         }
         f->rgb[i * 3] = to8(o[0]);
         f->rgb[i * 3 + 1] = to8(o[1]);
