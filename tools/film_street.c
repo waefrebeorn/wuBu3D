@@ -82,6 +82,12 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
        asked. A painted vehicle is the right thing to leave unlit anyway; a bus is not a shaded wall. */
     static const uint8_t w1[3] = { 255, 255, 255 };
     static const Tex flat = { w1, 1, 1 };
+    /* THE UNLIT PROP PATH HAD NO LOG, so the bus - every part of which is drawn here - could not be found in a frame. Three
+       colour edits to its front went in blind. It logs now, with its colour, because "what is painting that white panel"
+       is a question the tint answers and the size does not. */
+    if (getenv("WU_DRAW_LOG"))
+        fprintf(stderr, "pq c %7.2f %6.2f %7.2f  s %6.2f %6.2f %6.2f  col %.2f %.2f %.2f\n",
+                c.x, c.y, c.z, s.x, s.y, s.z, col[0], col[1], col[2]);
     float x0 = c.x - s.x * 0.5f, x1 = c.x + s.x * 0.5f;
     float y0 = c.y - s.y * 0.5f, y1 = c.y + s.y * 0.5f;
     float z0 = c.z - s.z * 0.5f, z1 = c.z + s.z * 0.5f;

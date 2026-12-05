@@ -100,10 +100,13 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        IT WAS ON THE FAR END. Built at b.z + 5.28, the front faced away from the kerb the scene is played on - the men and
        the lens are on the -Z side, so every shot looked at the bus's unbuilt tail and the vehicle read as a yellow wall.
        The front now meets the street. */
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.34f, b.z - 5.28f), v3(2.10f, 1.10f, 0.06f),
-                        (const float[3]){ 0.22f, 0.27f, 0.32f });
-    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.10f, b.z - 5.26f), v3(1.90f, 0.30f, 0.06f),
-                        (const float[3]){ 0.90f, 0.88f, 0.70f });
+    /* THREE BANDS, NOT ONE SLAB. The blind (1.9 m) and the windscreen (2.1 m) were the same width on a 2.5 m vehicle, so
+       at kerb distance the cream board swallowed the front and the glass behind it was invisible. Glass 2.1 x 1.2 dark,
+       board 1.4 x 0.26 narrow and lifted clear of it: yellow, then glass, then board. */
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 0.30f, b.z - 5.28f), v3(2.10f, 1.20f, 0.06f),
+                        (const float[3]){ 0.17f, 0.21f, 0.26f });
+    film_prop_box_quads(f, cam, v3(b.x, b.y + 1.02f, b.z - 5.26f), v3(1.40f, 0.26f, 0.06f),
+                        (const float[3]){ 0.92f, 0.90f, 0.74f });
     for (int k = 0; k < 2; ++k)
         film_street_disc_v(f, cam, &s->floor_tex,
                            v3(b.x + (k ? 0.86f : -0.86f), b.y - 0.62f, b.z - 5.31f),
