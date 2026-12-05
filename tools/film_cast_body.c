@@ -138,21 +138,21 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
-    mk_box(m, v3(o.x, cy + 0.030f * hh, fz + 0.024f * u), v3(0.125f * hw, 0.115f * hh, 0.012f * u),
+    mk_box(m, v3(o.x, cy - 0.020f * hh, fz + 0.024f * u), v3(0.125f * hw, 0.130f * hh, 0.012f * u),
            (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
-    mk_box(m, v3(o.x, cy - 0.028f * hh, fz + 0.017f * u), v3(0.094f * hw, 0.024f * hh, 0.007f * u),
+    mk_box(m, v3(o.x, cy - 0.098f * hh, fz + 0.017f * u), v3(0.108f * hw, 0.028f * hh, 0.007f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
-        mk_box(m, v3(o.x + (float)n2 * 0.040f * hw, cy - 0.012f * hh, fz + 0.019f * u),
+        mk_box(m, v3(o.x + (float)n2 * 0.042f * hw, cy - 0.082f * hh, fz + 0.019f * u),
                v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
     if (with_mouth) {
         /* A LIP, THEN A MOUTH. A single maroon bar floating on flat yellow read as a slot painted on a mask at close
            range. A wider, darker ellipse a hair behind it gives the opening an edge and a taper, which is what makes
            the shape read as a mouth rather than a rectangle. */
-        mk_ellipse(m, v3(o.x, cy - 0.24f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
+        mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
                    mouth_w * hw * 1.12f, mouth_h * hh * 3.6f, 18,
                    (uint8_t)(skin[0] * 62 / 100), (uint8_t)(skin[1] * 44 / 100), (uint8_t)(skin[2] * 42 / 100));
-        mk_ellipse(m, v3(o.x, cy - 0.24f * hh + mouth_dy * hh, fz + 0.010f * u),
+        mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh, fz + 0.010f * u),
                    mouth_w * hw * 0.92f, mouth_h * hh * 2.8f, 18, ink[0], ink[1], ink[2]);
     }
 }
