@@ -62,6 +62,11 @@ static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
                         v3(1.00f, 0.70f, 0.42f),
                         v3(0.44f, 0.52f, 0.82f),
                         v3(0.90f, 0.62f, 0.40f));
+        /* FACE FILL AT DUSK. The dusk key is low and BEHIND the mast - that is what makes the signal the brightest thing
+           in frame - so a character standing at the platform with his face to the lens is backlit and reads as a dark
+           shape. A weak cool source on the lens side keeps the silhouette and gives the eye and mouth something to catch.
+           The city night branch got this first and the rail set, which is where the film's last beat plays, did not. */
+        rig_add(rig, v3(-1.70f, 1.85f, 0.40f), 3.20f, v3(0.60f, 0.66f, 0.88f));
         rig_add(rig, v3(0.0f, 0.2f, 3.0f), 6.0f, v3(0.16f, 0.18f, 0.26f));
         /* PLATFORM PRACTICALS. Furniture that receives no light reads as a silhouette, and a
            furnished frame of black shapes is no better than an empty one. Two lamps with visible
