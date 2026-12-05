@@ -262,7 +262,11 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
         if (bl > 0.02f) {
             M4 baseL = m4_trs(pos, yaw, a->s);
             for (int s2 = -1; s2 <= 1; s2 += 2) {
-                V3 lp = v3((float)s2 * 0.090f, 1.63f + 0.18f * 0.28f, 0.205f);
+                /* THE LID BLINKED AT THE CHIN. 1.63 + 0.18*0.28 is eye height for a head centred at 1.52; the head is
+                   built at 1.76, so every blink since that rebuild has drawn the shutter 0.24 m low -- below the eyes,
+                   over the nose, invisible. Same stale-constant family as the mouth anchor: the head moved, the
+                   offsets pinned to it did not. */
+                V3 lp = v3((float)s2 * 0.090f, 1.87f + 0.18f * 0.28f, 0.205f);
                 V3 wl = m4_point(baseL, lp);
                 M4 m = m4_trs(wl, yaw, a->s);
                 /* bl * s, not bl. m4_trs has already put the actor's scale in m[5]; assigning bl there alone threw the scale
