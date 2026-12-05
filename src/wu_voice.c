@@ -159,7 +159,13 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
             else if (sp < 0.24f) src = 0.95f * frand(); /* the release */
         }
 
-        float y = 0.9f * res_run(&f1, src) + 0.55f * res_run(&f2, src) + 0.30f * res_run(&f3, src);
+        /* A CONSONANT IS NOT SUNG. The noise was being pushed through the same three formant resonators as the vowels, so
+           every /s/ came out as a whispered vowel - the tract was shaping a sound the tract is not supposed to shape during
+           a consonant. Sibilants, fricatives and plosive releases now bypass the resonators and leave the filter state
+           alone, which also stops a stop from smearing its formants across the vowel that follows. */
+        float y;
+        if (sib || fri || plo) y = src * 0.62f;
+        else y = 0.9f * res_run(&f1, src) + 0.55f * res_run(&f2, src) + 0.30f * res_run(&f3, src);
         float s = y * env * 0.35f;
         if (s > peak) peak = s;
         if (-s > peak) peak = -s;
