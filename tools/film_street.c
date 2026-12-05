@@ -315,10 +315,13 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                bright plate fought the lens for attention. */
             V3 q[4] = { v3(3.14f, 2.09f, -1.672f), v3(3.66f, 2.09f, -1.672f),
                         v3(3.66f, 3.41f, -1.672f), v3(3.14f, 3.41f, -1.672f) };
-            tex_quad(f, cam, &s->road_tex, q, v3(0, 0, 1), (const float[3]){ 1.05f, 1.08f, 1.16f }, 1);
+            /* ABOVE WHITE IS NOT ROAD. These road quads carried tints of 1.05/1.08/1.16 and 1.45/1.50/1.60 - values over 1, which
+               clip - so the surface the whole film stands on rendered pale blue-white and read as ice. A road is darker than
+               the sky, not brighter than white. */
+            tex_quad(f, cam, &s->road_tex, q, v3(0, 0, 1), (const float[3]){ 0.62f, 0.615f, 0.60f }, 1);
             V3 rim[4] = { v3(3.12f, 3.43f, -1.660f), v3(3.68f, 3.43f, -1.660f),
                           v3(3.68f, 3.47f, -1.660f), v3(3.12f, 3.47f, -1.660f) };
-            tex_quad(f, cam, &s->road_tex, rim, v3(0, 0, 1), (const float[3]){ 1.45f, 1.50f, 1.60f }, 1);
+            tex_quad(f, cam, &s->road_tex, rim, v3(0, 0, 1), (const float[3]){ 0.80f, 0.79f, 0.77f }, 1);
         }
         {
             if (getenv("WU_HIDE_A_SIG")) return;

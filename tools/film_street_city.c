@@ -182,9 +182,14 @@ static void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w,
    `zb` may be less than `za`; adjacent tiles share their edge exactly, never overlap (an overlap is coplanar
    z-fighting, which reads as a bright shimmering seam). */
 static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], float xa, float xb,
-                         float za, float zb, float y, int nx, int nz, float dv)
+                         float za, float zb, float y, int nx, int nz, float dv, int line)
 {
     (void)dv;   /* the step is authored by the caller's grid, not by this leaf */
+    /* THE GROUND HAD NO ADDRESS. Four colour edits went nowhere because this pass emits through tex_quad_uv, which the
+       bq draw log never saw, so the plane the whole film stands on could not be named in a frame. Now it says who it is. */
+    if (getenv("WU_DRAW_LOG"))
+        fprintf(stderr, "ground %d tint %.3f %.3f %.3f  x %g..%g z %g..%g y %g n %dx%d\n",
+                line, tint[0], tint[1], tint[2], xa, xb, za, zb, y, nx, nz);
     int px = 0;
     for (int iz = 0; iz < nz; ++iz) {
         float z0 = za + (zb - za) * (float)iz / (float)nz;
@@ -330,7 +335,11 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* the near pavement starts at the camera, not behind it: a row that straddles the eye plane is rejected whole and
        takes the entire pavement with it */
     float nz0 = cam->eye.z + 0.60f > 3.20f ? 3.20f : cam->eye.z + 0.60f;
-    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, nz0, -1.60f, 0.22f, 8, 3, 0.4f);
+    /* THE CAST STOOD ON A HOLE. This pavement spanned z -1.6..-0.5 while the two-hander is played at z = 2.72, so every
+       pixel under both men was the sky's clear colour (219,255,255 at the feet and at the zenith, identical) - the "pale
+       ice ground" chased through four tint constants was not a tint, it was nothing at all. The walk now runs out to the
+       kerb where the men actually stand. */
+    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 3.40f, -1.60f, 0.22f, 12, 5, 0.4f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
        the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
@@ -357,7 +366,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     }
     V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, 0.14f, -1.60f), v3(-12, 0.14f, -1.60f) };
     tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1), (const float[3]){ 0.46f, 0.45f, 0.43f }, 1, 0, 0, 9.0f, 0.2f);
-    street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, 0.14f, 8, 4, 0.25f);
+    street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, 0.14f, 8, 4, 0.25f, __LINE__);
     if (getenv("WU_ROAD_DEBUG"))
         fprintf(stderr, "road %d/96  walkN %d/48  eye=(%.2f,%.2f,%.2f)\n", road_px, walk_px,
                 (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
