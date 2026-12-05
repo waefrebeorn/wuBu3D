@@ -565,11 +565,23 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            arm by 0.45 arad -- the men rendered as bare slabs with hands floating beside them, which is the exact failure this
            number keeps producing when it is measured against the wrong face. mk_torso takes half-extents, so the side face
            is at 1.85 hd and touching needs 1.85 hd + arad, exactly. */
-        mk_box(m, v3(ax, o.y + 1.17f * u, o.z), v3(arad, ahh + arad, arad),
-                   /* 86%, up from 70. 70 was set when the arms had no gap and had to be forced apart by value; the gap
-                      does that job now, and 70 renders the sleeves as a different, darker garment -- navy against teal.
-                      86 is the same shirt with a shading break. */
+        /* UPPER ARM AND FOREARM, NOT ONE SLAB. Six separate offsets in this block record the same fault from different
+           sides: an arm that does not read as a limb. The leg gained its ankle by splitting into two boxes; this is the
+           same split one limb up - shoulder to elbow at full width, elbow to wrist 10% narrower and overlapping 1.5 cm so
+           there is no background seam. The mitt still meets the sleeve, because the axis does not move. */
+        {
+            float a_mid_y = o.y + 1.17f * u;
+            float a_half  = ahh + arad;
+            float a_top   = a_mid_y + a_half;
+            float a_bot   = a_mid_y - a_half;
+            float elbow   = a_bot + (a_top - a_bot) * 0.47f;
+            float ov      = 0.015f * u;
+            mk_box(m, v3(ax, 0.5f * (a_top + elbow - ov), o.z), v3(arad, 0.5f * (a_top - elbow + ov), arad),
                    SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
+            mk_box(m, v3(ax, 0.5f * (elbow + ov + a_bot), o.z), v3(arad * 0.90f, 0.5f * (elbow + ov - a_bot), arad * 0.90f),
+                   SLEEVE_R(look->shirt[0]), SLEEVE_G(look->shirt[1]), SLEEVE_B(look->shirt[2]));
+        }
+        /* (the single-slab arm box lived here; it is now the two-box arm above) */
         /* WU_ARMDBG: the sleeve is built from look->shirt, so if the sleeve and the torso render different colours it is
            because they were never given the same numbers. Print both at the moment the arm is made. */
         if (getenv("WU_ARMDBG"))
