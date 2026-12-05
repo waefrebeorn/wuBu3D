@@ -106,11 +106,24 @@ Actor *toon_actor_new(const CastLook *look, float scale)
                placed at -(0.2496 + 0.052) sat squarely inside the arm and rendered as nothing at all - the first build of
                this fix removed the floating hip-mitts and produced men with no hands whatever. The end of the sleeve is
                2 x 0.2496; the mitt's centre goes 0.030 past it and is a little wider than the cuff so it reads. */
-            mk_rbox(am, v3(0, -(0.2496f * 2.0f + 0.030f) * a->s, 0.006f * a->s),
-                    v3(0.1010f * a->s, 0.0860f * a->s, 0.1010f * a->s), 0.024f * a->s, 5,
+            /* A HAND IS NOT A CUBE. These half-extents were 0.101 on every axis, which is a 20 cm cube - a boxing glove
+               at any distance - and darkening it to 78 % of skin only made a darker glove, which is what the frames said.
+               A hand is about half as wide as it is long and thin through: 0.052 x 0.070 x 0.030, hung from the cuff so
+               its top edge meets the sleeve end exactly (0.4992 + 0.070), with a wrist box bridging the join so the limb
+               does not terminate in a floating block. */
+            mk_rbox(am, v3(0, -(0.2496f * 2.0f + 0.070f) * a->s, 0.004f * a->s),
+                    /* 0.052 READ AS A STUB and the cuff is why: arad is 0.099, a 20 cm sleeve, so an anatomically
+                       correct 10 cm hand looked like a chip under a drainpipe. 0.072 is the compromise a blocky man needs -
+                       wider than a hand, clearly narrower than the sleeve, and still not the glove the 0.101 cube was. */
+                    v3(0.072f * a->s, 0.082f * a->s, 0.034f * a->s), 0.010f * a->s, 5,
                     (uint8_t)((int)look->skin[0] * 78 / 100),
                     (uint8_t)((int)look->skin[1] * 78 / 100),
                     (uint8_t)((int)look->skin[2] * 78 / 100));
+            mk_rbox(am, v3(0, -(0.2496f * 2.0f - 0.018f) * a->s, 0.004f * a->s),
+                    v3(0.044f * a->s, 0.020f * a->s, 0.026f * a->s), 0.008f * a->s, 5,
+                    (uint8_t)((int)look->skin[0] * 70 / 100),
+                    (uint8_t)((int)look->skin[1] * 70 / 100),
+                    (uint8_t)((int)look->skin[2] * 70 / 100));
         mk_rbox(am, v3(0, 0, 0), v3(0.1046f * a->s, 0.1046f * a->s, 0.1046f * a->s), 0.030f * a->s, 5,
                 (uint8_t)((int)look->shirt[0] * 82 / 100),
                 (uint8_t)((int)look->shirt[1] * 82 / 100),
