@@ -874,13 +874,14 @@ int main(int argc, char **argv)
             if (d < 0.42f) d = 0.42f;
             float hy = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f);
             float fx = sinf(sh->ayaw), fz2 = cosf(sh->ayaw);
-            look[0] = pa.x + fx * 0.19f;
+            look[0] = pa.x + fx * 0.16f;
             look[1] = hy;
-            look[2] = pa.z + fz2 * 0.19f;
+            look[2] = pa.z + fz2 * 0.16f;
             /* STAND IN FRONT OF HIM. yaw 0 faces the lens, so the actor's own forward is (sin, cos) AWAY from the
                camera -- placing the lens there frames the back of his head, which is exactly what frame 430 showed once
                the emit/struct bug stopped overriding this path. Negated, with the 20-degree three-quarter kept. */
-            float ax = sinf(sh->ayaw + 0.35f), az2 = cosf(sh->ayaw + 0.35f);
+            float ax = sinf(sh->ayaw + 0.18f), az2 = cosf(sh->ayaw + 0.18f);   /* 20 deg put the far edge of the skull
+                                                     against the frame edge on the turn beat; 10 deg keeps the face centred */
             float al = sqrtf(ax * ax + az2 * az2);
             c = cam_make(v3(look[0] + ax / al * d, look[1] + 0.02f, look[2] + az2 / al * d),
                          v3(look[0], look[1], look[2]), sh->fov, RW, RH);
