@@ -54,6 +54,7 @@ void film_set_hydrant(int body, int cap);
 void film_set_centre(int mode);
 void film_set_crosswalk(int on, int beacon);
 void film_set_bus(int mode);
+int  film_night(void);   /* the hour, for set code that has to know whether it is drawing dusk */
 void film_set_bus_place(float x, float z);   /* the shot says where; the builder no longer decides */
 /* 1 if the point is inside the street stand's volume; the derived-framing pass refuses to put the lens there. */
 int  film_set_stand_blocks(int set, float x, float y, float z);   /* is this point inside the MAIN ST stand? (item 28) */

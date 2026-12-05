@@ -38,6 +38,7 @@ static void cloud_puff(Frame *f, Cam *cam, const Tex *t, float side, float out, 
    dark tint on the buildings -- "night mode in a video game". The clouds now belong to the hour like everything else. */
 static int g_night = 0;
 void film_set_night(int on) { g_night = on ? 1 : 0; }
+int film_night(void) { return g_night; }   /* the hour, readable by set code that must paint differently at dusk */
 
 void film_street_sky(Frame *f, Cam *cam, const Tex *t)
 {

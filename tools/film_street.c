@@ -388,7 +388,17 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            through a void. Everything here is a box or a quad, so it costs almost nothing. */
         {
             const float wood[3]  = { 0.54f, 0.41f, 0.28f };
-            const float iron[3]  = { 0.26f, 0.27f, 0.29f };
+            /* PAINTED IRON IS NOT WHITE AT NIGHT. 0.26/0.27/0.29 is a neutral tuned for daylight; under the dusk key an
+               8.3 m bar 5 cm square a few metres from the lens projects as a hard white line across the top of the frame -
+               the streak that a glow cull and a grey-ladder test both failed to find, because it is not a glow and not a
+               prop. A rail at dusk is near-black with a specular edge doing the work. */
+            /* IRON IS DARK. The old 0.26/0.27/0.29 was a white-painted railing: an 8.3 m bar 5 cm square a couple of
+               metres from the lens catches the key as a hard straight line across the top of frame - the "white streak"
+               chased through a glow cull, a grey-ladder test and a night gate before WU_RIGDBG showed this shot is set 6
+               in DAYLIGHT (night 0), so no hour-based gate could ever have reached it. Railway fence is dark iron: 0.09
+               by day, 0.045 at night, with the sun's specular edge left to draw the rail. */
+            const float iron[3]  = { film_night() ? 0.045f : 0.090f, film_night() ? 0.046f : 0.092f,
+                                     film_night() ? 0.050f : 0.098f };
             const float boards[3] = { 0.50f, 0.44f, 0.34f };
             /* bench, facing the track */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
