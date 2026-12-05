@@ -109,17 +109,20 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
            thumbnail in it is an extreme close-up of a face whose eyes are a third of the head. Ours were 0.19 hw, which
            reads as a polite cartoon at medium size and as a dot at phone size. 0.26 hw with a 0.13 pupil is the same
            silhouette the references use; the eye now covers the upper half of the face and the pupil fills most of it. */
-        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.26f * hw, 0.26f * hh, 20,
+        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.185f * hw, 0.185f * hh, 20,
                    white_ink[0], white_ink[1], white_ink[2]);
-        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.130f * hw, 0.145f * hh, 16,
+        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.098f * hw, 0.108f * hh, 16,
                    ink[0], ink[1], ink[2]);
         /* one brow, thick enough to read, sitting above the eye */
         /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
            the eye's front face overlapped they z-fought, which is the shimmer across the face. */
+        /* THE EYES WERE A THIRD OF THE HEAD. 0.26 hh radius means each eye spans 0.52 of the skull's half-height, so the
+           eyeline covered the nose's whole territory and the nose read as tape between two white plates. 0.185 hh is
+           still iconic (the references' faces are eye-dominant) while leaving a face under it for nose and mouth. */
         /* IRONY: the brow sat at ey + 0.26 hh, which is exactly the top radius of the eye ellipse, so the two shapes
            touched and fused into one dark bar -- every face in the film read as wearing sunglasses. 0.35 hh leaves a
            band of skin between them, and 0.26 hw spans the eye instead of stopping short of it. */
-        mk_box(m, v3(ex, ey + (0.35f + brow_dy) * hh, fz + 0.016f * u),
+        mk_box(m, v3(ex, ey + (0.28f + brow_dy) * hh, fz + 0.016f * u),
                v3(0.26f * hw, brow_h * hh * 1.7f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
@@ -132,17 +135,23 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        read as absent: a face-wide yellow plane with a slightly darker patch is not a nose, because the eye needs the
        silhouette break and the shadow the underside throws. Three parts now: a bridge that protrudes past the cheek plane
        (so it shades itself), a nostril shadow box under it at 44%, and two dark nostrils to pin the bottom edge. */
-    mk_box(m, v3(o.x, cy + 0.030f * hh, fz + 0.024f * u), v3(0.082f * hw, 0.105f * hh, 0.010f * u),
+    mk_box(m, v3(o.x, cy + 0.030f * hh, fz + 0.024f * u), v3(0.125f * hw, 0.115f * hh, 0.012f * u),
            (uint8_t)(skin[0] * 86 / 100), (uint8_t)(skin[1] * 84 / 100), (uint8_t)(skin[2] * 82 / 100));
     mk_box(m, v3(o.x, cy - 0.028f * hh, fz + 0.017f * u), v3(0.094f * hw, 0.024f * hh, 0.007f * u),
            (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
     for (int n2 = -1; n2 <= 1; n2 += 2)
         mk_box(m, v3(o.x + (float)n2 * 0.040f * hw, cy - 0.012f * hh, fz + 0.019f * u),
                v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
-    if (with_mouth)
-        /* A mouth is a line, so it is drawn as a very flat ellipse: the ends taper instead of stopping square. */
+    if (with_mouth) {
+        /* A LIP, THEN A MOUTH. A single maroon bar floating on flat yellow read as a slot painted on a mask at close
+           range. A wider, darker ellipse a hair behind it gives the opening an edge and a taper, which is what makes
+           the shape read as a mouth rather than a rectangle. */
+        mk_ellipse(m, v3(o.x, cy - 0.24f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
+                   mouth_w * hw * 1.12f, mouth_h * hh * 3.6f, 18,
+                   (uint8_t)(skin[0] * 62 / 100), (uint8_t)(skin[1] * 44 / 100), (uint8_t)(skin[2] * 42 / 100));
         mk_ellipse(m, v3(o.x, cy - 0.24f * hh + mouth_dy * hh, fz + 0.010f * u),
-                   mouth_w * hw, mouth_h * hh * 3.2f, 18, ink[0], ink[1], ink[2]);
+                   mouth_w * hw * 0.92f, mouth_h * hh * 2.8f, 18, ink[0], ink[1], ink[2]);
+    }
 }
 
 
