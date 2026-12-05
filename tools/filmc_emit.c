@@ -157,7 +157,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 s->eye[2] = s->look[2] + dx * sa + dz * ca;
             }
             fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.3ff, "
-                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
+                   "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, %d, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
                    "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff, %.3ff },\n",               /* %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
@@ -182,7 +182,15 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 (s->pose_b ? (double)s->b2[0] : 40.0), (s->pose_b ? (double)s->b2[1] : 40.0),
                 /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
                 (double)(s->byaw_deg * 3.14159265f / 180.0f),
-                s->pose_a, s->pose_b, s->line, s->night,
+                /* THE COLUMN SHIFT THAT KILLED EVERY MOUTH IN THIS FILM. ToonShot declares pose_a, pose_b, TALKER, line,
+                   LINE_T0, night; this row was writing pose_a, pose_b, LINE, night - so talker received the line number
+                   (1..9, always non-zero, so the gate "talker == 1" passed on every line-1 shot and the mouths moved on
+                   lines that had no speaker), line received the night flag, and night received nothing. Same class as the
+                   bus/head_frame row eight lines below, and it survived because a positional initialiser cannot tell you
+                   it is one field out. The document has no speaker field yet, so the honest value is 0 = narration, and
+                   line_t0 (which the renderer never reads) is written as an explicit 0.0 rather than left to swallow the
+                   night flag. Adding "talker" to the document parser is the follow-up that makes this a real field. */
+                s->pose_a, s->pose_b, 0, s->line, s->night,
                 s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post,
                 (double)s->key[0], (double)s->key[1], (double)s->key[2],
                 (double)s->fill[0], (double)s->fill[1], (double)s->fill[2],

@@ -615,6 +615,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            0.95 of that, so it cleared the sleeve by 0.15 arad -- about 2.5 cm of background between a glove and the arm it
            is supposed to be on, which is why the hands read as blocks floating at his hips. Telescoped to 0.55 so the wrist
            is inside the sleeve and there is no gap to see. */
+        /* OFF BY DEFAULT: the hand lives in the arm mesh now (toon_actor), because a hand in the body mesh cannot follow a
+           shoulder rotation. WU_BODY_MITT=1 restores the old draw for a control render. */
+        if (getenv("WU_BODY_MITT"))
         mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad - arad * 0.55f + 0.040f * u, o.z + arad * 0.06f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
                 arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
@@ -624,6 +627,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
            so there is no wrist band, 0.20 arad forward so it hangs in front of the wrist, and a thumb at 0.30 on the inner
            face. If it needs to be bigger than this to read, the arm is what is wrong, not the hand. */
+        if (getenv("WU_BODY_MITT"))
         mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 1.17f * u - ahh - arad * 1.18f, o.z + arad * 0.42f),
                 v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
                 (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),

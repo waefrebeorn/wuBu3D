@@ -76,6 +76,31 @@ Actor *toon_actor_new(const CastLook *look, float scale)
                (uint8_t)((int)look->shirt[0] * 82 / 100),
                (uint8_t)((int)look->shirt[1] * 82 / 100),
                (uint8_t)((int)look->shirt[2] * 82 / 100));
+        /* A SHOULDER, NOT A HINGE LINE. The sleeve's top face is exactly at this mesh's origin, which is the pivot, so
+           the moment the arm swings the top face tips away from the torso and a notch opens between sleeve and shoulder -
+           the arm reads as a slab in the air, which is what the frame showed at 55 degrees AND what it kept showing at
+           25. A cap centred ON the pivot cannot do that: it is symmetric about the axis of rotation, so however far the
+           arm turns the joint stays plugged. Sized just over the sleeve's own half-width so it reads as the shoulder of
+           the garment, and rounded because a square cap tips its corners out at the extremes. */
+        /* THE HAND BELONGS TO THE ARM. It has been drawn in the body mesh all this time, at a hip-height offset computed
+           from the unposed sleeve - so when the arm swung, the sleeve went and the hand stayed where it was, and the
+           frame showed a yellow block floating at the man's hip with a teal plank above it. A headless rig cannot have a
+           hand that is not a child of its own arm. The mitt is now authored INSIDE the arm mesh at the sleeve's end, so
+           it inherits the shoulder rotation by construction and there is no offset to drift. */
+        if (look)
+            /* THE SLEEVE IS 0.4992 LONG, NOT 0.2496. That number is its HALF-length (half-extents go to mk_box), so a hand
+               placed at -(0.2496 + 0.052) sat squarely inside the arm and rendered as nothing at all - the first build of
+               this fix removed the floating hip-mitts and produced men with no hands whatever. The end of the sleeve is
+               2 x 0.2496; the mitt's centre goes 0.030 past it and is a little wider than the cuff so it reads. */
+            mk_rbox(am, v3(0, -(0.2496f * 2.0f + 0.030f) * a->s, 0.006f * a->s),
+                    v3(0.1010f * a->s, 0.0860f * a->s, 0.1010f * a->s), 0.024f * a->s, 5,
+                    (uint8_t)((int)look->skin[0] * 78 / 100),
+                    (uint8_t)((int)look->skin[1] * 78 / 100),
+                    (uint8_t)((int)look->skin[2] * 78 / 100));
+        mk_rbox(am, v3(0, 0, 0), v3(0.1046f * a->s, 0.1046f * a->s, 0.1046f * a->s), 0.030f * a->s, 5,
+                (uint8_t)((int)look->shirt[0] * 82 / 100),
+                (uint8_t)((int)look->shirt[1] * 82 / 100),
+                (uint8_t)((int)look->shirt[2] * 82 / 100));
     }
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
        build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
@@ -296,8 +321,15 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
            and the far one follows. Same clock, two gains and a phase offset: the left arm leads with 62% of the envelope,
            the right takes 30% and trails by 1.1 rad of the breathing cycle, so they never move as a pair. */
         for (int sd = -1; sd <= 1; sd += 2) {
-            float sw = (sd < 0 ? 0.95f : 0.34f) * open
-                     + 0.22f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
+            /* A GESTURE IS NOT A JUMPING-JACK. The leading arm took 95% of the speech envelope on the same radian scale,
+               so on a stressed syllable it swung a full radian - fifty-seven degrees - out to the side. It pivots at the
+               shoulder exactly as designed, but the sleeve is a box with no shoulder cap, so at that angle the joint tears
+               open and the limb reads as a slab floating clear of the body. This is what the frame showed and what
+               WU_ARMS_ZERO could NOT show: that switch is not read anywhere in this path, so the control render was
+               identical for a boring reason - the instrument was inert, not the arm. Real conversational gesture is
+               15-25 degrees: 0.40 rad on the leading hand, 0.20 on the other, with the breathing sway on top. */
+            float sw = (sd < 0 ? 0.40f : 0.20f) * open
+                     + 0.12f * sinf(a->now * 1.9f + (sd < 0 ? 0.0f : 1.1f));
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
             M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
