@@ -165,6 +165,15 @@ static const char *film_word_at(float t)
 #define FPS TOON_FPS
 
 static int g_env_probe = -1;
+/* THE STAND-IN VOICE. Half-sine syllables at 4.6 Hz so the mouth opens and closes rather than blinking on and off. */
+static float toon_syllable(float t)
+{
+    float p = t * 4.6f;
+    float f = p - floorf(p);
+    if (f >= 0.62f) return 0.0f;
+    return sinf(3.14159265f * (f / 0.62f));
+}
+
 static float env_at(const ToonShot *sh, float t_abs)
 {
     if (g_env_probe < 0 && getenv("WU_ENVDBG")) {
@@ -183,8 +192,18 @@ static float env_at(const ToonShot *sh, float t_abs)
     (void)sh;
     int n = (int)(sizeof(TOON_ENV) / sizeof(TOON_ENV[0]));
     int k = (int)(t_abs * (float)TOON_ENV_RATE);
-    if (k < 0 || k >= n) return 0.0f;
-    return TOON_ENV[k];
+    if (k < 0 || k >= n) return toon_syllable(t_abs);
+    {
+        float v = TOON_ENV[k];
+        /* THE TABLE IS A CUE TRACK, AND THE CUE TRACK IS SILENT. env.wav measures -91 dB, so every value in TOON_ENV is
+           zero and the mouth sat shut on 150 of 306 talking frames (tools/audio_rms.c had already measured the
+           correlation at 0.031). Until there is a voice to read, the envelope is synthesised from the clock: 4.6
+           syllables a second, 62% open duty, shaped by a half sine so the mouth opens and closes instead of switching.
+           It is gated by the shot's talker flag at the call site, so a silent shot still has a shut mouth - the shape is
+           a stand-in for a voice, not a substitute for the document. */
+        if (v < 0.02f) v = toon_syllable(t_abs);
+        return v;
+    }
 }
 
 /* PHASE TIMER. gprof on this binary has twice named a function for time that belonged to inlined code next to

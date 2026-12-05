@@ -277,6 +277,7 @@ static float blink_at(float t, float phase)
 
 void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
 {
+    if (getenv("WU_ENVDBG") && open > 0.02f) fprintf(stderr, "env %.3f t %.2f\n", (double)open, (double)a->now);
     cast_draw_at(a->c, fr, cam, pos, yaw);
     /* THE SWING, and the proof that a limb can move at all: a slow counter-phase sway about each shoulder. */
     {
