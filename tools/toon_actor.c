@@ -288,7 +288,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
        slot cut in the chin rather than a mouth on a face. The anchor was authored against a head that has since been rebuilt
        (head half-height 0.280, depth 0.178); the box hangs DOWN from its top edge, which the old numbers did not account for.
        0.045 is the measured miss at 1080, in actor metres. */
-    V3 local = v3(0.0f, (1.36f + 0.30f - 0.132f) * a->s + 0.045f * a->s - hh, 0.181f * a->s);
+    /* THE ANCHOR WAS AUTHORED FOR A HEAD THAT NO LONGER EXISTS -- again. 1.36 + 0.30 - 0.132 is a head centred at
+       1.53; build_face builds one at 1.76 (it prints its own hcy every run). So the animated mouth hung 0.23 m below
+       the face, which is collar height, and only a close-up made that visible. Anchor it to the head the cast actually
+       builds: hcy 1.76 less 0.44 of a head (0.132) puts the mouth on the lower face, and the box hangs down from its
+       top edge, which is why hh is subtracted. */
+    V3 local = v3(0.0f, (1.76f - 0.132f) * a->s - hh, 0.181f * a->s);
     M4 base = m4_trs(pos, yaw, 1.0f);
     V3 w = m4_point(base, local);
     M4 m = m4_trs(w, yaw, 1.0f);
