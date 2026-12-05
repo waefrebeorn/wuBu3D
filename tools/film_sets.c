@@ -272,6 +272,13 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     v3(gx + dx * tnext + px * sb, sy, gz + dz * tnext + pz * sb),
                     v3(gx + dx * tnext + px * sa, sy, gz + dz * tnext + pz * sa)
                 };
+                /* THE 0.25 REPEAT IS NOT THE STREET'S LATTICE, HOWEVER GOOD THE ARITHMETIC LOOKED. It maps one repeat per
+                   4 m, and against an 8x8 grain that is 50 cm per texel - the exact square size on screen - so 0.25 -> 2.0
+                   was tried, built and rendered: BYTE-IDENTICAL, 136330. This loop cannot be what paints the street
+                   ground (the street sets draw their own, eighteen metres of it in film_street.c, which is what the
+                   comment above says and what eleven inert probes now agree with). The value is back at 0.25 because the
+                   same strips are the ROOM's floor in the stage, sign and box sets, where a finer repeat IS visible, and
+                   shipping an unverified change to every interior to chase a street artefact is how one bug becomes six. */
                 const int wr = tex_quad_uv(f, cam, mat, strip, v3(0, 1, 0), gtint, 1,
                                            (sa + halfx) * 0.25f, tprev * 0.25f,
                                            xstep * 0.25f, (tnext - tprev) * 0.25f);
