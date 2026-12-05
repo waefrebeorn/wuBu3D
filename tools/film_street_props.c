@@ -81,6 +81,17 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
                           (const float[3]){ 0.93f, 0.92f, 0.88f }, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(b.x - 1.08f, b.y - 0.06f, b.z + 2.35f),
                           v3(0.03f, 0.62f, 0.50f), (const float[3]){ 0.86f, 0.86f, 0.84f }, 1);
+    /* THE FRONT FACE. A bus is legible by its end: a swept windscreen, a destination blind above it and two lamps
+       low down. Without these the body is a shed with windows from every angle but the flat side, which is exactly what
+       the bus beat rendered. z + 3.62 is the nose the street sees from the kerb, 2 cm proud of the shell so it is not z-fighting with the panel. */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.40f, b.z + 3.62f), v3(0.86f, 0.42f, 0.03f),
+                          (const float[3]){ 0.22f, 0.27f, 0.32f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(b.x, b.y + 0.74f, b.z + 3.60f), v3(0.80f, 0.11f, 0.04f),
+                          (const float[3]){ 0.90f, 0.88f, 0.70f }, 1);
+    for (int k = 0; k < 2; ++k)
+        film_street_disc_v(f, cam, &s->floor_tex,
+                           v3(b.x + (k ? 0.62f : -0.62f), b.y - 0.34f, b.z + 3.63f),
+                           0.13f, v3(0, 0, 1.0f), (const float[3]){ 1.0f, 0.95f, 0.80f }, 10);
     for (int k = 0; k < 2; ++k)
         for (int j = 0; j < 2; ++j)
             film_street_disc_v(f, cam, &s->floor_tex,
