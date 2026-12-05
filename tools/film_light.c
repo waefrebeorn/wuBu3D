@@ -101,6 +101,11 @@ static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
         /* the two street lamps, as lights: warm sodium, close enough to the pavement to pool */
         rig_add(rig, v3(-3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
         rig_add(rig, v3( 3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
+        /* FACE FILL. The moon is high and behind the street and the two sodium lamps pool on the pavement, so a face
+           turned toward the lens was lit by nothing at all - two people talking in darkness in the night beat. A weak
+           cool source just above the camera gives every face that looks at the audience a readable eye and mouth without
+           turning the night into a day: this is the fill a real exterior night unit puts on the lens side. */
+        rig_add(rig, v3(0.0f, 1.90f, -2.40f), 2.40f, v3(0.52f, 0.58f, 0.80f));
         f->fogd = 0.004f; f->fogh = 0.05f; f->fogc = v3(0.09f, 0.11f, 0.18f);
         f->amb_sky      = v3(0.38f, 0.42f, 0.56f);
         f->amb_ground   = v3(0.26f, 0.26f, 0.31f);
