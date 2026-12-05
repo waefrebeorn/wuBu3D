@@ -1046,6 +1046,10 @@ int main(int argc, char **argv)
            WU_LENS_YAW=1 restores the old relative behaviour for comparison. */
         float lens_yaw = atan2f(c.eye.x - pa.x, c.eye.z - pa.z);
         float ayaw = sh->ayaw;
+        if (getenv("WU_YAWCMP")) fprintf(stderr, "yawcmp draw %.1f deg cam-bearing %.1f deg diff %.1f\n",
+            (double)(ayaw * 57.2958f),
+            (double)(atan2f(c.eye.x - pa.x, c.eye.z - pa.z) * 57.2958f),
+            (double)((atan2f(c.eye.x - pa.x, c.eye.z - pa.z) - ayaw) * 57.2958f));
         { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') ayaw = toon_yaw_to_lens(lens_yaw + sh->ayaw, c.eye.x, c.eye.z, pa.x, pa.z); }
         { const char *fy = getenv("WU_FORCE_YAW"); if (fy) ayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
         if (getenv("WU_FACE_DEBUG") && ayaw != sh->ayaw)
