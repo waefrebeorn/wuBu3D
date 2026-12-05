@@ -617,7 +617,10 @@ int main(int argc, char **argv)
            empty pavement. Unreal's Look At node takes a socket on the animated mesh for exactly this reason -- the
            target is the thing, not the plan. Everything here is recomputed from pa, the position the cast rule just
            produced, and from the shot's own lens. */
-        if (sh->head_frame) {
+        if (0 && sh->head_frame) {   /* DISABLED: THE DUPLICATE. Two head solves exist in this file -- this prologue one and
+                                        the last-writer one below -- and a fill change reached one while an approach change
+                                        reached neither, which is the signature of editing a path that is not live. Kept as a
+                                        marker so nobody re-adds a third; delete outright once the late solve is trusted. */
             /* 0.40, not 0.30: the skull is scaled with the body when it is placed. Measured off the frame above --
                at 0.55 m a 0.40 m head overfilled the picture, which is what a 0.30 assumption does to a 0.40 head. */
             const float skull = 0.40f;
@@ -866,7 +869,7 @@ int main(int argc, char **argv)
             /* STAND IN FRONT OF HIM. yaw 0 faces the lens, so the actor's own forward is (sin, cos) AWAY from the
                camera -- placing the lens there frames the back of his head, which is exactly what frame 430 showed once
                the emit/struct bug stopped overriding this path. Negated, with the 20-degree three-quarter kept. */
-            float ax = -sinf(sh->ayaw + 0.35f), az2 = -cosf(sh->ayaw + 0.35f);
+            float ax = sinf(sh->ayaw + 0.35f), az2 = cosf(sh->ayaw + 0.35f);
             float al = sqrtf(ax * ax + az2 * az2);
             c = cam_make(v3(look[0] + ax / al * d, look[1] + 0.02f, look[2] + az2 / al * d),
                          v3(look[0], look[1], look[2]), sh->fov, RW, RH);
