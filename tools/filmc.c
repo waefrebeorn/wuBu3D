@@ -735,6 +735,7 @@ static Film *film_load(const char *path)
                 { JVal *dv = j_get(sp, "dur"); q->has_dur = (dv && dv->t == J_NUM); q->dur = j_num(sp, "dur", 1.0); q->score = (int)j_num(sp, "score", 0);}
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
+                q->fov = (float)j_num(sp, "fov", 40.0);
                 q->set = (int)j_num(sp, "set", 0);
                 JVal *mk = j_get(sp, "mark");
                 if (mk && mk->t == J_ARR && mk->n == 2) {
@@ -1148,6 +1149,7 @@ static void make_shots(Film *f)
             /* A SHOT WITH NO WALK TARGET IS A STATUE. The engine walks a figure from (ax,az) to (bx,bz); with the two
                equal every shot of streetlight was a man standing still while the camera found a new angle, which is the
                "random panning around a face" it looks like. A plan that names a second mark gets a moving shot. */
+            s->fov = (q->fov > 1.0f) ? q->fov : 40.0f;
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
             /* YAW IS BAKED INTO THE WORLD HERE, ONCE, FROM THE LENS THE SHOT ALREADY HAS. The document keeps

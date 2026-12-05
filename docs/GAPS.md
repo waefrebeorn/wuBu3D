@@ -95,3 +95,37 @@ faces are generated per side. A correct bake has to resolve the surface normal a
 **A light model can be one dimension short.** Subdividing a wall changed nothing because shading was normal-only: every
 cell of a flat wall shares one normal, so every cell got one tone. The missing piece was a *positional* light. Most of the
 remaining gaps in this file have that shape — not a missing feature, a model one dimension short of the job.
+
+## E. Found by reading the code and looking at frames (2026-12-05)
+
+Everything below was observed, not assumed. Verified-by-eye items name the file that proves them; media for the same frames
+is on the Hugging Face dataset (`docs/MEDIA.md`).
+
+### Closed
+
+| gap | mechanical cause | fix | evidence |
+|---|---|---|---|
+| **Lens was a literal** | `filmc_emit.c` wrote `40.0f` into the fov slot of *every* shot of every film, so focal length was not authorable and framing could only change by walking the camera | `fov` parsed per shot into `ShotPlan.fov`, carried on `Shot.fov`, emitted in place of the literal | one frame at fov 75 vs 28: the wide shows the street, the sign and both men; the long shows bodies with the heads cropped out — `fov_compare.png` |
+| **A man could not walk** | `mark` was written to both ends of the lerp, so `pa = ax + (bx-ax)·u` was constant in all 16 shots | `to [x,z]` (already parsed, never authored) gives the end keyframe; `toon_cast_place` lerps it | 4-frame strip of beat 2: the lead crosses to the waiting man — `arrival_beat.png` |
+| **A man could not stay** | the 1.10 m separation clamp re-anchored B to A, so the stranger was dragged along | an authored `b` mark outranks the clamp (`toon_lens.h`) | 4-frame strip of beat 7: the lead leaves frame, the stranger is alone in frame 4 — `boarding_beat.png` |
+| **No close-up was possible** | `size` never exceeded 0.40 in the document, i.e. no shot ever asked for one | authored 0.78 on the "inch" line | first legible face: brows, eyes, mouth, cap — `closeup_size_078.png` |
+| **Torso twice as wide as authored** | `mk_torso` takes half-extents, called with a full width | `v3(0.925·hd, tst, 0.5·hd)` | nine historical arm offsets were tuned against that wrong plane; they now converge |
+| **Hair one half-head low** | `build_hair` carried its own `hh = 0.15` against a skull built with `hh = 0.30` | `top = hcy + hh`, passed in from the skull's own call | cap on the crown, no bare skull (`HEAD_EXTENTS.md`) |
+| **Face 13 cm low** | `build_face` derived its own head centre (1.63) instead of the real 1.76 | takes `hcy` | features line up with the skull |
+| **Voice silently dropped by the build** | the `%.h` rule ran `filmc doc out.h` with no `--words/--voice`, so every rebuild produced a flat 0.550 envelope | `tools/filmc_build.sh` + `vo/<film>_{words,voice,seconds}` sidecars | `envprobe: N=1555`, timeline walks 0.000 → 0.705 |
+
+### Open
+
+| gap | where | why it matters | test that closes it |
+|---|---|---|---|
+| **The bus is unreachable** | `toon.c` reads `sh->bus_mode` under `#ifdef TOON_HAS_BUS`; `filmc` parses no `bus` key; `bus_mode` exists in `film9_script.h`/`props_probe.h` but **not** in `tools/toon_shot.h` | the story's subject cannot appear in the frame | a shot at 19–22 s with a vehicle standing at the kerb |
+| **Two definitions of the same shot struct** | `tools/toon_shot.h` vs the per-film generated header | this is *why* the bus and `film10` fail: the renderer and the emitter disagree about the record | one struct, one header, `film10` builds |
+| **`film10` does not build** | `ToonShot` has no `cover_on`/`signmode`/`cross_on` | a film in the tree cannot be rendered | `make film10` clean |
+| **A head cannot turn within a shot** | yaw is one number per shot (`byaw_deg`) | "he turned his head about an inch" is the whole point of line 6 | `byaw → byaw2` lerped by `u`, two frames different |
+| **The camera only ever frames the lead** | no subject key in the record | a close-up of the *other* man is not authorable; every "close-up" is a two-shot | `subj: "a" | "b"` and a frame containing one face |
+| **Crowd bodies are the leads** | background figures built from `film_cast_body.c` | in 6 of 9 board frames the leads cannot be told from the crowd | distinct low-detail crowd body |
+| **One set per film** | `twobit.json` is `set: 5` on all 16 shots | the references visit 9–10 places in one film; the cut between places is their energy | three sets in one film, one cut between each |
+| **`make check` is red** | `size_gate` fails | the repo's own gate reads as noise, so a real failure hides in it | gate green or the check deleted |
+| **Only twobit has vo sidecars** | `vo/` holds twobit only | every other film still renders with a flat envelope and no word track | sidecars per film, `envprobe` non-flat |
+| **Mouth is an envelope, not phonemes** | `film_draw.c` opens the jaw on the voice envelope | references move the mouth per phoneme; `rhubarb-lip-sync` + `TLET/VRET` viseme maps are the known route | a letter→viseme table driving shapes from the word track |
+| **Eyes and hair are small/thin against the reference** | `film_cast_body.c` skull features | the reference look is a big readable silhouette with large eyes and a solid hair volume, not smaller detail | a frame compared side by side with `twelve_reference_thumbnails.png` |

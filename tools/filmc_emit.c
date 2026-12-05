@@ -146,7 +146,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
         Shot *s = &f->shots[i];
         /* FILMC_EMIT_DBG: print the exposure and the framing ask as they are written into the shot row. */
         if (getenv("FILMC_EMIT_DBG")) fprintf(stderr, "emit dbg %d expo=%.3f want=%.3f\n", i, (double)s->expo, (double)s->want);
-        fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, 40.0f, "
+        fprintf(o, "    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.3ff, "
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, 1, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
@@ -158,7 +158,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    numbers. When a shot's end mark equals its start mark (the parser's "not authored" case) the end is taken
                    from the next shot's start, so a man travels to his next position inside the shot instead of teleporting
                    at the cut. Last shot of the film keeps its own mark. */
-                s->ax, s->az,
+                (double)s->fov, s->ax, s->az,
                 (s->bx == s->ax && s->bz == s->az && i + 1 < f->nshots) ? f->shots[i + 1].ax : s->bx,
                 (s->bx == s->ax && s->bz == s->az && i + 1 < f->nshots) ? f->shots[i + 1].az : s->bz,
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
