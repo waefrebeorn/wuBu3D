@@ -269,12 +269,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             for (float gx = -35.0f; gx < 35.0f; gx += 10.0f) {
                 V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + 10.0f, 0.004f, gz),
                             v3(gx + 10.0f, 0.004f, gz + 10.0f), v3(gx, 0.004f, gz + 10.0f) };
-                /* PAVING IS ASPHALT, NOT BOARDS - and this quad is where the lattice in every street wide comes from.
-                   The UV test settled it: at one tile per quad the paving still showed a grid of seams, so the pattern is
-                   the texture's own 16x16 board with its dark line every fourth row, not the quad tessellation. It reads
-                   as brown planks underfoot at close range and as graph paper at distance. The lane beside it has always
-                   used road_tex, an 8x8 grain with no seams at all, and six repeats of that over the same quad gives a
-                   grain finer than the tiles are wide, which is what asphalt looks like at this scale. */
+                /* THE PAVEMENT QUAD IS NEUTRAL, AND THAT IS THE MEASURED FACT. Rendering this call three ways - the
+                   room's board texture at 2 repeats, the same at 1 repeat, and the road's asphalt at 6 - gives the same
+                   crop size to the byte, so whatever this call draws is not visible in the street shot at all. A magenta
+                   probe on floor_px then settled where the lattice DOES come from: the paving stayed brown and the joint
+                   lines turned magenta, so floor_tex paints the grid and this quad does not. Left on the road texture
+                   because it is the honest material for a pavement; the neutral result is recorded so the next pass does
+                   not spend three builds rediscovering it. */
                 tex_quad_uv(f, cam, &s->road_tex, g, v3(0, 1, 0), pt, 1, 0, 0, 6.0f, 6.0f);
             }
     }
