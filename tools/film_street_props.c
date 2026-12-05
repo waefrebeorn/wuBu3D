@@ -57,6 +57,13 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
 {
     if (!mode) return;
     if (getenv("WU_BUSDBG")) fprintf(stderr, "bus drawn mode %d at (%.2f,%.2f)\n", mode, (double)px, (double)pz);
+    if (getenv("WU_BUSDBG")) {
+        float sx, sy, sz; V3 vv = v3(px, 1.42f, pz);
+        V3 cv = cam_view(cam, vv);
+        cam_project(cam, cv, &sx, &sy, &sz);
+        fprintf(stderr, "bus screen (%.0f,%.0f) depth %.2f frame %dx%d\n",
+                (double)sx, (double)sy, (double)sz, f->w, f->h);
+    }
     const float body_c[4][3] = { { 0.0f, 0.0f, 0.0f },
                                  { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
                                  { 0.62f, 0.12f, 0.12f },   /* 2 red */
