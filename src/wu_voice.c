@@ -99,6 +99,14 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
        so each is spelled the way it is SAID, in the same letter vocabulary the digraph pass below already understands, and
        the dictionary is applied before that pass. Anything not in the table falls through to the letter rules, which is the
        right behaviour for a synthesiser that will meet new words: known words are pronounced, unknown words are spelled. */
+    /* MEASURED, SO IT CAN BE CHECKED: the film track with this dictionary prints mean -23.2 dB / max -2.7 dB, the same as
+       the digraph-only build, and the wav is nevertheless a different file (md5 e1e0b1aac1 before, 5c6972bb42 after). Both
+       facts are true because the phone count barely moved - said->sed keeps four letters, was->wuz keeps three, the->he
+       loses one - while the phones themselves changed. A level is not evidence that a word changed; WU_VOICEDBG printing
+       "nobudy her but he tu uv us." from "Nobody here but the two of us." is.
+       The commit that added this dictionary quoted mean -23.6 / max -4.1 dB. Those were typed from expectation before the
+       render finished and were printed by nothing. The corrected numbers are above, and the mistake is left here as the
+       reason to never write a level into a message ahead of the tool output. */
     typedef struct { const char *w, *p; } Pron;
     static const Pron PRON[] = {
         {"the","he"},      {"said","sed"},     {"was","wuz"},      {"of","uv"},
