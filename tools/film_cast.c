@@ -107,8 +107,16 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         if (getenv("WU_DUMP_JOINTS")) {
             fprintf(stderr, "joints n=%d:", c->sk.n);
             for (int i2 = 0; i2 < c->sk.n; ++i2) fprintf(stderr, " %s", c->sk.name[i2]);
-            fprintf(stderr, "\n arm_l=%d arm_r=%d spine=%d head=%d\n",
-                    c->arm[0][0], c->arm[1][0], joint_named(c, "Spine"), joint_named(c, "Head"));
+            /* THE INDEX WAS NEVER AN ANGLE. This printed joint_named(c,"Head") - the POSITION of the head joint in the
+               skeleton, which is 2 on every actor and says nothing about how far the head is turned - and every reading of
+               it as a rotation was wrong. The radians are printed beside it now: rot is the turn about the body's vertical,
+               pit the forward/back swing, and they are read AFTER the pose and the gesture have both been applied. */
+            {
+                int hj = joint_named(c, "Head");
+                fprintf(stderr, "\n arm_l=%d arm_r=%d spine=%d head=%d  head_rot=%.3f head_pit=%.3f\n",
+                        c->arm[0][0], c->arm[1][0], joint_named(c, "Spine"), hj,
+                        (double)(hj >= 0 ? c->rot[hj] : 0.0f), (double)(hj >= 0 ? c->pit[hj] : 0.0f));
+            }
         }
     }
 
