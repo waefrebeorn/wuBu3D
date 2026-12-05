@@ -431,7 +431,10 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
                                                     leg's width and stuck out past it on both sides, which read as clown
                                                     shoes on a body that is now all boxes */
         mk_rbox(m, v3(lx, o.y + 0.020f * u, lz + 0.20f * hd), v3(hd * 0.56f, 0.014f * u, hd * 0.91f),
-                0.010f, 4, 138, 141, 148);
+                0.010f, 4, 118, 112, 100);   /* A SOLE IS LIT FROM BELOW BY NOTHING. At 138/141/148 the thin grey box under
+                                                each shoe took only the cool sky ambient and rendered as a pale lavender patch -
+                                                the "puddle" that survived eight eliminations. Warm and darker, it reads as
+                                                the bottom of a shoe. */
     }
     /* torso: 2 wide, 2 tall, 1 deep */
     /* exactly two studs wide, so the arms ABUT it rather than overlapping its top corner: an 8 mm overlap of

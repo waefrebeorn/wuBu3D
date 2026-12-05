@@ -122,8 +122,8 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
             film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.010f), WR * 0.97f,
                                v3(0, 0, nz), (const float[3]){ 0.07f, 0.07f, 0.08f }, 18);
             film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.022f), WR * 0.54f,
-                               v3(0, 0, nz), (const float[3]){ 0.52f, 0.52f, 0.54f }, 16);
+                               v3(0, 0, nz), (const float[3]){ 0.40f, 0.38f, 0.35f }, 16);
             film_street_disc_v(f, cam, &s->floor_tex, v3(wx, WR, wz + nz * 0.030f), WR * 0.19f,
-                               v3(0, 0, nz), (const float[3]){ 0.22f, 0.22f, 0.24f }, 12);
+                               v3(0, 0, nz), (const float[3]){ 0.15f, 0.14f, 0.13f }, 12);
         }
 }
