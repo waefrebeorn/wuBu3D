@@ -116,8 +116,11 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
         /* one brow, thick enough to read, sitting above the eye */
         /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
            the eye's front face overlapped they z-fought, which is the shimmer across the face. */
-        mk_box(m, v3(ex, ey + (0.26f + brow_dy) * hh, fz + 0.016f * u),
-               v3(0.22f * hw, brow_h * hh * 1.9f, 0.006f * u), ink[0], ink[1], ink[2]);
+        /* IRONY: the brow sat at ey + 0.26 hh, which is exactly the top radius of the eye ellipse, so the two shapes
+           touched and fused into one dark bar -- every face in the film read as wearing sunglasses. 0.35 hh leaves a
+           band of skin between them, and 0.26 hw spans the eye instead of stopping short of it. */
+        mk_box(m, v3(ex, ey + (0.35f + brow_dy) * hh, fz + 0.016f * u),
+               v3(0.26f * hw, brow_h * hh * 1.7f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
