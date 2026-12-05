@@ -618,26 +618,46 @@ int main(int argc, char **argv)
            target is the thing, not the plan. Everything here is recomputed from pa, the position the cast rule just
            produced, and from the shot's own lens. */
         if (sh->head_frame) {
-            const float skull = 0.30f;
+            /* 0.40, not 0.30: the skull is scaled with the body when it is placed. Measured off the frame above --
+               at 0.55 m a 0.40 m head overfilled the picture, which is what a 0.30 assumption does to a 0.40 head. */
+            const float skull = 0.40f;
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.75f;
             float hid = sh->fov * 3.14159265f / 360.0f;
             float d = skull / (2.0f * tanf(hid) * fill);
             if (d < 0.42f) d = 0.42f;
-            float vx = c.eye.x - pa.x, vz = c.eye.z - pa.z;
+            /* STAND IN FRONT OF THE FACE, NOT IN FRONT OF THE BODY. The approach vector used to be the lens's own
+               side of the actor, which is where the BODY is front-lit from -- but this shot turns the man 102 degrees, so
+               his face points across the street and the camera framed the back of his skull. yaw 0 faces the lens
+               (filmc's own convention), so the facing direction is (sin yaw, cos yaw); the close-up stands there, swung
+               20 degrees for a three-quarter rather than a passport photo. */
+            const float yaw3 = sh->ayaw + 0.35f;
+            float vx = sinf(yaw3), vz = cosf(yaw3);
             float vl = sqrtf(vx * vx + vz * vz);
             if (vl < 1e-4f) { vx = 0.0f; vz = 1.0f; vl = 1.0f; }
-            look[0] = pa.x; look[2] = pa.z;
+            /* AIM AT THE FACE PLANE, NOT AT THE SPINE. The head is turned, so the face sits ~0.19 m in front of the body
+               axis along the actor's own forward; aiming at the axis put the eye at the edge of frame and the nose off it. */
+            look[0] = pa.x + sinf(sh->ayaw) * 0.19f;
+            look[2] = pa.z + cosf(sh->ayaw) * 0.19f;
             /* THE SKULL SITS AT 1.76 IN WORLD TERMS, not 1.53 above the mark: pa.y is the ground contact the cast
                rule reports (0 on the pavement), so adding 1.53 aimed the lens at the chest and filled the frame with
                shirt. Height is measured from the ground the body stands on. */
-            look[1] = (pa.y > 0.05f ? pa.y : 0.0f) + 1.76f;
+            /* THE CAST IS 2.57 m TALL ON SCREEN, NOT 1.92. dist_for_size has known this for a while (its comment
+               measures hair row 288 to sole row 970 at 6.64 m), and 1.76 is the skull centre in the MESH's own units --
+               the body is scaled on placement, so 1.76 put the lens at the collar and the face sat above the top edge.
+               2.36 is that same skull centre after the scale. */
+            look[1] = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 2.55f);
             /* THE FACE IS ON THE OTHER SIDE OF THE SKULL. Standing 0.55 m from the head on the lens's own side framed
                a blank yellow cap: build_face draws the features on the head's -z plane, so a close-up has to stand in
                front of the face, not in front of the body. Flipping the approach vector puts the lens where the eyes
                are looking. At 8 m the difference was invisible; at half a metre it is the whole shot. */
-            vx = -vx; vz = -vz;
-            c = cam_make(v3(pa.x + vx / vl * d, look[1] + 0.03f, pa.z + vz / vl * d),
-                         v3(look[0], look[1], look[2]), sh->fov, RW, RH);
+            /* WRITE IT INTO THE SHOT'S OWN CAMERA ARRAYS. Everything downstream -- the travel, the sway, the push,
+               the guard's rebuild -- reconstructs the lens from cam[] and look[], so a cam_make() here that only
+               touched the local `c` was overwritten one statement later and the close-up rendered as the wide it
+               replaced. The override has to land where the pipeline reads. */
+            cam[0] = look[0] + vx / vl * d;
+            cam[1] = look[1] + 0.02f;
+            cam[2] = look[2] + vz / vl * d;
+            c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, RW, RH);
             if (getenv("WU_HEADDBG2"))
                 fprintf(stderr, "headdbg pa (%.2f,%.2f,%.2f) eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f) d %.2f fov %.1f\n",
                         (double)pa.x, (double)pa.y, (double)pa.z, (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
@@ -701,6 +721,12 @@ int main(int argc, char **argv)
            owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
         static ToonReframe g_rf[128];
         static int g_rf_done[128];
+        /* A CLOSE-UP IS NOT A HIDDEN SUBJECT. The reframe guard exists for a wide that put the man behind the stand or
+           under a crowd body: it measures how much of the actor the frame shows and, if too little, swings the camera.
+           At 0.73 m a HEAD fills the frame and the body does not, so the guard fires on every frame of a close-up and
+           backs the lens out to a wide -- which is why the head shots kept rendering as full figures with a big head at
+           the top. The guard has nothing to say about a shot whose framing is deliberately the head. */
+        if (sh->head_frame) { g_rf_done[fr.shot & 127] = 1; }
 #ifdef TOON_HAS_CROWD
         film_set_crowd(sh->crowd);   /* ranks behind the subject, authored per shot */
 #endif
