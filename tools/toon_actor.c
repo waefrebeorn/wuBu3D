@@ -124,9 +124,13 @@ Actor *toon_actor_new(const CastLook *look, float scale)
                     (uint8_t)((int)look->skin[0] * 70 / 100),
                     (uint8_t)((int)look->skin[1] * 70 / 100),
                     (uint8_t)((int)look->skin[2] * 70 / 100));
+        /* 70 %, NOT 82 %. The 18 % split was measured against a flat-lit torso and is invisible in the street light:
+           at 720x1280 the sleeve reads as a darker BAND painted on the torso, not as a limb hanging off it, because the
+           value step is smaller than the shading gradient across the wall behind. 30 % is the smallest split that
+           survives the rig - the arm keeps the shirt's colour family and gains an edge. */
         mk_rbox(am, v3(0, 0, 0), v3(0.1046f * a->s, 0.1046f * a->s, 0.1046f * a->s), 0.030f * a->s, 5,
-                (uint8_t)((int)look->shirt[0] * 82 / 100),
-                (uint8_t)((int)look->shirt[1] * 82 / 100),
+                (uint8_t)((int)look->shirt[0] * 70 / 100),
+                (uint8_t)((int)look->shirt[1] * 70 / 100),
                 (uint8_t)((int)look->shirt[2] * 82 / 100));
     }
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
