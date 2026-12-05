@@ -344,7 +344,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        pixel under both men was the sky's clear colour (219,255,255 at the feet and at the zenith, identical) - the "pale
        ice ground" chased through four tint constants was not a tint, it was nothing at all. The walk now runs out to the
        kerb where the men actually stand. */
-    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 3.40f, -1.60f, 0.22f, 12, 5, 0.4f, __LINE__);
+    int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 0.4f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
        the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
