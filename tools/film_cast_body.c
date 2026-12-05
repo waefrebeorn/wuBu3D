@@ -101,15 +101,20 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
                                         eye read as a jaw. 0.18 puts the eyeline at 59% and takes the empty band off the top. */
         /* Oval eye with a round pupil. The reference faces are big white ovals and this was a square: at 540 px a
            square eye is the loudest "modelled toy" cue on the character, louder than the head shape was. */
-        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.19f * hw, 0.20f * hh, 20,
+        /* ICONIC, NOT PROPORTIONAL. The tutorial that prompted this (tryahdd, "How to ACTUALLY Make those Viral Roblox
+           Shorts") says the whole game in three words -- "More expression. Funnier. Make them iconic." -- and every
+           thumbnail in it is an extreme close-up of a face whose eyes are a third of the head. Ours were 0.19 hw, which
+           reads as a polite cartoon at medium size and as a dot at phone size. 0.26 hw with a 0.13 pupil is the same
+           silhouette the references use; the eye now covers the upper half of the face and the pupil fills most of it. */
+        mk_ellipse(m, v3(ex, ey, fz + 0.006f * u), 0.26f * hw, 0.26f * hh, 20,
                    white_ink[0], white_ink[1], white_ink[2]);
-        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.095f * hw, 0.115f * hh, 16,
+        mk_ellipse(m, v3(ex + (float)s2 * 0.02f * hw, ey - 0.015f * hh, fz + 0.012f * u), 0.130f * hw, 0.145f * hh, 16,
                    ink[0], ink[1], ink[2]);
         /* one brow, thick enough to read, sitting above the eye */
         /* 0.016, and the brow used to start at 0.004 -- BEHIND the eye plane at 0.005, so where the brow's back face and
            the eye's front face overlapped they z-fought, which is the shimmer across the face. */
         mk_box(m, v3(ex, ey + (0.26f + brow_dy) * hh, fz + 0.016f * u),
-               v3(0.19f * hw, brow_h * hh * 1.6f, 0.006f * u), ink[0], ink[1], ink[2]);
+               v3(0.22f * hw, brow_h * hh * 1.9f, 0.006f * u), ink[0], ink[1], ink[2]);
     }
     /* the nose spanned fz+0.003..fz+0.021 -- through every other feature plane, which is where the rest of the fighting
        came from. Centre 0.020 with half-depth 0.006 keeps it in front of the eyes and clear of them. */
