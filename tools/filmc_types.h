@@ -54,6 +54,8 @@ typedef struct {
     int pose_b;              /* the second person's held pose; 0 = nobody else in the shot */
     float byaw_deg;          /* B's body yaw, absolute like A's, in radians by the time it is emitted */
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
+    int bus;                 /* the prop adapter's landing field: a vehicle standing at the kerb, 0 = none */
+    float bus_x, bus_z;      /* where the document puts it; the builder no longer decides */
     float fov;               /* this shot's LENS, in degrees. The emitter hardcoded 40.0f into every shot of every film, so
                                 focal length was not authorable and framing could only be changed by walking the camera
                                 (which changes the background). 0 = keep the 40 degree default. */
@@ -99,6 +101,8 @@ typedef struct {
                                 atan2 against an eye of (0,y,0) turned 168 degrees into 18) */
     float expo;              /* this shot's exposure scale, 0.85 unless the document says otherwise */
     float fov;               /* this shot's lens in degrees; 40 is the default every film used to be stuck with */
+    int bus;                 /* a vehicle in this shot's prop set, 0 = none */
+    float bus_x, bus_z;
 } Shot;
 
 typedef struct {

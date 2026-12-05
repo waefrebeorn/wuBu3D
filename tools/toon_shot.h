@@ -34,6 +34,12 @@ typedef struct {
     int crowd;
     int post;                        /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
     float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
+    int bus_mode;                    /* LEGACY, LAST IN THE RECORD ON PURPOSE. A vehicle is not a schema field: the
+                                        document asks for it in props[] and the adapter lands here until the prop
+                                        table is the only door. 0 = no vehicle, 1..3 = the three parked variants. */
+    float bus_x, bus_z;              /* WHERE the vehicle stands. It used to be the literal (-6.50,-4.60) inside the
+                                        builder -- a prop whose place is baked into its own body cannot be staged, which
+                                        is why setting the mode and re-rendering changed nothing on camera. */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

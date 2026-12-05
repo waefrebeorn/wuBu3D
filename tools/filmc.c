@@ -736,6 +736,28 @@ static Film *film_load(const char *path)
                 q->size = j_num(sp, "size", 0.6);
                 q->ang = j_num(sp, "ang", 0.0);
                 q->fov = (float)j_num(sp, "fov", 40.0);
+                /* THE GENERIC DOOR, FIRST. props[] is what a document should say: a list of objects, each with a kind
+                   and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
+                   honest state of the migration and is reported by FILMC_EMIT_DBG. */
+                q->bus = (int)j_num(sp, "bus", 0);
+                q->bus_x = (float)j_num(sp, "bus_x", -6.50);
+                q->bus_z = (float)j_num(sp, "bus_z", -4.60);
+                {
+                    JVal *pr = j_get(sp, "props");
+                    if (pr && pr->t == J_ARR) {
+                        for (int pi = 0; pi < pr->n; ++pi) {
+                            JVal *it = pr->items[pi];
+                            const char *k = j_str(it, "kind", "");
+                            if (!strcmp(k, "bus")) {
+                                q->bus = (int)j_num(it, "mode", 1);
+                                q->bus_x = (float)j_num(it, "x", q->bus_x);
+                                q->bus_z = (float)j_num(it, "z", q->bus_z);
+                            }
+                            else if (getenv("FILMC_EMIT_DBG"))
+                                fprintf(stderr, "propdbg: kind '%s' has no adapter yet\n", k);
+                        }
+                    }
+                }
                 q->set = (int)j_num(sp, "set", 0);
                 JVal *mk = j_get(sp, "mark");
                 if (mk && mk->t == J_ARR && mk->n == 2) {
@@ -1150,6 +1172,9 @@ static void make_shots(Film *f)
                equal every shot of streetlight was a man standing still while the camera found a new angle, which is the
                "random panning around a face" it looks like. A plan that names a second mark gets a moving shot. */
             s->fov = (q->fov > 1.0f) ? q->fov : 40.0f;
+            s->bus = q->bus;
+            s->bus_x = q->bus_x;
+            s->bus_z = q->bus_z;
             s->bx = q->has_to ? q->to[0] : q->mark[0];
             s->bz = q->has_to ? q->to[1] : q->mark[1];
             /* YAW IS BAKED INTO THE WORLD HERE, ONCE, FROM THE LENS THE SHOT ALREADY HAS. The document keeps

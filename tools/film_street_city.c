@@ -109,6 +109,11 @@ void film_set_centre(int mode) { g_centre = mode & 3; }
 void film_set_crosswalk(int on, int beacon) { g_crosswalk = on; g_beacon = beacon; }
 void film_set_bus(int mode) { g_bus = mode & 3; }
 
+/* THE PROP'S PLACE COMES FROM THE SHOT. The builder used to carry (-6.50,-4.60) inside its own body, so a document
+   could switch the bus on and see no change on camera: the vehicle was always parked at one spot, framed or not. */
+static float g_bus_x = -6.50f, g_bus_z = -4.60f;
+void film_set_bus_place(float x, float z) { g_bus_x = x; g_bus_z = z; }
+
 
 /* A sign that reads correctly from whichever side the camera is on.
 
@@ -429,7 +434,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
     /* the school bus, in film_street_props.c since item 22: the film can repaint it, and a body that
        is the subject of its own film is a prop, not architecture */
-    if (getenv("WU_NO_BUS") == NULL) film_street_bus(f, cam, s, g_bus);
+    if (getenv("WU_NO_BUS") == NULL) film_street_bus(f, cam, s, g_bus, g_bus_x, g_bus_z);
 
     /* manhole covers (film 5): a dark disc for the open hole, then the cover on top of it */
     if (g_cover_on) {

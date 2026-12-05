@@ -78,7 +78,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
    translation units cannot disagree about which shot is being drawn. `mode` 0 and `stripes`/`beacons` 0 draw
    nothing. */
 void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beacons);
-void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode);
+void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float pz);
 /* the world behind the argument: buildings with windows and doors, trees, lamps, parked cars */
 void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot);
 

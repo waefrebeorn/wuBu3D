@@ -655,9 +655,12 @@ int main(int argc, char **argv)
 #ifdef TOON_HAS_CROSSWALK
         film_set_crosswalk(sh->cross_on, sh->beacon_on);
 #endif
-#ifdef TOON_HAS_BUS
+        /* NO MORE #ifdef. The guard existed because a film's generated header might not carry the field, so the bus was
+           compiled out of every film whose record disagreed with the renderer -- and since the header and the shared
+           struct had drifted, that was every film. bus_mode is in tools/toon_shot.h now, last in the record so no
+           existing positional initialiser moved. */
         film_set_bus(sh->bus_mode);
-#endif
+        film_set_bus_place(sh->bus_x, sh->bus_z);
         /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
            first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
            --from=110 --to=110` chose one angle for shot 0 and a full render chose another, so the same frame was two
