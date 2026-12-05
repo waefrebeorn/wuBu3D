@@ -348,9 +348,13 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        shadow at all, so they had to be near-black (13/17/30) to read as contact -- and on the rail platform they rendered
        as a hole: measured minimum luma under his feet was **0**, pure black, while the floor around it sat at 77. Lightened
        to a shade that reads as AO, because the projected shadow now exists and carries the shape. */
-    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.30f, 0.0f, 0.0040f, 24, 58, 62, 88);
-    mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 34, 40, 66);
-    mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 34, 40, 66);
+    /* THE PATCH WAS BLUE ENOUGH TO READ LAVENDER. 58/62/88 and 34/40/66 were biased blue to cancel the warm key, and on the
+       warm concrete they landed a violet patch under each man that survived ten eliminations because it is not a shadow
+       pass, not the set, not the ground - it is three cones inside the actor mesh. 44/45/52 and 27/28/36 darken without
+       tinting. */
+    mk_cone(m, v3(o.x, 0.0040f, o.z + 0.05f), 0.30f, 0.0f, 0.0040f, 24, 44, 43, 39);
+    mk_cone(m, v3(o.x - hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 28, 27, 24);
+    mk_cone(m, v3(o.x + hd * 0.62f, 0.0055f, o.z + 0.05f), 0.16f, 0.0f, 0.0040f, 20, 28, 27, 24);
 
     /* PELVIS. The torso's bottom cap faces straight down, so it takes no key light and renders near-black: a dark band
        under the shirt that reads as the body having vanished at the waist. The leg capsules cannot cover it -- the torso is
@@ -425,7 +429,7 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
            so at full-body framing the figure still appeared to end in two cylinders -- the change was invisible. A light
            neutral shoe gives the eye an ankle line, and it is longer and wider so the silhouette says "foot" from the front. */
         mk_rbox(m, v3(lx, o.y + 0.084f * u, lz + 0.20f * hd), v3(hd * 0.52f, 0.072f * u, hd * 0.86f),
-                0.018f, 4, 196, 198, 204);   /* 0.018 and 4 segments: the old radius was 0.34 of a half-width on a
+                0.018f, 4, 206, 198, 182);   /* 0.018 and 4 segments: the old radius was 0.34 of a half-width on a
                                                   0.072 half-height, which is a full capsule -- the sneakers rendered as
                                                   white pebbles. A shoe is a box with a soft edge. */   /* narrower and less forward: at 0.76 x 0.98 the sneaker was 1.5x the
                                                     leg's width and stuck out past it on both sides, which read as clown
