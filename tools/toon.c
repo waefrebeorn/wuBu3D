@@ -848,6 +848,29 @@ int main(int argc, char **argv)
             c = cam_make(c.eye, v3(look[0], ay, look[2]), sh->fov, RW, RH);
         }
 #endif
+        /* THE LAST WRITER WINS, SO THE HEAD SOLVE GOES LAST. Everything above rebuilds the lens: the guard's swing, the
+           stand's back-off, and finally the size ladder's re-aim at 0.30-0.65 of frame -- which, on a close-up, aims at
+           the chin and hands back a body shot. This is the same solve as the one in the shot prologue, applied after the
+           last cam_make in the frame's path, which is the only place an override survives. */
+        if (sh->head_frame) {
+            const float skull = 0.40f;
+            float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.72f;
+            float d = skull / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * fill);
+            if (d < 0.42f) d = 0.42f;
+            float hy = (pa.y > 0.05f ? pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 2.55f);
+            float fx = sinf(sh->ayaw), fz2 = cosf(sh->ayaw);
+            look[0] = pa.x + fx * 0.19f;
+            look[1] = hy;
+            look[2] = pa.z + fz2 * 0.19f;
+            float ax = sinf(sh->ayaw + 0.35f), az2 = cosf(sh->ayaw + 0.35f);
+            float al = sqrtf(ax * ax + az2 * az2);
+            c = cam_make(v3(look[0] + ax / al * d, look[1] + 0.02f, look[2] + az2 / al * d),
+                         v3(look[0], look[1], look[2]), sh->fov, RW, RH);
+            if (getenv("WU_HEADDBG2"))
+                fprintf(stderr, "headdbg-late eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f) d %.2f\n",
+                        (double)c.eye.x, (double)c.eye.y, (double)c.eye.z,
+                        (double)look[0], (double)look[1], (double)look[2], (double)d);
+        }
         toon_report_size(&c, sh, fr.shot);
         const int profL = getenv("WU_PROF") != NULL;
         double pl0 = profL ? wu_now() : 0.0;
