@@ -732,7 +732,19 @@ int main(int argc, char **argv)
            struct had drifted, that was every film. bus_mode is in tools/toon_shot.h now, last in the record so no
            existing positional initialiser moved. */
         film_set_bus(sh->bus_mode);
-        film_set_bus_place(sh->bus_x, sh->bus_z);
+        {
+            /* THE BUS ARRIVES. The document carries ONE bus_z per shot, so the vehicle sat parked for the whole take and
+               the beat whose line is "The bus came" showed a bus that had already come and stopped. The approach is derived
+               from the shot's own clock - fr.local over sh->dur, eased so it decelerates into the kerb - which needs no new
+               document field and no change to the generated header. 3.2 m over the shot at 12 frames reads as a pull-up,
+               not a lurch. */
+            float bu = sh->dur > 0.01f ? fr.local / sh->dur : 0.0f;
+            if (bu < 0.0f) bu = 0.0f;
+            if (bu > 1.0f) bu = 1.0f;
+            float bease = bu * bu * (3.0f - 2.0f * bu);
+            float bz = sh->bus_z + (sh->bus_mode > 0 ? 3.2f * (1.0f - bease) : 0.0f);
+            film_set_bus_place(sh->bus_x, bz);
+        }
         if (getenv("WU_BUSDBG")) fprintf(stderr, "bus set shot %d mode %d x %.2f z %.2f\n", (int)fr.shot, sh->bus_mode, (double)sh->bus_x, (double)sh->bus_z);
         /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
            first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
