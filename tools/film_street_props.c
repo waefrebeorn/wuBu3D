@@ -93,7 +93,7 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
     for (int i = 0; i < 8; ++i)
         for (int sd = 0; sd < 2; ++sd)
             film_prop_box_quads(f, cam, v3(b.x + (sd ? 1.28f : -1.28f), b.y + 0.62f, b.z - 4.20f + 1.20f * (float)i),
-                                v3(0.06f, 0.86f, 1.00f), (const float[3]){ 0.30f, 0.38f, 0.46f });
+                                v3(0.06f, 0.86f, 1.00f), (const float[3]){ 0.070f, 0.082f, 0.098f });
     /* the one high-contrast mark every bus has: a white destination board under the roofline */
     /* a board, not a roof: at 6.40 m long it covered the whole roofline and the bus read WHITE with a yellow stripe */
     film_prop_box_quads(f, cam, v3(b.x, b.y + 1.16f, b.z + 3.20f), v3(2.30f, 0.18f, 1.80f),
