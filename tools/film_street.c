@@ -110,11 +110,11 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
     V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
     V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
     V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
-    tex_quad_emit(f, cam, &flat, front, v3(0, 0, 1), use, 1);
-    tex_quad_emit(f, cam, &flat, back,  v3(0, 0, -1), use, 1);
-    tex_quad_emit(f, cam, &flat, left,  v3(-1, 0, 0), use, 1);
-    tex_quad_emit(f, cam, &flat, right, v3(1, 0, 0), use, 1);
-    tex_quad_emit(f, cam, &flat, top,   v3(0, 1, 0), use, 1);
+    tex_quad(f, cam, &flat, front, v3(0, 0, 1), use, 1);
+    tex_quad(f, cam, &flat, back,  v3(0, 0, -1), use, 1);
+    tex_quad(f, cam, &flat, left,  v3(-1, 0, 0), use, 1);
+    tex_quad(f, cam, &flat, right, v3(1, 0, 0), use, 1);
+    tex_quad(f, cam, &flat, top,   v3(0, 1, 0), use, 1);
 }
 
 static void build_street_sign(uint8_t *px, int flip)
