@@ -76,9 +76,25 @@ void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const f
    One white 1x1 tile is the honest fix: tint * 1.0 is the colour the caller asked for. */
 void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
 {
+    /* UNLIT. The tint reached the quad correctly (WU_TINTDBG: 0.920 0.680 0.100 against a white 1x1 texel) and the
+       bus still rendered pale pink, so the displacement is in the shade path, not in the colour: lit surfaces are
+       multiplied by a light that is far above 1 on these shots. tex_quad_emit is the unlit path -- the colour lands as
+       asked. A painted vehicle is the right thing to leave unlit anyway; a bus is not a shaded wall. */
     static const uint8_t w1[3] = { 255, 255, 255 };
     static const Tex flat = { w1, 1, 1 };
-    film_street_box_quads(f, cam, &flat, c, s, col, 1);
+    float x0 = c.x - s.x * 0.5f, x1 = c.x + s.x * 0.5f;
+    float y0 = c.y - s.y * 0.5f, y1 = c.y + s.y * 0.5f;
+    float z0 = c.z - s.z * 0.5f, z1 = c.z + s.z * 0.5f;
+    V3 front[4] = { v3(x0, y0, z1), v3(x1, y0, z1), v3(x1, y1, z1), v3(x0, y1, z1) };
+    V3 back[4]  = { v3(x1, y0, z0), v3(x0, y0, z0), v3(x0, y1, z0), v3(x1, y1, z0) };
+    V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
+    V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
+    V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
+    tex_quad_emit(f, cam, &flat, front, v3(0, 0, 1), col, 1);
+    tex_quad_emit(f, cam, &flat, back,  v3(0, 0, -1), col, 1);
+    tex_quad_emit(f, cam, &flat, left,  v3(-1, 0, 0), col, 1);
+    tex_quad_emit(f, cam, &flat, right, v3(1, 0, 0), col, 1);
+    tex_quad_emit(f, cam, &flat, top,   v3(0, 1, 0), col, 1);
 }
 
 static void build_street_sign(uint8_t *px, int flip)

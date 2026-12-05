@@ -371,6 +371,13 @@ static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, 
     static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     float ti[3] = { 1.0f, 1.0f, 1.0f };
     const float *tn = tint ? tint : ti;
+    if (getenv("WU_TINTDBG")) {
+        float sm[3] = { 0, 0, 0 };
+        tex_sample(t, 0.5f, 0.5f, sm);
+        fprintf(stderr, "tint %.3f %.3f %.3f  tex %dx%d centre %.3f %.3f %.3f\n",
+                (double)tn[0], (double)tn[1], (double)tn[2], t->w, t->h,
+                (double)sm[0], (double)sm[1], (double)sm[2]);
+    }
     int written = 0;
     for (int k = 0; k < 2; ++k) {
         V3 w[3];
