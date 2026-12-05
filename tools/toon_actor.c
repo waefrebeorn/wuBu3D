@@ -337,7 +337,14 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     /* Anchored to the head film_cast now builds: 4 studs of torso/legs up (4 x 0.34), a head half-height of 0.30, and
        the mouth sits 0.44 of a head below its centre on a front face at z = 0.17. The old 1.452 / 0.205 belonged to a
        head that no longer exists and put the animated mouth at hip height. */
-    float hh = 0.022f + 0.030f * open;
+    /* THE JAW MOVED BUT NOBODY COULD SEE IT. 0.022 + 0.030*open means a mouth 0.044 tall becomes 0.058 at the loudest
+       syllable in twobit (env 0.237) -- a 30% change on a feature 4 cm across, which at close range reads as a still
+       mouth. Speech is a squashed signal: normal speech sits near 0.2 RMS, so an envelope mapped linearly spends its
+       life in the bottom fifth of the range. sqrt puts the working band in the middle, and the closed mouth is thinner
+       so the opening has somewhere to go. */
+    float openc = open > 0.0f ? sqrtf(open) : 0.0f;
+    if (openc > 1.0f) openc = 1.0f;
+    float hh = 0.012f + 0.062f * openc;
     /* THE MOUTH SAT ON THE JAW LINE. Measured in the 1080-wide street frame 598: the jaw's lower edge is at y 575 and the
        animated mouth's dark box ran 560..585, so its bottom three pixels were over the collar and the whole feature read as a
        slot cut in the chin rather than a mouth on a face. The anchor was authored against a head that has since been rebuilt
