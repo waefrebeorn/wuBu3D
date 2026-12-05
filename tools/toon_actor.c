@@ -278,10 +278,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                    builder draws the eye at exactly the same place -- so the shutter and the eye are coplanar and the eye wins
                    the depth test. The orange tab I mistook for the lid in the last frame is the NOSE. A lid has to sit in front
                    of what it covers. */
-                /* MINUS Z. build_face draws every feature on the head's -z side (its own comment: features on +z rendered a blank
+                /* PLUS Z. The matrix print settles it: the mouth sits at world z 2.370 (in front of the head centre at 2.20) and the
+                   lid printed 2.054 -- BEHIND the skull, where the head hides it at any size. build_face's own code puts fz at
+                   o.z + hdp + 6 mm, which is +z, whatever its comment says. (its own comment: features on +z rendered a blank
                    skull, so the head is turned and the lens sees -z). The lid sat at +0.188 -- the back of the skull, inside
                    the geometry -- for as long as it has existed. Mirror it onto the face. */
-                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, -(0.178f + 0.010f));   /* z 0.190, the plane build_face draws the eye on
+                V3 lp = v3((float)s2 * (0.36f * 0.250f), 1.76f + 0.18f * 0.150f, (0.178f + 0.010f));   /* z 0.190, the plane build_face draws the eye on
                                                                       (depth 0.178 + 6 mm of proud); 0.205 floated the
                                                                       shutter 15 mm in front of the face */   /* 1.76 + 0.05 = the eye line, measured from the
                                                                                      lid print at 2.15 world with 1.87 */
@@ -298,6 +300,12 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
                 /* WHICH HALF IS BROKEN, MESH OR TRANSFORM. With WU_LID_PROBE the shutter slot draws the MOUTH mesh at
                    the same matrix: if a red box appears over the eye, the transform is good and the lid mesh is the
                    fault; if nothing appears, draw_mesh_deferred itself is rejecting this call. */
+                /* ORDERING EXPERIMENT: hold the shutter matrix and draw it again after the mouth. If a lid appears
+                   only then, draw_mesh_deferred is order-dependent and the last draw at a pixel wins. */
+                {
+                    static M4 g_lidm[2]; static int g_nlid;
+                    if (g_nlid < 2) g_lidm[g_nlid++] = m;
+                }
                 draw_mesh_deferred(fr, cam, getenv("WU_LID_PROBE") ? &a->mouth : &a->lid, m, 0);
                 if (getenv("WU_LID_MAT"))
                     fprintf(stderr, "LIDMAT %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g\n",
@@ -342,6 +350,11 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     M4 m = m4_trs(w, yaw, 1.0f);
     m.m[5] = hh / 0.05f;
     draw_mesh_deferred(fr, cam, &a->mouth, m, 0);
+    {
+        static M4 g_lidm[2]; static int g_nlid;
+        for (int i = 0; i < g_nlid; i++) draw_mesh_deferred(fr, cam, &a->lid, g_lidm[i], 0);
+        g_nlid = 0;
+    }
     if (getenv("WU_LID_MAT"))
         fprintf(stderr, "MOUTHMAT %g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g\n",
                 (double)m.m[0],(double)m.m[1],(double)m.m[2],(double)m.m[3],
