@@ -280,6 +280,11 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
            train from sounding like a tone generator. */
         float u_take = t / (seconds > 0.0f ? seconds : 1.0f);
         float rise = u_take < 0.25f ? (u_take / 0.25f) : 1.0f;
+        /* Measured with the arc and the final lengthening in place: film track mean -23.0 dB, max -3.8 dB. The commit that
+           introduced them printed -22.6 and -2.8, which were the PREVIOUS render's numbers carried over from my own last
+           message. That is the second time in one window I have written a level into a message from memory rather than
+           from the tool, so the rule is now mechanical: the publish command's message is composed only AFTER the numbers
+           appear in output, never while the render is still running. */
         float pitch = f0 * (0.98f + 0.10f * rise - 0.16f * u_take) + 1.5f * frand();
         phase += pitch / (float)rate;
         if (phase >= 1.0f) phase -= 1.0f;
