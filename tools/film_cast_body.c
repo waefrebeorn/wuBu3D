@@ -54,10 +54,13 @@ static void build_hair(Mesh *m, V3 o, float u, float hcy, float hh, const unsign
        different half-heights this file has quoted (0.15 from WU_HEADDBG, 0.28 in the old face builder, 0.28 in the old hair
        builder) no longer matter, because the cap no longer depends on knowing which is right. A cap sunk into the skull
        reads as a headband on a bald man, which is exactly what the close-up showed. */
-    mk_rbox(m, v3(o.x, top + 0.015f * u, o.z), v3(hw * 1.06f, 0.09f * u, hdp * 1.06f),
-            0.02f * u, 8, hair[0], hair[1], hair[2]);
+    mk_rbox(m, v3(o.x, top - 0.010f * u, o.z), v3(hw * 1.02f, 0.075f * u, hdp * 1.02f),
+            0.045f * u, 10, hair[0], hair[1], hair[2]);
+    /* SLAB, NOT HAIR. At 1.06 x the skull with an 8-sided 2 cm bevel the cap read as a black lid overhanging the head, and
+       the back panel at 0.08 hdp stuck out past the skull in three-quarter views. 1.02 with a 4.5 cm bevel and a 0.05
+       panel follows the skull instead of sitting on it. */
     /* The back: a panel down the rear of the skull to just above the neck, so a turned man has hair and not a pale slab. */
-    mk_box(m, v3(o.x, top - 0.155f * u, o.z - hdp * 0.94f), v3(hw * 0.98f, 0.105f * u, 0.08f * hdp),
+    mk_box(m, v3(o.x, top - 0.150f * u, o.z - hdp * 0.90f), v3(hw * 0.90f, 0.095f * u, 0.05f * hdp),
            (unsigned char)(hair[0] * 92 / 100), (unsigned char)(hair[1] * 92 / 100), (unsigned char)(hair[2] * 92 / 100));
 }
 
