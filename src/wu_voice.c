@@ -123,11 +123,27 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         /* glottal pulse: a narrow triangular puff, which has more low end than a sine and less buzz than a saw */
         float src = (phase < 0.35f) ? (1.0f - phase / 0.35f) : -0.15f * (phase - 0.35f) / 0.65f;
 
-        /* fricatives are noise, plosives are a burst at the slot's start */
-        int fric = (c == 's' || c == 'f' || c == 'h' || c == 'z' || c == 'x');
-        int plos = (c == 't' || c == 'p' || c == 'k' || c == 'b' || c == 'd' || c == 'g');
-        if (fric) src = 0.6f * frand();
-        if (plos && sp < 0.12f) src = frand();
+        /* CONSONANTS WITH A PLACE OF ARTICULATION. One generic noise burst made every consonant the same hiss, so "said",
+           "the" and "bus" all began identically and the result was a buzz with gaps. Three classes now, each with its own
+           band and level:
+             sibilants  (s z x c)      bright noise, high-passed by differencing - which is where /s/ actually lives
+             fricatives (f h v)        broad low-level noise with no tone
+             plosives   (t p k b d g)  a closure (silence) and then a short burst - the mouth shuts before it opens
+           Approximants and nasals (m n l r w y) are voiced, because a nasal is a hum and not a hiss. */
+        static float hp = 0.0f;
+        int sib = (c == 's' || c == 'z' || c == 'x' || c == 'c');
+        int fri = (c == 'f' || c == 'h' || c == 'v');
+        int plo = (c == 't' || c == 'p' || c == 'k' || c == 'b' || c == 'd' || c == 'g');
+        if (sib) {
+            float nz = frand();
+            hp = 0.86f * hp + nz;                       /* leaky integrator: subtract it and the top octaves remain */
+            src = 0.58f * (nz - 0.55f * hp);
+        } else if (fri) {
+            src = 0.45f * frand();
+        } else if (plo) {
+            if (sp < 0.10f) src = 0.0f;                 /* closure */
+            else if (sp < 0.24f) src = 0.95f * frand(); /* the release */
+        }
 
         float y = 0.9f * res_run(&f1, src) + 0.55f * res_run(&f2, src) + 0.30f * res_run(&f3, src);
         float s = y * env * 0.35f;
