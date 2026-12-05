@@ -41,12 +41,14 @@ typedef struct {
                                         actor's OWN position each frame, not from the authored mark -- at half a
                                         metre an error the author cannot see is the whole picture */
     float head_fill;                 /* fraction of frame height the skull takes, 0.75 default */
-    float ayaw1;                     /* WHERE THE TURN ENDS, radians. yaw used to be one number per shot, so a head
-                                        could point left or right but never TURN -- the beat this film exists for
-                                        ("He turned his head about an inch") had no way to happen. 0 = no turn. */
     float bus_x, bus_z;              /* WHERE the vehicle stands. It used to be the literal (-6.50,-4.60) inside the
                                         builder -- a prop whose place is baked into its own body cannot be staged, which
                                         is why setting the mode and re-rendering changed nothing on camera. */
+    float ayaw1;                     /* WHERE THE TURN ENDS, radians. yaw used to be one number per shot, so a head
+                                        could point left or right but never TURN -- the beat this film exists for
+                                        ("He turned his head about an inch") had no way to happen. 0 = no turn.
+                                        LAST, because the emitter writes bus_x, bus_z, ayaw1 in that order and a
+                                        positional initialiser follows the declaration, not the comment. */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

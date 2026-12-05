@@ -733,6 +733,7 @@ int main(int argc, char **argv)
            existing positional initialiser moved. */
         film_set_bus(sh->bus_mode);
         film_set_bus_place(sh->bus_x, sh->bus_z);
+        if (getenv("WU_BUSDBG")) fprintf(stderr, "bus set shot %d mode %d x %.2f z %.2f\n", (int)fr.shot, sh->bus_mode, (double)sh->bus_x, (double)sh->bus_z);
         /* REFRAME A SHOT THAT HIDES ITS SUBJECT -- decided once per shot, from the SHOT. The search used to run on the
            first frame of the shot that this process happened to render, with that frame's lens and mark: `./film10
            --from=110 --to=110` chose one angle for shot 0 and a full render chose another, so the same frame was two

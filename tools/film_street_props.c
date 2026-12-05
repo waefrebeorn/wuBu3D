@@ -16,6 +16,8 @@
    and stay defined in film_street.c. A copy of them here would be exactly what a split must not do — two
    versions of the same box, drifting apart one film at a time.
 */
+#include <stdio.h>
+#include <stdlib.h>
 #include "film_sets_priv.h"
 
 #include "../src/wu_math.h"
@@ -54,6 +56,7 @@ void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beac
 void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float pz)
 {
     if (!mode) return;
+    if (getenv("WU_BUSDBG")) fprintf(stderr, "bus drawn mode %d at (%.2f,%.2f)\n", mode, (double)px, (double)pz);
     const float body_c[4][3] = { { 0.0f, 0.0f, 0.0f },
                                  { 0.92f, 0.68f, 0.10f },   /* 1 National School Bus Glossy Yellow */
                                  { 0.62f, 0.12f, 0.12f },   /* 2 red */
