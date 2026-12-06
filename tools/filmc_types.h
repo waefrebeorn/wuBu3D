@@ -30,6 +30,12 @@ typedef struct {
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
+    /* PAN, in metres of subject displacement at the look distance. THE ONLY LEVER THAT MOVES A SUBJECT IN FRAME once the
+       camera is built from the look point: cam_at derives the eye FROM the aim, so moving look.x moves both and the
+       subject holds its screen position exactly - three attempts were wasted on that. A pan rotates the eye about the look
+       point instead, which is a pan in the film sense: the rig's position is unchanged and the view turns. Positive moves
+       the frame right, i.e. the subject left. */
+    float pan;
     int crowd;      /* ranks of background figures, drawn from the camera basis */
     float b2[2];    /* the second person's mark, from {"b": {...}} */
     int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */

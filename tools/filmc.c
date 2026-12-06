@@ -760,6 +760,7 @@ static Film *film_load(const char *path)
                 q->rain = -1;                     /* inherit the document's weather unless stated */
                 { JVal *dv = j_get(sp, "dur"); q->has_dur = (dv && dv->t == J_NUM); q->dur = j_num(sp, "dur", 1.0); q->score = (int)j_num(sp, "score", 0);}
                 q->size = j_num(sp, "size", 0.6);
+                q->pan  = j_num(sp, "pan", 0.0);
                 q->ang = j_num(sp, "ang", 0.0);
                 q->fov = (float)j_num(sp, "fov", 40.0);
                 q->orbit = (float)j_num(sp, "orbit", 0.0);
@@ -1014,6 +1015,20 @@ float *envelope_from_wav(const char *path, int env_n, int *got)
    next starts at 3.124 s. The mouth is driven by that same envelope, so the caption kept talking for 1.8 s after the mouth
    stopped -- two clocks in one film, which is exactly the complaint. Here the only clock is the voice: each line's words
    are laid out inside the span where the line is actually audible, weighted by how long each word takes to say. */
+/* Rotate the eye about the look point by the shot's pan, so a subject can be composed inside the frame. A pan is not a
+   translation: the rig stays where it is and the view turns. cam_at cannot do this because it builds the eye FROM the aim -
+   moving look.x moves both and the subject holds its screen position, which is why three reframe attempts by look did nothing. */
+static void apply_pan(Shot *s, float pan)
+{
+    if (pan == 0.0f) return;
+    float dx = s->eye[0] - s->look[0], dz = s->eye[2] - s->look[2];
+    float d = sqrtf(dx * dx + dz * dz);
+    if (d < 1e-4f) return;
+    float th = atanf(pan / d), c = cosf(th), sn = sinf(th);
+    s->eye[0] = s->look[0] + dx * c - dz * sn;
+    s->eye[2] = s->look[2] + dx * sn + dz * c;
+}
+
 static void place_words_on_audio(Film *f, const float *env, int nn)
 {
     if (!env || nn < 10) return;
@@ -1175,6 +1190,7 @@ static void make_shots(Film *f)
             }
             bounds[nb] = b->dur + (b->gap > 0 ? b->gap : 0);
         }
+
 
         /* WEATHER IS A FILM KEY WITH PER-SHOT OVERRIDES: \"weather\": \"rain\" on the document, and a
            shot may say \"rain\": 0 to stand in the dry or \"rain\": 1 to force it on. */
@@ -1344,6 +1360,7 @@ static void make_shots(Film *f)
                     double mx = 0.5 * (q->mark[0] + q->to[0]);
                     double mz = 0.5 * (q->mark[1] + q->to[1]);
                     cam_at((float)mx, (float)mz, q->ang, q->size, s->eye, s->look, &s->want);
+                    apply_pan(s, q->pan);
                     /* A LENS HEIGHT YOU CAN AUTHOR. cam_at derives the eye height from the distance
                        (1.02 + 0.10 d, capped at 1.55), so every character shot in every film sat at eye level: the
                        camera moved around the subject and never above or below him. An authored eye_y overrides it,
@@ -1360,6 +1377,7 @@ static void make_shots(Film *f)
                     }
                 } else {
                     cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
+                    apply_pan(s, q->pan);
                     /* THE HEAD, IF THE SHOT ASKS FOR IT. 1.76 is the skull centre build_body makes at u = 1.0. */
                     if (q->head_frame)
                         cam_head(q->mark[0], q->mark[1], q->ang, q->head_fill, 1.76f, s->eye, s->look, &s->want);
