@@ -78,7 +78,10 @@ int sfx_bus_idle(float *out, int max, int rate, float level)
     /* THE BUS WAS TOO BRIGHT. A diesel heard from a kerb is a low machine: the spectrogram of the first mix showed it
        filling the whole band, which is what a noise source does when nothing limits its top end. This output pole is the
        missing limit -- below ~700 Hz the lope survives, above it the hiss is gone. */
-    OnePole shell = { 0.0f, 0.12f };
+    /* ONE POLE WAS NOT ENOUGH. A single pole is -6 dB/octave, so noise still reached the top of the band and the mix's
+       second half stayed bright in the spectrogram. A vehicle's body is a low-pass you hear TWICE - through the panels and
+       through the air to your ear - so this is two poles, -12 dB/octave, same corner. */
+    OnePole shell = { 0.0f, 0.12f }, shell2 = { 0.0f, 0.12f };
     SfxSeed r; sfx_seed_init(&r, 0x13579bdu);
     float g = sfx_db_to_gain(SFX_LVL_BUS) * level;
     float p1 = 0.0f, p2 = 0.0f;
@@ -87,7 +90,7 @@ int sfx_bus_idle(float *out, int max, int rate, float level)
         p2 += 2.0f * SFX_PI * 71.0f / (float)rate;
         float eng = sinf(p1) * 0.5f + sinf(p2) * 0.3f + sinf(p1 * 2.0f) * 0.10f;
         float tyres = onepole(&rumble, sfx_bipolar(&r)) * 2.2f;
-        out[i] = onepole(&shell, eng + tyres) * g;
+        out[i] = onepole(&shell2, onepole(&shell, eng + tyres)) * g;
     }
     return max;
 }
@@ -104,7 +107,10 @@ int sfx_door(float *out, int max, int rate)
     float ph = 0.0f;
     for (int i = 0; i < n; ++i) {
         float t = (float)i / (float)rate;
-        float hiss = onepole(&air, sfx_bipolar(&r)) * expf(-t * 3.4f) * 1.5f;
+        /* THE AIR WAS THE LAST BROADBAND BLOCK IN THE MIX. Its shape is right - a door leaking air really is bright -
+           and its level was not: at 1.5 it outweighed the thunk that tells you the door CLOSED. 0.6 keeps the breath
+           audible under the seal instead of over it. */
+        float hiss = onepole(&air, sfx_bipolar(&r)) * expf(-t * 3.4f) * 0.6f;
         float thunk = 0.0f;
         if (t > 0.34f) {
             float u = t - 0.34f;
