@@ -47,6 +47,10 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
     for (int i = 1; i < argc; ++i) {
         const char *a = argv[i];
         if (a[0] != '-' || a[1] != '-') continue;      /* a path, not a flag */
+        /* --w and --h TAKE A SEPARATE VALUE, so the value must be consumed here or it is read as a path. That is exactly
+           the bug the comment above describes, one layer down: `--w 360 --h 640 out.y4m out.wav` created a video file
+           called 360 and an audio file called 640, the render "succeeded", and the real output was never written. */
+        if (!strcmp(a, "--w") || !strcmp(a, "--h")) { ++i; continue; }
         if      (!strcmp(a, "--blur"))          o->blur = 1;
         else if (!strcmp(a, "--spline"))        o->spline = 1;
         else if (!strcmp(a, "--no-hold"))       o->skip_hold = 0;

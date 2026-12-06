@@ -233,6 +233,10 @@ int main(int argc, char **argv)
     {
         int np = 0;
         for (int i = 1; i < argc; ++i) {
+            /* --w and --h TAKE THEIR VALUE AS THE NEXT TOKEN, so that token is not a path. Without this line
+               `--w 360 --h 640 out.y4m out.wav` writes a video called 360 and a wav called 640, reports success,
+               and the render you asked for never lands. Same bug as the flag-first one above, one layer deeper. */
+            if (!strcmp(argv[i], "--w") || !strcmp(argv[i], "--h")) { ++i; continue; }
             if (argv[i][0] == '-' && argv[i][1] == '-') continue;
             if (np == 0) out = argv[i];
             else if (np == 1) wav = argv[i];
