@@ -76,6 +76,7 @@ typedef struct {
 
 
     float mix;               /* parsed from the document, dB; carried to Shot by make_shots */
+    int   has_mix;           /* 1 when the document names a level, 0 when it must be derived from the framing */
 } ShotPlan;
 typedef struct {
     char *line;
@@ -125,6 +126,7 @@ typedef struct {
     /* THIS SHOT'S PLACE IN THE DYNAMIC ARC, dB. Zero = unmixed, exactly as every film rendered before the field existed.
        A property with no camera meaning, so it lives beside `pan` and `expo` and leaves as its own parallel table. */
     float mix;
+    int   has_mix;           /* 1 when the document named a level for this shot */
 } Shot;
 
 typedef struct {

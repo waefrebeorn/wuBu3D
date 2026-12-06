@@ -148,8 +148,25 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
         int any = 0;
         for (int i = 0; i < f->nshots; ++i) if (f->shots[i].mix != 0.0f) any = 1;
         fprintf(o, "#define TOON_HAS_MIX %d\n", any);
+        if (getenv("FILMC_MIX_DBG"))
+            for (int i = 0; i < f->nshots; ++i)
+                fprintf(stderr, "mix dbg %2d size %.2f mix %+.1f\n", i, (double)f->shots[i].want, (double)f->shots[i].mix);
         fprintf(o, "static const float TOON_MIX[%d] = {", f->nshots);
-        for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.1ff", i ? ", " : " ", (double)f->shots[i].mix);
+        for (int i = 0; i < f->nshots; ++i) {
+            /* SOUND PERSPECTIVE FOR UNWRITTEN SHOTS. Film practice matches sound scale to image scale (Altman): wide
+               shots carry the fullness of a place, close shots are more intimate and sit lower. Derived from the shot's
+               OWN framing ask, capped at 2 dB each way, and applied only where the document is silent. */
+            const float SIZE_WIDE = 0.30f, SIZE_CLOSE = 0.95f;
+            const float MIX_AT_WIDE_DB = 2.0f, MIX_AT_CLOSE_DB = -2.0f;
+            float m = f->shots[i].mix;
+            if (!f->shots[i].has_mix) {
+                float t = (f->shots[i].want - SIZE_WIDE) / (SIZE_CLOSE - SIZE_WIDE);
+                if (t < 0.0f) t = 0.0f;
+                if (t > 1.0f) t = 1.0f;
+                m = MIX_AT_WIDE_DB + (MIX_AT_CLOSE_DB - MIX_AT_WIDE_DB) * t;
+            }
+            fprintf(o, "%s%.1ff", i ? ", " : " ", (double)m);
+        }
         fprintf(o, " };\n\n");
     }
 

@@ -850,7 +850,11 @@ static Film *film_load(const char *path)
                    0.660 is therefore the default: it is the value the six films were graded with, and a document that
                    says nothing must not move a frame. */
                 q->expo = (float)j_num(sp, "expo", 0.660);
-                q->mix = (float)j_num(sp, "mix", 0.0);   /* dB of authored dynamics; absent = 0 = unmixed */
+                {
+                    JVal *mv = j_get(sp, "mix");
+                    q->has_mix = (mv && mv->t == J_NUM);
+                    q->mix = (float)j_num(sp, "mix", 0.0);   /* dB of authored dynamics */
+                }
                 /* FILMC_EXPO_DBG: print every shot's parsed exposure; diagnostic only, never changes the header. */
                 if (getenv("FILMC_EXPO_DBG")) fprintf(stderr, "expo dbg: cue=%s expo=%.3f\n", q->cue, (double)q->expo);
                 q->lamp      = (int)j_num(sp, "lamp", 0);
@@ -1283,7 +1287,11 @@ static void make_shots(Film *f)
                absent key arrives as 0.0 here; film_post_exposure treats 0 as a scale of zero and the shot goes black.
                0.85 is what every shot of every film has been rendered with, so that is the fallback. */
             s->expo = (q->expo > 0.05f) ? q->expo : 0.660f;
+            /* Authored levels pass straight through; the rest are derived at EMIT time, where the framing ask has
+               actually been solved. Deriving them here read a `want` that was still zero, so every shot clamped to the
+               wide end and the arc came out flat at +2.0 dB - a default that silently equals a constant. */
             s->mix = q->mix;
+            s->has_mix = q->has_mix;
             s->rain = (q->rain >= 0) ? q->rain : doc_rain;
             s->score = q->score;
             s->chalk = q->chalk;
