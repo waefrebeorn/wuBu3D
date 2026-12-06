@@ -134,6 +134,10 @@ typedef struct {
     float stand_y;               /* the surface the cast stands on in this set */
     float ayaw;                  /* the yaw the body will be drawn at */
     float motion;                /* the lens dial */
+    float want;                  /* the authored frame fraction (the size ladder); 0 = host has no ladder */
+    int   want_on;               /* the host HAS a ladder (TOON_SHOT_WANT in the camera TU); carried because the
+                                    per-film script header never reaches toon_vis.c, so the define is absent here */
+    int   ins;                   /* the shot is an insert (want < 0); same reason, same carrier */
     const float *glow_gain;
 } ToonReframeReq;
 
@@ -147,6 +151,10 @@ typedef struct {
     char  vis_who;               /* 0 = the printed number is A's visibility, 1 = B's */
     float worst_u;               /* shot-local progress of the sample the worst number came from */
 } ToonReframe;
+
+/* The size ladder (eye distance + aim for the authored frame fraction), shared by the shipped camera and the
+   reframe solver's probe: the search must measure the camera the frame ships, ladder included. */
+void toon_ladder_apply(Cam *c, const float look[3], float ax, float az, float want, float fov, int W, int H);
 
 /* Returns 1 when a decision was made (out is complete), 0 when the shot had no cast to measure and the caller must
    keep the authored camera. */

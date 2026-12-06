@@ -23,14 +23,11 @@ rather than believed. The fit number is the check: of the mask pixels nothing oc
 #include "toon_lens.h"
 #include "film_sets.h"        /* film_woods_lens_clear: a lens inside a tree is not a shot */
 
-/* A NEGATIVE ASK IS AN INSERT (film2 writes want = -1 for the shots that leave the actor out on purpose). The field
-   only exists behind TOON_SHOT_WANT, so the other films expand this to 0 and never take the path. A macro, not a
-   function, because it has to be defined where the shot struct is already complete. */
-#ifdef TOON_SHOT_WANT
-#define TOON_VIS_INS(q) (((q)->shot->want < 0.0f) ? 1 : 0)
-#else
-#define TOON_VIS_INS(q) 0
-#endif
+/* A NEGATIVE ASK IS AN INSERT (film2 writes want = -1 for the shots that leave the actor out on purpose). The
+   insert flag and the ladder ask ride on ToonReframeReq (rq.ins / rq.want_on), filled in by toon_camera.c where
+   the script header and the ToonShot are in scope: this TU never includes the per-film script header, so
+   TOON_SHOT_WANT is undefined here and the old TOON_VIS_INS macro silently expanded to 0 -- the probe derived
+   insert cameras as if no shot were an insert. Carried fields cannot drift that way. */
 
 float toon_vis_value(const ToonVisBody *b)
 {
@@ -325,13 +322,18 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        this fix) measured a lens 30 cm further out than the film's: the render's derived-framing step had pulled in, the
        solver's had not, so a shot "cleared at 1.00" rendered as SUBJECT NOT IN FRAME. */
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                  u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
+                  u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
     if (az != 0.0f) {
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
         cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
         cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
     }
     Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+    /* THE LADDER THE FRAME WILL APPLY, applied here too (toon_ladder_apply): the probe must derive the shipped
+       camera, ladder included, or it optimises for a lens the film never draws. Guarded on the carried flag, not
+       the define: the per-film script header never reaches this TU, so TOON_SHOT_WANT is undefined here. */
+    if (rq->want_on)
+        toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
     /* THE CAST THE FRAME WILL DRAW, from the loop's own placement rule (toon_cast_place): A on his authored path, B on
        the shot's look point, the offset on the protected body's mark, then the shoulder-width separation. */
     V3 pa, pb;
@@ -436,10 +438,15 @@ static void rf_cam_at(const ToonReframeReq *rq, float az, float cam[3])
     float look[3] = { rq->shot->look[0], rq->shot->look[1], rq->shot->look[2] };
     const float sx = 0.5f * (rq->ax + rq->bx), sz = 0.5f * (rq->az + rq->bz);
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                  0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
+                  0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
     const float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
     cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
     cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
+    if (rq->want_on) {   /* the eye the frame ships, ladder included: the bark is asked at THIS eye */
+        Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+        toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
+        cam[0] = tc.eye.x; cam[1] = tc.eye.y; cam[2] = tc.eye.z;
+    }
 }
 
 int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
@@ -499,10 +506,15 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
         float cam[3] = { rq->shot->cam[0], rq->shot->cam[1], rq->shot->cam[2] };
         float look[3] = { rq->shot->look[0], rq->shot->look[1], rq->shot->look[2] };
         toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                      0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, TOON_VIS_INS(rq), 0);
+                      0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
         float ex = sx + rx0 * cosf(best_az) - rz0 * sinf(best_az);
         float ez = sz + rx0 * sinf(best_az) + rz0 * cosf(best_az);
+        if (rq->want_on) {   /* the direction is measured toward the eye the frame ships, ladder included */
+            Cam tc = cam_make(v3(ex, cam[1], ez), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+            toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
+            ex = tc.eye.x; ez = tc.eye.z;
+        }
         /* the mark the offset is measured from is the protected body's own: A's mid-path mark, or B's look point */
         float mx = who_room == 1 ? rq->cx : 0.5f * (rq->ax + rq->bx);
         float mz = who_room == 1 ? rq->cz : 0.5f * (rq->az + rq->bz);

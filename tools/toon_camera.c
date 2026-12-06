@@ -55,6 +55,58 @@
 /* toon_camera -- the lens/head/placement solve, split out of toon_stage.c by the size gate (the stage TU was
    1050 lines). State the draw half needs (camera, placements, envelope values) returns through
    ToonStageCtx; the shot copy itself stays owned by toon_stage_frame and arrives by pointer. */
+/* THE SIZE LADDER, SHARED BY THE SHIP CAMERA AND THE SOLVER'S PROBE. It lived only in the frame path above,
+   after the solver had chosen its angle -- so the probe measured the pre-ladder camera while the shipped frame
+   got the ladder's eye move and re-aim on top: on why shot 12 the solver read 0.78 at u 1.00 for a frame that
+   shipped the man mostly out of frame left (0.15 measured), because the ladder pulled the eye and aimed past
+   him after the solve. One function, called at the same point in both paths (after the azimuth), so the number
+   the search optimises is the number the verdict measures. Callers guard on TOON_SHOT_WANT / rq.want_on exactly
+   as the inline block did; `want` is the authored frame fraction. (Defined here, declared in toon_vis.h, because
+   toon_vis.c is at the size limit.) */
+void toon_ladder_apply(Cam *c, const float look[3], float ax, float az, float want, float fov, int W, int H)
+{
+    if (want > 0.02f) {
+        for (int it = 0; it < 7; ++it) {
+            float fa = 0.0f;
+            if (!toon_framing_holds(c, ax, az, &fa)) break;
+            if (fabsf(fa - want) < 0.025f) break;
+            const float d = sqrtf((c->eye.x - ax) * (c->eye.x - ax) +
+                                  (c->eye.z - az) * (c->eye.z - az));
+            if (d < 0.10f) break;
+            float nd = d * (fa / want);          /* the fraction goes as 1/distance for a fixed subject */
+            if (nd > d + 2.0f) nd = d + 2.0f;
+            if (nd < d - 2.0f) nd = d - 2.0f;
+            if (nd < 0.55f) nd = 0.55f;             /* never inside the subject */
+            const float k = nd / d;
+            c->eye.x = ax + (c->eye.x - ax) * k;
+            c->eye.z = az + (c->eye.z - az) * k;
+            /* AIM HIGHER AS THE SHOT GETS TIGHTER: pulling the eye in to reach a close frame without lifting the
+               aim put the top of the man's head through the top edge. Wide shots sit low: aim 30 cm above the
+               chest. */
+            float aimy = look[1] + (want < 0.30f ? 0.30f : 0.0f);
+            if (want > 0.30f) {
+                float f2 = (want - 0.30f) / 0.35f;
+                if (f2 > 1.0f) f2 = 1.0f;
+                aimy = look[1] + (1.62f - look[1]) * f2;   /* 1.62, not 1.52: at 1.52 the hair still touched the top edge */
+            }
+            *c = cam_make(c->eye, v3(look[0], aimy, look[2]), fov, W, H);
+        }
+    }
+    /* THE AIM HAS TO BE APPLIED EVEN WHEN THE SIZE IS ALREADY RIGHT (the loop above exits on its first test when
+       the framing already matches the ask, and the aim was never recomputed -- proven by a byte-identical frame
+       after the change). Applied here, once, outside the loop. */
+    {
+        float ay = look[1];
+        if (want < 0.30f) ay = look[1] + 0.30f;
+        else {
+            float f2 = (want - 0.30f) / 0.35f;
+            if (f2 > 1.0f) f2 = 1.0f;
+            ay = look[1] + (1.62f - look[1]) * f2;
+        }
+        *c = cam_make(c->eye, v3(look[0], ay, look[2]), fov, W, H);
+    }
+}
+
 void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmFrame fr, float u, float t,
                        float cam[3], float look[3], int placeholder, float motion, int ins, int k)
 {
@@ -350,6 +402,11 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
             rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.motion = motion;
             rq.glow_gain = x->glow_gain;
+            rq.ins = ins;         /* carried to the probe: toon_vis.c never sees the script header (see toon_vis.h) */
+#ifdef TOON_SHOT_WANT
+            rq.want = sh->want;   /* the ladder the probe must reproduce (toon_ladder_apply) */
+            rq.want_on = 1;
+#endif
             if (getenv("WU_SHOTDBG"))
                 fprintf(stderr, "shot %d marks a(%.2f,%.2f) b(%.2f,%.2f) c(%.2f,%.2f) cam(%.2f,%.2f,%.2f)\n",
                         fr.shot, (double)sh->ax, (double)sh->az, (double)sh->bx, (double)sh->bz,
@@ -406,53 +463,11 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            0.60 landed at 0.47 and a 0.42 at 0.33, and a four-class ladder arrived as one medium shot. That is why every
            frame of this film looked the same. The guard's own measure is the truth, so close the loop on it: move the eye
            along the view ray until toon_framing_holds reports the size the beat asked for. Bounded to two metres either
-           side and stopped early when the guard refuses the shot outright. */
+           side and stopped early when the guard refuses the shot outright. Shared with the solver's probe
+           (toon_ladder_apply in toon_vis.c): the search must measure this camera, not the pre-ladder one -- why
+           shot 12 shipped a man out of frame left while the solver read 0.78. */
 #ifdef TOON_SHOT_WANT
-        if (sh->want > 0.02f) {
-            for (int it = 0; it < 7; ++it) {
-                float fa = 0.0f;
-                if (!toon_framing_holds(&x->c, sh->ax, sh->az, &fa)) break;
-                if (fabsf(fa - sh->want) < 0.025f) break;
-                const float d = sqrtf((x->c.eye.x - sh->ax) * (x->c.eye.x - sh->ax) +
-                                      (x->c.eye.z - sh->az) * (x->c.eye.z - sh->az));
-                if (d < 0.10f) break;
-                float nd = d * (fa / sh->want);          /* the fraction goes as 1/distance for a fixed subject */
-                if (nd > d + 2.0f) nd = d + 2.0f;
-                if (nd < d - 2.0f) nd = d - 2.0f;
-                if (nd < 0.55f) nd = 0.55f;             /* never inside the subject */
-                const float k = nd / d;
-                x->c.eye.x = sh->ax + (x->c.eye.x - sh->ax) * k;
-                x->c.eye.z = sh->az + (x->c.eye.z - sh->az) * k;
-                /* AIM HIGHER AS THE SHOT GETS TIGHTER. Pulling the eye in to reach a 0.60 frame without lifting the aim
-                   put the top of the man's head through the top edge -- a close-up of a chin. The authored look is a
-                   standing-eye point (about 0.98); a face shot wants the head (about 1.5), and the two blend in over the
-                   range where the ladder goes from medium to close. */
-                /* WIDE SHOTS SIT LOW IN FRAME. With the aim at standing-chest height the men landed in the top half and
-                   more than half the picture was empty asphalt. Raising the aim drops the subject down the frame, so a wide
-                   aims 30 cm above the chest. */
-                float aimy = look[1] + (sh->want < 0.30f ? 0.30f : 0.0f);
-                if (sh->want > 0.30f) {
-                    float f2 = (sh->want - 0.30f) / 0.35f;
-                    if (f2 > 1.0f) f2 = 1.0f;
-                    aimy = look[1] + (1.62f - look[1]) * f2;   /* 1.62, not 1.52: at 1.52 the hair still touched the top edge */
-                }
-                x->c = cam_make(x->c.eye, v3(look[0], aimy, look[2]), sh->fov, x->RW, x->RH);
-            }
-        }
-        /* THE AIM HAS TO BE APPLIED EVEN WHEN THE SIZE IS ALREADY RIGHT. It was computed inside the size loop, and that
-           loop exits on its first test when the framing already matches the ask -- so on every wide shot, where the size
-           lands without correction, the aim was never recomputed and the men stayed pinned to the top of the frame. Proven
-           by a byte-identical frame after the change. Applied here, once, outside the loop. */
-        {
-            float ay = look[1];
-            if (sh->want < 0.30f) ay = look[1] + 0.30f;
-            else {
-                float f2 = (sh->want - 0.30f) / 0.35f;
-                if (f2 > 1.0f) f2 = 1.0f;
-                ay = look[1] + (1.62f - look[1]) * f2;
-            }
-            x->c = cam_make(x->c.eye, v3(look[0], ay, look[2]), sh->fov, x->RW, x->RH);
-        }
+        toon_ladder_apply(&x->c, look, sh->ax, sh->az, sh->want, sh->fov, x->RW, x->RH);
 #endif
         /* THE LAST WRITER WINS, SO THE HEAD SOLVE GOES LAST. Everything above rebuilds the lens: the guard's swing, the
            stand's back-off, and finally the size ladder's re-aim at 0.30-0.65 of frame -- which, on a close-up, aims at

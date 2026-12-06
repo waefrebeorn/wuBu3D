@@ -191,6 +191,8 @@ int  film_event_add(WuFilm *f, float t, int kind, float gain);
 int  film_event_count(const WuFilm *f);
 /* Read event i (0-based, in time order). Returns 1 on success. */
 int  film_event_get(const WuFilm *f, int i, float *t, int *kind, float *gain);
+int  film_event_set_pos(WuFilm *f, int i, float x, float y, float z);
+int  film_event_get_pos(const WuFilm *f, int i, float *x, float *y, float *z);
 
 typedef struct {
     int   shot;           /* live shot index, or -1 outside the film */
