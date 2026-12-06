@@ -18,6 +18,16 @@ typedef struct {
     float att;       /* inverse-square attenuation, 1 m reference, floored */
 } WuPlace;
 
+/* A SPACE IS A PLACE YOU CAN BE INSIDE OF. The world is not one coordinate system with objects in it; it is spaces
+   nested in spaces - a foot in a body, a body in a bus, a bus on a street - and each level is one rotation and one
+   translation away from its parent. That is why it costs nothing: composing a child position into the listener's frame is
+   a rotate and an add, per event, per block. yaw_deg turns clockwise seen from above (+90 faces +X). */
+typedef struct {
+    float x, y, z;    /* the space's origin, in its parent's frame */
+    float yaw_deg;
+} WuSpace;
+
 WuPlace wu_place_from(float x, float y, float z);
+WuPlace wu_place_in(const WuSpace *space, float x, float y, float z);
 
 #endif

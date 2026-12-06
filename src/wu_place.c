@@ -36,3 +36,17 @@ WuPlace wu_place_from(float x, float y, float z)
     p.att = att;
     return p;
 }
+
+/* Compose a child position into the listener's frame through ONE parent space. Two rotations and two adds; nest by
+   calling again with the result's parent. A footstep in a bus on a street is the same arithmetic twice. */
+WuPlace wu_place_in(const WuSpace *space, float x, float y, float z)
+{
+    if (!space) return wu_place_from(x, y, z);
+    float r = space->yaw_deg * (WU_PI / 180.0f);
+    float c = cosf(r), s = sinf(r);
+    /* clockwise-positive yaw: a child straight ahead (-Z) lands on +X when the parent faces +90 */
+    float wx = space->x + (x * c - z * s);
+    float wz = space->z + (x * s + z * c);
+    float wy = space->y + y;
+    return wu_place_from(wx, wy, wz);
+}

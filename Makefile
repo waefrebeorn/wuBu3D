@@ -558,7 +558,7 @@ film2: $(OBJS)
 twobit: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Itools -DTOON_SCRIPT_FILE='"twobit_script.h"' -o twobit $(TOONSRC) tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c \
 	      tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_gait.c \
-	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) -lm
+	      tools/film_framing.c tools/film_shadow.c $(SHIP_OBJS) src/www/*.c -lm
 
 # film4: the standard-gauge explainer — the myth is the hook, the mechanism is the film.
 .PHONY: film4

@@ -1,7 +1,9 @@
 #include <stdio.h>
 /* wu_film — see wu_film.h. */
+#include <math.h>
 #include "wu_film.h"
 #include "wu_place.h"
+#include "www/wb_atmos.h"
 #include "wu_sfx.h"
 #include "wu_sfx_sample.h"
 #include "wu_cut.h"
@@ -361,6 +363,8 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
         loaded = 1;
     }
     static float tmp[SFX_SAMPLE_RATE * 2];
+    static float stL[SFX_SAMPLE_RATE * 2], stR[SFX_SAMPLE_RATE * 2];
+    static wb_atmos *atm = NULL;
     SfxSeed var; sfx_seed_init(&var, 0x5eed5eedu);
     int mixed = 0;
     for (int i = 0; i < nev; ++i) {
@@ -376,7 +380,6 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
         film_event_get_pos(f, i, &ex, &ey, &ez);
         WuPlace pl = wu_place_from(ex, ey, ez);
         at += (int)(pl.delay_ms * 0.001f * sr + 0.5f);
-        g *= pl.att;
         if (at >= n) continue;
         int rate = (int)sr;
         int got = 0;
@@ -401,7 +404,23 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
             break;
         }
         float kg = g * sfx_db_to_gain(SFX_LVL_WORLD);
-        for (int j = 0; j < got && at + j < n; ++j) { l[at + j] += tmp[j] * kg; r[at + j] += tmp[j] * kg; }
+        /* THE LAST JOIN: the event is now placed, not merely timed. Its world position becomes azimuth and elevation and
+           the take runs through the binaural stage, so a footstep on the left of frame arrives on the left of the head,
+           with the interaural delay, the frequency-dependent shadow and the moving pinna notch that the research set.
+           The distance is handed over rather than pre-applied, because the stage owns the 1/r^2 law and applying it twice
+           would double-count it. Reverb amount is the street, not the concert hall. */
+        float elev = atan2f(ey, sqrtf(ex * ex + ez * ez)) * (180.0f / 3.14159265f);
+        if (!atm) {
+            atm = wb_atmos_create((uint32_t)sr);
+            if (atm) { wb_atmos_set_binaural(atm, 1); wb_atmos_set_room(atm, 0.15f, 12.0f); }
+        }
+        if (atm && got > 0) {
+            wb_atmos_set_position(atm, pl.az_deg, elev, pl.dist_m);
+            wb_atmos_process(atm, tmp, stL, stR, (uint32_t)got);
+            for (int j = 0; j < got && at + j < n; ++j) { l[at + j] += stL[j] * kg; r[at + j] += stR[j] * kg; }
+        } else {
+            for (int j = 0; j < got && at + j < n; ++j) { l[at + j] += tmp[j] * kg; r[at + j] += tmp[j] * kg; }
+        }
         ++mixed;
     }
     return mixed;
