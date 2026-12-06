@@ -485,7 +485,13 @@ int main(int argc, char **argv)
                    mark could mean was "where he walks to", so a shot that put two people in a room walked the lead into
                    the neighbour and drew nobody. */
                 const int two = film_cast2_fill(&dr, sh.pose_b, sh.bx, sh.bz, sh.byaw, cast2);
-                dr.cast_walk = two ? 0 : ((cast != NULL) && (has_target || set_now == WU_SET_WOODS));
+                /* THE TWO-HANDER HAD NO WALK AT ALL, AND THAT IS WHY EVERY SHOT IN twobit STANDS STILL. This line used to
+                   read `two ? 0 : ...`, so the moment a film had a second body - which is the whole point of a two-hander -
+                   the gait was switched off for the lead as well, and a beat that says "he walks to the kerb" was rendered
+                   as a man standing at a different position. The pair is drawn by two independent bodies (cast and cast2),
+                   so nothing about the second body forces the lead to hold; the lead walks whenever the shot gives him a
+                   target to walk to. */
+                dr.cast_walk = (cast != NULL) && (has_target || set_now == WU_SET_WOODS);
             }
             dr.stage = place;
             dr.frame = fr.frame;
