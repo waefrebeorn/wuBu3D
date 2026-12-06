@@ -22,10 +22,8 @@ int main(void)
 {
     wb_audio_init(&a, R);
     printf("www positional audio at %d Hz\n", R);
-    run("centre", 0.0f);
-    run("hard right", 90.0f);
-    run("hard left", -90.0f);
-    run("behind", 180.0f);
+    float sweep[] = { 0.0f, 45.0f, 90.0f, 135.0f, 180.0f, -135.0f, -90.0f, -45.0f };
+    for (unsigned i = 0; i < sizeof sweep / sizeof sweep[0]; ++i) run("sweep", sweep[i]);
     printf("emitted %llu  dropped %llu  active %d\n",
            (unsigned long long)wb_audio_emitted(&a), (unsigned long long)wb_audio_dropped(&a), wb_audio_active(&a));
     /* the voice cap is a real behaviour, not a hope: fire more than WB_AUDIO_MAX_VOICES at once */
