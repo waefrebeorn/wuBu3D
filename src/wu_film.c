@@ -1,6 +1,7 @@
 #include <stdio.h>
 /* wu_film — see wu_film.h. */
 #include "wu_film.h"
+#include "wu_place.h"
 #include "wu_sfx.h"
 #include "wu_sfx_sample.h"
 #include "wu_cut.h"
@@ -60,10 +61,27 @@ int film_event_add(WuFilm *f, float t, int kind, float gain)
     f->ev[i].t = t;
     f->ev[i].kind = kind;
     f->ev[i].gain = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+    f->ev[i].x = f->ev[i].y = f->ev[i].z = 0.0f;
     return f->nev++;
 }
 
 int film_event_count(const WuFilm *f) { return f ? f->nev : 0; }
+
+int film_event_set_pos(WuFilm *f, int i, float x, float y, float z)
+{
+    if (!f || i < 0 || i >= f->nev) return 0;
+    f->ev[i].x = x; f->ev[i].y = y; f->ev[i].z = z;
+    return 1;
+}
+
+int film_event_get_pos(const WuFilm *f, int i, float *x, float *y, float *z)
+{
+    if (!f || i < 0 || i >= f->nev) return 0;
+    if (x) *x = f->ev[i].x;
+    if (y) *y = f->ev[i].y;
+    if (z) *z = f->ev[i].z;
+    return 1;
+}
 
 int film_event_get(const WuFilm *f, int i, float *t, int *kind, float *gain)
 {
@@ -350,6 +368,16 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
         if (!film_event_get(f, i, &t, &kind, &g)) continue;
         int at = (int)(t * sr + 0.5f);
         if (at < 0 || at >= n) continue;
+        /* THE SOUND TAKES TIME TO ARRIVE, and the event carries where it happened. 2.9 ms per metre at 343 m/s: a door on
+           the far side of an eight metre gap lands 23 ms after the frame that opened it, and an inverse-square loss rides
+           with it. Both are what makes a distant thing sound distant before its level does. Panning stays with the
+           binaural stage, which already owns the ear maths. */
+        float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+        film_event_get_pos(f, i, &ex, &ey, &ez);
+        WuPlace pl = wu_place_from(ex, ey, ez);
+        at += (int)(pl.delay_ms * 0.001f * sr + 0.5f);
+        g *= pl.att;
+        if (at >= n) continue;
         int rate = (int)sr;
         int got = 0;
         unsigned int which = (unsigned int)i;

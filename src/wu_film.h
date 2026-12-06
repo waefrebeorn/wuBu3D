@@ -168,6 +168,8 @@ typedef struct {
     float t;              /* seconds on the film's clock */
     int   kind;           /* WU_EV_* */
     float gain;           /* 0..1, relative to the pool's own level */
+    float x, y, z;        /* WHERE it happened, metres, listener at the origin facing -Z. Zero means the listener's own
+                             feet, which is what every event was before this field existed. */
 } WuEvent;
 
 #define WU_EVENT_CAP 256
