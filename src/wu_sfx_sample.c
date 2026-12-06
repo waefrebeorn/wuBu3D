@@ -12,6 +12,11 @@
  *
  * C11. No dependencies beyond stdio.
  */
+/* strtok_r IS NOT DECLARED BY <string.h> IN STRICT C11. Without a POSIX feature level the compiler meets the name inside
+   a statement, decides it is an implicitly declared function returning int, and reports "initialization of char * from
+   int makes pointer from integer" - which is exactly how filmsay.c sat failing the build behind a pointer that looked
+   fine. Same fix, same reason. */
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
