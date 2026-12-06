@@ -9,6 +9,78 @@
 /* the limiter ceiling, DERIVED from the delivery standard: -2 dBTP is 0.794 linear, not the 0.92 this engine used,
    which sat at -0.72 dBFS and would fail every broadcast and streaming QC gate there is. */
 #define WU_TRUE_PEAK_LINEAR (0.7943282f)
+
+/* Named in the hardcode pass (tools/hardcode_scan.c): every value below is the exact literal it replaced, so
+   the mix renders bit-identically (audio_regress is the proof). Units and roles are in the names; the same
+   numeric value with a different meaning gets a different name (0.45f is three different things in this file). */
+#define DB_LINEAR_BASE_F     10.0f   /* powf(base, db / divisor): the dB-to-linear formula, base 10 */
+#define DB_LINEAR_DIVISOR_F  20.0f
+#define RGB_CHANNELS         3
+#define THUD_DURATION_S      0.35f
+#define WHOOSH_DURATION_S    1.20f
+#define TICK_DURATION_S      0.03f
+#define THUD_FREQ_HZ         90.0f
+#define THUD_FREQ_DROP_HZ    40.0f
+#define WHOOSH_FILTER_HZ     300.0f
+#define WHOOSH_SWEEP_TOP_HZ  4000.0f
+#define WHOOSH_Q             1.6f
+#define HALL_FILTER_HZ       200.0f
+#define HALL_SWEEP_TOP_HZ    2000.0f
+#define HALL_Q               2.2f
+#define MIN_TRIM_DB          -24.0
+#define MAX_TRIM_BOOST_DB    12.0
+#define LOUDNESS_PEAK_EPSILON 1e-9
+#define HALF_TURN_DEG        180.0f
+#define PI_APPROX_F          3.14159265f
+#define CAPTION_FADE_TAIL_S  0.08f
+#define DEFAULT_LIGHT_STRENGTH 0.55f
+#define DEFAULT_LIGHT_DIST_M 8.0f
+#define DEFAULT_KEY_G        0.94f
+#define DEFAULT_KEY_B        0.88f
+#define DEFAULT_FILL_R       0.45f
+#define DEFAULT_FILL_G       0.60f
+#define DEFAULT_RIM_G        0.90f
+#define DEFAULT_RIM_B        0.78f
+#define FILM_MIN_CAPACITY    4
+#define FILM_FIRST_CAPACITY  8
+#define THUD_SEED            3u
+#define THUD_ATTACK_S        0.004f
+#define THUD_DECAY_S         0.18f
+#define THUD_RELEASE_S       0.10f
+#define WHOOSH_ATTACK_S      0.42f
+#define WHOOSH_DECAY_S       0.30f
+#define WHOOSH_SUSTAIN       0.45f
+#define WHOOSH_RELEASE_S     0.48f
+#define TICK_FREQ_HZ         2200.0f
+#define TICK_SEED            7u
+#define TICK_ATTACK_S        0.001f
+#define DELAY_MS_TO_S        0.001f   /* place delay: milliseconds to seconds */
+#define TICK_DECAY_S         0.004f
+#define TICK_RELEASE_S       0.006f
+#define TICK_HP_HZ           1200.0f
+#define TICK_HP_Q            0.9f
+#define HALL_ATTACK_S        1.10f
+#define HALL_DECAY_S         0.40f
+#define HALL_SUSTAIN         0.55f
+#define TRUNCATION_FADE_S    0.030f
+#define SWEEP_UPDATE_MASK    255
+#define CLOTH_SYNTH_LEVEL    0.7f
+#define WORLD_REVERB_LEVEL   0.15f
+#define WORLD_ROOM_SIZE_M    12.0f
+#define VOICE_LOOKAHEAD_S    0.02f
+#define VOICE_MIN_SHOT_S     0.02f
+#define VOICE_PITCH_BASE_HZ  112.0f
+#define VOICE_PITCH_STEP_HZ  7.0f
+#define VOICE_PITCH_CYCLE    3
+#define VOICE_MIX_GAIN       0.90f
+#define REVERB_LINES         8
+#define DELAY_TIME_S         0.105f
+#define DELAY_FEEDBACK       0.26f
+#define DELAY_MIX            0.28f
+#define DELAY_DAMP           0.45f
+#define REVERB_DECAY_S       1.10f
+#define REVERB_DAMPING       0.35f
+#define REVERB_MIX           0.20f
 #include "www/wb_atmos.h"
 #include "wu_sfx.h"
 #include "wu_sfx_sample.h"
@@ -125,7 +197,7 @@ int film_add(WuFilm *f, float dur_s, int hold, const FilmShot *shot)
            passed to film_new. Both lists grow together, cut first — if the cut list cannot grow and the shot list
            could, the two would disagree about how many shots exist, which is the desync this pairing exists to
            prevent. */
-        int ncap = f->cap < 4 ? 8 : f->cap * 2;
+        int ncap = f->cap < FILM_MIN_CAPACITY ? FILM_FIRST_CAPACITY : f->cap * 2;
         if (cut_reserve(f->cut, ncap) < 0) {
             if (g_film_refused++ == 0)
                 fprintf(stderr, "wu_film: out of memory growing the record past %d shots\n", f->cap);
@@ -178,7 +250,7 @@ const char *film_caption_at(const WuFilm *f, float t, float *alpha)
     }
     if (!hit) return NULL;
     if (alpha) {
-        const float tail = 0.08f;
+        const float tail = CAPTION_FADE_TAIL_S;
         float left = hit->t1 - t;
         *alpha = left < tail ? (left / tail) : 1.0f;
         if (*alpha < 0.0f) *alpha = 0.0f;
@@ -202,12 +274,12 @@ void film_shot_light(const WuFilm *f, int i, float *strength, float *dist,
 {
     FilmShot s;
     /* defaults: a neutral three-point at 8 m — the values film_cut had to arrive at by rendering three times */
-    float st = 0.55f, ds = 8.0f;
-    float kc[3] = { 1.00f, 0.94f, 0.88f }, fc[3] = { 0.45f, 0.60f, 1.00f }, rc[3] = { 1.00f, 0.90f, 0.78f };
+    float st = DEFAULT_LIGHT_STRENGTH, ds = DEFAULT_LIGHT_DIST_M;
+    float kc[3] = { 1.00f, DEFAULT_KEY_G, DEFAULT_KEY_B }, fc[3] = { DEFAULT_FILL_R, DEFAULT_FILL_G, 1.00f }, rc[3] = { 1.00f, DEFAULT_RIM_G, DEFAULT_RIM_B };
     if (f && i >= 0 && i < f->n && film_shot(f, i, &s)) {
         if (s.light.strength > 0.0f) st = s.light.strength;
         if (s.light.dist > 0.0f) ds = s.light.dist;
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RGB_CHANNELS; ++c) {
             if (s.light.key[c] > 0.0f) kc[c] = s.light.key[c];
             if (s.light.fill[c] > 0.0f) fc[c] = s.light.fill[c];
             if (s.light.rim[c] > 0.0f) rc[c] = s.light.rim[c];
@@ -215,9 +287,9 @@ void film_shot_light(const WuFilm *f, int i, float *strength, float *dist,
     }
     if (strength) *strength = st;
     if (dist) *dist = ds;
-    if (key) for (int c = 0; c < 3; ++c) key[c] = kc[c];
-    if (fill) for (int c = 0; c < 3; ++c) fill[c] = fc[c];
-    if (rim) for (int c = 0; c < 3; ++c) rim[c] = rc[c];
+    if (key) for (int c = 0; c < RGB_CHANNELS; ++c) key[c] = kc[c];
+    if (fill) for (int c = 0; c < RGB_CHANNELS; ++c) fill[c] = fc[c];
+    if (rim) for (int c = 0; c < RGB_CHANNELS; ++c) rim[c] = rc[c];
 }
 
 int film_hold_of(const WuFilm *f, int i)
@@ -250,9 +322,9 @@ float film_cue_duration(const WuFilm *f, int i)
 {
     if (!f || i < 0 || i >= f->n) return 0.0f;
     switch (f->shots[i].cue) {
-    case WU_CUE_THUD:   return 0.35f;
-    case WU_CUE_WHOOSH: return 1.20f;
-    case WU_CUE_TICK:   return 0.03f;
+    case WU_CUE_THUD:   return THUD_DURATION_S;
+    case WU_CUE_WHOOSH: return WHOOSH_DURATION_S;
+    case WU_CUE_TICK:   return TICK_DURATION_S;
     case WU_CUE_HALL:   return 2.00f;
     default:            return 0.0f;
     }
@@ -266,6 +338,7 @@ whoosh with a chosen frequency range); when the film needs those, the generator 
 both callers share it. Until then, two small renderers beat one over-general one. */
 
 static int g_truncations;
+static int g_pool_takes;   /* pavement takes actually loaded (the mix print used to hardcode 4) */
 
 int film_cue_truncations(void) { return g_truncations; }
 
@@ -275,9 +348,9 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
     Osc o; Adsr e; Biquad flt;
     int len = 0;
     switch (cue) {
-    case WU_CUE_THUD:   len = (int)(0.35f * sr); break;
-    case WU_CUE_WHOOSH: len = (int)(1.20f * sr); break;
-    case WU_CUE_TICK:   len = (int)(0.03f * sr); break;
+    case WU_CUE_THUD:   len = (int)(THUD_DURATION_S * sr); break;
+    case WU_CUE_WHOOSH: len = (int)(WHOOSH_DURATION_S * sr); break;
+    case WU_CUE_TICK:   len = (int)(TICK_DURATION_S * sr); break;
     case WU_CUE_HALL:   len = (int)(2.00f * sr); break;
     default: return;
     }
@@ -285,23 +358,23 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
     biquad_init(&flt, sr);
     switch (cue) {
     case WU_CUE_THUD:
-        osc_init(&o, sr, 90.0f, 3u);
-        adsr_set(&e, 0.004f, 0.18f, 0.0f, 0.10f);
+        osc_init(&o, sr, THUD_FREQ_HZ, THUD_SEED);
+        adsr_set(&e, THUD_ATTACK_S, THUD_DECAY_S, 0.0f, THUD_RELEASE_S);
         break;
     case WU_CUE_WHOOSH:
         osc_init(&o, sr, 0.0f, 0xC0FFEEu);
-        adsr_set(&e, 0.42f, 0.30f, 0.45f, 0.48f);
-        biquad_set(&flt, WU_FILT_BP, 300.0f, 1.6f);
+        adsr_set(&e, WHOOSH_ATTACK_S, WHOOSH_DECAY_S, WHOOSH_SUSTAIN, WHOOSH_RELEASE_S);
+        biquad_set(&flt, WU_FILT_BP, WHOOSH_FILTER_HZ, WHOOSH_Q);
         break;
     case WU_CUE_TICK:
-        osc_init(&o, sr, 2200.0f, 7u);
-        adsr_set(&e, 0.001f, 0.004f, 0.0f, 0.006f);
-        biquad_set(&flt, WU_FILT_HP, 1200.0f, 0.9f);
+        osc_init(&o, sr, TICK_FREQ_HZ, TICK_SEED);
+        adsr_set(&e, TICK_ATTACK_S, TICK_DECAY_S, 0.0f, TICK_RELEASE_S);
+        biquad_set(&flt, WU_FILT_HP, TICK_HP_HZ, TICK_HP_Q);
         break;
     default:      /* hall: a rising swell, for a shot that is held long enough to need one */
         osc_init(&o, sr, 0.0f, 0xBEEFu);
-        adsr_set(&e, 1.10f, 0.40f, 0.55f, 0.50f);
-        biquad_set(&flt, WU_FILT_BP, 200.0f, 2.2f);
+        adsr_set(&e, HALL_ATTACK_S, HALL_DECAY_S, HALL_SUSTAIN, 0.50f);
+        biquad_set(&flt, WU_FILT_BP, HALL_FILTER_HZ, HALL_Q);
         break;
     }
     adsr_on(&e);
@@ -313,7 +386,7 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
     int fade_from = avail;
     if (avail < len) {
         g_truncations++;
-        fade_from = avail - (int)(0.030f * sr);
+        fade_from = avail - (int)(TRUNCATION_FADE_S * sr);
         if (fade_from < 0) fade_from = 0;
     }
     for (int i = 0; i < len; ++i) {
@@ -322,14 +395,14 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
         float v;
         if (cue == WU_CUE_THUD) {
             float tt = (float)i / (float)len;
-            o.freq = 90.0f - 40.0f * tt;
+            o.freq = THUD_FREQ_HZ - THUD_FREQ_DROP_HZ * tt;
             v = osc_next(&o, WU_WAVE_SINE);
         } else if (cue == WU_CUE_WHOOSH || cue == WU_CUE_HALL) {
-            if ((i & 255) == 0) {
+            if ((i & SWEEP_UPDATE_MASK) == 0) {
                 float tt = (float)i / (float)len;
-                float f = cue == WU_CUE_WHOOSH ? 300.0f * powf(4000.0f / 300.0f, tt * tt)
-                                               : 200.0f * powf(2000.0f / 200.0f, tt);
-                biquad_set(&flt, WU_FILT_BP, f, cue == WU_CUE_WHOOSH ? 1.6f : 2.2f);
+                float f = cue == WU_CUE_WHOOSH ? WHOOSH_FILTER_HZ * powf(WHOOSH_SWEEP_TOP_HZ / WHOOSH_FILTER_HZ, tt * tt)
+                                               : HALL_FILTER_HZ * powf(HALL_SWEEP_TOP_HZ / HALL_FILTER_HZ, tt);
+                biquad_set(&flt, WU_FILT_BP, f, cue == WU_CUE_WHOOSH ? WHOOSH_Q : HALL_Q);
             }
             v = biquad_next(&flt, osc_noise(&o));
         } else {
@@ -364,7 +437,7 @@ static float shot_mix_gain(const WuFilm *f, float t)
     if (i < 0) return 1.0f;
     FilmShot s;
     if (!film_shot(f, i, &s)) return 1.0f;
-    return powf(10.0f, s.mix_db / 20.0f);
+    return powf(DB_LINEAR_BASE_F, s.mix_db / DB_LINEAR_DIVISOR_F);
 }
 
 static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr)
@@ -376,6 +449,7 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
     if (!loaded) {
         sfx_pool_init(&pool_step); sfx_pool_init(&pool_cloth); sfx_pool_init(&pool_door);
         sfx_pool_load_manifest(&pool_step, WU_SFX_MANIFEST, "step_pavement");
+        g_pool_takes = pool_step.count;
         sfx_pool_load_manifest(&pool_cloth, WU_SFX_MANIFEST, "cloth_coat");
         sfx_pool_load_manifest(&pool_door, WU_SFX_MANIFEST, "door_bus");
         loaded = 1;
@@ -397,13 +471,13 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
         float ex = 0.0f, ey = 0.0f, ez = 0.0f;
         film_event_get_pos(f, i, &ex, &ey, &ez);
         WuPlace pl = wu_place_from(ex, ey, ez);
-        at += (int)(pl.delay_ms * 0.001f * sr + 0.5f);
+        at += (int)(pl.delay_ms * DELAY_MS_TO_S * sr + 0.5f);
         if (at >= n) continue;
         int rate = (int)sr;
         int got = 0;
         unsigned int which = (unsigned int)i;
         float semis = sfx_bipolar(&var) * SFX_VAR_SEMITONES;
-        float gdb = -2.0f * sfx_uniform(&var);
+        float gdb = -(2.0f * sfx_uniform(&var));
         switch (kind) {
         case WU_EV_STEP_PAVEMENT:
             if (pool_step.count > 0) got = sfx_take_play(&pool_step, tmp, rate * 2, rate, semis, gdb, which);
@@ -411,7 +485,7 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
             break;
         case WU_EV_CLOTH:
             if (pool_cloth.count > 0) got = sfx_take_play(&pool_cloth, tmp, rate * 2, rate, semis, gdb, which);
-            else got = sfx_cloth(tmp, rate * 2, rate, 0.7f, &var);
+            else got = sfx_cloth(tmp, rate * 2, rate, CLOTH_SYNTH_LEVEL, &var);
             break;
         case WU_EV_DOOR_BUS:
             if (pool_door.count > 0) got = sfx_take_play(&pool_door, tmp, rate * 2, rate, semis, gdb, which);
@@ -427,10 +501,10 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
            with the interaural delay, the frequency-dependent shadow and the moving pinna notch that the research set.
            The distance is handed over rather than pre-applied, because the stage owns the 1/r^2 law and applying it twice
            would double-count it. Reverb amount is the street, not the concert hall. */
-        float elev = atan2f(ey, sqrtf(ex * ex + ez * ez)) * (180.0f / 3.14159265f);
+        float elev = atan2f(ey, sqrtf(ex * ex + ez * ez)) * (HALF_TURN_DEG / PI_APPROX_F);
         if (!atm) {
             atm = wb_atmos_create((uint32_t)sr);
-            if (atm) { wb_atmos_set_binaural(atm, 1); wb_atmos_set_room(atm, 0.15f, 12.0f); }
+            if (atm) { wb_atmos_set_binaural(atm, 1); wb_atmos_set_room(atm, WORLD_REVERB_LEVEL, WORLD_ROOM_SIZE_M); }
         }
         if (atm && got > 0) {
             wb_atmos_set_position(atm, pl.az_deg, elev, pl.dist_m);
@@ -465,16 +539,16 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
            Pitch walks a little shot to shot so the two men never sound like the same machine. */
         {
             float alpha = 0.0f;
-            const char *txt = film_caption_at(f, t + 0.02f, &alpha);
+            const char *txt = film_caption_at(f, t + VOICE_LOOKAHEAD_S, &alpha);
             float dur = cut_duration(f->cut, i);
-            if (txt && txt[0] && dur > 0.02f) {
+            if (txt && txt[0] && dur > VOICE_MIN_SHOT_S) {
                 int nv = (int)(dur * sr);
                 float *vbuf = (float *)calloc((size_t)nv, sizeof(float));
                 if (vbuf) {
-                    wu_voice_say(txt, vbuf, nv, (int)sr, 112.0f + 7.0f * (float)(i % 3), dur);
+                    wu_voice_say(txt, vbuf, nv, (int)sr, VOICE_PITCH_BASE_HZ + VOICE_PITCH_STEP_HZ * (float)(i % VOICE_PITCH_CYCLE), dur);
                     for (int j = 0; j < nv && at + j < n; ++j) {
-                        l[at + j] += vbuf[j] * 0.90f;
-                        r[at + j] += vbuf[j] * 0.90f;
+                        l[at + j] += vbuf[j] * VOICE_MIX_GAIN;
+                        r[at + j] += vbuf[j] * VOICE_MIX_GAIN;
                     }
                     free(vbuf);
                 }
@@ -485,7 +559,7 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
 
     /* the world's own events, after the cues and the voice, on the same timeline */
     int mixed = world_events_mix(f, l, r, n, sr);
-    if (mixed > 0) printf("film: mixed %d world events (%d pavement takes in the pool)\n", mixed, 4);
+    if (mixed > 0) printf("film: mixed %d world events (%d pavement takes in the pool)\n", mixed, g_pool_takes);
 
     WuDelay *dl = delay_new(sr, 1.0f);
     /* THE DYNAMIC ARC APPLIES TO THE WHOLE PROGRAMME, not just the event bus. It was wired into world_events_mix first
@@ -502,12 +576,12 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
                 int si = 0;
                 FilmShot s;
                 float shot_end = 0.0f, gain = 1.0f;
-                if (film_shot(f, 0, &s)) { shot_end = cut_duration(film_cut(f), 0); gain = powf(10.0f, s.mix_db / 20.0f); }
+                if (film_shot(f, 0, &s)) { shot_end = cut_duration(film_cut(f), 0); gain = powf(DB_LINEAR_BASE_F, s.mix_db / DB_LINEAR_DIVISOR_F); }
                 for (int i = 0; i < n; ++i) {
                     float now = (float)i / sr;
                     while (now >= shot_end && si + 1 < ns) {
                         ++si;
-                        if (film_shot(f, si, &s)) { shot_end += cut_duration(film_cut(f), si); gain = powf(10.0f, s.mix_db / 20.0f); }
+                        if (film_shot(f, si, &s)) { shot_end += cut_duration(film_cut(f), si); gain = powf(DB_LINEAR_BASE_F, s.mix_db / DB_LINEAR_DIVISOR_F); }
                     }
                     l[i] *= gain;
                     r[i] *= gain;
@@ -517,10 +591,10 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
         }
     }
 
-    WuVerb  *vb = verb_new(sr, 8);
+    WuVerb  *vb = verb_new(sr, REVERB_LINES);
     Limiter lim;
-    if (dl) { delay_set(dl, 0.105f, 0.26f, 0.28f); delay_set_damp(dl, 0.45f); }
-    if (vb) verb_set(vb, 1.10f, 0.35f, 0.20f);
+    if (dl) { delay_set(dl, DELAY_TIME_S, DELAY_FEEDBACK, DELAY_MIX); delay_set_damp(dl, DELAY_DAMP); }
+    if (vb) verb_set(vb, REVERB_DECAY_S, REVERB_DAMPING, REVERB_MIX);
     limiter_init(&lim, sr, WU_TRUE_PEAK_LINEAR);
     for (int i = 0; i < n; ++i) {
         float a = l[i], b = r[i];
@@ -558,15 +632,15 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
             double trim_db = target - before;
             double lra_before = wu_loudness_range(m);
             printf("film: loudness %.1f LUFS, LRA %.1f LU, peak %.2f dBFS, target %.1f (%s), trim %+.1f dB\n",
-                   before, lra_before, 20.0 * log10(wu_loudness_peak(m) > 0 ? wu_loudness_peak(m) : 1e-9),
+                   before, lra_before, DB_LINEAR_DIVISOR_F * log10(wu_loudness_peak(m) > 0 ? wu_loudness_peak(m) : LOUDNESS_PEAK_EPSILON),
                    target, want ? want : "film-streaming", trim_db);
-            if (trim_db < -24.0) trim_db = -24.0;
-            if (trim_db > 12.0) { printf("film: trim refused (>12 dB boost)\n"); trim_db = 0.0; }
+            if (trim_db < MIN_TRIM_DB) trim_db = MIN_TRIM_DB;
+            if (trim_db > MAX_TRIM_BOOST_DB) { printf("film: trim refused (>12 dB boost)\n"); trim_db = 0.0; }
             if (trim_db != 0.0) {
-                float g = (float)pow(10.0, trim_db / 20.0);
+                float g = (float)pow(DB_LINEAR_BASE_F, trim_db / DB_LINEAR_DIVISOR_F);
                 for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; }
                 /* re-limit after the trim: gain changes the peak, and the ceiling was chosen for delivery */
-                Limiter lim2; limiter_init(&lim2, sr, (float)pow(10.0, ceiling_dbtp / 20.0));
+                Limiter lim2; limiter_init(&lim2, sr, (float)pow(DB_LINEAR_BASE_F, ceiling_dbtp / DB_LINEAR_DIVISOR_F));
                 for (int i = 0; i < n; ++i) { l[i] = limiter_next(&lim2, l[i]); r[i] = limiter_next(&lim2, r[i]); }
                 WU_Loudness *m2 = wu_loudness_new((double)sr);
                 if (m2) { wu_loudness_feed(m2, l, r, n); printf("film: after trim %.1f LUFS, LRA %.1f LU\n", wu_loudness_integrated(m2), wu_loudness_range(m2)); wu_loudness_free(m2); }

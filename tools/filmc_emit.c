@@ -344,10 +344,22 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
     if (nw > 0) {
         fprintf(o, "static const ToonCaption TOON_WORD[%d] = {\n", nw);
         for (int i = 0; i < f->nbeats; ++i)
-            for (int k = 0; k < f->beats[i].nwords; ++k)
-                fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", f->beats[i].words[k].w,
-                        (f->beats[i].t0 + f->beats[i].words[k].t0) * cap_scale,
-                        (f->beats[i].t0 + f->beats[i].words[k].t1) * cap_scale);
+            for (int k = 0; k < f->beats[i].nwords; ++k) {
+                double wt0 = (f->beats[i].t0 + f->beats[i].words[k].t0) * cap_scale;
+                double wt1 = (f->beats[i].t0 + f->beats[i].words[k].t1) * cap_scale;
+                /* WORD WINDOWS MUST NOT OVERLAP THEIR SUCCESSOR. The sidecar timings do not overlap, but a beat's
+                   offset plus the document/voice scale can push one word's end past the next word's start (twobit
+                   had five, up to 0.25 s), which puts two words on screen in one window and fails script_check.
+                   The window is a display interval, so clamp its end to the next word's start - across beats too -
+                   without touching the timings themselves. */
+                double next = 1e30;
+                if (k + 1 < f->beats[i].nwords)
+                    next = (f->beats[i].t0 + f->beats[i].words[k + 1].t0) * cap_scale;
+                else if (i + 1 < f->nbeats && f->beats[i + 1].nwords > 0)
+                    next = (f->beats[i + 1].t0 + f->beats[i + 1].words[0].t0) * cap_scale;
+                if (wt1 > next && next > wt0) wt1 = next;
+                fprintf(o, "    { \"%s\", %.3ff, %.3ff },\n", f->beats[i].words[k].w, wt0, wt1);
+            }
         fprintf(o, "};\n");
     } else {
         /* no word track: the line, SPLIT to the plate width, so the caption is readable rather than clipped */

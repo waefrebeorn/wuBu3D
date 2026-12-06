@@ -28,6 +28,7 @@ putting it here would give the blur a second place to be wrong.
 typedef struct {
     const WuFilm *fl;
     const FilmShot *shot;        /* already carries the set override */
+    int   shot_idx;              /* index into the film's shot list, for diagnostics (the shot pointer alone cannot say it) */
     FilmSets *sets;              /* build_set may cache geometry on first use, so not const */
     FilmCast *cast;              /* NULL: no character in frame */
     int cast_walk;               /* 1: the cast walks (it stands on its mark otherwise) */

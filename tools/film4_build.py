@@ -610,14 +610,9 @@ def main():
         # the shot table carries the class the script asked for (see WANT), and toon.c prints it only where the table
         # has one -- the other films' tables are older and do not, and toon.c is shared by all of them.
         f.write("#define TOON_SHOT_WANT 1\n\n")
-        f.write("typedef struct {\n    int set;\n    float dur;\n    float cam[3], look[3];\n    float fov;\n"
-                "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
-                "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
-                "    float light_strength, light_dist, expo;\n"
-                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n"
-                "    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float want;\n} ToonShot;\n\n")
-        f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
-        f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
+        # ONE DEFINITION (tools/toon_shot.h), as in film2_build.py: the inline copy drifted behind the canonical
+        # record (crowd/post/key/bus_mode/head_frame/head_fill/bus_x/bus_z/ayaw1 missing). Rows append defaults.
+        f.write('#include "toon_shot.h"\n\n')
         f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))
         for bi, b in enumerate(beats):
             a_, ayaw = b["a"]
@@ -625,7 +620,7 @@ def main():
             f.write('    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, '
                     '%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, '
                     '%d, %d, %d, %d, 0.000f, 0, %.3ff, %.1ff, 0.660f, '
-                    '"%s", "%s", "%s", %d, 0, 0, 0, "%s", {%.3ff,%.3ff,%.3ff}, %.3ff, %d, %.3ff },\n' % (
+                    '"%s", "%s", "%s", %d, 0, 0, 0, "%s", {%.3ff,%.3ff,%.3ff}, %.3ff, %d, %.3ff, 0, 0, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f },\n' % (
                         SETS.get(b.get("set") or "CITY", SETS["CITY"]), b["end"] - b["start"],
                         b["cam"][0], b["cam"][1], b["cam"][2], b["look"][0], b["look"][1], b["look"][2], FOV,
                         a_[0], a_[2], a_[0], a_[2], ayaw,

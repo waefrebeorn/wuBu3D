@@ -66,6 +66,10 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
    "one box, six textured quads" is how two versions of the same prop start drifting apart. */
 void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const float tint[3], int two_sided);
 void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3]);
+void plate_quad(Frame *f, Cam *cam, FilmSets *s, V3 c, float w, float h);
+void disc_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
+void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w, V3 n, const float *tint, int segs);
+int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], float xa, float xb, float za, float zb, float y, int nx, int nz, float dv, int line);
 void film_street_disc_v(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs);
 
 /* MAIN STREET (item 23): the city branch, moved whole out of film_street.c when that file hit 637 lines. The

@@ -1,0 +1,48 @@
+#ifndef TOON_STAGE_H
+#define TOON_STAGE_H
+/* toon_stage.h -- everything one frame of the toon staging loop touches outside itself. toon.c's main was a
+   1400-line function with the shot loop inline; the loop body now lives in toon_stage.c and reads its state
+   through this struct (the FilmDrawReq pattern from film_cut). Locals the loop itself declares (the shot copy,
+   placements, envelope values, camera) stay local to the staged frame. */
+#include "../src/wu_render.h"   /* Frame */
+#include "../src/wu_y4m.h"      /* Y4mWriter */
+#include "../src/wu_film.h"     /* WuFilm */
+#include "film_sets.h"          /* FilmSets */
+#include "toon_actor.h"         /* Actor */
+#include "../src/wu_light.h"     /* WuRig */
+#include "../src/wu_camera.h"    /* Cam */
+#include "../src/wu_math.h"      /* V3 */
+
+typedef struct {
+    Frame *f;
+    Frame *fo;
+    Y4mWriter *yw;
+    FilmSets *sets;
+    Actor *A, *B;
+    WuRig *rig;
+    float *lin;
+    float *glow_gain;
+    WuFilm *fl;
+    int frames;
+    float total;
+    int SS;
+    int k0;      /* first frame of the requested range (wet-debug samples it) */
+    int W, H, RW, RH;   /* output and supersampled frame sizes (main locals in toon.c) */
+    float INK_W;       /* outline width in device px */
+    int card_mode;     /* caption lane selector (main local in toon.c) */
+    int done;      /* the loop body asked to stop: end of film, bad shot record, or a failed frame write */
+    int *drawn;    /* main's drawn-frame counter (incremented by the loop body, read by the tail) */
+    Cam c;         /* the solved lens for this frame (toon_camera.c writes, the draw half reads) */
+    V3 pa, pb;     /* cast placements for this frame */
+    float ayaw, byaw, envA, envB;
+    float env;       /* raw envelope value at the frame clock (camera half computes, draw half reads) */
+    int prof;        /* WU_PROF phase timing on/off */
+    double pt0, pt1; /* profile timers crossing the camera/stage boundary */
+} ToonStageCtx;
+
+void toon_stage_frame(ToonStageCtx *x, int k);
+
+extern int g_labels;
+extern int g_planar_shadow;
+
+#endif

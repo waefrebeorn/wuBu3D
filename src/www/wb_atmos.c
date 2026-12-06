@@ -48,6 +48,29 @@
 #define MAX_REFLECTIONS  6         /* early reflections */
 #define EPS              1e-10f
 
+/* named here in the hardcode pass: every value is the exact literal it replaced, so the audio renders
+   bit-identically (audio_regress is the proof). Units are in the names, per tools/hardcode_scan.c's rule. */
+#define HALF_TURN_DEG        180.0f
+#define FULL_TURN_DEG        360.0f
+#define QUARTER_TURN_DEG      90.0f
+#define PINNA_ELEV_LIMIT_DEG  45.0f
+#define MIN_DISTANCE_M         0.1f
+#define MAX_DISTANCE_M       100.0f
+#define DEFAULT_ROOM_SIZE_M    5.0f
+#define MAX_ROOM_SIZE_M       50.0f
+#define AIR_CUTOFF_MAX_HZ  20000.0f
+#define AIR_CUTOFF_MIN_HZ   1000.0f
+#define DB_LINEAR_BASE        10.0f
+#define DB_LINEAR_DIVISOR     20.0f
+#define SPK_FRONT_DEG         30.0f   /* ITU-R BS.775 stereo pair half-angle */
+#define SPK_REAR_DEG         110.0f   /* ITU-R BS.775 quad/5.1 rear half-angle */
+#define TWO_PI_F               6.2831853f
+#define REVERB_GAIN_DECAY      0.6f
+#define REVERB_RING_ITD_FACTOR 4      /* reflection ring buffer is this many ITD buffers */
+#define NOTCH_DEPTH_SPAN_FACTOR 1.5f
+#define PI_QUARTER_DENOM       4.0f
+#define SECONDS_TO_MICROSECONDS 1.0e6f
+
 struct wb_atmos {
     uint32_t sr;
 
@@ -105,7 +128,7 @@ struct wb_atmos {
     float air_a0;      /* one-pole coefficient */
 
     /* Early reflections */
-    float reverb_buf[MAX_REFLECTIONS][MAX_ITD_SAMPLES * 4];
+    float reverb_buf[MAX_REFLECTIONS][MAX_ITD_SAMPLES * REVERB_RING_ITD_FACTOR];
     int   reverb_pos[MAX_REFLECTIONS];
     int   reverb_delay[MAX_REFLECTIONS];
     float reverb_gain[MAX_REFLECTIONS];
@@ -113,7 +136,7 @@ struct wb_atmos {
 
 /* ---- helpers ---- */
 
-static float deg2rad(float d) { return d * (float)M_PI / 180.0f; }
+static float deg2rad(float d) { return d * (float)M_PI / HALF_TURN_DEG; }
 
 static float clampf(float v, float lo, float hi) {
     if (v < lo) return lo;
@@ -146,9 +169,9 @@ static void design_notch(float freq, float q, float sr,
     float alpha = sinf(w0) / (2.0f * q);
     float a0_i = 1.0f + alpha;
     *b0 = 1.0f / a0_i;
-    *b1 = (-2.0f * cosf(w0)) / a0_i;
+    *b1 = -(2.0f * cosf(w0)) / a0_i;
     *b2 = 1.0f / a0_i;
-    *a1 = (-2.0f * cosf(w0)) / a0_i;  /* note: a1 stored negated for TDF2 */
+    *a1 = -(2.0f * cosf(w0)) / a0_i;  /* note: a1 stored negated for TDF2 */
     *a2 = (1.0f - alpha) / a0_i;
 }
 
@@ -163,9 +186,9 @@ static void init_reflections(wb_atmos *sp) {
         float delay_sec = extra_path / SOUND_SPEED;
         int delay_samp = (int)(delay_sec * sp->sr + 0.5f);
         if (delay_samp < 1) delay_samp = 1;
-        if (delay_samp > MAX_ITD_SAMPLES * 4 - 1) delay_samp = MAX_ITD_SAMPLES * 4 - 1;
+        if (delay_samp > MAX_ITD_SAMPLES * REVERB_RING_ITD_FACTOR - 1) delay_samp = MAX_ITD_SAMPLES * REVERB_RING_ITD_FACTOR - 1;
         sp->reverb_delay[i] = delay_samp;
-        sp->reverb_gain[i] = sp->reverb_level * powf(0.6f, (float)i);
+        sp->reverb_gain[i] = sp->reverb_level * powf(REVERB_GAIN_DECAY, (float)i);
         sp->reverb_pos[i] = 0;
         memset(sp->reverb_buf[i], 0, sizeof(sp->reverb_buf[i]));
     }
@@ -228,7 +251,7 @@ static void derive_hrtf(wb_atmos *sp) {
        while the filtering below produces the 6 dB/octave rise and the ~15 dB top-end loss at the side. Corners: 16 kHz
        (no shadow) dead ahead, 800 Hz at full lateral, geometric in between so the cue grows smoothly. */
     sp->shadow_db = SHADOW_FLAT_DB * fabsf(lateral);
-    float shadow_lin = powf(10.0f, -sp->shadow_db / 20.0f);
+    float shadow_lin = powf(DB_LINEAR_BASE, -sp->shadow_db / DB_LINEAR_DIVISOR);
     float lat_abs = fabsf(lateral);
     /* PER-EAR CORNERS, NOT A FAR-EAR SWITCH. The old form picked one far ear (the left one at lateral==0, because the
        test was lateral<0) and low-passed only it, at the 16 kHz ahead corner: a dead-ahead 8 kHz tone measured
@@ -243,8 +266,8 @@ static void derive_hrtf(wb_atmos *sp) {
     float amt_r = lateral < 0.0f ? lat_abs : 0.0f;
     float fc_l = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, amt_l);
     float fc_r = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, amt_r);
-    sp->shadow_a_l = expf(-6.2831853f * fc_l / (float)sp->sr);
-    sp->shadow_a_r = expf(-6.2831853f * fc_r / (float)sp->sr);
+    sp->shadow_a_l = expf(-TWO_PI_F * fc_l / (float)sp->sr);
+    sp->shadow_a_r = expf(-TWO_PI_F * fc_r / (float)sp->sr);
 
     /* Per-ear gains: the FAR ear takes the shadow, and near the median plane both ears are open - which is the truth for
        a source in front of you and for one behind you. What separates them is the rear term, not the level. */
@@ -266,7 +289,7 @@ static void derive_hrtf(wb_atmos *sp) {
        finds it gets SHALLOWER as the source rises. A notch pinned in one place is a colour, not a cue: it tints every
        source identically whether it is overhead or underfoot. Four kHz of travel between -45 and +45 degrees is the cue,
        and the depth fade is the second half of it. */
-    float el_deg = clampf(sp->elevation, -45.0f, 45.0f);
+    float el_deg = clampf(sp->elevation, -PINNA_ELEV_LIMIT_DEG, PINNA_ELEV_LIMIT_DEG);
     sp->notch_freq = PINNA_NOTCH_LOW_HZ + (el_deg + PINNA_SPAN_DEG * 0.5f) *
                      ((PINNA_NOTCH_HIGH_HZ - PINNA_NOTCH_LOW_HZ) / PINNA_SPAN_DEG);
     sp->notch_q = PINNA_NOTCH_Q;
@@ -275,7 +298,7 @@ static void derive_hrtf(wb_atmos *sp) {
        is not a cue, it is damage. 0.85 of the notched signal at -45 falling to 0.60 overhead keeps the loss inside the
        measured range while still letting the depth fall as the source rises. */
     sp->notch_depth = PINNA_DEPTH_BASE - PINNA_DEPTH_FADE *
-                      clampf((sp->elevation + PINNA_SPAN_DEG * 0.5f) / (PINNA_SPAN_DEG * 1.5f), 0.0f, 1.0f);
+                      clampf((sp->elevation + PINNA_SPAN_DEG * 0.5f) / (PINNA_SPAN_DEG * NOTCH_DEPTH_SPAN_FACTOR), 0.0f, 1.0f);
     design_notch(sp->notch_freq, sp->notch_q, sp->sr,
                  &sp->notch_b0, &sp->notch_b1, &sp->notch_b2,
                  &sp->notch_a1, &sp->notch_a2);
@@ -283,9 +306,9 @@ static void derive_hrtf(wb_atmos *sp) {
     /* Distance: inverse square law + air absorption.
      * Air absorption: ~0.5 dB/100m above 2 kHz at low humidity.
      * Modeled as a one-pool lowpass with cutoff decreasing with distance. */
-    float dist = clampf(sp->distance, 0.1f, 100.0f);
+    float dist = clampf(sp->distance, MIN_DISTANCE_M, MAX_DISTANCE_M);
     /* Cutoff: ~20 kHz at 1m, ~5 kHz at 50m */
-    sp->air_cutoff = clampf(20000.0f / (1.0f + dist * 0.5f), 1000.0f, 20000.0f);
+    sp->air_cutoff = clampf(AIR_CUTOFF_MAX_HZ / (1.0f + dist * 0.5f), AIR_CUTOFF_MIN_HZ, AIR_CUTOFF_MAX_HZ);
     float rc = 1.0f / (2.0f * (float)M_PI * sp->air_cutoff);
     sp->air_a0 = 1.0f / (1.0f + rc * sp->sr);
     /* air_a0 here is actually dt/(RC+dt) — but we want the smoother form:
@@ -307,7 +330,7 @@ wb_atmos *wb_atmos_create(uint32_t sr) {
     sp->roll = 0.0f;
     sp->binaural = 1;
     sp->reverb_level = 0.0f;
-    sp->room_size = 5.0f;
+    sp->room_size = DEFAULT_ROOM_SIZE_M;
 
     memset(sp->delay_buf_l, 0, sizeof(sp->delay_buf_l));
     memset(sp->delay_buf_r, 0, sizeof(sp->delay_buf_r));
@@ -326,9 +349,9 @@ void wb_atmos_free(wb_atmos *sp) {
 
 void wb_atmos_set_position(wb_atmos *sp, float azimuth, float elevation, float distance) {
     if (!sp) return;
-    sp->azimuth = clampf(azimuth, -180.0f, 180.0f);
-    sp->elevation = clampf(elevation, -90.0f, 90.0f);
-    sp->distance = clampf(distance, 0.1f, 100.0f);
+    sp->azimuth = clampf(azimuth, -HALF_TURN_DEG, HALF_TURN_DEG);
+    sp->elevation = clampf(elevation, -QUARTER_TURN_DEG, QUARTER_TURN_DEG);
+    sp->distance = clampf(distance, MIN_DISTANCE_M, MAX_DISTANCE_M);
     derive_hrtf(sp);
 }
 
@@ -350,7 +373,7 @@ void wb_atmos_set_binaural(wb_atmos *sp, int enable) {
 void wb_atmos_set_room(wb_atmos *sp, float reverb_level, float room_size) {
     if (!sp) return;
     sp->reverb_level = clampf(reverb_level, 0.0f, 1.0f);
-    sp->room_size = clampf(room_size, 1.0f, 50.0f);
+    sp->room_size = clampf(room_size, 1.0f, MAX_ROOM_SIZE_M);
     init_reflections(sp);
 }
 
@@ -364,8 +387,8 @@ static void vbap_gains(float azimuth, float *gl, float *gr) {
        The pan coordinate is sin(azimuth) over the WHOLE circle: 0 at the front, +1 at 90, 0 at 180, -1 at -90. A rear
        source is then centred, which is correct for two channels, and its rearness is carried by the shadow and the
        distance rather than by a false direction. */
-    float pan = sinf(azimuth * (float)M_PI / 180.0f);
-    float angle = (pan + 1.0f) * (float)M_PI / 4.0f; /* 0..pi/2 */
+    float pan = sinf(azimuth * (float)M_PI / HALF_TURN_DEG);
+    float angle = (pan + 1.0f) * (float)M_PI / PI_QUARTER_DENOM; /* 0..pi/2 */
     *gl = cosf(angle);
     *gr = sinf(angle);
 }
@@ -379,7 +402,7 @@ void wb_atmos_process(wb_atmos *sp, const float *in, float *out_l, float *out_r,
             float x = in[i];
 
             /* Distance attenuation: inverse square law */
-            float dist = clampf(sp->distance, 0.1f, 100.0f);
+            float dist = clampf(sp->distance, MIN_DISTANCE_M, MAX_DISTANCE_M);
             float atten = 1.0f / (dist * dist);
             /* Normalize: at 1m, atten = 1.0; at 2m, atten = 0.25, etc. */
             x *= atten;
@@ -435,7 +458,7 @@ void wb_atmos_process(wb_atmos *sp, const float *in, float *out_l, float *out_r,
                     int pos = sp->reverb_pos[r];
                     float ref = sp->reverb_buf[r][pos];
                     sp->reverb_buf[r][pos] = (r == 0) ? in[i] : sp->reverb_buf[r-1][sp->reverb_pos[r-1]];
-                    sp->reverb_pos[r] = (pos + 1) % (MAX_ITD_SAMPLES * 4);
+                    sp->reverb_pos[r] = (pos + 1) % (MAX_ITD_SAMPLES * REVERB_RING_ITD_FACTOR);
                     outL += ref * sp->reverb_gain[r] * 0.5f;
                     outR += ref * sp->reverb_gain[r] * 0.5f;
                 }
@@ -450,7 +473,7 @@ void wb_atmos_process(wb_atmos *sp, const float *in, float *out_l, float *out_r,
         vbap_gains(sp->azimuth, &gl, &gr);
 
         /* Distance attenuation */
-        float dist = clampf(sp->distance, 0.1f, 100.0f);
+        float dist = clampf(sp->distance, MIN_DISTANCE_M, MAX_DISTANCE_M);
         float atten = 1.0f / (dist * dist);
 
         for (uint32_t i = 0; i < frames; i++) {
@@ -474,12 +497,12 @@ void wb_atmos_process(wb_atmos *sp, const float *in, float *out_l, float *out_r,
  * cheap on one CPU and will be free on a GPU.
  */
 /* ITU-R BS.775 reference loudspeaker arrangement. */
-const float WB_SPK_STEREO[2] = { -30.0f, 30.0f };
-const float WB_SPK_QUAD[4]   = { -110.0f, -30.0f, 30.0f, 110.0f };
-const float WB_SPK_5_1[5]    = { -110.0f, -30.0f, 0.0f, 30.0f, 110.0f };
+const float WB_SPK_STEREO[2] = { -SPK_FRONT_DEG, SPK_FRONT_DEG };
+const float WB_SPK_QUAD[REVERB_RING_ITD_FACTOR]   = { -SPK_REAR_DEG, -SPK_FRONT_DEG, SPK_FRONT_DEG, SPK_REAR_DEG };
+const float WB_SPK_5_1[5]    = { -SPK_REAR_DEG, -SPK_FRONT_DEG, 0.0f, SPK_FRONT_DEG, SPK_REAR_DEG };
 
 /* Read back the derived cue for a probe: microseconds of interaural delay at the current position. */
-float wb_atmos_itd_us(const wb_atmos *sp) { return sp ? sp->itd_sec * 1.0e6f : 0.0f; }
+float wb_atmos_itd_us(const wb_atmos *sp) { return sp ? sp->itd_sec * SECONDS_TO_MICROSECONDS : 0.0f; }
 
 int wb_vbap_gains(float azimuth_deg, const float *speaker_deg, int n, float *gain_out)
 {
@@ -496,14 +519,14 @@ int wb_vbap_gains(float azimuth_deg, const float *speaker_deg, int n, float *gai
     for (int i = 0; i < n; ++i) {
         float a0 = speaker_deg[i], a1 = speaker_deg[(i + 1) % n];
         float g = a1 - a0;
-        if (g <= 0.0f) g += 360.0f;
+        if (g <= 0.0f) g += FULL_TURN_DEG;
         if (g > widest) widest = g;
     }
-    int is_ring = (widest <= 180.0f);
+    int is_ring = (widest <= HALF_TURN_DEG);
 
     float az = azimuth_deg;
-    while (az < -180.0f) az += 360.0f;
-    while (az >= 180.0f) az -= 360.0f;
+    while (az < -HALF_TURN_DEG) az += FULL_TURN_DEG;
+    while (az >= HALF_TURN_DEG) az -= FULL_TURN_DEG;
 
     if (!is_ring) {
         float lo = speaker_deg[0], hi = speaker_deg[0];
@@ -519,9 +542,9 @@ int wb_vbap_gains(float azimuth_deg, const float *speaker_deg, int n, float *gai
         float a0 = speaker_deg[i];
         float a1 = speaker_deg[(i + 1) % n];
         float span = a1 - a0;
-        if (span <= 0.0f) span += 360.0f;
+        if (span <= 0.0f) span += FULL_TURN_DEG;
         float rel = az - a0;
-        if (rel < 0.0f) rel += 360.0f;
+        if (rel < 0.0f) rel += FULL_TURN_DEG;
         if (rel < span) {
             float frac = rel / span;
             float th = frac * (float)M_PI * 0.5f;

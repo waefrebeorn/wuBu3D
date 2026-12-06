@@ -60,6 +60,17 @@ typedef struct {
     int hy_body, hy_cap;
     int cross_on, beacon_on;
     int bus_mode;
+    /* appended fields toon.c reads (canonical order in tools/toon_shot.h): this hand header's layout differs from
+       the canonical record in the middle (cover_on/signmode/...) and cannot take the include, so the missing
+       fields go last, and PROBE_SHOT appends their defaults in the same order. */
+    float want;
+    int crowd;
+    int post;
+    float key[3], fill[3], rim[3];
+    int head_frame;
+    float head_fill;
+    float bus_x, bus_z;
+    float ayaw1;
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
@@ -70,7 +81,7 @@ typedef struct { const char *text; float t0, t1; } ToonCaption;
     { 5, 1.000f, {camx, camy, camz}, {lookx, looky, lookz}, 58.0f, \
       40.0f,40.0f, 40.0f,40.0f, 0.0f, 40.0f,40.0f, 0.0f, 0,0,0, 0, 0.000f, 0, \
       0.850f, 14.0f, 0.680f, "", "", "", 0, 0, 0,0, "", {0.0f,0.0f,0.0f}, -80.0f, \
-      0, 0, 0, 0, 1, 3, 1, (beacon), (bus) }
+      0, 0, 0, 0, 1, 3, 1, (beacon), (bus), 0.0f, 0, 0, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, 0, 0.0f, 0.0f, 0.0f, 0.0f }
 
 static const ToonShot TOON_SHOT[5] = {
     PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 0, 0),

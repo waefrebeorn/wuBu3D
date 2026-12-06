@@ -3,7 +3,7 @@
 **12 of 52 modules have no production consumer** — computed, not eyeballed:
 
 ```sh
-bin/usage_audit                       # 398 public functions: 179 production, 175 tests-only, 44 never called
+bin/usage_audit                       # 438 public functions: 209 production, 175 tests-only, 54 never called
 bin/usage_audit --gate                # gates the module list against docs/dead_modules.baseline
 ```
 
@@ -31,6 +31,7 @@ scope error that reads exactly like a finding.
 | `wu_nav` | 4 | navmesh paths | nothing moves under its own direction |
 | `wu_sim` | 4 | boids, springs, integration | `wu_cartoon`'s spring is the one that got wired |
 | `wu_grab` | 6 | grab/snap placement | a level-editing helper; needs a glass object it can refract |
+| `wu_mix` | 10 | 8-track mixer voice/music/world/ambience with solo/mute/VU | film sums stems in `wu_film` with per-shot mix_db + loudness; track routing never wired |
 | `wu_sheet` | 9 | contact sheets, drawn layers | captions are baked into the frame, not composited from sheets |
 | ~~`wu_layout`~~ | 3 | panel/board layout | **left the list**: `arrange()` now has a production call site (measured; the baseline was stale) |
 | `wu_denoise` | 2 | spatial/temporal denoise | the render is analytic, not sampled — no noise to remove until path-traced GI exists |

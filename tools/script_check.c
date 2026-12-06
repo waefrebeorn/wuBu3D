@@ -221,11 +221,21 @@ static int check(const char *path)
     /* the struct the host compiles against must carry every field the host reads */
     static const char *fields[] = { "set", "dur", "cam", "look", "fov", "pose_a", "pose_b", "tag_a", "panel", "lamp",
                                     "car_x", "stand_on" };
+    /* INCLUDE-FORM HEADERS carry no field names at all: the struct lives in tools/toon_shot.h, defined once (that
+       header's own comment records the drift that move fixed). Reading only this file reported every filmc header
+       as missing every field - a checker that cannot follow an #include is checking the wrong file. */
+    char *fields_src = src;
+    char *inc = NULL;
+    if (strstr(src, "#include \"toon_shot.h\"")) {
+        inc = slurp("tools/toon_shot.h", NULL);
+        if (inc) fields_src = inc;
+    }
     for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i)
-        if (!strstr(src, fields[i])) {
+        if (!strstr(fields_src, fields[i])) {
             printf("%s: ToonShot is missing \"%s\"\n", path, fields[i]);
             ++errs;
         }
+    free(inc);
 
     free(src);
     return errs;

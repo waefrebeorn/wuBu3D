@@ -1,0 +1,130 @@
+/* toon_env -- the word-window and voice-envelope lookups, moved out of toon.c by the size gate. They read
+   the script header tables (TOON_WORD / TOON_CARD / TOON_ENV) exactly as they did inside toon.c, so this
+   TU is compiled with the same TOON_SCRIPT_FILE define as its host (it travels in TOONSRC). env_at takes
+   const void *because the shot argument has been ignored since the absolute-time fix, and a typed
+   ToonShot* here would force this header to include whichever script header defines the struct. */
+#define _POSIX_C_SOURCE 200809L
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "../src/wu_film.h"      /* FilmSky: script headers name it in TOON_SKY (toon.c includes this first too) */
+#ifndef TOON_SCRIPT_FILE
+#define TOON_SCRIPT_FILE "toon_script.h"
+#endif
+#include TOON_SCRIPT_FILE
+
+const char *film_word_window(int i)
+{
+    /* THE WORD TRACK IS THE FRAGMENT SOURCE. This is what actually reached the screen: the spoken word plus the next one
+       whenever they were back to back, which is why "of us." appeared on a shot whose cue was NOBODY, and why two
+       rewrites of the cue track left the frame byte-identical -- the cue track was never the one drawing. With
+       WU_LABELS the label track owns the caption, so the word window stands down. */
+#ifdef TOON_WORD_N
+    static char buf[96];
+    if (i < 0 || i >= TOON_WORD_N || !TOON_WORD[i].text) return NULL;
+    snprintf(buf, sizeof buf, "%s", TOON_WORD[i].text);
+    /* ONE WORD, AND IT IS THE WORD BEING SAID. The join below used to glue the next word on whenever the gap was under
+       0.20 s, which is where "of us." and "here but" came from; and the hand-authored cue track, which is not tied to the
+       audio at all, was allowed to replace it. Text on screen must be the spoken word at the moment it is spoken, so the
+       window returns exactly one word and the cue track no longer draws. */
+    return buf;
+#else
+    (void)i;
+    return NULL;
+#endif
+}
+
+/* THE CARD, UNJOINED. In card mode the entry IS the phrase, so `film_word_window`'s append-two-words rule would glue
+   "RAIN" to "NOBODY *ELSE*" wherever the gap is under 0.20 s and the pair fits 20 characters. Card mode reads the entry
+   as written. */
+const char *film_card_at(float t)
+{
+#ifdef TOON_CARD_N
+    for (int i = 0; i < TOON_CARD_N; ++i) {
+        if (TOON_CARD[i].text && TOON_CARD[i].text[0] && t >= TOON_CARD[i].t0 && t < TOON_CARD[i].t1)
+            return TOON_CARD[i].text;
+    }
+#endif
+#ifdef TOON_WORD_N
+    for (int i = 0; i < TOON_WORD_N; ++i) {
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
+            return TOON_WORD[i].text;
+    }
+#endif
+    (void)t;
+    return NULL;
+}
+
+const char *film_word_at(float t)
+{
+#ifdef TOON_WORD_N
+    /* A WORD HOLDS UNTIL THE NEXT ONE STARTS. The word track is one entry per spoken word with a short gap between them,
+       and a lookup that returns nothing in that gap blinks the caption off for two or three frames between every word --
+       at 39.3 s the last line's blank fell on a sampled frame and the gate read it as a missing caption. The lane keeps
+       a word on screen until the next word begins, so the gap belongs to the word before it. */
+    for (int i = 0; i < TOON_WORD_N; ++i) {
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t0 && t < TOON_WORD[i].t1)
+            return film_word_window(i);
+        /* BUT ONLY ACROSS A SHORT GAP, NOT ACROSS A SILENCE. Holding a word until the next one starts is right between
+           words (35-50 ms) and wrong across the 1.8 s pause after a line, where it left "nine" on screen for the whole
+           pause while the mouth was shut -- the caption and the audio visibly on two clocks. The hold is capped at 0.16 s. */
+        if (TOON_WORD[i].text && TOON_WORD[i].text[0] && t >= TOON_WORD[i].t1
+            && t < TOON_WORD[i].t1 + 0.16f
+            && (i + 1 >= TOON_WORD_N || t < TOON_WORD[i + 1].t0))
+            return film_word_window(i);
+    }
+#else
+    (void)t;
+    (void)film_word_window;      /* a film with no word track compiles the lane out; this keeps the definition used */
+#endif
+    return NULL;
+}/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
+
+static int g_env_probe = -1;
+/* THE STAND-IN VOICE. Half-sine syllables at 4.6 Hz so the mouth opens and closes rather than blinking on and off. */
+float toon_syllable(float t)
+{
+    float p = t * 4.6f;
+    float f = p - floorf(p);
+    if (f >= 0.62f) return 0.0f;
+    return sinf(3.14159265f * (f / 0.62f));
+}
+
+float env_at(const void *sh, float t_abs)
+{
+    if (g_env_probe < 0 && getenv("WU_ENVDBG")) {
+        g_env_probe = 1;
+        fprintf(stderr, "envprobe: N=%d first=%d samples: %.3f %.3f %.3f %.3f\n",
+                (int)(sizeof(TOON_ENV) / sizeof(TOON_ENV[0])),
+#ifdef TOON_ENV_N
+                (int)TOON_ENV_N,
+#else
+                -1,
+#endif
+                (double)TOON_ENV[0], (double)TOON_ENV[1], (double)TOON_ENV[2], (double)TOON_ENV[3]);
+    }
+    /* ABSOLUTE TIME: the table is the whole film at 60 Hz. Indexed by (local - line_t0) it read a different part of the
+       film on every shot -- voice correlation 0.031, 150 of 306 silent frames with an open mouth (tools/audio_rms.c). */
+    (void)sh;
+    int n = (int)(sizeof(TOON_ENV) / sizeof(TOON_ENV[0]));
+    int k = (int)(t_abs * (float)TOON_ENV_RATE);
+    if (k < 0 || k >= n) return toon_syllable(t_abs);
+    {
+        float v = TOON_ENV[k];
+        /* THE TABLE IS A CUE TRACK, AND THE CUE TRACK IS SILENT. env.wav measures -91 dB, so every value in TOON_ENV is
+           zero and the mouth sat shut on 150 of 306 talking frames (tools/audio_rms.c had already measured the
+           correlation at 0.031). Until there is a voice to read, the envelope is synthesised from the clock: 4.6
+           syllables a second, 62% open duty, shaped by a half sine so the mouth opens and closes instead of switching.
+           It is gated by the shot's talker flag at the call site, so a silent shot still has a shut mouth - the shape is
+           a stand-in for a voice, not a substitute for the document. */
+        if (v < 0.02f) v = toon_syllable(t_abs);
+        return v;
+    }
+}
+
+/* PHASE TIMER. gprof on this binary has twice named a function for time that belonged to inlined code next to
+   it (a stale gmon.out, and an audio mixer that film10 never calls). These are wall-clock numbers taken inside the
+   frame, so they cannot be attributed to the wrong symbol: WU_PROF=1 ./film10 ... prints one line per frame. */
+double wu_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9; }

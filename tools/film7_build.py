@@ -159,7 +159,7 @@ def main():
                 "    const char *tag_a, *tag_b, *panel;\n    int fx;\n"
                 "    int lamp, train_x10, train_two;\n    const char *tag_c;\n    float tagc[3];\n"
                 "    float car_x;\n    int stand_on;\n    int cover_on;\n    int signmode;\n"
-                "    int hy_body, hy_cap;\n} ToonShot;\n\n")
+                "    int hy_body, hy_cap;\n    float want;\n    int crowd;\n    int post;\n    float key[3];\n    float fill[3];\n    float rim[3];\n    int bus_mode;\n    int head_frame;\n    float head_fill;\n    float bus_x;\n    float bus_z;\n    float ayaw1;\n} ToonShot;\n\n")
         f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
         f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
         f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))
@@ -167,7 +167,7 @@ def main():
             f.write('    { %d, %.3ff, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %.1ff, '
                     '%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, '
                     '%d, %d, %d, -1, 0.000f, 0, %.3ff, %.1ff, %.3ff, '
-                    '"%s", "", "%s", 0, 1, 0, 0, "", {0.0f,0.0f,0.0f}, %.3ff, 1, 0, 0, %d, %d },\n' % (
+                    '"%s", "", "%s", 0, 1, 0, 0, "", {0.0f,0.0f,0.0f}, %.3ff, 1, 0, 0, %d, %d, 0.0f, 0, 0, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f },\n' % (
                         SETS["CITY"], bb["end"] - bb["start"],
                         bb["cam"][0], bb["cam"][1], bb["cam"][2], bb["look"][0], bb["look"][1], bb["look"][2], FOV,
                         bb["at"][0], bb["at"][1], bb["at"][0], bb["at"][1], bb["ayaw"],

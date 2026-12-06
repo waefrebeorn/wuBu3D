@@ -15,5 +15,7 @@ builders stay static, because a caller that can push half a torso is a caller th
 
 /* Fill m with the whole figure at origin o and scale s: legs, torso, arms, head, hair, face. */
 void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look);
+void mk_torso(Mesh *m, V3 c, V3 half, const unsigned char *col, int mix);   /* defined here, called from film_cast_torso.c */
+void cast_build_torso_arms(Mesh *m, V3 o, float u, float hd, float hy, float tst, const CastLook *look);
 
 #endif

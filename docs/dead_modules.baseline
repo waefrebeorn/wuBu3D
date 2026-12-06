@@ -5,6 +5,7 @@ wu_cloth
 wu_denoise
 wu_depth
 wu_grab
+wu_mix
 wu_nav
 wu_proc
 wu_scatter

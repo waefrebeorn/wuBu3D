@@ -167,8 +167,6 @@ int mix_add(WuMix *m, const Wav *src, float at_s, float gain)
     return 1;
 }
 
-int mix_tracks(const WuMix *m) { return m ? m->n : 0; }
-
 int mix_samples(const WuMix *m, float seconds)
 {
     if (!m || !(seconds > 0.0f)) return 0;

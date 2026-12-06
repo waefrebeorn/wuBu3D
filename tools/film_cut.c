@@ -34,6 +34,7 @@ to a sign without one of them looking wrong.
 #include "film_desc.h"
 #include "film_cast.h"
 #include "film_gait.h"
+#include "film_cut_setup.h"
 #include "film_framing.h"
 #include "ref_profile.h"
 #ifdef WU_HAVE_WUA
@@ -154,42 +155,8 @@ int main(int argc, char **argv)
     const float rough     = o.rough;
     const float expo      = o.expo;
     ParticleSystem dust;
-    int have_dust = 0;
-    if (dust_cap > 0) {
-        static const FxStop dust_ramp[] = {
-            /* Additive, so these are what gets ADDED to whatever is behind: a mote over the bright floor barely changes
-               it, and the same mote in front of the dark ceiling is the only light there — which is how dust reads.
-               Alpha-over made the sprite subtract the floor and look like dirt. */
-            {0.42f, 0.40f, 0.36f, 0.00f},   /* arrives from nothing */
-            {0.60f, 0.57f, 0.52f, 0.55f},   /* motes at their brightest in the beam */
-            {0.36f, 0.34f, 0.31f, 0.16f},   /* and fade as they drift out of it */
-            {0.22f, 0.21f, 0.19f, 0.00f},
-        };
-        Emitter e;
-        memset(&e, 0, sizeof e);
-        e.rate = 260.0f;
-        e.life_min = 5.0f; e.life_max = 11.0f;
-        e.speed_min = 0.005f; e.speed_max = 0.03f;
-        e.spread = 3.14159f;                 /* a room, not a jet */
-        /* millimetres. The first attempt used 0.6-1.7 and rendered a single white moon: `rad = size * f / z`, so the
-           unit is world metres and 1.7 m is a beach ball. */
-        e.size_min = 0.004f; e.size_max = 0.010f;
-        e.spawn_half = v3(2.4f, 1.2f, 2.8f);   /* born anywhere in the room, not in one place */
-        e.origin = v3(0.0f, 1.2f, 0.0f);
-        e.gravity = -0.012f; e.drag = 0.6f;
-        e.wind = v3(0.01f, 0.0f, 0.0f);
-        e.origin = v3(0.0f, 1.1f, 1.0f);
-        e.dir = v3(0.0f, 1.0f, 0.0f);
-        e.up_bias = 0.0f;
-        /* ps_init returns ZERO on success, not 1. Assigning its result straight to a boolean meant `have_dust` was 0
-           and the dust pass never ran — the render came out byte-identical with and without --dust, which is the exact
-           failure `flags_gate` exists to catch. (frame_alloc in this same tree returns 1 on success. Two conventions,
-           and the caller pays for both.) */
-        have_dust = (ps_init(&dust, dust_cap, e, dust_ramp, 4, 0x5eed1234u) == 0);
-        /* ps_init zeroes the system, so this has to come after it. Lit dust: the key in this room is the only thing that
-           makes a mote visible, and a mote 6 m from it should be nearly gone. */
-        if (have_dust) { dust.light_scale = 1.0f; dust.additive = 1; }
-    }
+    int have_dust = film_cut_setup_dust(&dust, dust_cap);
+
 
     /* wu_exr has been complete and gated since the split and the film only ever wrote y4m — the gap list's own first
        priority, sitting unwired. `--exr=<frame>` exports that frame as beauty + Z + normals so a compositor can relight
@@ -202,30 +169,9 @@ int main(int argc, char **argv)
         if (!f.hdr) { printf("no hdr buffer\n"); return 1; }
     }
 
-    /* The engine has had a 3D LUT stage since wu_lut (identity, from_curve, apply, apply_frame, write_cube,
-       read_cube) and the film never used it — the gap list's second priority was half-built: the tool existed, the
-       pipeline ignored it. `--grade=1.0` runs every frame through a look built at startup. */
-    Lut3D *lut = NULL;
-    if (grade > 0.0f) {
-        lut = (Lut3D *)calloc(1, sizeof *lut);
-        if (!lut || lut_alloc(lut, 33) != 0 || lut_from_curve(lut, 1.12f, 0.02f, 0.95f) != 0) {
-            printf("film_cut: could not build the LUT\n");
-            return 1;
-        }
-    }
-    /* 180 deg shutter, four sub-frames. Cost is 4x the render; motion vectors would need per-pixel velocity and bring
-       their own artefacts, and this is exact. */
-    /* budget 20 -> 10 sub-frames at 180 deg. Four samples over a ten-pixel sweep produced four distinct ghosts rather
-       than a streak: the number of samples has to exceed the length of the smear in pixels or the blur reads as a
-       stutter. This is the real cost curve of accumulation blur, and it belongs in the number, not in a comment. */
-    /* after the flags are parsed: the frame exists before argv has been read, so setting these next to frame_alloc
-       silently shaded with an unparsed 0 — the same ordering trap as the shot record's inherited exposure. */
-    f.spec_gain = spec;
-    f.spec_rough = rough;
+    Lut3D *lut = NULL; double *acc = NULL; int NS = 1;
+    if (film_cut_setup_grade_accum(&f, grade, spec, rough, blur, W, H, &lut, &acc, &NS)) return 1;
 
-    const int NS = blur ? shutter_samples(180.0f, 20) : 1;
-    double *acc = blur ? (double *)calloc((size_t)W * H * 3, sizeof(double)) : NULL;
-    if (blur && !acc) { printf("no accumulator\n"); return 1; }
 
     int skip_hold = o.skip_hold;
 
@@ -236,12 +182,8 @@ int main(int argc, char **argv)
        which is why building at that mark looked like the whole story. */
     FilmCast *cast = NULL;
     FilmCast *cast2 = NULL;      /* the second person, built only if a shot asks for one */
-    if (o.cast) {
-        cast = cast_new(v3(0.0f, 0.0f, 0.0f), 1.0f);
-        if (!cast) { printf("film_cut: could not rig the cast\n"); return 1; }
-        printf("film_cut: cast rigged from %d joints\n", cast_joints(cast));
-        { int any_b = 0; for (int i = 0; i < fl->nshots; ++i) any_b |= (fl->shots[i].pose_b != 0); cast2 = film_cast2_new(any_b); }
-    }
+    cast = film_cut_rig_cast(o.cast, &cast2);
+    if (o.cast && !cast) return 1;
 
     /* A frame range makes a full-resolution comparison possible at all: 1080x1920 is 6.22 MB per frame and the whole
        film is 15.7 GB, which does not fit on this box. Rendering 60-frame chunks keeps each artefact ~370 MB.
@@ -392,12 +334,10 @@ int main(int argc, char **argv)
            eye/look: that is the difference between "shot 2 is a close-up" and numbers that happened to look right once.
            The authored camera says from WHERE; the framing says how FAR. Snapping the azimuth to 0 (+z) threw the
            authored angle away and reframed every staged shot from the front — the eye-to-mark angle is the shot's. */
-        /* A SHOT MAY NAME ITS OWN LENS. The builder has always written `want = -1` on an insert and the comment here
-           has always claimed that clears the framing ask -- but the guard read only `o.framing`, so every insert was
-           still reframed around the cast's mark and the film photographed its actor in a corner of the room instead of
-           the object the line is about. THE BASEMENT played over a portrait. Honouring the negative class is what makes
-           an insert an insert. */
-        if (cast && o.framing > 0.0f && sh.want >= 0.0f) {
+        /* A SHOT MAY NAME ITS OWN FRAMING FRACTION (o.framing). FilmShot has no `want` field - that negative-class
+           convention belongs to the ToonShot host, whose builder writes want=-1 on an insert; this record cannot
+           express it, so the solver applies whenever a framing fraction was asked for on the command line. */
+        if (cast && o.framing > 0.0f) {
             float az = atan2f(sh.cam[0] - mark.x, sh.cam[2] - mark.z);
             /* THE CAMERA MUST SEE ITS SUBJECT, AND THE WORLD BEHIND IT. A framing fraction is a claim about how tall the
                subject is in frame; at small fractions it puts the eye tens of metres back, and the rail shots rendered a
@@ -470,7 +410,7 @@ int main(int argc, char **argv)
         /* Set, cast, shading and post are all film_draw's; the timeline only says which shot at which instant. */
         {
             FilmDrawReq dr;
-            dr.fl = fl; dr.shot = &drawn; dr.sets = sets; dr.cast = cast;
+            dr.fl = fl; dr.shot = &drawn; dr.shot_idx = fr.shot; dr.sets = sets; dr.cast = cast;
             dr.local = local; dr.dur = dur; dr.glow_gain = glow_gain; dr.t = t;
             /* A walk needs somewhere to walk. The three room shots are on a mark — the shot list composes around a
                standing figure — and the closing exterior is the shot with continuous ground, which is the same reason
@@ -480,19 +420,13 @@ int main(int argc, char **argv)
                the one no film uses -- so the entire gait system, its IK, its planted-foot solver and its gate had no
                production caller. Ask the shot instead: two marks more than a centimetre apart is a walk, anywhere. */
             {
-                float dx = sh.bx - sh.ax, dz = sh.bz - sh.az;
-                const int has_target = (dx * dx + dz * dz) > 1e-4f;
-                /* A B MARK WITH A POSE IS THE OTHER PERSON, NOT A WALK DESTINATION. Until now the only thing a second
-                   mark could mean was "where he walks to", so a shot that put two people in a room walked the lead into
-                   the neighbour and drew nobody. */
-                const int two = film_cast2_fill(&dr, sh.pose_b, sh.bx, sh.bz, sh.byaw, cast2);
-                /* THE TWO-HANDER HAD NO WALK AT ALL, AND THAT IS WHY EVERY SHOT IN twobit STANDS STILL. This line used to
-                   read `two ? 0 : ...`, so the moment a film had a second body - which is the whole point of a two-hander -
-                   the gait was switched off for the lead as well, and a beat that says "he walks to the kerb" was rendered
-                   as a man standing at a different position. The pair is drawn by two independent bodies (cast and cast2),
-                   so nothing about the second body forces the lead to hold; the lead walks whenever the shot gives him a
-                   target to walk to. */
-                dr.cast_walk = (cast != NULL) && (has_target || set_now == WU_SET_WOODS);
+                /* NO B MARK IN THIS RECORD. FilmShot carries one mark (stage.at) and no pose_b/ax/bx - those are
+                   ToonShot fields, and this block was written against them, so the lua host did not compile at all.
+                   There is no walk target beyond the mark here and no second body to ask for; the zeroing still goes
+                   through film_cast2_fill so the second-body fields are always initialised. cast_walk keeps its
+                   woods behaviour exactly as before. */
+                (void)film_cast2_fill(&dr, 0, 0.0f, 0.0f, 0.0f, cast2);
+                dr.cast_walk = (cast != NULL) && (set_now == WU_SET_WOODS);
             }
             dr.stage = place;
             dr.frame = fr.frame;

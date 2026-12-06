@@ -27,12 +27,12 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
             if (seed_on < 0) { const char *e = getenv("WU_GAIT_SEED"); seed_on = (e && e[0] == '0') ? 0 : 1; }
             float phase = 0.0f;
             if (seed_on) {
-                float u = 0.37f * (float)r->shot;
+                float u = 0.37f * (float)r->shot_idx;
                 u -= (float)(int)u;
                 phase = gait_cycle() * u;
             }
             if (getenv("WU_GAITDBG"))
-                fprintf(stderr, "gaitdbg shot %d local %.3f phase %.3f\n", r->shot, r->local, phase);
+                fprintf(stderr, "gaitdbg shot %d local %.3f phase %.3f\n", r->shot_idx, r->local, phase);
             gait_pose_phased(r->cast, r->local, phase, &gf);
             shift = v3(shift.x + gf.body.x, shift.y + gf.body.y, shift.z + gf.body.z);
         } else {
@@ -73,7 +73,7 @@ void film_draw_subframe(Frame *f, Cam *cam, const FilmDrawReq *r, float *lin, in
     if (r->cast2 && r->pose2) {
         if (getenv("WU_YAWDBG"))
             fprintf(stderr, "yawdbg frame %d shot %d: B stage (%.2f,%.2f) yaw2 %.4f rad (%.1f deg) pose2 %d\n",
-                    (int)r->frame, (int)(r->shot - r->shot0), (double)r->stage2.x, (double)r->stage2.z,
+                    (int)r->frame, r->shot_idx, (double)r->stage2.x, (double)r->stage2.z,
                     (double)r->yaw2, (double)(r->yaw2 * 57.2958f), (int)r->pose2);
         cast_pose_at(r->cast2, r->pose2, r->t);
         cast_gesture(r->cast2, r->local, 0.45f);

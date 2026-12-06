@@ -32,17 +32,17 @@ if [ "$n_sky" -gt 600 ]; then echo "  ERROR: toon_sky.c is $n_sky lines - the mo
 
 # The call across the file boundary, in both directions.
 d_title=$(nm -g --defined-only build/toon_titles.o | grep -cE " T toon_titles_draw$" || true)
-d_host=$(nm -g --defined-only build/toon.o         | grep -cE " T toon_titles_draw$" || true)
-r_host=$(nm -u build/toon.o                        | grep -cE " U toon_titles_draw$" || true)
+d_host=$({ nm -g --defined-only build/toon.o; nm -g --defined-only build/toon_stage.o; nm -g --defined-only build/toon_camera.o; } | grep -cE " T toon_titles_draw$" || true)
+r_host=$({ nm -u build/toon.o; nm -u build/toon_stage.o; nm -u build/toon_camera.o; } | grep -cE " U toon_titles_draw$" || true)
 d_sky=$(nm -g --defined-only build/toon_sky.o      | grep -cE " T toon_sky_paint$" || true)
-r_sky=$(nm -u build/toon.o                         | grep -cE " U toon_sky_paint$" || true)
-echo "  titles:  toon_titles.o defines $d_title of 1 entry point; toon.o defines $d_host (must be 0), calls it $r_host time(s) (must be 1)"
-echo "  sky:     toon_sky.o defines $d_sky of 1 entry point; toon.o calls it $r_sky time(s) (must be 1)"
+r_sky=$({ nm -u build/toon.o; nm -u build/toon_stage.o; nm -u build/toon_camera.o; } | grep -cE " U toon_sky_paint(_night)?$" || true)
+echo "  titles:  toon_titles.o defines $d_title of 1 entry point; the host objects (toon/stage/camera) define $d_host (must be 0), call it $r_host time(s) (must be 1)"
+echo "  sky:     toon_sky.o defines $d_sky of 1 entry point; the host objects call it $r_sky time(s) (must be 1)"
 if [ "$d_title" -ne 1 ]; then echo "  ERROR: toon_titles.o does not define toon_titles_draw - the block is still in toon.c"; fail=1; fi
-if [ "$d_host" -ne 0 ]; then echo "  ERROR: toon.o still defines the title device"; fail=1; fi
-if [ "$r_host" -ne 1 ]; then echo "  ERROR: toon.o calls toon_titles_draw $r_host time(s), not exactly once"; fail=1; fi
+if [ "$d_host" -ne 0 ]; then echo "  ERROR: a host object still defines the title device"; fail=1; fi
+if [ "$r_host" -ne 1 ]; then echo "  ERROR: the host objects call toon_titles_draw $r_host time(s), not exactly once"; fail=1; fi
 if [ "$d_sky" -ne 1 ]; then echo "  ERROR: toon_sky.o does not define toon_sky_paint"; fail=1; fi
-if [ "$r_sky" -ne 1 ]; then echo "  ERROR: toon.o calls toon_sky_paint $r_sky time(s), not exactly once"; fail=1; fi
+if [ "$r_sky" -ne 1 ]; then echo "  ERROR: the host objects call toon_sky_paint $r_sky time(s), not exactly once"; fail=1; fi
 
 # The moved objects are pixel work. If one references the shot list, the film or the cast, the move cut through the
 # staging instead of beside it, and the device was never separable in the first place.

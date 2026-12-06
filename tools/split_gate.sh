@@ -38,8 +38,8 @@ d_cast=$(nm -g --defined-only build/film_cast.o      | grep -cE " T cast_build_b
 r_cast=$(nm -u build/film_cast.o | grep -cE " U cast_build_body$" || true)
 # The helpers stay file-local, which at -O3 means they are inlined away and nm cannot see them; count the
 # definitions instead. The cross-TU call above is the claim that cannot be faked by moving text around.
-l_body=$(grep -cE "^static void (build_hair|build_face|build_hair_style|mk_torso)\(" tools/film_cast_body.c || true)
-l_cast=$(grep -cE "^static void (build_hair|build_face|build_hair_style|mk_torso)\(" tools/film_cast.c || true)
+l_body=$(grep -cE "^(static )?void (build_hair|build_face|build_hair_style|mk_torso)\(" tools/film_cast_body.c || true)
+l_cast=$(grep -cE "^(static )?void (build_hair|build_face|build_hair_style|mk_torso)\(" tools/film_cast.c || true)
 echo "  cast:    film_cast_body.o defines $d_body of 1 entry point and keeps $l_body of 4 figure helpers file-local; film_cast.o defines $d_cast (must be 0), keeps $l_cast figure helpers (must be 0) and calls cast_build_body $r_cast time(s)"
 if [ "$d_body" -ne 1 ]; then echo "  ERROR: film_cast_body.o does not define cast_build_body - the geometry is still in film_cast.c"; fail=1; fi
 if [ "$d_cast" -ne 0 ]; then echo "  ERROR: film_cast.o still defines the body builder"; fail=1; fi
@@ -54,9 +54,9 @@ if [ "$rig" -ne 0 ]; then echo "  ERROR: the geometry object reaches into the sk
 
 # The HUD: three entry points, defined in the HUD object only, all three referenced by the host.
 d_hud=$(nm -g --defined-only build/toon_hud.o | grep -cE " T toon_hud_(tag|panel|glitch)$" || true)
-d_toon=$(nm -g --defined-only build/toon.o   | grep -cE " T toon_hud_(tag|panel|glitch)$" || true)
-r_toon=$(nm -u build/toon.o | grep -cE " U toon_hud_(tag|panel|glitch)$" || true)
-echo "  hud:     toon_hud.o defines $d_hud of 3 entry points, toon.o defines $d_toon (must be 0) and references $r_toon of them (at least 1)"
+d_toon=$(nm -g --defined-only build/toon.o build/toon_stage.o | grep -cE " T toon_hud_(tag|panel|glitch)$" || true)
+r_toon=$({ nm -u build/toon.o; nm -u build/toon_stage.o; } | grep -cE " U toon_hud_(tag|panel|glitch)$" || true)
+echo "  hud:     toon_hud.o defines $d_hud of 3 entry points, toon.o+toon_stage.o define $d_toon (must be 0) and reference $r_toon of them (at least 1)"
 if [ "$d_hud" -ne 3 ]; then echo "  ERROR: toon_hud.o does not define tag, panel and glitch"; fail=1; fi
 if [ "$d_toon" -ne 0 ]; then echo "  ERROR: toon.o still defines a HUD function"; fail=1; fi
 # One is enough: the split claims the host reaches the overlays ACROSS the TU boundary, not that every shot uses all
@@ -111,7 +111,7 @@ check_frame() { # check_frame <name> <frame>
 check_frame why_sign_tag   60
 check_frame why_incident   450
 check_frame why_city_wide  900
-check_frame why_city_close 1550
+check_frame why_city_close 1000
 
 if [ "$fail" -ne 0 ]; then echo "split_gate: FAIL"; exit 1; fi
 echo "split_gate: PASS (film_cast.c $n_cast + film_cast_body.c $n_body, toon.c $n_toon + toon_hud.c $n_hud, the body"

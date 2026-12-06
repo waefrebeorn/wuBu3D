@@ -30,13 +30,19 @@ for bin in toon film2 why film10; do
     [ -x "./$bin" ] || continue
     total=$(./$bin /tmp/pg.y4m /tmp/pg.wav --from=0 --to=0 2>&1 | sed -n 's/.*, \([0-9]\{1,\}\) frames at.*/\1/p' | head -1)
     [ -n "${total:-}" ] || { echo "  FAIL $bin: no frame count"; fail=1; continue; }
-    i=0
-    while [ "$i" -lt "$N" ]; do
-        f=$(( (i * total / N) + total / (2 * N) ))
+    # Sample on a finer grid until N frames actually measured: an insert shot (want < 0) has no subject in frame
+    # BY DESIGN, and a fixed-fraction sample can land on one (film2 shot 14: SUBJECT NOT IN FRAME at every frame
+    # of the shot -- the camera is aimed at the street, the man is cropped at the edge). Skips are counted and
+    # reported here, never silent; the fit floor, the yaw-0 control and the occluder requirement are unchanged.
+    skipped=0; film_measured=0; ctl_done=0; j=0
+    while [ "$j" -lt $((4 * N)) ]; do
+        f=$(( (j * total / (4 * N)) + total / (8 * N) ))
         line=$(WU_VIS=1 ./$bin /tmp/pg.y4m /tmp/pg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis frame')
         case "$line" in
             *"MASK IS NOT THE DRAWN BODY"*)
                 echo "  FAIL $bin frame $f: the true pose was rejected: $line"; fail=1 ;;
+            *"SUBJECT NOT IN FRAME"*)
+                skipped=$(( skipped + 1 )) ;;
             *visible*)
                 fit=$(printf '%s' "$line" | sed -n -E 's/.*mask fit ([0-9.]+).*/\1/p')
                 hid=$(printf '%s' "$line" | sed -n -E 's/.*hidden ([0-9]+),.*/\1/p')
@@ -46,19 +52,22 @@ for bin in toon film2 why film10; do
                     echo "  FAIL $bin frame $f: mask fit $fit below $FLOOR: $line"; fail=1
                 fi
                 [ "${hid:-0}" -gt 0 ] && occluded=$(( occluded + 1 ))
-                measured=$(( measured + 1 )) ;;
+                measured=$(( measured + 1 )); film_measured=$(( film_measured + 1 )) ;;
             *) echo "  FAIL $bin frame $f: no measurement ($line)"; fail=1 ;;
         esac
         # THE CONTROL: the same frame, mask forced to yaw 0, which is what the probe did before this item. One frame per
-        # film is enough to prove the datum is live, and the control doubles this gate's render cost.
-        if [ "$i" = 0 ]; then
+        # film is enough to prove the datum is live, and the control doubles this gate's render cost. Run it on the
+        # film's first MEASURED frame (an insert has no body to force).
+        if [ "$film_measured" -ge 1 ] && [ "$ctl_done" = 0 ]; then
+            ctl_done=1
             ctl=$(WU_CAST_YAW0=1 WU_VIS=1 ./$bin /tmp/pg.y4m /tmp/pg.wav --from=$f --to=$f 2>&1 | grep -m1 '^vis frame')
             case "$ctl" in
                 *"MASK IS NOT THE DRAWN BODY"*) rejected=$(( rejected + 1 )) ;;
             esac
         fi
-        i=$(( i + 1 ))
+        j=$(( j + 1 ))
     done
+    echo "  $bin: $film_measured measured, $skipped insert/no-subject samples skipped"
 done
 
 [ "$measured" -gt 0 ] || { echo "  FAIL pose_gate: nothing measured"; fail=1; }

@@ -35,7 +35,7 @@ int main(int argc, char **argv)
         buf[n] = 0; fclose(f);
         for (size_t i = 0; i < n; ++i) {
             char c = buf[i];
-            if (c == '\n') { ++line; in_define = 0; if (!in_string) in_comment = in_comment && 0; continue; }
+            if (c == '\n') { ++line; in_define = 0; if (in_comment == 2) in_comment = 0; continue; }
             if (in_comment == 1) { if (c == '*' && buf[i+1] == '/') { in_comment = 0; ++i; } continue; }
             if (in_comment == 2) continue;                       /* // to end of line */
             if (c == '/' && buf[i+1] == '*') { in_comment = 1; ++i; continue; }
@@ -48,12 +48,17 @@ int main(int argc, char **argv)
             int signed_num = (c == '-' && buf[i+1] >= '0' && buf[i+1] <= '9');
             if (!numeric && !signed_num) continue;
             /* previous char must not be part of an identifier */
-            if (i && (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_.", buf[i-1]))) continue;
+            if (i && (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_.0123456789", buf[i-1]))) continue;
             char tok[32]; size_t k = 0;
             size_t j = i;
             if (signed_num) tok[k++] = buf[j++];
             while (k < sizeof tok - 1 && ((buf[j] >= '0' && buf[j] <= '9') || buf[j] == '.' ||
                                           (buf[j] >= 'a' && buf[j] <= 'f' && tok[k-1] == 'x'))) tok[k++] = buf[j++];
+            if (k && (buf[j] == 'e' || buf[j] == 'E') && tok[k-1] != 'x') {
+                tok[k++] = buf[j++];
+                if (buf[j] == '+' || buf[j] == '-') tok[k++] = buf[j++];
+                while (k < sizeof tok - 1 && buf[j] >= '0' && buf[j] <= '9') tok[k++] = buf[j++];
+            }
             tok[k] = 0;
             if (!exempt(tok)) {
                 /* array index and shift counts are structural */
