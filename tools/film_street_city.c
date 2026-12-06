@@ -111,7 +111,11 @@ void film_set_bus(int mode) { g_bus = mode & 3; }
 
 /* THE PROP'S PLACE COMES FROM THE SHOT. The builder used to carry (-6.50,-4.60) inside its own body, so a document
    could switch the bus on and see no change on camera: the vehicle was always parked at one spot, framed or not. */
-static float g_bus_x = -6.50f, g_bus_z = -4.60f;
+/* SEVEN METRES BEHIND THE MEN IS STILL IN FRONT OF THE CAMERA when the lens pans. At (-6.50, -4.60) the bus filled the
+   upper half of the walking shot as an orange wall with a destination strip - WU_NO_BUS proved it by clearing the frame
+   completely - because a camera that pans to hold a walking actor sweeps the background behind him. Pushed back and out to
+   (-11.0, -7.5): still a bus at a stop, no longer a wall two metres behind the pavement. */
+static float g_bus_x = -11.00f, g_bus_z = -7.50f;
 void film_set_bus_place(float x, float z) { g_bus_x = x; g_bus_z = z; }
 
 
