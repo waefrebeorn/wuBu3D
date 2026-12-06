@@ -2,7 +2,7 @@
  * WWW's positional mixer: one-shot events placed by AZIMUTH, mixed to stereo, with a room on top. */
 #include <stdio.h>
 #include <math.h>
-#include "wb_audio.h"
+#include "www/wb_audio.h"
 
 #define R 48000
 static wb_audio a;
