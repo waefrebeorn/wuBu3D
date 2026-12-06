@@ -217,7 +217,15 @@ static int street_ground(Frame *f, Cam *cam, FilmSets *s, const float tint[3], f
                material: with the walk tinted magenta the surface went magenta and the lines stayed dark. At this tile size
                a 15 mm lap is under one per cent of the gap's visible width once perspective spreads it, so the lap is now
                5 cm - still invisible where two tiles share pixels, and wide enough that no seam survives it. */
-            V3 q[4] = { v3(x0, y, z0), v3(x1 + 0.05f, y, z0), v3(x1 + 0.05f, y, z1 + 0.05f), v3(x0, y, z1 + 0.05f) };
+            /* THE LAP WENT THE WRONG WAY DOWN Z, AND THAT IS THE SKY THROUGH THE PAVEMENT. This call runs za 7.20 to
+               zb -1.60 - z DECREASING - while the quad added +0.05 to z1 unconditionally, so on this axis the "overlap"
+               SUBTRACTED five centimetres from every tile and opened a 5 cm hole along every row boundary instead of
+               closing one. Through those holes the frame's clear colour shows, which is why the bands of sky in the paving
+               are the exact colour of the sky, why they are perfect rows parallel to the horizon, and why every albedo
+               probe read pavement: there is no surface there at all. It also explains the note above - 15 mm and then
+               5 cm of lap "changed nothing" because each one made the gaps wider while looking like a fix. */
+            float zlap = (zb >= za) ? 0.05f : -0.05f;
+            V3 q[4] = { v3(x0, y, z0), v3(x1 + 0.05f, y, z0), v3(x1 + 0.05f, y, z1 + zlap), v3(x0, y, z1 + zlap) };
             /* ROAD MATERIAL, not the room's floor. `tint` has always been an asphalt colour, but it was multiplying a
                BROWN WOOD material, and brown x asphalt-grey is tan -- the dirt field every city shot stood on. */
             /* TESTED AND REVERTED: sampling a flat white tile here did not remove the lavender patch at the actors'
