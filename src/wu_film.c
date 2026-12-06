@@ -363,7 +363,7 @@ static float shot_mix_gain(const WuFilm *f, float t)
     int i = cut_index_at(film_cut(f), t);          /* which shot is live at this event's time */
     if (i < 0) return 1.0f;
     FilmShot s;
-    if (film_shot(f, i, &s) < 0) return 1.0f;
+    if (!film_shot(f, i, &s)) return 1.0f;
     return powf(10.0f, s.mix_db / 20.0f);
 }
 
@@ -488,6 +488,35 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
     if (mixed > 0) printf("film: mixed %d world events (%d pavement takes in the pool)\n", mixed, 4);
 
     WuDelay *dl = delay_new(sr, 1.0f);
+    /* THE DYNAMIC ARC APPLIES TO THE WHOLE PROGRAMME, not just the event bus. It was wired into world_events_mix first
+       and changed nothing at all: this film has NO world events - its audio is voice and cues - so the per-shot level
+       reached no sample. A gain that only reaches one stem is not a dynamic arc, it is a stem trim. Applied here, on the
+       summed programme, it reaches everything, and the shot boundaries come from the film's own cut list rather than from
+       a sample counter. */
+    {
+        int ns = film_count(f);
+        if (ns > 0) {
+            int any = 0;
+            for (int i = 0; i < ns; ++i) { FilmShot s; if (film_shot(f, i, &s) && s.mix_db != 0.0f) { any = 1; break; } }
+            if (any) {
+                int si = 0;
+                FilmShot s;
+                float shot_end = 0.0f, gain = 1.0f;
+                if (film_shot(f, 0, &s)) { shot_end = cut_duration(film_cut(f), 0); gain = powf(10.0f, s.mix_db / 20.0f); }
+                for (int i = 0; i < n; ++i) {
+                    float now = (float)i / sr;
+                    while (now >= shot_end && si + 1 < ns) {
+                        ++si;
+                        if (film_shot(f, si, &s)) { shot_end += cut_duration(film_cut(f), si); gain = powf(10.0f, s.mix_db / 20.0f); }
+                    }
+                    l[i] *= gain;
+                    r[i] *= gain;
+                }
+                printf("film: dynamic arc applied across %d shots\n", ns);
+            }
+        }
+    }
+
     WuVerb  *vb = verb_new(sr, 8);
     Limiter lim;
     if (dl) { delay_set(dl, 0.105f, 0.26f, 0.28f); delay_set_damp(dl, 0.45f); }

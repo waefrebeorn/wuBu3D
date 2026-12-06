@@ -279,6 +279,11 @@ int main(int argc, char **argv)
         s.look[0] = ts->look[0]; s.look[1] = ts->look[1]; s.look[2] = ts->look[2];
         s.fov_deg = ts->fov;
         s.cue = WU_CUE_NONE; s.cue_gain = 0.0f;
+        /* THE SHOT'S MIX LEVEL, from the document. TOON_HAS_MIX is 0 when no shot in the film names one, so an unmixed
+           film takes no new path at all -- the same rule the exposure and the rain table follow. */
+#ifdef TOON_HAS_MIX
+        if (TOON_HAS_MIX && i < (int)(sizeof TOON_MIX / sizeof TOON_MIX[0])) s.mix_db = TOON_MIX[i];
+#endif
         s.light.strength = ts->light_strength;
         s.light.dist = ts->light_dist;
         if (film_add(fl, ts->dur, 1, &s) < 0) { printf("toon: shot %d rejected\n", i); return 1; }

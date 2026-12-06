@@ -142,6 +142,17 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
     for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.3ff", i ? ", " : " ", (double)f->shots[i].expo);
     fprintf(o, " };\n\n");
 
+    /* THE DYNAMIC ARC, as a parallel table for the same reason TOON_EXPO is one: the shot row is positional, and a new
+       column re-pairs every argument after it rather than shifting one field. Absent keys emit 0 everywhere. */
+    {
+        int any = 0;
+        for (int i = 0; i < f->nshots; ++i) if (f->shots[i].mix != 0.0f) any = 1;
+        fprintf(o, "#define TOON_HAS_MIX %d\n", any);
+        fprintf(o, "static const float TOON_MIX[%d] = {", f->nshots);
+        for (int i = 0; i < f->nshots; ++i) fprintf(o, "%s%.1ff", i ? ", " : " ", (double)f->shots[i].mix);
+        fprintf(o, " };\n\n");
+    }
+
     fprintf(o, "static const ToonShot TOON_SHOT[%d] = {\n", f->nshots);
     for (int i = 0; i < f->nshots; ++i) {
         Shot *s = &f->shots[i];

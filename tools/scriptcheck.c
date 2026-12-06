@@ -134,7 +134,7 @@ static int check(const char *path)
     }
     if (!ncap) { printf("%s: no captions\n", path); ++errs; }
 
-    static const char *fields[] = { "set", "dur", "cam", "look", "fov", "pose_a", "pose_b", "tag_a", "panel", "lamp",
+    static const char *fields[] = { "set", "dur", "cam", "look", "fov", "pose_a", "pose_b", "tag_a", "panel", "mix", "lamp",
                                     "car_x", "stand_on" };
     for (int i = 0; i < (int)(sizeof fields / sizeof fields[0]); ++i)
         if (!strstr(src, fields[i])) { printf("%s: ToonShot is missing \"%s\"\n", path, fields[i]); ++errs; }

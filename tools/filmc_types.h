@@ -75,6 +75,7 @@ typedef struct {
                                 (which changes the background). 0 = keep the 40 degree default. */
 
 
+    float mix;               /* parsed from the document, dB; carried to Shot by make_shots */
 } ShotPlan;
 typedef struct {
     char *line;
@@ -121,6 +122,9 @@ typedef struct {
     float orbit;
     int head_frame;
     float head_fill;
+    /* THIS SHOT'S PLACE IN THE DYNAMIC ARC, dB. Zero = unmixed, exactly as every film rendered before the field existed.
+       A property with no camera meaning, so it lives beside `pan` and `expo` and leaves as its own parallel table. */
+    float mix;
 } Shot;
 
 typedef struct {
