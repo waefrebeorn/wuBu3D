@@ -25,6 +25,8 @@ struct WuFilm {
     int       cap, n;
     CaptionCue cues[WU_CAPTION_CAP];
     int       ncues;
+    WuEvent   ev[WU_EVENT_CAP];
+    int       nev;
 };
 
 WuFilm *film_new(int cap, float fps)
@@ -38,6 +40,28 @@ WuFilm *film_new(int cap, float fps)
     f->fps = fps;
     f->cap = cap;
     return f;
+}
+
+int film_event_add(WuFilm *f, float t, int kind, float gain)
+{
+    if (!f || f->nev >= WU_EVENT_CAP || !(t >= 0.0f)) return -1;
+    int i = f->nev;
+    while (i > 0 && f->ev[i - 1].t > t) { f->ev[i] = f->ev[i - 1]; --i; }
+    f->ev[i].t = t;
+    f->ev[i].kind = kind;
+    f->ev[i].gain = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+    return f->nev++;
+}
+
+int film_event_count(const WuFilm *f) { return f ? f->nev : 0; }
+
+int film_event_get(const WuFilm *f, int i, float *t, int *kind, float *gain)
+{
+    if (!f || i < 0 || i >= f->nev) return 0;
+    if (t) *t = f->ev[i].t;
+    if (kind) *kind = f->ev[i].kind;
+    if (gain) *gain = f->ev[i].gain;
+    return 1;
 }
 
 void film_free(WuFilm *f)

@@ -159,6 +159,30 @@ typedef struct {
 void  film_shot_light(const WuFilm *f, int i, float *strength, float *dist,
                       float key[3], float fill[3], float rim[3]);
 
+/* TIMED EVENTS: a foot landing at 1.37 s is not a shot property and cannot be a shot cue. A film's soundtrack is
+   rendered from one cue per SHOT, so a cue can say "this shot sounds like this" and never "a foot lands here". Events
+   carry their own time, in seconds on the film's clock, and the renderer walks them beside the cues. Kept sorted on
+   insert so the renderer sees one ordered pass and never has to sort at draw time.
+   KINDS name a POOL, not a sound: the pool is what the manifest supplies, so an event never hardcodes a file. */
+typedef struct {
+    float t;              /* seconds on the film's clock */
+    int   kind;           /* WU_EV_* */
+    float gain;           /* 0..1, relative to the pool's own level */
+} WuEvent;
+
+#define WU_EVENT_CAP 256
+#define WU_EV_STEP_PAVEMENT 0
+#define WU_EV_STEP_GRASS    1
+#define WU_EV_CLOTH         2
+#define WU_EV_DOOR_BUS      3
+#define WU_EV_KIND_COUNT    4
+
+/* Append one event; returns its index, or -1 when full or the time is negative. */
+int  film_event_add(WuFilm *f, float t, int kind, float gain);
+int  film_event_count(const WuFilm *f);
+/* Read event i (0-based, in time order). Returns 1 on success. */
+int  film_event_get(const WuFilm *f, int i, float *t, int *kind, float *gain);
+
 typedef struct {
     int   shot;           /* live shot index, or -1 outside the film */
     int   frame;          /* quantised frame within the shot */
