@@ -28,6 +28,22 @@
 
 #define HEAD_RADIUS      0.0875f   /* ~8.75 cm head radius (m) */
 #define SOUND_SPEED      343.0f    /* speed of sound m/s */
+
+/* NAMED, WITH UNITS. Every number below used to sit inline in the code where its meaning lived only in a comment, and a
+   comment is not a name: it cannot be searched, cannot be changed in one place, and cannot be checked. The physical ones
+   carry the unit that makes them checkable (m, m/s, Hz, deg); the design ones carry what they trade off. */
+#define HEAD_RADIUS_M          0.0875f   /* average adult interaural half-spacing */
+#define PINNA_NOTCH_LOW_HZ     6000.0f   /* notch centre 45 degrees BELOW the horizon (Shaw & Teranishi) */
+#define PINNA_NOTCH_HIGH_HZ   10000.0f   /* notch centre 45 degrees ABOVE it */
+#define PINNA_SPAN_DEG          90.0f    /* the travel spans -45 .. +45 */
+#define PINNA_NOTCH_Q           2.0f     /* about one octave wide at these centres */
+#define PINNA_DEPTH_BASE        0.85f    /* mix of notched signal at the bottom of the range */
+#define PINNA_DEPTH_FADE        0.25f    /* how much of it is given back overhead */
+#define SHADOW_FC_AHEAD_HZ   16000.0f    /* no shadow dead ahead */
+#define SHADOW_FC_SIDE_HZ      800.0f    /* full shadow at the side: 6 dB/octave above this */
+#define SHADOW_FLAT_DB          1.6f     /* low-frequency torso shadow, measured ~4.5 dB max below 500 Hz */
+#define SHADOW_MEDIAN_DEADBAND  0.02f    /* |sin(az)| below this is the median plane */
+#define REAR_OPEN_FRACTION      0.15f    /* how much a centred rear source is darkened */
 #define MAX_ITD_SAMPLES  64        /* max ITD delay in samples (~1.45 ms @44.1k) */
 #define MAX_REFLECTIONS  6         /* early reflections */
 #define EPS              1e-10f
@@ -178,7 +194,7 @@ static void derive_hrtf(wb_atmos *sp) {
     if (th > (float)M_PI) th = 2.0f * (float)M_PI - th;
     float wood = (th <= (float)M_PI * 0.5f) ? (th + sinf(th))
                                             : ((float)M_PI - th + sinf(th));
-    sp->itd_sec = (HEAD_RADIUS / SOUND_SPEED) * wood;
+    sp->itd_sec = (HEAD_RADIUS_M / SOUND_SPEED) * wood;
     /* Positive itd_sec means sound arrives at left ear first (source on left).
      * We'll use this to delay the right ear. */
     sp->itd_samples = fabsf(sp->itd_sec) * sp->sr;
@@ -212,10 +228,10 @@ static void derive_hrtf(wb_atmos *sp) {
     /* The flat part is small now: it stands for the low-frequency torso shadow (about 4.5 dB measured below 500 Hz),
        while the filtering below produces the 6 dB/octave rise and the ~15 dB top-end loss at the side. Corners: 16 kHz
        (no shadow) dead ahead, 800 Hz at full lateral, geometric in between so the cue grows smoothly. */
-    sp->shadow_db = 1.6f * fabsf(lateral);
+    sp->shadow_db = SHADOW_FLAT_DB * fabsf(lateral);
     float shadow_lin = powf(10.0f, -sp->shadow_db / 20.0f);
     float lat_abs = fabsf(lateral);
-    float shadow_fc = 16000.0f * powf(800.0f / 16000.0f, lat_abs);
+    float shadow_fc = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, lat_abs);
     sp->shadow_a = expf(-6.2831853f * shadow_fc / (float)sp->sr);
     /* WHICH EAR IS THE FAR ONE: lateral is sin(azimuth), so positive means the source is on the RIGHT and the LEFT ear
        is shadowed. Getting this backwards filters the ear that is facing the source, which is worse than no shadow at
@@ -224,16 +240,16 @@ static void derive_hrtf(wb_atmos *sp) {
 
     /* Per-ear gains: the FAR ear takes the shadow, and near the median plane both ears are open - which is the truth for
        a source in front of you and for one behind you. What separates them is the rear term, not the level. */
-    if (lateral > 0.02f) {
+    if (lateral > SHADOW_MEDIAN_DEADBAND) {
         sp->gain_l = shadow_lin;
         sp->gain_r = 1.0f;
-    } else if (lateral < -0.02f) {
+    } else if (lateral < -SHADOW_MEDIAN_DEADBAND) {
         sp->gain_l = 1.0f;
         sp->gain_r = shadow_lin;
     } else {
         /* centred front OR centred rear: both ears open, and the rear is quieter in its top end */
-        sp->gain_l = 1.0f - 0.15f * rear;
-        sp->gain_r = 1.0f - 0.15f * rear;
+        sp->gain_l = 1.0f - REAR_OPEN_FRACTION * rear;
+        sp->gain_r = 1.0f - REAR_OPEN_FRACTION * rear;
     }
 
     /* ELEVATION IS CARRIED BY A NOTCH THAT MOVES, and by how deep it is - researched, not guessed. Shaw and Teranishi
@@ -243,13 +259,15 @@ static void derive_hrtf(wb_atmos *sp) {
        source identically whether it is overhead or underfoot. Four kHz of travel between -45 and +45 degrees is the cue,
        and the depth fade is the second half of it. */
     float el_deg = clampf(sp->elevation, -45.0f, 45.0f);
-    sp->notch_freq = 6000.0f + (el_deg + 45.0f) * (4000.0f / 90.0f);   /* 6 kHz at -45, 10 kHz at +45 */
-    sp->notch_q = 2.0f;                                                 /* about one octave wide at these centres */
+    sp->notch_freq = PINNA_NOTCH_LOW_HZ + (el_deg + PINNA_SPAN_DEG * 0.5f) *
+                     ((PINNA_NOTCH_HIGH_HZ - PINNA_NOTCH_LOW_HZ) / PINNA_SPAN_DEG);
+    sp->notch_q = PINNA_NOTCH_Q;
     /* DEPTH IS BOUNDED, because a full-depth biquad notch is a TOTAL null - it measured -79.8 dB at its centre, where
        measured pinna notches run about 10 to 20 dB. A null that absolute would delete a band of a footstep outright and
        is not a cue, it is damage. 0.85 of the notched signal at -45 falling to 0.60 overhead keeps the loss inside the
        measured range while still letting the depth fall as the source rises. */
-    sp->notch_depth = 0.85f - 0.25f * clampf((sp->elevation + 45.0f) / 135.0f, 0.0f, 1.0f);
+    sp->notch_depth = PINNA_DEPTH_BASE - PINNA_DEPTH_FADE *
+                      clampf((sp->elevation + PINNA_SPAN_DEG * 0.5f) / (PINNA_SPAN_DEG * 1.5f), 0.0f, 1.0f);
     design_notch(sp->notch_freq, sp->notch_q, sp->sr,
                  &sp->notch_b0, &sp->notch_b1, &sp->notch_b2,
                  &sp->notch_a1, &sp->notch_a2);
