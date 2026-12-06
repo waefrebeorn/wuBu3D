@@ -78,8 +78,7 @@ struct wb_atmos {
        500 Hz, grows 6 dB per octave, and reaches roughly 15 dB in the top end at the side while a broadband signal sees
        only 6.5-7 dB. A one-pole low-pass on the far ear produces exactly that shape - nothing at the bottom, 6 dB/octave
        above its corner - so the corner is what carries the angle. */
-    float shadow_a;      /* one-pole coefficient: corner falls as the source moves to the side */
-    int   shadow_right;  /* 1 when the right ear is the far ear */
+    float shadow_a_l, shadow_a_r; /* per-ear one-pole coefficients: each ear's corner falls as the source moves to ITS far side */
     float shadow_z_l, shadow_z_r;
 
     /* Delay lines for ITD */
@@ -231,12 +230,21 @@ static void derive_hrtf(wb_atmos *sp) {
     sp->shadow_db = SHADOW_FLAT_DB * fabsf(lateral);
     float shadow_lin = powf(10.0f, -sp->shadow_db / 20.0f);
     float lat_abs = fabsf(lateral);
-    float shadow_fc = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, lat_abs);
-    sp->shadow_a = expf(-6.2831853f * shadow_fc / (float)sp->sr);
-    /* WHICH EAR IS THE FAR ONE: lateral is sin(azimuth), so positive means the source is on the RIGHT and the LEFT ear
-       is shadowed. Getting this backwards filters the ear that is facing the source, which is worse than no shadow at
-       all - it puts the sound on the wrong side of the head. */
-    sp->shadow_right = (lateral < 0.0f);
+    /* PER-EAR CORNERS, NOT A FAR-EAR SWITCH. The old form picked one far ear (the left one at lateral==0, because the
+       test was lateral<0) and low-passed only it, at the 16 kHz ahead corner: a dead-ahead 8 kHz tone measured
+       +0.65 dB R-L, az -1/+1 flipped the sign, and dead behind read -0.65 dB - a discontinuity at exactly the two
+       azimuths where ILD is zero by symmetry (median-plane ILD is essentially zero independent of distance;
+       spherical-head IID is zero at 0 and 180 degrees). The flat-gain path below already had a median deadband; the
+       filter path never got one. Each ear now takes the corner its own incidence earns, amount_e = max(0, ∓sin(az)):
+       the far ear's amount is |sin(az)| exactly as before, the near ear's is 0, and on the median plane both amounts
+       are 0 and both corners sit at SHADOW_FC_AHEAD_HZ, so the filters meet and ILD passes smoothly through zero.
+       Getting the far ear backwards would filter the ear facing the source, which is worse than no shadow at all. */
+    float amt_l = lateral > 0.0f ? lat_abs : 0.0f;
+    float amt_r = lateral < 0.0f ? lat_abs : 0.0f;
+    float fc_l = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, amt_l);
+    float fc_r = SHADOW_FC_AHEAD_HZ * powf(SHADOW_FC_SIDE_HZ / SHADOW_FC_AHEAD_HZ, amt_r);
+    sp->shadow_a_l = expf(-6.2831853f * fc_l / (float)sp->sr);
+    sp->shadow_a_r = expf(-6.2831853f * fc_r / (float)sp->sr);
 
     /* Per-ear gains: the FAR ear takes the shadow, and near the median plane both ears are open - which is the truth for
        a source in front of you and for one behind you. What separates them is the rear term, not the level. */
@@ -381,18 +389,14 @@ void wb_atmos_process(wb_atmos *sp, const float *in, float *out_l, float *out_r,
             /* Use same cutoff for both ears (approximate) */
             float x_r = one_pole(in[i] * atten, &sp->air_z1_r, sp->air_a0);
 
-            /* Far-ear shadow: one pole, 6 dB/octave above a corner set by the angle. Nothing at the bottom (the low
-               frequencies diffract round the head), up to ~14 dB loss in the top end at the side. */
+            /* Head shadow per ear: one pole each, 6 dB/octave above the corner that ear's incidence earns (see
+               set_position). Both ears are filtered so the median plane is continuous - dead ahead and dead behind
+               both ears take the 16 kHz corner together and their ILD is zero there, as symmetry requires. */
             {
-                float a = sp->shadow_a;
-                float one_minus = 1.0f - a;
-                if (sp->shadow_right) {
-                    sp->shadow_z_r += one_minus * (x_r - sp->shadow_z_r);
-                    x_r = sp->shadow_z_r;
-                } else {
-                    sp->shadow_z_l += one_minus * (x - sp->shadow_z_l);
-                    x = sp->shadow_z_l;
-                }
+                sp->shadow_z_l += (1.0f - sp->shadow_a_l) * (x - sp->shadow_z_l);
+                x = sp->shadow_z_l;
+                sp->shadow_z_r += (1.0f - sp->shadow_a_r) * (x_r - sp->shadow_z_r);
+                x_r = sp->shadow_z_r;
             }
 
             /* Pinna notch filter (elevation) */
