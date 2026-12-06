@@ -1,0 +1,9 @@
+ITD by azimuth (sphere a=0.0875 m, c=343 m/s):
+   az   +0.0 ->      0 us
+   az  +15.0 ->    133 us
+   az  +30.0 ->    261 us
+   az  +60.0 ->    488 us
+   az  +90.0 ->    656 us
+   az +120.0 ->    488 us
+   az +135.0 ->    381 us
+   az +180.0 ->     -0 us

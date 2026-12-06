@@ -745,6 +745,27 @@ regress: wu_regress twobit
 wu_regress: tools/wu_regress.c
 	$(CC) $(CFLAGS) -o wu_regress tools/wu_regress.c
 
+# audio_regress: the audio gate (GAPS 85). Renders ONE frame at 64x114 and compares the mix: twobit writes the
+# full film wav regardless of the frame range (verified byte-identical against a 180-frame render and against a
+# 200x356 render), so the gate costs a fraction of a second of video and still hashes every sample of the mix.
+# wu_audio_regress is Tier-1 exact (any sample change fails) with per-ear 400 ms RMS as the failure descriptor;
+# itd_probe's table is diffed against its approved baseline in the same target, because ITD is a function output
+# and a printed table is the honest form of it. Regenerate baselines deliberately, never to green a red gate.
+.PHONY: audio_regress
+audio_regress: wu_audio_regress itd_probe twobit
+	@mkdir -p /tmp/wu
+	./twobit --w 64 --h 114 --from=0 --to=0 /tmp/wu/aregress.y4m /tmp/wu/aregress.wav >/dev/null
+	./wu_audio_regress /tmp/wu/aregress.wav docs/audio_regress_twobit.baseline
+	./itd_probe > /tmp/wu/itd_now.txt
+	diff docs/itd_table.baseline /tmp/wu/itd_now.txt && echo "itd: PASS table exact-match docs/itd_table.baseline"
+	@rm -f /tmp/wu/aregress.y4m /tmp/wu/aregress.wav /tmp/wu/itd_now.txt
+
+wu_audio_regress: tools/wu_audio_regress.c
+	$(CC) $(CFLAGS) -o wu_audio_regress tools/wu_audio_regress.c -lm
+
+itd_probe: tools/itd_probe.c src/www/wb_atmos.c src/www/wb_atmos.h
+	$(CC) $(CFLAGS) -Isrc -o itd_probe tools/itd_probe.c src/www/wb_atmos.c -lm
+
 # first_frame: the opening frame must be the picture, not a fade from black. Reuses LOOK_SRC (the excerpt) unless
 # FIRST_SRC is given.
 .PHONY: first_frame
