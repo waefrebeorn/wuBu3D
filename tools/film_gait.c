@@ -82,6 +82,16 @@ float gait_speed(void)
     return stance > 0.0f ? stride / stance : 0.0f;
 }
 
+/* THE INTERVAL BETWEEN FOOTFALLS, TAKEN FROM THE CLIP. A walk lands one foot per stance, so the stance's own duration
+   IS the step interval: the stride advances two stance-lengths per cycle, and a foot lands at the start of each. Derived
+   the same way gait_speed() is, from the same two keyframes, so a change to the clip moves the sound with the leg. */
+float gait_step_time(void)
+{
+    make_walk();
+    const Channel *fz = &walk_clip.ch[0];
+    return fz->t[1] - fz->t[0];
+}
+
 /* Knee bend at the posed joints: the angle between the thigh and the shin. 0 is a straight leg, and the gate prints
    the number so "the knee bends" is a measurement and not a claim. */
 static float knee_angle(const FilmCast *c, int side)

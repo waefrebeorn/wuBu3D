@@ -212,6 +212,8 @@ float   film_duration(const WuFilm *f);
 int     film_fps(const WuFilm *f);
 /* Duration of shot i in seconds (0 when out of range) — what a renderer needs to normalise motion within a shot. */
 float   film_duration_of(const WuFilm *f, int i);
+/* Start of shot i on the FILM's clock, in seconds: the sum of every shot before it. An event time is a film time. */
+float   film_start_of(const WuFilm *f, int i);
 /* The hold of shot i, 1 when out of range. */
 int     film_hold_of(const WuFilm *f, int i);
 

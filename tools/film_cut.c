@@ -512,7 +512,10 @@ int main(int argc, char **argv)
         /* The walk, measured over the whole shot rather than sampled at one instant: one frame of a walk says
            nothing, and the numbers a reader needs are the ones that hold across it — how far he travels, how deep
            the knee goes, and whether any frame of the shot asked the leg for a target it could not reach. */
-        if (cast && set_frame == WU_SET_WOODS && fr.shot != gait_printed) {
+        /* THE SET GATE WAS A LEFTOVER from when the gait was only used in the woods. A walk is a walk in any set, and the
+           street film walks in set 5 - which is why the first run of the footfall emitter placed NOTHING and printed
+           nothing: the code was correct and never reached. Gated on the cast and the shot now, not on the backdrop. */
+        if (cast && fr.shot != gait_printed) {
             float shot_dur = film_duration_of(fl, fr.shot);
             float klo = 1e9f, khi = -1e9f, miss = 0.0f, last_adv = 0.0f;
             int off = 0;
@@ -526,6 +529,19 @@ int main(int argc, char **argv)
                 if (gf.miss[1] > miss) miss = gf.miss[1];
                 if (gf.miss[0] > 1e-4f || gf.miss[1] > 1e-4f) off++;
                 last_adv = gf.advance;
+            }
+            /* FOOTFALLS OFF THE GAIT'S OWN CLOCK. One event per stance, starting half a stance in so the first step is a
+               step and not a step already in progress, each stamped with its time on the FILM's clock. Nothing here
+               chooses a sound: the kind names a pool and the pool is the manifest's business. */
+            {
+                float step = gait_step_time();
+                float t0 = film_start_of(fl, fr.shot);
+                int placed = 0;
+                if (step > 0.05f)
+                    for (float lt = step * 0.5f; lt < shot_dur - 0.04f; lt += step)
+                        if (film_event_add(fl, t0 + lt, WU_EV_STEP_PAVEMENT, 0.8f) >= 0) ++placed;
+                printf("film_cut: shot %d footfalls: %d placed, one every %.3f s, first at film t %.2f\n",
+                       fr.shot, placed, (double)step, (double)(t0 + step * 0.5f));
             }
             printf("film_cut: shot %d gait: %.2f m travelled in %.2f s at %.2f m/s; knee %.0f..%.0f deg; worst ankle miss %.4f mm; %d/25 frames out of reach\n",
                    fr.shot, (double)last_adv, (double)shot_dur, (double)gait_speed(),

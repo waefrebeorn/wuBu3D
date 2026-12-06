@@ -42,6 +42,14 @@ WuFilm *film_new(int cap, float fps)
     return f;
 }
 
+float film_start_of(const WuFilm *f, int i)
+{
+    if (!f || i <= 0) return 0.0f;
+    float t = 0.0f;
+    for (int k = 0; k < i; ++k) t += film_duration_of(f, k);
+    return t;
+}
+
 int film_event_add(WuFilm *f, float t, int kind, float gain)
 {
     if (!f || f->nev >= WU_EVENT_CAP || !(t >= 0.0f)) return -1;

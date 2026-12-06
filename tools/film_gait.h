@@ -40,6 +40,8 @@ const Clip *gait_walk_clip(void);
    (the stride the stance covers divided by the time the stance takes). */
 float gait_cycle(void);
 float gait_speed(void);
+/* Seconds between footfalls, derived from the walk clip's stance, so sound can share the leg's clock. */
+float gait_step_time(void);
 
 /* Pose the body at time t and fill `out` (may be NULL when only the pose is wanted). The body's own `body` field
    is the SHIFT to draw it at, not a world position: the cast's mesh is authored where the shot put it, so a walk is
