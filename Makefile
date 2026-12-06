@@ -731,6 +731,20 @@ fresh: shot_fresh
 shot_fresh: tools/shot_fresh.c
 	$(CC) $(CFLAGS) -o shot_fresh tools/shot_fresh.c
 
+# regress: the image gate (GAPS 84). Renders a fixed six-frame slice of twobit and exact-compares every frame
+# against the approved baseline in docs/regress_twobit.baseline - exit 1 on any byte change, any dimension or
+# frame-count change. The dHash in the baseline is a descriptor only (how far a failure moved), never the verdict.
+# Regenerate the baseline deliberately, never to make a red gate green: same render piped to the baseline path.
+.PHONY: regress
+regress: wu_regress twobit
+	@mkdir -p /tmp/wu
+	./twobit --w 200 --h 356 --from=556 --to=561 /tmp/wu/regress.y4m /tmp/wu/regress.wav >/dev/null
+	./wu_regress /tmp/wu/regress.y4m docs/regress_twobit.baseline
+	@rm -f /tmp/wu/regress.y4m /tmp/wu/regress.wav
+
+wu_regress: tools/wu_regress.c
+	$(CC) $(CFLAGS) -o wu_regress tools/wu_regress.c
+
 # first_frame: the opening frame must be the picture, not a fade from black. Reuses LOOK_SRC (the excerpt) unless
 # FIRST_SRC is given.
 .PHONY: first_frame

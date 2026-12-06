@@ -11,6 +11,11 @@
  * Also: the earlier strands trusted a binary that had not been rebuilt. This tool cannot fix that, but a baseline file it
  * writes carries the frame count and the dimensions, so a render at the wrong resolution fails loudly instead of quietly
  * differing everywhere.
+ *
+ * GATE MODE, given a baseline (this tool's own printed output, approved and checked in): every frame's exact hash must
+ * match the baseline's, dimensions and frame count included. Exit 1 on any mismatch, 2 on usage/IO. The dHash distance
+ * is reported on a failing frame and never passes one the exact hash failed - tolerance is a report, not a verdict.
+ * Without a baseline argument the tool only prints, which is how a baseline is made: wu_regress clip.y4m > base.txt
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
@@ -48,6 +53,15 @@ static uint64_t dhash(const uint8_t *Y, int w, int h)
     return bits;
 }
 
+static int popcount64(uint64_t x)
+{
+    int n = 0;
+    while (x) { x &= x - 1; ++n; }
+    return n;
+}
+
+typedef struct { unsigned long long exact, dhash; } BaseFrame;
+
 int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: wu_regress <file.y4m> [baseline.txt]\n"); return 2; }
@@ -63,29 +77,88 @@ int main(int argc, char **argv)
     if (w <= 0 || h <= 0) { fprintf(stderr, "no dimensions\n"); return 2; }
     /* THE CHROMA TAG DECIDES THE FRAME SIZE, and assuming 4:2:0 read exactly one frame before losing sync - this renderer
        writes C444, three full planes, so every byte after the first frame was misaligned. A reader that assumes a layout
-       is a reader that reports "1 frame" for a six-frame clip and looks like it worked. */
-    int cdiv = 2;   /* 4:2:0 default */
-    for (char *p = line; *p; ++p) if (p[0] == 'C') {
-        if (!strncmp(p, "C444", 4)) cdiv = 1;
-        else if (!strncmp(p, "C422", 4)) cdiv = 2;
-        else cdiv = 2;
+       is a reader that reports "1 frame" for a six-frame clip and looks like it worked.
+       The tag is read as a TOKEN, not wherever a 'C' occurs (XYSCSS=444 carries a C too), and 422 and 420 are sized
+       separately: the first version folded both into one divisor and sized a 420 stream at half, so every frame after
+       the first was read offset by half a frame. Absent tag means 420, per the y4m header spec. Chroma plane sizes
+       assume even dimensions, which 422/420 streams require anyway. */
+    int chroma = 420;
+    char *save = NULL;
+    for (char *tok = strtok_r(line, " \n", &save); tok; tok = strtok_r(NULL, " \n", &save)) {
+        if (tok[0] != 'C') continue;
+        if (!strncmp(tok, "C444", 4)) chroma = 444;
+        else if (!strncmp(tok, "C422", 4)) chroma = 422;
+        else if (!strncmp(tok, "C420", 4)) chroma = 420;
     }
-    size_t ysz = (size_t)w * h, csz = ysz / (size_t)(cdiv * cdiv + cdiv - 1) * 1;  /* 444:1x, 422:2x, 420:4x below */
-    if (cdiv == 1) csz = ysz;
-    else if (cdiv == 2) csz = ysz / 2;
-    else csz = ysz / 4;
+    size_t ysz = (size_t)w * h;
+    size_t csz = (chroma == 444) ? ysz : (chroma == 422) ? ysz / 2 : ysz / 4;
     size_t fsz = ysz + 2 * csz;
+
+    int compare = argc > 2;
+    BaseFrame *base = NULL;
+    size_t nb = 0;
+    if (compare) {
+        FILE *bf = fopen(argv[2], "r");
+        if (!bf) { fprintf(stderr, "wu_regress: cannot open baseline %s\n", argv[2]); return 2; }
+        char bl[256];
+        size_t cap = 0;
+        int bw = 0, bh = 0;
+        while (fgets(bl, sizeof bl, bf)) {
+            int bx, by, idx;
+            unsigned long long ex, dh;
+            if (sscanf(bl, "# wu_regress %dx%d", &bx, &by) == 2) { bw = bx; bh = by; }
+            else if (sscanf(bl, "%d exact %llx dhash %llx", &idx, &ex, &dh) == 3) {
+                if ((size_t)idx >= cap) {
+                    cap = cap ? cap * 2 : 64;
+                    base = realloc(base, cap * sizeof *base);
+                    if (!base) { fprintf(stderr, "wu_regress: out of memory\n"); return 2; }
+                }
+                base[idx].exact = ex;
+                base[idx].dhash = dh;
+                if ((size_t)idx + 1 > nb) nb = (size_t)idx + 1;
+            }
+        }
+        fclose(bf);
+        if (!bw || !base) { fprintf(stderr, "wu_regress: baseline %s has no dimensions or frames\n", argv[2]); return 2; }
+        if (bw != w || bh != h) {
+            printf("FAIL dimensions %dx%d, baseline %dx%d\n", w, h, bw, bh);
+            free(base);
+            return 1;
+        }
+    }
+
     uint8_t *frame = malloc(fsz);
     if (!frame) return 2;
-    printf("# wu_regress %dx%d\n", w, h);
-    int n = 0;
+    if (!compare) printf("# wu_regress %dx%d\n", w, h);
+    int n = 0, fail = 0;
     while (fgets(line, sizeof line, f) && strncmp(line, "FRAME", 5) == 0) {
         if (fread(frame, 1, fsz, f) != fsz) break;
-        printf("%03d exact %016llx dhash %016llx\n", n,
-               (unsigned long long)fnv1a(frame, fsz), (unsigned long long)dhash(frame, w, h));
+        uint64_t ex = fnv1a(frame, fsz), dh = dhash(frame, w, h);
+        if (!compare) {
+            printf("%03d exact %016llx dhash %016llx\n", n,
+                   (unsigned long long)ex, (unsigned long long)dh);
+        } else if ((size_t)n >= nb) {
+            printf("FAIL frame %03d: baseline has only %zu frames\n", n, nb);
+            fail = 1;
+        } else if (ex != base[n].exact) {
+            printf("FAIL frame %03d exact %016llx baseline %016llx dhash-distance %d/64\n", n,
+                   (unsigned long long)ex, base[n].exact,
+                   popcount64(dh ^ base[n].dhash));
+            fail = 1;
+        }
         ++n;
     }
     free(frame); fclose(f);
-    printf("# frames %d\n", n);
-    return 0;
+    if (!compare) {
+        printf("# frames %d\n", n);
+        return 0;
+    }
+    if (!fail && (size_t)n != nb) {
+        printf("FAIL frame count %d, baseline %zu\n", n, nb);
+        fail = 1;
+    }
+    if (fail) printf("regress: FAIL %d frames %dx%d against %s\n", n, w, h, argv[2]);
+    else printf("regress: PASS %d frames %dx%d exact-match %s\n", n, w, h, argv[2]);
+    free(base);
+    return fail ? 1 : 0;
 }
