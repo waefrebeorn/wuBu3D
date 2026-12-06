@@ -1,0 +1,14 @@
+head shadow by frequency, source at the side (+90):
+   az  +90    200 Hz -> near 0.3538  far 0.2857   ILD  -1.9 dB
+   az  +90    500 Hz -> near 0.3524  far 0.2484   ILD  -3.0 dB
+   az  +90   1000 Hz -> near 0.3504  far 0.1820   ILD  -5.7 dB
+   az  +90   2000 Hz -> near 0.3407  far 0.1056   ILD -10.2 dB
+   az  +90   4000 Hz -> near 0.3050  far 0.0503   ILD -15.6 dB
+   az  +90   8000 Hz -> near 0.0598  far 0.0052   ILD -21.2 dB
+source dead ahead (+0):
+   az   +0    200 Hz -> near 0.3538  far 0.3538   ILD  +0.0 dB
+   az   +0    500 Hz -> near 0.3522  far 0.3524   ILD  +0.0 dB
+   az   +0   1000 Hz -> near 0.3499  far 0.3504   ILD  +0.0 dB
+   az   +0   2000 Hz -> near 0.3389  far 0.3407   ILD  +0.0 dB
+   az   +0   4000 Hz -> near 0.2986  far 0.3050   ILD  +0.2 dB
+   az   +0   8000 Hz -> near 0.0555  far 0.0598   ILD  +0.6 dB
