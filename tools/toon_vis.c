@@ -52,9 +52,10 @@ static float fit_fraction(long fit, long seen)
    (Eurographics Symposium on Rendering 2006, probabilistic occlusion culling: the exact screen coverage "would require an
    occlusion query by itself"), and it is exact for the one question asked here: is the body hanging off an edge. A body
    with a vertex behind the lens returns 1.0 -- a straddled camera is a different defect, caught by the other tests. */
-static float vis_crop(const FilmCast *fc, Cam *c, int W, int H)
+static float vis_crop(const FilmCast *fc, Cam *c, int W, int H, V3 pos, float yaw)
 {
     const Mesh *m = fc ? cast_mesh(fc) : NULL;
+    const M4 xf = m4_trs(pos, yaw, 1.0f);   /* the actor's placement: posed verts are cast-local, the draw puts them at pos/yaw (cast_draw_at) */
     if (!m || m->n < 1 || !m->q) return 1.0f;
     float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
     int n = 0;
@@ -64,7 +65,7 @@ static float vis_crop(const FilmCast *fc, Cam *c, int W, int H)
             /* cam_project takes VIEW space -- its v.z is the depth. Handing it world coordinates returns the far
                sentinel for a body standing 3 m away, and the first version of this function therefore reported a crop
                of 1.00 for a man cut in half. */
-            cam_project(c, cam_view(c, m->q[i].v[k]), &sx, &sy, &d);
+            cam_project(c, cam_view(c, m4_point(xf, m->q[i].v[k])), &sx, &sy, &d);
             if (d <= 0.02f) return 1.0f;
             if (sx < x0) x0 = sx;
             if (sx > x1) x1 = sx;
@@ -102,7 +103,7 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
     if (oka) {
         out[0].seen = ca.seen; out[0].hidden = ca.hidden; out[0].below = ca.below; out[0].fit = ca.fit;
         out[0].over = ca.over; out[0].stray = ca.stray; out[0].touch = ca.touch; out[0].fh = ca.fh;
-        out[0].crop = A ? vis_crop(A->c, c, W, H) : 1.0f;
+        out[0].crop = A ? vis_crop(A->c, c, W, H, pa, ayaw) : 1.0f;
         out[0].ok = 1;
     }
     /* A reading that covers every pixel is not a body, it is a degenerate mesh -- the camera inside the actor.
@@ -110,7 +111,7 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
     if (okb && (cb.seen + cb.hidden) < (long)(0.95 * (double)(W * H))) {
         out[1].seen = cb.seen; out[1].hidden = cb.hidden; out[1].below = cb.below; out[1].fit = cb.fit;
         out[1].over = cb.over; out[1].stray = cb.stray; out[1].touch = cb.touch; out[1].fh = cb.fh;
-        out[1].crop = B ? vis_crop(B->c, c, W, H) : 1.0f;
+        out[1].crop = B ? vis_crop(B->c, c, W, H, pb, byaw) : 1.0f;
         out[1].ok = 1;
     }
     /* BOTH READINGS, on demand: the veto's denominator (seen) and the attribution counts are what a reader needs to
