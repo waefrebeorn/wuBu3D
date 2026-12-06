@@ -355,6 +355,18 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
    take is chosen per firing (never twice running), and the pitch/gain shift is per firing, so eight steps across four
    takes are eight different steps. If a pool is empty -- no manifest, no wavs, a name the manifest does not carry -- the
    synthesis in wu_sfx.c fills in, which is why this can ship before the asset library is complete. */
+/* Per-shot mix level, resolved from the shot containing time t. This is the dynamic arc made real: the document says
+   which shot is quiet, and the event bus is scaled by it, so the range exists BEFORE any meter or limiter sees the file.
+   Unwritten (mix_db 0 in every shot) resolves to 1.0 and changes nothing. */
+static float shot_mix_gain(const WuFilm *f, float t)
+{
+    int i = cut_index_at(film_cut(f), t);          /* which shot is live at this event's time */
+    if (i < 0) return 1.0f;
+    FilmShot s;
+    if (film_shot(f, i, &s) < 0) return 1.0f;
+    return powf(10.0f, s.mix_db / 20.0f);
+}
+
 static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr)
 {
     int nev = film_event_count(f);
@@ -409,7 +421,7 @@ static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr
             got = sfx_footstep(tmp, rate * 2, rate, 0.5f, &var);
             break;
         }
-        float kg = g * sfx_db_to_gain(SFX_LVL_WORLD);
+        float kg = g * sfx_db_to_gain(SFX_LVL_WORLD) * shot_mix_gain(f, t);
         /* THE LAST JOIN: the event is now placed, not merely timed. Its world position becomes azimuth and elevation and
            the take runs through the binaural stage, so a footstep on the left of frame arrives on the left of the head,
            with the interaural delay, the frequency-dependent shadow and the moving pinna notch that the research set.

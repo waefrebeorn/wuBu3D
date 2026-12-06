@@ -151,6 +151,13 @@ typedef struct {
     FilmSky   sky;        /* this shot's backdrop; zero = the clear colour */
     FilmDof   dof;        /* this shot's focus; zero = sharp from the floor to the wall */
     FilmStage stage;      /* where the cast stands; zero = the film's own mark */
+
+    /* THIS SHOT'S PLACE IN THE DYNAMIC ARC, in dB relative to the film's reference level. Zero = the old behaviour, so
+       every record written before this field existed mixes exactly as it did. It exists because the measured Loudness
+       Range of this film was 4.7 LU against the 15-20 LU that drama carries: the soundtrack never breathes, and that is
+       an AUTHORING fact, not a metering one. A compressor cannot restore a quiet moment; only the document can say that
+       this shot is the quiet one. */
+    float mix_db;
 } FilmShot;
 
 /* Fill `out` with the rig for shot i: the shot's own strength/distance/colours, or the defaults when unset. Kept out of
