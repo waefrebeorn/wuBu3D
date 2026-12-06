@@ -4,6 +4,7 @@
 #include "wu_film.h"
 #include "wu_place.h"
 #include "wu_mixspec.h"
+#include "wu_loudness.h"
 
 /* the limiter ceiling, DERIVED from the delivery standard: -2 dBTP is 0.794 linear, not the 0.92 this engine used,
    which sat at -0.72 dBFS and would fail every broadcast and streaming QC gate there is. */
@@ -488,6 +489,47 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
         r[i] = limiter_next(&lim, b);
     }
     delay_free(dl); verb_free(vb);
+
+    /* LOUDNESS NORMALISATION, because peak compliance is not loudness compliance. The mix measured -20.5 LUFS against a
+       -27 LKFS delivery target: legal at the peak, 6.5 LU too loud on average, which is the difference a listener hears
+       as "the ad is louder than the film". Measure the program, derive one trim, apply it, and print both the before and
+       the after so the number is a measurement of THIS file and not a claim about the code. A trim that would have to
+       boost more than 12 dB is refused, because normalising near-silence is how a quiet scene becomes a noise floor. */
+    {
+        WU_Loudness *m = wu_loudness_new((double)sr);
+        if (m) {
+            wu_loudness_feed(m, l, r, n);
+            double before = wu_loudness_integrated(m);
+            /* DELIVERY TARGET IS A CHOICE, NOT A CONSTANT: WU_LKFS_TARGET names a row of the table (film-streaming,
+               ebu-r128, spotify, loud-web ...), and the true-peak ceiling follows it. Unset means the streaming film
+               target, which is where this engine's own output goes first. */
+            double target = (double)WU_LKFS_NETFLIX;
+            double ceiling_dbtp = (double)WU_TRUE_PEAK_DBTP;
+            const char *want = getenv("WU_LKFS_TARGET");
+            if (want) {
+                for (unsigned k = 0; k < sizeof WU_TARGETS / sizeof WU_TARGETS[0]; ++k)
+                    if (!strcmp(want, WU_TARGETS[k].name)) {
+                        target = (double)WU_TARGETS[k].lkfs;
+                        ceiling_dbtp = (double)WU_TARGETS[k].true_peak_dbtp;   /* THE CEILING FOLLOWS THE TARGET */
+                        break;
+                    }
+            }
+            double trim_db = target - before;
+            printf("film: loudness %.1f LUFS, target %.1f (%s), trim %+.1f dB\n", before, target, want ? want : "film-streaming", trim_db);
+            if (trim_db < -24.0) trim_db = -24.0;
+            if (trim_db > 12.0) { printf("film: trim refused (>12 dB boost)\n"); trim_db = 0.0; }
+            if (trim_db != 0.0) {
+                float g = (float)pow(10.0, trim_db / 20.0);
+                for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; }
+                /* re-limit after the trim: gain changes the peak, and the ceiling was chosen for delivery */
+                Limiter lim2; limiter_init(&lim2, sr, (float)pow(10.0, ceiling_dbtp / 20.0));
+                for (int i = 0; i < n; ++i) { l[i] = limiter_next(&lim2, l[i]); r[i] = limiter_next(&lim2, r[i]); }
+                WU_Loudness *m2 = wu_loudness_new((double)sr);
+                if (m2) { wu_loudness_feed(m2, l, r, n); printf("film: after trim %.1f LUFS\n", wu_loudness_integrated(m2)); wu_loudness_free(m2); }
+            }
+            wu_loudness_free(m);
+        }
+    }
 
     int16_t *pcm = calloc((size_t)n * 2, sizeof(int16_t));
     if (!pcm) { free(l); free(r); return 0; }

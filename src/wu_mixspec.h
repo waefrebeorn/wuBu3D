@@ -24,4 +24,38 @@
 /* Linear gain for a dB figure. Used where a filter or limiter needs a coefficient rather than a label. */
 static inline float wu_db_to_linear(float db) { extern float powf(float, float); return powf(10.0f, db / 20.0f); }
 
+
+/* THE FULL TABLE, because one film is many deliverables. Integrated target and true-peak ceiling per destination; the
+   engine picks one at render time instead of hardcoding the one that happened to be researched first.
+     Netflix/Prime/Disney/HBO   -27 LKFS  -2 dBTP   dialogue-gated
+     Cinema theatrical          -27 LKFS  -2 dBTP
+     ATSC A/85 (US broadcast)   -24 LKFS  -2 dBTP
+     EBU R 128 (EU broadcast)   -23 LUFS  -1 dBTP
+     PlayStation 5              -23 LUFS  -2 dBTP
+     Xbox Series X/S            -24 LUFS  -2 dBTP
+     Apple Music / podcast      -16 LUFS  -1 dBTP
+     Spotify / YouTube / Tidal  -14 LUFS  -1 dBTP
+     LOUD WEB / COMMERCIAL      -12 LUFS  -1 dBTP   <-- the loud end, and the edge of usefulness
+   The -12 row is the one worth understanding: it is the loud commercial master, and the guidance is explicit that pushing
+   PAST it is self-defeating - every normalising platform turns the excess straight back down, so the only thing a louder
+   master buys is squashed dynamics. A film does not live at -12 by accident; it is chosen for ads and loud web video. */
+typedef struct {
+    const char *name;
+    float lkfs;
+    float true_peak_dbtp;
+} WuLoudnessTarget;
+
+static const WuLoudnessTarget WU_TARGETS[] = {
+    { "film-streaming", -27.0f, -2.0f },
+    { "cinema",         -27.0f, -2.0f },
+    { "atsc-a85",       -24.0f, -2.0f },
+    { "ebu-r128",       -23.0f, -1.0f },
+    { "ps5",            -23.0f, -2.0f },
+    { "xbox",           -24.0f, -2.0f },
+    { "apple",          -16.0f, -1.0f },
+    { "spotify",        -14.0f, -1.0f },
+    { "loud-web",       -12.0f, -1.0f },
+    { "commercial",     -12.0f, -1.0f },
+};
+
 #endif
