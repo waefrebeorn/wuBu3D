@@ -3,6 +3,11 @@
 #include <math.h>
 #include "wu_film.h"
 #include "wu_place.h"
+#include "wu_mixspec.h"
+
+/* the limiter ceiling, DERIVED from the delivery standard: -2 dBTP is 0.794 linear, not the 0.92 this engine used,
+   which sat at -0.72 dBFS and would fail every broadcast and streaming QC gate there is. */
+#define WU_TRUE_PEAK_LINEAR (0.7943282f)
 #include "www/wb_atmos.h"
 #include "wu_sfx.h"
 #include "wu_sfx_sample.h"
@@ -474,7 +479,7 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
     Limiter lim;
     if (dl) { delay_set(dl, 0.105f, 0.26f, 0.28f); delay_set_damp(dl, 0.45f); }
     if (vb) verb_set(vb, 1.10f, 0.35f, 0.20f);
-    limiter_init(&lim, sr, 0.92f);
+    limiter_init(&lim, sr, WU_TRUE_PEAK_LINEAR);
     for (int i = 0; i < n; ++i) {
         float a = l[i], b = r[i];
         if (dl) { a = delay_next(dl, a); b = delay_next(dl, b); }
