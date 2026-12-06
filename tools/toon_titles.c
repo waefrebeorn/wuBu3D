@@ -102,12 +102,16 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
                a burn-in at the bottom edge rather than a choice. Above the head is subtitle space: the sky and the
                building tops carry nothing, so a word there reads as placed and never as spilled. Below the feet is still
                the fallback, for the frame where the figure really does run to the top edge. */
-            if (q->subj_top - 0.06f - 0.050f >= 0.04f) y0 = q->subj_top - 0.06f - 0.050f;     /* over the head */
-            else if (q->subj_bot + 0.06f + 0.050f <= 0.94f) y0 = q->subj_bot + 0.06f;        /* under the feet */
-            else y0 = 0.86f;   /* A FACE THAT FILLS THE FRAME HAS NOWHERE TO STEP ASIDE. On a head close-up the
-                                  subject runs from the top of frame to below it, so neither branch above fits and the line
-                                  stayed at its 0.545 default -- exactly the mouth, on the one shot built to show a mouth
-                                  speaking. Low, but inside the safe area. */
+            /* THE MEASURED BAND, NOT THE SPACE ABOVE THE HEAD. This branch used to step the word above the subject because
+               "above the head is subtitle space", and on a full-body two-shot that puts it at y 0.31 - a third of the way
+               up the frame, beside the faces, which is where it reads as a label on the scene rather than as the line being
+               spoken. The paragraph twenty lines up already has the measurement: every short worth copying keeps ONE
+               caption band across the BODY at 0.62-0.72 and relies on the black outline where it crosses the figure. That
+               is the band, and the outline is what makes it legal over a body. */
+            y0 = 0.655f;
+            /* The old chain here stepped UNDER the feet when the band was taken and dropped to 0.86 on a face close-up.
+               Both are gone with the headroom branch: the band is the band on every frame, and the outline carries it
+               across a face the same way it carries it across a jacket. One rule, no cases. */
         }
     }
     /* DEBUG THE FINAL VALUE, not the default. Both earlier "fixes" edited the 0.545/0.815 defaults above and
