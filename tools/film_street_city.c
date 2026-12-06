@@ -462,7 +462,11 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* Same rule one surface over: the kerb face is the pavement's stone again, lighter still at 1.33x, instead of a
        typed 0.46/0.45/0.43 that happened to be near it. */
     tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1),
-                (const float[3]){ walk[0] * 1.33f, walk[1] * 1.33f, walk[2] * 1.33f }, 1, 0, 0, 9.0f, 0.2f);
+                /* 1.33 MADE THE KERB GLOW. In sunlight a light strip reads as kerb stone; on the shaded side of the
+                   same street the identical value reads as neon - and with a blue fill on it, as CYAN neon. The strip is 24 m
+                   long, so it is the loudest line in every wide shot. The kerb is the pavement's stone a little lighter: 1.12
+                   is enough to separate it from the slabs and not enough to out-shine the men standing on it. */
+                (const float[3]){ walk[0] * 1.12f, walk[1] * 1.12f, walk[2] * 1.12f }, 1, 0, 0, 9.0f, 0.2f);
     /* 0.25 BACK, AND THE ROAD IS THE STORY HERE. WU_ROAD_DEBUG on frame 30 prints
        "road 0/96  walkN 20/48  eye=(-0.16,2.19,10.53)": NOT ONE of the road's 96 tiles is drawn, so every square metre
        of ground in a street shot is pavement, and the lattice is that pavement's tile. Changing this repeat to 2.0 was
