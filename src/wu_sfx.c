@@ -75,6 +75,10 @@ int sfx_cloth(float *out, int max, int rate, float amount, SfxSeed *var)
 int sfx_bus_idle(float *out, int max, int rate, float level)
 {
     OnePole rumble = { 0.0f, 0.05f };
+    /* THE BUS WAS TOO BRIGHT. A diesel heard from a kerb is a low machine: the spectrogram of the first mix showed it
+       filling the whole band, which is what a noise source does when nothing limits its top end. This output pole is the
+       missing limit -- below ~700 Hz the lope survives, above it the hiss is gone. */
+    OnePole shell = { 0.0f, 0.12f };
     SfxSeed r; sfx_seed_init(&r, 0x13579bdu);
     float g = sfx_db_to_gain(SFX_LVL_BUS) * level;
     float p1 = 0.0f, p2 = 0.0f;
@@ -83,7 +87,7 @@ int sfx_bus_idle(float *out, int max, int rate, float level)
         p2 += 2.0f * SFX_PI * 71.0f / (float)rate;
         float eng = sinf(p1) * 0.5f + sinf(p2) * 0.3f + sinf(p1 * 2.0f) * 0.10f;
         float tyres = onepole(&rumble, sfx_bipolar(&r)) * 2.2f;
-        out[i] = (eng + tyres) * g;
+        out[i] = onepole(&shell, eng + tyres) * g;
     }
     return max;
 }
