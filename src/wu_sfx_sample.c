@@ -101,6 +101,31 @@ int sfx_pool_load(SfxPool *p, const char *const *paths, int n)
     return p->count;
 }
 
+/* Load a pool by NAME out of a manifest, so which takes exist is a property of the asset folder and not of the build.
+   Format, one pool per line:  <pool-name> <path> <path> ...   Anything after '#' is a comment. */
+int sfx_pool_load_manifest(SfxPool *p, const char *manifest, const char *pool)
+{
+    FILE *fp = fopen(manifest, "r");
+    if (!fp) return 0;
+    char line[2048];
+    int loaded = 0;
+    while (fgets(line, sizeof line, fp)) {
+        char *hash = strchr(line, '#');
+        if (hash) *hash = 0;
+        char *save = NULL;
+        char *name = strtok_r(line, " \t\r\n", &save);
+        if (!name || strcmp(name, pool)) continue;
+        const char *paths[SAMPLE_MAX_TAKES];
+        int n = 0;
+        char *tok;
+        while ((tok = strtok_r(NULL, " \t\r\n", &save)) && n < SAMPLE_MAX_TAKES) paths[n++] = tok;
+        loaded = sfx_pool_load(p, paths, n);
+        break;
+    }
+    fclose(fp);
+    return loaded;
+}
+
 void sfx_pool_free(SfxPool *p)
 {
     for (int i = 0; i < p->count; ++i) free(p->take[i].data);
