@@ -38,27 +38,43 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The street-sign tile: dimensions and palette named once (hardcode pass -- values verbatim). */
+#define SIGN_TEX_W      512
+#define SIGN_TEX_H      128
+#define SIGN_CHANNELS   3
+#define SIGN_BOARD_R    26
+#define SIGN_BOARD_G    96
+#define SIGN_BOARD_B    58
+#define SIGN_WHITE_R    244
+#define SIGN_WHITE_G    246
+#define SIGN_WHITE_B    240
+#define SIGN_EDGE_R     10
+#define SIGN_EDGE_G     40
+#define SIGN_EDGE_B     22
+#define SIGN_TEXT_SCALE 0.16f
+#define SIGN_TEXT_PX    76.0f
+
 static void build_street_sign(uint8_t *px, int flip)
 {
     /* The reference's street sign is the film's title card as much as its location, so it is a legible plate and not a
        coloured bar. Green board, white type, both at full value: a sign is a surface with its own light. */
-    for (int p = 0; p < 512 * 128; ++p) { px[p * 3] = 26; px[p * 3 + 1] = 96; px[p * 3 + 2] = 58; }
-    const uint8_t white[3] = { 244, 246, 240 }, edge[3] = { 10, 40, 22 };
+    for (int p = 0; p < SIGN_TEX_W * SIGN_TEX_H; ++p) { px[p * SIGN_CHANNELS] = SIGN_BOARD_R; px[p * SIGN_CHANNELS + 1] = SIGN_BOARD_G; px[p * SIGN_CHANNELS + 2] = SIGN_BOARD_B; }
+    const uint8_t white[3] = { SIGN_WHITE_R, SIGN_WHITE_G, SIGN_WHITE_B }, edge[3] = { SIGN_EDGE_R, SIGN_EDGE_G, SIGN_EDGE_B };
     /* 76 px on a 128 px tile: at 40 px on 64 the outline alone ran past the end of the buffer, which ASAN caught as a
        heap overflow on the first frame of the first street shot. A texture tile is a buffer like any other. */
-    text_face_to_buffer(px, 512, 128, "MAIN ST", 0.16f, 76.0f, white, edge, 2);
+    text_face_to_buffer(px, SIGN_TEX_W, SIGN_TEX_H, "MAIN ST", SIGN_TEXT_SCALE, SIGN_TEXT_PX, white, edge, 2);
     /* tex_quad_uv samples u left-to-right from the RIGHT edge, so every plate was shipping mirrored ("TS NIAM").
        Flipping the tile once, here, fixes every surface that uses it instead of flipping each quad in the set. */
     /* Two surfaces sample this tile with opposite axes — the stand card reads correctly with u mirrored, the street
        plate with v mirrored — so build both variants instead of arguing with the sampler. */
-    for (int y = 0; y < 128; ++y)
-        for (int x = 0; x < 256; ++x) {
+    for (int y = 0; y < SIGN_TEX_H; ++y)
+        for (int x = 0; x < (SIGN_TEX_W / 2); ++x) {
             uint8_t *a;
             uint8_t *b;
-            if (flip == 1)      { a = px + ((size_t)y * 512 + x) * 3;       b = px + ((size_t)y * 512 + (511 - x)) * 3; }
-            else if (flip == 2) { a = px + ((size_t)y * 512 + x) * 3;       b = px + ((size_t)(127 - y) * 512 + (511 - x)) * 3; }
-            else                { a = px + ((size_t)y * 512 + x) * 3;       b = px + ((size_t)(127 - y) * 512 + x) * 3; }
-            for (int k = 0; k < 3; ++k) { uint8_t t = a[k]; a[k] = b[k]; b[k] = t; }
+            if (flip == 1)      { a = px + ((size_t)y * SIGN_TEX_W + x) * SIGN_CHANNELS;       b = px + ((size_t)y * SIGN_TEX_W + ((SIGN_TEX_W - 1) - x)) * SIGN_CHANNELS; }
+            else if (flip == 2) { a = px + ((size_t)y * SIGN_TEX_W + x) * SIGN_CHANNELS;       b = px + ((size_t)((SIGN_TEX_H - 1) - y) * SIGN_TEX_W + ((SIGN_TEX_W - 1) - x)) * SIGN_CHANNELS; }
+            else                { a = px + ((size_t)y * SIGN_TEX_W + x) * SIGN_CHANNELS;       b = px + ((size_t)((SIGN_TEX_H - 1) - y) * SIGN_TEX_W + x) * SIGN_CHANNELS; }
+            for (int k = 0; k < SIGN_CHANNELS; ++k) { uint8_t t = a[k]; a[k] = b[k]; b[k] = t; }
         }
 }
 
@@ -67,8 +83,8 @@ void film_street_init(FilmSets *s)
 {
     build_street_sign(s->st_px, 1);
     build_street_sign(s->st_px2, 2);
-    s->st_tex.px = s->st_px;  s->st_tex.w = 512;  s->st_tex.h = 128;
-    s->st_tex2.px = s->st_px2; s->st_tex2.w = 512; s->st_tex2.h = 128;
+    s->st_tex.px = s->st_px;  s->st_tex.w = SIGN_TEX_W;  s->st_tex.h = SIGN_TEX_H;
+    s->st_tex2.px = s->st_px2; s->st_tex2.w = SIGN_TEX_W; s->st_tex2.h = SIGN_TEX_H;
 
     /* One car, reused by every street shot. Its own mesh so the street can be busy without a second animation system:
        the set draws it at a position derived from the shot clock, which is the same clock the rest of the cut uses. */

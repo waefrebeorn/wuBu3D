@@ -158,7 +158,7 @@ tools/film_sets.c 408
 tools/film_sets_woods.c 137
 tools/film_shadow.c 27
 tools/film_sheet.c 109
-tools/film_street.c 733
+tools/film_street.c 693
 tools/film_street_box.c 13
 tools/film_street_city.c 612
 tools/film_street_crowd.c 375

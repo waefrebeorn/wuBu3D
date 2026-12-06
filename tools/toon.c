@@ -298,8 +298,6 @@ int main(int argc, char **argv)
     int drawn = 0;
 
     if (k1 < 0 || k1 >= frames) k1 = frames - 1;
-    for (int k = k0; k <= k1; ++k) {
-        if (nfr > 0 && !toon_vis_wanted(fr_list, nfr, k)) continue;
     ToonStageCtx stage = { .f = &f, .fo = &fo, .yw = &yw, .sets = sets, .A = A, .B = B,
                              .rig = rig,
                              .lin = lin, .glow_gain = glow_gain, .fl = fl, .frames = frames,
@@ -309,7 +307,6 @@ int main(int argc, char **argv)
         stage.done = 0;
         toon_stage_frame(&stage, k);
         if (stage.done) break;
-    }
     }
     y4m_close(&yw);
     if (!film_cues_to_wav(fl, 48000.0f, wav)) printf("toon: cue track failed\n");
