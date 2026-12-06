@@ -7,5 +7,6 @@ WU_Loudness *wu_loudness_new(double sr);
 void wu_loudness_free(WU_Loudness *L);
 void wu_loudness_feed(WU_Loudness *L, const float *l, const float *r, int n);
 double wu_loudness_integrated(const WU_Loudness *L);
+double wu_loudness_range(const WU_Loudness *L);
 double wu_loudness_peak(const WU_Loudness *L);
 #endif

@@ -515,7 +515,10 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
                     }
             }
             double trim_db = target - before;
-            printf("film: loudness %.1f LUFS, target %.1f (%s), trim %+.1f dB\n", before, target, want ? want : "film-streaming", trim_db);
+            double lra_before = wu_loudness_range(m);
+            printf("film: loudness %.1f LUFS, LRA %.1f LU, peak %.2f dBFS, target %.1f (%s), trim %+.1f dB\n",
+                   before, lra_before, 20.0 * log10(wu_loudness_peak(m) > 0 ? wu_loudness_peak(m) : 1e-9),
+                   target, want ? want : "film-streaming", trim_db);
             if (trim_db < -24.0) trim_db = -24.0;
             if (trim_db > 12.0) { printf("film: trim refused (>12 dB boost)\n"); trim_db = 0.0; }
             if (trim_db != 0.0) {
@@ -525,7 +528,7 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
                 Limiter lim2; limiter_init(&lim2, sr, (float)pow(10.0, ceiling_dbtp / 20.0));
                 for (int i = 0; i < n; ++i) { l[i] = limiter_next(&lim2, l[i]); r[i] = limiter_next(&lim2, r[i]); }
                 WU_Loudness *m2 = wu_loudness_new((double)sr);
-                if (m2) { wu_loudness_feed(m2, l, r, n); printf("film: after trim %.1f LUFS\n", wu_loudness_integrated(m2)); wu_loudness_free(m2); }
+                if (m2) { wu_loudness_feed(m2, l, r, n); printf("film: after trim %.1f LUFS, LRA %.1f LU\n", wu_loudness_integrated(m2), wu_loudness_range(m2)); wu_loudness_free(m2); }
             }
             wu_loudness_free(m);
         }

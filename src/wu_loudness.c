@@ -86,6 +86,45 @@ static double block_lufs(const WU_Loudness *L, int seg)
     return -0.691 + 10.0 * log10(z);
 }
 
+/* LOUDNESS RANGE, EBU Tech 3342. Short-term loudness is a 3 s sliding window sampled at 10 Hz (my 100 ms segments, 30 of
+ * them), gated at -70 LUFS and then at -20 LU relative to the absolute-gated level - DELIBERATELY 10 LU DEEPER than the
+ * integrated gate, so quiet-but-real foreground still counts toward the range while noise and silence do not. The measure
+ * is the spread between the 10th and 95th percentiles: the low end ignores a fade-out, the high end ignores one gunshot. */
+static int cmp_d(const void *a, const void *b)
+{ double x = *(const double *)a, y = *(const double *)b; return (x < y) ? -1 : (x > y); }
+
+double wu_loudness_range(const WU_Loudness *L)
+{
+    if (!L || L->nseg < 30) return 0.0;
+    static double st[WU_LOUD_MAX_SEG];
+    int ns = 0;
+    for (int seg = 0; seg + 30 <= L->nseg; ++seg) {
+        double z = 0.0;
+        for (int k = 0; k < 30; ++k) z += L->seg_ms[seg + k];
+        z /= 30.0;
+        if (z > 0.0) st[ns++] = -0.691 + 10.0 * log10(z);
+    }
+    if (ns < 1) return 0.0;
+    /* absolute gate */
+    static double gated[WU_LOUD_MAX_SEG];
+    int ng = 0;
+    for (int i = 0; i < ns; ++i) if (st[i] >= -70.0) gated[ng++] = st[i];
+    if (ng < 1) return 0.0;
+    /* relative gate, -20 LU, from the absolute-gated mean power */
+    double p = 0.0;
+    for (int i = 0; i < ng; ++i) p += pow(10.0, gated[i] / 10.0);
+    double abs_gated = 10.0 * log10(p / ng);
+    double rel = abs_gated - 20.0;
+    int nr = 0;
+    for (int i = 0; i < ng; ++i) if (gated[i] >= rel) gated[nr++] = gated[i];
+    if (nr < 1) return 0.0;
+    qsort(gated, (size_t)nr, sizeof gated[0], cmp_d);
+    int ilo = (int)((double)(nr - 1) * 10.0 / 100.0 + 0.5);
+    int ihi = (int)((double)(nr - 1) * 95.0 / 100.0 + 0.5);
+    if (ilo < 0) ilo = 0; if (ihi > nr - 1) ihi = nr - 1;
+    return gated[ihi] - gated[ilo];
+}
+
 double wu_loudness_integrated(const WU_Loudness *L)
 {
     if (!L || L->nseg < 4) return -1.0e9;
