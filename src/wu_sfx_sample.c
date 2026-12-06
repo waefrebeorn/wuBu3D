@@ -21,22 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "wu_sfx_sample.h"
 
-#define SAMPLE_MAX_TAKES 16
-#define SAMPLE_MAX_SECS  4
-
-typedef struct {
-    char path[256];
-    float *data;      /* mono, design rate */
-    int n;
-    int rate;
-} SfxTake;
-
-typedef struct {
-    SfxTake take[SAMPLE_MAX_TAKES];
-    int count;
-    int last;         /* so a take never repeats back-to-back */
-} SfxPool;
 
 /* A 16-bit PCM wav reader, deliberately small: the assets this plays are mono one-shots. Stereo is averaged, 8-bit and
    float wavs are refused rather than mis-read, and a bad file leaves the pool empty so the caller falls back. */

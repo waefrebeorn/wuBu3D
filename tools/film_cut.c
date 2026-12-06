@@ -253,6 +253,7 @@ int main(int argc, char **argv)
     if (k0 > k1) { printf("film_cut: empty range %d..%d\n", k0, k1); k0 = k1 = 0; }
 
     int rendered = 0, held = 0, last_shot = -1, sky_printed = -1, gait_printed = -1, focus_printed = -1;
+    int cast_printed = -1;
     double t0 = now_ms(), t_write = 0.0;
     for (int k = k0; k <= k1; ++k) {
         float t = (float)k / (float)FPS;
@@ -503,6 +504,12 @@ int main(int argc, char **argv)
         }   /* sub-frames */
         /* One line per shot, on the first frame that drew it. A count per frame would be 2,000 lines for a finished
            film and would say the same thing 2,000 times; a count that is never printed is a pass nobody can see. */
+        /* IS THERE A CAST AT ALL? The footfall emitter is gated on `cast`, and it printed nothing, so the first question
+           is not why the gate failed but whether the thing the gate tests exists in this film. One line, once per shot. */
+        if (fr.shot != cast_printed) {
+            printf("film_cut: shot %d cast=%s\n", fr.shot, cast ? "yes" : "no");
+            cast_printed = fr.shot;
+        }
         if (sky_st.pixels > 0 && fr.shot != sky_printed) {
             printf("film_cut: shot %d sky: %ld of %d px filled (%ld covered left alone), disc %ld px, mean level %.1f\n",
                    fr.shot, sky_st.pixels, W * H, sky_st.covered, sky_st.disc,

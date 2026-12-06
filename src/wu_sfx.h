@@ -28,7 +28,8 @@ float sfx_db_to_gain(float db);
 #define SFX_LVL_CLOTH      (-24.0f)   /* a detail under the step, never a subject                          */
 #define SFX_LVL_BUS        (-10.0f)   /* the largest object in the scene                                    */
 #define SFX_LVL_DOOR       (-11.0f)   /* a door is not louder than a bus, and last time it was             */
-#define SFX_LVL_AMBIENCE   (-26.0f)   /* the floor of the scene: always there, never noticed                */
+#define SFX_LVL_AMBIENCE   (-26.0f)
+#define SFX_LVL_WORLD      (-9.0f)    /* an event mixed into the film soundtrack, under the voice by design */   /* the floor of the scene: always there, never noticed                */
 
 /* --- named layers: the shape of an impact ---------------------------------------------------------------- */
 #define SFX_STEP_TRANSIENT_MS  9.0f

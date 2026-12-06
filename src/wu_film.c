@@ -1,6 +1,8 @@
 #include <stdio.h>
 /* wu_film — see wu_film.h. */
 #include "wu_film.h"
+#include "wu_sfx.h"
+#include "wu_sfx_sample.h"
 #include "wu_cut.h"
 #include "wu_dsp.h"
 #include "wu_space.h"
@@ -319,6 +321,64 @@ static void cue_render(int cue, float gain, int at, float *l, float *r, int n, f
 
 float wu_voice_say(const char *text, float *out, int n, int rate, float f0, float seconds);   /* src/wu_voice.c */
 
+/* WHERE THE POOLS LIVE. A path, not a name: the manifest is the asset folder's business, and a film with no manifest
+   simply falls back to synthesis for every event. */
+#define WU_SFX_MANIFEST "assets/sfx/manifest.txt"
+
+/* WORLD EVENTS: a foot landing at 1.37 s becomes a recorded take at 1.37 s. The pool is chosen by the event's KIND, the
+   take is chosen per firing (never twice running), and the pitch/gain shift is per firing, so eight steps across four
+   takes are eight different steps. If a pool is empty -- no manifest, no wavs, a name the manifest does not carry -- the
+   synthesis in wu_sfx.c fills in, which is why this can ship before the asset library is complete. */
+static int world_events_mix(const WuFilm *f, float *l, float *r, int n, float sr)
+{
+    int nev = film_event_count(f);
+    if (nev <= 0 || !l || !r) return 0;
+    static SfxPool pool_step, pool_cloth, pool_door;
+    static int loaded = 0;
+    if (!loaded) {
+        sfx_pool_init(&pool_step); sfx_pool_init(&pool_cloth); sfx_pool_init(&pool_door);
+        sfx_pool_load_manifest(&pool_step, WU_SFX_MANIFEST, "step_pavement");
+        sfx_pool_load_manifest(&pool_cloth, WU_SFX_MANIFEST, "cloth_coat");
+        sfx_pool_load_manifest(&pool_door, WU_SFX_MANIFEST, "door_bus");
+        loaded = 1;
+    }
+    static float tmp[SFX_SAMPLE_RATE * 2];
+    SfxSeed var; sfx_seed_init(&var, 0x5eed5eedu);
+    int mixed = 0;
+    for (int i = 0; i < nev; ++i) {
+        float t = 0.0f, g = 1.0f; int kind = 0;
+        if (!film_event_get(f, i, &t, &kind, &g)) continue;
+        int at = (int)(t * sr + 0.5f);
+        if (at < 0 || at >= n) continue;
+        int rate = (int)sr;
+        int got = 0;
+        unsigned int which = (unsigned int)i;
+        float semis = sfx_bipolar(&var) * SFX_VAR_SEMITONES;
+        float gdb = -2.0f * sfx_uniform(&var);
+        switch (kind) {
+        case WU_EV_STEP_PAVEMENT:
+            if (pool_step.count > 0) got = sfx_take_play(&pool_step, tmp, rate * 2, rate, semis, gdb, which);
+            else got = sfx_footstep(tmp, rate * 2, rate, 0.5f + 0.5f * sfx_bipolar(&var), &var);
+            break;
+        case WU_EV_CLOTH:
+            if (pool_cloth.count > 0) got = sfx_take_play(&pool_cloth, tmp, rate * 2, rate, semis, gdb, which);
+            else got = sfx_cloth(tmp, rate * 2, rate, 0.7f, &var);
+            break;
+        case WU_EV_DOOR_BUS:
+            if (pool_door.count > 0) got = sfx_take_play(&pool_door, tmp, rate * 2, rate, semis, gdb, which);
+            else got = sfx_door(tmp, rate * 2, rate);
+            break;
+        default:
+            got = sfx_footstep(tmp, rate * 2, rate, 0.5f, &var);
+            break;
+        }
+        float kg = g * sfx_db_to_gain(SFX_LVL_WORLD);
+        for (int j = 0; j < got && at + j < n; ++j) { l[at + j] += tmp[j] * kg; r[at + j] += tmp[j] * kg; }
+        ++mixed;
+    }
+    return mixed;
+}
+
 int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
 {
     if (!f || !path || !(sr > 0.0f)) return 0;
@@ -357,6 +417,10 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
         }
         t += cut_duration(f->cut, i);
     }
+
+    /* the world's own events, after the cues and the voice, on the same timeline */
+    int mixed = world_events_mix(f, l, r, n, sr);
+    if (mixed > 0) printf("film: mixed %d world events (%d pavement takes in the pool)\n", mixed, 4);
 
     WuDelay *dl = delay_new(sr, 1.0f);
     WuVerb  *vb = verb_new(sr, 8);
