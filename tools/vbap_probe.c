@@ -24,9 +24,9 @@ static void sweep(const char *name, const float *spk, int n, const float *azs, i
 
 int main(void)
 {
-    const float stereo[2] = { -90.0f, 90.0f };
-    const float quad[4]   = { -135.0f, -45.0f, 45.0f, 135.0f };
-    const float five[5]   = { -150.0f, -30.0f, 0.0f, 30.0f, 150.0f };
+    const float *stereo = WB_SPK_STEREO;
+    const float *quad   = WB_SPK_QUAD;
+    const float *five   = WB_SPK_5_1;
     const float azs[6]    = { 0.0f, 45.0f, 90.0f, 135.0f, 180.0f, -60.0f };
     sweep("stereo", stereo, 2, azs, 6);
     sweep("quad", quad, 4, azs, 6);
