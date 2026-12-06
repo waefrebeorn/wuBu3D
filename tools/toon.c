@@ -1279,8 +1279,14 @@ int main(int argc, char **argv)
                    AND THE RADIUS IS A FRACTION OF THE FRAME, not six pixels: 6 px is a strong blur at 720 wide, a
                    suggestion at 2160, and nothing at all at 3840 - the same fault as a hardcoded caption size. It is
                    now the same ANGLE of blur at every resolution. */
-                dp.band = 1.10f * fz;
-                dp.max_radius = 0.0083f * (float)f.w;
+                /* THE REFERENCE HAS NO BLUR AT ALL, AND THAT IS THE WHOLE TRICK. Twelve frames of the viral Roblox piece at
+                   one every three seconds show sharp, dense sets two or three metres behind the character in every single
+                   shot - houses, fence, shop, lamp, all legible - and not one frame with a soft background. The legibility
+                   at phone size comes FROM the background being readable, and a 6 px blur destroys exactly the detail that
+                   was doing the work. This band is 2.4x the focus distance now, so the whole mid-ground is in focus, and the
+                   radius below is a lens softness of about a pixel and a half rather than a smear. */
+                dp.band = 2.40f * fz;
+                dp.max_radius = 0.0018f * (float)f.w;
                 dp.levels = 3;
                 DofStats dst; memset(&dst, 0, sizeof dst);
                 dof_pass_stats(&f, dp, &dst);
