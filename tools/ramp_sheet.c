@@ -25,14 +25,16 @@ genuinely self-contained rather than accidentally dependent on the engine around
    compensate for. It therefore hid the aliasing the hard panel should show, and both panels looked identical.
    A measurement can measure the instrument: at 1 spp the hard edge stair-steps and the widened edge does not. */
 #define SS 1
+#define RS_CH 3 /* RGB stride in put() */
+#define RS_BYTE_MAX 255.0f /* byte scale and clamp rail in put() */
 
 static void put(unsigned char *img, int x, int y, const float rgb[3])
 {
-    unsigned char *p = img + (size_t)(y * W + x) * 3;
-    for (int c = 0; c < 3; ++c) {
-        float v = rgb[c] * 255.0f + 0.5f;
+    unsigned char *p = img + (size_t)(y * W + x) * RS_CH;
+    for (int c = 0; c < RS_CH; ++c) {
+        float v = rgb[c] * RS_BYTE_MAX + 0.5f;
         if (v < 0.0f) v = 0.0f;
-        if (v > 255.0f) v = 255.0f;
+        if (v > RS_BYTE_MAX) v = RS_BYTE_MAX;
         p[c] = (unsigned char)v;
     }
 }
