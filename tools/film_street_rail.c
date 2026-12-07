@@ -99,8 +99,9 @@ void film_street_rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float di
     const float wheelc[3] = { 0.24f, 0.24f, 0.26f };
     for (int w = 0; w < 4; ++w) {
         float wx = cx + (-1.60f + 1.05f * (float)w) * dir;
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, film_street_train_z + 0.62f), v3(0.66f, 0.62f, 0.16f), wheelc, 1);
-        film_street_box_quads(f, cam, t, v3(wx, 0.44f, film_street_train_z - 0.62f), v3(0.66f, 0.62f, 0.16f), wheelc, 1);
+        const float wheel_y = 0.44f, wheel_off = 0.62f; const V3 wheel_sz = v3(0.66f, 0.62f, 0.16f); /* wheel pair */
+        film_street_box_quads(f, cam, t, v3(wx, wheel_y, film_street_train_z + wheel_off), wheel_sz, wheelc, 1);
+        film_street_box_quads(f, cam, t, v3(wx, wheel_y, film_street_train_z - wheel_off), wheel_sz, wheelc, 1);
     }
     /* A HEADLAMP ONLY IF THE TRAIN IS THERE. Measured: with the body's stripe tinted green it writes 18 pixels at rows
        497-500, i.e. the train is effectively out of frame, while its 0.24 m emissive lamp still drew -- a bright yellow
