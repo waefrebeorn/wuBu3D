@@ -14,6 +14,7 @@ character is doing. Item 24: film_cast.c was 620 lines against a 600-line gate a
 #define HEAD_HW_F  0.250f  /* skull half-width as a fraction of u */
 #define HEAD_DP_F  0.178f  /* skull half-depth as a fraction of u */
 #define BODY_PCT   100     /* shade percentages: channel * pct / BODY_PCT */
+#define BODY_HAIR_PCT 74   /* hair shade percent (hair_in * pct / BODY_PCT) */
 
 
 
@@ -30,8 +31,8 @@ static void build_hair(Mesh *m, V3 o, float u, float hcy, float hh, const unsign
        visually distinct, and hair is categorised separately from the head).
        So: a cap over the top third, stopping ABOVE the brow line, and one panel for the back of the skull. Nothing on the
        face. The hairline is the cap's bottom edge and it is the only hairline in the build. */
-    unsigned char hair[3] = { (unsigned char)(hair_in[0] * 74 / BODY_PCT), (unsigned char)(hair_in[1] * 74 / BODY_PCT),
-                              (unsigned char)(hair_in[2] * 74 / BODY_PCT) };
+    unsigned char hair[3] = { (unsigned char)(hair_in[0] * BODY_HAIR_PCT / BODY_PCT), (unsigned char)(hair_in[1] * BODY_HAIR_PCT / BODY_PCT),
+                              (unsigned char)(hair_in[2] * BODY_HAIR_PCT / BODY_PCT) };
     /* WORLD UNITS, BECAUSE THE HEAD'S OWN CONSTANTS DID NOT AGREE WITH IT. The head is 0.30 u tall -- half-height 0.15 --
        but this function was written against hh 0.28, so every hair piece was sized for a head 87% taller than the one that
        exists: the cap came out 1.9x too deep, sat low, and left the crown bare (the bright band the close-up shows above

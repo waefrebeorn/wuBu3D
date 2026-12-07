@@ -142,7 +142,7 @@ tools/exr_probe.c 42
 tools/film_camera.c 3
 tools/film_cast.c 60
 tools/film_cast2.c 11
-tools/film_cast_body.c 291
+tools/film_cast_body.c 288
 tools/film_cast_pose.c 44
 tools/film_cast_torso.c 43
 tools/film_classroom.c 279
