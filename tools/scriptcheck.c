@@ -48,7 +48,7 @@ static int check(const char *path)
     if (!tot) { printf("%s: no TOON_TOTAL\n", path); free(src); return 1; }
     /* +19, not +20: "#define TOON_TOTAL " is nineteen characters, and skipping twenty ate the leading digit -- a 12.47 s
        film measured as 2.47 s and every caption in it "ran past the end". */
-    const float total = strtof(tot + 19, NULL);
+    const float total = strtof(tot + (sizeof "#define TOON_TOTAL " - 1), NULL);
 
     /* one pass over the lines: shot rows and caption rows are told apart by their first token. The parser is tolerant of
        spacing on purpose -- sscanf with literal commas and braces failed on rows the generator formatted differently, and a
