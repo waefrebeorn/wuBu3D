@@ -124,7 +124,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            along the shot's own look direction left the top of the frame for that reason. An insert aims at its subject. */
         if (!ins) {
             float ly = look[1];
-            V3 fp = v3(sh->ax, 0.0f, sh->az);
+            V3 fp = v3(sh->ax + (sh->bx - sh->ax) * u, 0.0f, sh->az + (sh->bz - sh->az) * u);   /* CURRENT ground point: the camera travelled with the walk, the start mark did not (why shot 5 at u=1) */
             for (int it = 0; it < 20; ++it) {
                 Cam t = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], ly, look[2]), sh->fov, x->RW, x->RH);
                 float px, py, pz;
@@ -165,8 +165,9 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                    as written, and the drawn frame with A at x 0.49 of width and B cut. The centre of a two-shot is the
                    midpoint of the two marks; with no second body this reduces to exactly what it was. */
                 const int two = sh->pose_b > 0 && (sh->cx * sh->cx + sh->cz * sh->cz) < 225.0f;
-                const float tgx = two ? 0.5f * (sh->ax + sh->cx) : sh->ax;
-                const float tgz = two ? 0.5f * (sh->az + sh->cz) : sh->az;
+                const float cur_ax = sh->ax + (sh->bx - sh->ax) * u, cur_az = sh->az + (sh->bz - sh->az) * u;   /* current A position, as the descent */
+                const float tgx = two ? 0.5f * (cur_ax + sh->cx) : cur_ax;
+                const float tgz = two ? 0.5f * (cur_az + sh->cz) : cur_az;
                 for (int it = 0; it < 6; ++it) {
                     V3 sv = cam_view(&x->c, v3(tgx, 1.05f, tgz));
                     if (sv.z <= 0.20f) break;                 /* behind or on the lens: nothing to frame */
@@ -471,7 +472,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            (toon_ladder_apply in toon_vis.c): the search must measure this camera, not the pre-ladder one -- why
            shot 12 shipped a man out of frame left while the solver read 0.78. */
 #ifdef TOON_SHOT_WANT
-        toon_ladder_apply(&x->c, look, sh->ax, sh->az, sh->want, sh->fov, x->RW, x->RH);
+        toon_ladder_apply(&x->c, look, sh->ax + (sh->bx - sh->ax) * u, sh->az + (sh->bz - sh->az) * u, sh->want, sh->fov, x->RW, x->RH); /* current position, as descent/aim above */
 #endif
         /* THE LAST WRITER WINS, SO THE HEAD SOLVE GOES LAST. Everything above rebuilds the lens: the guard's swing, the
            stand's back-off, and finally the size ladder's re-aim at 0.30-0.65 of frame -- which, on a close-up, aims at

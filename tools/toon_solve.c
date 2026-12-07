@@ -40,12 +40,12 @@ static const float RF_DA[RF_ANGLES] = { 0.0f, 0.4363f, -0.4363f, 0.8727f, -0.872
    toon_shot_cam, so on walking shots it measured from a lens aimed at the shot midpoint while the loop
    aimed at the actor: why shot 10 read solver 0.00 (A off-frame at u=0) against frame 0.93. Same env
    guards as the loop: inserts skip both, WU_AIM=0 skips the yaw pass. */
-static void rf_descent_aim(const ToonReframeReq *rq, float cam[3], float look[3])
+static void rf_descent_aim(const ToonReframeReq *rq, float cam[3], float look[3], float u)
 {
     if (rq->ins) return;
     {   /* ground contact: aim lower until A's mark projects inside the frame */
         float ly = look[1];
-        V3 fp = v3(rq->ax, 0.0f, rq->az);
+        V3 fp = v3(rq->ax + (rq->bx - rq->ax) * u, 0.0f, rq->az + (rq->bz - rq->az) * u);   /* current ground point, as the loop */
         for (int it = 0; it < 20; ++it) {
             Cam t = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], ly, look[2]), rq->shot->fov_deg, rq->W, rq->H);
             float px = 0.0f, py = 0.0f, pz = 0.0f;
@@ -59,8 +59,9 @@ static void rf_descent_aim(const ToonReframeReq *rq, float cam[3], float look[3]
         const char *aim = getenv("WU_AIM");
         if (aim && aim[0] == '0') return;
         const int two = rq->pose_b > 0 && (rq->cx * rq->cx + rq->cz * rq->cz) < 225.0f;
-        const float tgx = two ? 0.5f * (rq->ax + rq->cx) : rq->ax;
-        const float tgz = two ? 0.5f * (rq->az + rq->cz) : rq->az;
+        const float cur_ax = rq->ax + (rq->bx - rq->ax) * u, cur_az = rq->az + (rq->bz - rq->az) * u;   /* current A position, as the loop */
+        const float tgx = two ? 0.5f * (cur_ax + rq->cx) : cur_ax;
+        const float tgz = two ? 0.5f * (cur_az + rq->cz) : cur_az;
         Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
         for (int it = 0; it < 6; ++it) {
             V3 sv = cam_view(&tc, v3(tgx, 1.05f, tgz));
@@ -96,7 +97,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        shot 13 at u=1: probe eye 2.1 m behind the drawn eye, mask totals 17605 vs 9548). */
     { float wdx = rq->bx - rq->ax, wdz = rq->bz - rq->az;
       if (fabsf(wdx) + fabsf(wdz) > 0.15f) { cam[0] += wdx * u; cam[2] += wdz * u; look[0] += wdx * u; look[2] += wdz * u; } }
-    rf_descent_aim(rq, cam, look);   /* the loop's descent + aim correction, before the orbit */
+    rf_descent_aim(rq, cam, look, u);   /* the loop's descent + aim correction, before the orbit */
     if (az != 0.0f) {
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
         cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
@@ -108,7 +109,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        camera, ladder included, or it optimises for a lens the film never draws. Guarded on the carried flag, not
        the define: the per-film script header never reaches this TU, so TOON_SHOT_WANT is undefined here. */
     if (rq->want_on)
-        toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
+        toon_ladder_apply(&tc, look, rq->ax + (rq->bx - rq->ax) * u, rq->az + (rq->bz - rq->az) * u, rq->want, rq->shot->fov_deg, rq->W, rq->H);   /* current position, as the loop */
     /* THE CAST THE FRAME WILL DRAW, from the loop's own placement rule (toon_cast_place): A on his authored path, B on
        the shot's look point, the offset on the protected body's mark, then the shoulder-width separation. */
     V3 pa, pb;
@@ -240,14 +241,14 @@ static void rf_cam_at(const ToonReframeReq *rq, float az, float cam[3])
                   0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
     { float wdx = rq->bx - rq->ax, wdz = rq->bz - rq->az;   /* travel at u=0.5, as rf_measure (toon_stage.c) */
       if (fabsf(wdx) + fabsf(wdz) > 0.15f) { cam[0] += wdx * 0.5f; cam[2] += wdz * 0.5f; look[0] += wdx * 0.5f; look[2] += wdz * 0.5f; } }
-    rf_descent_aim(rq, cam, look);   /* same construction as rf_measure, bark eye included */
+    rf_descent_aim(rq, cam, look, 0.5f);   /* same construction as rf_measure, bark eye included */
     const float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
     cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
     cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
     if (rq->want_on) {   /* the eye the frame ships, ladder included: the bark is asked at THIS eye */
         Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
     cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
-        toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
+        toon_ladder_apply(&tc, look, rq->ax + (rq->bx - rq->ax) * 0.5f, rq->az + (rq->bz - rq->az) * 0.5f, rq->want, rq->shot->fov_deg, rq->W, rq->H);   /* current position at u=0.5, as the loop */
         cam[0] = tc.eye.x; cam[1] = tc.eye.y; cam[2] = tc.eye.z;
     }
 }
@@ -316,7 +317,7 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
         if (rq->want_on) {   /* the direction is measured toward the eye the frame ships, ladder included */
             Cam tc = cam_make(v3(ex, cam[1], ez), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
     cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
-            toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
+            toon_ladder_apply(&tc, look, rq->ax + (rq->bx - rq->ax) * 0.5f, rq->az + (rq->bz - rq->az) * 0.5f, rq->want, rq->shot->fov_deg, rq->W, rq->H);   /* current position at u=0.5, as the loop */
             ex = tc.eye.x; ez = tc.eye.z;
         }
         /* the mark the offset is measured from is the protected body's own: A's mid-path mark, or B's look point */
