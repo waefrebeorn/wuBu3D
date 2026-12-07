@@ -23,6 +23,15 @@
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 
+/* Crossing paint geometry + bus cream, named once (values unchanged): the stripes sit
+   at a measured height above the road strips (anything lower was painted under them). */
+#define CROSSING_PAINT_Y  0.032f /* stripe quad height: above the 0.02 road strip pass */
+#define CROSSING_Z0       (-1.85f) /* stripe near edge */
+#define CROSSING_Z1       (-3.30f) /* stripe far edge */
+#define BUS_CREAM_R       0.93f    /* destination board cream (also the magenta-test colour) */
+#define BUS_CREAM_G       0.92f
+#define BUS_CREAM_B       0.88f
+
 /* The crossing (film 10). Paint first, then the lamps that predate the paint: stripes are what a 1934 crossing
    got after the fact, and the beacons are what it had instead. Two flags in, no state read: the caller owns the
    per-shot switch, so this translation unit cannot disagree with film_street.c about which shot it is. */
@@ -34,8 +43,8 @@ void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beac
             float x = -4.05f + 1.35f * (float)k;
             /* 0.032, above the strip ground at 0.02: the road is drawn by the generic strip pass and anything painted
                at 0.012-0.013 sat BENEATH it and was never seen — the crossing film had no crossing for a whole render. */
-            V3 st[4] = { v3(x, 0.032f, -1.85f), v3(x + 0.62f, 0.032f, -1.85f),
-                         v3(x + 0.62f, 0.032f, -3.30f), v3(x, 0.032f, -3.30f) };
+            V3 st[4] = { v3(x, CROSSING_PAINT_Y, CROSSING_Z0), v3(x + 0.62f, CROSSING_PAINT_Y, CROSSING_Z0),
+                         v3(x + 0.62f, CROSSING_PAINT_Y, CROSSING_Z1), v3(x, CROSSING_PAINT_Y, CROSSING_Z1) };
             tex_quad_uv(f, cam, &s->floor_tex, st, v3(0, 1, 0), white, 1, 0, 0, 0.4f, 0.6f);
         }
     if (beacons) {
@@ -79,7 +88,7 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
        single-decker is about 2.5 wide, 3.2 tall, 11 long, on 1.24 m wheels. Every feature below is sized against that. */
     const float WR = 0.62f;              /* wheel radius */
     V3 b = v3(px, WR + 1.30f, pz);       /* shell centre: wheels on the road, body 2.60 tall */
-    { static const float mag[3] = { 0.93f, 0.92f, 0.88f };
+    { static const float mag[3] = { BUS_CREAM_R, BUS_CREAM_G, BUS_CREAM_B };
       float dim[3] = { body_c[mode & 3][0] * 0.42f, body_c[mode & 3][1] * 0.42f, body_c[mode & 3][2] * 0.42f };
       film_prop_box_quads(f, cam, b, v3(2.50f, 2.60f, 10.50f),
                           getenv("WU_BUS_MAGENTA") ? mag : dim); }
@@ -97,7 +106,7 @@ void film_street_bus(Frame *f, Cam *cam, FilmSets *s, int mode, float px, float 
     /* the one high-contrast mark every bus has: a white destination board under the roofline */
     /* a board, not a roof: at 6.40 m long it covered the whole roofline and the bus read WHITE with a yellow stripe */
     film_prop_box_quads(f, cam, v3(b.x, b.y + 1.16f, b.z + 3.20f), v3(2.30f, 0.18f, 1.80f),
-                        (const float[3]){ 0.93f, 0.92f, 0.88f });
+                        (const float[3]){ BUS_CREAM_R, BUS_CREAM_G, BUS_CREAM_B });
     /* kerb-side door, tall enough for a person: this is where the story's boarding happens */
     film_prop_box_quads(f, cam, v3(b.x - 1.27f, b.y - 0.28f, b.z + 3.55f), v3(0.06f, 1.90f, 1.10f),
                         (const float[3]){ 0.86f, 0.86f, 0.84f });

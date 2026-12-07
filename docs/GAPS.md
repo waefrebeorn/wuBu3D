@@ -339,3 +339,12 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
 | Fragmented intro captions completing across cuts ("I'M MARIO I'M" / "THE PLUMBER") | §J–§M caption family | **open** (strengthened): white uppercase bold variant; sentences deliberately split mid-phrase across the cut |
 | Ending on the empty arena (pairing blasted into the portal, set holds alone) | §K recede-to-speck ending | grammar note: the set-as-final-image variant — characters exit, arena holds |
 
+## O. Known gate state (2026-12-07)
+
+- `street_gate` is RED on current HEAD independent of recent changes (verified by
+  reverting to the published file: identical failures). Semantic checks: "bus painted
+  3569 px — hardly changed the frame" and "yellow and green buses render the same
+  pixels". Split-vs-unsplit frame hashes match, so the bus draws identically in both
+  builds; the gate's camera/thresholds vs the bus staging (dimmed 0.42 repaint, bus
+  mostly out of the check frame) are the open question. Not caused by the naming passes.
+
