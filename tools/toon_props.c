@@ -22,6 +22,8 @@
 #define PROPS_RAD2DEG  57.29578f
 #define POSTER_FD      0.09f   /* poster centre forward of the actor origin */
 #define POSTER_Y       0.90f   /* poster centre height above the actor origin */
+#define PROPS_DOG_FWD        0.55f /* dog standing placement ahead of the actor (both branches must agree) */
+#define PROPS_DOG_CARRY_FWD  0.52f /* dog carry placement ahead of the actor */
 
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 {
@@ -38,11 +40,11 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
         if (dt && dog_pose == 0) {
             dog_pose = atoi(dt);
-            dog_pos = dog_pose == 3 ? v3(x->pa.x + fx * 0.52f, x->pa.y + 0.62f, x->pa.z + fz * 0.52f)
-                                    : v3(x->pa.x + fx * 0.55f, x->pa.y, x->pa.z + fz * 0.55f);
+            dog_pos = dog_pose == 3 ? v3(x->pa.x + fx * PROPS_DOG_CARRY_FWD, x->pa.y + 0.62f, x->pa.z + fz * PROPS_DOG_CARRY_FWD)
+                                    : v3(x->pa.x + fx * PROPS_DOG_FWD, x->pa.y, x->pa.z + fz * PROPS_DOG_FWD);
             dog_yaw = x->ayaw;
         } else if (dog_pose == 3) {
-            dog_pos = v3(x->pa.x + fx * 0.52f, x->pa.y + 0.62f, x->pa.z + fz * 0.52f);
+            dog_pos = v3(x->pa.x + fx * PROPS_DOG_CARRY_FWD, x->pa.y + 0.62f, x->pa.z + fz * PROPS_DOG_CARRY_FWD);
             dog_yaw = x->ayaw + sh->dog_yaw;
         }
     }
