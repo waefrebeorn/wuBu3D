@@ -145,7 +145,7 @@ tools/film_cast2.c 11
 tools/film_cast_body.c 288
 tools/film_cast_pose.c 44
 tools/film_cast_torso.c 43
-tools/film_classroom.c 279
+tools/film_classroom.c 249
 tools/film_clutter.c 34
 tools/film_cut.c 46
 tools/film_cut_setup.c 38
