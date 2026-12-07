@@ -21,6 +21,7 @@
 #define POST_HUE_FULL       360.0f      /* degrees in the hue circle */
 #define FP_SHADOW_PULL      0.030f      /* warm-floor pull rate, all channels */
 #define FP_CH               3           /* RGB channels per pixel */
+#define POST_BYTE_MAX       255.0f      /* byte scale/maximum in the post stages */
 
 float film_post_exposure(int set, int night, float expo_override)
 {
@@ -69,7 +70,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     /* Decode to linear FIRST. shade_pass already wrote display-referred sRGB; applying ACES to that and encoding again is
        double gamma on top of a tone curve. */
     for (int p = 0; p < w * h * FP_CH; ++p)
-        lin[p] = post_srgb_decode((float)f->rgb[p] * (1.0f / 255.0f));
+        lin[p] = post_srgb_decode((float)f->rgb[p] * (1.0f / POST_BYTE_MAX));
     if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * FP_CH);   /* probe: glow off */
 
     PostParams pp;
@@ -239,7 +240,7 @@ void film_post_rain(Frame *f, double t, float amount)
             uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * FP_CH];
             q[0] = (uint8_t)((float)q[0] * (1.0f - a2) + 236.0f * a2);
             q[1] = (uint8_t)((float)q[1] * (1.0f - a2) + 240.0f * a2);
-            q[2] = (uint8_t)((float)q[2] * (1.0f - a2) + 255.0f * a2);
+            q[2] = (uint8_t)((float)q[2] * (1.0f - a2) + POST_BYTE_MAX * a2);
             /* TWO PIXELS, not one: a one-pixel streak disappears into the grain at 720 wide. The second
                column is dimmer, which is what makes it read as a lit drop rather than a hairline. */
             if (ix + 1 < w) {
@@ -247,7 +248,7 @@ void film_post_rain(Frame *f, double t, float amount)
                 float b2 = a2 * 0.55f;
                 q2[0] = (uint8_t)((float)q2[0] * (1.0f - b2) + 236.0f * b2);
                 q2[1] = (uint8_t)((float)q2[1] * (1.0f - b2) + 240.0f * b2);
-                q2[2] = (uint8_t)((float)q2[2] * (1.0f - b2) + 255.0f * b2);
+                q2[2] = (uint8_t)((float)q2[2] * (1.0f - b2) + POST_BYTE_MAX * b2);
             }
         }
     }
@@ -268,7 +269,7 @@ void film_post_rain(Frame *f, double t, float amount)
            5-31 px across -- smaller than the grain. A splash that reads is 20-60 px on a 720x1280 frame, and it
            lives in the band of floor the camera can actually see, which at a close-up is the last quarter. */
         float cy = (float)h * (0.72f + 0.28f * ((float)(r2 >> 8) / POST_HASH24));
-        float ph = fmodf((float)t * (0.6f + 0.8f * ((float)(r3 >> 8) / POST_HASH24)) + (float)(r3 & 255) / 255.0f, 1.0f);
+        float ph = fmodf((float)t * (0.6f + 0.8f * ((float)(r3 >> 8) / POST_HASH24)) + (float)(r3 & 255) / POST_BYTE_MAX, 1.0f);
         float rad = (0.010f + 0.042f * ph) * (float)h;
         float a_ring = 0.45f * (1.0f - ph);                                          /* fades as it spreads */
         int steps = (int)(rad * 6.6f) + 12;
