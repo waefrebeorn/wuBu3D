@@ -10,19 +10,22 @@ from the box centre, which is the definition of "outward normal" and needs no re
 #include <stdio.h>
 #include "wu_mesh.h"
 
+#define PB_GREY 200 /* neutral probe-box colour (r=g=b) */
+#define PB_OUT_DOT 0.5f /* outward-normal dot threshold: print and count must agree */
+
 int main(void)
 {
     Mesh m;
     mesh_init(&m);
-    mk_box(&m, v3(0, 0, 0), v3(1, 1, 1), 200, 200, 200);
+    mk_box(&m, v3(0, 0, 0), v3(1, 1, 1), PB_GREY, PB_GREY, PB_GREY);
     printf("quads %d\n", m.n);
     int bad = 0;
     for (int i = 0; i < m.n; ++i) {
         V3 c = vmul(vadd(vadd(m.q[i].v[0], m.q[i].v[1]), vadd(m.q[i].v[2], m.q[i].v[3])), 0.25f);
         float d = vdot(m.q[i].n, c);
         printf("quad %d: normal (%+.0f %+.0f %+.0f)  centroid (%+.0f %+.0f %+.0f)  dot %+.2f %s\n",
-               i, m.q[i].n.x, m.q[i].n.y, m.q[i].n.z, c.x, c.y, c.z, d, d > 0.5f ? "ok" : "<-- WRONG");
-        if (!(d > 0.5f)) bad++;
+               i, m.q[i].n.x, m.q[i].n.y, m.q[i].n.z, c.x, c.y, c.z, d, d > PB_OUT_DOT ? "ok" : "<-- WRONG");
+        if (!(d > PB_OUT_DOT)) bad++;
     }
     printf("%d of %d normals point outward\n", m.n - bad, m.n);
     mesh_free(&m);
