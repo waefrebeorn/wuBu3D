@@ -169,7 +169,7 @@ tools/film_shadow.c 27
 tools/film_sheet.c 109
 tools/film_street.c 446
 tools/film_street_box.c 13
-tools/film_street_city.c 612
+tools/film_street_city.c 602
 tools/film_street_crowd.c 405
 tools/film_street_dress.c 396
 tools/film_street_ground.c 15

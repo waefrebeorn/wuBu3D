@@ -147,4 +147,9 @@
 #define CAR_WHEEL_R     0.31f   /* axle height = wheel radius: tyres touch y=0 exactly */
 #define CAR_AXLE_Z      1.30f   /* wheelbase half-length */
 
+/* City-branch ground tiling (film_street_city.c): the 70x70 m pavement is drawn in 10 m tiles
+   because one huge quad straddling the eye plane is rejected whole by the rasteriser. */
+#define FC_GROUND_TILE  10.0f   /* pavement tile size and step */
+#define FC_GROUND_HALF  35.0f   /* pavement extent: -35..35 on both axes */
+
 #endif /* FILM_STREET_LOCAL_H */

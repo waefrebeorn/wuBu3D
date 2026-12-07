@@ -19,6 +19,7 @@
    second copy of "one box, six textured quads" is exactly what a split must not do.
 */
 #include "film_sets_priv.h"
+#include "film_street_local.h"   /* FS_*/CAR_*/FC_* per-prop constants */
 
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
@@ -172,10 +173,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            triangle with the eye plane through it and the rasteriser rejects it WHOLE, so the first version of this
            plane drew nothing at all and the ground stayed sky. 10 m tiles keep every projected triangle big. */
         const float pt[3] = { 0.26f, 0.27f, 0.31f };
-        for (float gz = -35.0f; gz < 35.0f; gz += 10.0f)
-            for (float gx = -35.0f; gx < 35.0f; gx += 10.0f) {
-                V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + 10.0f, 0.004f, gz),
-                            v3(gx + 10.0f, 0.004f, gz + 10.0f), v3(gx, 0.004f, gz + 10.0f) };
+        for (float gz = -FC_GROUND_HALF; gz < FC_GROUND_HALF; gz += FC_GROUND_TILE)
+            for (float gx = -FC_GROUND_HALF; gx < FC_GROUND_HALF; gx += FC_GROUND_TILE) {
+                V3 g[4] = { v3(gx, 0.004f, gz), v3(gx + FC_GROUND_TILE, 0.004f, gz),
+                            v3(gx + FC_GROUND_TILE, 0.004f, gz + FC_GROUND_TILE), v3(gx, 0.004f, gz + FC_GROUND_TILE) };
                 /* THE PAVEMENT QUAD IS NEUTRAL, AND THAT IS THE MEASURED FACT. Rendering this call three ways - the
                    room's board texture at 2 repeats, the same at 1 repeat, and the road's asphalt at 6 - gives the same
                    crop size to the byte, so whatever this call draws is not visible in the street shot at all. A magenta
@@ -282,7 +283,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        kerb where the men actually stand. */
     if (getenv("WU_CITYDBG")) fprintf(stderr, "citydbg AT-WALK before ground\n");
     {
-        static const uint8_t kw[3] = { 255, 255, 255 };
+        static const uint8_t kw[3] = { 255, 255, 255 }; /* white */
         static const Tex kwhite = { kw, 1, 1 };
         /* THE KERB. A 9 cm upstand at this distance is three pixels and vanished; the magenta test at 0.60 tall drew
            plainly, so the edge of the street had to be built at a size the lens can actually see. Concrete upstand
