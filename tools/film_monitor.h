@@ -34,8 +34,9 @@ Monitor *monitor_new(void);
 void monitor_free(Monitor *m);
 
 /* Draw at ground point pos (the stand's base centre; sink it below the waterline from the caller),
-   facing yaw_degrees, tilted back tilt_degrees (positive tips the screen face up). */
+   facing yaw_degrees, tilted back tilt_degrees (positive tips the screen face up), scaled by
+   `scale` (1 = the authored desk CRT ~1.1 m tall; the pond prop wants ~3). */
 void monitor_draw(Frame *fr, Cam *cam, const Monitor *m, V3 pos, float yaw_degrees, float tilt_degrees,
-                  int state);
+                  int state, float scale);
 
 #endif /* FILM_MONITOR_H */

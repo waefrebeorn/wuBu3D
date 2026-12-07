@@ -132,7 +132,7 @@ static int run_render(void)
         M4 p2 = m4_trs(v3(0.72f, 0.0f, 0.50f), -0.9f, 1.0f);
         draw_mesh_deferred(&f, &cam, &pad, p1, 0);
         draw_mesh_deferred(&f, &cam, &pad, p2, 0);
-        monitor_draw(&f, &cam, mon, v3(0, -0.10f, 0), -8.0f, 14.0f, s);
+        monitor_draw(&f, &cam, mon, v3(0, -0.10f, 0), -8.0f, 14.0f, s, 1.0f);
         shade_pass(&f, &cam);
         char path[64];
         snprintf(path, sizeof path, "%s.ppm", names[s]);

@@ -57,6 +57,10 @@ typedef struct {
                                         collider), 4 lying still. WU_DOG_TEST=<pose> stages one for tests. */
     float dog_x, dog_z, dog_yaw;     /* the dog's mark (ground point + facing radians); carry ignores x/z */
     float dog_wag, dog_pitch, dog_phase;   /* tail envelope, head pitch (lick/dying drop), gait clock offset */
+    int   mon_on;
+    int   mon_state;
+    float mon_x, mon_z, mon_yaw;
+    float mon_tilt, mon_scale;
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

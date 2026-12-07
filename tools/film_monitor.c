@@ -162,10 +162,11 @@ void monitor_free(Monitor *m)
 }
 
 void monitor_draw(Frame *fr, Cam *cam, const Monitor *m, V3 pos, float yaw_degrees, float tilt_degrees,
-                  int state)
+                  int state, float scale)
 {
     if (state < 0 || state >= MON_NSTATES) state = MON_CLAY;
-    M4 g = m4_mul(m4_trs(pos, yaw_degrees * 0.017453292f, 1.0f),
+    if (scale <= 0.05f) scale = 1.0f;
+    M4 g = m4_mul(m4_trs(pos, yaw_degrees * 0.017453292f, scale),
                   m4_rotx(-tilt_degrees * 0.017453292f));
     draw_mesh_deferred(fr, cam, (Mesh *)&m->body, g, 0);
     /* the screen: corners in monitor-local space (top-left first, image order), carried by the group */

@@ -295,6 +295,18 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             dp.breathe = dog_pose == 4 ? 0.5f : 1.0f;
             dog_draw(x->f, &x->c, x->dog, dog_pos, dog_yaw * 57.29578f, &dp);
         }
+        /* THE SCREEN IN THE SET (film_monitor): from the shot record, or WU_MON_TEST=<state>. */
+        {
+            int mon_on = sh->mon_on, mon_state = sh->mon_state;
+            V3 mon_pos = v3(sh->mon_x, 0.0f, sh->mon_z);
+            float mon_yaw = sh->mon_yaw, mon_tilt = sh->mon_tilt, mon_scale = sh->mon_scale;
+            const char *mt = getenv("WU_MON_TEST");
+            if (mt && !mon_on) { float fx = sinf(x->ayaw), fz = cosf(x->ayaw); mon_on = 1; mon_state = atoi(mt); mon_pos = v3(x->pa.x + fx * 1.35f, 0.0f, x->pa.z + fz * 1.35f); mon_yaw = x->ayaw; mon_tilt = 0.12f; mon_scale = 1.15f; }
+            if (mon_on && !x->mon) x->mon = monitor_new();
+            if (mon_on && x->mon)
+                monitor_draw(x->f, &x->c, x->mon, mon_pos, mon_yaw * 57.29578f,
+                             mon_tilt * 57.29578f, mon_state, mon_scale);
+        }
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
            0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,

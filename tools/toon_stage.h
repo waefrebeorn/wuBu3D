@@ -10,6 +10,7 @@
 #include "film_sets.h"          /* FilmSets */
 #include "toon_actor.h"         /* Actor */
 #include "film_dog.h"           /* Dog */
+#include "film_monitor.h"       /* Monitor */
 #include "../src/wu_light.h"     /* WuRig */
 #include "../src/wu_camera.h"    /* Cam */
 #include "../src/wu_math.h"      /* V3 */
@@ -21,6 +22,7 @@ typedef struct {
     FilmSets *sets;
     Actor *A, *B;
     Dog *dog;              /* built lazily on the first shot that stages one (film_dog) */
+    Monitor *mon;          /* the screen in the set, likewise lazy (film_monitor) */
     WuRig *rig;
     float *lin;
     float *glow_gain;
