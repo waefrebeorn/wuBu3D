@@ -192,7 +192,7 @@ tools/glow_sheet.c 70
 tools/grad16.c 14
 tools/grasp_probe.c 158
 tools/hardcode_scan.c 1
-tools/hdrcheck.c 6
+tools/hdrcheck.c 2
 tools/hudprobe.c 26
 tools/ild_probe.c 13
 tools/imgdiff.c 7

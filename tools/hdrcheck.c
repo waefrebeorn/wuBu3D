@@ -20,6 +20,7 @@
 #include <dirent.h>
 
 #define MAXH 256
+#define HC_NAME_W 256 /* header-name width: storage, copy bound and sort temp */
 
 static const struct { const char *token; const char *inc; } PROBES[] = {
     { "V3", "#include \"wu_math.h\"" },
@@ -89,23 +90,23 @@ int main(int argc, char **argv)
     DIR *d = opendir("src");
     if (!d) { fprintf(stderr, "hdrcheck: no src/\n"); return 2; }
 
-    static char names[MAXH][256];
+    static char names[MAXH][HC_NAME_W];
     int nh = 0;
     struct dirent *e;
     while ((e = readdir(d)) && nh < MAXH) {
         size_t l = strlen(e->d_name);
         if (l > 2 && strcmp(e->d_name + l - 2, ".h") == 0 && e->d_name[0] != '.')
-            snprintf(names[nh++], 256, "%s", e->d_name);
+            snprintf(names[nh++], HC_NAME_W, "%s", e->d_name);
     }
     closedir(d);
     /* sorted, so the report is stable and two runs can be diffed */
     for (int i = 0; i < nh; ++i)
         for (int j = i + 1; j < nh; ++j)
             if (strcmp(names[j], names[i]) < 0) {
-                char t[256];
-                memcpy(t, names[i], 256);
-                memcpy(names[i], names[j], 256);
-                memcpy(names[j], t, 256);
+                char t[HC_NAME_W];
+                memcpy(t, names[i], HC_NAME_W);
+                memcpy(names[i], names[j], HC_NAME_W);
+                memcpy(names[j], t, HC_NAME_W);
             }
 
     int broken = 0;
