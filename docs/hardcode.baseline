@@ -23,7 +23,7 @@ src/wu_glow.c 23
 src/wu_grab.c 20
 src/wu_grade.c 16
 src/wu_ik.c 9
-src/wu_ink.c 27
+src/wu_ink.c 25
 src/wu_iout.c 24
 src/wu_light.c 18
 src/wu_loudness.c 42

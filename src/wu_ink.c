@@ -1,6 +1,9 @@
 /* wu_ink implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_ink.h"
+
+/* 8-bit full scale for the reflected-ink clamp (value unchanged). */
+#define INK_CHMAX 255.0f
 #include <string.h>
 
 
@@ -124,7 +127,7 @@ float ink_apply(const Frame *f, float v, float strength, float weight)
     /* Too dark to take the line by subtraction. Reflect it: the same contrast, above the surface.
        The floor is scaled by the depth weight, so distance may thin a line but blackness may not
        erase it — a white line on black is how ink is done when there is no black left to spend. */
-    return v + c > 255.0f ? 255.0f : v + c;
+    return v + c > INK_CHMAX ? INK_CHMAX : v + c;
 }
 
 int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
