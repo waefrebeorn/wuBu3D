@@ -60,9 +60,8 @@ static uint8_t q8(float v) { int i = (int)(v + 0.5f); return (uint8_t)(i < 0 ? 0
 /* the three-channel mix, common to every fog variant so the lerps are not what differs */
 static inline void mix(Frame *f, float t, float rgb[3])
 {
-    rgb[0] = rgb[0] * (1 - t) + 255.0f * f->fogc.x * t;
-    rgb[1] = rgb[1] * (1 - t) + 255.0f * f->fogc.y * t;
-    rgb[2] = rgb[2] * (1 - t) + 255.0f * f->fogc.z * t;
+    float fc[3] = {f->fogc.x, f->fogc.y, f->fogc.z};
+    for (int c = 0; c < 3; ++c) rgb[c] = rgb[c] * (1 - t) + 255.0f * fc[c] * t;
 }
 
 /* 5: exactly what src/wu_shade.c does today */
