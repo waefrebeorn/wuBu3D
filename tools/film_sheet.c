@@ -27,6 +27,12 @@ int g_pass = 0, g_fail = 0;
 #define W 320
 #define H 240
 #define FRAMES 48
+/* Counter-tile and audio lengths, named once (values unchanged). */
+#define SHEET_TILE_W    512    /* counter tile width */
+#define SHEET_TILE_H    256    /* counter tile height */
+#define SHEET_CH        3      /* RGB channel stride */
+#define SHEET_NSAMPLES  96000  /* 2.0 s at 48 kHz: 48 frames at 24 fps */
+#define SHEET_NTICK     2400   /* tick sound length (50 ms) */
 
 int main(int argc, char **argv)
 {
@@ -37,12 +43,12 @@ int main(int argc, char **argv)
     Y4mWriter yw;
     if (!y4m_open(&yw, out, W, H, 24, 1)) { printf("cannot open %s\n", out); frame_release(&f); return 1; }
 
-    static uint8_t tile[512 * 256 * 3];
+    static uint8_t tile[SHEET_TILE_W * SHEET_TILE_H * SHEET_CH];
     static const uint8_t floor_px[3] = { 58, 52, 60 }, wall_px[3] = { 70, 64, 84 };
     Tex floor_tex = { floor_px, 1, 1 }, wall_tex = { wall_px, 1, 1 };
     float one[3] = { 1.0f, 1.0f, 1.0f };
     float glow_gain[3] = { 4.5f, 1.4f, 1.2f };
-    float *lin = malloc((size_t)W * H * 3 * sizeof(float));
+    float *lin = malloc((size_t)W * H * SHEET_CH * sizeof(float));
     if (!lin) { printf("alloc failed\n"); y4m_close(&yw); frame_release(&f); return 1; }
 
     for (int i = 0; i < FRAMES; ++i) {
@@ -50,11 +56,11 @@ int main(int argc, char **argv)
         int value = 10000 + (i / 2) * 5000;
         char digits[32];
         snprintf(digits, sizeof(digits), "-%d", value);
-        for (int p = 0; p < 512 * 256; ++p) { tile[p * 3] = 9; tile[p * 3 + 1] = 3; tile[p * 3 + 2] = 4; }
+        for (int p = 0; p < SHEET_TILE_W * SHEET_TILE_H; ++p) { tile[p * SHEET_CH] = 9; tile[p * SHEET_CH + 1] = 3; tile[p * SHEET_CH + 2] = 4; }
         const uint8_t hot[3] = { 255, 96, 84 }, dim[3] = { 120, 26, 22 };
-        text_face_to_buffer(tile, 512, 256, digits, 0.10f, 120.0f, hot, dim, 3);
-        text_face_to_buffer(tile, 512, 256, "AURA", 0.72f, 40.0f, dim, hot, 2);
-        Tex tex = { tile, 512, 256 };
+        text_face_to_buffer(tile, SHEET_TILE_W, SHEET_TILE_H, digits, 0.10f, 120.0f, hot, dim, 3);
+        text_face_to_buffer(tile, SHEET_TILE_W, SHEET_TILE_H, "AURA", 0.72f, 40.0f, dim, hot, 2);
+        Tex tex = { tile, SHEET_TILE_W, SHEET_TILE_H };
 
         frame_clear(&f, 40, 44, 52);
         glow_clear(&f);
@@ -73,8 +79,8 @@ int main(int argc, char **argv)
         tex_quad(&f, &cam, &tex, board, bn, one, 1);
         tex_quad_emit(&f, &cam, &tex, board, bn, glow_gain, 1);
 
-        for (int p = 0; p < W * H * 3; ++p) lin[p] = (float)f.alb[p] * (1.0f / 255.0f) * 0.30f;
-        glow_add(&f, lin, W * H * 3);
+        for (int p = 0; p < W * H * SHEET_CH; ++p) lin[p] = (float)f.alb[p] * (1.0f / 255.0f) * 0.30f;
+        glow_add(&f, lin, W * H * SHEET_CH);
         PostParams pp;
         post_defaults(&pp);
         pp.tonemap = 1;
@@ -93,24 +99,24 @@ int main(int argc, char **argv)
     frame_release(&f);
 
     /* ---- sound: a low hum under a tick each time the counter steps ---- */
-    const int rate = 48000, total = 96000;                 /* exactly 2.0 s, matching 48 frames at 24 fps */
-    static int16_t hum[96000], tick[2400];
+    const int rate = 48000, total = SHEET_NSAMPLES;                 /* exactly 2.0 s, matching 48 frames at 24 fps */
+    static int16_t hum[SHEET_NSAMPLES], tick[SHEET_NTICK];
     for (int i = 0; i < total; ++i) {
         float t = (float)i / (float)rate;
         hum[i] = audio_to_i16(0.10f * sinf(2.0f * 3.14159265f * 110.0f * t));
     }
-    for (int i = 0; i < 2400; ++i) {
+    for (int i = 0; i < SHEET_NTICK; ++i) {
         float t = (float)i / (float)rate;
         tick[i] = audio_to_i16(0.45f * expf(-(float)i / 420.0f) * sinf(2.0f * 3.14159265f * 1800.0f * t));
     }
-    Wav humw = { hum, total, 1, rate }, tickw = { tick, 2400, 1, rate };
+    Wav humw = { hum, total, 1, rate }, tickw = { tick, SHEET_NTICK, 1, rate };
     WuMix *mx = mix_new(rate);
     int okm = 0;
     if (mx) {
         mix_add(mx, &humw, 0.0f, 1.0f);
         for (int k = 0; k < 8; ++k) mix_add(mx, &tickw, 0.25f * (float)k, 0.9f);   /* a tick every quarter second */
-        static float sout[96000 * 2];
-        static int16_t s16[96000 * 2];
+        static float sout[SHEET_NSAMPLES * 2];
+        static int16_t s16[SHEET_NSAMPLES * 2];
         okm = mix_render(mx, sout, total);
         if (okm) mix_encode_i16(sout, s16, total);
         if (okm) okm = wav_save("/tmp/film.wav", s16, total, 2, rate);
