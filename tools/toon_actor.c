@@ -5,6 +5,7 @@
 #include "../src/wu_ink.h"
 #include "film_cast.h"
 #include "toon_actor.h"
+#include "toon_grasp.h"
 #include "film_gait.h"
 
 #include <math.h>
@@ -133,6 +134,12 @@ Actor *toon_actor_new(const CastLook *look, float scale)
                 (uint8_t)((int)look->shirt[1] * 70 / 100),
                 (uint8_t)((int)look->shirt[2] * 82 / 100));
     }
+    /* DIGITS (toon_grasp): two segment meshes shared by both hands, drawn per hand with a solved curl
+       against the set's grasp colliders. Same 78% skin as the mitt they grow out of. */
+    grasp_build_segments(&a->finger_prox, &a->finger_dist, a->s,
+                         (uint8_t)((int)look->skin[0] * 78 / 100),
+                         (uint8_t)((int)look->skin[1] * 78 / 100),
+                         (uint8_t)((int)look->skin[2] * 78 / 100));
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
        build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
        0.20 hh, so the lid is 0.054 by 0.058 and sits 0.020 in front of the face plane, ahead of the pupil at 0.012.
@@ -202,6 +209,8 @@ void toon_actor_free(Actor *a)
     mesh_free(&a->mouth);
     mesh_free(&a->arm_mesh_l);
     mesh_free(&a->arm_mesh_r);
+    mesh_free(&a->finger_prox);
+    mesh_free(&a->finger_dist);
     mesh_free(&a->lid);
     mesh_free(&a->hull);
     cast_free(a->c);
@@ -370,6 +379,9 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
             V3 sh = m4_point(base, v3((float)sd * 0.25585f, 1.4196f, 0.0f));
             M4 m = m4_mul(m4_mul(m4_trs(sh, yaw, a->s), m4_rotz((float)sd * sw)), m4_rotx(0.35f * open));
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
+            /* THE DIGITS ride the same arm matrix: knuckles at the mitt's end edge, curl solved against
+               the set's grasp colliders (toon_grasp). No colliders registered = open hands. */
+            grasp_draw_hand(fr, cam, &a->finger_prox, &a->finger_dist, m, sd, a->s);
         }
     }
     {

@@ -15,6 +15,7 @@ typedef struct {
     FilmCast *c;
     Mesh      mouth;
     Mesh      arm_mesh_l, arm_mesh_r;   /* separate meshes so a shoulder can hinge (arm_l/arm_r are rig bone ids) */
+    Mesh      finger_prox, finger_dist; /* digit segments, drawn per hand by toon_grasp (curl against colliders) */
     Mesh      lid;        /* one eyelid, authored at the eye's centre and squashed to blink; drawn twice */
     Mesh      hull;       /* world-space copy of the posed body, extruded by ink_hull for the outline */
     float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */

@@ -27,6 +27,7 @@
 
 #include "film_sets_priv.h"
 #include "film_street_local.h"
+#include "toon_grasp.h"
 
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
@@ -267,6 +268,13 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, FS_RAIL_Y, -FS_RAIL_Z), v3(FS_RAIL_LEN, FS_RAIL_H, FS_RAIL_W), steel, 1);
 
         film_street_box_quads(f, cam, &s->floor_tex, v3(FS_SIG_X, FS_SIG_MAST_Y, FS_SIG_MAST_Z), v3(FS_SIG_MAST_W, FS_SIG_MAST_H, FS_SIG_MAST_D), mastc, 1);
+    /* GRASPABLES (toon_grasp): what a hand can feel on the rail set, registered per frame (the stage
+       clears the registry before building the set). Bench seat and signal head: the two props the cast
+       actually reaches for. */
+    grasp_add(&(GraspCollider){ GRASP_BOX, v3(FS_SIG_X, FS_SIG_HEAD_Y, FS_SIG_HEAD_Z),
+                               v3(FS_SIG_HEAD_W * 0.5f, FS_SIG_HEAD_H * 0.5f, FS_SIG_HEAD_D * 0.5f), 0, 0, 0 });
+    grasp_add(&(GraspCollider){ GRASP_BOX, v3(FS_BENCH_SEAT_X, FS_BENCH_SEAT_Y, FS_BENCH_Z),
+                               v3(FS_BENCH_SEAT_W * 0.5f, FS_BENCH_SEAT_H * 0.5f, FS_BENCH_SEAT_D * 0.5f), 0, 0, 0 });
         film_street_box_quads(f, cam, &s->wall_tex, v3(FS_SIG_X, FS_SIG_HEAD_Y, FS_SIG_HEAD_Z), v3(FS_SIG_HEAD_W, FS_SIG_HEAD_H, FS_SIG_HEAD_D), headc, 1);
         {
             /* the face plate: 2 cm proud and a step lighter than the sides, so the head reads as a box with a front

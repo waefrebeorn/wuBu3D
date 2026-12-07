@@ -232,6 +232,14 @@ CAST_OBJS = build/film_cast.o build/film_cast_body.o build/film_cast_pose.o buil
 cast_place_probe: $(CAST_OBJS) $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Itools -o cast_place_probe tools/cast_place_probe.c $(CAST_OBJS) $(SHIP_OBJS) $(WWW_SRC) -lm
 
+# grasp_gate: the solver's own invariants (no penetration, curl only on contact) plus its failure controls.
+# grasp_probe --check is numeric; the default mode renders the hand-over-primitives proof frames.
+.PHONY: grasp_probe grasp_gate
+grasp_probe: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Itools -o grasp_probe tools/grasp_probe.c $(filter-out tools/toon.c,$(FILM_HOST_SRCS)) $(SHIP_OBJS) $(WWW_SRC) -lm
+grasp_gate: grasp_probe
+	@./grasp_probe --check
+
 # film_sky_gate: item 17's gate. The record carries a backdrop per shot; this proves the pass reaches the picture and
 # that the check can fail. film_lua_nosky is the SAME sources with the sky call compiled out — a control that cannot be
 # produced by a flag the gate forgot to pass.
@@ -287,7 +295,7 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
 # (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
 # toon.c is one edit here and no edit in fifteen recipes.
 TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c tools/toon_vis.c \
-	  tools/film_clutter.c tools/toon_env.c tools/toon_looks.c tools/toon_stage.c tools/toon_camera.c
+	  tools/film_clutter.c tools/toon_env.c tools/toon_looks.c tools/toon_stage.c tools/toon_camera.c tools/toon_grasp.c
 
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them
 # in the recipe but, until item 23, not in the prerequisite line. That is not a style point. Item 23's first `make
@@ -976,7 +984,7 @@ headers: bin/hdrcheck
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress hardcode_gate
+check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate hardcode_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.

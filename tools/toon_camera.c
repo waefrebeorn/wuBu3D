@@ -14,6 +14,7 @@
 #include "../src/wu_light.h"
 #include "../src/wu_frame.h"
 #include "toon_ink.h"
+#include "toon_grasp.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_mesh.h"
 #include "../src/wu_math.h"
@@ -553,6 +554,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
         x->prof = getenv("WU_PROF") != NULL;
         x->pt0 = x->prof ? wu_now() : 0.0;
         film_set_night(sh->night);
+        grasp_clear();   /* the registry is per-frame: the set rebuilt below re-registers its graspables */
         film_build_set(x->f, &x->c, &drawn_shot, x->sets, fr.local, sh->dur, x->glow_gain, NULL, x->pa, sh->night);
         x->pt1 = x->prof ? wu_now() : 0.0;
 
