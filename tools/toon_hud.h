@@ -25,5 +25,7 @@ void toon_hud_glitch(Frame *f, unsigned seed);
    The badge is the whole joke of that clip and nothing in this renderer could draw one. `score` is signed; the colour
    follows the sign, and the sign is always printed so a "+" is not mistaken for a typo. */
 void toon_hud_score(Frame *f, const char *label, int score);
+/* countdown/FINISH bar plate (GAPS B): elapsed mm:ss over a progress bar, film-time driven */
+void toon_hud_bar(Frame *f, float t, float t0, float span);
 
 #endif

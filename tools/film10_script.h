@@ -69,6 +69,9 @@ float chart_on;   /* height-chart insert beside the lead (0/1) */
     float gag_on;     /* pocket-sign insert in front of the lead (0/1) */
     int gag_n;        /* the count on the pocket sign */
     float cal_on;     /* calendar insert beside the lead (0/1) */
+float hud_on;     /* countdown/FINISH bar HUD (1 = show) */
+    float hud_t0;     /* film time the countdown starts */
+    float hud_span;   /* countdown length in seconds */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

@@ -127,3 +127,48 @@ void toon_hud_score(Frame *f, const char *label, int score)
     static const uint8_t out[3] = { 10, 10, 12 };
     text_face_draw(f, num, 0.100f, 0.040f * (float)f->h, col, out, 3);
 }
+
+/* the countdown/FINISH bar (GAPS B: "countdown 12:00->11:59, FINISH bar" — the layout HUD the
+   primitives above did not add up to): a top-centre plate, elapsed countdown over a FINISH
+   progress bar, both driven by film time. Vertical stack because text_face_to_buffer centres
+   every line (a left-aligned timer + right-aligned label cannot be placed with it). */
+void toon_hud_bar(Frame *f, float t, float t0, float span)
+{
+    if (!f || !f->rgb || span <= 0.0f) return;
+    float el = t - t0;
+    if (el < 0.0f) el = 0.0f;
+    if (el > span) el = span;
+    int W2 = (int)(f->w * 0.75f);
+    if (W2 > 560) W2 = 560;
+    if (W2 < 200) W2 = 200;
+    int H2 = W2 / 6;
+    if (H2 > 96) H2 = 96;
+    if (H2 < 36) H2 = 36;
+    static uint8_t buf[560 * 96 * 3];
+    fill(buf, W2, H2, 16, 17, 21);
+    for (int x = 0; x < W2; ++x)                       /* accent rules top+bottom, tag style */
+        for (int y = 0; y < 2; ++y) {
+            uint8_t *a2 = buf + ((size_t)y * W2 + x) * 3, *b2 = buf + ((size_t)(H2 - 1 - y) * W2 + x) * 3;
+            a2[0] = b2[0] = 46; a2[1] = b2[1] = 190; a2[2] = b2[2] = 96;
+        }
+    int secs = (int)(el + 0.5f);
+    char clock[16];
+    snprintf(clock, sizeof clock, "%02d:%02d", secs / 60, secs % 60);
+    const uint8_t white[3] = { 246, 248, 250 }, dark[3] = { 16, 17, 21 };
+    float px = (float)H2 * 0.42f;
+    if (px > 34.0f) px = 34.0f;
+    text_face_to_buffer(buf, W2, H2, clock, 0.10f, px, white, dark, 1);
+    /* FINISH bar: track inset 12 px, fill = elapsed/span */
+    int bx0 = 12, bx1 = W2 - 12, by0 = (int)(H2 * 0.62f), by1 = (int)(H2 * 0.62f) + H2 / 6;
+    if (by1 > H2 - 4) by1 = H2 - 4;
+    float frac = el / span;
+    int fx = bx0 + (int)((float)(bx1 - bx0) * frac + 0.5f);
+    for (int y = by0; y < by1; ++y)
+        for (int x = bx0; x < bx1; ++x) {
+            uint8_t *pp = buf + ((size_t)y * W2 + x) * 3;
+            if (x < fx) { pp[0] = 46; pp[1] = 190; pp[2] = 96; }
+            else { pp[0] = 58; pp[1] = 63; pp[2] = 72; }
+        }
+    text_face_to_buffer(buf, W2, H2, "FINISH", 0.40f, px * 0.55f, white, dark, 1);
+    blit(f, buf, W2, H2, (f->w - W2) / 2, (int)(f->h * 0.04f));
+}

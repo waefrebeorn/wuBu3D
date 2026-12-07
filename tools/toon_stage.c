@@ -435,6 +435,11 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             if (sc) toon_hud_score(x->f, "IQ", sc);
         }
 #endif
+        {   /* COUNTDOWN/FINISH HUD (GAPS B): shot-record driven, film-time elapsed */
+            float hud_on = sh->hud_on, hud_t0 = sh->hud_t0, hud_span = sh->hud_span;
+            if (getenv("WU_HUD_TEST")) { hud_on = 1.0f; hud_t0 = 0.0f; hud_span = 12.0f; }
+            if (hud_on > 0.5f) toon_hud_bar(x->f, t, hud_t0, hud_span);
+        }
 
         /* TITLES. Moved to toon_titles.c (item 25): the caption line, the nametag plates and the diagnostic
            panel. The references carry no plates and no panel, but the positioning lived in this loop; the device
