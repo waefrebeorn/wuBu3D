@@ -9,6 +9,12 @@ character is doing. Item 24: film_cast.c was 620 lines against a 600-line gate a
 
 #include "../src/wu_mesh.h"
 
+/* Shared head fractions and the percent base for shade scaling (values unchanged): all three
+   builders (hair, face, body) must agree on the skull size or features drift off the head. */
+#define HEAD_HW_F  0.250f  /* skull half-width as a fraction of u */
+#define HEAD_DP_F  0.178f  /* skull half-depth as a fraction of u */
+#define BODY_PCT   100     /* shade percentages: channel * pct / BODY_PCT */
+
 
 
 /* Curly hair as a deterministic cluster of small boxes around the crown: a single box reads as a helmet, and the
@@ -24,14 +30,14 @@ static void build_hair(Mesh *m, V3 o, float u, float hcy, float hh, const unsign
        visually distinct, and hair is categorised separately from the head).
        So: a cap over the top third, stopping ABOVE the brow line, and one panel for the back of the skull. Nothing on the
        face. The hairline is the cap's bottom edge and it is the only hairline in the build. */
-    unsigned char hair[3] = { (unsigned char)(hair_in[0] * 74 / 100), (unsigned char)(hair_in[1] * 74 / 100),
-                              (unsigned char)(hair_in[2] * 74 / 100) };
+    unsigned char hair[3] = { (unsigned char)(hair_in[0] * 74 / BODY_PCT), (unsigned char)(hair_in[1] * 74 / BODY_PCT),
+                              (unsigned char)(hair_in[2] * 74 / BODY_PCT) };
     /* WORLD UNITS, BECAUSE THE HEAD'S OWN CONSTANTS DID NOT AGREE WITH IT. The head is 0.30 u tall -- half-height 0.15 --
        but this function was written against hh 0.28, so every hair piece was sized for a head 87% taller than the one that
        exists: the cap came out 1.9x too deep, sat low, and left the crown bare (the bright band the close-up shows above
        the black). WU_HEADDBG prints the truth: hcy 1.7600 with the skull's top at 1.9100. The cap is now measured from
        that top in units, not in multiples of a constant that is wrong. */
-    const float hw = 0.250f * u, hdp = 0.178f * u;
+    const float hw = HEAD_HW_F * u, hdp = HEAD_DP_F * u;
     /* THE CROWN IS PASSED IN, NOT RECONSTRUCTED. Every version of this function guessed the skull's top from a formula in
        its own head and every guess was wrong -- 1.91 from 4*st+2*hh, then 1.65 from 4*st+0.30, when WU_HEADDBG says the
        head's centre is 1.76 and its top is 1.91. The hair was 26 cm below the crown and the men were bald with a black
@@ -61,7 +67,7 @@ static void build_hair(Mesh *m, V3 o, float u, float hcy, float hh, const unsign
        panel follows the skull instead of sitting on it. */
     /* The back: a panel down the rear of the skull to just above the neck, so a turned man has hair and not a pale slab. */
     mk_box(m, v3(o.x, top - 0.150f * u, o.z - hdp * 0.90f), v3(hw * 0.90f, 0.095f * u, 0.05f * hdp),
-           (unsigned char)(hair[0] * 92 / 100), (unsigned char)(hair[1] * 92 / 100), (unsigned char)(hair[2] * 92 / 100));
+           (unsigned char)(hair[0] * 92 / BODY_PCT), (unsigned char)(hair[1] * 92 / BODY_PCT), (unsigned char)(hair[2] * 92 / BODY_PCT));
 }
 
 static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const uint8_t *skin, int mood)
@@ -79,7 +85,7 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        drawn 13 cm low AND scaled for a skull 87% taller: the eyes landed in the lower half of the face, the brow came out
        above them, and the hairline -- correctly placed on the real crown -- read as a black band across the brow. Both
        builders now take the same head centre and the same half-height. */
-    const float hw = 0.250f * u, hh = 0.15f * u, hdp = 0.178f * u;
+    const float hw = HEAD_HW_F * u, hh = 0.15f * u, hdp = HEAD_DP_F * u;
     const float cy = hcy;
     /* MIRRORED to -hdp: with features on +z the lead of film 2 rendered a completely blank skull while the crowd, built
        the same way, showed faces -- so the head is turned such that the lens sees its -z side. Drawing on -z puts the
@@ -147,9 +153,9 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
               arrives BRIGHTER on screen - which is why the nose read as a saturated orange muzzle in every wide. 72 %
               keeps the silhouette break and the self-shadow under it (that is what makes a nose read) without letting
               the albedo win the fight against the light. */
-           (uint8_t)(skin[0] * 72 / 100), (uint8_t)(skin[1] * 69 / 100), (uint8_t)(skin[2] * 66 / 100));
+           (uint8_t)(skin[0] * 72 / BODY_PCT), (uint8_t)(skin[1] * 69 / BODY_PCT), (uint8_t)(skin[2] * 66 / BODY_PCT));
     mk_box(m, v3(o.x, cy - 0.098f * hh, fz + 0.017f * u), v3(0.108f * hw, 0.028f * hh, 0.007f * u),
-           (uint8_t)(skin[0] * 44 / 100), (uint8_t)(skin[1] * 42 / 100), (uint8_t)(skin[2] * 42 / 100));
+           (uint8_t)(skin[0] * 44 / BODY_PCT), (uint8_t)(skin[1] * 42 / BODY_PCT), (uint8_t)(skin[2] * 42 / BODY_PCT));
     for (int n2 = -1; n2 <= 1; n2 += 2)
         mk_box(m, v3(o.x + (float)n2 * 0.042f * hw, cy - 0.082f * hh, fz + 0.019f * u),
                v3(0.022f * hw, 0.016f * hh, 0.006f * u), 34, 30, 30);
@@ -176,7 +182,7 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
            what reads at 4 m is a dark mouth with a thin lip, which is what a mouth looks like from across a street. */
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh - 0.012f * hh, fz + 0.008f * u),
                    mouth_w * hw * 1.30f, mouth_h * hh * 1.75f, 24,
-                   (uint8_t)(skin[0] * 82 / 100), (uint8_t)(skin[1] * 60 / 100), (uint8_t)(skin[2] * 56 / 100));
+                   (uint8_t)(skin[0] * 82 / BODY_PCT), (uint8_t)(skin[1] * 60 / BODY_PCT), (uint8_t)(skin[2] * 56 / BODY_PCT));
         mk_ellipse(m, v3(o.x, cy - 0.215f * hh + mouth_dy * hh, fz + 0.010f * u),
                    /* NOT ink[]. The opening was filled with the character's ink colour, and on the lead that colour is RED, so
                       a dark mouth came out as a scarlet bar no matter how the ellipses were proportioned - the fix to the
@@ -184,7 +190,7 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
                       skin is a near-black brown on every skin tone this film uses, derived rather than assigned, and it
                       cannot pick up a character colour that was chosen for a shirt. */
                    mouth_w * hw * 1.16f, mouth_h * hh * 1.55f, 24,
-                   (uint8_t)(skin[0] * 18 / 100), (uint8_t)(skin[1] * 16 / 100), (uint8_t)(skin[2] * 14 / 100));
+                   (uint8_t)(skin[0] * 18 / BODY_PCT), (uint8_t)(skin[1] * 16 / BODY_PCT), (uint8_t)(skin[2] * 14 / BODY_PCT));
     }
 }
 
@@ -248,10 +254,10 @@ static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3]
        the contact constants are all authored against that head -- shrinking the height silently moved the drawn mouth off
        the face and left the eyes buried. The bobblehead read came from WIDTH (0.704 u skull against a 0.68 u chest), so
        that is the one dimension to change. */
-    const float st = 0.34f * u, hw = 0.250f * u, hh = 0.280f * u, hdp = 0.178f * u;
+    const float st = 0.34f * u, hw = HEAD_HW_F * u, hh = 0.280f * u, hdp = HEAD_DP_F * u;
     const float top = o.y + 4 * st + 2 * hh - 0.01f * u;
     unsigned char r = hair[0], g = hair[1], b = hair[2];
-    unsigned char r2 = (unsigned char)(r * 82 / 100), g2 = (unsigned char)(g * 82 / 100), b2 = (unsigned char)(b * 82 / 100);
+    unsigned char r2 = (unsigned char)(r * 82 / BODY_PCT), g2 = (unsigned char)(g * 82 / BODY_PCT), b2 = (unsigned char)(b * 82 / BODY_PCT);
 
     /* THE BACK OF THE SKULL IS HAIR FOR EVERY STYLE THAT IS ONLY A CAP. Until the staging could turn a body, no frame in
        this project ever showed a character from behind, so a cap-style haircut was never seen to end at the ears and leave
@@ -302,7 +308,7 @@ static void build_hair_style(Mesh *m, V3 o, float u, const unsigned char hair[3]
    6/255 away from it and invisible at every size. Brightest-channel test, then either the usual darkening or an
    absolute lift of 26/255, so the sleeve is always a readable step from the shirt it hangs on. */
 static inline uint8_t sleeve_step(uint8_t c, uint8_t shirt_max, int pct)
-{ return (uint8_t)(shirt_max < 80 ? (c + 26 > 255 ? 255 : c + 26) : c * pct / 100); }
+{ return (uint8_t)(shirt_max < 80 ? (c + 26 > 255 ? 255 : c + 26) : c * pct / BODY_PCT); }
 /* THE BLUE CHANNEL KEEPS ITS 82. The shipped split is 78/78/82 -- not a rounding artefact: dropping blue by 78 like the
    others pulls a teal sleeve toward green, and a first version of this helper did exactly that to every frame of film2.
    The percentages are passed in, so the guard changes only the garments that need a floor. */
@@ -445,9 +451,9 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
             float over    = 0.020f * u;
             float t0 = knee_y - over, t1 = leg_top;
             float s0 = o.y,           s1 = knee_y + over;
-            uint8_t pr = (uint8_t)(look->pants[0] * k / 100);
-            uint8_t pg = (uint8_t)(look->pants[1] * k / 100);
-            uint8_t pb2 = (uint8_t)(look->pants[2] * k / 100);
+            uint8_t pr = (uint8_t)(look->pants[0] * k / BODY_PCT);
+            uint8_t pg = (uint8_t)(look->pants[1] * k / BODY_PCT);
+            uint8_t pb2 = (uint8_t)(look->pants[2] * k / BODY_PCT);
             mk_box(m, v3(lx, 0.5f * (t0 + t1), lz), v3(lrad, 0.5f * (t1 - t0), lrad), pr, pg, pb2);
             mk_box(m, v3(lx, 0.5f * (s0 + s1), lz), v3(lrad * 0.86f, 0.5f * (s1 - s0), lrad * 0.86f), pr, pg, pb2);
         }
@@ -481,8 +487,8 @@ void cast_build_body(Mesh *m, V3 o, float s, const CastLook *look)
        cover, so the lit top face still showed as a bright rim all the way round it. It has to be wider and deeper
        than the torso to hide that face completely. */
     mk_box(m, v3(o.x, o.y + hy + tst + 0.010f * u, o.z), v3(1.68f * hd, 0.026f * u, hd * 0.94f),
-           (uint8_t)(look->shirt[0] * 62 / 100), (uint8_t)(look->shirt[1] * 62 / 100),
-           (uint8_t)(look->shirt[2] * 66 / 100));
+           (uint8_t)(look->shirt[0] * 62 / BODY_PCT), (uint8_t)(look->shirt[1] * 62 / BODY_PCT),
+           (uint8_t)(look->shirt[2] * 66 / BODY_PCT));
     /* Head: the loaf. Widened box with a real corner radius — the reference heads are not spheres and not blocks, and
        the corner is what makes the silhouette read as a drawn head rather than a crate with a face painted on. */
     /* SAME CONSTANTS AS THE HAIR AND FACE BUILDERS. This line declared its own head size, so when those two were
