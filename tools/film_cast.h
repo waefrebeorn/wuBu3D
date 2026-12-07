@@ -124,6 +124,9 @@ int   cast_joint_count(const FilmCast *c);
 const char *cast_joint_name(const FilmCast *c, int i);
 int   cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent);
 int   cast_joint_now(const FilmCast *c, int i, V3 *pos);      /* posed position, after apply */
+/* weight-averaged posed position of joint i's own vertices (the segment's visual centre): the FK
+   joint sits at the parent origin for arm bones, so this is the point a QC overlay should draw */
+int   cast_joint_centroid(const FilmCast *c, int i, V3 *out);
 void  cast_pose_clear(FilmCast *c);
 void  cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch);
 /* snapshot/restore the whole joint-value array (pose crossfade in toon_actor_pose): copies

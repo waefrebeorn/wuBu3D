@@ -160,4 +160,114 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             }
         }
     }
+    /* RIG OVERLAY QC (WU_RIG_OVERLAY=1): joint dots + bone segments over the drawn cast, the
+       Blender-viewport view the AutoPose demo leaves on. Pure debug surface: env-gated, drawn
+       after the actors into the same deferred pass, never in a shipped frame. */
+    if (getenv("WU_RIG_OVERLAY")) {
+        static Mesh segm, dotm;
+        static int ov_init = 0;
+        if (!ov_init) {
+            mesh_init(&segm); mk_sphere(&segm, v3(0, 0, 0), 1.0f, 6, 5, 80, 220, 255);
+            mesh_init(&dotm); mk_sphere(&dotm, v3(0, 0, 0), 1.0f, 8, 6, 255, 90, 200);
+            ov_init = 1;
+        }
+        Actor *who[2] = { x->A, x->B };
+        V3 wpos[2] = { x->pa, x->pb };
+        float wyaw[2] = { x->ayaw, x->byaw };
+        for (int a = 0; a < 2; ++a) {
+            if (!who[a] || !who[a]->c) continue;
+            if (a == 1 && wpos[1].x > 30.0f && wpos[1].z > 30.0f) continue;   /* B is the (40,40) sentinel */
+            M4 xf = m4_trs(wpos[a], wyaw[a], 1.0f);
+            int nj = cast_joint_count(who[a]->c);
+            if (nj > 24) nj = 24;
+            V3 jp[24];
+            for (int i = 0; i < nj; ++i) {
+                V3 lp = v3(0, 0, 0);
+                if (i < 15 && cast_joint_centroid(who[a]->c, i, &lp))
+                    ;
+                else
+                    cast_joint_now(who[a]->c, i, &lp);   /* soles (15/16) are code-added bones: FK point is the shoe */
+                jp[i] = m4_point(xf, lp);
+                if (getenv("WU_RIGDBG") && a == 0)
+                    fprintf(stderr, "rigdbg j%d %s world %.2f %.2f %.2f\n", i,
+                            cast_joint_name(who[a]->c, i) ? cast_joint_name(who[a]->c, i) : "?", jp[i].x, jp[i].y, jp[i].z);
+                /* snap to the drawn surface along the view ray (zb, 3 cm proud): joint centres sit
+                   INSIDE the mesh volume, so an unsnapped overlay is buried and invisible */
+                V3 v = cam_view(&x->c, jp[i]);
+                if (v.z > 0.1f && x->f->zb) {
+                    float sx, sy, dd;
+                    cam_project(&x->c, v, &sx, &sy, &dd);
+                    int px = (int)sx, py = (int)sy;
+                    if (px >= 0 && py >= 0 && px < x->f->w && py < x->f->h) {
+                        float sz = x->f->zb[(size_t)py * (size_t)x->f->w + (size_t)px];
+                        if (sz < 1e29f && sz > 0.1f) {
+                            float tz = sz - 0.03f;
+                            V3 nv = v3((sx - x->c.cx) * tz / x->c.f, -(sy - x->c.cy) * tz / x->c.f, tz);
+                            jp[i] = vadd(x->c.eye, vadd(vadd(vmul(x->c.right, nv.x), vmul(x->c.up, nv.y)), vmul(x->c.fwd, nv.z)));
+                        }
+                    }
+                }
+            }
+            /* drawn-arm pivots (the sleeves are separate meshes; their shoulder/elbow/hand points come
+               from the draw transform itself, sway omitted): indices nj..nj+5, parents overridden below */
+            int arm_par[6] = { 1, nj, nj + 1, 1, nj + 3, nj + 4 };
+            int nall = nj;
+            if (nj <= 18) {
+                M4 base = m4_trs(wpos[a], wyaw[a], who[a]->s);
+                float open = a ? x->envB : x->envA;
+                for (int sdi = 0; sdi < 2; ++sdi) {
+                    float sd = sdi ? 1.0f : -1.0f;
+                    int bi = nj + sdi * 3;
+                    V3 sh = m4_point(base, v3(sd * 0.25585f, 1.4196f, 0.0f));
+                    float ap = sd < 0 ? who[a]->arm_pitch_l : who[a]->arm_pitch_r;
+                    float ay = sd < 0 ? who[a]->arm_yaw_l : who[a]->arm_yaw_r;
+                    M4 mm = m4_mul(m4_trs(sh, wyaw[a], who[a]->s),
+                                   m4_mul(m4_trs(v3(0, 0, 0), ay, 1.0f), m4_rotx(0.35f * open + ap)));
+                    jp[bi] = sh;
+                    jp[bi + 1] = m4_point(mm, v3(0, -0.28f, 0));
+                    jp[bi + 2] = m4_point(mm, v3(0, -0.52f, 0));
+                }
+                for (int i = nj; i < nj + 6; ++i) {
+                    V3 v = cam_view(&x->c, jp[i]);
+                    if (v.z > 0.1f && x->f->zb) {
+                        float sx, sy, dd;
+                        cam_project(&x->c, v, &sx, &sy, &dd);
+                        int px = (int)sx, py = (int)sy;
+                        if (px >= 0 && py >= 0 && px < x->f->w && py < x->f->h) {
+                            float sz = x->f->zb[(size_t)py * (size_t)x->f->w + (size_t)px];
+                            if (sz < 1e29f && sz > 0.1f) {
+                                float tz = sz - 0.03f;
+                                V3 nv = v3((sx - x->c.cx) * tz / x->c.f, -(sy - x->c.cy) * tz / x->c.f, tz);
+                                jp[i] = vadd(x->c.eye, vadd(vadd(vmul(x->c.right, nv.x), vmul(x->c.up, nv.y)), vmul(x->c.fwd, nv.z)));
+                            }
+                        }
+                    }
+                }
+                nall = nj + 6;
+            }
+            for (int i = 0; i < nall; ++i) {
+                int par = -1;
+                if (i < nj) cast_joint_rest(who[a]->c, i, NULL, &par);
+                else par = arm_par[i - nj];
+                if (par >= 0 && par < nall) {
+                    V3 d = vsub(jp[i], jp[par]);
+                    float len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+                    if (len > 0.005f) {
+                        V3 zax = vmul(d, 1.0f / len);
+                        V3 ref = fabsf(zax.y) < 0.9f ? v3(0, 1, 0) : v3(1, 0, 0);
+                        V3 xax = vnorm(vcross(ref, zax));
+                        V3 yax = vcross(zax, xax);
+                        V3 mid = vmul(vadd(jp[par], jp[i]), 0.5f);
+                        M4 m = m4_identity();
+                        float rr = 0.012f;
+                        m.m[0] = xax.x * rr; m.m[1] = yax.x * rr; m.m[2] = zax.x * len * 0.5f; m.m[3] = mid.x;
+                        m.m[4] = xax.y * rr; m.m[5] = yax.y * rr; m.m[6] = zax.y * len * 0.5f; m.m[7] = mid.y;
+                        m.m[8] = xax.z * rr; m.m[9] = yax.z * rr; m.m[10] = zax.z * len * 0.5f; m.m[11] = mid.z;
+                        draw_mesh_deferred(x->f, &x->c, &segm, m, 0);
+                    }
+                }
+                draw_mesh_deferred(x->f, &x->c, &dotm, m4_trs(jp[i], 0.0f, 0.028f), 0);
+            }
+        }
+    }
 }
