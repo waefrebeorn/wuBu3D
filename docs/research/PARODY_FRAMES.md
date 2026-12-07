@@ -77,13 +77,6 @@ a rare, motivated energy marker (Auteur arXiv: DA axis none/±10°/±25°; produ
 tiny tilt reads as a levelling mistake) — our `roll` field + corpus B1 (165°, the anime
 extreme) bound the range.
 
-## Backlog (the rest of the corpus)
-
-370 sampled frames, 2218 total. Built: batches 1–6 (2026-12-07) — archetype fragments,
-roll/crowd/underwater/boots, surge, location/name cards, logo bumper, held poster. The
-queued backlog is cleared; what remains is refinement of documented deltas (portrait
-painting, fingertip-over-edge grasp, walk-cycle crowd legs). Each batch: pick refs, author
-the shot through the devices above, render side by side, keep what passes by eye, gate the bands.
 
 ## Batch 3 — location/name cards (2026-12-07)
 
@@ -136,21 +129,6 @@ reads; the crowd still stands (massing figures have sway/breathing, no walk-cycl
 a cast-level gap, not a placement one). `crowd_gate` still passes (its renders sit early
 in their shots).
 
-## Batch 9 — crowd walk cycle (2026-12-07, B2 note resolved)
-
-Research: comfortable gait cycle ≈1.03 s, 117 steps/min, stride 70–82 cm (Murray et al.
-via VA gait monograph); cadence scales with speed (94 steps/min slow → 127 fast, children
-gait study). The massing figures' leg boxes already support a phase (`walk_ph`: ±0.17 m
-alternating offset = a drawn 0.68 m stride); they were called with phase 0.
-
-Wired: each surging figure's phase now runs at its own surge speed (ω = 2πv/0.68, so feet
-match ground speed instead of skating), hash-offset per figure; arms counter-swing in
-antiphase inside `npc_at` (zero effect when standing, so static figures are unchanged).
-Static/queue figures keep phase 0. Verified numerically (debug print): charged wph
-2.08/5.61/9.17 at spd .45/.57/.69 vs static 0.00/0.00/0.00. Honest limit: at crowd
-distance the fore-aft swing foreshortens in front/elevated stills — it reads in motion,
-not in single frames (same class as the batch-5 surge). B2 note resolved: the ranks now
-walk their charge.
 
 ## Batch 6 — held-poster insert (2026-12-07)
 
@@ -218,6 +196,22 @@ crosses the insert centre at every pitch tried (−0.55/−0.85/−1.30: paper .
 STAND (gate .680/.070 restored); P_HOLD remains available for wider framings where the
 arm does not occlude the prop.
 
+## Batch 9 — crowd walk cycle (2026-12-07, B2 note resolved)
+
+Research: comfortable gait cycle ≈1.03 s, 117 steps/min, stride 70–82 cm (Murray et al.
+via VA gait monograph); cadence scales with speed (94 steps/min slow → 127 fast, children
+gait study). The massing figures' leg boxes already support a phase (`walk_ph`: ±0.17 m
+alternating offset = a drawn 0.68 m stride); they were called with phase 0.
+
+Wired: each surging figure's phase now runs at its own surge speed (ω = 2πv/0.68, so feet
+match ground speed instead of skating), hash-offset per figure; arms counter-swing in
+antiphase inside `npc_at` (zero effect when standing, so static figures are unchanged).
+Static/queue figures keep phase 0. Verified numerically (debug print): charged wph
+2.08/5.61/9.17 at spd .45/.57/.69 vs static 0.00/0.00/0.00. Honest limit: at crowd
+distance the fore-aft swing foreshortens in front/elevated stills — it reads in motion,
+not in single frames (same class as the batch-5 surge). B2 note resolved: the ranks now
+walk their charge.
+
 ## Batch 10 — dangling-boots seat (WIP, documented negative)
 
 Built toward B5's remaining delta (dangling, fur-cuff boots): `P_SIT` pose (90-90 seat),
@@ -233,3 +227,10 @@ Built toward B5's remaining delta (dangling, fur-cuff boots): `P_SIT` pose (90-9
   once the seat bends).
 E2 shot removed from the parody table until the seat bends; P_SIT/sit_on code stays
 dormant in-tree. B5 verdict unchanged (PARTIAL: legs-only crop ✓, planted not dangling).
+## Backlog (the rest of the corpus)
+
+370 sampled frames, 2218 total. Built: batches 1–6 (2026-12-07) — archetype fragments,
+roll/crowd/underwater/boots, surge, location/name cards, logo bumper, held poster. The
+queued backlog is cleared; what remains is refinement of documented deltas (portrait
+painting, fingertip-over-edge grasp, walk-cycle crowd legs). Each batch: pick refs, author
+the shot through the devices above, render side by side, keep what passes by eye, gate the bands.
