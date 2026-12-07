@@ -148,7 +148,18 @@ int main(int argc, char **argv)
         if (!strcmp(argv[ai], "--w")) arg_w = atoi(argv[ai + 1]);
         if (!strcmp(argv[ai], "--h")) arg_h = atoi(argv[ai + 1]);
     }
-    const int W = arg_w > 0 ? arg_w : TOON_W, H = arg_h > 0 ? arg_h : TOON_H;
+    int W0 = arg_w > 0 ? arg_w : TOON_W, H0 = arg_h > 0 ? arg_h : TOON_H;
+    /* WORKPRINT (GAPS H, measured workflow): half resolution + no supersampling for the iterate-
+       review loop, synced sound unchanged (the wav is resolution-independent — the audio gate
+       relies on the same fact). The master render is the same command without the env. */
+    const int workprint = getenv("WU_WORKPRINT") != NULL;
+    if (workprint) {
+        W0 /= 2; H0 /= 2;
+        if (W0 < 2) W0 = 2;
+        if (H0 < 2) H0 = 2;
+        printf("toon: WORKPRINT %dx%d (half res, SS off, sound unchanged)\n", W0, H0);
+    }
+    const int W = W0, H = H0;
     /* SUPERSAMPLING. There is no anti-aliasing anywhere in this renderer -- every edge in every film is a stair step,
        which is the loudest "cheap" tell left now that the bodies are right (critic 23 FAILed on it at 540 px). WU_SSAA=2
        renders at twice the width and height and box-filters down: an edge becomes the average of four samples. Cost is
@@ -157,7 +168,7 @@ int main(int argc, char **argv)
     /* Outline width in DEVICE pixels -- 1.6 is a drawn line at 540 and at 1080, because ink_hull scales the extrusion by
        z/f. WU_INK=0 turns it off. */
     const float INK_W = toon_ink_width();
-    const int SS = getenv("WU_SSAA") ? (atoi(getenv("WU_SSAA")) < 1 ? 1 : (atoi(getenv("WU_SSAA")) > 3 ? 3 : atoi(getenv("WU_SSAA")))) : 1;
+    const int SS = workprint ? 1 : (getenv("WU_SSAA") ? (atoi(getenv("WU_SSAA")) < 1 ? 1 : (atoi(getenv("WU_SSAA")) > 3 ? 3 : atoi(getenv("WU_SSAA")))) : 1);
     const int RW = W * SS, RH = H * SS;
     WuFilm *fl = film_new(TOON_SHOT_N + 4, (float)FPS);
     if (!fl) { printf("toon: no film\n"); return 1; }
