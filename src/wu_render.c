@@ -16,6 +16,20 @@ int draw_path_warnings(void) { return g_draw_path_warnings; }
    G-buffer — which the forward path never filled. The picture is black, nothing throws, and the cause is one line
    away in a file the author was not reading. A counted, reported warning is the cheapest thing that turns a silent
    failure into a visible one without aborting a half-built frame. */
+/* Bench staging (values unchanged): the key-only flavour and the full flavour
+   (key + fill + fog) the bench frames were restaging at five sites. */
+static void bench_stage_key(Frame *f)
+{
+    f->lights[0] = v3(2.2f, 4.0f, 2.4f); f->lint[0] = 26.0f;
+}
+
+static void bench_stage_full(Frame *f)
+{
+    bench_stage_key(f);
+    f->lights[1] = v3(-2.4f, 2.6f, 0.8f); f->lint[1] = 10.0f;
+    f->fogd = 0.02f; f->fogh = 0.08f; f->fogc = v3(0.42f, 0.48f, 0.58f);
+}
+
 static void warn_path(const char *fn, const char *why)
 {
     if (g_draw_path_warnings++ == 0)
@@ -221,9 +235,7 @@ void run_bench(int frames, int threads)
     long frag = 0;
     Frame f;
     if (!frame_alloc(&f, W, H, 0)) { printf("alloc failed\n"); return; }
-    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
-    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
-    f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+    bench_stage_full(&f);
     double t0 = now_ms();
     for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, threads, 1);
     t_fwd = (now_ms() - t0) / frames;
@@ -237,9 +249,7 @@ void run_bench(int frames, int threads)
     frame_release(&f);
 
     if (!frame_alloc(&f, W, H, 1)) { printf("alloc failed\n"); return; }
-    f.lights[0] = v3(2.2f, 4.0f, 2.4f); f.lint[0] = 26.0f;
-    f.lights[1] = v3(-2.4f, 2.6f, 0.8f); f.lint[1] = 10.0f;
-    f.fogd = 0.02f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+    bench_stage_full(&f);
     t0 = now_ms();
     for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, threads, 1);
     t_def = (now_ms() - t0) / frames;
@@ -259,8 +269,7 @@ void run_bench(int frames, int threads)
     {
         Frame g;
         if (frame_alloc(&g, W, H, 1)) {
-            g.lights[0] = v3(2.2f, 4.0f, 2.4f); g.lint[0] = 26.0f;
-            g.fogd = 0.02f; g.fogh = 0.08f; g.fogc = v3(0.42f, 0.48f, 0.58f);
+            bench_stage_full(&g);
             double r0 = now_ms();
             for (int i = 0; i < frames; ++i) render_scene_mt(&g, &cam, s, threads, 0);
             t_raster = (now_ms() - r0) / frames;
@@ -302,13 +311,13 @@ void run_bench(int frames, int threads)
         Frame a, b;
         long c1 = 0, c4 = 0;
         if (frame_alloc(&a, W, H, 1)) {
-            a.lights[0] = v3(2.2f, 4.0f, 2.4f); a.lint[0] = 26.0f;
+            bench_stage_key(&a);
             render_scene_mt(&a, &cam, s, 1, 0);
             c1 = a.tris_culled;
             frame_release(&a);
         }
         if (frame_alloc(&b, W, H, 1)) {
-            b.lights[0] = v3(2.2f, 4.0f, 2.4f); b.lint[0] = 26.0f;
+            bench_stage_key(&b);
             render_scene_mt(&b, &cam, s, 4, 0);
             c4 = b.tris_culled;
             frame_release(&b);
