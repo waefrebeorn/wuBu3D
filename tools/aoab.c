@@ -13,6 +13,7 @@
 #include <time.h>
 
 #define AOFAR 1e29f
+#define AO_CH 3 /* RGB/XYZ stride in the probe frame writes */
 #define AO_ZLO -5.0f /* test-room z bounds, shared by floor and wall hit tests */
 #define AO_ZHI 12.0f
 
@@ -40,15 +41,15 @@ static void build_corner(Frame *f, Cam *cam, float wall_x)
                 V3 q = vadd(cam->eye, vmul(d, t));
                 if (t < best && q.y > 0.0f && q.y < 9.0f && q.z > AO_ZLO && q.z < AO_ZHI) { best = t; p = q; n = v3(-1, 0, 0); hit = 1; }
             }
-            f->rgb[i * 3] = f->rgb[i * 3 + 1] = f->rgb[i * 3 + 2] = 200;
+            f->rgb[i * AO_CH] = f->rgb[i * AO_CH + 1] = f->rgb[i * AO_CH + 2] = 200;
             if (hit) {
                 f->zb[i] = vdot(vsub(p, cam->eye), cam->fwd);
-                f->gwp[i * 3] = p.x; f->gwp[i * 3 + 1] = p.y; f->gwp[i * 3 + 2] = p.z;
-                f->gnrm[i * 3] = n.x; f->gnrm[i * 3 + 1] = n.y; f->gnrm[i * 3 + 2] = n.z;
+                f->gwp[i * AO_CH] = p.x; f->gwp[i * AO_CH + 1] = p.y; f->gwp[i * AO_CH + 2] = p.z;
+                f->gnrm[i * AO_CH] = n.x; f->gnrm[i * AO_CH + 1] = n.y; f->gnrm[i * AO_CH + 2] = n.z;
             } else {
                 f->zb[i] = 1e30f;
-                f->gwp[i * 3] = f->gwp[i * 3 + 1] = f->gwp[i * 3 + 2] = 0.0f;
-                f->gnrm[i * 3] = 0; f->gnrm[i * 3 + 1] = 0; f->gnrm[i * 3 + 2] = 1;
+                f->gwp[i * AO_CH] = f->gwp[i * AO_CH + 1] = f->gwp[i * AO_CH + 2] = 0.0f;
+                f->gnrm[i * AO_CH] = 0; f->gnrm[i * AO_CH + 1] = 0; f->gnrm[i * AO_CH + 2] = 1;
             }
         }
 }
