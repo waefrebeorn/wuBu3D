@@ -347,4 +347,9 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   pixels". Split-vs-unsplit frame hashes match, so the bus draws identically in both
   builds; the gate's camera/thresholds vs the bus staging (dimmed 0.42 repaint, bus
   mostly out of the check frame) are the open question. Not caused by the naming passes.
+- `framing_gate` is likewise RED on HEAD independent of recent changes (verified by
+  reverting `toon_camera.c`/`toon_stage.h` to the published versions: identical
+  failure): "6 of 41 planned shots printed no size line" on film2, while the measured
+  shots are all within tolerance (0 outside 0.05). The size-line printing path for
+  those 6 shots is the open question.
 

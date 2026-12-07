@@ -59,4 +59,12 @@ void toon_stage_frame(ToonStageCtx *x, int k);
 extern int g_labels;
 extern int g_planar_shadow;
 
+/* Camera solve constants (values unchanged): the reframe cache capacity (shots, indexed
+   by shot & (CAM_RF_N-1)) and the ladder aim curve (want fraction where the aim starts
+   lifting, the span to full head aim, and the head-top aim height for tight shots). */
+#define CAM_RF_N          128
+#define LADDER_WANT_LO    0.30f
+#define LADDER_WANT_SPAN  0.35f
+#define LADDER_AIM_HEAD   1.62f
+
 #endif

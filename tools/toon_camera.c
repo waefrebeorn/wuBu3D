@@ -84,11 +84,11 @@ void toon_ladder_apply(Cam *c, const float look[3], float ax, float az, float wa
             /* AIM HIGHER AS THE SHOT GETS TIGHTER: pulling the eye in to reach a close frame without lifting the
                aim put the top of the man's head through the top edge. Wide shots sit low: aim 30 cm above the
                chest. */
-            float aimy = look[1] + (want < 0.30f ? 0.30f : 0.0f);
-            if (want > 0.30f) {
-                float f2 = (want - 0.30f) / 0.35f;
+            float aimy = look[1] + (want < LADDER_WANT_LO ? LADDER_WANT_LO : 0.0f);
+            if (want > LADDER_WANT_LO) {
+                float f2 = (want - LADDER_WANT_LO) / LADDER_WANT_SPAN;
                 if (f2 > 1.0f) f2 = 1.0f;
-                aimy = look[1] + (1.62f - look[1]) * f2;   /* 1.62, not 1.52: at 1.52 the hair still touched the top edge */
+                aimy = look[1] + (LADDER_AIM_HEAD - look[1]) * f2;   /* 1.62, not 1.52: at 1.52 the hair still touched the top edge */
             }
             *c = cam_make(c->eye, v3(look[0], aimy, look[2]), fov, W, H);
         }
@@ -98,11 +98,11 @@ void toon_ladder_apply(Cam *c, const float look[3], float ax, float az, float wa
        after the change). Applied here, once, outside the loop. */
     {
         float ay = look[1];
-        if (want < 0.30f) ay = look[1] + 0.30f;
+        if (want < LADDER_WANT_LO) ay = look[1] + LADDER_WANT_LO;
         else {
-            float f2 = (want - 0.30f) / 0.35f;
+            float f2 = (want - LADDER_WANT_LO) / LADDER_WANT_SPAN;
             if (f2 > 1.0f) f2 = 1.0f;
-            ay = look[1] + (1.62f - look[1]) * f2;
+            ay = look[1] + (LADDER_AIM_HEAD - look[1]) * f2;
         }
         *c = cam_make(c->eye, v3(look[0], ay, look[2]), fov, W, H);
     }
@@ -378,20 +378,20 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            different pictures depending on what was asked for first, and an angle that rescued the opening could
            abandon the ending. toon_vis.c measures the first, middle and last frame of the shot for each candidate and
            owns the reasoning; this loop only says when, and applies one answer to every frame of the shot. */
-        static ToonReframe g_rf[128];
-        static int g_rf_done[128];
+        static ToonReframe g_rf[CAM_RF_N];
+        static int g_rf_done[CAM_RF_N];
         /* A CLOSE-UP IS NOT A HIDDEN SUBJECT. The reframe guard exists for a wide that put the man behind the stand or
            under a crowd body: it measures how much of the actor the frame shows and, if too little, swings the camera.
            At 0.73 m a HEAD fills the frame and the body does not, so the guard fires on every frame of a close-up and
            backs the lens out to a wide -- which is why the head shots kept rendering as full figures with a big head at
            the top. The guard has nothing to say about a shot whose framing is deliberately the head. */
-        if (sh->head_frame) { g_rf_done[fr.shot & 127] = 1; }
+        if (sh->head_frame) { g_rf_done[fr.shot & (CAM_RF_N - 1)] = 1; }
         /* TOON_HAS_CROWD was defined by no script header anywhere, so this call compiled out in every film and the
            authored crowd field was dead — only the WU_CROWD_N env override ever drew ranks (measured 2026-12-07 on the
            parody batch; same silent-ifdef class as TOON_VIS_INS). The field is in the canonical record; zero draws
            nothing (film_crowd_massing returns on count<=0), so the call is unconditional now. */
         film_set_crowd(sh->crowd);   /* ranks behind the subject, authored per shot */
-        if (toon_autofix_on() && x->sets && !ins && !g_rf_done[fr.shot & 127]) {   /* !ins: see toon_insert.h */
+        if (toon_autofix_on() && x->sets && !ins && !g_rf_done[fr.shot & (CAM_RF_N - 1)]) {   /* !ins: see toon_insert.h */
             ToonReframeReq rq;
             memset(&rq, 0, sizeof rq);
             rq.shot = fs; rq.sets = x->sets;
@@ -424,8 +424,8 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                 if (getenv("WU_RF_DEBUG"))
                     fprintf(stderr, "reframe: shot %d is a two-shot (pose_b %d) -- document framing kept, solver skipped\n",
                             fr.shot, sh->pose_b);
-            } else if (toon_reframe_solve(&rq, &g_rf[fr.shot & 127])) {
-                const ToonReframe *rf = &g_rf[fr.shot & 127];
+            } else if (toon_reframe_solve(&rq, &g_rf[fr.shot & (CAM_RF_N - 1)])) {
+                const ToonReframe *rf = &g_rf[fr.shot & (CAM_RF_N - 1)];
                 if (rf->room)
                     fprintf(stderr, "standing room: shot %d, no angle cleared it; %c's mark moved %.1f m toward the "
                                     "lens, subject %.2f visible over %d sample(s)\n",
@@ -437,11 +437,11 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                                 "%d sample(s))\n",
                         fr.shot, (double)(rf->az * 57.2958f), (double)rf->vis, rf->vis_who ? 'B' : 'A',
                         (double)rf->worst_u, rf->samples);
-                g_rf_done[fr.shot & 127] = 1;
+                g_rf_done[fr.shot & (CAM_RF_N - 1)] = 1;
             }
         }
-        if (toon_autofix_on() && g_rf_done[fr.shot & 127]) {
-            const ToonReframe *rf = &g_rf[fr.shot & 127];
+        if (toon_autofix_on() && g_rf_done[fr.shot & (CAM_RF_N - 1)]) {
+            const ToonReframe *rf = &g_rf[fr.shot & (CAM_RF_N - 1)];
             /* THE MARK THAT MOVES IS THE ONE THE SOLVER PROTECTED. Standing room used to shift A unconditionally, so a
                shot whose subject was B would have walked the background actor toward the lens. The pair is re-placed
                by the rule the solver measured with, so the separation is recomputed from the moved mark rather than
@@ -567,9 +567,9 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            shot that no test caught, because every gate looks at luma and geometry counts, not at where the eye ended up.
            Sample the world-position buffer: if the nearest surface is closer than a near plane, the camera is inside
            something and the shot is not the shot the document describes. */
-        { static int g_cam_probe[128];
-          if (x->f->gwp && !g_cam_probe[fr.shot & 127]) {
-              g_cam_probe[fr.shot & 127] = 1;
+        { static int g_cam_probe[CAM_RF_N];
+          if (x->f->gwp && !g_cam_probe[fr.shot & (CAM_RF_N - 1)]) {
+              g_cam_probe[fr.shot & (CAM_RF_N - 1)] = 1;
               float best = 1e9f; int bu = 0, bv = 0;
               for (int sy = 1; sy <= 3; ++sy) {
                   for (int sx = 1; sx <= 3; ++sx) {
