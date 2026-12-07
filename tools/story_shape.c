@@ -29,7 +29,9 @@
 #define LONGEST_DEAD_S 8.0f /* eight seconds with nothing carried over is a list, whatever the card style */
 #define MIN_CALLBACK 0.30f  /* less than a third of the words referring back is not enough to be a story */
 #define TURN_RATE 0.50f     /* the turn is where half the words start referring back */
-#define TURN_BY 0.85f       /* and it has to be before the last 15 percent of the film */
+#define TURN_BY 0.85f
+#define SS_WORDS_MAX 40 /* card word storage and its fill bound */
+#define SS_PCT 100.0 /* fraction-to-percent for the report lines */       /* and it has to be before the last 15 percent of the film */
 
 static const char *FUNC[] = {
     "THE", "A", "AN", "IN", "ON", "OF", "AND", "BUT", "SO", "TO", "IT", "I", "MY", "THAT", "WITH", "AT", "ME", "WE",
@@ -52,7 +54,7 @@ int main(int argc, char **argv)
     FILE *f = fopen(argv[1], "r");
     if (!f) { fprintf(stderr, "story_shape: cannot open %s\n", argv[1]); return 2; }
 
-    static Word cards[MAXCARD][40];
+    static Word cards[MAXCARD][SS_WORDS_MAX];
     static int nw[MAXCARD];
     static float t0[MAXCARD], t1[MAXCARD];
     int nc = 0;
@@ -70,7 +72,7 @@ int main(int argc, char **argv)
         t0[nc] = a; t1[nc] = b;
         *e = 0;
         char *p = q + 1;
-        while (*p && nw[nc] < 40) {
+        while (*p && nw[nc] < SS_WORDS_MAX) {
             while (*p && !isalnum((unsigned char)*p)) ++p;
             if (!*p) break;
             char buf[24]; int k = 0;
@@ -146,7 +148,7 @@ int main(int argc, char **argv)
     printf("  dead run : %.1f s with nothing carried over at all (limit %.1f s)\n", (double)longest, (double)LONGEST_DEAD_S);
     if (best_r < 0) printf("  turn     : never -- no 6 s window holds three content words\n");
     else printf("  pays off : densest at %.0f%% of the way in, where a 6 s window runs %.0f%% callback\n",
-                100.0 * (best_t / dur), 100.0 * best_r);
+                SS_PCT * (best_t / dur), SS_PCT * best_r);
 
     int bad = 0;
     if (cb < MIN_CALLBACK) { printf("  note callback %.2f is under %.2f (a hypothesis, not a corpus fact)\n", (double)cb, (double)MIN_CALLBACK); }
@@ -154,7 +156,7 @@ int main(int argc, char **argv)
     /* NO FAILURE ON WHERE IT PAYS OFF. The first version demanded the densest window before 85% of the runtime and
        failed why and film10 for paying off in their last three seconds -- which is a button, not a late turn, and a
        button is craft. Where a film pays off is a judgement; that it never pays off is not. */
-    if (best_r < TURN_RATE) { printf("  FAIL the densest 6 s window is only %.0f%% callback -- nothing pays off\n", 100.0 * best_r); bad = 1; }
+    if (best_r < TURN_RATE) { printf("  FAIL the densest 6 s window is only %.0f%% callback -- nothing pays off\n", SS_PCT * best_r); bad = 1; }
     printf("story_shape: %s\n", bad ? "FAIL" : "PASS");
     return bad;
 }

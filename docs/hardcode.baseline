@@ -234,7 +234,7 @@ tools/sign_sheet.c 17
 tools/size_gate.c 1
 tools/skyab.c 14
 tools/steps_probe.c 8
-tools/story_shape.c 9
+tools/story_shape.c 5
 tools/test_census.c 7
 tools/tilebench.c 51
 tools/titlesprobe.c 11
