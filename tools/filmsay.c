@@ -29,6 +29,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define FSAY_FS_READ 32768.0 /* int16 read scale (write scale 32767 stays separate) */
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -214,7 +216,7 @@ static void trim_bounds(const Wav *w, long *a, long *b)
     for (long i = 0; i + win < w->n; i += win) {
         double s = 0;
         for (long k = 0; k < win; ++k) {
-            double v = w->pcm[(i + k) * w->ch] / 32768.0;
+            double v = w->pcm[(i + k) * w->ch] / FSAY_FS_READ;
             s += v * v;
         }
         if (sqrt(s / (double)win) > thr) { if (first < 0) first = i; last = i + win; }
@@ -366,8 +368,8 @@ int main(int argc, char **argv)
             long i0 = (long)src;
             double frac = src - i0;
             long i1 = i0 + 1 < lines[i].w.n ? i0 + 1 : i0;
-            double v0 = lines[i].w.pcm[i0 * lines[i].w.ch] / 32768.0;
-            double v1 = lines[i].w.pcm[i1 * lines[i].w.ch] / 32768.0;
+            double v0 = lines[i].w.pcm[i0 * lines[i].w.ch] / FSAY_FS_READ;
+            double v1 = lines[i].w.pcm[i1 * lines[i].w.ch] / FSAY_FS_READ;
             double v = v0 + (v1 - v0) * frac;
             mix[pos++] = (short)lrint(fmax(-1.0, fmin(1.0, v)) * 32767.0);
         }

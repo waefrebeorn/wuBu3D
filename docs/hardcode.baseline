@@ -182,7 +182,7 @@ tools/filmc_envelope.c 27
 tools/filmc_json.c 6
 tools/filmc_shots.c 83
 tools/filmc_words.c 62
-tools/filmsay.c 47
+tools/filmsay.c 44
 tools/fogab.c 45
 tools/font_sheet.c 27
 tools/frameqa.c 56
