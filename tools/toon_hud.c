@@ -79,6 +79,53 @@ void toon_hud_panel(Frame *f, const char *line1, const char *line2, const char *
     blit(f, hudbuf, W2, H2, (f->w - W2) / 2, (int)(f->h * 0.04f));
 }
 
+/* the lower-third location/name card: dark plate, gold rule, white name over a smaller subtitle,
+   centred low inside the title-safe margin (bottom edge at 92% of frame height). Built at the
+   frame's own plate size so it scales with the render; fade blends plate over picture. */
+void toon_hud_loccard(Frame *f, const char *line1, const char *line2, float fade)
+{
+    if (!f || !f->rgb || !line1 || !line1[0]) return;
+    if (fade <= 0.001f) return;
+    if (fade > 1.0f) fade = 1.0f;
+    int W2 = (int)(f->w * 0.84f);
+    if (W2 > 440) W2 = 440;
+    if (W2 < 120) W2 = 120;
+    const int H2 = W2 * 120 / 440;
+    fill(hudbuf, W2, H2, 18, 19, 24);
+    for (int x = 0; x < W2; ++x) {
+        for (int y = 0; y < 3; ++y) {           /* gold rule along the top */
+            uint8_t *p = hudbuf + ((size_t)y * W2 + x) * 3;
+            p[0] = 220; p[1] = 180; p[2] = 80;
+        }
+        uint8_t *b = hudbuf + ((size_t)(H2 - 1) * W2 + x) * 3;   /* 1px bottom border */
+        b[0] = 90; b[1] = 95; b[2] = 105;
+    }
+    for (int y = 0; y < H2; ++y) {              /* side borders */
+        uint8_t *l = hudbuf + ((size_t)y * W2) * 3;
+        uint8_t *r = hudbuf + ((size_t)y * W2 + W2 - 1) * 3;
+        l[0] = r[0] = 90; l[1] = r[1] = 95; l[2] = r[2] = 105;
+    }
+    const uint8_t white[3] = { 246, 248, 250 }, sub[3] = { 198, 204, 214 }, dark[3] = { 18, 19, 24 };
+    const float sc = (float)W2 / 440.0f;
+    text_face_to_buffer(hudbuf, W2, H2, line1, 0.14f, 30.0f * sc, white, dark, 1);
+    if (line2 && line2[0]) text_face_to_buffer(hudbuf, W2, H2, line2, 0.58f, 21.0f * sc, sub, dark, 1);
+    const int x0 = (f->w - W2) / 2;
+    const int y0 = (int)(f->h * 0.92f) - H2;
+    for (int y = 0; y < H2; ++y) {
+        const int dy = y0 + y;
+        if (dy < 0 || dy >= f->h) continue;
+        for (int x = 0; x < W2; ++x) {
+            const int dx = x0 + x;
+            if (dx < 0 || dx >= f->w) continue;
+            const uint8_t *s3 = hudbuf + ((size_t)y * W2 + x) * 3;
+            uint8_t *d3 = f->rgb + ((size_t)dy * f->w + dx) * 3;
+            d3[0] = (uint8_t)(d3[0] * (1.0f - fade) + s3[0] * fade);
+            d3[1] = (uint8_t)(d3[1] * (1.0f - fade) + s3[1] * fade);
+            d3[2] = (uint8_t)(d3[2] * (1.0f - fade) + s3[2] * fade);
+        }
+    }
+}
+
 /* the glitch: bands of rows shifted sideways, plus a channel split, for a handful of frames */
 void toon_hud_glitch(Frame *f, unsigned seed)
 {

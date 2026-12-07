@@ -44,6 +44,10 @@ typedef struct {
     int         head_shot;
     float       cap_max_h;
     float       cap_max_w;
+    /* LOCATION/NAME CARD (lower third): "NAME|SUBTITLE" plate at the bottom, shot-local timing.
+       Broadcast convention: inside the 5% title-safe, ~3 s hold (read twice), fast in, faster out. */
+    const char *loc;
+    float       loc_t0, loc_dur, local;
 } ToonTitles;
 
 /* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and

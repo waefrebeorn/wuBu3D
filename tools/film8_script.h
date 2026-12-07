@@ -71,6 +71,9 @@ float hud_on;     /* countdown/FINISH bar HUD (1 = show) */
 float roll;       /* Dutch tilt, degrees (camera roll about the lens axis) */
     float flash;      /* cut flash: +white / -black, seconds at the shot head */
     float fg_on;      /* foreground occluder slab at frame edge (+1 right, -1 left) */
+const char *loc;    /* lower-third card "NAME|SUBTITLE" (toon_hud_loccard), NULL = none */
+    float loc_t0;       /* card start, shot-local seconds */
+    float loc_dur;      /* card hold seconds (0 = 3.0, read-twice rule) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

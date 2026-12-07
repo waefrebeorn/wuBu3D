@@ -79,10 +79,28 @@ extreme) bound the range.
 
 ## Backlog (the rest of the corpus)
 
-370 sampled frames, 2218 total. Next archetypes visible in the sheets: upside-down/rolled
-action (16.4 s — `roll` field now exists), poster-in-hand insert (60.1 s — grasp + card),
-logo bumper joins (circular vignette ×6 — title device gap), name/location cards on
-introductions (Dalton, Brulee — titles device gap), deep-corridor toward-camera charge
-(40.7 s), crowd-behind wide (29.5 s — `crowd` field exists), underwater bubble ECU (38.4 s
-block — `uw` exists). Each batch: pick refs, author the shot through the devices above,
-render side by side, keep what passes by eye, gate the bands.
+370 sampled frames, 2218 total. Built so far: batches 1–3 below (archetypes, roll/crowd/
+underwater/boots, cards). Still queued from the sheets: poster-in-hand insert (60.1 s —
+grasp + card), logo bumper joins (circular vignette ×6 — title device gap), crowd charge
+motion (massing stands idle today). Each batch: pick refs, author the shot through the
+devices above, render side by side, keep what passes by eye, gate the bands.
+
+## Batch 3 — location/name cards (2026-12-07)
+
+Research: broadcast lower-thirds sit in the bottom third inside the 5% title-safe margin,
+hold ~3 s (read twice; +0.6 s/word past five), arrive in <1 s and leave faster, name 20–30%
+larger than the subtitle, never cover a face. Anime cards (TitleCardMaker): unobtrusive
+lower-left/corner text over a subtle gradient plate for legibility.
+
+Device built: `loc` / `loc_t0` / `loc_dur` shot fields (canonical append, all headers +
+builders), `toon_hud_loccard` (dark plate, gold rule, white name + smaller subtitle, bottom
+edge at 92% of frame height, fade-blended), routed through `toon_titles_draw` with the
+fast-in/slower-out timing above. Default hold 3.0 s when `loc_dur` is 0.
+
+| # | Archetype | Reference | Verdict |
+|---|---|---|---|
+| C1 | Location card on a wide | frame 1602, Brûlée's Mirror World: thin ornate light box, bottom-centre, over an establishing shot | **PARTIAL-PASS** — boxed two-line card bottom-centre on a wide ✓; ours is a dark plate where the ref is a light ornate box |
+| C2 | Name card on an ECU introduction | frame 1554, Dalton: bare white two-line text at the very bottom edge over a shouting close-up | **PASS (device)** — ECU + two-line name/title card low ✓; ours boxed where the ref is bare text (legibility trade, documented) |
+
+Gate (measured): C1 plate-dark .798 / text-white .140; C2 .749 / .070; no-card control (A6
+bottom band) .031 — clean separation.

@@ -5,10 +5,10 @@
 # shipped frames; a solver change that reframes a shot fails here instead of shipping silently.
 set -eu
 cd "$(dirname "$0")/.."
-timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=389 /tmp/wu/par_gate.y4m >/dev/null 2>&1
+timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=449 /tmp/wu/par_gate.y4m >/dev/null 2>&1
 python3 - <<'EOF'
 import subprocess, sys
-for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345, 375], 1):
+for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345, 375, 405, 435], 1):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/wu/par_gate.y4m',
                     '-vf', f"select='eq(n\\,{fr})'", '-frames:v', '1',
                     f'/tmp/wu/par_g_{i}.ppm'], check=True)
@@ -35,7 +35,7 @@ def check(name, val, want, op):
     ok = val > want if op == '>' else val < want
     print(f"{name}: {val:.3f} (want {op} {want}) {'ok' if ok else 'FAIL'}")
     if not ok: fails += 1
-A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 14)]
+A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 16)]
 w, h, im = A[0]; check('A1 centre skin (face ECU)', frac(im, w, h, .33, .67, .25, .75, SKIN), .35, '>')
 w, h, im = A[1]; check('A2 top-third sky (worms-eye)', frac(im, w, h, 0, 1, 0, .33, SKY), .45, '>')
 w, h, im = A[2]
@@ -66,6 +66,13 @@ w, h, im = A[11]; check('B4 teal murk dominant', frac(im, w, h, 0, 1, 0, 1, TEAL
 w, h, im = A[12]
 check('B5 top-third no skin (legs only)', frac(im, w, h, 0, 1, 0, .33, SKIN), .03, '<')
 check('B5 bottom-half dark legs', frac(im, w, h, .2, .8, .5, 1, DARK), .20, '>')
+DARKP = lambda r, g, b: r < 80 and g < 80 and b < 85
+for idx, nm in ((13, 'C1'), (14, 'C2')):
+    w, h, im = A[idx]
+    check(f'{nm} card plate dark', frac(im, w, h, .15, .85, .80, .94, DARKP), .45, '>')
+    check(f'{nm} card text white', frac(im, w, h, .15, .85, .80, .94, WHITE), .01, '>')
+w, h, im = A[5]
+check('A6 no-card bottom band (control)', frac(im, w, h, .15, .85, .80, .94, DARKP), .45, '<')
 print(f"parody_gate: {'FAIL' if fails else 'PASS'} ({fails} failures)")
 sys.exit(1 if fails else 0)
 EOF

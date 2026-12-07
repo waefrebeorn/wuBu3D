@@ -216,6 +216,26 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
 #if TOON_HUD_PANEL
     drawn += panel(f, q->panel);
 #endif
+    /* LOCATION/NAME CARD: rides on the shot for its hold, then leaves. Fast in (0.35 s), faster
+       out (0.25 s); default hold 3.0 s — long enough to read twice (broadcast lower-third rule). */
+    if (q->loc && q->loc[0]) {
+        const float dur = q->loc_dur > 0.05f ? q->loc_dur : 3.0f;
+        const float t = q->local - q->loc_t0;
+        if (t >= 0.0f && t <= dur) {
+            float fade = t / 0.35f;
+            const float out = (dur - t) / 0.25f;
+            if (out < fade) fade = out;
+            if (fade > 1.0f) fade = 1.0f;
+            if (fade > 0.0f) {
+                char tmp[160];
+                snprintf(tmp, sizeof tmp, "%s", q->loc);
+                char *l1 = tmp, *l2 = strchr(tmp, '|');
+                if (l2) *l2++ = 0;
+                toon_hud_loccard(f, l1, l2, fade);
+                drawn++;
+            }
+        }
+    }
 
 
 
