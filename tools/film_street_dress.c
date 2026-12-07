@@ -136,8 +136,9 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
        0.62 with the hub 0.19. Length 4.20, width 1.78, wheelbase 2.60. */
     float L = 4.20f, W = 1.78f;
     film_street_box_quads(f, cam, &s->wall_tex, v3(x, 0.60f, z), v3(W, 0.80f, L), paint, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.19f, z - facing * 0.15f), v3(W * 0.84f, 0.58f, L * 0.45f), glassc, 0);
-    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.47f, z - facing * 0.15f), v3(W * 0.82f, 0.10f, L * 0.42f), paint, 0);
+    const float cab_z = z - facing * 0.15f; /* cabin+roof centre */
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.19f, cab_z), v3(W * 0.84f, 0.58f, L * 0.45f), glassc, 0);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(x, 1.47f, cab_z), v3(W * 0.82f, 0.10f, L * 0.42f), paint, 0);
     /* bumpers at both ends: the strongest horizontal light line on a car seen from the side */
     for (int i = 0; i < 2; ++i)
         film_street_box_quads(f, cam, &s->wall_tex,
