@@ -121,7 +121,7 @@ tools/audio_rms.c 17
 tools/bed_synth.c 210
 tools/capprobe.c 27
 tools/capscan.c 12
-tools/card_sheet.c 85
+tools/card_sheet.c 68
 tools/cast_place_probe.c 12
 tools/chanmean.c 8
 tools/classroom_probe.c 67

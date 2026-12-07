@@ -19,22 +19,26 @@ int g_pass = 0, g_fail = 0;
 
 #define W 480
 #define H 360
+/* Pay-table tile dims + channel stride, named once (values unchanged). */
+#define CARD_TILE_W  480   /* pay-table tile width */
+#define CARD_TILE_H  200   /* pay-table tile height */
+#define CARD_CH      3     /* RGB channel stride */
 
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "card.ppm";
 
     /* ---- the tile: a pay table, the way the reference films deliver a premise ---- */
-    static uint8_t tile[480 * 200 * 3];
-    for (int i = 0; i < 480 * 200; ++i) {
-        tile[i * 3] = 26; tile[i * 3 + 1] = 22; tile[i * 3 + 2] = 30;
+    static uint8_t tile[CARD_TILE_W * CARD_TILE_H * CARD_CH];
+    for (int i = 0; i < CARD_TILE_W * CARD_TILE_H; ++i) {
+        tile[i * CARD_CH] = 26; tile[i * CARD_CH + 1] = 22; tile[i * CARD_CH + 2] = 30;
     }
     const uint8_t yellow[3] = { 236, 250, 89 }, black[3] = { 8, 6, 9 }, white[3] = { 232, 228, 214 };
-    text_face_to_buffer(tile, 480, 200, "GRADE PAYOUTS", 0.06f, 46.0f, yellow, black, 3);
-    text_face_to_buffer(tile, 480, 200, "F $1,000", 0.46f, 24.0f, white, black, 2);
-    text_face_to_buffer(tile, 480, 200, "C $100", 0.62f, 24.0f, white, black, 2);
-    text_face_to_buffer(tile, 480, 200, "A+ $0", 0.78f, 24.0f, white, black, 2);
-    Tex tex = { tile, 480, 200 };
+    text_face_to_buffer(tile, CARD_TILE_W, CARD_TILE_H, "GRADE PAYOUTS", 0.06f, 46.0f, yellow, black, 3);
+    text_face_to_buffer(tile, CARD_TILE_W, CARD_TILE_H, "F $1,000", 0.46f, 24.0f, white, black, 2);
+    text_face_to_buffer(tile, CARD_TILE_W, CARD_TILE_H, "C $100", 0.62f, 24.0f, white, black, 2);
+    text_face_to_buffer(tile, CARD_TILE_W, CARD_TILE_H, "A+ $0", 0.78f, 24.0f, white, black, 2);
+    Tex tex = { tile, CARD_TILE_W, CARD_TILE_H };
 
     /* ---- the frame ---- */
     Frame f;
@@ -66,7 +70,7 @@ int main(int argc, char **argv)
     if (!fp) { printf("cannot write %s\n", out); frame_release(&f); return 1; }
     fprintf(fp, "P6\n%d %d\n255\n", W, H);
     /* albedo, not rgb: rgb is the shaded image and this pass writes the G-buffer */
-    fwrite(f.alb, 1, (size_t)W * H * 3, fp);
+    fwrite(f.alb, 1, (size_t)W * H * CARD_CH, fp);
     fclose(fp);
     printf("%dx%d written to %s, sign quad %d px\n", W, H, out, painted);
     frame_release(&f);
