@@ -386,9 +386,11 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            backs the lens out to a wide -- which is why the head shots kept rendering as full figures with a big head at
            the top. The guard has nothing to say about a shot whose framing is deliberately the head. */
         if (sh->head_frame) { g_rf_done[fr.shot & 127] = 1; }
-#ifdef TOON_HAS_CROWD
+        /* TOON_HAS_CROWD was defined by no script header anywhere, so this call compiled out in every film and the
+           authored crowd field was dead — only the WU_CROWD_N env override ever drew ranks (measured 2026-12-07 on the
+           parody batch; same silent-ifdef class as TOON_VIS_INS). The field is in the canonical record; zero draws
+           nothing (film_crowd_massing returns on count<=0), so the call is unconditional now. */
         film_set_crowd(sh->crowd);   /* ranks behind the subject, authored per shot */
-#endif
         if (toon_autofix_on() && x->sets && !ins && !g_rf_done[fr.shot & 127]) {   /* !ins: see toon_insert.h */
             ToonReframeReq rq;
             memset(&rq, 0, sizeof rq);

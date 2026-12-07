@@ -5,10 +5,10 @@
 # shipped frames; a solver change that reframes a shot fails here instead of shipping silently.
 set -eu
 cd "$(dirname "$0")/.."
-timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=239 /tmp/wu/par_gate.y4m >/dev/null 2>&1
+timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=389 /tmp/wu/par_gate.y4m >/dev/null 2>&1
 python3 - <<'EOF'
 import subprocess, sys
-for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225], 1):
+for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345, 375], 1):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/wu/par_gate.y4m',
                     '-vf', f"select='eq(n\\,{fr})'", '-frames:v', '1',
                     f'/tmp/wu/par_g_{i}.ppm'], check=True)
@@ -35,7 +35,7 @@ def check(name, val, want, op):
     ok = val > want if op == '>' else val < want
     print(f"{name}: {val:.3f} (want {op} {want}) {'ok' if ok else 'FAIL'}")
     if not ok: fails += 1
-A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 9)]
+A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 14)]
 w, h, im = A[0]; check('A1 centre skin (face ECU)', frac(im, w, h, .33, .67, .25, .75, SKIN), .35, '>')
 w, h, im = A[1]; check('A2 top-third sky (worms-eye)', frac(im, w, h, 0, 1, 0, .33, SKY), .45, '>')
 w, h, im = A[2]
@@ -55,6 +55,17 @@ check('A8 top-centre hair (back of head)', frac(im, w, h, .35, .65, .05, .25, HA
 BRIGHT = lambda r, g, b: r > 120 and g > 120
 corners = (frac(im, w, h, 0, .18, 0, .25, BRIGHT) + frac(im, w, h, .82, 1, 0, .25, BRIGHT)) / 2
 check('A8 top corners bright bg', corners, .25, '>')
+TEALW = lambda r, g, b: g > r + 15
+DARK = lambda r, g, b: r < 120 and g < 120 and b < 120
+w, h, im = A[8]; check('B1 bottom-third sky (inverted)', frac(im, w, h, 0, 1, .67, 1, SKY), .20, '>')   # measured .273
+w, h, im = A[9]
+check('B2 centre walker (teal+skin lower)', frac(im, w, h, .4, .6, .5, 1, TEAL) + frac(im, w, h, .4, .6, .5, 1, SKIN), .15, '>')
+check('B2 stacked crowd present', frac(im, w, h, 0, 1, 0, 1, SKIN) + frac(im, w, h, 0, 1, 0, 1, TEAL) + frac(im, w, h, 0, 1, 0, 1, RED), .12, '>')
+w, h, im = A[10]; check('B3 ranks present (figure frac)', frac(im, w, h, 0, 1, 0, 1, SKIN) + frac(im, w, h, 0, 1, 0, 1, TEAL) + frac(im, w, h, 0, 1, 0, 1, RED), .08, '>')
+w, h, im = A[11]; check('B4 teal murk dominant', frac(im, w, h, 0, 1, 0, 1, TEALW), .22, '>')   # measured .299 (face fills most of frame)
+w, h, im = A[12]
+check('B5 top-third no skin (legs only)', frac(im, w, h, 0, 1, 0, .33, SKIN), .03, '<')
+check('B5 bottom-half dark legs', frac(im, w, h, .2, .8, .5, 1, DARK), .20, '>')
 print(f"parody_gate: {'FAIL' if fails else 'PASS'} ({fails} failures)")
 sys.exit(1 if fails else 0)
 EOF

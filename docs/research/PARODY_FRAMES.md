@@ -51,6 +51,32 @@ margin; a camera-solver change that reframes a shot fails the gate.
 - **Feet-descent crops heads** on any non-insert two-shot: it lowers the aim until feet enter
   the frame, pushing heads out the top (measured on A7/A8 v5). Inserts (want<0) skip it.
 
+## Batch 2 — roll, corridor stack, crowd ranks, underwater, boots (2026-12-07)
+
+| # | Archetype | Reference | Our device | Verdict (by eye vs true ref frame) |
+|---|---|---|---|---|
+| B1 | Inverted falling figure | ~16.37 s (frame 491), tumbling against white | `roll=165` insert | **PASS** — whole frame inverted, head-down figure |
+| B2 | Corridor charge, telephoto stack | ~40.7 s, faces stacked charging the lens | far lens (fov 24 at 12 m) + `crowd=48` ranks behind walker (P_WALK toward camera) | **PARTIAL** — stacked ranks behind the walker ✓; static backdrop, not a charge (crowd massing is idle-standing) |
+| B3 | Elevated ranks from behind | ~29.1 s (frame 873), fortress ranks over-the-shoulder | `crowd=64`, elevated wide | **PASS** — ranks recede in ordered lines under the lens |
+| B4 | Underwater bubble-helmet scream | ~35.1 s (frame 1054), screaming faces in bubbles | `uw=1` + head solve ECU + bubble stream | **PARTIAL** — uw murk + bubbles + ECU compose ✓; no helmet dome, no scream expression (cast/prop gaps) |
+| B5 | Dangling fur-trim boots | ~5.3 s (frame 158), legs only toes-down over grass | insert low lens on legs | **PARTIAL** — legs-only crop ✓; planted not dangling, white shoes not fur-cuff boots |
+
+Gate bands (measured): B1 bottom sky .273, B2 walker .190 / crowd .414, B3 ranks .331,
+B4 teal murk .299, B5 no-skin-top .004 / dark legs .788.
+
+**Crowd field was dead — fixed.** `film_set_crowd(sh->crowd)` sat under `#ifdef TOON_HAS_CROWD`,
+a macro no script header in the tree defines, so the authored `crowd` field compiled out in
+every film and only the `WU_CROWD_N` env override ever drew ranks (crowd_gate measured the env
+path). Same silent-ifdef class as `TOON_VIS_INS`. The call is unconditional now (zero draws
+nothing; twobit regress byte-identical after the fix — no shipped table sets crowd>0), and
+`film_set_crowd` moved to the public door in `film_sets.h`.
+
+Research sequestered: telephoto compression is a *distance* effect — walk the lens far back
+and crop long; layers along the axis stack (screenweaver/melies/toolsforfilm). Dutch roll is
+a rare, motivated energy marker (Auteur arXiv: DA axis none/±10°/±25°; productions warn a
+tiny tilt reads as a levelling mistake) — our `roll` field + corpus B1 (165°, the anime
+extreme) bound the range.
+
 ## Backlog (the rest of the corpus)
 
 370 sampled frames, 2218 total. Next archetypes visible in the sheets: upside-down/rolled

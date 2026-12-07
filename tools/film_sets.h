@@ -52,6 +52,7 @@ void film_woods_leave(void);            /* WOODS: the chalk mark on the near tru
 void film_set_night(int on);            /* 1 = the street is lit for night: no day clouds, no daylight sky */
 void film_set_car(float x);              /* MAIN STREET: park the car at x instead of driving it on the clock (-999 = clock) */
 void film_set_stand(int on);                          /* 0 = the hot dog stand is gone (the town edited it out) */
+void film_set_crowd(int n);                           /* ranks of n figures behind the lead (0 = none); the shot's crowd field */
 void film_set_cover(int on);
 void film_set_signmode(int m);
 void film_set_hydrant(int body, int cap);

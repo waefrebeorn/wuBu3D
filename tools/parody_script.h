@@ -12,11 +12,11 @@
 
 #define TOON_NO_CAM_MOTION 1
 #define TOON_SHOT_WANT 1
-#define TOON_SHOT_N 8
+#define TOON_SHOT_N 13
 #define TOON_W 540
 #define TOON_H 960
 #define TOON_ENV_RATE 60
-#define TOON_TOTAL 8.000f
+#define TOON_TOTAL 13.000f
 #define TOON_ENV_N 0
 
 #include "toon_shot.h"
@@ -28,7 +28,7 @@
     .ax = (ax_), .az = (az_), .bx = (ax_), .bz = (az_), .ayaw = (ay_), \
     .cx = -12.0f, .cz = -12.0f, .byaw = 0.0f, .pose_a = 0, .pose_b = 0
 
-static const ToonShot TOON_SHOT[8] = {
+static const ToonShot TOON_SHOT[13] = {
     /* A1 ECU face-fill (ref ~18.2s): native head solve, fill 0.80 */
     { P_BASE(0.150f, 0.150f, 0.100f),
       .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
@@ -65,6 +65,29 @@ static const ToonShot TOON_SHOT[8] = {
     { P_BASE(0.000f, 1.300f, 3.14159f),
       .cam = {0.000f, 1.620f, 3.000f}, .look = {-0.150f, 1.350f, -3.000f}, .fov = 44.0f,
       .cx = 1.350f, .cz = -2.200f, .byaw = 0.0f, .pose_b = 1, .want = -1.0f },
+    /* B1 inverted roll (ref ~16.4s): the fall shot turned upside-down, roll 165 */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {0.150f, 1.500f, 3.400f}, .look = {0.150f, 1.300f, 0.150f}, .fov = 44.0f,
+      .want = -1.0f, .roll = 165.0f },
+    /* B2 corridor charge (ref ~40.7s): telephoto stack — far lens (fov 24 at 12 m), walker on the
+       axis, crowd ranks compressed behind him (compression is distance, not focal length) */
+    { P_BASE(0.150f, -6.000f, 0.000f),
+      .bx = 0.150f, .bz = 1.000f, .pose_a = 4, .crowd = 48,
+      .cam = {0.150f, 1.450f, 9.500f}, .look = {0.150f, 1.200f, -2.000f}, .fov = 24.0f,
+      .want = -1.0f },
+    /* B3 crowd plaza wide (ref ~29.6s): elevated wide over the ranks */
+    { P_BASE(0.000f, 0.000f, 0.400f),
+      .crowd = 64,
+      .cam = {1.500f, 3.400f, 7.500f}, .look = {0.000f, 0.900f, -2.000f}, .fov = 50.0f,
+      .want = -1.0f },
+    /* B4 underwater head ECU (ref ~34.6s block): head solve inside the water volume, bubbles up */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
+      .head_frame = 1, .head_fill = 0.700f, .uw = 1.0f },
+    /* B5 boots fragment (ref ~4.6s): legs and street only, torso/head out of the top */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {0.150f, 0.620f, 1.700f}, .look = {0.150f, 0.350f, 0.150f}, .fov = 42.0f,
+      .want = -1.0f },
 };
 #undef P_BASE
 

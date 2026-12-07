@@ -95,8 +95,7 @@ void film_street_sky(Frame *f, Cam *cam, const Tex *t);
 void film_street_crowd(Frame *f, Cam *cam, const Tex *t, float local, float gy);
 void film_street_crowd_lead(V3 p);
 
-/* Ranks of N figures behind a lead: the crowd scale reference 11 measures. WU_CROWD_N, 0 = no change. */
-void film_set_crowd(int n);
+/* film_set_crowd is declared in film_sets.h (the public door); the massing entry stays here. */
 void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, float tm, float dist0, float dz,
                         float spacing, float yaw);
 
