@@ -122,17 +122,42 @@ static int analyse(double limit, int verbose)
 int main(int argc, char **argv)
 {
     double limit = 2.0;
-    int selftest = 0, verbose = 0;
+    int selftest = 0, verbose = 0, opening = 0;
     const char *path = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!strncmp(argv[i], "--limit=", 8)) limit = atof(argv[i] + 8);
         else if (!strcmp(argv[i], "--selftest")) selftest = 1;
         else if (!strcmp(argv[i], "--report")) verbose = 1;
+        else if (!strcmp(argv[i], "--opening")) opening = 1;
         else path = argv[i];
     }
-    if (!path) { fprintf(stderr, "usage: wu_flicker [--limit=PCT] [--report] [--selftest] clip.y4m\n"); return 2; }
+    if (!path) { fprintf(stderr, "usage: wu_flicker [--limit=PCT] [--report] [--selftest] [--opening] clip.y4m\n"); return 2; }
     int rc = load_y4m(path);
     if (rc) return rc;
+    if (opening) {
+        /* DESCRIPTIVE ONLY (GAPS H): raw changed-area in the first second vs the second.
+           No camera alignment and NO verdict — the article's liked films moved ~5x more in
+           their first second; this prints the number so a human can look. Always exit 0. */
+        for (int sec = 0; sec < 2; ++sec) {
+            int p0 = sec * 24, p1 = (sec + 1) * 24;
+            if (p0 + 1 >= g_nf) break;
+            if (p1 > g_nf - 1) p1 = g_nf - 1;
+            double sum = 0.0;
+            size_t ysz = (size_t)g_w * (size_t)g_h;
+            for (int i = p0; i < p1; ++i) {
+                long ch = 0;
+                for (size_t k = 0; k < ysz; ++k) {
+                    int d = (int)g_frames[i][k] - (int)g_frames[i + 1][k];
+                    if (d < 0) d = -d;
+                    if (d > FLASH_THRESH) ++ch;
+                }
+                sum += 100.0 * (double)ch / (double)ysz;
+            }
+            printf("opening second %d: changed-area mean %.3f%% over %d pairs (descriptive, no verdict)\n",
+                   sec + 1, sum / (double)(p1 - p0), p1 - p0);
+        }
+        return 0;
+    }
     if (selftest) {
         /* inject alternating-frame brightness (+/-35 luma on odd frames): must be caught */
         size_t ysz = (size_t)g_w * (size_t)g_h;
