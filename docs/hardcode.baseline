@@ -189,7 +189,7 @@ tools/frameqa.c 56
 tools/gait_gate.c 25
 tools/gait_probe.c 3
 tools/glow_sheet.c 70
-tools/grad16.c 21
+tools/grad16.c 14
 tools/grasp_probe.c 158
 tools/hardcode_scan.c 1
 tools/hdrcheck.c 6

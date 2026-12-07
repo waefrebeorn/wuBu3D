@@ -11,6 +11,10 @@ If 16-bit output does not help here, it does not help anywhere.
 #include <stdlib.h>
 
 #include "../src/wu_scene.h"
+
+#define G16_LEVELS8 256 /* possible 8-bit levels */
+#define G16_CH 3 /* RGB channels per pixel */
+#define G16_GAIN 3 /* 16-bit must triple the level count to count as a gain */
 #include "../src/wu_render.h"
 #include "../src/wu_iout.h"
 #include "../src/wu_post.h"
@@ -32,32 +36,32 @@ int main(void)
     /* Ask the shade pass to keep the radiance it is about to truncate. Without this the frame has no float values to
        write and a "16-bit" file is just 8-bit data in a wider container — the first version of this tool proved that
        by reporting FEWER levels at 16 bits than at 8. */
-    f.hdr = (float *)calloc((size_t)W * H * 3, sizeof(float));
+    f.hdr = (float *)calloc((size_t)W * H * G16_CH, sizeof(float));
     if (!f.hdr) return 1;
     render_scene_mt(&f, &cam, s, 1, 1);
 
     uint8_t *eight = f.rgb;
-    uint16_t *sixteen = (uint16_t *)malloc((size_t)W * H * 3 * sizeof(uint16_t));
+    uint16_t *sixteen = (uint16_t *)malloc((size_t)W * H * G16_CH * sizeof(uint16_t));
     if (!sixteen) return 2;
 
     int wr = ppm16_write("renders/grad16.ppm", f.hdr, W, H);
     int rd = wr == 0 ? ppm16_read("renders/grad16.ppm", sixteen, W, H) : -1;
 
-    unsigned char seen8[256];
-    for (int i = 0; i < 256; ++i) seen8[i] = 0;
-    for (int i = 0; i < W * H * 3; ++i) seen8[eight[i]] = 1;
+    unsigned char seen8[G16_LEVELS8];
+    for (int i = 0; i < G16_LEVELS8; ++i) seen8[i] = 0;
+    for (int i = 0; i < W * H * G16_CH; ++i) seen8[eight[i]] = 1;
     int l8 = 0;
-    for (int i = 0; i < 256; ++i) l8 += seen8[i];
+    for (int i = 0; i < G16_LEVELS8; ++i) l8 += seen8[i];
 
     int l16 = rd == 0 ? ppm16_levels(sixteen, W, H) : -1;
 
     printf("grad16: %dx%d render, write=%d read=%d\n", W, H, wr, rd);
     printf("grad16: unique red levels  8-bit %d  16-bit %d  (x%.1f)\n", l8, l16,
            l8 > 0 ? (double)l16 / (double)l8 : 0.0);
-    printf("grad16: %s\n", (l16 > l8 * 3) ? "16-bit carries the gradient" : "NO material gain on this frame");
+    printf("grad16: %s\n", (l16 > l8 * G16_GAIN) ? "16-bit carries the gradient" : "NO material gain on this frame");
 
     remove("renders/grad16.ppm");
     free(sixteen);
     frame_release(&f);
-    return (l16 > l8 * 3) ? 0 : 3;
+    return (l16 > l8 * G16_GAIN) ? 0 : 3;
 }
