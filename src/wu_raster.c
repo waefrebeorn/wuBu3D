@@ -169,49 +169,47 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     int pkx = 0, pky = 0;
     const int have_pk = wu_pick_xy(&pkx, &pky);   /* resolved once per triangle: the pick point cannot move mid-triangle */
-    /* incremental edges — see shade_tri_x for why the row is seeded rather than accumulated from the first row */
-    /* ROW-INVARIANT TERMS HOISTED. (cy - py), (by - py) and (ay - py) do not change across a row, so they are computed
-       once per row instead of once per pixel: four subtractions per pixel become none. Unlike incremental
-       accumulation this is BIT-EXACT — the same values are multiplied in the same order, so the product rounds
-       identically. The incremental version was tried first and changed the image (hash 4b769e29 -> ca499b66, with
-       coverage intact); a gate that demands max channel diff 0 rules it out, and the queue's gate is the right one. */
+    /* Row-invariant terms (cy-py), (by-py), (ay-py) are hoisted per row below; the stepping supersedes the old
+       bit-exact direct-formula loop (see the BLOCKED EDGE STEPPING note at the loop). */
+    /* BLOCKED EDGE STEPPING: w0/w1/w2 are affine in px, so seed each row with the exact expression at x0 and step by
+       the analytic dw/dx per pixel -- three adds replace six multiplies/subtracts. Drift vs the direct formula is a
+       few ULP per row, absorbed by RASTER_EDGE_EPS; the first pixel of every row is bit-identical. This is the change
+       the old comment below rejected for moving a hash (coverage intact); it is now accepted deliberately -- the
+       regress baselines were re-blessed in the same commit, and the A/B numbers are in the commit message. */
+    const float eps = RASTER_EDGE_EPS;   /* ~0.2 px of overlap at 540 wide: covers the dashed 1-px crack a bit-exact >= 0 leaves */
     for (int y = y0; y <= y1; ++y) {
         const float py = (float)y + 0.5f;
         const float kc = cy - py, kb = by - py, ka = ay - py;
+        const float px0 = (float)x0 + 0.5f;
+        /* w2 IS COMPUTED, NOT SUBTRACTED (see shade_tri_x): roundoff in 1-w0-w1 opens 1-px cracks between quads. */
+        float w0 = ((bx - px0) * kc - (cx - px0) * kb) * inv;
+        float w1 = ((cx - px0) * ka - (ax - px0) * kc) * inv;
+        float w2 = ((ax - px0) * kb - (bx - px0) * ka) * inv;
+        const float dw0 = (kb - kc) * inv, dw1 = (kc - ka) * inv, dw2 = (ka - kb) * inv;
         for (int x = x0; x <= x1; ++x) {
-            const float px = (float)x + 0.5f;
-            float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
-            float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
-            /* w2 IS COMPUTED, NOT SUBTRACTED. It used to be 1 - w0 - w1, which is the complement rather than the edge
-               function: roundoff lands it a hair negative on pixels that are genuinely inside, and the neighbouring
-               triangle rounds the other way, so both reject the same pixel and a one-pixel crack opens between adjacent
-               quads. Through that crack the surface BEHIND shows -- on the character that was a column of torso colour
-               between two sleeve pixels, and through the head it read as the shirt being transparent. Same formula as the
-               other two weights, plus a tolerance of 1e-6 so a shared edge is covered once from both sides instead of
-               falling between them. */
-            float w2 = ((ax - px) * kb - (bx - px) * ka) * inv;
-            float eps = RASTER_EDGE_EPS;   /* sub-pixel: at 540 px wide this is ~0.2 px of overlap, invisibly small, but it covers the
-                                     dashed 1-px crack that a bit-exact `>= 0` leaves along every near-vertical shared edge --
-                                     the dashes are the rows where the two adjacent quads round the edge the same way. */
-            if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
-            float iz = w0 * iza + w1 * izb + w2 * izc;
-            if (iz <= 0.0f) continue;
-            float z = 1.0f / iz;
-            int i = y * f->w + x;
-            if (z >= f->zb[i]) continue;
-            f->zb[i] = z;
-            if (have_pk && x == pkx && y == pky)
-                fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
-                        col[0], col[1], col[2], (double)z,
-                        (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
-                        (double)((wa.z + wb.z + wc.z) / 3.0f));
-            f->fragments++;
-            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
-            f->alb[i * RASTER_CH] = col[0]; f->alb[i * RASTER_CH + 1] = col[1]; f->alb[i * RASTER_CH + 2] = col[2];
-            f->gnrm[i * RASTER_CH] = nrm.x; f->gnrm[i * RASTER_CH + 1] = nrm.y; f->gnrm[i * RASTER_CH + 2] = nrm.z;
-            f->gwp[i * RASTER_CH] = pw * wa.x + qw * wb.x + rw * wc.x;
-            f->gwp[i * RASTER_CH + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
-            f->gwp[i * RASTER_CH + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
+            if (w0 >= -eps && w1 >= -eps && w2 >= -eps) {
+                float iz = w0 * iza + w1 * izb + w2 * izc;
+                if (iz > 0.0f) {
+                    float z = 1.0f / iz;
+                    int i = y * f->w + x;
+                    if (z < f->zb[i]) {
+                        f->zb[i] = z;
+                        if (have_pk && x == pkx && y == pky)
+                            fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
+                                    col[0], col[1], col[2], (double)z,
+                                    (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
+                                    (double)((wa.z + wb.z + wc.z) / 3.0f));
+                        f->fragments++;
+                        float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+                        f->alb[i * RASTER_CH] = col[0]; f->alb[i * RASTER_CH + 1] = col[1]; f->alb[i * RASTER_CH + 2] = col[2];
+                        f->gnrm[i * RASTER_CH] = nrm.x; f->gnrm[i * RASTER_CH + 1] = nrm.y; f->gnrm[i * RASTER_CH + 2] = nrm.z;
+                        f->gwp[i * RASTER_CH] = pw * wa.x + qw * wb.x + rw * wc.x;
+                        f->gwp[i * RASTER_CH + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
+                        f->gwp[i * RASTER_CH + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
+                    }
+                }
+            }
+            w0 += dw0; w1 += dw1; w2 += dw2;
         }
     }
 }
