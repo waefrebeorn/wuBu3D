@@ -165,7 +165,7 @@ tools/film_opts.c 39
 tools/film_post.c 107
 tools/film_sets.c 337
 tools/film_sets_woods.c 130
-tools/film_shadow.c 27
+tools/film_shadow.c 21
 tools/film_sheet.c 89
 tools/film_street.c 446
 tools/film_street_box.c 13

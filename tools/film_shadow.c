@@ -12,6 +12,10 @@
  * 2 cm above the surface the figure stands on.
  */
 #include "film_shadow.h"
+
+/* Shadow-texture triangle reject/tolerance (values unchanged). */
+#define FS_NEAR_Z 0.05f
+#define FS_EDGE_EPS 0.0025f
 #include "wu_raster.h"
 
 #include <stdint.h>
@@ -27,7 +31,7 @@ static void tri_blend(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, const uint8_t col
 {
     if (alpha <= 0) return;
     V3 va = cam_view(cam, wa), vb = cam_view(cam, wb), vc = cam_view(cam, wc);
-    if (va.z <= 0.05f && vb.z <= 0.05f && vc.z <= 0.05f) return;
+    if (va.z <= FS_NEAR_Z && vb.z <= FS_NEAR_Z && vc.z <= FS_NEAR_Z) return;
     float ax, ay, bx, by, cx, cy, az, bz, cz;
     cam_project(cam, va, &ax, &ay, &az);
     cam_project(cam, vb, &bx, &by, &bz);
@@ -57,7 +61,7 @@ static void tri_blend(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, const uint8_t col
             float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
             float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
             float w2 = ((ax - px) * kb - (bx - px) * ka) * inv;
-            if (w0 < -0.0025f || w1 < -0.0025f || w2 < -0.0025f) continue;
+            if (w0 < -FS_EDGE_EPS || w1 < -FS_EDGE_EPS || w2 < -FS_EDGE_EPS) continue;
             float iz = w0 * iza + w1 * izb + w2 * izc;
             if (iz <= 0.0f) continue;
             float z = 1.0f / iz;
