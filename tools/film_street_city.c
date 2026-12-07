@@ -19,7 +19,7 @@
    second copy of "one box, six textured quads" is exactly what a split must not do.
 */
 #include "film_sets_priv.h"
-#include "film_street_local.h"   /* FS_*/CAR_*/FC_* per-prop constants */
+#include "film_street_local.h"   /* FS, CAR and FC per-prop constants */
 
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"

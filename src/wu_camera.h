@@ -20,8 +20,8 @@ Cam cam_make(V3 , V3 , float , int , int);
    resolves the authored value against the WU_ROLL_TEST staging override. */
 void cam_roll_apply(Cam *c, float deg);
 float cam_roll_degrees(float authored);
-V3 cam_view(Cam *, V3);
-void cam_project(Cam *, V3 , float *, float *, float *);
+V3 cam_view(const Cam *, V3);
+void cam_project(const Cam *, V3 , float *, float *, float *);
 
 /* Frustum culling: six planes (left, right, bottom, top, near, far) from a row-major view-projection, each
    normalised so a plane's value IS a signed distance and the AABB test needs no scaling. `out` is 6*4 floats.

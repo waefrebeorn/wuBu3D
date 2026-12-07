@@ -36,13 +36,13 @@ Cam cam_make(V3 eye, V3 target, float fov_deg, int w, int h)
     return c;
 }
 
-V3 cam_view(Cam *c, V3 p)
+V3 cam_view(const Cam *c, V3 p)
 {
     V3 d = vsub(p, c->eye);
     return v3(vdot(d, c->right), vdot(d, c->up), vdot(d, c->fwd));
 }
 
-void cam_project(Cam *c, V3 v, float *sx, float *sy, float *z)
+void cam_project(const Cam *c, V3 v, float *sx, float *sy, float *z)
 {
     *z = v.z;
     float iz = 1.0f / (v.z > 1e-4f ? v.z : 1e-4f);
