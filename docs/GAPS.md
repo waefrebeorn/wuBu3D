@@ -200,3 +200,19 @@ metadata-classified by lane below; lane gaps are fired once, with the deep-measu
   The InShot watermark and dotted template rows in `2129552422926197010` are free-export defects of
   the reference, deliberately not copied.
 
+## H. Methodology transfer: "What affects the quality of AI films?" (@Jimosax `2129794309516075152`, ~250 attempts, 2026-12-07)
+
+Measured from the article text (not a video): six factors — effort (max; happy films 6–12
+render-look-improve passes, 3–19 h), GPU (more passes; CPU-only tends to plain methods — the
+direct analogue of this box's ~1 effective core), prompt (1–2 lines, broad; specifics hurt),
+freedom, subject, and the maker's own review. Deltas fired as gaps:
+
+| Finding (measured in the article) | This lane today | Gap |
+|---|---|---|
+| Workprint first: 960×540 with synced sound, pause for review, then 1920×1080 master | Films render full-res every iteration; gates/probes use slices | workprint-default iteration mode in the film builders (half-res + sound, master on approval) |
+| Temporal defects (flashing/jitter/drift) survive per-frame review; fixed by camera-cancelled frame diff (flashing area 5% → 1.4%) | det_gate proves same-frame determinism; no cross-frame flicker measure | flicker gate: temporal residual on static-camera segments, camera-motion-cancelled |
+| Liked films average ~5× the first-second frame difference of the rest; movement from frame one; one constant feature carries scene changes (no fades to black); no dead time | why/twobit open on static talking shots | first-second motion as a DESCRIPTIVE measure on new films (never a verdict per the numbers edict) |
+| Freedom beats instruction in blind tests: 36k-word skill lost to a 1–2-line prompt; added checks lost 5/6; starter code copied into 10/10 films it was supplied in | This lane bets the opposite (skills + gates) — with deterministic-engine evidence (gates caught vis_crop, ladder, classify defects) | open experiment, not adoption: one prompt-only short vs one skill-built short, blind-compared; record honestly either way |
+| Sound target ≈ −14 LUFS integrated, small peak/quiet spread; X copy spec H264 CRF 17 ≤18 Mbps, AAC 256k | encode.sh loudnorm I=−13 ✓; but three encode scripts disagree (CRF 20/21, AAC 96/160/192k) | single encode spec for dailies; keep −13/−14 loudnorm |
+| Verify the GPU is really the GPU (6.4 s/frame CPU fallback vs 18 ms) | CPU renderer by design; WU_PROF phase timing exists | carried: measure the device you actually used, every run |
+
