@@ -6,6 +6,9 @@
 
 #include <math.h>
 #include "filmc_types.h"
+
+/* Float pi for the degree conversions below (expression shape kept bit-identical). */
+#define FE_PI_F 3.14159265f
 #include "../src/wu_film.h"      /* FilmSky, emitted into every header */
 #include <stdio.h>
 #include <stdlib.h>
@@ -179,7 +182,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
    every shot in every film was front-on: the same set, the same angle, panning. An orbit rotates the eye about
    the look point in the XZ plane and leaves the aim alone. */
             if (s->orbit != 0.0f) {
-                const float a = s->orbit * 3.14159265f / 180.0f, ca = cosf(a), sa = sinf(a);
+                const float a = s->orbit * FE_PI_F / 180.0f, ca = cosf(a), sa = sinf(a);
                 const float dx = s->eye[0] - s->look[0], dz = s->eye[2] - s->look[2];
                 s->eye[0] = s->look[0] + dx * ca - dz * sa;
                 s->eye[2] = s->look[2] + dx * sa + dz * ca;
@@ -204,12 +207,12 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                 (s->bx == s->ax && s->bz == s->az && i + 1 < f->nshots) ? f->shots[i + 1].az : s->bz,
                 /* 0.050 rad was hardcoded for every shot in every film: the cast could not turn. A yaw key is
                    degrees of body rotation away from the lens; the 0.050 default keeps old films identical. */
-                (s->yaw_deg != 0.0f) ? (s->yaw_deg * 3.14159265f / 180.0f) : 0.050f,
+                (s->yaw_deg != 0.0f) ? (s->yaw_deg * FE_PI_F / 180.0f) : 0.050f,
                 /* the neighbour's mark: cx,cz, the pair the placement rule reads. 40,40 is the placeholder that means
                    "nobody else here", and it is what every shot without a declared second person keeps emitting. */
                 (s->pose_b ? (double)s->b2[0] : 40.0), (s->pose_b ? (double)s->b2[1] : 40.0),
                 /* B's yaw is absolute like A's: baked in the conversion above, zero when nobody else is in the shot. */
-                (double)(s->byaw_deg * 3.14159265f / 180.0f),
+                (double)(s->byaw_deg * FE_PI_F / 180.0f),
                 /* THE COLUMN SHIFT THAT KILLED EVERY MOUTH IN THIS FILM. ToonShot declares pose_a, pose_b, TALKER, line,
                    LINE_T0, night; this row was writing pose_a, pose_b, LINE, night - so talker received the line number
                    (1..9, always non-zero, so the gate "talker == 1" passed on every line-1 shot and the mouths moved on
