@@ -7,6 +7,9 @@
 #include "../src/wu_exr.h"
 #include "film_exr.h"
 
+/* RGB/normal stride in the channel-split copy below. */
+#define FE_CH 3
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -17,14 +20,14 @@ void film_exr_frame(Frame *f, int k, int want, int w, int h)
        zero one. A compositor needs the opposite: **no data**. So the mask is applied here, at the boundary, rather than
        forcing one convention on both consumers. */
     size_t n = (size_t)w * h;
-    float *nrm = (float *)calloc(n * 3, sizeof(float));
+    float *nrm = (float *)calloc(n * FE_CH, sizeof(float));
     if (!nrm) { printf("film_exr: no buffer for the normal mask\n"); return; }
     long covered = 0;
     for (size_t i = 0; i < n; ++i) {
         if (f->zb[i] < 1e29f) {                 /* the far sentinel frame_clear writes */
-            nrm[i * 3] = f->gnrm[i * 3];
-            nrm[i * 3 + 1] = f->gnrm[i * 3 + 1];
-            nrm[i * 3 + 2] = f->gnrm[i * 3 + 2];
+            nrm[i * FE_CH] = f->gnrm[i * FE_CH];
+            nrm[i * FE_CH + 1] = f->gnrm[i * FE_CH + 1];
+            nrm[i * FE_CH + 2] = f->gnrm[i * FE_CH + 2];
             covered++;
         }
     }

@@ -152,7 +152,7 @@ tools/film_cut_setup.c 38
 tools/film_desc.c 54
 tools/film_dog.c 130
 tools/film_draw.c 3
-tools/film_exr.c 6
+tools/film_exr.c 1
 tools/film_finish.c 15
 tools/film_framing.c 6
 tools/film_gag.c 153
