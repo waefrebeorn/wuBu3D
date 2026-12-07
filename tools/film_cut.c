@@ -13,6 +13,10 @@ older probes skipped shading entirely and used albedo as if it were light, which
 to a sign without one of them looking wrong.
 */
 #include "../src/wu_render.h"
+
+/* Report constants (values unchanged). */
+#define CUT_GAIT_SAMPLES 25     /* gait_probe samples per shot (loop, divisor, print) */
+#define CUT_RAD2DEG      57.2958f
 #include "../src/wu_film.h"
 #include "../src/wu_light.h"
 #include "film_light.h"
@@ -460,9 +464,10 @@ int main(int argc, char **argv)
             float shot_dur = film_duration_of(fl, fr.shot);
             float klo = 1e9f, khi = -1e9f, miss = 0.0f, last_adv = 0.0f;
             int off = 0;
-            for (int i = 0; i <= 24; ++i) {
+            const int gait_n = CUT_GAIT_SAMPLES;
+            for (int i = 0; i < gait_n; ++i) {
                 GaitFrame gf;
-                float lt = shot_dur * (float)i / 24.0f;
+                float lt = shot_dur * (float)i / (float)(gait_n - 1);
                 gait_pose(cast, lt, &gf);
                 if (gf.knee[0] < klo) klo = gf.knee[0];
                 if (gf.knee[0] > khi) khi = gf.knee[0];
@@ -484,9 +489,9 @@ int main(int argc, char **argv)
                 printf("film_cut: shot %d footfalls: %d placed, one every %.3f s, first at film t %.2f\n",
                        fr.shot, placed, (double)step, (double)(t0 + step * 0.5f));
             }
-            printf("film_cut: shot %d gait: %.2f m travelled in %.2f s at %.2f m/s; knee %.0f..%.0f deg; worst ankle miss %.4f mm; %d/25 frames out of reach\n",
+            printf("film_cut: shot %d gait: %.2f m travelled in %.2f s at %.2f m/s; knee %.0f..%.0f deg; worst ankle miss %.4f mm; %d/%d frames out of reach\n",
                    fr.shot, (double)last_adv, (double)shot_dur, (double)gait_speed(),
-                   (double)(klo * 57.2958f), (double)(khi * 57.2958f), (double)(miss * 1000.0f), off);
+                   (double)(klo * CUT_RAD2DEG), (double)(khi * CUT_RAD2DEG), (double)(miss * 1000.0f), off, gait_n);
             gait_printed = fr.shot;
         }
         if (blur) shutter_resolve(acc, NS, f.rgb, W * H * 3);
