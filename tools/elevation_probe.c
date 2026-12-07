@@ -6,15 +6,17 @@
 #include <math.h>
 #include "www/wb_atmos.h"
 
+#define EP_SR 48000 /* probe sample rate: create and tone phase must agree */
+
 static double tone_level(float el, float hz)
 {
     enum { N = 8192 };
     static float in[N], l[N], r[N];
-    wb_atmos *sp = wb_atmos_create(48000);
+    wb_atmos *sp = wb_atmos_create(EP_SR);
     wb_atmos_set_binaural(sp, 1);
     wb_atmos_set_room(sp, 0.0f, 20.0f);
     wb_atmos_set_position(sp, 0.0f, el, 1.0f);
-    for (int i = 0; i < N; ++i) in[i] = 0.5f * sinf(6.2831853f * hz * (float)i / 48000.0f);
+    for (int i = 0; i < N; ++i) in[i] = 0.5f * sinf(6.2831853f * hz * (float)i / (float)EP_SR);
     wb_atmos_process(sp, in, l, r, N);
     double e = 0.0;
     for (int i = N / 2; i < N; ++i) e += (double)l[i] * l[i];
