@@ -28,6 +28,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* YUV conversion + caption-white threshold constants (values unchanged). */
+#define FQA_YUV_OFF   128   /* BT.601 chroma centre offset */
+#define FQA_MAX       255   /* 8-bit channel clamp */
+#define FQA_CH        3     /* RGB channel stride */
+#define FQA_WHITE_T   232   /* caption-white threshold (near-white text) */
 #include <unistd.h>
 
 #define BAND0 0.42      /* where the lane sets its word: measured 0.50-0.65. 0.42 is the floor because the eye whites are */
@@ -120,15 +126,15 @@ static void i420_to_rgb(const unsigned char *y, const unsigned char *u, const un
     for (int j = 0; j < h; ++j) {
         for (int i = 0; i < w; ++i) {
             int Y = y[j * w + i];
-            int U = u[(j / 2) * (w / 2) + (i / 2)] - 128;
-            int V = v[(j / 2) * (w / 2) + (i / 2)] - 128;
+            int U = u[(j / 2) * (w / 2) + (i / 2)] - FQA_YUV_OFF;
+            int V = v[(j / 2) * (w / 2) + (i / 2)] - FQA_YUV_OFF;
             int c = (Y - 16) * 298;
-            int r = (c + 409 * V + 128) >> 8;
-            int g = (c - 100 * U - 208 * V + 128) >> 8;
-            int b = (c + 516 * U + 128) >> 8;
-            rgb[3 * (j * w + i) + 0] = (unsigned char)(r < 0 ? 0 : r > 255 ? 255 : r);
-            rgb[3 * (j * w + i) + 1] = (unsigned char)(g < 0 ? 0 : g > 255 ? 255 : g);
-            rgb[3 * (j * w + i) + 2] = (unsigned char)(b < 0 ? 0 : b > 255 ? 255 : b);
+            int r = (c + 409 * V + FQA_YUV_OFF) >> 8;
+            int g = (c - 100 * U - 208 * V + FQA_YUV_OFF) >> 8;
+            int b = (c + 516 * U + FQA_YUV_OFF) >> 8;
+            rgb[FQA_CH * (j * w + i) + 0] = (unsigned char)(r < 0 ? 0 : r > FQA_MAX ? FQA_MAX : r);
+            rgb[FQA_CH * (j * w + i) + 1] = (unsigned char)(g < 0 ? 0 : g > FQA_MAX ? FQA_MAX : g);
+            rgb[FQA_CH * (j * w + i) + 2] = (unsigned char)(b < 0 ? 0 : b > FQA_MAX ? FQA_MAX : b);
         }
     }
 }
@@ -242,8 +248,8 @@ static void measure(const Frame *f, Report *rep, int closeup)
     int *rows = calloc((size_t)h, sizeof(int));
     for (int y = y0; y < y1; ++y)
         for (int x = 0; x < w; ++x) {
-            const unsigned char *p = f->rgb + 3 * (y * w + x);
-            if (p[0] > 232 && p[1] > 232 && p[2] > 232) { cap[y * w + x] = 1; rows[y]++; }
+            const unsigned char *p = f->rgb + FQA_CH * (y * w + x);
+            if (p[0] > FQA_WHITE_T && p[1] > FQA_WHITE_T && p[2] > FQA_WHITE_T) { cap[y * w + x] = 1; rows[y]++; }
         }
     int peak = -1, peak_n = 0;
     for (int y = y0; y < y1; ++y) if (rows[y] > peak_n) { peak_n = rows[y]; peak = y; }
@@ -296,7 +302,7 @@ static void measure(const Frame *f, Report *rep, int closeup)
         for (int y = cy0; y <= cy1; ++y)
             for (int x = cx0; x <= cx1; ++x) {
                 if ((x % 3) != 0) continue;
-                const unsigned char *p = f->rgb + 3 * (y * w + x);
+                const unsigned char *p = f->rgb + FQA_CH * (y * w + x);
                 int key = ((p[0] >> 2) << 12) | ((p[1] >> 2) << 6) | (p[2] >> 2);
                 if (!seen[key]) { seen[key] = 1; colours++; }
             }

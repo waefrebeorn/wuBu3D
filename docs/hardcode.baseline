@@ -185,7 +185,7 @@ tools/filmc_words.c 68
 tools/filmsay.c 48
 tools/fogab.c 46
 tools/font_sheet.c 27
-tools/frameqa.c 81
+tools/frameqa.c 62
 tools/gait_gate.c 32
 tools/gait_probe.c 3
 tools/glow_sheet.c 70
