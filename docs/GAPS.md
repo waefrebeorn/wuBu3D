@@ -222,16 +222,22 @@ freedom, subject, and the maker's own review. Deltas fired as gaps:
 | Sound target ≈ −14 LUFS integrated, small peak/quiet spread; X copy spec H264 CRF 17 ≤18 Mbps, AAC 256k | encode.sh loudnorm I=−13 ✓; but three encode scripts disagree (CRF 20/21, AAC 96/160/192k) | single encode spec for dailies; keep −13/−14 loudnorm. **BUILT 2026-12-07**: `tools/encode_spec.sh` is the one delivery spec (CRF17, maxrate 18M/bufsize 36M, AAC 256k, integrated −14.7 LUFS — this lane's measured shipped target inside the article's ±1 LUFS gate, enforced by the measured two-pass master chain); encode.sh/ship_film.sh/render_film.sh source it (render_film's single-pass dynamic loudnorm replaced by the master chain), master_audio.sh output at 256k. `encode_spec_gate` in `make check` fails on any deviating literal (it failed on the pre-unification tree with all 12 divergences listed, then passed) and on a spec nobody sources. Documented exceptions: ship_examples (repo-size clips) and mono voice previews |
 | Verify the GPU is really the GPU (6.4 s/frame CPU fallback vs 18 ms) | CPU renderer by design; WU_PROF phase timing exists | carried: measure the device you actually used, every run |
 
-## I. Blocking grammar — direct-file One Piece montage (2026-12-07, user-supplied)
+## I. Blocking grammar — direct-file whole-series recap (2026-12-07, user-supplied)
 
-Measured in full (`docs/research/BLOCKING.md`): 74 s, 848×624, 109 cuts (mean 0.68 s),
-every sampled cut a complete setup reset. The grammar: scale alternates ECU↔EWS with no
-gradual steps; height flips low/high for power vs geography; axis flips behind/front/profile
-every cut; fragment crops (eye-only, boots-only, torso-only) are the default in ≥50% of
-frames; foreground occlusion builds the depth layer; camera mostly static within a shot —
-energy is the cut plus subject movement through the lens axis; Dutch/rolled shots are rare
-energy markers; white/black/kanji flash frames punctuate blocks; location and name cards
-are staged text.
+Measured in full (`docs/research/BLOCKING.md`): 74 s, 848×624, **915 cuts at scene>0.15**
+(2,128 of 2,220 frames differ strongly from their predecessor — every frame a different
+moment). Correction to the first read the same day: sampled at 1 fps it looks like one
+opening; at full density it is the **entire series compressed** — concatenated saga
+openings in saga order (East Blue→Alabasta→Skypiea→Enies Lobby→Marineford→Punk
+Hazard→Dressrosa→Whole Cake→Wano/Gear 5), ~9.6 s per era block joined by ONE PIECE logo
+bumpers and white/black flash joins, ending hard on a roaring ECU with no end card. The
+grammar: scale alternates ECU↔EWS every cut; height flips low/high for power vs geography;
+axis flips behind/front/profile every cut; fragment crops (eye-only, boots-only, torso-only)
+are the default in ≥50% of frames, characters revealed piecewise across cuts; foreground
+occlusion builds the depth layer; camera mostly static within a shot — energy is the cut
+plus subject movement through the lens axis; Dutch/rolled shots are rare energy markers;
+name/location cards ride on the shot ("Dalton — King of the Cherry Blossom Kingdom",
+"Brulee's Mirror World", Gyaro/Macro/Tansui labels).
 
 | Device | This lane before | Fired |
 |---|---|---|
@@ -239,6 +245,7 @@ are staged text.
 | Flash transitions | glitch exists (fx), no white/black punctuation frame at cuts | **BUILT**: `flash` shot field (+white/−black, seconds at shot head, post-fade fill). Gate: flash frame mean 255.0 |
 | Foreground occluder staging | no FG placement from the shipped camera | **BUILT**: `fg_on` slab placed from the camera basis at the frame edge (two-sided draw — the cam basis is left-handed vs the slab matrix, measured: one-sided drew 0 px). Gate: 30,204 px, right 26% full height, straight edge |
 | Fragment/insert shot class | vis/subject doctrine holds the whole subject ≥80% in frame; no exempt fragment class | **open**: needs a `want` class that deliberately crops (eye/boots/torso fragments) with the gates taught to exempt it |
-| Location/name title cards | caption + nametag + HUD panel primitives exist; no shot-record location text | **open**: a `loc` string field through the titles device |
+| Location/name title cards | caption + nametag + HUD panel primitives exist; no shot-record location text | **open**: a `loc` string field through the titles device (evidence strengthened: name/location cards ride on introductions in nearly every era block) |
+| Era-block logo bumpers | no structural title card between blocks | **open**: circular-vignette ONE PIECE-style bumper as the recap join device (×6 measured) |
 | Cut-rate grammar | our films run 1.5–3 s dialogue coverage with reverse-angle continuations | by design for narrative dialogue; the montage devices above are the portable part |
 
