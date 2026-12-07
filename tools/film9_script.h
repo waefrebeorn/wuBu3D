@@ -76,6 +76,7 @@ const char *loc;    /* lower-third card "NAME|SUBTITLE" (toon_hud_loccard), NULL
 const char *bump;   /* logo bumper title text (circular vignette join), NULL = none */
     float bump_t0;      /* bumper start, shot-local seconds */
     float bump_dur;     /* bumper hold seconds (0 = 2.0) */
+float poster_on;  /* held-poster insert: card in the lead's hands (film_gag_poster) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

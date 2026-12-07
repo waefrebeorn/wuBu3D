@@ -79,11 +79,11 @@ extreme) bound the range.
 
 ## Backlog (the rest of the corpus)
 
-370 sampled frames, 2218 total. Built so far: batches 1–3 below (archetypes, roll/crowd/
-underwater/boots, cards). Still queued from the sheets: poster-in-hand insert (60.1 s —
-grasp + card), logo bumper joins (circular vignette ×6 — title device gap), crowd charge
-motion (massing stands idle today). Each batch: pick refs, author the shot through the
-devices above, render side by side, keep what passes by eye, gate the bands.
+370 sampled frames, 2218 total. Built: batches 1–6 (2026-12-07) — archetype fragments,
+roll/crowd/underwater/boots, surge, location/name cards, logo bumper, held poster. The
+queued backlog is cleared; what remains is refinement of documented deltas (portrait
+painting, fingertip-over-edge grasp, walk-cycle crowd legs). Each batch: pick refs, author
+the shot through the devices above, render side by side, keep what passes by eye, gate the bands.
 
 ## Batch 3 — location/name cards (2026-12-07)
 
@@ -135,3 +135,26 @@ midground car by shot end. B2 verdict upgraded PARTIAL → **PASS with note**: t
 reads; the crowd still stands (massing figures have sway/breathing, no walk-cycle legs —
 a cast-level gap, not a placement one). `crowd_gate` still passes (its renders sit early
 in their shots).
+
+## Batch 6 — held-poster insert (2026-12-07)
+
+Research: a hand insert is a legibility-first ECU on hand+object, typically faceless,
+framed tight with the prop cropped by the frame; wanted posters stack WANTED (largest,
+top) / DEAD OR ALIVE / framed portrait / name / REWARD (large, foot) inside a double border
+on aged paper (#F4E4C1 family).
+
+Device: `poster_on` field + `film_gag_poster` (painted tile: aged paper, double border,
+silhouette-plate portrait with hair/eyes/mouth cues) staged upright in the lead's cradled
+hands (P_CARRY), `WU_POSTER_TEST` override. E1 vs frame 1801 **PASS with notes**: poster
+fills ~95% tilted 12° (camera roll), cropped on all sides, headline/portrait/name/REWARD
+in frame — the half-cropped reward amount mirrors the ref's own bottom crop. Deltas: the
+portrait is a minimal icon plate against the ref's painted portrait, and the red fingertip
+over the front edge is absent (fingers sit behind the card; fingertip-over needs the grasp
+solver on a card collider).
+
+Gate (measured, predicate from sampled pixels — paper (255,255,166), plate (205,169,0)):
+fill .700 vs no-poster control .099; headline ink .307.
+
+**Corpus backlog cleared**: batches 1–6 built every queued archetype from the recap study
+(fragments, roll/flash/FG, crowd + charge, underwater, cards, bumper, poster). Remaining
+work is refinement of the noted deltas, not new devices.

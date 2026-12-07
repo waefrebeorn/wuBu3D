@@ -7,6 +7,7 @@
 #include "../src/wu_math.h"
 
 void film_gag_chart(Frame *f, Cam *cam, V3 pos, float yaw, float inches);
+void film_gag_poster(Frame *f, Cam *cam, V3 pos, float yaw);
 void film_gag_sign(Frame *f, Cam *cam, V3 pos, float yaw, int n);
 void film_gag_calendar(Frame *f, Cam *cam, V3 pos, float yaw);
 

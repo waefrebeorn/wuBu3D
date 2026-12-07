@@ -218,6 +218,19 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             }
         }
     }
+    /* HELD POSTER (poster_on field; WU_POSTER_TEST stages it): the wanted-poster hand insert —
+       card upright in the lead's cradled hands (P_CARRY), facing his forward. Frame it tight
+       (poster fills ~90% of frame, cropped) and it reads as the corpus device. */
+    {
+        float poster_on = sh->poster_on;
+        if (getenv("WU_POSTER_TEST")) poster_on = 1.0f;
+        if (poster_on > 0.5f) {
+            float sA = x->A ? x->A->s : 1.0f;
+            V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
+            V3 pp2 = v3(x->pa.x + fd.x * 0.34f * sA, x->pa.y + 1.04f * sA, x->pa.z + fd.z * 0.34f * sA);
+            film_gag_poster(x->f, &x->c, pp2, x->ayaw);
+        }
+    }
     /* RIG OVERLAY QC (WU_RIG_OVERLAY=1): joint dots + bone segments over the drawn cast, the
        Blender-viewport view the AutoPose demo leaves on. Pure debug surface: env-gated, drawn
        after the actors into the same deferred pass, never in a shipped frame. */

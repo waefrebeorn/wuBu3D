@@ -20,8 +20,8 @@
 
 static Mesh g_box, g_red;
 static int g_box_init = 0;
-static Tex g_chart, g_sign, g_cal;
-static uint8_t g_chart_px[256 * 1024 * 3], g_sign_px[256 * 192 * 3], g_cal_px[256 * 320 * 3];
+static Tex g_chart, g_sign, g_cal, g_poster;
+static uint8_t g_chart_px[256 * 1024 * 3], g_sign_px[256 * 192 * 3], g_cal_px[256 * 320 * 3], g_poster_px[256 * 336 * 3];
 static int g_sign_n = -1;
 static int g_gag_init = 0;
 
@@ -96,6 +96,54 @@ static void gg_init(void)
     text_face_to_buffer(g_cal_px, 256, 320, "THURSDAY", 0.82f, 21.0f, ink, out, 1);
     text_face_to_buffer(g_cal_px, 256, 320, "2026", 0.93f, 15.0f, ink, out, 1);
     g_cal.px = g_cal_px; g_cal.w = 256; g_cal.h = 320;
+    /* wanted-poster tile (parody batch 6 hand insert): researched layout — WANTED headline,
+       DEAD OR ALIVE under it, framed portrait centre, name, REWARD large at the foot, double
+       border on aged paper. The portrait is a flat silhouette plate (head + shoulders). */
+    gg_fill(g_poster_px, 256 * 336, 238, 222, 182);
+    for (int b = 0; b < 2; ++b) {
+        const int m0 = 6 + b * 7, m1 = 256 - 7 - b * 7, t0 = 6 + b * 7, t1 = 336 - 7 - b * 7;
+        for (int x = m0; x < m1; ++x)
+            for (int t = 0; t < 3; ++t) {
+                uint8_t *p0 = g_poster_px + ((size_t)(t0 + t) * 256 + x) * 3;
+                uint8_t *p1 = g_poster_px + ((size_t)(t1 - t) * 256 + x) * 3;
+                p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
+            }
+        for (int y = t0; y < t1; ++y)
+            for (int t = 0; t < 3; ++t) {
+                uint8_t *p0 = g_poster_px + ((size_t)y * 256 + m0 + t) * 3;
+                uint8_t *p1 = g_poster_px + ((size_t)y * 256 + m1 - 1 - t) * 3;
+                p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
+            }
+    }
+    const uint8_t paper[3] = { 238, 222, 182 };
+    text_face_to_buffer(g_poster_px, 256, 336, "WANTED", 0.095f, 42.0f, ink, paper, 2);
+    text_face_to_buffer(g_poster_px, 256, 336, "DEAD OR ALIVE", 0.215f, 17.0f, ink, paper, 1);
+    for (int y = 128; y < 228; ++y)          /* portrait box: sepia plate, ink frame */
+        for (int x = 62; x < 194; ++x) {
+            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            const int edge = (x < 66 || x >= 190 || y < 132 || y >= 224);
+            if (edge) { pp[0] = 40; pp[1] = 36; pp[2] = 30; }
+            else { pp[0] = 150; pp[1] = 130; pp[2] = 102; }
+        }
+    for (int y = 196; y < 224; ++y)          /* shoulders */
+        for (int x = 82; x < 174; ++x) {
+            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            pp[0] = 110; pp[1] = 92; pp[2] = 74;
+        }
+    for (int y = 140; y < 196; ++y) {        /* hair cap + simple face cues so the plate reads as a portrait */
+        for (int x = 100; x < 156; ++x) {
+            const float dx = (float)x - 128.0f, dy = (float)y - 168.0f;
+            const float d2 = dx * dx + dy * dy;
+            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            if (d2 < 26.0f * 26.0f && dy < -6.0f) { pp[0] = 74; pp[1] = 58; pp[2] = 44; }
+            if ((x >= 114 && x < 122 && y >= 168 && y < 172) || (x >= 134 && x < 142 && y >= 168 && y < 172)) { pp[0] = 30; pp[1] = 26; pp[2] = 22; }
+            if (x >= 120 && x < 136 && y >= 182 && y < 186) { pp[0] = 52; pp[1] = 40; pp[2] = 34; }
+        }
+    }
+    text_face_to_buffer(g_poster_px, 256, 336, "THE CAPTAIN", 0.745f, 23.0f, ink, paper, 1);
+    text_face_to_buffer(g_poster_px, 256, 336, "REWARD", 0.835f, 18.0f, ink, paper, 1);
+    text_face_to_buffer(g_poster_px, 256, 336, "10,000,000", 0.915f, 27.0f, ink, paper, 2);
+    g_poster.px = g_poster_px; g_poster.w = 256; g_poster.h = 336;
 }
 
 static void gg_card(Frame *f, Cam *cam, const Tex *t, V3 pos, float yaw, float w, float h, float back_r, float back_g, float back_b)
@@ -138,6 +186,12 @@ void film_gag_chart(Frame *f, Cam *cam, V3 pos, float yaw, float inches)
         (void)inches;
         draw_mesh_deferred(f, cam, &g_red, m, 0);
     }
+}
+
+void film_gag_poster(Frame *f, Cam *cam, V3 pos, float yaw)
+{
+    gg_init();
+    gg_card(f, cam, &g_poster, pos, yaw, 0.44f, 0.58f, 0, 0, 0);
 }
 
 void film_gag_sign(Frame *f, Cam *cam, V3 pos, float yaw, int n)
