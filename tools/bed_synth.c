@@ -23,6 +23,10 @@
 
 #define SR      48000
 #define DUR     40.0
+/* Shared synth constants (values unchanged): cents per octave for every detune
+   conversion, and the drone layer's voice count. */
+#define CENTS_PER_OCTAVE 1200.0
+#define DRONE_NOTES      4
 #define PI      3.14159265358979323846
 #define TAU     (2.0 * PI)
 
@@ -115,7 +119,7 @@ static double gate(double tr, double a, double b, double c, double d)
 
 /* ---------------------------------------------------------------- state */
 typedef struct {
-    double drone_ph[4][2];          /* per note, two detuned saws */
+    double drone_ph[DRONE_NOTES][2];          /* per note, two detuned saws */
     double drone_lp;
     double riser_ph[6];
     double lpz;
@@ -131,8 +135,8 @@ typedef struct {
 static void sub_layer(double t, double *l, double *r, State *s)
 {
     double f = 41.20;
-    double a = sin(TAU * f * exp2(4.0/1200.0) * t);
-    double b = sin(TAU * f * exp2(-4.0/1200.0) * t);
+    double a = sin(TAU * f * exp2(4.0/CENTS_PER_OCTAVE) * t);
+    double b = sin(TAU * f * exp2(-4.0/CENTS_PER_OCTAVE) * t);
     double e2 = sin(TAU * 2.0*f * t);
     double am = 1.0 + 0.12 * sin(TAU * 0.035 * t);
     double v = (0.5*(a+b) + db2lin(-9.0)*e2) * am;
@@ -146,9 +150,9 @@ static void sub_layer(double t, double *l, double *r, State *s)
 }
 
 /* L2 DRONE: E minor with an F natural friction tone; two saws per note at +-7 cents, LP 620 swept +-180 Hz at 0.045 Hz. */
-static const double drone_hz[4] = { 82.41, 98.00, 123.47, 87.31 };
-static const double drone_gain[4] = { 1.0, 0.72, 0.55, 0.30 };
-static const double drone_pan[4]  = { -0.35, 0.30, 0.45, -0.20 };
+static const double drone_hz[DRONE_NOTES] = { 82.41, 98.00, 123.47, 87.31 };
+static const double drone_gain[DRONE_NOTES] = { 1.0, 0.72, 0.55, 0.30 };
+static const double drone_pan[DRONE_NOTES]  = { -0.35, 0.30, 0.45, -0.20 };
 
 static void drone_layer(double t, double *l, double *r, State *s)
 {
@@ -156,10 +160,10 @@ static void drone_layer(double t, double *l, double *r, State *s)
     double c = lp1_coef(cut);
     double accL = 0.0, accR = 0.0;
 
-    for (int n = 0; n < 4; n++) {
+    for (int n = 0; n < DRONE_NOTES; n++) {
         double f = drone_hz[n];
-        double v = saw(&s->drone_ph[n][0], f * exp2( 7.0/1200.0))
-                 + saw(&s->drone_ph[n][1], f * exp2(-7.0/1200.0));
+        double v = saw(&s->drone_ph[n][0], f * exp2( 7.0/CENTS_PER_OCTAVE))
+                 + saw(&s->drone_ph[n][1], f * exp2(-7.0/CENTS_PER_OCTAVE));
         v *= 0.5 * drone_gain[n];
 
         s->drone_lp += c * (v - s->drone_lp);

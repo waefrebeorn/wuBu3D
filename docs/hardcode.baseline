@@ -118,7 +118,7 @@ tools/abi_probe.c 7
 tools/alloccheck.c 9
 tools/aoab.c 38
 tools/audio_rms.c 17
-tools/bed_synth.c 215
+tools/bed_synth.c 210
 tools/capprobe.c 27
 tools/capscan.c 12
 tools/card_sheet.c 85
