@@ -31,6 +31,7 @@ int g_pass = 0, g_fail = 0;
 #define SHEET_TILE_W    512    /* counter tile width */
 #define SHEET_TILE_H    256    /* counter tile height */
 #define SHEET_CH        3      /* RGB channel stride */
+#define SHEET_PI      3.14159265f /* synth tone phase (hum + tick) */
 #define SHEET_NSAMPLES  96000  /* 2.0 s at 48 kHz: 48 frames at 24 fps */
 #define SHEET_NTICK     2400   /* tick sound length (50 ms) */
 
@@ -103,11 +104,11 @@ int main(int argc, char **argv)
     static int16_t hum[SHEET_NSAMPLES], tick[SHEET_NTICK];
     for (int i = 0; i < total; ++i) {
         float t = (float)i / (float)rate;
-        hum[i] = audio_to_i16(0.10f * sinf(2.0f * 3.14159265f * 110.0f * t));
+        hum[i] = audio_to_i16(0.10f * sinf(2.0f * SHEET_PI * 110.0f * t));
     }
     for (int i = 0; i < SHEET_NTICK; ++i) {
         float t = (float)i / (float)rate;
-        tick[i] = audio_to_i16(0.45f * expf(-(float)i / 420.0f) * sinf(2.0f * 3.14159265f * 1800.0f * t));
+        tick[i] = audio_to_i16(0.45f * expf(-(float)i / 420.0f) * sinf(2.0f * SHEET_PI * 1800.0f * t));
     }
     Wav humw = { hum, total, 1, rate }, tickw = { tick, SHEET_NTICK, 1, rate };
     WuMix *mx = mix_new(rate);
