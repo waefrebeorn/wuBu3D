@@ -6,6 +6,9 @@
    stride). The render mode draws the five beats the one-sentence film needs: stand, walk stride, carried,
    lying still, head down to lick. */
 #include "film_dog.h"
+
+/* Phase-sweep turn (both pose sweeps; value unchanged). */
+#define DP_TAU 6.2831853f
 #include "film_finish.h"
 
 #include "../src/wu_camera.h"
@@ -44,7 +47,7 @@ static int run_check(void)
     walk.speed = 1.0f;
     float support_min = 1e30f, deepest = 1e30f, highest = -1e30f;
     for (int i = 0; i < 64; ++i) {
-        walk.phase = (float)i / 64.0f * 6.2831853f;
+        walk.phase = (float)i / 64.0f * DP_TAU;
         float cycle_min = 1e30f;
         for (int leg = 0; leg < 4; ++leg) {
             float y = dog_paw_y(&walk, leg);
@@ -72,7 +75,7 @@ static int run_check(void)
     carry.carry = 1.0f;
     float carry_max_dev = 0.0f;
     for (int i = 0; i < 32; ++i) {
-        carry.phase = (float)i / 32.0f * 6.2831853f;
+        carry.phase = (float)i / 32.0f * DP_TAU;
         for (int leg = 0; leg < 4; ++leg) {
             float d = fabsf(dog_paw_y(&carry, leg));
             if (d > carry_max_dev) carry_max_dev = d;
