@@ -9,6 +9,12 @@
    should cover, and anything left over is sky instead of nothing. */
 #include "toon_sky.h"
 
+/* Sky band constants (values unchanged): the horizon fraction must agree between the
+   row count and both builders or the cache and the paint disagree. */
+#define SKY_HORIZON_F  0.66f  /* sky band height as a fraction of frame height */
+#define SKY_CH         3      /* RGB channel stride */
+#define SKY_SMOOTH     3.0f   /* smoothstep coefficient (3 - 2x) */
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,8 +28,8 @@ static float sky_hash(float x, float y)
 static float sky_noise(float x, float y)
 {
     float ix = floorf(x), iy = floorf(y), fx = x - ix, fy = y - iy;
-    fx = fx * fx * (3.0f - 2.0f * fx);
-    fy = fy * fy * (3.0f - 2.0f * fy);
+    fx = fx * fx * (SKY_SMOOTH - 2.0f * fx);
+    fy = fy * fy * (SKY_SMOOTH - 2.0f * fy);
     float a = sky_hash(ix, iy), b = sky_hash(ix + 1, iy), c = sky_hash(ix, iy + 1), d = sky_hash(ix + 1, iy + 1);
     return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
 }
@@ -45,7 +51,7 @@ static int g_sky_night = -1;
 
 static void sky_build_night(int w, int rows, int h)
 {
-    const float horizon = (float)h * 0.66f;
+    const float horizon = (float)h * SKY_HORIZON_F;
     for (int y = 0; y < rows; ++y) {
         float v = (float)y / horizon;
         float r = 6.0f + 26.0f * powf(v, 1.6f);
@@ -59,7 +65,7 @@ static void sky_build_night(int w, int rows, int h)
                 else if (sx > 0.9930f) st = 0.45f;
                 st *= 1.0f - v * 0.55f;
             }
-            unsigned char *px = g_sky_buf + (y * w + x) * 3;
+            unsigned char *px = g_sky_buf + (y * w + x) * SKY_CH;
             px[0] = (unsigned char)(r + (226.0f - r) * st);
             px[1] = (unsigned char)(g + (232.0f - g) * st);
             px[2] = (unsigned char)(b + (245.0f - b) * st);
@@ -69,7 +75,7 @@ static void sky_build_night(int w, int rows, int h)
 
 static void sky_build(int w, int rows, int h)
 {
-    const float horizon = (float)h * 0.66f;
+    const float horizon = (float)h * SKY_HORIZON_F;
     for (int y = 0; y < rows; ++y) {
         float v = (float)y / horizon;
         float r = 74.0f + (206.0f - 74.0f) * powf(v, 0.80f);
@@ -86,7 +92,7 @@ static void sky_build(int w, int rows, int h)
                 if (n > 1.0f) n = 1.0f;
                 n *= 1.0f - v * 0.85f;
             }
-            unsigned char *px = g_sky_buf + (y * w + x) * 3;
+            unsigned char *px = g_sky_buf + (y * w + x) * SKY_CH;
             px[0] = (unsigned char)(r + (252.0f - r) * n);
             px[1] = (unsigned char)(g + (253.0f - g) * n);
             px[2] = (unsigned char)(b + (255.0f - b) * n);
@@ -98,17 +104,17 @@ void toon_sky_paint_night(Frame *f, float t, int night)
 {
     (void)t;
     if (!f || !f->w || !f->h) return;
-    int rows = (int)((float)f->h * 0.66f + 0.5f);
+    int rows = (int)((float)f->h * SKY_HORIZON_F + 0.5f);
     if (!g_sky_buf || g_sky_w != f->w || g_sky_rows != rows || g_sky_night != night) {
         free(g_sky_buf);
-        g_sky_buf = malloc((size_t)f->w * (size_t)rows * 3);
+        g_sky_buf = malloc((size_t)f->w * (size_t)rows * SKY_CH);
         if (!g_sky_buf) { g_sky_w = g_sky_rows = 0; return; }
         g_sky_w = f->w; g_sky_rows = rows; g_sky_night = night;
         if (night) sky_build_night(f->w, rows, f->h);
         else sky_build(f->w, rows, f->h);
     }
     for (int y = 0; y < rows; ++y)
-        memcpy(f->rgb + (size_t)y * f->w * 3, g_sky_buf + (size_t)y * f->w * 3, (size_t)f->w * 3);
+        memcpy(f->rgb + (size_t)y * f->w * SKY_CH, g_sky_buf + (size_t)y * f->w * SKY_CH, (size_t)f->w * SKY_CH);
 }
 
 void toon_sky_paint(Frame *f, float t) { toon_sky_paint_night(f, t, 0); }
