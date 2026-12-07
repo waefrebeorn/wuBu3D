@@ -16,6 +16,13 @@
 int g_labels;
 int g_planar_shadow = 1;
 
+/* Object anchors shared by the gate rects and the close-up cameras (values unchanged):
+   moving the poster/clock means updating both the measured rect and the close-up aim. */
+#define CRP_POSTER_X   3.35f
+#define CRP_POSTER_Y   1.62f
+#define CRP_CLOCK_Y    2.62f
+#define CRP_CLOSE_FOV  40.0f
+
 static void probe_write_ppm(const Frame *f, const char *path)
 {
     FILE *fp = fopen(path, "wb");
@@ -93,8 +100,8 @@ static int run(int check_only)
     int fails = 0;
     int bx0, by0, bx1, by1, px0, py0, px1, py1, cx0, cy0, cx1, cy1;
     rect_px(&cam, v3(0, 1.47f, -8.90f), 4.3f, 1.45f, W, H, &bx0, &by0, &bx1, &by1);
-    rect_px(&cam, v3(3.35f, 1.62f, -8.88f), 0.72f, 1.08f, W, H, &px0, &py0, &px1, &py1);
-    rect_px(&cam, v3(0, 2.62f, -8.88f), 0.58f, 0.58f, W, H, &cx0, &cy0, &cx1, &cy1);
+    rect_px(&cam, v3(CRP_POSTER_X, CRP_POSTER_Y, -8.88f), 0.72f, 1.08f, W, H, &px0, &py0, &px1, &py1);
+    rect_px(&cam, v3(0, CRP_CLOCK_Y, -8.88f), 0.58f, 0.58f, W, H, &cx0, &cy0, &cx1, &cy1);
     int chalk = count_px(f, bx0, by0, bx1, by1, PX_WHITE);
     int ink = count_px(f, px0, py0, px1, py1, PX_DARK);
     int face = count_px(f, cx0, cy0, cx1, cy1, PX_LIGHT);
@@ -109,10 +116,10 @@ static int run(int check_only)
 
     if (!check_only) {
         probe_write_ppm(f, "classroom.ppm");
-        Cam cam2 = cam_make(v3(3.35f, 1.62f, -6.3f), v3(3.35f, 1.55f, -8.9f), 40.0f, W, H);
+        Cam cam2 = cam_make(v3(CRP_POSTER_X, CRP_POSTER_Y, -6.3f), v3(CRP_POSTER_X, 1.55f, -8.9f), CRP_CLOSE_FOV, W, H);
         Frame *f2 = render(s, &shot, &cam2, W, H);
         if (f2) { probe_write_ppm(f2, "classroom_poster.ppm"); frame_release(f2); free(f2); }
-        Cam cam3 = cam_make(v3(0.0f, 2.62f, -6.9f), v3(0.0f, 2.55f, -8.9f), 40.0f, W, H);
+        Cam cam3 = cam_make(v3(0.0f, CRP_CLOCK_Y, -6.9f), v3(0.0f, 2.55f, -8.9f), CRP_CLOSE_FOV, W, H);
         Frame *f3 = render(s, &shot, &cam3, W, H);
         if (f3) { probe_write_ppm(f3, "classroom_clock.ppm"); frame_release(f3); free(f3); }
     }

@@ -124,7 +124,7 @@ tools/capscan.c 12
 tools/card_sheet.c 68
 tools/cast_place_probe.c 12
 tools/chanmean.c 8
-tools/classroom_probe.c 67
+tools/classroom_probe.c 58
 tools/cmp_stream.c 26
 tools/cmp_y4m.c 16
 tools/coverage.c 18
