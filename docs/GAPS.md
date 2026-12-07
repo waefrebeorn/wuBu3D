@@ -368,10 +368,14 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   skip (printed unconditionally now; was hidden behind WU_RF_DEBUG).
   The ayaw1 head-turn interpolation is now also carried in rq and applied
   at each probe sample's u (hold 0.34, smoothstep over 0.30, as in stage).
-- `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
-  frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
-  392 shot 5 stages cast and shows none; more beyond the timeout). Same
-  staging/solver family; the gate also exceeds a 590 s window on this box.
+- `vis_gate` why FIXED this sweep: descent, aim and ladder targeted the
+  actor's STATIC start mark (sh->ax) while the camera travelled with his walk,
+  so at u=1 the lens aimed behind him (why shot 4 frame 340: 0.21; shot 5
+  frame 392: SUBJECT NOT IN FRAME). All three now target the current lerped
+  position (loop + probe mirrors); shot 4 frame 340 -> 0.87, shot 5 frame 392
+  -> 0.95, why vis_gate PASS (worst median 0.775), subject_gate still PASS,
+  det/regress PASS (twobit frames unchanged). Other films' vis verdicts not
+  run this sweep; the full gate exceeds a 590 s window on this box.
 - Fixed this sweep (all verified by their own gates): `pedantic` (const
   cam_view/cam_project + an include comment whose embedded `*/` ended it early),
   `headers` (wu_film_local.h missing `#include "wu_film.h"`), `include_check`
