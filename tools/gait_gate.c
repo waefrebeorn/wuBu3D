@@ -28,6 +28,9 @@
 
 #define W 240
 #define H 360
+#define GG_MM 1000.0f /* metres to millimetres for the reported misses */
+#define GG_RAD2DEG 57.2958f /* knee-angle report conversion */
+#define GG_CAM_Z 0.32f /* eye and look z agree: level side camera */
 #define NS 96
 #define PHASES 6
 
@@ -103,12 +106,12 @@ int main(void)
     }
     float drift[2], float_mm[2];
     for (int s = 0; s < 2; ++s) {
-        drift[s] = (zmax[s] - zmin[s]) * 1000.0f;
-        float_mm[s] = (ymax[s] - ymin[s]) * 1000.0f;
+        drift[s] = (zmax[s] - zmin[s]) * GG_MM;
+        float_mm[s] = (ymax[s] - ymin[s]) * GG_MM;
     }
     printf("gait_gate: %d frames over two cycles: knee %.1f..%.1f deg, body drop %.3f..%.3f m, worst ankle miss %.4f mm, %d off-reach frames\n",
-           NS2 + 1, (double)(knee_lo * 57.2958f), (double)(knee_hi * 57.2958f), (double)drop_lo, (double)drop_hi,
-           (double)(miss_max * 1000.0f), offreach);
+           NS2 + 1, (double)(knee_lo * GG_RAD2DEG), (double)(knee_hi * GG_RAD2DEG), (double)drop_lo, (double)drop_hi,
+           (double)(miss_max * GG_MM), offreach);
     printf("gait_gate: planted foot drift over %ld/%ld stance samples: %.1f mm L, %.1f mm R; foot leaves the ground by %.1f / %.1f mm%s\n",
            (long)stance_n[0], (long)stance_n[1], (double)drift[0], (double)drift[1],
            (double)float_mm[0], (double)float_mm[1],
@@ -144,7 +147,7 @@ int main(void)
     {
         Frame f;
         if (!frame_alloc(&f, W, H, 1)) { printf("gait_gate: no frame\n"); cast_free(c); return 1; }
-        Cam cam = cam_make(v3(3.2f, 1.10f, 0.32f), v3(0.0f, 0.85f, 0.32f), 50.0f, W, H);
+        Cam cam = cam_make(v3(3.2f, 1.10f, GG_CAM_Z), v3(0.0f, 0.85f, GG_CAM_Z), 50.0f, W, H);
         unsigned hh = 2166136261u;
         long px[PHASES];
         int top[PHASES], bot[PHASES];
