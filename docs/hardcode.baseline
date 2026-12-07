@@ -20,7 +20,7 @@ src/wu_dsp.c 35
 src/wu_exr.c 51
 src/wu_frame.c 18
 src/wu_glow.c 12
-src/wu_grab.c 7
+src/wu_grab.c 5
 src/wu_grade.c 12
 src/wu_ik.c 5
 src/wu_ink.c 11
@@ -33,7 +33,7 @@ src/wu_mask.c 1
 src/wu_mesh.c 10
 src/wu_mesh_io.c 12
 src/wu_mesh_op.c 16
-src/wu_mesh_prim.c 44
+src/wu_mesh_prim.c 42
 src/wu_mix.c 1
 src/wu_nav.c 4
 src/wu_particles.c 8
@@ -46,7 +46,7 @@ src/wu_render.c 92
 src/wu_scatter.c 2
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
-src/wu_shade.c 41
+src/wu_shade.c 36
 src/wu_shadow.c 16
 src/wu_sheet.c 2
 src/wu_shutter.c 2

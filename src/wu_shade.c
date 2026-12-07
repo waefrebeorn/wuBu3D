@@ -31,6 +31,8 @@
 #define SHADE_EXP_RANGE  8.0f    /* LUT covers t in [0, SHADE_EXP_RANGE] */
 #define SHADE_CHMAX      255.0f  /* 8-bit channel maximum (rim/fog/hdr scale) */
 #define SHADE_CH         3       /* RGB stride in the shading writeback */
+#define SHADE_EPS_SQ   1e-12f /* squared-length guards (rsqrt inputs) */
+#define SHADE_EPS_DEN  1e-6f /* GGX denominator guard */
 
 /* Does a fogged pixel run the inline exp core, or call the public entry twice (the pre-item-12 shape)? The shipped
    build is 1; 0 is the suite's negative control, because a gate about what the hot path skips has to be able to
@@ -341,7 +343,7 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         if (inten <= 0.0f) continue;
         V3 d = vsub(f->lights[l], wp);
         float d2 = vdot(d, d);
-        if (d2 < 1e-12f) continue;
+        if (d2 < SHADE_EPS_SQ) continue;
         /* dot(n,d)/sqrt(d2) IS dot(n,d)*rsqrt(d2). The sqrt and the divide that followed it were two of the most
            expensive instructions in the frame, repeated eight times per pixel, and both were only ever used to
            produce a normalised dot product. The 1e-6 guard moves to the squared length where it belongs. */
@@ -364,10 +366,10 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            it is byte-identical to the build before this existed. */
         if (f->spec_gain > 0.0f) {
             V3 vd2 = vsub(cam->eye, wp);
-            float vinv = wu_rsqrt(vdot(vd2, vd2) + 1e-12f);
+            float vinv = wu_rsqrt(vdot(vd2, vd2) + SHADE_EPS_SQ);
             V3 v = vmul(vd2, vinv);
             V3 h = vadd(vmul(d, 1.0f / dist), v);
-            h = vmul(h, wu_rsqrt(vdot(h, h) + 1e-12f));
+            h = vmul(h, wu_rsqrt(vdot(h, h) + SHADE_EPS_SQ));
             float ndoth = vdot(nrm, h);
             float ndotv = vdot(nrm, v);
             if (ndoth > 0.0f && ndotv > 0.0f) {
@@ -380,8 +382,8 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
                 float ndv = ndotv < 0.12f ? 0.12f : ndotv;
                 float fr = brdf_fresnel(ndv, 0.04f);
                 float spec = f->ldir[l]
-                    ? dd * fr / (4.0f * ndv + 1e-6f) * inten * f->spec_gain
-                    : dd * fr / (4.0f * ndv + 1e-6f) * inten / (1.0f + d2) * f->spec_gain;
+                    ? dd * fr / (4.0f * ndv + SHADE_EPS_DEN) * inten * f->spec_gain
+                    : dd * fr / (4.0f * ndv + SHADE_EPS_DEN) * inten / (1.0f + d2) * f->spec_gain;
                 sr += spec * f->lcol[l].x;
                 sg += spec * f->lcol[l].y;
                 sb += spec * f->lcol[l].z;

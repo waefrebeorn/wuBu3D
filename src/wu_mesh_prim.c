@@ -12,6 +12,7 @@
 
 /* Loft + rbox limits (values unchanged). */
 #define MESH_LOFT_SIDES_MIN 6
+#define MP_EPS_LEN 1e-7f /* degenerate-length guards (loft normal + weld) */
 #define MESH_LOFT_SIDES_MAX 64
 #define MESH_LOFT_RINGS_MIN 2
 #define MESH_LOFT_RINGS_MAX 32
@@ -300,7 +301,7 @@ void mk_rbox(Mesh *m, V3 c, V3 half, float rad, int seg, uint8_t r, uint8_t g, u
                     }
                     d.x = po.x - pi.x; d.y = po.y - pi.y; d.z = po.z - pi.z;
                     float L = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-                    if (L > 1e-7f) {
+                    if (L > MP_EPS_LEN) {
                         q[k].x = pi.x + rad * d.x / L;
                         q[k].y = pi.y + rad * d.y / L;
                         q[k].z = pi.z + rad * d.z / L;
@@ -312,7 +313,7 @@ void mk_rbox(Mesh *m, V3 c, V3 half, float rad, int seg, uint8_t r, uint8_t g, u
                 }
                 V3 n = {acc[0], acc[1], acc[2]};
                 float nl = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
-                if (nl > 1e-7f) { n.x /= nl; n.y /= nl; n.z /= nl; }
+                if (nl > MP_EPS_LEN) { n.x /= nl; n.y /= nl; n.z /= nl; }
                 else { n = (V3){0, 0, 1}; }
                 mesh_push(m, quad_make(q[0], q[1], q[2], q[3], n, r, g, b));
             }

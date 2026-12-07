@@ -7,6 +7,7 @@
 #define GRAB_TX 3
 #define GRAB_TY 7
 #define GRAB_TZ 11
+#define GRAB_EPS_LEN 1e-6f /* degenerate-length guard (approach + pair distance) */
 
 /* Gauss-Jordan on the 3x3 block, with the translation solved after it: a 4x4 inverse where the bottom row
    is known to be (0,0,0,1) is cheaper and has one failure mode instead of three. */
@@ -67,7 +68,7 @@ float grab_place_on(const V3 *pts, int n, float surface_y)
 V3 grab_target(V3 obj, V3 approach, float standoff)
 {
     float l = vlen(approach);
-    if (l < 1e-6f) return obj;
+    if (l < GRAB_EPS_LEN) return obj;
     return vadd(obj, vmul(approach, standoff / l));
 }
 
@@ -85,7 +86,7 @@ float grab_rigidity(const V3 *a, const V3 *b, int n)
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j) {
             float da = vlen(vsub(a[i], a[j])), db = vlen(vsub(b[i], b[j]));
-            if (da > 1e-6f) { sum += db / da; cnt++; }
+            if (da > GRAB_EPS_LEN) { sum += db / da; cnt++; }
         }
     return cnt ? sum / (float)cnt : 0.0f;
 }
