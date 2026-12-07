@@ -326,7 +326,10 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
     /* WU_RIGLIGHT prints the rig that is about to be summed, because the per-shot key/fill/rim columns in the DOCUMENT are
        dead for this set - proven by three edits and three byte-identical frames - so the numbers that actually arrive here
        are built somewhere else and there is no way to normalise a rig you cannot see. */
-    if (getenv("WU_RIGLIGHT")) {
+    {
+        static int riglight = -1;   /* resolved once: getenv per pixel (~518k/frame) was pure overhead on a debug print */
+        if (riglight < 0) riglight = getenv("WU_RIGLIGHT") ? 1 : 0;
+        if (riglight) {
         float sum = 0.0f;
         for (int l = 0; l < 8; ++l) {
             sum += f->lint[l] * (f->lcol[l].x > f->lcol[l].y ? (f->lcol[l].x > f->lcol[l].z ? f->lcol[l].x : f->lcol[l].z)
@@ -336,6 +339,7 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
                         (double)f->lcol[l].x, (double)f->lcol[l].y, (double)f->lcol[l].z, f->ldir[l]);
         }
         fprintf(stderr, "rig total %.3f\n", (double)sum);
+        }
     }
     float sr = 0.09f, sg = 0.09f, sb = 0.09f;
     for (int l = 0; l < 8; ++l) {
