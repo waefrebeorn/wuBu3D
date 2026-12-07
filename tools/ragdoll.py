@@ -8,6 +8,10 @@ metric — max deviation from rest, as a fraction.
     ragdoll.step(...)   reuse the verlet core in cloth.c
     ragdoll.bones()     the joint graph, in rest pose
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -15,7 +19,7 @@ import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
 
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/libcloth.so")
+_lib = ctypes.CDLL(str(BOX / "libcloth.so"))
 _lib.wubu_cloth_step.argtypes = [_P, _I, _P, _P, _P, _I, _F, _F, _F, _F, _F, _I, _F, _I]
 _lib.wubu_cloth_stretch.argtypes = [_P, _P, _P, _P, _I]
 _lib.wubu_cloth_stretch.restype = _F

@@ -3,8 +3,12 @@
 Renders the raw colour pass from the C11 rasteriser — no grade, no bloom, no film
 treatment. If the silhouette does not read here, it will not read on screen either.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import json, pathlib, subprocess, sys
-sys.path.insert(0, "/opt/data/work/wubu3d")
+sys.path.insert(0, str(BOX))
 import wubu3d as W
 
 spec = {
@@ -25,10 +29,10 @@ spec = {
 }
 spec = W.load_spec_from_dict(spec) if hasattr(W, "load_spec_from_dict") else spec
 spec.setdefault("frames", 1)
-pathlib.Path("/opt/data/work/wubu3d/specs/sheet.json").write_text(json.dumps(spec, indent=1))
+pathlib.Path(str(BOX / "specs/sheet.json")).write_text(json.dumps(spec, indent=1))
 
 data = W.build_raster_scene(spec, 1)
-out = pathlib.Path("/opt/data/work/wubu3d/out/sheet")
+out = pathlib.Path(str(BOX / "out/sheet"))
 out.mkdir(parents=True, exist_ok=True)
 r = subprocess.run([str(W.RASTER_BIN), str(out) + "/"], input=data, capture_output=True)
 print(r.stderr.decode().strip()[-200:])

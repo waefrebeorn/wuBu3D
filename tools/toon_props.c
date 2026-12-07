@@ -257,6 +257,40 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         m.m[4] = sd.y * 0.95f * sA; m.m[5] = Hh;     m.m[6] = fd.y * 0.40f * sA; m.m[7] = ctr.y;
         m.m[8] = sd.z * 0.95f * sA; m.m[9] = 0;      m.m[10] = fd.z * 0.40f * sA; m.m[11] = ctr.z;
         draw_mesh_deferred(x->f, &x->c, &ledge, m, 0);
+        /* FUR-CUFF BOOTS (batch 10): dark boot boxes over the sneakers at the sole FK points,
+           cream cuff boxes at the ankles — the ref's toes-down fur boots (frame 158). Soles are
+           the code-added FK bones (15/16), the one joint print that is pose-true. */
+        {
+            static Mesh bootm, cuffm;
+            static int boot_init = 0;
+            if (!boot_init) {
+                mesh_init(&bootm); mk_rbox(&bootm, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.01f, 2, 42, 40, 38);
+                mesh_init(&cuffm); mk_rbox(&cuffm, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.02f, 2, 242, 240, 232);
+                boot_init = 1;
+            }
+            /* Placement is by DRAWN geometry, not FK: measured (bootdbg) that the FK ankle/sole
+               sit at ledge-top height (y=1.18) while the drawn shin+shoe hang ~0.45 below it —
+               the drawn tip is at pa.y-0.06, just in front of the ledge face. P_SIT is a static
+               pose, so pa-relative staging is exact (same measured-staging lesson as the poster). */
+            for (int sd2 = 0; sd2 < 2; ++sd2) {
+                const float side = sd2 ? 1.0f : -1.0f;
+                V3 sw2 = v3(x->pa.x + sd.x * 0.19f * sA * side + fd.x * 0.44f * sA,
+                            x->pa.y - 0.06f * sA,
+                            x->pa.z + sd.z * 0.19f * sA * side + fd.z * 0.44f * sA);
+                V3 aw2 = v3(sw2.x, sw2.y + 0.20f * sA, sw2.z);
+                M4 mb = m4_identity();
+                mb.m[0] = sd.x * 0.15f * sA; mb.m[1] = 0; mb.m[2] = fd.x * 0.26f * sA;
+                mb.m[3] = sw2.x; mb.m[4] = 0; mb.m[5] = 0.17f * sA; mb.m[6] = fd.y * 0.26f * sA;
+                mb.m[7] = sw2.y + 0.07f * sA;
+                mb.m[8] = sd.z * 0.15f * sA; mb.m[9] = 0; mb.m[10] = fd.z * 0.26f * sA;
+                mb.m[11] = sw2.z;
+                draw_mesh_deferred(x->f, &x->c, &bootm, mb, 0);
+                M4 mc = mb;
+                mc.m[0] = sd.x * 0.19f * sA; mc.m[5] = 0.11f * sA; mc.m[8] = sd.z * 0.19f * sA;
+                mc.m[3] = aw2.x; mc.m[7] = aw2.y + 0.04f * sA; mc.m[11] = aw2.z;
+                draw_mesh_deferred(x->f, &x->c, &cuffm, mc, 0);
+            }
+        }
     }
     /* HELD POSTER (poster_on field; WU_POSTER_TEST stages it): the wanted-poster hand insert —
        card upright in the lead's cradled hands (P_CARRY), facing his forward. Frame it tight

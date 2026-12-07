@@ -15,6 +15,10 @@ chain back instead of taking the row on faith.
 
     python3 tools/lilypad.py --sellers 40 --keywords 25
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import argparse
 import html
@@ -26,7 +30,6 @@ import time
 import urllib.parse
 import urllib.request
 
-BOX = "/opt/data/work/wubu3d"
 SEED = os.path.join(BOX, "specs/gumroad_tools.json")
 OUT = os.path.join(BOX, "specs/gumroad_hops.json")
 UAS = [
@@ -145,7 +148,7 @@ def main():
     seed = json.load(open(SEED))
     known = {p["url"] for p in seed["all"]}
     desc = {}
-    cache_path = "/opt/data/cache/scratch/gumroad_desc_all.json"
+    cache_path = str(SCRATCH / "gumroad_desc_all.json")
     if os.path.exists(cache_path):
         desc = json.load(open(cache_path))
 

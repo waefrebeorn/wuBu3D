@@ -212,21 +212,27 @@ distance the fore-aft swing foreshortens in front/elevated stills — it reads i
 not in single frames (same class as the batch-5 surge). B2 note resolved: the ranks now
 walk their charge.
 
-## Batch 10 — dangling-boots seat (WIP, documented negative)
+## Batch 10 — dangling-boots seat
 
-Built toward B5's remaining delta (dangling, fur-cuff boots): `P_SIT` pose (90-90 seat),
-`sit_on` root raise + ledge box staging. Measured blockers, sequestered:
+Built toward B5's remaining delta (dangling, fur-cuff boots): `P_SIT` pose (90-90 seat via
+`cast_leg_ik` ankle target — the gait solver's own path; manual hip/knee pitches left the
+drawn legs straight), `sit_on` root raise + ledge box, fur-cuff boot boxes at the drawn tips.
+
+Measured negatives on the way (sequestered):
 - Shot field is `pose_a`, not `post` (E1/E2 silently ran STAND through batches 6–10 until
   a dump print proved no pose=9 ever reached the pose function).
-- Drawn legs do not follow manual hip/knee pitches the way the gait solver's do: at
-  hip −1.45 and knee −1.45 (both sign conventions tried, dump-verified pitch values in
-  the joint array) the drawn legs stayed straight — the solver writes via ik2 +
-  `cast_apply_pose` in `film_gait.c`; manual-pitch leg posing needs the same path
-  investigated (likely a leg drive field like the arm drives, not yet found).
-- Fur-cuff boots not yet staged (cuff boxes at the sole FK points are the planned step
-  once the seat bends).
-E2 shot removed from the parody table until the seat bends; P_SIT/sit_on code stays
-dormant in-tree. B5 verdict unchanged (PARTIAL: legs-only crop ✓, planted not dangling).
+- Manual hip/knee pitches do not pose the drawn legs (both sign conventions, dump-verified
+  joint pitches, legs straight); `cast_leg_ik` (segment-ending-at-joint topology, offsets
+  not cumulative) is the working path.
+- FK ankle/sole ≠ drawn tip when seated (FK at ledge-top height, drawn shin hangs 0.45
+  below it — bootdbg print). Boots are therefore staged pa-relative at the measured drawn
+  tip (same lesson as the poster's hand staging): dark boot + pale cuff boxes just in front
+  of the ledge face, feet free above the ground shadow.
+
+Verdict vs ref frame 158 (pair by eye): seated dangle ✓, knees at ledge edge ✓, dark boots
+at the tips with pale cuffs above ✓, feet free ✓ — **PASS as device** (blocky boxes vs
+rounded fur boots is the style delta, not the test). Gate: `E2 boot dark at tips > 0.22`,
+A6 control `< 0.20`, in `parody_gate`.
 ## Backlog (the rest of the corpus)
 
 370 sampled frames, 2218 total. Built: batches 1–6 (2026-12-07) — archetype fragments,

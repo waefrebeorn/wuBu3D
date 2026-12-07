@@ -6,6 +6,10 @@ does the lot in one pass and keeps every measurement on disk so the comparison t
 
 usage: ref_intake.py <url> [<url> ...]
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import json
 import os
 import re
@@ -19,7 +23,7 @@ PY = 'python3'
 CC = os.environ.get('CC', 'cc')
 REFSTAT = os.path.join(ROOT, 'build', 'wu_refstat')
 MEASURE_CACHE = os.path.join(ROOT, 'docs', 'MEASURE_CACHE.json')
-ENV = dict(os.environ, PYTHONPATH='/opt/data/shitpost-box/pylibs')
+ENV = dict(os.environ, PYTHONPATH=str(TOOLCHAIN / "pylibs"))
 
 
 def meta(url):

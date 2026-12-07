@@ -4,6 +4,10 @@ A head lit from behind should glow at the thin edges: ears, the shadow side of t
 face is a painted box, which is exactly what the reference short's characters avoid by keeping the
 face flat and graphic — but any character with a nose needs it.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -14,7 +18,7 @@ import render_shaded as RS
 import r15
 
 _P = ctypes.c_void_p
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/libshade.so")
+_lib = ctypes.CDLL(str(BOX / "libshade.so"))
 _lib.wubu_sss.argtypes = [ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
 
 
@@ -46,7 +50,7 @@ def main():
     sheet = Image.new("RGB", (600, 340), (238, 234, 228))
     sheet.paste(a, (0, 0))
     sheet.paste(b, (300, 0))
-    sheet.save("/opt/data/cache/scratch/sss_sheet.png")
+    sheet.save(str(SCRATCH / "sss_sheet.png"))
     print("wrote sss_sheet.png")
 
 

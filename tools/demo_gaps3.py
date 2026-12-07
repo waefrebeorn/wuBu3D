@@ -3,6 +3,10 @@
 Cull: a wall with sixty boxes behind it. Culling must remove most of them and change ZERO pixels.
 IK:   a five-joint arm reaching twenty random targets — tip error in mm, bone drift in mm.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import time
 
@@ -60,7 +64,7 @@ def test_cull():
     sheet = Image.new("RGB", (w * 2, h), (22, 21, 26))
     sheet.paste(full, (0, 0))
     sheet.paste(part, (w, 0))
-    sheet.save("/opt/data/cache/scratch/cull_sheet.png")
+    sheet.save(str(SCRATCH / "cull_sheet.png"))
     return float(d.max())
 
 

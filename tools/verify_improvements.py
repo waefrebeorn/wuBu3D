@@ -3,6 +3,10 @@
 Every check below fails loudly if the improvement is missing or wrong. The point is not that the
 functions exist; it is that the property they exist FOR holds on a measured case.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import json
@@ -12,7 +16,7 @@ import os
 import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-L = ctypes.CDLL("/opt/data/work/wubu3d/librender2.so")
+L = ctypes.CDLL(str(BOX / "librender2.so"))
 
 L.wubu_raster_tl.restype = ctypes.c_float if '_I' else 0
 L.wubu_raster_tl.argtypes = [_P, _I, _I, _P, _P, _P]
@@ -272,7 +276,7 @@ def t_io():
     tris = (np.random.default_rng(2).random((4, 3, 3)).astype(np.float32))
     cols = np.ones((4, 3), np.float32)
     nrm = np.tile(np.array([[0, 0, 1]], np.float32), (4, 1))
-    path = b"/opt/data/cache/scratch/test.obj"
+    path = bstr(SCRATCH / "test.obj")
     n = L.wubu_obj_write(path, p(tris), 4, p(cols), p(nrm))
     txt = open(path.decode()).read()
     vcount = sum(1 for line in txt.splitlines() if line.startswith("v "))
@@ -354,7 +358,7 @@ def main():
     ok = sum(1 for _n, o, _d in results if o)
     print("\n%d/%d improvements verified" % (ok, len(results)))
     json.dump([{"name": n, "ok": o, "detail": d} for n, o, d in results],
-              open("/opt/data/cache/scratch/improvements.json", "w"), indent=1)
+              open(str(SCRATCH / "improvements.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":

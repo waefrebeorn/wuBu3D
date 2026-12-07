@@ -8,6 +8,10 @@ The whole point of a ramp is that a particle is not one colour for its life. The
 with a ramp against the same fire drawn with a single colour: the difference must land on the OLD
 particles, not spread evenly.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -17,10 +21,10 @@ from PIL import Image
 import blocky as B
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-em = ctypes.CDLL("/opt/data/work/wubu3d/libemit.so")
+em = ctypes.CDLL(str(BOX / "libemit.so"))
 em.wubu_emit_frame.argtypes = [_P, _P, _I, _F, _P, _P, _I, _P, _P]
 em.wubu_ramp.argtypes = [_P, _I, _F, _P]
-pa = ctypes.CDLL("/opt/data/work/wubu3d/libparticles.so")
+pa = ctypes.CDLL(str(BOX / "libparticles.so"))
 pa.wubu_splat.argtypes = [_P, _P, _I, _I, _P, _I]
 pa.wubu_splat_alpha.argtypes = [_P, _P, _I, _I, _P, _I, _F]
 EDGE = {"smoke": 5.0, "dust": 1.6}
@@ -168,7 +172,7 @@ def main():
     sheet = Image.new("RGB", (240 * 4, 320), (14, 14, 16))
     for i, name in enumerate(PRESETS):
         sheet.paste(render(name), (i * 240, 0))
-    sheet.save("/opt/data/cache/scratch/emit_sheet.png")
+    sheet.save(str(SCRATCH / "emit_sheet.png"))
     print("wrote emit_sheet.png (fire | smoke | sparks | dust)")
 
 

@@ -7,6 +7,10 @@ skeleton, let them blend, convert, done.
 Run inside Blender:
   blender -b -P build_body.py -- --out /tmp/body.blend --png /tmp/body.png
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import math
 import os
 import sys
@@ -14,7 +18,7 @@ import sys
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, "/opt/data/work/wubu3d")
+sys.path.insert(0, str(BOX))
 import wubu3d_rig as R
 
 J = R.JOINTS

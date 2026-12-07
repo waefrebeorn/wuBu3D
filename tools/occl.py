@@ -7,13 +7,17 @@ A box is marked occluded only when EVERY sample of its screen rectangle is neare
 nearest point. Sampling a grid instead of every pixel can therefore miss a cull but never make a bad
 one — which is the direction the error has to point.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
 import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/liboccl.so")
+_lib = ctypes.CDLL(str(BOX / "liboccl.so"))
 _lib.wubu_occl_test.argtypes = [_P, _I, _I, _P, _P, _I, _I, _P]   # zb,W,H,rects,nearz,n,step,vis
 
 

@@ -1,4 +1,8 @@
 """verify_exr — read our own file the way a compositor would: header channels, then a Z sample."""
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import struct
 import sys
@@ -55,4 +59,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/opt/data/cache/scratch/beauty_z.exr")
+    main(sys.argv[1] if len(sys.argv) > 1 else str(SCRATCH / "beauty_z.exr"))

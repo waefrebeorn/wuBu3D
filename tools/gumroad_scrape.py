@@ -4,8 +4,12 @@ Every row keeps its source URL, so the compiled document is citable rather than 
 Gumroad's discover page is React with an HTML-escaped JSON blob containing a `products` array; there is
 no public search API, so the parse is: unescape, find `"products":`, bracket-match, json.loads.
 
-    python3 gumroad_scrape.py --out /opt/data/cache/scratch/gumroad.json
+    python3 gumroad_scrape.py --out $TMPDIR/gumroad.json
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import argparse
 import html
@@ -102,7 +106,7 @@ def products_from(page, query):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="/opt/data/cache/scratch/gumroad.json")
+    ap.add_argument("--out", default=str(SCRATCH / "gumroad.json"))
     ap.add_argument("--queries", default="")
     a = ap.parse_args()
     queries = [q.strip() for q in a.queries.split("|") if q.strip()] or QUERIES

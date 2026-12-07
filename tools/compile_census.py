@@ -5,6 +5,10 @@ slermed, an operation can. Every row keeps its own source URL so a reader can ch
 was made; descriptions come from the page's own metadata and are cached so the document never
 paraphrases something the listing does not say.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import html
 import json
@@ -14,9 +18,8 @@ import sys
 import time
 import urllib.request
 
-BOX = "/opt/data/work/wubu3d"
 SRC = os.path.join(BOX, "specs/gumroad_tools.json")
-CACHE = "/opt/data/cache/scratch/gumroad_desc_all.json"
+CACHE = str(SCRATCH / "gumroad_desc_all.json")
 OUT = os.path.join(BOX, "docs/SLERM_BATTLEFIELD.md")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
 

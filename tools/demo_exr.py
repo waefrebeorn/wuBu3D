@@ -3,6 +3,10 @@
 The test is not "a file appeared". It is: does a reader see four channels, and does the Z channel
 actually carry the depth of the thing in front of the camera.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -12,7 +16,7 @@ import render_shaded as RS
 import r15
 
 _P = ctypes.c_void_p
-_exr = ctypes.CDLL("/opt/data/work/wubu3d/libexr.so")
+_exr = ctypes.CDLL(str(BOX / "libexr.so"))
 _exr.wubu_exr.argtypes = [ctypes.c_char_p, _P, ctypes.c_int, ctypes.c_int]
 _exr.wubu_exr_z.argtypes = [ctypes.c_char_p, _P, _P, ctypes.c_int, ctypes.c_int]
 
@@ -31,8 +35,8 @@ def main():
         zb = zb.reshape(420, 320)
     zb = np.ascontiguousarray(np.where(np.isfinite(zb), zb, 0.0).astype(np.float32))
 
-    rc1 = _exr.wubu_exr(b"/opt/data/cache/scratch/beauty.exr", _P(rgb.ctypes.data), 320, 420)
-    rc2 = _exr.wubu_exr_z(b"/opt/data/cache/scratch/beauty_z.exr", _P(rgb.ctypes.data),
+    rc1 = _exr.wubu_exr(bstr(SCRATCH / "beauty.exr"), _P(rgb.ctypes.data), 320, 420)
+    rc2 = _exr.wubu_exr_z(bstr(SCRATCH / "beauty_z.exr"), _P(rgb.ctypes.data),
                           _P(zb.ctypes.data), 320, 420)
     print("write: beauty rc=%d, beauty+z rc=%d" % (rc1, rc2))
     print("depth plane: %.2f..%.2f world units, mean %.2f"

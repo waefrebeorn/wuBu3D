@@ -5,6 +5,10 @@ holes, replicated around the head with a random tilt, rendered with the alpha te
 look every cartoon and every engine's groom tool produces, and it is 40 lines of geometry plus one
 discard in the shader.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -15,7 +19,7 @@ import render_shaded as RS
 import r15
 
 _P = ctypes.c_void_p
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/libshade.so")
+_lib = ctypes.CDLL(str(BOX / "libshade.so"))
 _lib.wubu_alpha_cut.argtypes = [ctypes.c_float]
 
 
@@ -92,7 +96,7 @@ def main():
     sh = Image.new("RGB", (900, 340), (236, 232, 226))
     sh.paste(bare, (0, 0))
     sh.paste(shells, (300, 0))
-    sh.save("/opt/data/cache/scratch/fur_strands.png")
+    sh.save(str(SCRATCH / "fur_strands.png"))
     print("wrote fur_strands.png")
 
 

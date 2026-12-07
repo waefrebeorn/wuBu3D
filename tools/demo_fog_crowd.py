@@ -7,6 +7,10 @@ A flow field is the cheap answer to "two hundred agents, one goal": one distance
 gives every cell a direction. The metric is arrival rate and, more importantly, wall penetrations —
 a crowd that arrives by walking through the wall has not solved anything.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import numpy as np
 from PIL import Image
@@ -50,7 +54,7 @@ def test_fog():
     sheet = Image.new("L", (600, 420))
     sheet.paste(Image.fromarray(a.astype(np.uint8)), (0, 0))
     sheet.paste(Image.fromarray(b.astype(np.uint8)), (300, 0))
-    sheet.save("/opt/data/cache/scratch/fog_sheet.png")
+    sheet.save(str(SCRATCH / "fog_sheet.png"))
 
 
 def test_crowd(n=200, steps=260, seed=4):

@@ -8,16 +8,19 @@ checkable rather than asserted.
 
     python3 tools/gap_analysis.py     ->  docs/WUBU3D_GAPS.md
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import json
 import os
 import re
 import time
 
-BOX = "/opt/data/work/wubu3d"
 CENSUS = os.path.join(BOX, "specs/gumroad_tools.json")
 HOPS = os.path.join(BOX, "specs/gumroad_hops.json")
-DESC = "/opt/data/cache/scratch/gumroad_desc_all.json"
+DESC = str(SCRATCH / "gumroad_desc_all.json")
 OUT = os.path.join(BOX, "docs/WUBU3D_GAPS.md")
 
 # capability -> (keywords that name it, what we have, evidence in our tree)

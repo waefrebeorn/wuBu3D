@@ -144,18 +144,21 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         if (a->elbow_l >= 0) cast_joint_rotate(a->c, a->elbow_l, 0.0f, -0.55f);
         if (a->elbow_r >= 0) cast_joint_rotate(a->c, a->elbow_r, 0.0f, -0.55f);
         a->arm_pitch_l = -0.35f; a->arm_pitch_r = -0.35f;
-        /* Signs/topology in this solver (film_cast_pose solve_pose): segment offsets rotate
-           independently (not cumulative), forward is NEGATIVE pitch, and joint i's pitch rotates
-           the segment ENDING at i — so the thigh direction is the KNEE joint's pitch (the hip
-           joint sits at the pelvis with a near-zero offset; the gait solver's ik2 writes the same
-           joints). Seated: knee -1.45 (thigh forward horizontal), ankle 0 (shin hangs vertical). */
+        /* Legs via the gait solver's own IK (cast_leg_ik): manual hip/knee pitches were tried
+           both ways and the drawn legs stayed straight — the solver's ik2 writes (knee pitch =
+           thigh, ankle pitch = shin: offsets are not cumulative, film_cast.c comment) are the
+           proven path. Seated target: ankle one thigh-length forward of the hip and one
+           shin-length below it (90-90 seat, research). Toes follow the shin; foot pitch is the
+           sole child's, left at rest. */
         for (int side = 0; side < 2; ++side) {
-            int jhip = side ? a->leg_r : a->leg_l;
-            int jknee = side ? a->knee_r : a->knee_l;
-            int jank = side ? a->ankle_r : a->ankle_l;
-            if (jhip >= 0) cast_joint_rotate(a->c, jhip, 0.0f, 0.0f);
-            if (jknee >= 0) cast_joint_rotate(a->c, jknee, 0.0f, -1.45f);
-            if (jank >= 0) cast_joint_rotate(a->c, jank, 0.0f, 0.0f);
+            int hi = -1, ki = -1, fi = -1;
+            V3 H = v3(0, 0, 0), K = v3(0, 0, 0), F = v3(0, 0, 0);
+            if (!cast_leg_joints(a->c, side, &hi, &ki, &fi)) continue;
+            if (!cast_joint_rest(a->c, hi, &H, NULL) || !cast_joint_rest(a->c, ki, &K, NULL)) continue;
+            if (!cast_joint_rest(a->c, fi, &F, NULL)) continue;
+            const float l1 = sqrtf((K.y - H.y) * (K.y - H.y) + (K.z - H.z) * (K.z - H.z));
+            const float l2 = sqrtf((F.y - K.y) * (F.y - K.y) + (F.z - K.z) * (F.z - K.z));
+            cast_leg_ik(a->c, side, H.z + l1 * 0.98f, H.y - l2 * 0.98f);
         }
     } else if (pose == P_CARRY) {
         /* BOTH ARMS FORWARD AND UNDER, hands toward the centreline: the cradle a carried dog (or any

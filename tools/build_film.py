@@ -15,6 +15,10 @@ Rates are measured, not chosen (docs/research/REGISTERS.md): sparse -20% -> 2.76
 
 usage: build_film.py films/nine.json [--words] [--voice en-US-GuyNeural]
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import asyncio
 import json
 import re
@@ -136,7 +140,7 @@ def main():
     # fixed the measured defect it was written for (zero true silence) and had no shape at all.
     bed = f"{work}/bed.wav"
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "bed_synth.py"), f"{measured:.3f}", bed],
-                   check=True, env={**os.environ, "PYTHONPATH": "/opt/data/shitpost-box/pylibs"})
+                   check=True, env={**os.environ, "PYTHONPATH": str(TOOLCHAIN / "pylibs")})
     mix_final = f"{work}/mix_final.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voice_wav, "-i", bed, "-filter_complex",
                     "[1:a]volume=0.30[b];[0:a][b]amix=inputs=2:duration=first:dropout_transition=0:normalize=0," 

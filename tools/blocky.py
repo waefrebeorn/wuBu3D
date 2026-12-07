@@ -7,6 +7,10 @@ boxes do not interpenetrate in this format.
 
 World is right-handed, +Z toward the camera, y up. Characters are a jointed box rig.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import math
 import os
@@ -216,7 +220,7 @@ _FONTS = {}
 def _font(size):
     if size in _FONTS:
         return _FONTS[size]
-    for p in ("/opt/data/shitpost-box/fonts/Anton-Regular.ttf",
+    for p in (str(TOOLCHAIN / "fonts/Anton-Regular.ttf"),
               "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
         if os.path.exists(p):
             _FONTS[size] = ImageFont.truetype(p, size)

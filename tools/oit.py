@@ -4,13 +4,17 @@ The invariant that makes this worth having is not "it looks glassy": it is that 
 in the reverse order produces the *identical* image. Sorted alpha blending fails that by construction;
 weighted-blended OIT passes it exactly.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
 import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/liboit.so")
+_lib = ctypes.CDLL(str(BOX / "liboit.so"))
 _lib.wubu_oit_clear.argtypes = [_P, _P, _I]
 _lib.wubu_oit_batch.argtypes = [_P, _P, _I, _I, _P, _I, _P, _F]
 _lib.wubu_oit_resolve.argtypes = [_P, _P, _P, _I, _P]

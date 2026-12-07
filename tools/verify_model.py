@@ -4,6 +4,10 @@ A sphere is not "a sphere because it looks round": every vertex is at radius r. 
 torus because it has a hole": every vertex satisfies ((sqrt(x^2+z^2)-R)^2 + y^2) = r^2. Those are the
 assertions that catch a tube that tapers or a capsule whose cap is a flat disc.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import math
@@ -11,7 +15,7 @@ import math
 import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-M = ctypes.CDLL("/opt/data/work/wubu3d/libmodel3.so")
+M = ctypes.CDLL(str(BOX / "libmodel3.so"))
 for fn, at in (("wubu_mk_sphere", [_P, _I, _I, _F]),
                ("wubu_mk_capsule", [_P, _I, _I, _F, _F]),
                ("wubu_mk_cone", [_P, _I, _I, _F, _F, _F]),

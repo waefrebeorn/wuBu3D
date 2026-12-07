@@ -4,6 +4,10 @@ The scene puts small bright emitters at two depths behind and in front of the fo
 DOF turns each into a soft blob with no shape; an aperture kernel turns each into the shape of the
 iris. The number is the fill ratio of the brightest region (0.99 disc, 0.83 hexagon).
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import numpy as np
 from PIL import Image
@@ -74,7 +78,7 @@ def main():
     sheet.paste(im.convert("RGB"), (0, 0))
     sheet.paste(gauss, (360, 0))
     sheet.paste(hexa, (720, 0))
-    sheet.save("/opt/data/cache/scratch/bokeh_sheet.png")
+    sheet.save(str(SCRATCH / "bokeh_sheet.png"))
     print("wrote bokeh_sheet.png (sharp | gaussian | aperture)")
 
 

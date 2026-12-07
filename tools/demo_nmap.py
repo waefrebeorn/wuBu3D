@@ -3,6 +3,10 @@
 A 5x5 quad wall is 50 triangles. With a normal map it should carry rivets and panel lines that the
 geometry cannot express; the test is whether the shading gradient appears where there is no edge.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -12,7 +16,7 @@ from PIL import Image, ImageFilter
 import render_shaded as RS
 
 _P = ctypes.c_void_p
-_lib = ctypes.CDLL("/opt/data/work/wubu3d/libshade.so")
+_lib = ctypes.CDLL(str(BOX / "libshade.so"))
 _lib.wubu_nmap.argtypes = [_P, ctypes.c_int, ctypes.c_int, ctypes.c_float]
 _lib.wubu_nmap_off.argtypes = []
 
@@ -90,7 +94,7 @@ def main():
     sheet = Image.new("RGB", (840, 520), (232, 228, 220))
     sheet.paste(flat_im, (0, 0))
     sheet.paste(nmap_im, (420, 0))
-    sheet.save("/opt/data/cache/scratch/nmap_sheet.png")
+    sheet.save(str(SCRATCH / "nmap_sheet.png"))
     print("wrote nmap_sheet.png")
 
 

@@ -4,6 +4,10 @@ Before this the shadow pass could only darken a flat ground plane: `wubu_shadow_
 and nothing else, so light passed straight through every vertical surface. The test is a wall between
 a light and a second wall: the far wall must darken, and it must not darken anywhere else.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -15,7 +19,7 @@ import cast_blocky as CB
 import render_shaded as RS
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-sh = ctypes.CDLL("/opt/data/work/wubu3d/libshadow.so")
+sh = ctypes.CDLL(str(BOX / "libshadow.so"))
 sh.wubu_shadowmap.argtypes = [_P, _I, _P, _P, _I, _F, _P]
 sh.wubu_shadow_lookat.argtypes = [_P, _P, _P]
 lib = RS._lib
@@ -77,7 +81,7 @@ def main():
 
     sheet = Image.new("RGB", (840, 320), (24, 22, 26))
     sheet.paste(a, (0, 0)); sheet.paste(b, (420, 0))
-    sheet.save("/opt/data/cache/scratch/shadow_shader.png")
+    sheet.save(str(SCRATCH / "shadow_shader.png"))
     print("wrote shadow_shader.png")
 
 

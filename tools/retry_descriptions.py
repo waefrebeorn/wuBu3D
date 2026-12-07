@@ -4,6 +4,10 @@ The first pass fired 438 requests in a couple of minutes and Gumroad answered wi
 for 371 of them. The fix is not a clever header, it is patience: spaced requests, a couple of tries,
 and a checkpoint so a long run can be resumed.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import html
 import json
@@ -12,7 +16,7 @@ import re
 import time
 import urllib.request
 
-CACHE = "/opt/data/cache/scratch/gumroad_desc_all.json"
+CACHE = str(SCRATCH / "gumroad_desc_all.json")
 UAS = [
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/121 Safari/537.36",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.2 Safari/605.1.15",

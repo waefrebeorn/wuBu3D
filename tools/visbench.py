@@ -3,6 +3,10 @@
 The claim to beat: 1188 triangles at 480x720, 22.8 ms/frame, overdraw 3.44x.
 The claim to defend: identical image, fewer shaded pixels, less time.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import time
@@ -13,7 +17,7 @@ import render_shaded as RS
 import speed_probe as SP
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
-V = ctypes.CDLL("/opt/data/work/wubu3d/libvisbuf.so")
+V = ctypes.CDLL(str(BOX / "libvisbuf.so"))
 V.wubu_vis_raster.argtypes = [_P, _P, _P, _P, _I, _I, _P, _I]
 V.wubu_vis_gather.argtypes = [_P, _I, _I, _P, _I]
 V.wubu_vis_shade.argtypes = [_P, _P, _I, _I, _P, _I, _P, _P, _P, _P, _P, _I, _F, _F, _F, _P,
@@ -148,5 +152,5 @@ if __name__ == "__main__":
     sheet = Image.new("RGB", (ref.size[0] * 2, ref.size[1]))
     sheet.paste(ref.convert("RGB"), (0, 0))
     sheet.paste(Image.fromarray(got), (ref.size[0], 0))
-    sheet.resize((sheet.size[0] // 2, sheet.size[1] // 2)).save("/opt/data/cache/scratch/vis_sheet.png")
+    sheet.resize((sheet.size[0] // 2, sheet.size[1] // 2)).save(str(SCRATCH / "vis_sheet.png"))
     print("wrote vis_sheet.png (forward | visibility)")

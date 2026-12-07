@@ -4,6 +4,10 @@ Every check answers a question a viewer would ask: does the edge antialias, does
 background, does the spring settle without wobbling, does the atlas overlap. A function that exists but
 fails its property is a gap, not a feature.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import json
@@ -12,8 +16,8 @@ import math
 import numpy as np
 
 _P, _I, _F, _D = ctypes.c_void_p, ctypes.c_int, ctypes.c_float, ctypes.c_double
-R3 = ctypes.CDLL("/opt/data/work/wubu3d/librender3.so")
-S3 = ctypes.CDLL("/opt/data/work/wubu3d/libsim3.so")
+R3 = ctypes.CDLL(str(BOX / "librender3.so"))
+S3 = ctypes.CDLL(str(BOX / "libsim3.so"))
 res = []
 
 
@@ -285,7 +289,7 @@ check("79 gaussian splat: anisotropic covariance survives projection", abs(float
       "%.0f vs %.0f" % (c2[0], c2[2]))
 
 gt = bind(S3, "wubu_gltf_material", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, _P, _F, _F, _F, _F, _F, _F, _F])
-fobj = open("/opt/data/cache/scratch/mat.gltf", "w")
+fobj = open(str(SCRATCH / "mat.gltf"), "w")
 rc = gt(ctypes.c_void_p(0), b"x", p(f(1, 1, 1)), 0.0, 0.4, 1.5, 0.8, 0.2, 0.0, 1.0)
 fobj.close()
 buf = "/tmp/matbuf"
@@ -440,4 +444,4 @@ check("100 inventory: all 55 batch symbols exported", not missing, "%d missing %
 ok = sum(1 for _n, o, _d in res if o)
 print("\n%d/%d verified in batch 2" % (ok, len(res)))
 json.dump([{"name": n, "ok": o, "detail": d} for n, o, d in res],
-          open("/opt/data/cache/scratch/verify56.json", "w"), indent=1)
+          open(str(SCRATCH / "verify56.json"), "w"), indent=1)

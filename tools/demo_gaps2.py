@@ -7,6 +7,10 @@
     fur       3 shells over the head with per-shell alpha, which is how a blocky character gets a
               hairline without a strand system
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -19,14 +23,14 @@ import r15
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
 
-cl = ctypes.CDLL("/opt/data/work/wubu3d/libcloth.so")
+cl = ctypes.CDLL(str(BOX / "libcloth.so"))
 cl.wubu_cloth_step.argtypes = [_P, _I, _P, _P, _P, _I, _F, _F, _F, _F, _F, _I, _F, _I]
 cl.wubu_cloth_stretch.argtypes = [_P, _P, _P, _P, _I]
 cl.wubu_cloth_stretch.restype = ctypes.c_float
 cl.wubu_cloth_floor.argtypes = [_P, _I, _F, _F]
 cl.wubu_cloth_floor.restype = _I
 
-nv = ctypes.CDLL("/opt/data/work/wubu3d/libnavmesh.so")
+nv = ctypes.CDLL(str(BOX / "libnavmesh.so"))
 nv.wubu_nav_inflate.argtypes = [_P, _I, _I, _I]
 nv.wubu_nav_path.argtypes = [_P, _I, _I, _I, _I, _I, _I, _P, _I, _P]
 nv.wubu_nav_smooth.argtypes = [_P, _I, _I, _P, _I, _F]
@@ -131,7 +135,7 @@ def fur_demo():
     sh = Image.new("RGB", (240 * 3, 300), (236, 232, 226))
     for i, im in enumerate(panels):
         sh.paste(im, (i * 240, 0))
-    sh.save("/opt/data/cache/scratch/fur_shells.png")
+    sh.save(str(SCRATCH / "fur_shells.png"))
 
 
 if __name__ == "__main__":

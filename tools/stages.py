@@ -9,6 +9,10 @@ Every set also exposes its pieces as bones (door, lamp, counter, window), which 
 riggable: the door can swing, the lamp can sway, and the piece is parented to the room so it cannot
 drift out of it.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import math
 import sys
@@ -16,8 +20,8 @@ import sys
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, "/opt/data/work/cel")
-sys.path.insert(0, "/opt/data/work/wubu3d")
+sys.path.insert(0, str(BOX.parent / "cel"))
+sys.path.insert(0, str(BOX))
 
 import blocky as B
 import light3
@@ -429,12 +433,13 @@ def shot(stage_name="room", actor="peanut", at=(0.55, 0.0, 0.55), scale=1.0,
         rgb, dark = craft.apply_ao(rgb, zb)
         print("  ambient occlusion mean brightness %.3f" % dark)
     im = Image.fromarray(rgb)
-    path = path or "/opt/data/cache/scratch/shot_%s_%s.png" % (stage_name, actor)
+    path = path or str(SCRATCH / ("shot_%s_%s.png" % (stage_name, actor)))
     im.save(path)
     return im
 
 
-def contact_sheet(path="/opt/data/cache/scratch/stages.png"):
+def contact_sheet(path=None):
+    path = str(SCRATCH / "stages.png") if path is None else path
     tiles = []
     for name, build in STAGES.items():
         im, bones = render(build, w=420, h=560)
@@ -455,7 +460,7 @@ if __name__ == "__main__":
     t0 = time.perf_counter()
     for name, build in STAGES.items():
         im, bones = render(build, w=1080, h=1920)
-        im.save("/opt/data/cache/scratch/stage_%s.png" % name)
+        im.save(str(SCRATCH / ("stage_%s.png" % name)))
         print("%-6s 1080x1920  bones %s" % (name, ", ".join(sorted(bones))))
     print("three stage plates in %.2f s" % (time.perf_counter() - t0))
     contact_sheet()

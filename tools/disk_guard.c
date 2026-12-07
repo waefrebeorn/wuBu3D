@@ -35,8 +35,11 @@
 
 static int g_verbose = 0;
 static int g_dry = 0;
+/* The guarded volume: WU_DATA_ROOT env, else the box default. (Was a bare literal; the guard
+   runs on any box now — the cron passes --root or the env, defaults stay identical.) */
 static const char *g_root = "/opt/data";
-static const char *g_log = "/opt/data/logs/disk_guard.log";
+static char g_log_buf[4096] = "/opt/data/logs/disk_guard.log";
+static const char *g_log = NULL;
 static uint64_t g_freed = 0;
 static int g_deleted = 0;
 static uint64_t g_skipped = 0;
@@ -344,6 +347,11 @@ static int num_arg(const char *s, int dflt)
 int main(int argc, char **argv)
 {
     int high = 85, target = 75, hard = 92, keep = 6;
+    { const char *e = getenv("WU_DATA_ROOT"); if (e && e[0]) g_root = e; }
+    if (!g_log) {   /* default log follows the root: <root>/logs/disk_guard.log */
+        snprintf(g_log_buf, sizeof g_log_buf, "%s/logs/disk_guard.log", g_root);
+        g_log = g_log_buf;
+    }
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--high") && i + 1 < argc) high = num_arg(argv[++i], high);
         else if (!strcmp(argv[i], "--target") && i + 1 < argc) target = num_arg(argv[++i], target);

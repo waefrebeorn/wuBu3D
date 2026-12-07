@@ -3,6 +3,10 @@
 A box has exactly six face normals, so the check is exact: the normal channels must contain six
 distinct vectors. Stronger than "the file is not empty".
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import struct
@@ -13,7 +17,7 @@ import render_shaded as RS
 import r15
 
 _P = ctypes.c_void_p
-_exr = ctypes.CDLL("/opt/data/work/wubu3d/libexr.so")
+_exr = ctypes.CDLL(str(BOX / "libexr.so"))
 _exr.wubu_exr_passes.argtypes = [ctypes.c_char_p, _P, _P, _P, ctypes.c_int, ctypes.c_int]
 
 
@@ -50,9 +54,9 @@ def main():
     z = np.ascontiguousarray(np.where(np.isfinite(RS._LAST_ZB), RS._LAST_ZB, 0.0).astype(np.float32))
     n = np.ascontiguousarray(np.nan_to_num(RS._LAST_NBUF).astype(np.float32))
 
-    rc = _exr.wubu_exr_passes(b"/opt/data/cache/scratch/passes_real.exr", _P(rgb.ctypes.data),
+    rc = _exr.wubu_exr_passes(bstr(SCRATCH / "passes_real.exr"), _P(rgb.ctypes.data),
                               _P(z.ctypes.data), _P(n.ctypes.data), 240, 320)
-    names, planes, w = read_planes("/opt/data/cache/scratch/passes_real.exr", row_y=150)
+    names, planes, w = read_planes(str(SCRATCH / "passes_real.exr"), row_y=150)
     print("rc=%d channels=%s width=%d height=%d" % (rc, names, w, 320))
 
     nxy = np.stack([planes["NX"], planes["NY"], planes["NZ"]], -1)

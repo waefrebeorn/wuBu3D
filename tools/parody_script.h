@@ -12,11 +12,11 @@
 
 #define TOON_NO_CAM_MOTION 1
 #define TOON_SHOT_WANT 1
-#define TOON_SHOT_N 17
+#define TOON_SHOT_N 18
 #define TOON_W 540
 #define TOON_H 960
 #define TOON_ENV_RATE 60
-#define TOON_TOTAL 17.000f
+#define TOON_TOTAL 18.000f
 #define TOON_ENV_N 0
 
 #include "toon_shot.h"
@@ -28,7 +28,7 @@
     .ax = (ax_), .az = (az_), .bx = (ax_), .bz = (az_), .ayaw = (ay_), \
     .cx = -12.0f, .cz = -12.0f, .byaw = 0.0f, .pose_a = 0, .pose_b = 0
 
-static const ToonShot TOON_SHOT[17] = {
+static const ToonShot TOON_SHOT[18] = {
     /* A1 ECU face-fill (ref ~18.2s): native head solve, fill 0.80 */
     { P_BASE(0.150f, 0.150f, 0.100f),
       .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
@@ -108,6 +108,12 @@ static const ToonShot TOON_SHOT[17] = {
     { P_BASE(0.150f, 0.150f, 0.000f),
       .pose_a = 0, .poster_on = 1.0f, .roll = 12.0f,
       .cam = {0.200f, 1.350f, 1.000f}, .look = {0.150f, 0.960f, 0.240f}, .fov = 40.0f,
+      .want = -1.0f },
+    /* E2 dangling boots (ref frame 158): seated on a ledge, legs hanging, toes down over the
+       ground — low insert on the boots only. Legs via cast_leg_ik seated target (batch 10). */
+    { P_BASE(0.150f, 0.150f, 0.300f),
+      .pose_a = 9, .sit_on = 0.55f,
+      .cam = {0.650f, 0.950f, 1.850f}, .look = {0.150f, 0.780f, 0.320f}, .fov = 42.0f,
       .want = -1.0f },
 };
 #undef P_BASE

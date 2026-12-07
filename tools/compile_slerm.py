@@ -6,6 +6,10 @@ Output: docs/SLERM_BATTLEFIELD.md           (every row carries its own source UR
 Descriptions are fetched once per product and cached next to the listing file, so re-running the
 compiler is cheap and the document never claims a product does something its page does not say.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import html
 import json
@@ -15,9 +19,8 @@ import sys
 import time
 import urllib.request
 
-BOX = "/opt/data/work/wubu3d"
 LISTINGS = os.path.join(BOX, "specs/gumroad_roblox_listings.json")
-CACHE = "/opt/data/cache/scratch/gumroad_desc.json"
+CACHE = str(SCRATCH / "gumroad_desc.json")
 OUT = os.path.join(BOX, "docs/SLERM_BATTLEFIELD.md")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
 

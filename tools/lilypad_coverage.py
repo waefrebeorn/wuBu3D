@@ -7,6 +7,10 @@ against local study artefacts, written to one table.
 
     python3 tools/lilypad_coverage.py            # table to docs/LILYPAD_COVERAGE.tsv + summary
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import glob
 import json
 import os
@@ -14,15 +18,15 @@ import re
 import sys
 
 ROOTS = [
-    "/opt/data/work/wubutv-network",
-    "/opt/data/shitpost-box/repos/WUBUMV",
-    "/opt/data/work/wubu3d",
+    str(BOX.parent / "wubutv-network"),
+    str(TOOLCHAIN / "repos/WUBUMV"),
+    str(BOX),
 ]
 INTAKE = [
-    "/opt/data/work/wubu3d/docs/REF_INTAKE.json",
-    "/opt/data/work/wubutv-network/docs/REF_INTAKE.json",
+    str(BOX / "docs/REF_INTAKE.json"),
+    str(BOX.parent / "wubutv-network/docs/REF_INTAKE.json"),
 ]
-OUT = "/opt/data/work/wubu3d/docs/LILYPAD_COVERAGE.tsv"
+OUT = str(BOX / "docs/LILYPAD_COVERAGE.tsv")
 
 
 def main():

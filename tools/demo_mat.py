@@ -8,6 +8,10 @@ Each has the number that says it works:
              concave vs convex geometry
     tile     a tileable material must SEAM: compare the wrap-around column against the interior
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -20,13 +24,13 @@ import r15
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
 
-lut = ctypes.CDLL("/opt/data/work/wubu3d/liblut.so")
+lut = ctypes.CDLL(str(BOX / "liblut.so"))
 lut.wubu_lut_identity.argtypes = [_P, _I]
 lut.wubu_lut_from_curve.argtypes = [_P, _I, _F, _F, _F]
 lut.wubu_lut_apply.argtypes = [_P, _I, _P, _I, _F]
 lut.wubu_lut_write_cube.argtypes = [ctypes.c_char_p, _P, _I]
 
-pro = ctypes.CDLL("/opt/data/work/wubu3d/libprocedural.so")
+pro = ctypes.CDLL(str(BOX / "libprocedural.so"))
 pro.wubu_noise_fbm.argtypes = [_P, _I, _I, _I, _I, _F, ctypes.c_uint]
 pro.wubu_voronoi.argtypes = [_P, _I, _I, _I, ctypes.c_uint]
 pro.wubu_height_to_normal.argtypes = [_P, _P, _I, _I, _F]
@@ -50,8 +54,8 @@ def test_lut(size=17):
           % (float(np.abs(b - img)[mid].mean()),
              float(np.abs(b - img)[img < 0.2].mean()),
              float(np.abs(b - img)[img > 0.8].mean())))
-    rc = lut.wubu_lut_write_cube(b"/opt/data/cache/scratch/wubu.cube", _P(curve.ctypes.data), size)
-    lines = open("/opt/data/cache/scratch/wubu.cube").read().strip().split("\n")
+    rc = lut.wubu_lut_write_cube(bstr(SCRATCH / "wubu.cube"), _P(curve.ctypes.data), size)
+    lines = open(str(SCRATCH / "wubu.cube")).read().strip().split("\n")
     print("cube: rc=%d, %d lines, header %r, %s"
           % (rc, len(lines), lines[1], "grid is size^3" if len(lines) == size ** 3 + 2 else "GRID WRONG"))
     return b
@@ -131,7 +135,7 @@ def main():
     test_tile()
     occ = test_ao()
     Image.fromarray((np.clip(occ, 0, 1) * 255).astype(np.uint8)).resize((520, 400)).save(
-        "/opt/data/cache/scratch/ao_map.png")
+        str(SCRATCH / "ao_map.png"))
     print("wrote ao_map.png")
 
 

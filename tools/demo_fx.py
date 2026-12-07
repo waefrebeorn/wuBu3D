@@ -8,6 +8,10 @@ Each stage adds one thing and reports what it changed:
     +post           linear light -> ACES -> bloom -> god rays
     +motion blur    three subframes accumulated along a camera drift
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -21,18 +25,18 @@ import r15
 
 _F, _I, _P = ctypes.c_float, ctypes.c_int, ctypes.c_void_p
 
-fx = ctypes.CDLL("/opt/data/work/wubu3d/libfx.so")
+fx = ctypes.CDLL(str(BOX / "libfx.so"))
 fx.wubu_to_linear.argtypes = [_P, _P, _I, _F]
 fx.wubu_tonemap.argtypes = [_P, _I, _F, _I]
 fx.wubu_bloom.argtypes = [_P, _I, _I, _F, _F, _I]
 fx.wubu_rays.argtypes = [_P, _I, _I, _F, _F, _F, _F, _I, _F]
 fx.wubu_to_bytes.argtypes = [_P, _P, _I]
 
-sh = ctypes.CDLL("/opt/data/work/wubu3d/libshadow.so")
+sh = ctypes.CDLL(str(BOX / "libshadow.so"))
 sh.wubu_shadowmap.argtypes = [_P, _I, _P, _P, _I, _F, _P]
 sh.wubu_shadow_floor.argtypes = [_P, _I, _P, _P, _F, _P, _P, _F, _I, _I, _F, _F, _P]
 
-pt = ctypes.CDLL("/opt/data/work/wubu3d/libparticles.so")
+pt = ctypes.CDLL(str(BOX / "libparticles.so"))
 pt.wubu_psys_step.argtypes = [_P, _I, _F, _F, _F, _F, _F, _F, _F, _F, _I]
 pt.wubu_splat.argtypes = [_P, _P, _I, _I, _P, _I]
 
@@ -157,8 +161,8 @@ def main():
     sheet = Image.new("RGB", (W * 3, H), (18, 18, 20))
     for i, im in enumerate((sh_img, part_img, post)):
         sheet.paste(im.convert("RGB"), (i * W, 0))
-    sheet.save("/opt/data/cache/scratch/fx_sheet.png")
-    mb.save("/opt/data/cache/scratch/fx_mblur.png")
+    sheet.save(str(SCRATCH / "fx_sheet.png"))
+    mb.save(str(SCRATCH / "fx_mblur.png"))
     print("wrote fx_sheet.png and fx_mblur.png")
 
 

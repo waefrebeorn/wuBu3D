@@ -7,6 +7,10 @@ any maker that shows up more than once (that is where the catalogues are).
 
 Every row keeps `via` = the capability it was found under, so the gap table cites itself.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import html
 import json
@@ -17,7 +21,6 @@ import time
 import urllib.parse
 import urllib.request
 
-BOX = "/opt/data/work/wubu3d"
 CENSUS = os.path.join(BOX, "specs/gumroad_tools.json")
 OUT = os.path.join(BOX, "specs/gumroad_hops.json")
 UAS = ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/121 Safari/537.36",

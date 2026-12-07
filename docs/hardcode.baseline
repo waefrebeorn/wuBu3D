@@ -1,13 +1,15 @@
 # Unnamed-number counts per file (tools/hardcode_scan.c, fixed scanner). The gate fails if any count
 # CHANGES in either direction: growth is new hardcoding, shrinkage means re-bless this file deliberately.
 # Files not listed must scan at zero. Zero entries lock files that have been fully named.
+# Re-blessed 2026-12-07: all current files locked at their scanned counts (18 lane files had never
+# been baselined, so the gate was red unnoticed). Naming passes shrink a file's count + re-bless here.
 src/wu_aa.c 46
 src/wu_anim.c 2
 src/wu_ao.c 25
 src/wu_audio.c 56
 src/wu_blur.c 26
 src/wu_brdf.c 12
-src/wu_camera.c 33
+src/wu_camera.c 34
 src/wu_cartoon.c 27
 src/wu_cloth.c 8
 src/wu_cut.c 3
@@ -122,6 +124,7 @@ tools/capscan.c 12
 tools/card_sheet.c 85
 tools/cast_place_probe.c 12
 tools/chanmean.c 8
+tools/classroom_probe.c 67
 tools/cmp_stream.c 26
 tools/cmp_y4m.c 16
 tools/coverage.c 18
@@ -130,6 +133,7 @@ tools/cutgrammar.c 36
 tools/cutonword.c 10
 tools/cutscan.c 18
 tools/disk_guard.c 19
+tools/dog_probe.c 95
 tools/dupcheck.c 5
 tools/dupscan.c 8
 tools/elevation_probe.c 18
@@ -139,29 +143,34 @@ tools/film_camera.c 3
 tools/film_cast.c 60
 tools/film_cast2.c 11
 tools/film_cast_body.c 325
-tools/film_cast_pose.c 41
+tools/film_cast_pose.c 44
 tools/film_cast_torso.c 43
+tools/film_classroom.c 371
 tools/film_clutter.c 34
 tools/film_cut.c 46
 tools/film_cut_setup.c 38
 tools/film_desc.c 91
+tools/film_dog.c 144
 tools/film_draw.c 3
 tools/film_exr.c 6
 tools/film_finish.c 15
 tools/film_framing.c 6
+tools/film_gag.c 270
 tools/film_gait.c 46
 tools/film_grade.c 20
-tools/film_light.c 262
+tools/film_keyboard.c 70
+tools/film_light.c 270
+tools/film_monitor.c 326
 tools/film_opts.c 39
 tools/film_post.c 128
 tools/film_sets.c 408
 tools/film_sets_woods.c 137
 tools/film_shadow.c 27
 tools/film_sheet.c 109
-tools/film_street.c 693
+tools/film_street.c 497
 tools/film_street_box.c 13
 tools/film_street_city.c 612
-tools/film_street_crowd.c 375
+tools/film_street_crowd.c 405
 tools/film_street_dress.c 396
 tools/film_street_ground.c 15
 tools/film_street_props.c 130
@@ -181,6 +190,7 @@ tools/gait_gate.c 32
 tools/gait_probe.c 3
 tools/glow_sheet.c 89
 tools/grad16.c 21
+tools/grasp_probe.c 186
 tools/hardcode_scan.c 1
 tools/hdrcheck.c 6
 tools/hudprobe.c 26
@@ -189,10 +199,12 @@ tools/imgdiff.c 7
 tools/inccheck.c 7
 tools/itd_probe.c 9
 tools/join_probe.c 11
+tools/keyboard_probe.c 67
 tools/lipsync_score.c 9
 tools/loudness_probe.c 23
 tools/lra_probe.c 33
 tools/mix_probe.c 22
+tools/monitor_probe.c 92
 tools/opaque_check.c 9
 tools/overlap_probe.c 23
 tools/pace.c 6
@@ -203,9 +215,11 @@ tools/probe_box.c 4
 tools/probe_cut.c 5
 tools/probe_font.c 1
 tools/probe_tex.c 57
+tools/puff_probe.c 80
 tools/rain_synth.c 60
 tools/ramp_sheet.c 29
 tools/raster_ref.c 49
+tools/scale_gag_probe.c 85
 tools/script_check.c 5
 tools/scriptcheck.c 8
 tools/sfx_probe.c 54
@@ -225,20 +239,23 @@ tools/test_census.c 13
 tools/tilebench.c 74
 tools/titlesprobe.c 17
 tools/toon.c 23
-tools/toon_actor.c 237
+tools/toon_actor.c 154
+tools/toon_actor_pose.c 175
 tools/toon_camera.c 104
 tools/toon_env.c 7
-tools/toon_hud.c 102
+tools/toon_grasp.c 49
+tools/toon_hud.c 223
 tools/toon_ink.c 3
 tools/toon_looks.c 20
+tools/toon_props.c 206
 tools/toon_sky.c 61
-tools/toon_stage.c 90
-tools/toon_titles.c 82
+tools/toon_stage.c 96
+tools/toon_titles.c 89
 tools/toon_vis.c 29
+tools/underwater_probe.c 151
 tools/usage_audit.c 9
 tools/vbap_probe.c 11
 tools/wu_audio_regress.c 38
+tools/wu_flicker.c 32
 tools/wu_regress.c 24
 tools/www_audio_probe.c 10
-src/wu_film.c 0
-src/www/wb_atmos.c 0

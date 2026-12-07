@@ -5,13 +5,17 @@ usage: python3 tools/af_stats.py [dir]   (dir defaults to refs/audio)
 Reads <name>.mir.json, <name>.voice.json, <name>.words.json written by
 c11_mir / c11_voice / tools/af_transcribe.py. Prints tables only; no guessing.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import json
 import math
 import re
 import statistics as st
 import sys
 
-DIR = (sys.argv[1] if len(sys.argv) > 1 else "/opt/data/work/wubu3d/refs/audio").rstrip("/")
+DIR = (sys.argv[1] if len(sys.argv) > 1 else str(BOX / "refs/audio")).rstrip("/")
 FILMS = ["loft", "numbers", "tung"]
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 NUM = re.compile(r"^\$?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"

@@ -22,6 +22,7 @@
    'strtok_r' in for loop initial declaration" -- which is how this file sat failing `make pedantic`, and with it the
    whole `make check` chain, behind a pointer that looked fine. */
 #define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE  /* putenv/setenv declarations (GCC 14 errors on implicit decls) */
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -275,8 +276,20 @@ int main(int argc, char **argv)
     }
     const char *film_json = argv[1];
     const char *work = argv[2];
-    const char *piper_dir = "/opt/data/shitpost-box/tts/piper";
-    const char *model = "/opt/data/shitpost-box/tts/en_US-lessac-medium.onnx";
+    /* TTS toolchain paths: WU_PIPER_DIR / WU_PIPER_MODEL env, else the box defaults below the
+       toolchain root (WU_TOOLCHAIN, default ../../shitpost-box relative to the data root). */
+    char piper_buf[4096], model_buf[4096];
+    const char *toolchain = getenv("WU_TOOLCHAIN");
+    const char *piper_dir = getenv("WU_PIPER_DIR");
+    const char *model = getenv("WU_PIPER_MODEL");
+    if (!piper_dir) {
+        snprintf(piper_buf, sizeof piper_buf, "%s/tts/piper", toolchain ? toolchain : "/opt/data/shitpost-box");
+        piper_dir = piper_buf;
+    }
+    if (!model) {
+        snprintf(model_buf, sizeof model_buf, "%s/tts/en_US-lessac-medium.onnx", toolchain ? toolchain : "/opt/data/shitpost-box");
+        model = model_buf;
+    }
     double rate = 1.0;
     for (int i = 3; i < argc; ++i) {
         if (!strcmp(argv[i], "--piper") && i + 1 < argc) piper_dir = argv[++i];

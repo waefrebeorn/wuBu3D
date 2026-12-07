@@ -3,6 +3,10 @@
 Also compares against sorted alpha blending on the same panes: sorted blending is correct only when
 the panes do not cross, and crossing panes are the entire reason this exists.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import numpy as np
 from PIL import Image
@@ -55,7 +59,7 @@ def main():
     sheet.paste(Image.fromarray(fwd), (0, 0))
     sheet.paste(Image.fromarray(rev), (w, 0))
     sheet.paste(sorted_im.convert("RGB"), (w * 2, 0))
-    sheet.save("/opt/data/cache/scratch/oit_sheet.png")
+    sheet.save(str(SCRATCH / "oit_sheet.png"))
     print("wrote oit_sheet.png (oit forward | oit reversed | sorted alpha)")
 
 

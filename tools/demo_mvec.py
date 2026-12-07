@@ -4,6 +4,10 @@ A vector that is merely non-zero is worthless. This renders the same scene from 
 measures the real image displacement with block matching on the frames, and compares that against the
 depth-derived vectors. The frames are the ground truth; the depth buffer is only a claim about them.
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 import struct
@@ -16,7 +20,7 @@ import mvec
 import render_shaded as RS
 
 _P = ctypes.c_void_p
-_exr = ctypes.CDLL("/opt/data/work/wubu3d/libexr.so")
+_exr = ctypes.CDLL(str(BOX / "libexr.so"))
 
 
 def scene():
@@ -95,7 +99,7 @@ def main():
     else:
         print("block matching found no reliable patches")
 
-    exr_path = b"/opt/data/cache/scratch/comp_mv.exr"
+    exr_path = bstr(SCRATCH / "comp_mv.exr")
     _exr.wubu_exr_comp.argtypes = [ctypes.c_char_p, _P, _P, _P, _P, ctypes.c_int, ctypes.c_int]
     rgb = np.ascontiguousarray(np.repeat(img_a[..., None], 3, -1) / 255.0)
     nrm = np.ascontiguousarray(np.nan_to_num(RS._LAST_NBUF).astype(np.float32))

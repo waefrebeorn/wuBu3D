@@ -1,4 +1,8 @@
 """navmesh_shim — ctypes wrapper for libnavmesh.so (inflate, A*, string-pull)."""
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 
 import ctypes
 
@@ -6,7 +10,7 @@ import numpy as np
 
 _P, _I, _F = ctypes.c_void_p, ctypes.c_int, ctypes.c_float
 
-lib = ctypes.CDLL("/opt/data/work/wubu3d/libnavmesh.so")
+lib = ctypes.CDLL(str(BOX / "libnavmesh.so"))
 lib.wubu_nav_inflate.argtypes = [_P, _I, _I, _I]
 lib.wubu_nav_path.argtypes = [_P, _I, _I, _I, _I, _I, _I, _P, _I, _P]
 lib.wubu_nav_path.restype = _I

@@ -7,6 +7,10 @@ docs/REF_DEEP.md (the table), appending after each clip so an interrupted run ke
 
 usage: ref_deep.py [glob-dir]
 """
+import os as _os, pathlib as _pl
+BOX = _pl.Path(__file__).resolve().parents[1]
+SCRATCH = _pl.Path(_os.environ.get("TMPDIR", "/tmp"))
+TOOLCHAIN = _pl.Path(_os.environ.get("WU_TOOLCHAIN", str(BOX.parent.parent / "shitpost-box")))
 import glob
 import json
 import os
@@ -21,7 +25,7 @@ OUT_MD = os.path.join(ROOT, 'docs', 'REF_DEEP.md')
 def measure(path):
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'study_ref.py'), path, '30'],
                        capture_output=True, text=True, timeout=1800,
-                       env=dict(os.environ, PYTHONPATH='/opt/data/shitpost-box/pylibs'))
+                       env=dict(os.environ, PYTHONPATH=str(TOOLCHAIN / "pylibs")))
     if r.returncode != 0 or not r.stdout.strip():
         return {'error': r.stderr.strip()[-300:] or 'no output'}
     try:
