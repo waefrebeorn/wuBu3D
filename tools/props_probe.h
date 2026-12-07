@@ -109,18 +109,21 @@ typedef struct { int off, n; } ToonEnvSpan;
 typedef struct { const char *text; float t0, t1; } ToonCaption;
 
 /* The actors are parked at 40 m (off the set): a body in a prop test is a second variable. */
-#define PROBE_SHOT(camx, camy, camz, lookx, looky, lookz, bus, beacon) \
+#define PROBE_SHOT(camx, camy, camz, lookx, looky, lookz, bus, beacon, busx, busz) \
     { 5, 1.000f, {camx, camy, camz}, {lookx, looky, lookz}, 58.0f, \
       40.0f,40.0f, 40.0f,40.0f, 0.0f, 40.0f,40.0f, 0.0f, 0,0,0, 0, 0.000f, 0, \
       0.850f, 14.0f, 0.680f, "", "", "", 0, 0, 0,0, "", {0.0f,0.0f,0.0f}, -80.0f, \
-      0, 0, 0, 0, 1, 3, 1, (beacon), (bus), 0.0f, 0, 0, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, 0, 0.0f, 0.0f, 0.0f, 0.0f }
+      0, 0, 0, 0, 1, 3, 1, (beacon), (bus), 0.0f, 0, 0, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, {0.0f,0.0f,0.0f}, 0, 0.0f, (busx), (busz), 0.0f, 0.0f }
 
 static const ToonShot TOON_SHOT[5] = {
-    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 0, 0),
-    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 1, 0),
-    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 3, 0),
-    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 0),
-    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 1),
+    /* bus_x/bus_z EXPLICIT (-6.50,-7.50, the staging street_gate's floors were measured against): the appended
+       fields used to default to 0.0 and toon_camera places the bus unconditionally, so the coach stood at x=0
+       behind the probe subject and only its end slivers painted (3569 px, repaint 676). */
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 0, 0, -6.500f, -7.500f),
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 1, 0, -6.500f, -7.500f),
+    PROBE_SHOT(0.000f, 1.600f, 0.000f, -3.100f, 1.000f, -4.600f, 3, 0, -6.500f, -7.500f),
+    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 0, 0.000f, 0.000f),
+    PROBE_SHOT(-3.000f, 2.000f, 1.200f, -3.600f, 1.500f, -1.700f, 0, 1, 0.000f, 0.000f),
 };
 #undef PROBE_SHOT
 

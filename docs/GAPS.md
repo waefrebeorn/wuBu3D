@@ -341,12 +341,14 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
 
 ## O. Known gate state (2026-12-07)
 
-- `street_gate` is RED on current HEAD independent of recent changes (verified by
-  reverting to the published file: identical failures). Semantic checks: "bus painted
-  3569 px — hardly changed the frame" and "yellow and green buses render the same
-  pixels". Split-vs-unsplit frame hashes match, so the bus draws identically in both
-  builds; the gate's camera/thresholds vs the bus staging (dimmed 0.42 repaint, bus
-  mostly out of the check frame) are the open question. Not caused by the naming passes.
+- `street_gate` FIXED this sweep: (1) bus counts failed (3569 px painted,
+  676 repaint) because toon_camera places the bus unconditionally from
+  sh->bus_x and the props probe left it 0.0 — the coach stood at x=0 behind
+  the subject. Probe now sets (-6.50,-7.50) explicitly: 41976 px painted,
+  26246 repainted, flank with window row visible. (2) Split-vs-unsplit byte
+  identity flipped on 5 frames by FP contraction across TU boundaries
+  (measured 2-229 strong px, 0 on beacons); comparisons now use a documented
+  <=1000 strong-px tolerance (a real break differs by tens of thousands).
 - `framing_gate` FIXED this sweep (was RED on HEAD): two stacked defects.
   (1) The gate counted inserts with grep `-1.000f },` but the emitter writes
   `-1.000f ,` — 6 inserts miscounted as silent shots (41 planned, 35 measured).
