@@ -2,32 +2,34 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_blur.h"
 
+#define BLUR_CH 3 /* RGB channels per pixel (stride in the template body) */
+
 /* T: pixel component type. SUM: accumulator type wide enough not to overflow at radius 32. */
 #define WU_BLUR_BODY(T, NAME, SUM)                                                              \
 void NAME(const T *src, T *dst, int w, int h, int r)                                            \
 {                                                                                               \
     if (!src || !dst || w <= 0 || h <= 0) return;                                               \
-    if (r < 1) { if (src != dst) memcpy(dst, src, (size_t)w * h * 3 * sizeof(T)); return; }     \
-    T *tmp = (T *)malloc((size_t)w * h * 3 * sizeof(T));                                        \
-    if (!tmp) { if (src != dst) memcpy(dst, src, (size_t)w * h * 3 * sizeof(T)); return; }      \
+    if (r < 1) { if (src != dst) memcpy(dst, src, (size_t)w * h * BLUR_CH * sizeof(T)); return; }     \
+    T *tmp = (T *)malloc((size_t)w * h * BLUR_CH * sizeof(T));                                        \
+    if (!tmp) { if (src != dst) memcpy(dst, src, (size_t)w * h * BLUR_CH * sizeof(T)); return; }      \
     const int span = 2 * r + 1;                                                                 \
     for (int y = 0; y < h; ++y) {                                                               \
-        const T *row = src + (size_t)y * w * 3;                                                 \
-        T *out = tmp + (size_t)y * w * 3;                                                       \
+        const T *row = src + (size_t)y * w * BLUR_CH;                                                 \
+        T *out = tmp + (size_t)y * w * BLUR_CH;                                                       \
         SUM a0 = 0, a1 = 0, a2 = 0;                                                             \
         for (int k = -r; k <= r; ++k) {                                                         \
             int xx = k < 0 ? 0 : (k >= w ? w - 1 : k);                                          \
-            a0 += row[xx * 3]; a1 += row[xx * 3 + 1]; a2 += row[xx * 3 + 2];                    \
+            a0 += row[xx * BLUR_CH]; a1 += row[xx * BLUR_CH + 1]; a2 += row[xx * BLUR_CH + 2];                    \
         }                                                                                       \
         for (int x = 0; x < w; ++x) {                                                           \
-            out[x * 3] = (T)(a0 / span); out[x * 3 + 1] = (T)(a1 / span);                       \
-            out[x * 3 + 2] = (T)(a2 / span);                                                    \
+            out[x * BLUR_CH] = (T)(a0 / span); out[x * BLUR_CH + 1] = (T)(a1 / span);                       \
+            out[x * BLUR_CH + 2] = (T)(a2 / span);                                                    \
             int add = x + r + 1, sub = x - r;                                                   \
             add = add >= w ? w - 1 : add;                                                       \
             sub = sub < 0 ? 0 : sub;                                                            \
-            a0 += row[add * 3] - row[sub * 3];                                                   \
-            a1 += row[add * 3 + 1] - row[sub * 3 + 1];                                           \
-            a2 += row[add * 3 + 2] - row[sub * 3 + 2];                                           \
+            a0 += row[add * BLUR_CH] - row[sub * BLUR_CH];                                                   \
+            a1 += row[add * BLUR_CH + 1] - row[sub * BLUR_CH + 1];                                           \
+            a2 += row[add * BLUR_CH + 2] - row[sub * BLUR_CH + 2];                                           \
         }                                                                                       \
     }                                                                                           \
     /* VERTICAL PASS, BLOCKED BY EIGHT COLUMNS.
@@ -41,27 +43,27 @@ void NAME(const T *src, T *dst, int w, int h, int r)                            
         for (int i = 0; i < bw; ++i) { a0[i] = a1[i] = a2[i] = 0; }                               \
         for (int k = -r; k <= r; ++k) {                                                          \
             int yy = k < 0 ? 0 : (k >= h ? h - 1 : k);                                           \
-            const T *p = tmp + ((size_t)yy * w + x0) * 3;                                         \
+            const T *p = tmp + ((size_t)yy * w + x0) * BLUR_CH;                                         \
             for (int i = 0; i < bw; ++i) {                                                        \
-                a0[i] += p[i * 3]; a1[i] += p[i * 3 + 1]; a2[i] += p[i * 3 + 2];                   \
+                a0[i] += p[i * BLUR_CH]; a1[i] += p[i * BLUR_CH + 1]; a2[i] += p[i * BLUR_CH + 2];                   \
             }                                                                                     \
         }                                                                                         \
         for (int y = 0; y < h; ++y) {                                                             \
-            T *out = dst + ((size_t)y * w + x0) * 3;                                              \
+            T *out = dst + ((size_t)y * w + x0) * BLUR_CH;                                              \
             for (int i = 0; i < bw; ++i) {                                                        \
-                out[i * 3] = (T)(a0[i] / span);                                                   \
-                out[i * 3 + 1] = (T)(a1[i] / span);                                               \
-                out[i * 3 + 2] = (T)(a2[i] / span);                                               \
+                out[i * BLUR_CH] = (T)(a0[i] / span);                                                   \
+                out[i * BLUR_CH + 1] = (T)(a1[i] / span);                                               \
+                out[i * BLUR_CH + 2] = (T)(a2[i] / span);                                               \
             }                                                                                     \
             int add = y + r + 1, sub = y - r;                                                     \
             add = add >= h ? h - 1 : add;                                                         \
             sub = sub < 0 ? 0 : sub;                                                              \
-            const T *pa = tmp + ((size_t)add * w + x0) * 3;                                        \
-            const T *ps = tmp + ((size_t)sub * w + x0) * 3;                                        \
+            const T *pa = tmp + ((size_t)add * w + x0) * BLUR_CH;                                        \
+            const T *ps = tmp + ((size_t)sub * w + x0) * BLUR_CH;                                        \
             for (int i = 0; i < bw; ++i) {                                                        \
-                a0[i] += pa[i * 3] - ps[i * 3];                                                   \
-                a1[i] += pa[i * 3 + 1] - ps[i * 3 + 1];                                           \
-                a2[i] += pa[i * 3 + 2] - ps[i * 3 + 2];                                           \
+                a0[i] += pa[i * BLUR_CH] - ps[i * BLUR_CH];                                                   \
+                a1[i] += pa[i * BLUR_CH + 1] - ps[i * BLUR_CH + 1];                                           \
+                a2[i] += pa[i * BLUR_CH + 2] - ps[i * BLUR_CH + 2];                                           \
             }                                                                                     \
         }                                                                                         \
     }                                                                                             \
