@@ -57,15 +57,15 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
         else if (!strcmp(a, "--captions"))      o->captions = 1;
         else if (!strcmp(a, "--cast"))          o->cast = 1;
         else if (!strcmp(a, "--ref"))           o->ref = 1;
-        else if (!strncmp(a, "--set=", 6)) {
-            const char *v = a + 6;
+        else if (!strncmp(a, "--set=", sizeof "--set=" - 1)) {
+            const char *v = a + sizeof "--set=" - 1;
             if (!strcmp(v, "stage"))      o->set_override = WU_SET_STAGE;
             else if (!strcmp(v, "sign"))  o->set_override = WU_SET_SIGN;
             else if (!strcmp(v, "boxes")) o->set_override = WU_SET_BOXES;
             else if (!strcmp(v, "woods")) o->set_override = WU_SET_WOODS;
         }
-        else if (!strncmp(a, "--framing=", 10)) {
-            const char *v = a + 10;
+        else if (!strncmp(a, "--framing=", sizeof "--framing=" - 1)) {
+            const char *v = a + sizeof "--framing=" - 1;
             /* These three numbers were 0.60 / 0.15 / 0.32 and every one of them framed the subject smaller than the
                form does. Measured off the reference frames, the figure occupies 60-90% of frame height in a medium; a
                0.32 "medium" put two thirds of the frame on empty road, which is what the vision pass flagged as the
@@ -75,25 +75,25 @@ void film_opts_parse(int argc, char **argv, FilmOpts *o)
             else if (!strcmp(v, "medium")) o->framing = 0.62f;
             else o->framing = (float)atof(v);
         }
-        else if (!strncmp(a, "--from=", 7))     o->from = atoi(a + 7);
-        else if (!strncmp(a, "--to=", 5))       o->to = atoi(a + 5);
-        else if (!strncmp(a, "--lua=", 6))      o->lua = a + 6;
-        else if (!strncmp(a, "--grade=", 8))    o->grade = (float)atof(a + 8);
-        else if (!strncmp(a, "--boil=", 7))     o->boil = (float)atof(a + 7);
-        else if (!strncmp(a, "--dof=", 6)) {
-            const char *v = a + 6;
+        else if (!strncmp(a, "--from=", sizeof "--from=" - 1))     o->from = atoi(a + sizeof "--from=" - 1);
+        else if (!strncmp(a, "--to=", sizeof "--to=" - 1))       o->to = atoi(a + sizeof "--to=" - 1);
+        else if (!strncmp(a, "--lua=", sizeof "--lua=" - 1))      o->lua = a + sizeof "--lua=" - 1;
+        else if (!strncmp(a, "--grade=", sizeof "--grade=" - 1))    o->grade = (float)atof(a + sizeof "--grade=" - 1);
+        else if (!strncmp(a, "--boil=", sizeof "--boil=" - 1))     o->boil = (float)atof(a + sizeof "--boil=" - 1);
+        else if (!strncmp(a, "--dof=", sizeof "--dof=" - 1)) {
+            const char *v = a + sizeof "--dof=" - 1;
             o->dof_focus = (float)atof(v);
             const char *colon = strchr(v, ':');          /* --dof=<focus>[:<band>]: 0 band = derive from the focus */
             o->dof_band = colon ? (float)atof(colon + 1) : 0.0f;
         }
-        else if (!strncmp(a, "--dust=", 7))     o->dust_cap = atoi(a + 7);
-        else if (!strncmp(a, "--key=", 6))      o->key_gain = (float)atof(a + 6);
-        else if (!strncmp(a, "--bounce-y=", 11)) o->bounce_y = (float)atof(a + 11);
-        else if (!strncmp(a, "--bounce=", 9))   o->bounce = (float)atof(a + 9);
-        else if (!strncmp(a, "--spec=", 7))     o->spec = (float)atof(a + 7);
-        else if (!strncmp(a, "--rough=", 8))    o->rough = (float)atof(a + 8);
-        else if (!strncmp(a, "--exp=", 6))      o->expo = (float)atof(a + 6);
+        else if (!strncmp(a, "--dust=", sizeof "--dust=" - 1))     o->dust_cap = atoi(a + sizeof "--dust=" - 1);
+        else if (!strncmp(a, "--key=", sizeof "--key=" - 1))      o->key_gain = (float)atof(a + sizeof "--key=" - 1);
+        else if (!strncmp(a, "--bounce-y=", sizeof "--bounce-y=" - 1)) o->bounce_y = (float)atof(a + sizeof "--bounce-y=" - 1);
+        else if (!strncmp(a, "--bounce=", sizeof "--bounce=" - 1))   o->bounce = (float)atof(a + sizeof "--bounce=" - 1);
+        else if (!strncmp(a, "--spec=", sizeof "--spec=" - 1))     o->spec = (float)atof(a + sizeof "--spec=" - 1);
+        else if (!strncmp(a, "--rough=", sizeof "--rough=" - 1))    o->rough = (float)atof(a + sizeof "--rough=" - 1);
+        else if (!strncmp(a, "--exp=", sizeof "--exp=" - 1))      o->expo = (float)atof(a + sizeof "--exp=" - 1);
         else if (!strcmp(a, "--night"))          o->night = 1;
-        else if (!strncmp(a, "--exr=", 6))      o->exr_frame = atoi(a + 6);
+        else if (!strncmp(a, "--exr=", sizeof "--exr=" - 1))      o->exr_frame = atoi(a + sizeof "--exr=" - 1);
     }
 }

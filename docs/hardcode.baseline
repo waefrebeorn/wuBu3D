@@ -161,7 +161,7 @@ tools/film_grade.c 20
 tools/film_keyboard.c 54
 tools/film_light.c 256
 tools/film_monitor.c 244
-tools/film_opts.c 39
+tools/film_opts.c 7
 tools/film_post.c 107
 tools/film_sets.c 337
 tools/film_sets_woods.c 130
