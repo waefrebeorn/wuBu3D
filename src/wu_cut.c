@@ -174,8 +174,9 @@ int cut_shot_first(const WuCut *c, float fps, int i)
     long last = cut_frames_total(c, fps);
     int f = (int)(c->s[i].start * fps + 0.5f);
     if (f < 0) f = 0;
-    for (int g = 0; g < 4 && f > 0 && cut_index_at(c, (float)(f - 1) / fps) == i; ++g) --f;
-    for (int g = 0; g < 4 && (long)f < last && cut_index_at(c, (float)f / fps) != i; ++g) ++f;
+    const int nudge_max = 4; /* frame-nudge search bound: both passes */
+    for (int g = 0; g < nudge_max && f > 0 && cut_index_at(c, (float)(f - 1) / fps) == i; ++g) --f;
+    for (int g = 0; g < nudge_max && (long)f < last && cut_index_at(c, (float)f / fps) != i; ++g) ++f;
     if ((long)f >= last || cut_index_at(c, (float)f / fps) != i) return -1;
     return f;
 }
