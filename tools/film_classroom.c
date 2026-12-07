@@ -50,14 +50,14 @@
 #define CR_CH        3     /* RGB channel stride */
 
 static Mesh g_shell, g_desk;
-static Tex g_white; static uint8_t g_white_px[16 * 16 * 3];   /* ceiling tile */
+static Tex g_white; static uint8_t g_white_px[16 * 16 * CR_CH];   /* ceiling tile */
 static Tex g_board, g_poster, g_clock;
 static uint8_t g_board_px[CR_BOARD_W * CR_BOARD_H * CR_CH], g_poster_px[CR_POSTER_W * CR_POSTER_H * CR_CH], g_clock_px[CR_CLOCK_PX * CR_CLOCK_PX * CR_CH];
 static int g_cr_init = 0;
 
 static void cr_fill(uint8_t *px, int w, int h, int r, int g, int b)
 {
-    for (int i = 0; i < w * h; ++i) { px[i * CR_CH] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
+    for (int i = 0; i < w * h; ++i) { px[i * CR_CH] = (uint8_t)r; px[i * CR_CH + 1] = (uint8_t)g; px[i * CR_CH + 2] = (uint8_t)b; }
 }
 
 static void cr_line(uint8_t *px, int w, int h, float x0, float y0, float x1, float y1, int r, int g, int b, int rad)
