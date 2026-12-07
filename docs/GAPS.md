@@ -368,7 +368,7 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   skip (printed unconditionally now; was hidden behind WU_RF_DEBUG).
   The ayaw1 head-turn interpolation is now also carried in rq and applied
   at each probe sample's u (hold 0.34, smoothstep over 0.30, as in stage).
-- `vis_gate` FIXED this sweep (why + film2 + toon PASS scoped; film10 not run):
+- `vis_gate` FIXED this sweep (PASS scoped on all four films):
   descent, aim and ladder targeted the actor's STATIC start mark (sh->ax)
   while the camera travelled with his walk, so at u=1 the lens aimed behind
   him (why shot 4 frame 340: 0.21; shot 5 frame 392: SUBJECT NOT IN FRAME).
