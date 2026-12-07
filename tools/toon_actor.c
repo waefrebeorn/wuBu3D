@@ -14,6 +14,9 @@
 #define ACTOR_SLEEVE_PCT  82    /* sleeve shade percent of shirt */
 #define ACTOR_HAND_PCT    78    /* hand shade percent of skin */
 #define ACTOR_WRIST_PCT   70    /* wrist/shoulder-cap shade percent */
+#define ACTOR_NEAR        0.4f  /* framing probes: reject points nearer the lens than this */
+#define ACTOR_EDGE_INSET  0.02f /* framing probes: frame-edge inset fraction (hi edge is 1-inset) */
+#define ACTOR_HEAD_Y      2.11f /* actor head-top height in the framing probes */
 #include "toon_grasp.h"
 #include "film_gait.h"
 
@@ -457,18 +460,18 @@ int toon_head_framed(const Cam *cam, float x, float z)
 {
     Cam c = *cam;
     for (int end = 0; end < 2; ++end) {
-        float y = end ? 2.11f : 1.58f;
+        float y = end ? ACTOR_HEAD_Y : 1.58f;
         V3 p = cam_view(&c, v3(x, y, z));
         float px, py, pz;
         cam_project(&c, p, &px, &py, &pz);
-        if (pz < 0.4f) return 0;
-        if (py < (float)c.h * 0.02f || py > (float)c.h * 0.98f) return 0;
+        if (pz < ACTOR_NEAR) return 0;
+        if (py < (float)c.h * ACTOR_EDGE_INSET || py > (float)c.h * (1.0f - ACTOR_EDGE_INSET)) return 0;
         for (int side = -1; side <= 1; side += 2) {
             V3 e = cam_view(&c, v3(x + 0.30f * (float)side, y, z));
             float ex, ey, ez;
             cam_project(&c, e, &ex, &ey, &ez);
-            if (ez < 0.4f) return 0;
-            if (ex < (float)c.w * 0.02f || ex > (float)c.w * 0.98f) return 0;
+            if (ez < ACTOR_NEAR) return 0;
+            if (ex < (float)c.w * ACTOR_EDGE_INSET || ex > (float)c.w * (1.0f - ACTOR_EDGE_INSET)) return 0;
         }
     }
     return 1;
@@ -478,21 +481,21 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
 {
     Cam c = *cam;                                  /* cam_view/cam_project take a non-const Cam */
     V3 feet = cam_view(&c, v3(x, 0.034f, z));      /* the stand height the staging uses, not y = 0 */
-    V3 head = cam_view(&c, v3(x, 2.110f, z));
+    V3 head = cam_view(&c, v3(x, ACTOR_HEAD_Y, z));
     float fx, fy, fz, hx, hy, hz;
     cam_project(&c, feet, &fx, &fy, &fz);
     cam_project(&c, head, &hx, &hy, &hz);
     float hf = (fy - hy) / (float)c.h;
     if (frac) *frac = hf;
-    if (fz < 0.4f || hz < 0.4f) return 0;          /* behind the lens, or the eye is inside the body */
+    if (fz < ACTOR_NEAR || hz < ACTOR_NEAR) return 0;          /* behind the lens, or the eye is inside the body */
     if (fx < 0.0f || fx > (float)c.w) return 0;
     if (hx < 0.0f || hx > (float)c.w) return 0;
     /* COMPOSITION, NOT ONLY SIZE. hf in [0.15, 0.95] tests how big the figure is and nothing about where it sits, so a
        shot passed with the head at the top edge and the feet below the bottom one -- the figure was cropped through the
        knees in two of eight sampled frames of a full render, while this function reported the framing held. A figure has
        to be inside the frame at both ends to be framed. */
-    if (fy > (float)c.h * 0.98f) return 0;
-    if (hy < (float)c.h * 0.02f) return 0;
+    if (fy > (float)c.h * (1.0f - ACTOR_EDGE_INSET)) return 0;
+    if (hy < (float)c.h * ACTOR_EDGE_INSET) return 0;
     /* AND THE BODY'S WIDTH. Feet and head are both on the centre line, so a figure whose centre sits just inside the frame
        passed while half its shoulders hung outside -- frame 900 shipped actor B cropped down his right side for exactly
        this. 0.42 m is half a shoulder span at this rig's scale; both edges have to be inside too. */
@@ -504,7 +507,7 @@ int toon_framing_holds(const Cam *cam, float x, float z, float *frac)
         V3 edge = cam_view(&c, v3(x + 0.48f * (float)side, 1.25f, z));
         float ex, ey, ez;
         cam_project(&c, edge, &ex, &ey, &ez);
-        if (ez < 0.4f) return 0;
+        if (ez < ACTOR_NEAR) return 0;
         if (ex < (float)c.w * -0.06f || ex > (float)c.w * 1.06f) return 0;   /* 6%: a body may graze the edge, it may not lose a sleeve */
     }
     return hf >= 0.15f && hf <= 0.92f;
