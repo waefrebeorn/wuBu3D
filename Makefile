@@ -837,6 +837,18 @@ regress: wu_regress twobit
 wu_regress: tools/wu_regress.c
 	$(CC) $(CFLAGS) -o wu_regress tools/wu_regress.c
 
+# flicker_gate: temporal-defect measure (GAPS H). A locked-off dialogue segment of why (frames
+# 60-92, inside one shot — measured: the cut at frame 93 flashes 35% across the boundary) must
+# not shimmer: alignment-cancelled flashing area stays under the limit, and the selftest
+# (alternating-frame brightness injected) must be caught.
+.PHONY: flicker_gate
+flicker_gate: wu_flicker why
+	./why --w 270 --h 480 --from=60 --to=92 /tmp/wu/flicker.y4m
+	./wu_flicker --limit=3.0 /tmp/wu/flicker.y4m
+	./wu_flicker --selftest --limit=3.0 /tmp/wu/flicker.y4m
+wu_flicker: tools/wu_flicker.c
+	$(CC) $(CFLAGS) -o wu_flicker tools/wu_flicker.c
+
 # audio_regress: the audio gate (GAPS 85). Renders ONE frame at 64x114 and compares the mix: twobit writes the
 # full film wav regardless of the frame range (verified byte-identical against a 180-frame render and against a
 # 200x356 render), so the gate costs a fraction of a second of video and still hashes every sample of the mix.
@@ -1035,7 +1047,7 @@ headers: bin/hdrcheck
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate keyboard_gate hardcode_gate
+check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate flicker_gate keyboard_gate hardcode_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
