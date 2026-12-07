@@ -33,6 +33,11 @@
 #define MON_METAL_R     84   /* stand/neck dark metal */
 #define MON_METAL_G     86
 #define MON_METAL_B     92
+#define MON_LANE_X      8    /* audio lane rect (EDIT + EXPORT share it) */
+#define MON_LANE_Y      152
+#define MON_LANE_W      240
+#define MON_LANE_H      20
+#define MON_WAVE_CY     162  /* waveform lane centre line */
 #define MON_WAVE_A      0.55f  /* waveform fundamental amplitude */
 #define MON_WAVE_F      0.31f  /* waveform fundamental frequency (rad/px) */
 #define MON_DEG2RAD     0.017453292f
@@ -125,11 +130,11 @@ static void paint_state(Monitor *m, int state)
         px_rect(buf, 40, 122, 80, 9, 150, 130, 220);        /* V2 title clip */
         px_rect(buf, 16, 136, 94, 11, 80, 140, 210);        /* V1 clip */
         px_rect(buf, 118, 136, 92, 11, 80, 140, 210);       /* V1 clip */
-        px_rect(buf, 8, 152, 240, 20, MON_LANE_R, MON_LANE_G, MON_LANE_B);          /* A1 lane */
+        px_rect(buf, MON_LANE_X, MON_LANE_Y, MON_LANE_W, MON_LANE_H, MON_LANE_R, MON_LANE_G, MON_LANE_B);          /* A1 lane */
         for (int x = 10; x < 246; ++x) {
             float a = MON_WAVE_A * sinf((float)x * MON_WAVE_F) + 0.30f * sinf((float)x * 0.083f + 1.7f);
             int hh = (int)(8.0f * (0.25f + 0.75f * fabsf(a)));
-            px_rect(buf, x, 162 - hh, 1, hh * 2, MON_WAVE_R, MON_WAVE_G, MON_WAVE_B);
+            px_rect(buf, x, MON_WAVE_CY - hh, 1, hh * 2, MON_WAVE_R, MON_WAVE_G, MON_WAVE_B);
         }
         px_rect(buf, 102, 114, 2, 70, 226, 64, 64);         /* playhead */
     } else if (state == MON_EXPORT) {
@@ -139,11 +144,11 @@ static void paint_state(Monitor *m, int state)
         px_rect(buf, 28, 84, 200, 16, MON_RULER_R, MON_RULER_G, MON_RULER_B);
         px_rect(buf, 30, 86, 122, 12, MON_OK_R, MON_OK_G, MON_OK_B);        /* 62% */
         text_face_to_buffer(buf, MON_W, MON_H, "62%", 0.52f, 26.0f, TEXT_WHITE, TEXT_OUTLINE, 2);
-        px_rect(buf, 8, 152, 240, 20, MON_LANE_R, MON_LANE_G, MON_LANE_B);
+        px_rect(buf, MON_LANE_X, MON_LANE_Y, MON_LANE_W, MON_LANE_H, MON_LANE_R, MON_LANE_G, MON_LANE_B);
         for (int x = 10; x < 246; ++x) {
             float a = MON_WAVE_A * sinf((float)x * MON_WAVE_F);
             int hh = (int)(8.0f * (0.25f + 0.75f * fabsf(a)));
-            px_rect(buf, x, 162 - hh, 1, hh * 2, MON_WAVE_R, MON_WAVE_G, MON_WAVE_B);
+            px_rect(buf, x, MON_WAVE_CY - hh, 1, hh * 2, MON_WAVE_R, MON_WAVE_G, MON_WAVE_B);
         }
     } else { /* MON_UPLOAD */
         px_fill(buf, MON_BG_R, MON_BG_G, MON_BG_B);
