@@ -24,11 +24,12 @@
 #define TP_W 360       /* probe frame: alloc and camera must agree */
 #define TP_H 640
 #define TP_HEAD_Y 1.62f /* both heads at chest-height framing */
+#define TP_CH 3 /* RGB stride in the probe frame fills */
 
 static void blank(Frame *f)
 {
     for (int i = 0; i < f->w * f->h; ++i) {
-        f->rgb[i * 3] = BG_R; f->rgb[i * 3 + 1] = BG_G; f->rgb[i * 3 + 2] = BG_B;
+        f->rgb[i * TP_CH] = BG_R; f->rgb[i * TP_CH + 1] = BG_G; f->rgb[i * TP_CH + 2] = BG_B;
     }
 }
 
@@ -36,7 +37,7 @@ static int painted(const Frame *f)
 {
     int n = 0;
     for (int i = 0; i < f->w * f->h; ++i) {
-        const uint8_t *p = f->rgb + (size_t)i * 3;
+        const uint8_t *p = f->rgb + (size_t)i * TP_CH;
         if (p[0] != BG_R || p[1] != BG_G || p[2] != BG_B) ++n;
     }
     return n;

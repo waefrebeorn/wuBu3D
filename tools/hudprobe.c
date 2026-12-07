@@ -10,6 +10,7 @@ that changed, so a moved-but-broken overlay fails here instead of showing up as 
 
 /* Tag anchor (frame centre) and the flat background colour both tests share. */
 #define HP_TAG_X 180
+#define HP_CH 3 /* RGB stride in the probe frame fills */
 #define HP_TAG_Y 320
 #define HP_BG_R 12
 #define HP_BG_G 13
@@ -22,7 +23,7 @@ that changed, so a moved-but-broken overlay fails here instead of showing up as 
 static void reset(Frame *f, int r, int g, int b)
 {
     for (int i = 0; i < f->w * f->h; ++i) {
-        f->rgb[i * 3] = (uint8_t)r; f->rgb[i * 3 + 1] = (uint8_t)g; f->rgb[i * 3 + 2] = (uint8_t)b;
+        f->rgb[i * HP_CH] = (uint8_t)r; f->rgb[i * HP_CH + 1] = (uint8_t)g; f->rgb[i * HP_CH + 2] = (uint8_t)b;
     }
 }
 
@@ -30,7 +31,7 @@ static int painted(const Frame *f, int r, int g, int b)
 {
     int n = 0;
     for (int i = 0; i < f->w * f->h; ++i) {
-        const uint8_t *p = f->rgb + (size_t)i * 3;
+        const uint8_t *p = f->rgb + (size_t)i * HP_CH;
         if (p[0] != r || p[1] != g || p[2] != b) ++n;
     }
     return n;
@@ -53,15 +54,15 @@ int main(void)
     /* the glitch moves rows sideways: on a flat background it is invisible, which is why this one starts from the
        tag it just drew and compares against a copy taken before the tear. */
     toon_hud_tag(&f, "SIGNAL", HP_TAG_X, HP_TAG_Y, 1);
-    uint8_t *before = malloc((size_t)f.w * f.h * 3);
+    uint8_t *before = malloc((size_t)f.w * f.h * HP_CH);
     if (!before) { printf("hudprobe: no copy buffer\n"); return 1; }
-    memcpy(before, f.rgb, (size_t)f.w * f.h * 3);
+    memcpy(before, f.rgb, (size_t)f.w * f.h * HP_CH);
     toon_hud_glitch(&f, 7);
     int n_glitch = 0;
-    for (int i = 0; i < f.w * f.h * 3; ++i) if (f.rgb[i] != before[i]) ++n_glitch;
+    for (int i = 0; i < f.w * f.h * HP_CH; ++i) if (f.rgb[i] != before[i]) ++n_glitch;
     free(before);
 
-    printf("hudprobe: tag %d px, panel %d px, glitch %d bytes of %d\n", n_tag, n_panel, n_glitch, f.w * f.h * 3);
+    printf("hudprobe: tag %d px, panel %d px, glitch %d bytes of %d\n", n_tag, n_panel, n_glitch, f.w * f.h * HP_CH);
     frame_release(&f);
     return 0;
 }
