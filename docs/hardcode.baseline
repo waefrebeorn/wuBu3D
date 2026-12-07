@@ -49,7 +49,7 @@ src/wu_sfx_sample.c 26
 src/wu_shade.c 51
 src/wu_shadow.c 18
 src/wu_sheet.c 2
-src/wu_shutter.c 4
+src/wu_shutter.c 2
 src/wu_sim.c 2
 src/wu_skin.c 98
 src/wu_sky.c 29

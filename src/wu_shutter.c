@@ -2,11 +2,13 @@
 #include "wu_shutter.h"
 #include <math.h>
 
+#define WS_FULL_DEG 360.0f /* full circle: both angle-to-fraction conversions */
+
 int shutter_samples(float angle_deg, int max)
 {
     if (max < 1) return 1;
     if (!(angle_deg > 0.0f)) return 1;                 /* a closed shutter is one sample, not zero */
-    float frac = angle_deg / 360.0f;                   /* 180° = half the frame interval */
+    float frac = angle_deg / WS_FULL_DEG;                   /* 180° = half the frame interval */
     if (frac > 1.0f) frac = 1.0f;                     /* >360° is not a shutter, it is a rolling average */
     int n = (int)(frac * (float)max + 0.5f);
     if (n < 1) n = 1;
@@ -21,7 +23,7 @@ float shutter_time(float t, float fps, float angle_deg, int s, int n)
     if (s >= n) s = n - 1;
     if (!(fps > 0.0f)) return t;
     float frame_s = 1.0f / fps;
-    float frac = angle_deg / 360.0f;
+    float frac = angle_deg / WS_FULL_DEG;
     if (frac < 0.0f) frac = 0.0f;
     if (frac > 1.0f) frac = 1.0f;
     float interval = frame_s * frac;
