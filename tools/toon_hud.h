@@ -16,6 +16,7 @@ void toon_hud_tag(Frame *f, const char *s, int cx, int cy, int accent);
 /* The system panel: three lines of type on a near-black plate. hot turns it red. */
 void toon_hud_panel(Frame *f, const char *line1, const char *line2, const char *line3, int hot);
 void toon_hud_loccard(Frame *f, const char *line1, const char *line2, float fade);
+void toon_hud_bumper(Frame *f, const char *title, float fade);
 
 /* The glitch: bands of rows shifted sideways plus a channel split, deterministic in seed. */
 void toon_hud_glitch(Frame *f, unsigned seed);

@@ -126,6 +126,66 @@ void toon_hud_loccard(Frame *f, const char *line1, const char *line2, float fade
     }
 }
 
+/* the logo bumper: the recap's era-join — a static circular vignette (soft edge from 0.80R to R,
+   corners fall to near-black) with the title small in the top-left black corner (measured on the
+   corpus: frames 630/668/698/700 — logo in the corner, picture inside the circle). Static, not
+   an iris: an iris boundary travels; this holds while the picture plays inside the circle. The
+   title is screened in by luminance mask (white type adds over the picture, black adds nothing). */
+void toon_hud_bumper(Frame *f, const char *title, float fade)
+{
+    if (!f || !f->rgb || !title || !title[0]) return;
+    if (fade <= 0.001f) return;
+    if (fade > 1.0f) fade = 1.0f;
+    const float cx = (float)f->w * 0.5f, cy = (float)f->h * 0.5f;
+    /* R measured against the wide refs: the circle exceeds the frame (cropped by the edges),
+       black only in the corners. In portrait that means R from the WIDTH, not the min side. */
+    float R = (float)f->w * 0.62f;
+    const float Rmax = (float)f->h * 0.75f;
+    if (R > Rmax) R = Rmax;
+    const float Ri = R * 0.80f;
+    for (int y = 0; y < f->h; ++y) {
+        for (int x = 0; x < f->w; ++x) {
+            const float dx = (float)x - cx, dy = (float)y - cy;
+            const float d = sqrtf(dx * dx + dy * dy);
+            if (d <= Ri) continue;
+            float k = (d - Ri) / (R - Ri);
+            if (k > 1.0f) k = 1.0f;
+            k = k * k * (3.0f - 2.0f * k) * 0.94f * fade;   /* smoothstep to near-black */
+            uint8_t *p = f->rgb + ((size_t)y * f->w + x) * 3;
+            p[0] = (uint8_t)(p[0] * (1.0f - k));
+            p[1] = (uint8_t)(p[1] * (1.0f - k));
+            p[2] = (uint8_t)(p[2] * (1.0f - k));
+        }
+    }
+    /* Title placement measured on the corpus (frames 630/668/698/700): small, top-left, inside the
+       black corner — not centred over the picture. */
+    int W2 = (int)(f->w * 0.46f);
+    if (W2 > 512) W2 = 512;
+    float px = (float)(f->w < f->h ? f->w : f->h) * 0.052f;
+    if (px < 11.0f) px = 11.0f;
+    const int H2 = (int)(px * 1.7f) + 8;
+    fill(hudbuf, W2, H2, 0, 0, 0);
+    const uint8_t white[3] = { 255, 255, 255 }, black[3] = { 0, 0, 0 };
+    text_face_to_buffer(hudbuf, W2, H2, title, 0.5f, px, white, black, 1);
+    const int x0 = (int)(f->w * 0.05f);
+    const int y0 = (int)(f->h * 0.045f);
+    for (int y = 0; y < H2; ++y) {
+        const int dy = y0 + y;
+        if (dy < 0 || dy >= f->h) continue;
+        for (int x = 0; x < W2; ++x) {
+            const int dx = x0 + x;
+            if (dx < 0 || dx >= f->w) continue;
+            const uint8_t *s3 = hudbuf + ((size_t)y * W2 + x) * 3;
+            const float m = (float)(s3[0] > s3[1] ? (s3[0] > s3[2] ? s3[0] : s3[2]) : (s3[1] > s3[2] ? s3[1] : s3[2])) / 255.0f * fade;
+            if (m <= 0.003f) continue;
+            uint8_t *d3 = f->rgb + ((size_t)dy * f->w + dx) * 3;
+            d3[0] = (uint8_t)(d3[0] + (255 - d3[0]) * m * (s3[0] / 255.0f));
+            d3[1] = (uint8_t)(d3[1] + (255 - d3[1]) * m * (s3[1] / 255.0f));
+            d3[2] = (uint8_t)(d3[2] + (255 - d3[2]) * m * (s3[2] / 255.0f));
+        }
+    }
+}
+
 /* the glitch: bands of rows shifted sideways, plus a channel split, for a handful of frames */
 void toon_hud_glitch(Frame *f, unsigned seed)
 {

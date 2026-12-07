@@ -104,3 +104,19 @@ fast-in/slower-out timing above. Default hold 3.0 s when `loc_dur` is 0.
 
 Gate (measured): C1 plate-dark .798 / text-white .140; C2 .749 / .070; no-card control (A6
 bottom band) .031 — clean separation.
+
+## Batch 4 — logo bumper joins (2026-12-07)
+
+Research: an iris boundary *travels* (silent-era mask opening/closing on a point); a vignette
+*holds still* and darkens corners. The recap's bumper is the second: measured on frames
+630/668/698/700 — picture inside a circular mask cropped by the frame edges, black only in
+the corners, small gold logo in the top-left black corner. Anime title cards likewise sit on
+clean background space (sky/wall) added as a text layer in post.
+
+Device built: `bump` / `bump_t0` / `bump_dur` fields; `toon_hud_bumper` darkens outside a
+soft-edged circle (R from frame width ×0.62 so the circle crops at portrait edges, as in the
+wide refs) and screens the title in by luminance mask, small at top-left (5%, 4.5%). Default
+hold 2.0 s. D1 verdict **PASS**: circular mask cropped by edges + top-left title vs frame 668;
+deltas: plain white type vs the gold logo lettering, our circle's soft edge wider.
+
+Gate (measured): corners-dark 1.000, title-whites .053, no-bumper control corners .002.

@@ -485,6 +485,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             tq.card_mode = x->card_mode;
             tq.head_shot = sh->head_frame;
             tq.loc = sh->loc; tq.loc_t0 = sh->loc_t0; tq.loc_dur = sh->loc_dur; tq.local = fr.local;
+            tq.bump = sh->bump; tq.bump_t0 = sh->bump_t0; tq.bump_dur = sh->bump_dur;
             {
                 /* the figure's head and feet, in frame heights, so the caption can step out of the way */
                 float sx, sy, sz;

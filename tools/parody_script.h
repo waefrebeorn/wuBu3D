@@ -12,11 +12,11 @@
 
 #define TOON_NO_CAM_MOTION 1
 #define TOON_SHOT_WANT 1
-#define TOON_SHOT_N 15
+#define TOON_SHOT_N 16
 #define TOON_W 540
 #define TOON_H 960
 #define TOON_ENV_RATE 60
-#define TOON_TOTAL 15.000f
+#define TOON_TOTAL 16.000f
 #define TOON_ENV_N 0
 
 #include "toon_shot.h"
@@ -28,7 +28,7 @@
     .ax = (ax_), .az = (az_), .bx = (ax_), .bz = (az_), .ayaw = (ay_), \
     .cx = -12.0f, .cz = -12.0f, .byaw = 0.0f, .pose_a = 0, .pose_b = 0
 
-static const ToonShot TOON_SHOT[15] = {
+static const ToonShot TOON_SHOT[16] = {
     /* A1 ECU face-fill (ref ~18.2s): native head solve, fill 0.80 */
     { P_BASE(0.150f, 0.150f, 0.100f),
       .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
@@ -99,6 +99,10 @@ static const ToonShot TOON_SHOT[15] = {
       .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
       .head_frame = 1, .head_fill = 0.650f,
       .loc = "THE CAPTAIN|OF THE S.S. JOLLY", .loc_t0 = 0.050f, .loc_dur = 0.900f },
+    /* D1 logo bumper join (ref ~22s block): circular vignette + centred title over a wide */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {3.400f, 2.600f, 7.500f}, .look = {0.000f, 1.000f, -2.000f}, .fov = 50.0f,
+      .want = -1.0f, .bump = "ONE PIECE", .bump_t0 = 0.050f, .bump_dur = 0.900f },
 };
 #undef P_BASE
 

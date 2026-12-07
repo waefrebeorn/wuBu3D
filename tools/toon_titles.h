@@ -48,6 +48,10 @@ typedef struct {
        Broadcast convention: inside the 5% title-safe, ~3 s hold (read twice), fast in, faster out. */
     const char *loc;
     float       loc_t0, loc_dur, local;
+    /* LOGO BUMPER: static circular vignette + centred title — the recap's era-join device.
+       An iris boundary travels; this holds still (vignette), measured on the corpus. */
+    const char *bump;
+    float       bump_t0, bump_dur;
 } ToonTitles;
 
 /* Draw whatever devices this build has switched on. Returns the number painted (0 on a shot with no caption and

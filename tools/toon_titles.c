@@ -236,6 +236,19 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
             }
         }
     }
+    /* LOGO BUMPER: same timing family as the card, shorter default hold (2.0 s) — it is a join,
+       not an introduction. */
+    if (q->bump && q->bump[0]) {
+        const float dur = q->bump_dur > 0.05f ? q->bump_dur : 2.0f;
+        const float t = q->local - q->bump_t0;
+        if (t >= 0.0f && t <= dur) {
+            float fade = t / 0.35f;
+            const float out = (dur - t) / 0.25f;
+            if (out < fade) fade = out;
+            if (fade > 1.0f) fade = 1.0f;
+            if (fade > 0.0f) { toon_hud_bumper(f, q->bump, fade); drawn++; }
+        }
+    }
 
 
 

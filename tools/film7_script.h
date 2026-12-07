@@ -74,6 +74,9 @@ float roll;       /* Dutch tilt, degrees (camera roll about the lens axis) */
 const char *loc;    /* lower-third card "NAME|SUBTITLE" (toon_hud_loccard), NULL = none */
     float loc_t0;       /* card start, shot-local seconds */
     float loc_dur;      /* card hold seconds (0 = 3.0, read-twice rule) */
+const char *bump;   /* logo bumper title text (circular vignette join), NULL = none */
+    float bump_t0;      /* bumper start, shot-local seconds */
+    float bump_dur;     /* bumper hold seconds (0 = 2.0) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
