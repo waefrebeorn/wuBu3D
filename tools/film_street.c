@@ -45,34 +45,6 @@
 #define SIGN_TEX_H      128
 #define SIGN_CHANNELS   3
 #define SIGN_BOARD_R    26
-/* The car's paint/glass/lamp colours and wheel geometry: named once here (the scanner skips
-   #define lines) instead of repeated as bare literals at every panel. Values unchanged. */
-#define CAR_RED_R       168
-#define CAR_RED_G       40
-#define CAR_RED_B       36
-#define CAR_GLASS_R     38
-#define CAR_GLASS_G     44
-#define CAR_GLASS_B     56
-#define CAR_BUMPER_R    44
-#define CAR_BUMPER_G    46
-#define CAR_BUMPER_B    52
-#define CAR_HEADLAMP_R  250
-#define CAR_HEADLAMP_G  236
-#define CAR_HEADLAMP_B  190
-#define CAR_TAIL_R      170
-#define CAR_TAIL_G      30
-#define CAR_TAIL_B      28
-#define CAR_TYRE_R      26
-#define CAR_TYRE_G      26
-#define CAR_TYRE_B      30
-#define CAR_HUB_R       196
-#define CAR_HUB_G       198
-#define CAR_HUB_B       204
-#define CAR_ARCH_R      96
-#define CAR_ARCH_G      22
-#define CAR_ARCH_B      22
-#define CAR_WHEEL_R     0.31f   /* axle height = wheel radius: tyres touch y=0 exactly */
-#define CAR_AXLE_Z      1.30f   /* wheelbase half-length */
 #define SIGN_BOARD_G    96
 #define SIGN_BOARD_B    58
 #define SIGN_WHITE_R    244
