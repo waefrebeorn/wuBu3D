@@ -7,6 +7,7 @@
 #define TITLES_BAND_Y  0.545f
 #define TITLES_CAP_H   0.050f
 #define TITLES_MAX_W   0.62f
+#define TITLES_CH    3 /* RGB stride in the caption band fills */
 /* toon_titles.c - see toon_titles.h.
 
    Three devices, one rule: drawn after the tonemap, in pixels, over whatever the renderer produced.
@@ -39,13 +40,13 @@ static void cap_plate(Frame *f, float y0f)
     int y0 = (int)(y0f * (float)f->h);
     if (y0 < 0) y0 = 0;
     for (int y = y0; y < f->h; ++y) {
-        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * 3u;
-        for (int x = 0; x < f->w; ++x) { row[x * 3 + 0] = 10; row[x * 3 + 1] = 10; row[x * 3 + 2] = 12; }
+        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * TITLES_CH;
+        for (int x = 0; x < f->w; ++x) { row[x * TITLES_CH + 0] = 10; row[x * TITLES_CH + 1] = 10; row[x * TITLES_CH + 2] = 12; }
     }
     /* the hairline, 2 px, in the warm gold the reference uses */
     for (int y = y0; y < y0 + 2 && y < f->h; ++y) {
-        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * 3u;
-        for (int x = 0; x < f->w; ++x) { row[x * 3 + 0] = 214; row[x * 3 + 1] = 176; row[x * 3 + 2] = 96; }
+        uint8_t *row = f->rgb + (size_t)y * (size_t)f->w * TITLES_CH;
+        for (int x = 0; x < f->w; ++x) { row[x * TITLES_CH + 0] = 214; row[x * TITLES_CH + 1] = 176; row[x * TITLES_CH + 2] = 96; }
     }
 }
 
