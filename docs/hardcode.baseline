@@ -171,7 +171,7 @@ tools/film_street.c 446
 tools/film_street_box.c 13
 tools/film_street_city.c 602
 tools/film_street_crowd.c 388
-tools/film_street_dress.c 396
+tools/film_street_dress.c 382
 tools/film_street_ground.c 15
 tools/film_street_props.c 130
 tools/film_street_rail.c 159

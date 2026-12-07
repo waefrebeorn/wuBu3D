@@ -13,6 +13,14 @@
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 
+/* Shared dress constants, named once (values unchanged): the terrace size, the aerial-
+   perspective haze colour both rows blend toward, and the window storey pitch. */
+#define TERRACE_N   6       /* buildings per row (far and near) */
+#define HAZE_R      0.62f   /* aerial perspective target at ~25 m */
+#define HAZE_G      0.70f
+#define HAZE_B      0.78f
+#define WIN_PITCH   2.35f   /* window row height (m per storey) */
+
 /* A building: body, cornice, window grid, shopfront, door. Front face at z = zf, facing +z. */
 static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w, float h,
                      const float *body, const float *trim, int windows, int face)
@@ -36,11 +44,11 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
     /* window grid: 3 columns, a row every 2.35 m of height, inset from the edges */
     const float win[3] = { 0.52f, 0.62f, 0.72f };      /* cool sky reflected in the glass */
     const float frame[3] = { 0.90f, 0.88f, 0.82f };
-    int rows = (int)((h - 3.4f) / 2.35f);
+    int rows = (int)((h - 3.4f) / WIN_PITCH);
     if (rows < 1) rows = 1;
     if (rows > 3) rows = 3;
     for (int r = 0; r < rows; ++r) {
-        float wy = 2.95f + r * 2.35f;
+        float wy = 2.95f + r * WIN_PITCH;
         /* STRING COURSE: a trim band across the whole facade at every sill line. Without it the windows were framed
            rectangles pasted on a flat wall with nothing to stand on -- the eye could not tell which floor it was looking
            at, so the row read as wallpaper. One band per storey, 4 cm proud, and the windows sit above it. */
@@ -69,10 +77,11 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
        a canopy attached to a building instead of a red box in the air. */
     film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f, 2.44f, zf + o * 0.60f), v3(w * 0.66f, 0.16f, 0.05f),
                           (const float[3]){ 0.48f, 0.15f, 0.14f }, 1);
+    const float bracket[3] = { 0.20f, 0.19f, 0.18f };
     film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f - w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
-                          (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
+                          bracket, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(x - w * 0.13f + w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
-                          (const float[3]){ 0.20f, 0.19f, 0.18f }, 1);
+                          bracket, 1);
     /* door */
     const float doorc[3] = { 0.28f, 0.20f, 0.16f };
     film_street_box_quads(f, cam, &s->floor_tex, v3(x + w * 0.30f, 1.12f, zf + o * 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
@@ -202,7 +211,7 @@ void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
     (void)shot;
 
     /* the terrace: six buildings on the far side, warm and cool alternating, so the row is not one colour */
-    static const float facade[6][3] = {
+    static const float facade[TERRACE_N][3] = {
         { 0.56f, 0.32f, 0.24f },   /* brick */
         { 0.74f, 0.68f, 0.56f },   /* cream stone */
         { 0.30f, 0.42f, 0.40f },   /* painted teal */
@@ -210,20 +219,20 @@ void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
         { 0.44f, 0.30f, 0.30f },   /* dark brick */
         { 0.70f, 0.66f, 0.60f },   /* pale render */
     };
-    static const float cornice[6][3] = {
+    static const float cornice[TERRACE_N][3] = {
         { 0.84f, 0.82f, 0.76f }, { 0.90f, 0.88f, 0.82f }, { 0.78f, 0.82f, 0.80f },
         { 0.86f, 0.80f, 0.70f }, { 0.80f, 0.78f, 0.76f }, { 0.94f, 0.92f, 0.88f },
     };
-    static const float hgt[6] = { 8.6f, 10.4f, 7.4f, 9.2f, 11.0f, 8.0f };
-    static const float wid[6] = { 6.2f, 5.4f, 6.6f, 5.8f, 6.0f, 6.4f };
+    static const float hgt[TERRACE_N] = { 8.6f, 10.4f, 7.4f, 9.2f, 11.0f, 8.0f };
+    static const float wid[TERRACE_N] = { 6.2f, 5.4f, 6.6f, 5.8f, 6.0f, 6.4f };
     float x0 = -17.0f;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < TERRACE_N; ++i) {
         /* AERIAL PERSPECTIVE, 25 m out. These facades sat at the same value and saturation as the characters standing in
            front of them, so a painted-teal wall 25 m away merged with a cap 4 m away and read as a hedge behind the lead's
            head -- three separate attempts to name that object came back "tree", "sign" and "hair" before the pixel picker
            said paint on z = -21.5. Distance now lightens and desaturates toward the haze, which separates the row from the
            cast and gives the street a back plane instead of one flat collage. */
-        const float haze[3] = { 0.62f, 0.70f, 0.78f };
+        const float haze[3] = { HAZE_R, HAZE_G, HAZE_B };
         float fx[3], cx[3];
         for (int k = 0; k < 3; ++k) {
             fx[k] = facade[i][k] * 0.74f + haze[k] * 0.26f;
@@ -240,9 +249,9 @@ void film_street_dress(Frame *f, Cam *cam, FilmSets *s, const FilmShot *shot)
        was a man in a blue void. Shorter than the far row on purpose and hazier: it sits 9 m behind the camera in a
        wide and 38 m from the far wall, so it closes the corridor without becoming what the frame is about. */
     x0 = -16.0f;
-    for (int i = 0; i < 6; ++i) {
-        const float haze[3] = { 0.62f, 0.70f, 0.78f };
-        int j = (i + 3) % 6;   /* a different colour order, so the two rows are not mirror images */
+    for (int i = 0; i < TERRACE_N; ++i) {
+        const float haze[3] = { HAZE_R, HAZE_G, HAZE_B };
+        int j = (i + 3) % TERRACE_N;   /* a different colour order, so the two rows are not mirror images */
         float fx[3], cx[3];
         for (int k = 0; k < 3; ++k) {
             fx[k] = facade[j][k] * 0.80f + haze[k] * 0.20f;
