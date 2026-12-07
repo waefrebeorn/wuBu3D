@@ -23,6 +23,11 @@ bodymap - bodynosh is what a real lookup adds inside the shipped shader, which t
 Usage: shadowab [--n=518400] [--reps=15]
 */
 #define _POSIX_C_SOURCE 199309L
+
+/* Bench constants (values unchanged): the shadow-space near epsilon every candidate
+   guards on, and the "not fully lit" threshold the counters test. */
+#define SHAB_ZNEAR 0.05f
+#define SHAB_LIT_T 0.999f
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,7 +66,7 @@ static void prep_shadow(const Frame *f, V3 p, V3 n, Sh *s)
 {
     const float *m = f->shadow.mat;
     float z0 = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
-    if (z0 > 0.05f) {
+    if (z0 > SHAB_ZNEAR) {
         float texel_world = 2.0f * z0 * f->shadow.tan / (float)f->shadow.ssize;
         p = vadd(p, vmul(n, texel_world * SHADOW_NORMAL_OFFSET));
     }
@@ -69,7 +74,7 @@ static void prep_shadow(const Frame *f, V3 p, V3 n, Sh *s)
     float y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7];
     float z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
     s->z = z; s->bias = f->shadow.bias; s->ssize = f->shadow.ssize;
-    if (z <= 0.05f) { s->su = 0.0f; s->sv = 0.0f; return; }   /* caller answers 1.0f */
+    if (z <= SHAB_ZNEAR) { s->su = 0.0f; s->sv = 0.0f; return; }   /* caller answers 1.0f */
     s->su = (x / (z * f->shadow.tan) * 0.5f + 0.5f) * (float)f->shadow.ssize;
     s->sv = (0.5f - y / (z * f->shadow.tan) * 0.5f) * (float)f->shadow.ssize;
 }
@@ -77,7 +82,7 @@ static void prep_shadow(const Frame *f, V3 p, V3 n, Sh *s)
 /* the shipped nine-tap loop, verbatim in shape, fed precomputed coordinates */
 static inline float taps9(const Frame *f, const Sh *s)
 {
-    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    if (s->z <= SHAB_ZNEAR || s->ssize <= 0) return 1.0f;
     int S = s->ssize, lit = 0, n = 0;
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx) {
@@ -93,7 +98,7 @@ static inline float taps9(const Frame *f, const Sh *s)
    lit at the end instead of branching nine times. Same additions, same comparisons, same booleans. */
 static inline float rect9(const Frame *f, const Sh *s)
 {
-    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    if (s->z <= SHAB_ZNEAR || s->ssize <= 0) return 1.0f;
     int S = s->ssize;
     int cx = (int)s->su, cy = (int)s->sv;
     int x0 = cx - 1, x1 = cx + 1, y0 = cy - 1, y1 = cy + 1;
@@ -113,7 +118,7 @@ static inline float rect9(const Frame *f, const Sh *s)
    Same add, same ordered compare, a sum of booleans — bit-identical, not approximate. */
 static inline float simd9(const Frame *f, const Sh *s)
 {
-    if (s->z <= 0.05f || s->ssize <= 0) return 1.0f;
+    if (s->z <= SHAB_ZNEAR || s->ssize <= 0) return 1.0f;
     int S = s->ssize;
     int cx = (int)s->su, cy = (int)s->sv;
     if (cx < 1 || cx > S - 3 || cy < 1 || cy > S - 2) return rect9(f, s);
@@ -215,19 +220,19 @@ int main(int argc, char **argv)
                     break;
                 case V_MAPPCF9:
                     st = shadow_at_n(&withmap, wp, nr);
-                    if (st < 0.999f) shadowed9++;
+                    if (st < SHAB_LIT_T) shadowed9++;
                     break;
                 case V_MAPPCF1:
                     withmap.shadow.pcf = 1;
                     st = shadow_at_n(&withmap, wp, nr);
                     withmap.shadow.pcf = 9;
-                    if (st < 0.999f) shadowed1++;
+                    if (st < SHAB_LIT_T) shadowed1++;
                     break;
                 case V_MAPPCSS:
                     withmap.shadow_radius = 0.25f;
                     st = shadow_at_n(&withmap, wp, nr);
                     withmap.shadow_radius = 0.0f;
-                    if (st < 0.999f) shadowedcss++;
+                    if (st < SHAB_LIT_T) shadowedcss++;
                     break;
                 case V_PROL9: {
                     Sh t; prep_shadow(&withmap, wp, nr, &t); st = taps9(&withmap, &t); break;

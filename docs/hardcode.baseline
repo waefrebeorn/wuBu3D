@@ -228,7 +228,7 @@ tools/sfx_take_probe.c 7
 tools/shade_old.c 44
 tools/shadeab.c 77
 tools/shadebench.c 57
-tools/shadowab.c 69
+tools/shadowab.c 61
 tools/shot_fresh.c 4
 tools/sign_sheet.c 25
 tools/size_gate.c 1
