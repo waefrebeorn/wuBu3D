@@ -20,6 +20,10 @@
  * baseline pins channels, so a mono render against a stereo baseline fails on the header.
  */
 #define _POSIX_C_SOURCE 200809L
+
+/* Silence sentinel and 16-bit full scale: dbfs and both peak reports agree. */
+#define WAR_SILENCE_DB -999.0
+#define WAR_FS 32768.0
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,8 +45,8 @@ static uint32_t rd32(const uint8_t *p)
 
 static double dbfs(double sumsq, long long n)
 {
-    if (n <= 0 || sumsq <= 0.0) return -999.0;
-    return 20.0 * log10(sqrt(sumsq / (double)n) / 32768.0);
+    if (n <= 0 || sumsq <= 0.0) return WAR_SILENCE_DB;
+    return 20.0 * log10(sqrt(sumsq / (double)n) / WAR_FS);
 }
 
 typedef struct { double l, r; } Seg;
@@ -125,8 +129,8 @@ int main(int argc, char **argv)
         if ((r < 0 ? -r : r) > pk_r) pk_r = r < 0 ? -r : r;
     }
     double ov_l = dbfs(tss_l, samples), ov_r = dbfs(tss_r, samples);
-    double pkd_l = pk_l ? 20.0 * log10((double)pk_l / 32768.0) : -999.0;
-    double pkd_r = pk_r ? 20.0 * log10((double)pk_r / 32768.0) : -999.0;
+    double pkd_l = pk_l ? 20.0 * log10((double)pk_l / WAR_FS) : WAR_SILENCE_DB;
+    double pkd_r = pk_r ? 20.0 * log10((double)pk_r / WAR_FS) : WAR_SILENCE_DB;
     uint64_t exact = fnv1a(data, dlen);
 
     int compare = argc > 2;
