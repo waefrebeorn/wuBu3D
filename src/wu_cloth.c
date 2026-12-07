@@ -2,11 +2,16 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cloth.h"
 
+/* Link stiffnesses (shear diagonals, every-other-vertex bend) and the OOM code. */
+#define CLOTH_ERR_NOMEM -2
+#define CLOTH_SHEAR_STIFF 0.6f
+#define CLOTH_BEND_STIFF 0.25f
+
 static int add_link(Cloth *c, int a, int b, float stiff)
 {
     if (c->nlinks % 1 != 0) return -1;
     ClothLink *nl = (ClothLink *)realloc(c->link, (size_t)(c->nlinks + 1) * sizeof(ClothLink));
-    if (!nl) return -2;
+    if (!nl) return CLOTH_ERR_NOMEM;
     c->link = nl;
     c->link[c->nlinks].a = a;
     c->link[c->nlinks].b = b;
@@ -23,7 +28,7 @@ int cloth_init(Cloth *c, int w, int h, float spacing)
     c->w = w; c->h = h; c->spacing = spacing;
     c->n = w * h;
     c->p = (ClothPoint *)calloc((size_t)c->n, sizeof(ClothPoint));
-    if (!c->p) return -2;
+    if (!c->p) return CLOTH_ERR_NOMEM;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             int i = y * w + x;
@@ -38,12 +43,12 @@ int cloth_init(Cloth *c, int w, int h, float spacing)
             if (x + 1 < w) add_link(c, i, i + 1, 1.0f);
             if (y + 1 < h) add_link(c, i, i + w, 1.0f);
             if (x + 1 < w && y + 1 < h) {
-                add_link(c, i, i + w + 1, 0.6f);
-                add_link(c, i + 1, i + w, 0.6f);
+                add_link(c, i, i + w + 1, CLOTH_SHEAR_STIFF);
+                add_link(c, i + 1, i + w, CLOTH_SHEAR_STIFF);
             }
             /* bend: every other vertex, so it does not fight the stretch solve directly */
-            if (x + 2 < w) add_link(c, i, i + 2, 0.25f);
-            if (y + 2 < h) add_link(c, i, i + 2 * w, 0.25f);
+            if (x + 2 < w) add_link(c, i, i + 2, CLOTH_BEND_STIFF);
+            if (y + 2 < h) add_link(c, i, i + 2 * w, CLOTH_BEND_STIFF);
         }
     return 0;
 }
