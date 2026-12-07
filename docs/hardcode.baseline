@@ -9,7 +9,7 @@ src/wu_ao.c 12
 src/wu_audio.c 48
 src/wu_blur.c 1
 src/wu_brdf.c 12
-src/wu_camera.c 34
+src/wu_camera.c 19
 src/wu_cartoon.c 25
 src/wu_cloth.c 8
 src/wu_cut.c 3

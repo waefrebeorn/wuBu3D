@@ -1,6 +1,10 @@
 /* wu_camera implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_camera.h"
+
+/* Frustum-plane layout (values unchanged). */
+#define CAM_DIM 4           /* 4x4 view-projection matrix dimension */
+#define CAM_PLANE_STRIDE 4  /* floats per frustum plane (a, b, c, d) */
 #include <string.h>
 
 
@@ -72,25 +76,25 @@ int clip_near_poly(Cam *cam, V3 quad[4], V3 out[8])
 int cam_frustum_planes(M4 vp, float out[24])
 {
     if (!out) return -1;
-    float r[4][4];
-    for (int i = 0; i < 4; ++i) {
+    float r[CAM_DIM][CAM_DIM];
+    for (int i = 0; i < CAM_DIM; ++i) {
         r[0][i] = vp.m[i];
         r[1][i] = vp.m[4 + i];
         r[2][i] = vp.m[8 + i];
         r[3][i] = vp.m[12 + i];
     }
-    for (int i = 0; i < 4; ++i) {
-        out[0 * 4 + i] = r[3][i] + r[0][i];      /* left   */
-        out[1 * 4 + i] = r[3][i] - r[0][i];      /* right  */
-        out[2 * 4 + i] = r[3][i] + r[1][i];      /* bottom */
-        out[3 * 4 + i] = r[3][i] - r[1][i];      /* top    */
-        out[4 * 4 + i] = r[3][i] + r[2][i];      /* near   */
-        out[5 * 4 + i] = r[3][i] - r[2][i];      /* far    */
+    for (int i = 0; i < CAM_DIM; ++i) {
+        out[0 * CAM_PLANE_STRIDE + i] = r[3][i] + r[0][i];      /* left   */
+        out[1 * CAM_PLANE_STRIDE + i] = r[3][i] - r[0][i];      /* right  */
+        out[2 * CAM_PLANE_STRIDE + i] = r[3][i] + r[1][i];      /* bottom */
+        out[3 * CAM_PLANE_STRIDE + i] = r[3][i] - r[1][i];      /* top    */
+        out[4 * CAM_PLANE_STRIDE + i] = r[3][i] + r[2][i];      /* near   */
+        out[5 * CAM_PLANE_STRIDE + i] = r[3][i] - r[2][i];      /* far    */
     }
     for (int p = 0; p < 6; ++p) {
-        float l = sqrtf(out[p * 4] * out[p * 4] + out[p * 4 + 1] * out[p * 4 + 1] +
-                        out[p * 4 + 2] * out[p * 4 + 2]);
-        if (l > 1e-9f) for (int i = 0; i < 4; ++i) out[p * 4 + i] /= l;
+        float l = sqrtf(out[p * CAM_PLANE_STRIDE] * out[p * CAM_PLANE_STRIDE] + out[p * CAM_PLANE_STRIDE + 1] * out[p * CAM_PLANE_STRIDE + 1] +
+                        out[p * CAM_PLANE_STRIDE + 2] * out[p * CAM_PLANE_STRIDE + 2]);
+        if (l > 1e-9f) for (int i = 0; i < CAM_DIM; ++i) out[p * CAM_PLANE_STRIDE + i] /= l;
     }
     return 0;
 }
@@ -99,7 +103,7 @@ int cam_frustum_aabb(const float planes[24], V3 lo, V3 hi)
 {
     if (!planes) return 1;                        /* no planes: never cull, never lose geometry */
     for (int p = 0; p < 6; ++p) {
-        const float *pl = planes + p * 4;
+        const float *pl = planes + p * CAM_PLANE_STRIDE;
         float px = pl[0] > 0.0f ? hi.x : lo.x;    /* the corner furthest along the plane normal */
         float py = pl[1] > 0.0f ? hi.y : lo.y;
         float pz = pl[2] > 0.0f ? hi.z : lo.z;
