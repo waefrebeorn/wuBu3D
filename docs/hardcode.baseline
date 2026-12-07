@@ -131,7 +131,7 @@ tools/coverage.c 18
 tools/cut_grammar.c 20
 tools/cutgrammar.c 36
 tools/cutonword.c 10
-tools/cutscan.c 18
+tools/cutscan.c 14
 tools/disk_guard.c 19
 tools/dog_probe.c 93
 tools/dupcheck.c 5

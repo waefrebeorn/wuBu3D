@@ -24,6 +24,12 @@
  * prints one line per detected cut:  cut <time> <mean_abs_diff>
  */
 #include <stdio.h>
+
+/* Cut-detector constants (values unchanged): the median ring window (buffers and
+   wrap) and the "much bigger than recent/median" ratio. The min-gap default is a
+   different 15 (frames) and deliberately not merged. */
+#define CS_RING  15
+#define CS_RATIO 2.5
 #include <stdlib.h>
 #include <string.h>
 
@@ -81,7 +87,7 @@ int main(int argc, char **argv)
     long frames = 2;              /* a is frame 0, b is frame 1 */
     int cuts = 0;
     long last_cut_idx = -1000000;
-    double sum = 0.0, ring[15];
+    double sum = 0.0, ring[CS_RING];
     int rn = 0, ri = 0;
 
     /* A CUT IS A SPIKE, NOT A BIG DIFFERENCE, AND IT IS A SPIKE THAT ENDS. The relative test alone called two thirds of a
@@ -93,7 +99,7 @@ int main(int argc, char **argv)
         MEAN_DIFF(b, c, d_after);      /* does the new frame hold still? */
         double med = 0.0;
         if (rn > 4) {
-            double tmp[15];
+            double tmp[CS_RING];
             memcpy(tmp, ring, sizeof tmp);
             for (int i = 0; i < rn; ++i)
                 for (int j = i + 1; j < rn; ++j)
@@ -102,12 +108,12 @@ int main(int argc, char **argv)
         }
         const long cut_idx = frames - 2;   /* b's frame number */
         const double quiet = d_after > 0.5 ? d_after : 0.5;
-        if (d_now > thr && d_now > 2.5 * med && d_now > 2.5 * quiet && cut_idx - last_cut_idx >= min_gap) {
+        if (d_now > thr && d_now > CS_RATIO * med && d_now > CS_RATIO * quiet && cut_idx - last_cut_idx >= min_gap) {
             printf("cut %.3f %.2f\n", (double)cut_idx / fps, d_now);
             ++cuts; last_cut_idx = cut_idx;
         }
         sum += d_now;
-        if (rn < 15) ring[rn++] = d_now; else { ring[ri] = d_now; ri = (ri + 1) % 15; }
+        if (rn < CS_RING) ring[rn++] = d_now; else { ring[ri] = d_now; ri = (ri + 1) % CS_RING; }
         unsigned char *t = a; a = b; b = c; c = t;
     }
     const long total = frames - 1;
