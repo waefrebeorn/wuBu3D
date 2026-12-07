@@ -44,7 +44,7 @@ src/wu_ramp.c 1
 src/wu_raster.c 31
 src/wu_render.c 125
 src/wu_scatter.c 4
-src/wu_sfx.c 64
+src/wu_sfx.c 60
 src/wu_sfx_sample.c 27
 src/wu_shade.c 51
 src/wu_shadow.c 21

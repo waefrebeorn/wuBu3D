@@ -4,7 +4,8 @@
 #include "wu_sfx.h"
 
 #define SFX_PI 3.14159265f
-
+#define SFX_COMB_CAP 2048 /* schroeder comb delay-line capacity (samples at design rate) */
+#define SFX_AP_CAP   1024 /* allpass delay-line capacity */
 float sfx_db_to_gain(float db) { return powf(10.0f, db / 20.0f); }
 
 void sfx_seed_init(SfxSeed *s, unsigned int seed) { s->state = seed ? seed : 0x9e3779b9u; }
@@ -143,8 +144,8 @@ void sfx_space(float *buf, int n, int rate, float wet)
 {
     static const int comb_d[4] = { 1116, 1188, 1277, 1356 };
     static const int ap_d[2]   = { 556, 441 };
-    static float comb[4][2048];
-    static float ap[2][1024];
+    static float comb[4][SFX_COMB_CAP];
+    static float ap[2][SFX_AP_CAP];
     const float fb = 0.84f, apg = 0.5f;
     float scale = (float)rate / (float)SFX_SAMPLE_RATE;   /* delays are in samples at the design rate */
     for (int i = 0; i < 4; ++i) memset(comb[i], 0, sizeof comb[i]);
@@ -155,7 +156,7 @@ void sfx_space(float *buf, int n, int rate, float wet)
         float x = buf[i];
         float sum = 0.0f;
         for (int c = 0; c < 4; ++c) {
-            int d = (int)((float)comb_d[c] * scale); if (d > 2047) d = 2047;
+            int d = (int)((float)comb_d[c] * scale); if (d > SFX_COMB_CAP - 1) d = SFX_COMB_CAP - 1;
             float v = comb[c][idx[c]];
             comb[c][idx[c]] = x + v * fb;
             idx[c] = (idx[c] + 1) % d;
@@ -163,7 +164,7 @@ void sfx_space(float *buf, int n, int rate, float wet)
         }
         sum *= 0.25f;
         for (int a = 0; a < 2; ++a) {
-            int d = (int)((float)ap_d[a] * scale); if (d > 1023) d = 1023;
+            int d = (int)((float)ap_d[a] * scale); if (d > SFX_AP_CAP - 1) d = SFX_AP_CAP - 1;
             float v = ap[a][apo[a]];
             float y = -sum * apg + v;
             ap[a][apo[a]] = sum + v * apg;
