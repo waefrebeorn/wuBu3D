@@ -11,6 +11,7 @@
 #include "toon_actor.h"         /* Actor */
 #include "film_dog.h"           /* Dog */
 #include "film_monitor.h"       /* Monitor */
+#include "film_keyboard.h"      /* Keyboard */
 #include "../src/wu_light.h"     /* WuRig */
 #include "../src/wu_camera.h"    /* Cam */
 #include "../src/wu_math.h"      /* V3 */
@@ -23,6 +24,13 @@ typedef struct {
     Actor *A, *B;
     Dog *dog;              /* built lazily on the first shot that stages one (film_dog) */
     Monitor *mon;          /* the screen in the set, likewise lazy (film_monitor) */
+    Keyboard *kb;          /* the keyboard platform, likewise lazy (film_keyboard) */
+    int prop_dog_pose;     /* toon_props pre/post scratch (set in pre, read in post) */
+    V3 prop_dog_pos;
+    float prop_dog_yaw;
+    int prop_kb_on;
+    V3 prop_kb_pos;
+    float prop_kb_yaw, prop_kb_tilt, prop_kb_press;
     WuRig *rig;
     float *lin;
     float *glow_gain;

@@ -79,6 +79,10 @@ typedef struct {
     int   mon_state;
     float mon_x, mon_z, mon_yaw;
     float mon_tilt, mon_scale;
+    int   kb_on;
+    float kb_x, kb_z, kb_yaw;
+    float kb_tilt, kb_press;
+    float kb_y;
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

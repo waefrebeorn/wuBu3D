@@ -45,6 +45,7 @@
 #define TOON_SCRIPT_FILE "toon_script.h"
 #endif
 #include TOON_SCRIPT_FILE
+#include "toon_props.h"     /* toon_stage_props_pre/post: dog/monitor/keyboard staging (after the script header: guards make the second include a no-op) */
 #include "toon_insert.h"
 #include "toon_size.h"
 #include <math.h>
@@ -252,61 +253,12 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             fprintf(stderr, "env frame %d shot %d A %.3f B %.3f\n", (int)k, fr.shot, (double)x->envA, (double)x->envB);
         if (getenv("WU_CAM2")) fprintf(stderr, "camdraw eye (%.2f,%.2f,%.2f) fov %.1f pa (%.2f,%.2f)\n",
                                        (double)x->c.eye.x,(double)x->c.eye.y,(double)x->c.eye.z,(double)sh->fov,(double)x->pa.x,(double)x->pa.z);
-        /* THE DOG (film_dog): staged from the shot record, or by WU_DOG_TEST=<pose> beside the lead for
-           staging tests. Carry puts the dog at the lead's chest, spine level, and registers its torso as a
-           grasp collider BEFORE the actors draw, so the carrier's fingers feel the dog (pose grasp intent
-           or contact) instead of closing through it. */
-        int dog_pose = sh->dog_pose;
-        V3 dog_pos = v3(sh->dog_x, 0.0f, sh->dog_z);
-        float dog_yaw = sh->dog_yaw;
-        {
-            const char *dt = getenv("WU_DOG_TEST");
-            float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
-            if (dt && dog_pose == 0) {
-                dog_pose = atoi(dt);
-                dog_pos = dog_pose == 3 ? v3(x->pa.x + fx * 0.52f, x->pa.y + 0.62f, x->pa.z + fz * 0.52f)
-                                        : v3(x->pa.x + fx * 0.55f, x->pa.y, x->pa.z + fz * 0.55f);
-                dog_yaw = x->ayaw;
-            } else if (dog_pose == 3) {
-                dog_pos = v3(x->pa.x + fx * 0.52f, x->pa.y + 0.62f, x->pa.z + fz * 0.52f);
-                dog_yaw = x->ayaw + sh->dog_yaw;
-            }
-        }
-        if (dog_pose == 3)
-            grasp_add(&(GraspCollider){ GRASP_SPHERE, v3(dog_pos.x, dog_pos.y + 0.40f, dog_pos.z),
-                                       { 0, 0, 0 }, 0.17f, 0, 0 });
-        if (dog_pose > 0 && !x->dog) {
-            uint8_t coat[3] = { 228, 216, 190 };
-            x->dog = dog_new(coat);
-        }
+        toon_stage_props_pre(x, sh, t);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->A, x->f, &x->c, x->pa, x->ayaw, x->envA);
         toon_actor_outline(x->f, &x->c, x->A, x->pa, x->ayaw, x->INK_W);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->B, x->f, &x->c, x->pb, x->byaw, x->envB);
         toon_actor_outline(x->f, &x->c, x->B, x->pb, x->byaw, x->INK_W);
-        if (dog_pose > 0 && x->dog) {
-            DogPose dp;
-            memset(&dp, 0, sizeof dp);
-            dp.speed = dog_pose == 2 ? 1.0f : 0.0f;
-            dp.phase = t * 3.2f + sh->dog_phase;
-            dp.carry = dog_pose == 3 ? 1.0f : 0.0f;
-            dp.lying = dog_pose == 4 ? 1.0f : 0.0f;
-            dp.wag = sh->dog_wag;
-            dp.head_pitch = sh->dog_pitch;
-            dp.breathe = dog_pose == 4 ? 0.5f : 1.0f;
-            dog_draw(x->f, &x->c, x->dog, dog_pos, dog_yaw * 57.29578f, &dp);
-        }
-        /* THE SCREEN IN THE SET (film_monitor): from the shot record, or WU_MON_TEST=<state>. */
-        {
-            int mon_on = sh->mon_on, mon_state = sh->mon_state;
-            V3 mon_pos = v3(sh->mon_x, 0.0f, sh->mon_z);
-            float mon_yaw = sh->mon_yaw, mon_tilt = sh->mon_tilt, mon_scale = sh->mon_scale;
-            const char *mt = getenv("WU_MON_TEST");
-            if (mt && !mon_on) { float fx = sinf(x->ayaw), fz = cosf(x->ayaw); mon_on = 1; mon_state = atoi(mt); mon_pos = v3(x->pa.x + fx * 1.35f, 0.0f, x->pa.z + fz * 1.35f); mon_yaw = x->ayaw; mon_tilt = 0.12f; mon_scale = 1.15f; }
-            if (mon_on && !x->mon) x->mon = monitor_new();
-            if (mon_on && x->mon)
-                monitor_draw(x->f, &x->c, x->mon, mon_pos, mon_yaw * 57.29578f,
-                             mon_tilt * 57.29578f, mon_state, mon_scale);
-        }
+        toon_stage_props_post(x, sh, t);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with
            0 hidden, and on a turned character A was measured from a pose nothing rendered (shot 14: 0.67 reported,

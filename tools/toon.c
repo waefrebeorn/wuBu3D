@@ -327,6 +327,7 @@ int main(int argc, char **argv)
     toon_actor_free(B);   /* frame_free does not exist; the release is frame_release */
     dog_free(stage.dog);
     monitor_free(stage.mon);
+    keyboard_free(stage.kb);
     free(lin);
     frame_release(&f);
     film_sets_free(sets);
