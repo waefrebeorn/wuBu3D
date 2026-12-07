@@ -1,13 +1,14 @@
 /* event_probe -- the record can carry a time now. Printed, not pictured. */
 #include <stdio.h>
 #include "wu_film.h"
+#define EP_NEVENTS 8 /* out-of-order probe events: decl and loop must agree */
 int main(void)
 {
     WuFilm *f = film_new(4, 30.0f);
     if (!f) { printf("event_probe: no film\n"); return 1; }
     /* deliberately out of order, the way a walk emits them: contacts come at irregular times */
-    float times[8] = { 2.00f, 0.20f, 0.65f, 1.10f, 1.55f, 2.45f, 2.90f, 3.35f };
-    for (int i = 0; i < 8; ++i)
+    float times[EP_NEVENTS] = { 2.00f, 0.20f, 0.65f, 1.10f, 1.55f, 2.45f, 2.90f, 3.35f };
+    for (int i = 0; i < EP_NEVENTS; ++i)
         printf("  add t=%.2f -> index %d\n", (double)times[i],
                film_event_add(f, times[i], WU_EV_STEP_PAVEMENT, 0.8f));
     printf("count %d; read back in time order:\n", film_event_count(f));

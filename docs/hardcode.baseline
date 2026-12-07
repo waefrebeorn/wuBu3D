@@ -137,7 +137,7 @@ tools/dog_probe.c 95
 tools/dupcheck.c 5
 tools/dupscan.c 8
 tools/elevation_probe.c 16
-tools/event_probe.c 12
+tools/event_probe.c 11
 tools/exr_probe.c 26
 tools/film_camera.c 3
 tools/film_cast.c 53
