@@ -2,6 +2,7 @@
    I/O, simplification and primitives live in wu_mesh_io.c, wu_mesh_op.c and wu_mesh_prim.c. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_mesh.h"
+#define MESH_CORNERS 4 /* corners per quad */
 #include <string.h>
 #include <stdio.h>   /* mesh_push reports an allocation failure on stderr */
 
@@ -32,12 +33,12 @@ int mesh_weld(Mesh *m, float eps)
     float e2 = (eps > 1e-6f ? eps : 1e-6f);
     e2 *= e2;
     int merged = 0;
-    V3 *seen = (V3 *)malloc((size_t)m->n * 4 * sizeof(V3));
+    V3 *seen = (V3 *)malloc((size_t)m->n * MESH_CORNERS * sizeof(V3));
     if (!seen) return 0;
     int nseen = 0;
     for (int i = 0; i < m->n; ++i) {
-        V3 *c[4] = {&m->q[i].v[0], &m->q[i].v[1], &m->q[i].v[2], &m->q[i].v[3]};
-        for (int k = 0; k < 4; ++k) {
+        V3 *c[MESH_CORNERS] = {&m->q[i].v[0], &m->q[i].v[1], &m->q[i].v[2], &m->q[i].v[3]};
+        for (int k = 0; k < MESH_CORNERS; ++k) {
             V3 p = *c[k];
             int hit = -1;
             for (int s = 0; s < nseen; ++s) {
@@ -45,7 +46,7 @@ int mesh_weld(Mesh *m, float eps)
                 if (vdot(d, d) <= e2) { hit = s; break; }
             }
             if (hit >= 0) { *c[k] = seen[hit]; merged++; }
-            else if (nseen < m->n * 4) seen[nseen++] = p;
+            else if (nseen < m->n * MESH_CORNERS) seen[nseen++] = p;
         }
     }
     free(seen);
@@ -76,7 +77,7 @@ void mesh_bounds(const Mesh *m, V3 *lo, V3 *hi)
 {
     V3 mn = v3(1e30f, 1e30f, 1e30f), mx = v3(-1e30f, -1e30f, -1e30f);
     for (int i = 0; i < m->n; ++i)
-        for (int k = 0; k < 4; ++k) {
+        for (int k = 0; k < MESH_CORNERS; ++k) {
             V3 p = m->q[i].v[k];
             mn.x = fminf(mn.x, p.x); mn.y = fminf(mn.y, p.y); mn.z = fminf(mn.z, p.z);
             mx.x = fmaxf(mx.x, p.x); mx.y = fmaxf(mx.y, p.y); mx.z = fmaxf(mx.z, p.z);
@@ -89,7 +90,7 @@ void mesh_transform(Mesh *m, M4 xf)
 {
     if (!m) return;
     for (int i = 0; i < m->n; ++i)
-        for (int k = 0; k < 4; ++k) m->q[i].v[k] = m4_point(xf, m->q[i].v[k]);
+        for (int k = 0; k < MESH_CORNERS; ++k) m->q[i].v[k] = m4_point(xf, m->q[i].v[k]);
     mesh_normals(m);
 }
 
