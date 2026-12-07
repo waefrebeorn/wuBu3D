@@ -113,7 +113,7 @@ src/www/wb_audio.c 48
 src/www/wb_biquad.c 6
 src/www/wb_env.c 9
 src/www/wb_osc.c 7
-src/www/wb_reverb.c 11
+src/www/wb_reverb.c 9
 tools/abi_probe.c 7
 tools/alloccheck.c 9
 tools/aoab.c 38

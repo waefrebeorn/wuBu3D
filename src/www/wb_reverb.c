@@ -5,6 +5,9 @@
  */
 #include "wb_reverb.h"
 
+/* Milliseconds to seconds for the comb/allpass lengths (both setups). */
+#define WB_MS_TO_S 0.001f
+
 #include <stdlib.h>
 
 #ifndef M_PI
@@ -22,7 +25,7 @@ void wb_reverb_init(wb_reverb *r, uint32_t sr) {
     static const float comb_ms[WB_REVERB_NCOMBS] = { 29.7f, 37.1f, 41.1f, 43.7f };
     static const float ap_ms[WB_REVERB_NALLPASS] = { 5.0f, 1.7f };
     for (int i = 0; i < WB_REVERB_NCOMBS; i++) {
-        r->comb_len[i] = (uint32_t)(comb_ms[i] * 0.001f * r->sr);
+        r->comb_len[i] = (uint32_t)(comb_ms[i] * WB_MS_TO_S * r->sr);
         if (r->comb_len[i] < 1) r->comb_len[i] = 1;
         for (int c = 0; c < 2; c++) {
             r->combs[i][c] = calloc(r->comb_len[i], sizeof(float));
@@ -30,7 +33,7 @@ void wb_reverb_init(wb_reverb *r, uint32_t sr) {
         }
     }
     for (int i = 0; i < WB_REVERB_NALLPASS; i++) {
-        r->ap_len[i] = (uint32_t)(ap_ms[i] * 0.001f * r->sr);
+        r->ap_len[i] = (uint32_t)(ap_ms[i] * WB_MS_TO_S * r->sr);
         if (r->ap_len[i] < 1) r->ap_len[i] = 1;
         for (int c = 0; c < 2; c++) {
             r->allpass[i][c] = calloc(r->ap_len[i], sizeof(float));
