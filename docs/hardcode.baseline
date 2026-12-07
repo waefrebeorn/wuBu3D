@@ -138,12 +138,12 @@ tools/dupcheck.c 4
 tools/dupscan.c 8
 tools/elevation_probe.c 16
 tools/event_probe.c 11
-tools/exr_probe.c 26
+tools/exr_probe.c 18
 tools/film_camera.c 3
 tools/film_cast.c 42
 tools/film_cast2.c 11
 tools/film_cast_body.c 288
-tools/film_cast_pose.c 41
+tools/film_cast_pose.c 37
 tools/film_cast_torso.c 29
 tools/film_classroom.c 247
 tools/film_clutter.c 26
@@ -155,7 +155,7 @@ tools/film_draw.c 3
 tools/film_exr.c 1
 tools/film_finish.c 15
 tools/film_framing.c 6
-tools/film_gag.c 153
+tools/film_gag.c 151
 tools/film_gait.c 46
 tools/film_grade.c 13
 tools/film_keyboard.c 54

@@ -4,6 +4,7 @@
    split_gate cross-TU claims (one entry point, called once) are unaffected. */
 #include "film_cast.h"
 #include "film_cast_priv.h"
+#define CASTP_CH 3 /* XYZ stride in the posed-vertex write */
 
 static void solve_pose(FilmCast *c);   /* defined at the end of this file; cast_apply_pose above it is the only caller */
 #include "film_cast_body.h"   /* the figure: geometry is in its own TU, the rig is here */
@@ -222,18 +223,18 @@ void cast_apply_pose(FilmCast *c)
                 if (j >= 0) { c->rot[j] = 0.0f; c->pit[j] = 0.0f; }
             }
     solve_pose(c);
-    float *out = calloc((size_t)c->slots * 3, sizeof(float));
+    float *out = calloc((size_t)c->slots * CASTP_CH, sizeof(float));
     if (!out) return;
     skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
     if (getenv("WU_DUMP_POSE")) {
         float mx = 0.0f;
-        for (int q = 0; q < c->slots * 3; ++q) { float d = out[q] - c->pos[q]; if (d < 0) d = -d; if (d > mx) mx = d; }
+        for (int q = 0; q < c->slots * CASTP_CH; ++q) { float d = out[q] - c->pos[q]; if (d < 0) d = -d; if (d > mx) mx = d; }
         fprintf(stderr, "  skin delta max=%.4f  slotted=%d joints=%d\n", mx, c->slots, c->sk.n);
     }
     for (int q = 0; q < c->posed.n; ++q)
         for (int k = 0; k < 4; ++k) {
             int slot = q * 4 + k;
-            c->posed.q[q].v[k] = v3(out[slot * 3], out[slot * 3 + 1], out[slot * 3 + 2]);
+            c->posed.q[q].v[k] = v3(out[slot * CASTP_CH], out[slot * CASTP_CH + 1], out[slot * CASTP_CH + 2]);
         }
     free(out);
 }

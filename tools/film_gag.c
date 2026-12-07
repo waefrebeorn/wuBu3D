@@ -50,7 +50,7 @@ static int g_gag_init = 0;
 
 static void gg_fill(uint8_t *px, int n, int r, int g, int b)
 {
-    for (int i = 0; i < n; ++i) { px[i * GAG_CH] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
+    for (int i = 0; i < n; ++i) { px[i * GAG_CH] = (uint8_t)r; px[i * GAG_CH + 1] = (uint8_t)g; px[i * GAG_CH + 2] = (uint8_t)b; }
 }
 
 static void gg_paint_sign(int n)

@@ -15,6 +15,7 @@
 
 /* Probe constants (values unchanged). */
 #define EXRP_NAMEBUF 256      /* attribute name/type buffer (bounds are size-1) */
+#define EXRP_CH 3 /* XYZ stride in the normal readout */
 #define EXRP_NB_GRID 16       /* normal-direction quantisation grid per axis */
 #define EXRP_NB_COUNT (EXRP_NB_GRID * EXRP_NB_GRID) /* direction buckets */
 #define EXRP_NQ      15.99f   /* quantiser scale (grid - epsilon, avoids overflow bucket) */
@@ -70,9 +71,9 @@ int main(int argc, char **argv)
     if (w <= 0 || h <= 0) { printf("no dataWindow\n"); return 1; }
 
     size_t n = (size_t)w * h;
-    float *rgb = malloc(n * 3 * sizeof(float));
+    float *rgb = malloc(n * EXRP_CH * sizeof(float));
     float *z = malloc(n * sizeof(float));
-    float *nrm = malloc(n * 3 * sizeof(float));
+    float *nrm = malloc(n * EXRP_CH * sizeof(float));
     if (!rgb || !z || !nrm) { printf("out of memory\n"); return 1; }
 
     int rw = 0, rh = 0;
@@ -89,7 +90,7 @@ int main(int argc, char **argv)
     int nb[EXRP_NB_COUNT]; memset(nb, 0, sizeof nb);
     long ncount = 0;
     for (size_t i = 0; i < n; ++i) {
-        float x = nrm[i * 3], y = nrm[i * 3 + 1], zz = nrm[i * 3 + 2];
+        float x = nrm[i * EXRP_CH], y = nrm[i * EXRP_CH + 1], zz = nrm[i * EXRP_CH + 2];
         if (x == 0.0f && y == 0.0f && zz == 0.0f) continue;
         int qx = (int)((x * 0.5f + 0.5f) * EXRP_NQ), qy = (int)((y * 0.5f + 0.5f) * EXRP_NQ);
         int idx = (qx * EXRP_NB_GRID + qy) & (EXRP_NB_COUNT - 1);
@@ -100,20 +101,20 @@ int main(int argc, char **argv)
     for (int i = 0; i < EXRP_NB_COUNT; ++i) if (nb[i]) buckets++;
 
     double sum = 0.0;
-    for (size_t i = 0; i < n * 3; ++i) sum += rgb[i];
+    for (size_t i = 0; i < n * EXRP_CH; ++i) sum += rgb[i];
 
     printf("exr_probe %s\n", argv[1]);
     printf("  size %dx%d (%d reported by the reader)\n", w, h, rw);
     printf("  Z    %ld pixels with depth, min %.3f max %.3f | %ld pixels at 0 (background)\n",
            zfinite, zmin, zmax, zzero);
     printf("  N    %ld pixels with a normal, %d distinct quantised directions\n", ncount, buckets);
-    printf("  B    mean %.4f over %zu samples\n", sum / (double)(n * 3), n * 3);
+    printf("  B    mean %.4f over %zu samples\n", sum / (double)(n * EXRP_CH), n * EXRP_CH);
 
     if (argc > 2) {
         FILE *o = fopen(argv[2], "wb");
         if (!o) { printf("cannot write %s\n", argv[2]); return 1; }
         fprintf(o, "P6\n%d %d\n255\n", w, h);
-        for (size_t i = 0; i < n * 3; ++i) {
+        for (size_t i = 0; i < n * EXRP_CH; ++i) {
             float v = rgb[i];
             if (!(v > 0.0f)) v = 0.0f;
             if (v > 1.0f) v = 1.0f;
