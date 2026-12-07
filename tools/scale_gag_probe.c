@@ -5,7 +5,8 @@
 
 /* Probe staging shared by gag_render() placements and run()'s measurement rects
    (values unchanged): frame size, actor yaw, and the gag object anchors. */
-#define GAGP_W        720
+#define GAGP_W 720
+#define GAGP_CH 3
 #define GAGP_H        540
 #define GAGP_YAW      0.17f  /* actor yaw; every gag item faces the same way */
 #define GAGP_CHART_X  (-0.75f)
@@ -32,7 +33,7 @@ static void probe_write_ppm(const Frame *f, const char *path)
     FILE *fp = fopen(path, "wb");
     if (!fp) { fprintf(stderr, "scale_gag_probe: cannot write %s\n", path); return; }
     fprintf(fp, "P6\n%d %d\n255\n", f->w, f->h);
-    fwrite(f->rgb, 1, (size_t)f->w * (size_t)f->h * 3, fp);
+    fwrite(f->rgb, 1, (size_t)f->w * (size_t)f->h * GAGP_CH, fp);
     fclose(fp);
 }
 
@@ -94,7 +95,7 @@ static int count_kind(const Frame *f, int x0, int y0, int x1, int y1, int red)
     int n = 0;
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
-            const uint8_t *p = f->rgb + ((size_t)y * (size_t)f->w + (size_t)x) * 3;
+            const uint8_t *p = f->rgb + ((size_t)y * (size_t)f->w + (size_t)x) * GAGP_CH;
             if (red) { if (p[0] > 100 && p[1] < 90 && p[2] < 90) ++n; }   /* red band shades to ~120s */
             else if (p[0] < 110 && p[1] < 110 && p[2] < 120) ++n;
         }
@@ -119,8 +120,8 @@ static int run(int check_only)
     int diff = 0;
     for (int y = sy0; y < sy1; ++y)
         for (int x = sx0; x < sx1; ++x) {
-            const uint8_t *a = f0->rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
-            const uint8_t *b = f1->rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
+            const uint8_t *a = f0->rgb + ((size_t)y * (size_t)W + (size_t)x) * GAGP_CH;
+            const uint8_t *b = f1->rgb + ((size_t)y * (size_t)W + (size_t)x) * GAGP_CH;
             if (abs((int)a[0] - (int)b[0]) + abs((int)a[1] - (int)b[1]) + abs((int)a[2] - (int)b[2]) > 40) ++diff;
         }
     int fails = 0;

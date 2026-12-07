@@ -15,6 +15,7 @@ shots, which is what a body looks like.
 /* Clutter-probe constants (values unchanged). */
 #define CLUTTER_TOP_N           6     /* brightest behind-outline candidates kept */
 #define CLUT_FAR_Z            1e29f /* depth-buffer "nothing drawn" value */
+#define CLUT_CH 3
 #define CLUTTER_BRIGHT_MARGIN   45.0f /* luma above the actor's that counts as bright */
 
 static float clutter_luma(const uint8_t *p)
@@ -68,7 +69,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
-        int b = i * 3;
+        int b = i * CLUT_CH;
         luma_sum += 0.299 * scene_rgb[b] + 0.587 * scene_rgb[b + 1] + 0.114 * scene_rgb[b + 2];
     }
     if (body == 0 || x1 < x0) { frame_release(&m); return 0; }
@@ -127,7 +128,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
                 edge++;
                 float sz = scene->zb[j];
                 if (sz < cz - 0.3f || sz > cz + 5.0f) break;    /* in front (occlusion) or far sky */
-                int b = j * 3;
+                int b = j * CLUT_CH;
                 float sl = clutter_luma(scene_rgb + b);
                 if (sl > actor_luma + CLUTTER_BRIGHT_MARGIN) bright_edge++;
                 /* the six brightest things standing behind the outline, kept so a number can be argued with a
@@ -152,7 +153,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
         int i = y * w + x;
         if (m.zb[i] < CLUT_FAR_Z || seen[i]) continue;
         hole++;
-        int b = i * 3;
+        int b = i * CLUT_CH;
         float sl = clutter_luma(scene_rgb + b);
         if (sl > actor_luma + CLUTTER_BRIGHT_MARGIN) hot++;
     }

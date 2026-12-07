@@ -42,7 +42,7 @@ src/wu_post.c 55
 src/wu_proc.c 16
 src/wu_ramp.c 1
 src/wu_raster.c 11
-src/wu_render.c 92
+src/wu_render.c 82
 src/wu_scatter.c 2
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
@@ -146,7 +146,7 @@ tools/film_cast_body.c 288
 tools/film_cast_pose.c 37
 tools/film_cast_torso.c 29
 tools/film_classroom.c 245
-tools/film_clutter.c 17
+tools/film_clutter.c 14
 tools/film_cut.c 42
 tools/film_cut_setup.c 38
 tools/film_desc.c 54
@@ -219,7 +219,7 @@ tools/puff_probe.c 67
 tools/rain_synth.c 53
 tools/ramp_sheet.c 24
 tools/raster_ref.c 49
-tools/scale_gag_probe.c 63
+tools/scale_gag_probe.c 59
 tools/script_check.c 5
 tools/scriptcheck.c 7
 tools/sfx_probe.c 36

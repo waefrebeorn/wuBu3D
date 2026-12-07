@@ -8,6 +8,7 @@
 #include <pthread.h>
 
 #define RENDER_FAR_Z 1e30f /* depth-buffer "nothing drawn" value: inits and tests */
+#define RENDER_CH 3
 
 
 static int g_draw_path_warnings;
@@ -103,7 +104,7 @@ int write_ppm(const char *path, Frame *f)
     FILE *fp = fopen(path, "wb");
     if (!fp) return -1;
     fprintf(fp, "P6\n%d %d\n255\n", f->w, f->h);
-    fwrite(f->rgb, 1, (size_t)f->w * f->h * 3, fp);
+    fwrite(f->rgb, 1, (size_t)f->w * f->h * RENDER_CH, fp);
     fclose(fp);
     return 0;
 }
@@ -113,7 +114,7 @@ void render_scene(Frame *f, Cam *cam, Scene *s)
 {
     f->fragments = 0; f->tris_culled = 0; f->tris_drawn = 0;
     if (f->deferred) {
-        memset(f->alb, 0, (size_t)f->w * f->h * 3);
+        memset(f->alb, 0, (size_t)f->w * f->h * RENDER_CH);
         for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = RENDER_FAR_Z;
     } else {
         frame_clear(f, 26, 30, 40);
@@ -146,7 +147,7 @@ void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
     if (nthreads > 64) nthreads = 64;
 
     if (f->deferred) {
-        memset(f->alb, 0, (size_t)f->w * f->h * 3);
+        memset(f->alb, 0, (size_t)f->w * f->h * RENDER_CH);
         for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = RENDER_FAR_Z;
     } else {
         frame_clear(f, 26, 30, 40);
@@ -246,8 +247,8 @@ void run_bench(int frames, int threads)
     for (int i = 0; i < W * H; ++i) covered_fwd += f.zb[i] < RENDER_FAR_Z;
 
     /* copy the forward image so the deferred run can be compared against it */
-    uint8_t *ref = (uint8_t *)malloc((size_t)W * H * 3);
-    memcpy(ref, f.rgb, (size_t)W * H * 3);
+    uint8_t *ref = (uint8_t *)malloc((size_t)W * H * RENDER_CH);
+    memcpy(ref, f.rgb, (size_t)W * H * RENDER_CH);
     frame_release(&f);
 
     if (!frame_alloc(&f, W, H, 1)) { printf("alloc failed\n"); return; }
@@ -260,7 +261,7 @@ void run_bench(int frames, int threads)
 
     int maxdiff = 0;
     long differing = 0;
-    for (int i = 0; i < W * H * 3; ++i) {
+    for (int i = 0; i < W * H * RENDER_CH; ++i) {
         int d = abs((int)ref[i] - (int)f.rgb[i]);
         if (d > maxdiff) maxdiff = d;
         if (d > 0) differing++;
@@ -285,24 +286,24 @@ void run_bench(int frames, int threads)
     printf("  speedup   %6.2fx\n", t_fwd / t_def);
     printf("  fragments %ld for %d visible px (overdraw %.2fx)\n", frag, covered_fwd,
            (double)frag / (double)(covered_fwd ? covered_fwd : 1));
-    printf("  image     max channel diff %d, %ld of %d bytes differ\n", maxdiff, differing, W * H * 3);
+    printf("  image     max channel diff %d, %ld of %d bytes differ\n", maxdiff, differing, W * H * RENDER_CH);
     printf("  culled    %ld triangles (backface / offscreen)\n", f.tris_culled);
     printf("  split     raster %.2f ms + lighting %.2f ms\n", t_raster, t_def - t_raster);
 
     /* thread scaling, and the harder claim: N threads must produce the SAME image as 1 */
     printf("  threads   ");
     double scale_t[9] = {0};
-    uint8_t *ref_mt = (uint8_t *)malloc((size_t)W * H * 3);
+    uint8_t *ref_mt = (uint8_t *)malloc((size_t)W * H * RENDER_CH);
     for (int t = 1; t <= 4; t *= 2) {
         double r0 = now_ms();
         for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, t, 1);
         scale_t[t] = (now_ms() - r0) / frames;
-        if (t == 1) memcpy(ref_mt, f.rgb, (size_t)W * H * 3);
+        if (t == 1) memcpy(ref_mt, f.rgb, (size_t)W * H * RENDER_CH);
         printf("%d=%.2fms  ", t, scale_t[t]);
     }
     printf("\n");
     int mt_diff = 0;
-    for (int i = 0; i < W * H * 3; ++i) {
+    for (int i = 0; i < W * H * RENDER_CH; ++i) {
         int d = abs((int)ref_mt[i] - (int)f.rgb[i]);
         if (d > mt_diff) mt_diff = d;
     }
