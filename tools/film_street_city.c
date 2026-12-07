@@ -448,16 +448,17 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float dark[3]  = { 0.04f, 0.04f, 0.05f };
         V3 c0 = v3(1.20f, 0.026f, -3.60f);
         ring_quads(f, cam, &s->floor_tex, c0, 0.62f, 0.09f, v3(0, 1, 0), lip, 24);
-        disc_quads(f, cam, &s->floor_tex, v3(c0.x, 0.028f, c0.z), 0.53f, v3(0, 1, 0), dark, 24);
+        const float mh_y = 0.028f; /* manhole base height (disc + square hole) */
+        disc_quads(f, cam, &s->floor_tex, v3(c0.x, mh_y, c0.z), 0.53f, v3(0, 1, 0), dark, 24);
         if (g_cover_on != 2)                      /* round cover, lifted 2 cm above the rim */
             disc_quads(f, cam, &s->floor_tex, v3(c0.x, 0.055f, c0.z), 0.60f, v3(0, 1, 0), iron, 24);
         if (g_cover_on != 1) {                    /* square cover beside it, and its square hole */
             V3 c1 = v3(2.60f, 0.026f, -3.60f);
             V3 sq[4];
-            sq[0] = v3(c1.x - CITY_SQ_HALF, 0.028f, c1.z - CITY_SQ_HALF);
-            sq[1] = v3(c1.x + CITY_SQ_HALF, 0.028f, c1.z - CITY_SQ_HALF);
-            sq[2] = v3(c1.x + CITY_SQ_HALF, 0.028f, c1.z + CITY_SQ_HALF);
-            sq[3] = v3(c1.x - CITY_SQ_HALF, 0.028f, c1.z + CITY_SQ_HALF);
+            sq[0] = v3(c1.x - CITY_SQ_HALF, mh_y, c1.z - CITY_SQ_HALF);
+            sq[1] = v3(c1.x + CITY_SQ_HALF, mh_y, c1.z - CITY_SQ_HALF);
+            sq[2] = v3(c1.x + CITY_SQ_HALF, mh_y, c1.z + CITY_SQ_HALF);
+            sq[3] = v3(c1.x - CITY_SQ_HALF, mh_y, c1.z + CITY_SQ_HALF);
             tex_quad(f, cam, &s->floor_tex, sq, v3(0, 1, 0), dark, 1);
         }
     }
