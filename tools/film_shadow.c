@@ -16,6 +16,7 @@
 /* Shadow-texture triangle reject/tolerance (values unchanged). */
 #define FS_NEAR_Z 0.05f
 #define FS_EDGE_EPS 0.0025f
+#define FSH_BYTE_MAX 255.0f /* alpha byte scale: normalise and ring alphas */
 #include "wu_raster.h"
 
 #include <stdint.h>
@@ -51,7 +52,7 @@ static void tri_blend(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, const uint8_t col
 
     float inv = 1.0f / area;
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
-    float a = (float)alpha / 255.0f;
+    float a = (float)alpha / FSH_BYTE_MAX;
 
     for (int y = y0; y <= y1; ++y) {
         float py = (float)y + 0.5f;
@@ -87,8 +88,8 @@ static void pool(Frame *f, Cam *cam, float x, float y, float z, float rx, float 
 
     for (int r = 0; r < 2; ++r) {
         float r0 = ring_r[r], r1 = ring_r[r + 1];
-        int a0 = (int)(255.0f * ring_a[r] * strength);
-        int a1 = (int)(255.0f * ring_a[r + 1] * strength);
+        int a0 = (int)(FSH_BYTE_MAX * ring_a[r] * strength);
+        int a1 = (int)(FSH_BYTE_MAX * ring_a[r + 1] * strength);
         for (int i = 0; i < NSEG; ++i) {
             float t0 = (float)i / NSEG * 2.0f * (float)M_PI;
             float t1 = (float)(i + 1) / NSEG * 2.0f * (float)M_PI;
