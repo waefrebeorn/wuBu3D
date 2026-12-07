@@ -31,6 +31,7 @@ typedef struct Frame {
     ShadowMap shadow;
     float fogd, fogh;
     V3 fogc;
+    V3 absorb;   /* per-channel extinction per metre (underwater: red dies first); 0 = off, bit-identical path */
     /* Hemispheric ambient: sky above, ground bounce below, blended by the surface normal's y. This is the term whose
        absence made every canopy underside black (D-014). Zero by default, and the shader skips it when both are zero, so
        a frame that does not name an ambient is bit-for-bit what it was before the field existed. */

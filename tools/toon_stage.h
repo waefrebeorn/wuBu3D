@@ -31,6 +31,7 @@ typedef struct {
     int prop_kb_on;
     V3 prop_kb_pos;
     float prop_kb_yaw, prop_kb_tilt, prop_kb_press;
+    float prop_uw;         /* underwater amount resolved this frame (shot field or WU_UW_TEST) */
     WuRig *rig;
     float *lin;
     float *glow_gain;

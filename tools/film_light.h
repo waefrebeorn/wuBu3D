@@ -54,6 +54,12 @@ float film_world_light_dist(int set, int night, float authored);
    intensity is a radiance rather than the preset's distance-normalised value, and its position is a direction far away. */
 void film_light_after(Frame *f, const Cam *cam, int set, int night);
 
+/* UNDERWATER (GAPS G): turn the frame's fog into a water column at amount 0..1 over whatever look
+   the shot already has. Density toward ~6 m visibility, height falloff mostly off (a submerged
+   column is uniform, unlike air haze), murk colour teal, and per-channel absorption (red first —
+   the researched optic: far things shift colour rather than simply turning blue). */
+void film_underwater(Frame *f, float amt);
+
 /* The shot's backdrop, in the form `sky_apply` wants. Returns 0 when the shot has none (the field is zero, or its
    strength is), so the render path branches on the answer instead of running a pass that cannot write.
    It lives here because a backdrop is part of what a SHOT looks like, which is film_light's question, not the

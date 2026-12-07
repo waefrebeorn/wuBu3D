@@ -222,6 +222,18 @@ WuRig *film_light_build(Frame *f, const Cam *cam, const FilmLightReq *r)
     return rig;
 }
 
+void film_underwater(Frame *f, float amt)
+{
+    if (!f || amt <= 0.0f) return;
+    if (amt > 1.0f) amt = 1.0f;
+    f->fogd = f->fogd + (0.16f - f->fogd) * amt;
+    f->fogh = f->fogh * (1.0f - 0.85f * amt);
+    f->fogc.x += (0.10f - f->fogc.x) * amt;
+    f->fogc.y += (0.32f - f->fogc.y) * amt;
+    f->fogc.z += (0.34f - f->fogc.z) * amt;
+    f->absorb = v3(0.13f * amt, 0.05f * amt, 0.02f * amt);
+}
+
 void film_light_after(Frame *f, const Cam *cam, int set, int night)
 {
     if (getenv("WU_RIGDBG")) fprintf(stderr, "after set %d night %d shadow_floor %.2f\n", set, night, (double)f->shadow_floor);

@@ -6,6 +6,9 @@
 
 #include "toon_props.h"
 #include "toon_grasp.h"     /* grasp_add, GraspCollider */
+#include "film_light.h"     /* film_underwater */
+#include "../src/wu_mesh.h" /* mk_sphere (bubbles) */
+#include "../src/wu_render.h" /* draw_mesh_deferred (bubbles) */
 
 #include <math.h>
 #include <stdlib.h>
@@ -62,6 +65,15 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         }
     }
     if (x->prop_kb_on) x->pa.y += KB_TOP_Y;
+    /* UNDERWATER (film_underwater): the shot's uw amount, or WU_UW_TEST. Applied here, after the
+       look preset set the air fog, before shade_pass reads it back. Bubbles draw in post. */
+    {
+        float uw = sh->uw;
+        const char *ue = getenv("WU_UW_TEST");
+        if (ue) uw = (float)atof(ue);
+        x->prop_uw = uw;
+        if (uw > 0.01f) film_underwater(x->f, uw);
+    }
 }
 
 void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
@@ -95,5 +107,24 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (x->kb)
             keyboard_draw(x->f, &x->c, x->kb, x->prop_kb_pos, x->prop_kb_yaw * 57.29578f,
                           x->prop_kb_tilt * 57.29578f, x->prop_kb_press);
+    }
+    /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
+       they climb (pressure). Pure function of the film clock, like everything else here. */
+    if (x->prop_uw > 0.05f && x->A) {
+        static Mesh bub;
+        static int bub_init = 0;
+        if (!bub_init) { mesh_init(&bub); mk_sphere(&bub, v3(0, 0, 0), 1.0f, 8, 6, 195, 228, 238); bub_init = 1; }
+        float sA = x->A->s;
+        V3 head = v3(x->pa.x + sinf(x->ayaw) * 0.20f * sA, x->pa.y + 1.52f * sA,
+                     x->pa.z + cosf(x->ayaw) * 0.20f * sA);
+        for (int i = 0; i < 20; ++i) {
+            float cyc = t * 0.16f + (float)i * 0.0714f;
+            cyc -= floorf(cyc);
+            V3 bp = v3(head.x + sinf(t * 2.3f + (float)i * 1.7f) * 0.05f * (1.0f + cyc),
+                       head.y + cyc * 2.0f,
+                       head.z + cosf(t * 1.9f + (float)i * 2.3f) * 0.05f * (1.0f + cyc));
+            float r = (0.016f + cyc * 0.055f) * (0.4f + 0.6f * x->prop_uw);
+            draw_mesh_deferred(x->f, &x->c, &bub, m4_trs(bp, 0.0f, r), 0);
+        }
     }
 }

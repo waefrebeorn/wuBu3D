@@ -83,6 +83,7 @@ typedef struct {
     float kb_x, kb_z, kb_yaw;
     float kb_tilt, kb_press;
     float kb_y;
+    float uw;                    /* underwater amount 0..1 (film_underwater + bubbles) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

@@ -458,6 +458,12 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         float hz = fast_exp_neg(f->fogh * fmaxf(0.0f, wp.y));
         float t = clampf(1.0f - fast_exp_neg(f->fogd * z * hz), 0.0f, 1.0f);
 #endif
+        if (f->absorb.x > 0.0f || f->absorb.y > 0.0f || f->absorb.z > 0.0f) {
+            /* per-channel extinction before the murk mix: far things shift colour, not just lighten */
+            r *= fast_exp_neg(f->absorb.x * z);
+            g *= fast_exp_neg(f->absorb.y * z);
+            bl *= fast_exp_neg(f->absorb.z * z);
+        }
         r = r * (1 - t) + 255.0f * f->fogc.x * t;
         g = g * (1 - t) + 255.0f * f->fogc.y * t;
         bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
