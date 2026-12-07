@@ -14,6 +14,7 @@ of toon.c: 602 lines against a 600-line gate, 90 of them this.
 #define HUD_BUF_W       512  /* scratch buffer width (widest plate: bumper title) */
 #define HUD_BUF_H       256  /* scratch buffer height */
 #define HUD_CH          3    /* RGB channel stride */
+#define HUD_BYTE_MAX  255.0f /* byte normalisation in the bumper blend */
 #define LOCCARD_MAX_W   440  /* location card max width (px at reference width) */
 #define HUD_PLATE_R       16    /* shared plate background (tag + countdown bar) */
 #define HUD_PLATE_G       17
@@ -190,12 +191,12 @@ void toon_hud_bumper(Frame *f, const char *title, float fade)
             const int dx = x0 + x;
             if (dx < 0 || dx >= f->w) continue;
             const uint8_t *s3 = hudbuf + ((size_t)y * W2 + x) * HUD_CH;
-            const float m = (float)(s3[0] > s3[1] ? (s3[0] > s3[2] ? s3[0] : s3[2]) : (s3[1] > s3[2] ? s3[1] : s3[2])) / 255.0f * fade;
+            const float m = (float)(s3[0] > s3[1] ? (s3[0] > s3[2] ? s3[0] : s3[2]) : (s3[1] > s3[2] ? s3[1] : s3[2])) / HUD_BYTE_MAX * fade;
             if (m <= 0.003f) continue;
             uint8_t *d3 = f->rgb + ((size_t)dy * f->w + dx) * HUD_CH;
-            d3[0] = (uint8_t)(d3[0] + (255 - d3[0]) * m * (s3[0] / 255.0f));
-            d3[1] = (uint8_t)(d3[1] + (255 - d3[1]) * m * (s3[1] / 255.0f));
-            d3[2] = (uint8_t)(d3[2] + (255 - d3[2]) * m * (s3[2] / 255.0f));
+            d3[0] = (uint8_t)(d3[0] + (255 - d3[0]) * m * (s3[0] / HUD_BYTE_MAX));
+            d3[1] = (uint8_t)(d3[1] + (255 - d3[1]) * m * (s3[1] / HUD_BYTE_MAX));
+            d3[2] = (uint8_t)(d3[2] + (255 - d3[2]) * m * (s3[2] / HUD_BYTE_MAX));
         }
     }
 }
