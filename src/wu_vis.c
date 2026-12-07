@@ -127,9 +127,9 @@ void oit_add(OitBuffer *b, int x, int y, V3 premul, float alpha, float z, float 
        everything beyond it invisible rather than merely faint. */
     float wgt = oit_weight(alpha, z, scale);
     int i = y * b->w + x;
-    b->acc[i * 3] += premul.x * wgt;
-    b->acc[i * 3 + 1] += premul.y * wgt;
-    b->acc[i * 3 + 2] += premul.z * wgt;
+    b->acc[i * VIS_CH] += premul.x * wgt;
+    b->acc[i * VIS_CH + 1] += premul.y * wgt;
+    b->acc[i * VIS_CH + 2] += premul.z * wgt;
     b->rev[i] += wgt;
 }
 
