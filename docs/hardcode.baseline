@@ -51,7 +51,7 @@ src/wu_shadow.c 21
 src/wu_sheet.c 2
 src/wu_shutter.c 4
 src/wu_sim.c 2
-src/wu_skin.c 111
+src/wu_skin.c 98
 src/wu_sky.c 32
 src/wu_space.c 35
 src/wu_tests.c 11

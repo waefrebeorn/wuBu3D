@@ -2,6 +2,14 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_skin.h"
 
+/* Blend-factor chains (values unchanged): arm and leg triples repeat left/right. */
+#define SKIN_BF_ARM_UP  0.650f
+#define SKIN_BF_ARM_MID 0.500f
+#define SKIN_BF_ARM_END 0.355f
+#define SKIN_BF_LEG_UP  0.325f
+#define SKIN_BF_LEG_MID 0.145f
+#define SKIN_BF_LEG_END 0.030f
+
 float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest)
 {
     V3 ab = vsub(b, a);
@@ -100,31 +108,32 @@ static void q_mul(const float *a, const float *b, float *o)
 /* rotation matrix (row-major 4x4) -> unit quaternion, via the largest diagonal term */
 static int mat_to_quat(const float *m, float q[4])
 {
+    const float qf = 0.25f; /* standard largest-diagonal factor, one per branch */
     float tr = m[0] + m[5] + m[10];
     if (tr > 0.0f) {
         float s = sqrtf(tr + 1.0f) * 2.0f;
-        q[3] = 0.25f * s;
+        q[3] = qf * s;
         q[0] = (m[6] - m[9]) / s;
         q[1] = (m[8] - m[2]) / s;
         q[2] = (m[1] - m[4]) / s;
     } else if (m[0] > m[5] && m[0] > m[10]) {
         float s = sqrtf(1.0f + m[0] - m[5] - m[10]) * 2.0f;
         q[3] = (m[6] - m[9]) / s;
-        q[0] = 0.25f * s;
+        q[0] = qf * s;
         q[1] = (m[1] + m[4]) / s;
         q[2] = (m[2] + m[8]) / s;
     } else if (m[5] > m[10]) {
         float s = sqrtf(1.0f + m[5] - m[0] - m[10]) * 2.0f;
         q[3] = (m[8] - m[2]) / s;
         q[0] = (m[1] + m[4]) / s;
-        q[1] = 0.25f * s;
+        q[1] = qf * s;
         q[2] = (m[6] + m[9]) / s;
     } else {
         float s = sqrtf(1.0f + m[10] - m[0] - m[5]) * 2.0f;
         q[3] = (m[1] - m[4]) / s;
         q[0] = (m[2] + m[8]) / s;
         q[1] = (m[6] + m[9]) / s;
-        q[2] = 0.25f * s;
+        q[2] = qf * s;
     }
     float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
     if (n < 1e-9f) return 0;
@@ -313,8 +322,8 @@ int skin_autorig(const Mesh *m, Skeleton *out)
         "LUpperLeg", "LLowerLeg", "LFoot", "RUpperLeg", "RLowerLeg", "RFoot"};
     static const int parents[WU_RIG_JOINTS] = {-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13};
     static const float bf[WU_RIG_JOINTS] = {0.495f, 0.655f, 0.870f,
-        0.650f, 0.500f, 0.355f, 0.650f, 0.500f, 0.355f,
-        0.325f, 0.145f, 0.030f, 0.325f, 0.145f, 0.030f};
+        SKIN_BF_ARM_UP, SKIN_BF_ARM_MID, SKIN_BF_ARM_END, SKIN_BF_ARM_UP, SKIN_BF_ARM_MID, SKIN_BF_ARM_END,
+        SKIN_BF_LEG_UP, SKIN_BF_LEG_MID, SKIN_BF_LEG_END, SKIN_BF_LEG_UP, SKIN_BF_LEG_MID, SKIN_BF_LEG_END};
     if (!m || !out || !m->q || m->n < 2) return -1;
     int nv = m->n * 4;
 
