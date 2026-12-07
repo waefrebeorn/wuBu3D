@@ -89,8 +89,9 @@ int film_set_stand_blocks(int set, float x, float y, float z)
     /* the canopy and its white stripe: centre (-1.95, 2.15, -0.74), size (1.78, 0.09, 0.98) */
     if (in_box(x, y, z, -2.84f - m, -1.06f + m, 2.105f - m, 2.195f + m, -1.23f - m, -0.25f + m)) return 1;
     /* the two posts: 0.07 square, y 0.09..2.07, at x -2.52 and -1.38 */
-    if (in_box(x, y, z, -2.555f - m, -2.485f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
-    if (in_box(x, y, z, -1.415f - m, -1.345f + m, 0.09f - m, 2.07f + m, -1.055f - m, -0.985f + m)) return 1;
+    const float post_y0 = 0.09f, post_y1 = 2.07f, post_z0 = -1.055f, post_z1 = -0.985f; /* shared post bounds */
+    if (in_box(x, y, z, -2.555f - m, -2.485f + m, post_y0 - m, post_y1 + m, post_z0 - m, post_z1 + m)) return 1;
+    if (in_box(x, y, z, -1.415f - m, -1.345f + m, post_y0 - m, post_y1 + m, post_z0 - m, post_z1 + m)) return 1;
     /* PARKED CARS ARE OCCLUDERS TOO. Shot 17 put the eye INSIDE the red car at (-3.4, -12.4): the frame filled with a red body
        and a grey wheel, with the lead's shins visible past it. This test only ever knew about the hot dog stand, and a camera
        guard that knows one occluder is a guard that lets the camera into every other one. The three parked cars are constant
