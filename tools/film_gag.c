@@ -27,7 +27,18 @@
 #define GAG_RED_R     168  /* sign border / calendar band red */
 #define GAG_RED_G     44
 #define GAG_RED_B     38
-
+#define GAG_SIGNPAPER_R 244  /* pocket-sign card white (fill + text outline) */
+#define GAG_SIGNPAPER_G 242
+#define GAG_SIGNPAPER_B 236
+#define GAG_CHARTINK_R  44   /* height-chart ink (text + tick pixels) */
+#define GAG_CHARTINK_G  44
+#define GAG_CHARTINK_B  50
+#define GAG_PAPER_R     238  /* wanted-poster aged paper (fill + text outline) */
+#define GAG_PAPER_G     222
+#define GAG_PAPER_B     182
+#define GAG_POSTERINK_R 40   /* poster border ink */
+#define GAG_POSTERINK_G 36
+#define GAG_POSTERINK_B 30
 /* film_gag.h contents inlined for the TU (single consumer pair: toon_props + probe) */
 
 static Mesh g_box, g_red;
@@ -45,7 +56,7 @@ static void gg_fill(uint8_t *px, int n, int r, int g, int b)
 static void gg_paint_sign(int n)
 {
     /* white card, red inset border, two text lines and the big count */
-    gg_fill(g_sign_px, GAG_TILE_W * GAG_SIGN_H, 244, 242, 236);
+    gg_fill(g_sign_px, GAG_TILE_W * GAG_SIGN_H, GAG_SIGNPAPER_R, GAG_SIGNPAPER_G, GAG_SIGNPAPER_B);
     for (int y = 0; y < GAG_SIGN_H; ++y)
         for (int x = 0; x < GAG_TILE_W; ++x) {
             if (x < 10 || y < 10 || x >= 246 || y >= 182) {
@@ -53,7 +64,7 @@ static void gg_paint_sign(int n)
                 p[0] = GAG_RED_R; p[1] = GAG_RED_G; p[2] = GAG_RED_B;
             }
         }
-    const uint8_t ink[3] = { 36, 36, 40 }, out[3] = { 244, 242, 236 };
+    const uint8_t ink[3] = { 36, 36, 40 }, out[3] = { GAG_SIGNPAPER_R, GAG_SIGNPAPER_G, GAG_SIGNPAPER_B };
     text_face_to_buffer(g_sign_px, GAG_TILE_W, GAG_SIGN_H, "THINGS ONLY I", 0.24f, 24.0f, ink, out, 1);
     text_face_to_buffer(g_sign_px, GAG_TILE_W, GAG_SIGN_H, "CAN DO:", 0.46f, 24.0f, ink, out, 1);
     char buf[16];
@@ -72,7 +83,7 @@ static void gg_init(void)
     mk_rbox(&g_red, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.004f, 1, 196, 40, 34);      /* chart marker tab */
     /* height chart tile: 0..72 in over the tile height, tick each inch, longer each 6, numbered each foot */
     gg_fill(g_chart_px, GAG_TILE_W * GAG_CHART_H, 242, 240, 232);
-    const uint8_t ink[3] = { 44, 44, 50 }, out[3] = { 242, 240, 232 };
+    const uint8_t ink[3] = { GAG_CHARTINK_R, GAG_CHARTINK_G, GAG_CHARTINK_B }, out[3] = { 242, 240, 232 };
     const int H = GAG_CHART_H;
     for (int inch = 0; inch <= 72; ++inch) {
         float fy = 1.0f - (float)inch / 73.0f;              /* tile row fraction (0 at bottom = 0 in) */
@@ -82,7 +93,7 @@ static void gg_init(void)
         for (int x = 8; x < 8 + len; ++x)
             for (int t = 0; t < 3; ++t) {
                 uint8_t *p = g_chart_px + ((size_t)(y + t) * GAG_TILE_W + (size_t)x) * GAG_CH;
-                p[0] = 44; p[1] = 44; p[2] = 50;
+                p[0] = GAG_CHARTINK_R; p[1] = GAG_CHARTINK_G; p[2] = GAG_CHARTINK_B;
             }
         if (inch % 12 == 0 && inch > 0) {
             char buf[8];
@@ -111,30 +122,30 @@ static void gg_init(void)
     /* wanted-poster tile (parody batch 6 hand insert): researched layout — WANTED headline,
        DEAD OR ALIVE under it, framed portrait centre, name, REWARD large at the foot, double
        border on aged paper. The portrait is a flat silhouette plate (head + shoulders). */
-    gg_fill(g_poster_px, GAG_TILE_W * GAG_POSTER_H, 238, 222, 182);
+    gg_fill(g_poster_px, GAG_TILE_W * GAG_POSTER_H, GAG_PAPER_R, GAG_PAPER_G, GAG_PAPER_B);
     for (int b = 0; b < 2; ++b) {
         const int m0 = 6 + b * 7, m1 = GAG_TILE_W - 7 - b * 7, t0 = 6 + b * 7, t1 = GAG_POSTER_H - 7 - b * 7;
         for (int x = m0; x < m1; ++x)
             for (int t = 0; t < 3; ++t) {
                 uint8_t *p0 = g_poster_px + ((size_t)(t0 + t) * GAG_TILE_W + x) * GAG_CH;
                 uint8_t *p1 = g_poster_px + ((size_t)(t1 - t) * GAG_TILE_W + x) * GAG_CH;
-                p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
+                p0[0] = GAG_POSTERINK_R; p0[1] = GAG_POSTERINK_G; p0[2] = GAG_POSTERINK_B; p1[0] = GAG_POSTERINK_R; p1[1] = GAG_POSTERINK_G; p1[2] = GAG_POSTERINK_B;
             }
         for (int y = t0; y < t1; ++y)
             for (int t = 0; t < 3; ++t) {
                 uint8_t *p0 = g_poster_px + ((size_t)y * GAG_TILE_W + m0 + t) * GAG_CH;
                 uint8_t *p1 = g_poster_px + ((size_t)y * GAG_TILE_W + m1 - 1 - t) * GAG_CH;
-                p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
+                p0[0] = GAG_POSTERINK_R; p0[1] = GAG_POSTERINK_G; p0[2] = GAG_POSTERINK_B; p1[0] = GAG_POSTERINK_R; p1[1] = GAG_POSTERINK_G; p1[2] = GAG_POSTERINK_B;
             }
     }
-    const uint8_t paper[3] = { 238, 222, 182 };
+    const uint8_t paper[3] = { GAG_PAPER_R, GAG_PAPER_G, GAG_PAPER_B };
     text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "WANTED", 0.095f, 42.0f, ink, paper, 2);
     text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "DEAD OR ALIVE", 0.215f, 17.0f, ink, paper, 1);
     for (int y = 128; y < 228; ++y)          /* portrait box: sepia plate, ink frame */
         for (int x = 62; x < 194; ++x) {
             uint8_t *pp = g_poster_px + ((size_t)y * GAG_TILE_W + x) * GAG_CH;
             const int edge = (x < 66 || x >= 190 || y < 132 || y >= 224);
-            if (edge) { pp[0] = 40; pp[1] = 36; pp[2] = 30; }
+            if (edge) { pp[0] = GAG_POSTERINK_R; pp[1] = GAG_POSTERINK_G; pp[2] = GAG_POSTERINK_B; }
             else { pp[0] = 150; pp[1] = 130; pp[2] = 102; }
         }
     for (int y = 196; y < 224; ++y)          /* shoulders */

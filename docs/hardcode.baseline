@@ -155,7 +155,7 @@ tools/film_draw.c 3
 tools/film_exr.c 6
 tools/film_finish.c 15
 tools/film_framing.c 6
-tools/film_gag.c 186
+tools/film_gag.c 153
 tools/film_gait.c 46
 tools/film_grade.c 20
 tools/film_keyboard.c 54
