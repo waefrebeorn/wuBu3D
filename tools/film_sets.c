@@ -23,6 +23,7 @@
 #define SET_SIGN_W    512   /* stage sign plate width */
 #define SET_SIGN_H    256   /* stage sign plate height */
 #define SET_CH        3     /* RGB channel stride in every tile buffer */
+#define SET_DOOR_REVEAL 0.09f /* door frame reveal width (frame bars stand proud by this) */
 #define WOOD_BARK_R   86
 #define WOOD_BARK_G   62
 #define WOOD_BARK_B   44
@@ -384,12 +385,12 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             static const float knob_t[3] = { 1.60f, 1.45f, 0.70f };
             /* frame: four thin bars, slightly proud again so the panel sits INSIDE a reveal and the silhouette
                reads as a door rather than a dark rectangle painted on the wall */
-            V3 fr_t[4] = { v3(dx0 - 0.09f, dy1 + 0.09f, dz), v3(dx1 + 0.09f, dy1 + 0.09f, dz),
-                           v3(dx1 + 0.09f, dy1, dz),        v3(dx0 - 0.09f, dy1, dz) };
+            V3 fr_t[4] = { v3(dx0 - SET_DOOR_REVEAL, dy1 + SET_DOOR_REVEAL, dz), v3(dx1 + SET_DOOR_REVEAL, dy1 + SET_DOOR_REVEAL, dz),
+                           v3(dx1 + SET_DOOR_REVEAL, dy1, dz),        v3(dx0 - SET_DOOR_REVEAL, dy1, dz) };
             tex_quad(f, cam, &s->wall_tex, fr_t, v3(0, 0, 1), frame_t, 1);
-            V3 fl_q[4] = { v3(dx0 - 0.09f, dy1, dz), v3(dx0, dy1, dz), v3(dx0, 0, dz), v3(dx0 - 0.09f, 0, dz) };
+            V3 fl_q[4] = { v3(dx0 - SET_DOOR_REVEAL, dy1, dz), v3(dx0, dy1, dz), v3(dx0, 0, dz), v3(dx0 - SET_DOOR_REVEAL, 0, dz) };
             tex_quad(f, cam, &s->wall_tex, fl_q, v3(0, 0, 1), frame_t, 1);
-            V3 fr_q[4] = { v3(dx1, dy1, dz), v3(dx1 + 0.09f, dy1, dz), v3(dx1 + 0.09f, 0, dz), v3(dx1, 0, dz) };
+            V3 fr_q[4] = { v3(dx1, dy1, dz), v3(dx1 + SET_DOOR_REVEAL, dy1, dz), v3(dx1 + SET_DOOR_REVEAL, 0, dz), v3(dx1, 0, dz) };
             tex_quad(f, cam, &s->wall_tex, fr_q, v3(0, 0, 1), frame_t, 1);
             /* the panel */
             V3 dp_q[4] = { v3(dx0, dy1, dz), v3(dx1, dy1, dz), v3(dx1, dy0, dz), v3(dx0, dy0, dz) };
