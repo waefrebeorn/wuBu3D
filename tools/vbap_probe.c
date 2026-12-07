@@ -5,6 +5,8 @@
 #include <math.h>
 #include "www/wb_atmos.h"
 
+#define VP_NAZ 6 /* probe azimuths: table and the three sweeps must agree */
+
 static void sweep(const char *name, const float *spk, int n, const float *azs, int na)
 {
     printf("%s (%d speakers):", name, n);
@@ -27,9 +29,9 @@ int main(void)
     const float *stereo = WB_SPK_STEREO;
     const float *quad   = WB_SPK_QUAD;
     const float *five   = WB_SPK_5_1;
-    const float azs[6]    = { 0.0f, 45.0f, 90.0f, 135.0f, 180.0f, -60.0f };
-    sweep("stereo", stereo, 2, azs, 6);
-    sweep("quad", quad, 4, azs, 6);
-    sweep("5.1", five, 5, azs, 6);
+    const float azs[VP_NAZ]    = { 0.0f, 45.0f, 90.0f, 135.0f, 180.0f, -60.0f };
+    sweep("stereo", stereo, 2, azs, VP_NAZ);
+    sweep("quad", quad, 4, azs, VP_NAZ);
+    sweep("5.1", five, 5, azs, VP_NAZ);
     return 0;
 }

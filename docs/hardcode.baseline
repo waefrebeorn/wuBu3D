@@ -254,7 +254,7 @@ tools/toon_titles.c 71
 tools/toon_vis.c 29
 tools/underwater_probe.c 143
 tools/usage_audit.c 9
-tools/vbap_probe.c 11
+tools/vbap_probe.c 8
 tools/wu_audio_regress.c 38
 tools/wu_flicker.c 32
 tools/wu_regress.c 24
