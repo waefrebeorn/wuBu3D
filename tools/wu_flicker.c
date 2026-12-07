@@ -16,6 +16,10 @@
 
 #define MAXF 512
 #define FLASH_THRESH 28
+/* y4m chroma tags as integers: token match and plane sizing must agree. */
+#define WF_C420 420
+#define WF_C422 422
+#define WF_C444 444
 
 static uint8_t *g_frames[MAXF];
 static int g_w, g_h, g_nf;
@@ -30,18 +34,18 @@ static int load_y4m(const char *path)
         fclose(f);
         return 2;
     }
-    int chroma = 420;
+    int chroma = WF_C420;
     char *save = NULL;
     for (char *tok = strtok_r(hdr, " \n", &save); tok; tok = strtok_r(NULL, " \n", &save)) {
         if (tok[0] == 'W') g_w = atoi(tok + 1);
         else if (tok[0] == 'H') g_h = atoi(tok + 1);
-        else if (!strncmp(tok, "C444", 4)) chroma = 444;
-        else if (!strncmp(tok, "C422", 4)) chroma = 422;
-        else if (!strncmp(tok, "C420", 4)) chroma = 420;
+        else if (!strncmp(tok, "C444", sizeof "C444" - 1)) chroma = WF_C444;
+        else if (!strncmp(tok, "C422", sizeof "C422" - 1)) chroma = WF_C422;
+        else if (!strncmp(tok, "C420", sizeof "C420" - 1)) chroma = WF_C420;
     }
     if (g_w <= 0 || g_h <= 0) { fclose(f); return 2; }
     size_t ysz = (size_t)g_w * (size_t)g_h;
-    size_t csz = chroma == 444 ? ysz : chroma == 422 ? ysz / 2 : ysz / 4;
+    size_t csz = chroma == WF_C444 ? ysz : chroma == WF_C422 ? ysz / 2 : ysz / 4;
     size_t fsz = ysz + 2 * csz;
     uint8_t *buf = malloc(fsz ? fsz : 1);
     char line[256];
