@@ -3,10 +3,14 @@
 #include <stdlib.h>
 #include "wu_glow.h"
 
+/* Glow constants (values unchanged). */
+#define GLOW_CH     3     /* RGB channels / per-vertex emission stride */
+#define GLOW_NEAR_Z 0.05f /* near-plane reject for glow triangles */
+
 void glow_clear(Frame *f)
 {
     if (f && f->emis) {
-        size_t n = (size_t)f->w * (size_t)f->h * 3u;
+        size_t n = (size_t)f->w * (size_t)f->h * GLOW_CH;
         for (size_t i = 0; i < n; ++i) f->emis[i] = 0.0f;
     }
 }
@@ -23,7 +27,7 @@ static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float *e, int excl
 {
     float ax, ay, az, bx, by, bz, cx2, cy2, cz;
     V3 va = cam_view(cam, w[0]), vb = cam_view(cam, w[1]), vc = cam_view(cam, w[2]);
-    if (va.z <= 0.05f || vb.z <= 0.05f || vc.z <= 0.05f) return;
+    if (va.z <= GLOW_NEAR_Z || vb.z <= GLOW_NEAR_Z || vc.z <= GLOW_NEAR_Z) return;
     cam_project(cam, va, &ax, &ay, &az);
     cam_project(cam, vb, &bx, &by, &bz);
     cam_project(cam, vc, &cx2, &cy2, &cz);
@@ -57,7 +61,7 @@ static void glow_tri(Frame *f, Cam *cam, const V3 w[3], const float *e, int excl
             /* depth-TESTED (a board behind a wall must not glow through it) but the tolerance lets the board's
                own surface pass, since the geometry pass has already written this exact z. */
             if (z > f->zb[i] + 1e-3f) continue;
-            for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += b0 * e[k] + b1 * e[3 + k] + b2 * e[6 + k];
+            for (int k = 0; k < GLOW_CH; ++k) f->emis[i * GLOW_CH + k] += b0 * e[k] + b1 * e[GLOW_CH + k] + b2 * e[2 * GLOW_CH + k];
             (*pixels)++;
         }
     }
@@ -71,7 +75,7 @@ int glow_quad(Frame *f, Cam *cam, const V3 c[4], V3 n, V3 colour, float gain, in
     if (!two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) return 0;
     V3 em = vmul(colour, gain);
     float e[9];
-    for (int i = 0; i < 3; ++i) { e[i * 3] = em.x; e[i * 3 + 1] = em.y; e[i * 3 + 2] = em.z; }
+    for (int i = 0; i < GLOW_CH; ++i) { e[i * GLOW_CH] = em.x; e[i * GLOW_CH + 1] = em.y; e[i * GLOW_CH + 2] = em.z; }
     static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     int pixels = 0;
     for (int k = 0; k < 2; ++k) {

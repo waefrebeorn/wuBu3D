@@ -19,7 +19,7 @@ src/wu_dof.c 16
 src/wu_dsp.c 35
 src/wu_exr.c 58
 src/wu_frame.c 18
-src/wu_glow.c 23
+src/wu_glow.c 12
 src/wu_grab.c 20
 src/wu_grade.c 16
 src/wu_ik.c 9
