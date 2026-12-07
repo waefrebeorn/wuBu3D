@@ -64,8 +64,11 @@ for bin in $FILMS; do
     # unmeasurable sample (0.00) and the frame's NOT IN FRAME then agree, which is the correct verdict.
     sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\): SUBJECT NOT IN FRAME/vis \2 \1 X 0/p' \
         $SG/raw.txt >> $SG/norm.txt
-    sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([-0-9]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \
+    sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([0-9-]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \
         $SG/raw.txt >> $SG/norm.txt
+    # A two-shot keeps its document framing and the solver is skipped by design (toon_camera.c): parse the
+    # skip so the pairing below does not report those shots as "solver named none".
+    sed -n 's/^reframe: shot \([0-9]\{1,\}\) is a two-shot.*/skip \1/p' $SG/raw.txt >> $SG/norm.txt
     # a solver that prints nothing is a shot it refused; those are counted against the film below
     grep -q '^autofix' $SG/raw.txt || echo "  note $bin: no autofix line at all (WU_NO_AUTOFIX?)"
 
@@ -73,10 +76,12 @@ for bin in $FILMS; do
         $1 == "plan" { s = $2; np[s]++; pf[s, np[s]] = $3; next }
         $1 == "auto" { az[$2] = $6; av[$2] = $3; aw[$2] = $4; au[$2] = $5; nauto++; next }
         $1 == "vis"  { vw[$2, $3] = $4; vv[$2, $3] = $5; seen[$2] = 1; if ($4 != "X") real[$2] = 1; next }
+        $1 == "skip" { skipped[$2] = 1; next }
         END {
             bad = 0; checked = 0; worst = 0.0; near = 0
             for (s in seen) {
                 if (!(s in av)) {
+                    if (skipped[s]) continue   # two-shot: document framing kept, solver skipped by design
                     if (real[s]) { printf("  FAIL %s shot %s: the frames name a body and the solver named none\n", bin, s); bad++ }
                     continue
                 }

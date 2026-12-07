@@ -421,9 +421,9 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                visibility metric knows about the crop, a shot that declares a second body keeps the framing its document
                authored: `"look"` between the pair, `size` chosen to hold both. Printed, not silent. */
             if (sh->pose_b > 0 && !getenv("WU_RF_TWOSHOT")) {
-                if (getenv("WU_RF_DEBUG"))
-                    fprintf(stderr, "reframe: shot %d is a two-shot (pose_b %d) -- document framing kept, solver skipped\n",
-                            fr.shot, sh->pose_b);
+                /* Printed unconditionally: the WU_RF_DEBUG gate made the skip invisible to subject_gate. */
+                fprintf(stderr, "reframe: shot %d is a two-shot (pose_b %d) -- document framing kept, solver skipped\n",
+                        fr.shot, sh->pose_b);
             } else if (toon_reframe_solve(&rq, &g_rf[fr.shot & (CAM_RF_N - 1)])) {
                 const ToonReframe *rf = &g_rf[fr.shot & (CAM_RF_N - 1)];
                 if (rf->room)

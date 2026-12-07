@@ -355,17 +355,19 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   passed with the defect "restored". The control now forces frac=0.62 with
   have_ask=1 so the measurement loop re-aims every asked shot at the guard size.
   Gate PASS (35 measured, 0 outside tolerance; control fails as required).
-- `subject_gate` film2 + why PASS this sweep (0 disagree each). Three
-  probe/loop divergences fixed in toon_solve.c's rf_measure: (1) yaw policy
-  (loop keeps world yaw; probe turned bodies to lens unconditionally — film2
-  shot 6: 0.50 vs 0.32); (2) descent+aim correction and walk-pose/gait
+- `subject_gate` FIXED this sweep (PASS scoped per film: film2 35 checked,
+  why 17, film10 42, toon 3 + 19 two-shot skips; 0 disagree everywhere).
+  Three probe/loop divergences fixed in toon_solve.c's rf_measure: (1) yaw
+  policy (loop keeps world yaw; probe turned bodies to lens unconditionally —
+  film2 shot 6: 0.50 vs 0.32); (2) descent+aim correction and walk-pose/gait
   treatment replicated from solve_camera/toon_stage; (3) camera travel —
   toon_stage dollies cam+look by the walk vector*u after toon_shot_cam, the
-  probe never did (why shot 13 at u=1: eyes 2.1 m apart, masks 17605 vs 9548 px).
-  Gate also parses SUBJECT NOT IN FRAME as a 0.0 reading and skips insert
-  shots (no solver line by design). film10 not run to verdict this sweep
-  (render time). Remaining known delta: the ayaw1 head-turn interpolation is
-  not carried in rq, so late samples of turning shots can still differ.
+  probe never did (why shot 13 at u=1: eyes 2.1 m apart, masks 17605 vs
+  9548 px). Gate also parses SUBJECT NOT IN FRAME as a 0.0 reading, skips
+  insert shots (no solver line by design), and parses the two-shot solver
+  skip (printed unconditionally now; was hidden behind WU_RF_DEBUG).
+  Remaining known delta: the ayaw1 head-turn interpolation is not carried
+  in rq, so late samples of turning shots can still differ.
 - `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
   frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
   392 shot 5 stages cast and shows none; more beyond the timeout). Same
