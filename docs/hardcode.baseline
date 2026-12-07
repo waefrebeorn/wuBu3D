@@ -196,7 +196,7 @@ tools/hdrcheck.c 2
 tools/hudprobe.c 10
 tools/ild_probe.c 11
 tools/imgdiff.c 2
-tools/inccheck.c 7
+tools/inccheck.c 2
 tools/itd_probe.c 9
 tools/join_probe.c 11
 tools/keyboard_probe.c 67

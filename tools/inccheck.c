@@ -21,6 +21,11 @@
 #include <string.h>
 #include <dirent.h>
 
+/* Source-file table: count cap (storage + scan bound) and name width
+   (storage, copy bound, sort temp and memcpys). */
+#define IC_MAXF 512
+#define IC_NAME_W 256
+
 static char *slurp(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -49,20 +54,20 @@ int main(void)
     DIR *d = opendir("src");
     if (!d) { fprintf(stderr, "inccheck: no src/\n"); return 2; }
     int findings = 0, checked = 0;
-    static char names[512][256];
+    static char names[IC_MAXF][IC_NAME_W];
     int nn = 0;
     struct dirent *e;
-    while ((e = readdir(d)) && nn < 512) {
+    while ((e = readdir(d)) && nn < IC_MAXF) {
         size_t l = strlen(e->d_name);
         if (l > 2 && strcmp(e->d_name + l - 2, ".c") == 0 && e->d_name[0] != '.')
-            snprintf(names[nn++], 256, "%s", e->d_name);
+            snprintf(names[nn++], IC_NAME_W, "%s", e->d_name);
     }
     closedir(d);
     for (int i = 0; i < nn; ++i)
         for (int j = i + 1; j < nn; ++j)
             if (strcmp(names[j], names[i]) < 0) {
-                char t[256];
-                memcpy(t, names[i], 256); memcpy(names[i], names[j], 256); memcpy(names[j], t, 256);
+                char t[IC_NAME_W];
+                memcpy(t, names[i], IC_NAME_W); memcpy(names[i], names[j], IC_NAME_W); memcpy(names[j], t, IC_NAME_W);
             }
 
     for (int i = 0; i < nn; ++i) {
