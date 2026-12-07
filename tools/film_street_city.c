@@ -341,7 +341,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                  tint keeps the warmth and cannot drift from the surface it borders. */
                               (const float[3]){ walk[0] * 1.22f, walk[1] * 1.22f, walk[2] * 1.22f }, 1);
     }
-    V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, 0.14f, -1.60f), v3(-12, 0.14f, -1.60f) };
+    const float pav_y = 0.14f; /* pavement top height: kerb face + ground tiles */
+    V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, pav_y, -1.60f), v3(-12, pav_y, -1.60f) };
     /* Same rule one surface over: the kerb face is the pavement's stone again, lighter still at 1.33x, instead of a
        typed 0.46/0.45/0.43 that happened to be near it. */
     tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1),
@@ -356,7 +357,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        tried and built and came back byte-identical (136330), which means the walk is not in that crop either, which
        means the counter is the only instrument that has told the truth in this whole pass. The road drawing zero tiles
        is a bigger fault than the pattern on the paving and it explains why the street reads as a plaza. */
-    street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, 0.14f, 8, 4, 0.25f, __LINE__);
+    street_ground(f, cam, s, walk, -12.0f, 12.0f, -20.0f, -22.0f, pav_y, 8, 4, 0.25f, __LINE__);
     if (getenv("WU_ROAD_DEBUG"))
         fprintf(stderr, "road %d/96  walkN %d/48  eye=(%.2f,%.2f,%.2f)\n", road_px, walk_px,
                 (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
