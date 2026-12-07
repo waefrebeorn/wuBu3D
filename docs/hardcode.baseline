@@ -38,7 +38,7 @@ src/wu_mix.c 3
 src/wu_nav.c 8
 src/wu_particles.c 13
 src/wu_place.c 3
-src/wu_post.c 113
+src/wu_post.c 58
 src/wu_proc.c 20
 src/wu_ramp.c 1
 src/wu_raster.c 31

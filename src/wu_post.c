@@ -1,6 +1,20 @@
 /* wu_post implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_post.h"
+
+/* Post constants (values unchanged): Rec.709 luma, sRGB transfer pieces shared by
+   encode/decode, channel stride and 8-bit full scale. */
+#define POST_CH        3
+#define POST_CHMAX     255.0f
+#define POST_SRGB_DIV  12.92f
+#define POST_SRGB_A    1.055f
+#define POST_SRGB_B    0.055f
+#define POST_SRGB_G    2.4f
+
+static float post_luma(const float *p)
+{
+    return 0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2];
+}
 #include "wu_glow.h"
 #include <stdlib.h>
 #include <stdio.h>   /* emission is added in linear light, before exposure and tonemap */
@@ -17,8 +31,8 @@ float post_aces(float x)
 void post_linearise(const uint8_t *in, float *out, int n)
 {
     if (!in || !out) return;
-    for (int i = 0; i < n * 3; ++i) {
-        float v = (float)in[i] * (1.0f / 255.0f);
+    for (int i = 0; i < n * POST_CH; ++i) {
+        float v = (float)in[i] * (1.0f / POST_CHMAX);
         /* the engine writes display-referred bytes: decode with the SAME transfer the encoder uses */
         out[i] = post_srgb_decode(v);
     }
@@ -27,11 +41,11 @@ void post_linearise(const uint8_t *in, float *out, int n)
 void post_encode(const float *in, uint8_t *out, int n)
 {
     if (!in || !out) return;
-    for (int i = 0; i < n * 3; ++i) {
+    for (int i = 0; i < n * POST_CH; ++i) {
         /* Exact sRGB, not a 2.2 power. They agree near white and diverge in the toe: linear 0.01 encodes to
            0.0999 under sRGB and 0.1233 under 2.2, so the approximation lifts every shadow by about a fifth —
            visible as washed-out blacks on a dark frame, invisible on a bright one. */
-        out[i] = (uint8_t)(post_srgb_encode(in[i]) * 255.0f + 0.5f);
+        out[i] = (uint8_t)(post_srgb_encode(in[i]) * POST_CHMAX + 0.5f);
     }
 }
 
@@ -42,7 +56,7 @@ void post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, fl
     float *hot = (float *)malloc((size_t)(w * h) * sizeof(float));
     if (!hot) return;
     for (int i = 0; i < w * h; ++i) {
-        float l = 0.2126f * rgb[i * 3] + 0.7152f * rgb[i * 3 + 1] + 0.0722f * rgb[i * 3 + 2];
+        float l = post_luma(rgb + i * POST_CH);
         float v = l - threshold;
         hot[i] = v > 0.0f ? v : 0.0f;
     }
@@ -61,7 +75,7 @@ void post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, fl
                 k *= decay;
             }
             acc = acc / (float)samples * strength;
-            int i = (y * w + x) * 3;
+            int i = (y * w + x) * POST_CH;
             rgb[i] += acc; rgb[i + 1] += acc; rgb[i + 2] += acc;
         }
     }
@@ -105,11 +119,11 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
     int sw = w / S, sh = h / S;
     if (sw < 2) sw = 2;
     if (sh < 2) sh = 2;
-    float *hot = (float *)calloc((size_t)sw * sh * 3, sizeof(float));
+    float *hot = (float *)calloc((size_t)sw * sh * POST_CH, sizeof(float));
     if (!hot) return;
     for (int y = 0; y < sh; ++y)
         for (int x = 0; x < sw; ++x)
-            for (int k = 0; k < 3; ++k) {
+            for (int k = 0; k < POST_CH; ++k) {
                 float m = 0.0f;
                 for (int dy = 0; dy < S; ++dy) {
                     int yy = y * S + dy;
@@ -117,11 +131,11 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
                     for (int dx = 0; dx < S; ++dx) {
                         int xx = x * S + dx;
                         if (xx >= w) break;
-                        float v = rgb[((size_t)yy * w + xx) * 3 + k] - threshold;
+                        float v = rgb[((size_t)yy * w + xx) * POST_CH + k] - threshold;
                         if (v > m) m = v;
                     }
                 }
-                hot[((size_t)y * sw + x) * 3 + k] = m;
+                hot[((size_t)y * sw + x) * POST_CH + k] = m;
             }
     int r2 = radius / S;
     blur_rgb_f32_inplace(hot, sw, sh, r2 < 1 ? 1 : r2, 2);
@@ -131,18 +145,18 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
         float ty = fy - (float)y0;
         if (y0 < 0) { y0 = 0; ty = 0.0f; }
         int y1 = y0 + 1 < sh ? y0 + 1 : y0;
-        const float *r0 = hot + (size_t)y0 * sw * 3;
-        const float *r1 = hot + (size_t)y1 * sw * 3;
+        const float *r0 = hot + (size_t)y0 * sw * POST_CH;
+        const float *r1 = hot + (size_t)y1 * sw * POST_CH;
         for (int x = 0; x < w; ++x) {
             float fx = (float)x / (float)S - 0.5f;
             int x0 = (int)floorf(fx);
             float tx = fx - (float)x0;
             if (x0 < 0) { x0 = 0; tx = 0.0f; }
             int x1 = x0 + 1 < sw ? x0 + 1 : x0;
-            float *o = rgb + ((size_t)y * w + x) * 3;
-            for (int k = 0; k < 3; ++k) {
-                float a = r0[x0 * 3 + k] * (1.0f - tx) + r0[x1 * 3 + k] * tx;
-                float b = r1[x0 * 3 + k] * (1.0f - tx) + r1[x1 * 3 + k] * tx;
+            float *o = rgb + ((size_t)y * w + x) * POST_CH;
+            for (int k = 0; k < POST_CH; ++k) {
+                float a = r0[x0 * POST_CH + k] * (1.0f - tx) + r0[x1 * POST_CH + k] * tx;
+                float b = r1[x0 * POST_CH + k] * (1.0f - tx) + r1[x1 * POST_CH + k] * tx;
                 o[k] += (a * (1.0f - ty) + b * ty) * strength;
             }
         }
@@ -158,23 +172,23 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
     float inv_r = 1.0f / sqrtf(cx * cx + cy * cy);
     float *copy = NULL;
     if (ca > 0.0f) {
-        copy = (float *)malloc((size_t)w * h * 3 * sizeof(float));
-        if (copy) memcpy(copy, rgb, (size_t)w * h * 3 * sizeof(float));
+        copy = (float *)malloc((size_t)w * h * POST_CH * sizeof(float));
+        if (copy) memcpy(copy, rgb, (size_t)w * h * POST_CH * sizeof(float));
     }
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            int i = (y * w + x) * 3;
+            int i = (y * w + x) * POST_CH;
             float dx = (float)x - cx, dy = (float)y - cy;
             float rn = sqrtf(dx * dx + dy * dy) * inv_r;          /* 0 centre, 1 corner */
             if (copy) {
-                for (int c = 0; c < 3; ++c) {
+                for (int c = 0; c < POST_CH; ++c) {
                     float k = 1.0f + ca * (c == 0 ? 0.0035f : (c == 2 ? -0.0035f : 0.0f)) * (rn * rn);
                     int sx = (int)(cx + dx * k), sy = (int)(cy + dy * k);
                     if (sx < 0) sx = 0;
                     if (sy < 0) sy = 0;
                     if (sx >= w) sx = w - 1;
                     if (sy >= h) sy = h - 1;
-                    rgb[i + c] = copy[(sy * w + sx) * 3 + c];
+                    rgb[i + c] = copy[(sy * w + sx) * POST_CH + c];
                 }
             }
             if (vignette > 0.0f) {
@@ -196,7 +210,7 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
 void post_process(float *rgb, int w, int h, PostParams p)
 {
     if (!rgb || w <= 0 || h <= 0) return;
-    int n = w * h * 3;
+    int n = w * h * POST_CH;
     float ex = p.exposure > 0.0f ? p.exposure : 1.0f;
     if (ex != 1.0f)
         for (int i = 0; i < n; ++i) rgb[i] *= ex;
@@ -206,8 +220,8 @@ void post_process(float *rgb, int w, int h, PostParams p)
        after the ACES shoulder the same gain buys less than it costs. */
     float sat = p.saturation > 0.0f ? p.saturation : 1.0f;
     if (sat != 1.0f)
-        for (int i = 0; i < n; i += 3) {
-            float l = 0.2126f * rgb[i] + 0.7152f * rgb[i + 1] + 0.0722f * rgb[i + 2];
+        for (int i = 0; i < n; i += POST_CH) {
+            float l = post_luma(rgb + i);
             /* WEIGHTED BY LUMA. A flat gain ran out at 0.459 saturation while clipping highlights went from 5% to 18%:
                once a channel is 1.0 the ratio (max-min)/max is capped by min, so every further step bought clipping
                instead of colour. The gain therefore applies where there is headroom to spend -- midtones -- and fades out
@@ -246,19 +260,19 @@ int post_frame(Frame *f, PostParams p)
         if (px >= 0 && px < f->w && py >= 0 && py < f->h) {
             int i = py * f->w + px;
             fprintf(stderr, "PICK gbuf alb %d %d %d  z %.3f  at %d,%d\n",
-                    f->alb ? f->alb[i * 3] : -1, f->alb ? f->alb[i * 3 + 1] : -1, f->alb ? f->alb[i * 3 + 2] : -1,
+                    f->alb ? f->alb[i * POST_CH] : -1, f->alb ? f->alb[i * POST_CH + 1] : -1, f->alb ? f->alb[i * POST_CH + 2] : -1,
                     (double)f->zb[i], px, py);
             px = -2;                       /* once, so a 30 s render does not print 900 lines */
         }
     }
     int n = f->w * f->h;
-    float *buf = (float *)malloc((size_t)n * 3 * sizeof(float));
+    float *buf = (float *)malloc((size_t)n * POST_CH * sizeof(float));
     if (!buf) return -2;
     post_linearise(f->rgb, buf, n);
     /* Emission joins the linear buffer here, not after the tonemap: added later it would be clipped to white
        before the shoulder could roll it off, and the bloom threshold would never see it. With no emissive buffer
        glow_add returns 0 and touches nothing, so this line is a no-op for every existing render. */
-    glow_add(f, buf, n * 3);
+    glow_add(f, buf, n * POST_CH);
     post_process(buf, f->w, f->h, p);
     post_encode(buf, f->rgb, n);
     free(buf);
@@ -297,14 +311,14 @@ int post_outline(Frame *f, float depth_thresh, float normal_thresh, V3 colour)
                 if (!(z2 < 1e30f)) { edge = 1; break; }        /* silhouette against nothing */
                 if (fabsf(z - z2) > depth_thresh * z) edge = 1;
                 if (f->gnrm) {
-                    float nd = f->gnrm[i * 3] * f->gnrm[j * 3] +
-                               f->gnrm[i * 3 + 1] * f->gnrm[j * 3 + 1] +
-                               f->gnrm[i * 3 + 2] * f->gnrm[j * 3 + 2];
+                    float nd = f->gnrm[i * POST_CH] * f->gnrm[j * POST_CH] +
+                               f->gnrm[i * POST_CH + 1] * f->gnrm[j * POST_CH + 1] +
+                               f->gnrm[i * POST_CH + 2] * f->gnrm[j * POST_CH + 2];
                     if (nd < normal_thresh) edge = 1;
                 }
             }
             if (edge) {
-                for (int c = 0; c < 3; ++c) f->rgb[i * 3 + c] = col[c];
+                for (int c = 0; c < POST_CH; ++c) f->rgb[i * POST_CH + c] = col[c];
                 inked++;
             }
         }
@@ -351,8 +365,8 @@ int post_lens_flare(Frame *f, float threshold, float amount)
         for (int x = 0; x < w; ++x) {
             /* luminance, not the red channel: a blue-white highlight has almost no red and would be
                invisible to a red-only test */
-            const uint8_t *p = f->rgb + ((size_t)y * w + x) * 3;
-            float b = (0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2]) / 255.0f;
+            const uint8_t *p = f->rgb + ((size_t)y * w + x) * POST_CH;
+            float b = (0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2]) / POST_CHMAX;
             if (b > threshold) { bx += (float)x * b; by += (float)y * b; energy += b; }
         }
     if (energy < 1e-4f) return 0;
@@ -369,9 +383,9 @@ int post_lens_flare(Frame *f, float threshold, float amount)
                 float d = sqrtf(dx * dx + dy * dy) / rad;
                 if (d > 1.0f) continue;
                 float a = (1.0f - d) * (1.0f - d) * amount * 0.25f / (float)g;
-                for (int c = 0; c < 3; ++c) {
-                    int v = (int)((float)f->rgb[((size_t)y * w + x) * 3 + c] + a * 255.0f);
-                    f->rgb[((size_t)y * w + x) * 3 + c] = (uint8_t)(v > 255 ? 255 : v);
+                for (int c = 0; c < POST_CH; ++c) {
+                    int v = (int)((float)f->rgb[((size_t)y * w + x) * POST_CH + c] + a * POST_CHMAX);
+                    f->rgb[((size_t)y * w + x) * POST_CH + c] = (uint8_t)(v > (int)POST_CHMAX ? (int)POST_CHMAX : v);
                 }
             }
     }
@@ -389,11 +403,11 @@ float post_caustic(float x, float y, float t)
 float post_srgb_encode(float linear)
 {
     float l = clampf(linear, 0.0f, 1.0f);
-    return l <= 0.0031308f ? 12.92f * l : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
+    return l <= 0.0031308f ? POST_SRGB_DIV * l : POST_SRGB_A * powf(l, 1.0f / POST_SRGB_G) - POST_SRGB_B;
 }
 
 float post_srgb_decode(float encoded)
 {
     float e = clampf(encoded, 0.0f, 1.0f);
-    return e <= 0.04045f ? e / 12.92f : powf((e + 0.055f) / 1.055f, 2.4f);
+    return e <= 0.04045f ? e / POST_SRGB_DIV : powf((e + POST_SRGB_B) / POST_SRGB_A, POST_SRGB_G);
 }
