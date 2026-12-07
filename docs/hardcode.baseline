@@ -180,7 +180,7 @@ tools/filmc.c 29
 tools/filmc_emit.c 29
 tools/filmc_envelope.c 29
 tools/filmc_json.c 12
-tools/filmc_shots.c 90
+tools/filmc_shots.c 83
 tools/filmc_words.c 62
 tools/filmsay.c 47
 tools/fogab.c 45

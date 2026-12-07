@@ -1,6 +1,11 @@
 /* filmc_shots -- timing/camera helpers and the shot planner, moved out of filmc.c by the size gate. */
 #include "filmc_priv.h"
 
+/* Camera-plan constants (values unchanged): the 40-degree lens half-angle and
+   the degrees-to-radians factor used by every placement below. */
+#define FS_HALF_FOV_DEG 20.0
+#define FS_DEG2RAD (PI / 180.0)
+
 /* the timing model, calibrated against the render (docs/research/REGISTERS.md): sparse -20% -> 2.76 w/s, dense +65% -> 4.33 */
 double words_per_second(const char *reg)
 {
@@ -39,7 +44,7 @@ static double dist_for_size(double frac)
        2.57 m: measured on notforme shot 0, where the lens is 6.64 m away and the frame covers 4.83 m from hair (row 288)
        to shoe sole (row 970) -- 53.3% of the frame height, so 2.57 m. Every class was therefore 34% tighter than asked,
        which is why nine and themark put the top of the skull on row 0: a "full body" at 1.92 m is a 133% body on screen. */
-    double d = 2.57 / (2.0 * tan(20.0 * PI / 180.0) * frac);
+    double d = 2.57 / (2.0 * tan(FS_HALF_FOV_DEG * FS_DEG2RAD) * frac);
     if (d < 2.0) d = 2.0;
     if (d > 14.0) d = 14.0;
     return d;
@@ -59,7 +64,7 @@ static void cam_at(float mark_x, float mark_z, double ang_deg, double frac, floa
        literature asks for, while `want` still reports the class the plan asked for. */
     double dfrac = frac > 0.90 ? 0.90 : frac;
     double d = dist_for_size(dfrac);
-    double a = ang_deg * PI / 180.0;
+    double a = ang_deg * FS_DEG2RAD;
     eye[0] = (float)(mark_x + d * sin(a));
     eye[2] = (float)(mark_z + d * cos(a));
     /* eye height follows the lens distance: a wide looks down the street, a close is at the face */
@@ -89,9 +94,9 @@ static void cam_head(float mark_x, float mark_z, double ang_deg, double fill, fl
     const double skull = 0.30;
     if (fill < 0.30) fill = 0.30;
     if (fill > 1.05) fill = 1.05;
-    double d = skull / (2.0 * tan(20.0 * PI / 180.0) * fill);
+    double d = skull / (2.0 * tan(FS_HALF_FOV_DEG * FS_DEG2RAD) * fill);
     if (d < 0.42) d = 0.42;
-    double a = ang_deg * PI / 180.0;
+    double a = ang_deg * FS_DEG2RAD;
     eye[0] = (float)(mark_x + d * sin(a));
     eye[2] = (float)(mark_z + d * cos(a));
     eye[1] = head_y + 0.03f;
@@ -120,7 +125,7 @@ static void cam_for(int k, int nshots, float eye[3], float look[3], float *want)
        line did) framed every shot from an uninitialised double. */
     const double lane_class = 0.85;
     double radius = dist_for_size(lane_class) * (1.0 - 0.045 * u);
-    double a = ang * PI / 180.0;
+    double a = ang * FS_DEG2RAD;
     eye[0] = (float)(ACTOR_X + radius * sin(a));
     eye[1] = 1.30f;
     eye[2] = (float)(ACTOR_Z + radius * cos(a));
