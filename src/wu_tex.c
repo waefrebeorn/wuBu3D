@@ -12,6 +12,7 @@
 #define TEX_TAP_LO  1.7f     /* footprint above this: 3 taps (else 2) */
 #define TEX_CH      3        /* RGB stride in the G-buffer writeback */
 #define TEX_BYTE_MAX 255.0f /* byte scale/clamp in the texel conversions */
+#define TEX_EPS      1e-6f /* affine-test + barycentric-skip tolerance */
 
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
 static int pick_x_px = -1, pick_y_px = -1;
@@ -215,9 +216,9 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
        the triangle and u,v interpolate linearly in screen space, so the per-pixel divide and the two multiply-by-z
        both disappear. Every face-on box in this renderer is that case — it is most of the frame — and simdpipe's
        published result is that these structural paths are byte-identical to the slow one, not approximate. */
-    const float tol = 1e-6f;
-    int affine = (fabsf(iza - izb) <= tol * (fabsf(iza) + 1e-6f)) &&
-                 (fabsf(iza - izc) <= tol * (fabsf(iza) + 1e-6f));
+    const float tol = TEX_EPS;
+    int affine = (fabsf(iza - izb) <= tol * (fabsf(iza) + TEX_EPS)) &&
+                 (fabsf(iza - izc) <= tol * (fabsf(iza) + TEX_EPS));
     float zfix = 0.0f;
     if (affine) {
         zfix = 1.0f / iza;
@@ -307,7 +308,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             /* eps, not zero: the two halves compute the shared edge in opposite vertex order, so they disagree by
                an ULP and a pixel lying on the line was claimed by both — two pixels emitted twice (4.0 + 4.0) in the
                first version of this rule. 1e-6 of a triangle is far below a pixel, so no gap opens. */
-            if (excl == 0 ? (b0 <= 1e-6f) : excl == 1 ? (b1 <= 1e-6f) : excl == 2 ? (b2 <= 1e-6f) : 0) continue;
+            if (excl == 0 ? (b0 <= TEX_EPS) : excl == 1 ? (b1 <= TEX_EPS) : excl == 2 ? (b2 <= TEX_EPS) : 0) continue;
             float iz = b0 * iza + b1 * izb + b2 * izc;
             if (iz <= 0.0f) continue;
             float z = affine ? zfix : wu_rcp(iz);
