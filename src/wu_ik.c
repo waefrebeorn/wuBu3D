@@ -4,6 +4,7 @@
 
 /* Chain segment cap: the length scratch and its bound must agree (value unchanged). */
 #define IK_MAX_SEG 64
+#define IK_EPS_LEN 1e-9f /* degenerate segment-length guard (all three dir sites) */
 
 V2f ik2(V2f root, V2f target, float l1, float l2, int bend, V2f *elbow_out)
 {
@@ -50,7 +51,7 @@ float ik_fabrik(V3 *pts, int n, V3 target, int iters, float tol)
         for (int i = 1; i < n; ++i) {
             V3 dir = vsub(target, pts[i - 1]);
             float dl = vlen(dir);
-            dir = dl > 1e-9f ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
+            dir = dl > IK_EPS_LEN ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
             pts[i] = vadd(pts[i - 1], vmul(dir, len[i - 1]));
         }
         return vlen(vsub(pts[n - 1], target));
@@ -65,7 +66,7 @@ float ik_fabrik(V3 *pts, int n, V3 target, int iters, float tol)
         for (int i = n - 2; i >= 0; --i) {
             V3 dir = vsub(pts[i], pts[i + 1]);
             float dl = vlen(dir);
-            dir = dl > 1e-9f ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
+            dir = dl > IK_EPS_LEN ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
             pts[i] = vadd(pts[i + 1], vmul(dir, len[i]));
         }
         /* forward: root back where it belongs, rebuild outward */
@@ -73,7 +74,7 @@ float ik_fabrik(V3 *pts, int n, V3 target, int iters, float tol)
         for (int i = 1; i < n; ++i) {
             V3 dir = vsub(pts[i], pts[i - 1]);
             float dl = vlen(dir);
-            dir = dl > 1e-9f ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
+            dir = dl > IK_EPS_LEN ? vmul(dir, 1.0f / dl) : v3(0, 1, 0);
             pts[i] = vadd(pts[i - 1], vmul(dir, len[i - 1]));
         }
     }
