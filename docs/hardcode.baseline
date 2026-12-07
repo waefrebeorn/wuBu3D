@@ -41,7 +41,7 @@ src/wu_place.c 3
 src/wu_post.c 58
 src/wu_proc.c 20
 src/wu_ramp.c 1
-src/wu_raster.c 31
+src/wu_raster.c 11
 src/wu_render.c 95
 src/wu_scatter.c 4
 src/wu_sfx.c 60
