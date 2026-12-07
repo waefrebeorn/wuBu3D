@@ -1,6 +1,10 @@
 /* filmc_words -- line/script loading and word alignment, moved out of filmc.c by the size gate. */
 #include "filmc_priv.h"
 
+/* Word-token geometry (values unchanged). */
+/* FILMC_TOKW lives in filmc_priv.h beside the script_tokens declaration. */
+#define FILMC_MAXTOK 64       /* max tokens per line held by the aligner */
+#define FILMC_DP_INF (1 << 20) /* DP aligner unreachable-cost sentinel */
 int load_lines_file(Film *f, const char *path)
 {
     FILE *fh = fopen(path, "r");
@@ -30,7 +34,7 @@ int load_lines_file(Film *f, const char *path)
    ASR time exactly, a script word the machine missed gets a time between its neighbours, and an ASR word with no script
    partner is skipped. The result is monotonic, every script word appears once, and no word moves off its onset unless the
    machine did not hear it at all. */
-int script_tokens(const char *line, char out[][64], int max)
+int script_tokens(const char *line, char out[][FILMC_TOKW], int max)
 {
     int n = 0;
     const char *q = line;
@@ -38,7 +42,7 @@ int script_tokens(const char *line, char out[][64], int max)
         while (*q == ' ' || *q == ',' || *q == '.' || *q == '?' || *q == '!' || *q == '"' || *q == '\'') ++q;
         if (!*q) break;
         int k = 0;
-        while (*q && *q != ' ' && *q != ',' && *q != '.' && *q != '?' && *q != '!' && *q != '"' && *q != '\'' && k < 63)
+        while (*q && *q != ' ' && *q != ',' && *q != '.' && *q != '?' && *q != '!' && *q != '"' && *q != '\'' && k < FILMC_TOKW - 1)
             out[n][k++] = *q++;
         out[n][k] = 0;
         if (k) ++n;
@@ -58,11 +62,11 @@ static int tok_cost(const char *script, const char *asr)
  * only implementation of the hard part. Suppressed deliberately; when a document gains a voice track this becomes live. */
 static void __attribute__((unused)) align_words_to_script(Film *f)
 {
-    char tok[64][64];
+    char tok[FILMC_MAXTOK][FILMC_TOKW];
     for (int i = 0; i < f->nbeats; ++i) {
         Beat *b = &f->beats[i];
         if (!b->line || b->nwords <= 0) continue;
-        int n = script_tokens(b->line, tok, 64);
+        int n = script_tokens(b->line, tok, FILMC_MAXTOK);
         if (n <= 0 || n > 32) continue;
         Word *src = b->words;
         int m = b->nwords;
@@ -71,14 +75,14 @@ static void __attribute__((unused)) align_words_to_script(Film *f)
         enum { MAXW = 33 };
         int dp[MAXW][MAXW], from[MAXW][MAXW];       /* 0 = match, 1 = skip script, 2 = skip asr */
         const int SKIP_S = 2, SKIP_A = 1;
-        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = 1 << 20; from[a][c] = -1; }
+        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = FILMC_DP_INF; from[a][c] = -1; }
         dp[0][0] = 0;
         for (int a = 0; a <= n; ++a) {
             for (int c = 0; c <= m; ++c) {
                 int d = dp[a][c];
-                if (d >= (1 << 20)) continue;
+                if (d >= (FILMC_DP_INF)) continue;
                 if (a < n && c < m) {
-                    char up[64]; uppercase_into(up, sizeof up, tok[a]);
+                    char up[FILMC_TOKW]; uppercase_into(up, sizeof up, tok[a]);
                     int cost = d + tok_cost(up, src[c].w);
                     if (cost < dp[a + 1][c + 1]) { dp[a + 1][c + 1] = cost; from[a + 1][c + 1] = 0; }
                 }
@@ -99,7 +103,7 @@ static void __attribute__((unused)) align_words_to_script(Film *f)
 
         Word *dst = xmalloc(sizeof(Word) * (size_t)n);
         for (int k = 0; k < n; ++k) {
-            char up[64];
+            char up[FILMC_TOKW];
             uppercase_into(up, sizeof up, tok[k]);
             memset(&dst[k], 0, sizeof dst[k]);
             snprintf(dst[k].w, sizeof dst[k].w, "%s", up);
@@ -144,7 +148,7 @@ int load_words_file(Film *f, const char *path)
     char line[512];
     while (fgets(line, sizeof line, fh) && nw < MAXW) {
         double t0 = 0, t1 = 0;
-        char w[64] = { 0 };
+        char w[FILMC_TOKW] = { 0 };
         if (sscanf(line, "%lf %lf %63s", &t0, &t1, w) != 3) continue;
         all[nw].t0 = (float)t0; all[nw].t1 = (float)t1;
         uppercase_into(all[nw].w, sizeof all[nw].w, w);
@@ -159,7 +163,7 @@ int load_words_file(Film *f, const char *path)
        the caption for "nine" printed line 2's first word. When the totals match, the words are handed out in order by
        count: the script supplies the text, the ASR supplies the time, and neither can drift because neither is derived. */
     {
-        char tok[64][64];
+        char tok[FILMC_MAXTOK][FILMC_TOKW];
         int total_script = 0;
         for (int b = 0; b < f->nbeats; ++b) {
             int n = script_tokens(f->beats[b].line ? f->beats[b].line : "", tok, 64);
@@ -180,7 +184,7 @@ int load_words_file(Film *f, const char *path)
                 be->words = NULL;
                 be->nwords = 0;
                 for (int k = 0; k < n; ++k) {
-                    char up[64];
+                    char up[FILMC_TOKW];
                     uppercase_into(up, sizeof up, tok[k]);
                     word_push(be, up, all[i].t0, all[i].t1);
                     i++;
@@ -201,7 +205,7 @@ int load_words_file(Film *f, const char *path)
     /* the counts disagree: the caller keeps the synthesiser's line times and the per-line DP below is not reached */
     return 0;
 
-    char tok[64][64];
+    char tok[FILMC_MAXTOK][FILMC_TOKW];
     for (int b = 0; b < f->nbeats; ++b) {
         Beat *be = &f->beats[b];
         int i0 = 0;
@@ -217,13 +221,13 @@ int load_words_file(Film *f, const char *path)
 
         enum { MW = 33 };
         int dp[MW][MW], from[MW][MW];
-        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = 1 << 20; from[a][c] = -1; }
+        for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) { dp[a][c] = FILMC_DP_INF; from[a][c] = -1; }
         dp[0][0] = 0;
         for (int a = 0; a <= n; ++a) for (int c = 0; c <= m; ++c) {
             int d = dp[a][c];
-            if (d >= (1 << 20)) continue;
+            if (d >= (FILMC_DP_INF)) continue;
             if (a < n && c < m) {
-                char up[64]; uppercase_into(up, sizeof up, tok[a]);
+                char up[FILMC_TOKW]; uppercase_into(up, sizeof up, tok[a]);
                 int cost = d + tok_cost(up, all[i0 + c].w);
                 if (cost < dp[a + 1][c + 1]) { dp[a + 1][c + 1] = cost; from[a + 1][c + 1] = 0; }
             }
@@ -241,7 +245,7 @@ int load_words_file(Film *f, const char *path)
             else break;
         }
         for (int k = 0; k < n; ++k) {
-            char up[64];
+            char up[FILMC_TOKW];
             if (k < 64) { uppercase_into(up, sizeof up, tok[k]); } else up[0] = 0;
             Word w;
             memset(&w, 0, sizeof w);

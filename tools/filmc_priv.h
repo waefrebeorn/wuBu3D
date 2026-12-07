@@ -57,7 +57,8 @@ int count_words(const char *s);
 void word_push(Beat *b, const char *w, double t0, double t1);
 void uppercase_into(char *dst, size_t cap, const char *src);
 int load_lines_file(Film *f, const char *path);
-int script_tokens(const char *line, char out[][64], int max);
+#define FILMC_TOKW 64 /* word token buffer width (chars incl NUL): script_tokens' out rows */
+int script_tokens(const char *line, char out[][FILMC_TOKW], int max);
 Film *film_load(const char *path);
 int load_words_file(Film *f, const char *path);
 void make_shots(Film *f);
