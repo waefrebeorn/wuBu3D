@@ -10,6 +10,7 @@
 #define AUDIO_I16_MAX   32767.0f
 #define AUDIO_I16_MIN   (-32768.0f)
 #define AUDIO_I16_SCALE (1.0f / 32768.0f)
+#define WA_HDR_BYTES 44 /* canonical PCM WAV header: buffer, write size, check */
 
 int16_t audio_to_i16(float v)
 {
@@ -98,7 +99,7 @@ int wav_save(const char *path, const int16_t *pcm, int frames, int channels, int
     FILE *f = fopen(path, "wb");
     if (!f) return 0;
     uint32_t data_bytes = (uint32_t)frames * (uint32_t)channels * 2u;
-    unsigned char h[44];
+    unsigned char h[WA_HDR_BYTES];
     memcpy(h, "RIFF", 4);
     uint32_t riff = 36u + data_bytes;
     for (int i = 0; i < 4; ++i) h[4 + i] = (unsigned char)((riff >> (8 * i)) & 0xffu);
@@ -114,7 +115,7 @@ int wav_save(const char *path, const int16_t *pcm, int frames, int channels, int
     h[34] = 16; h[35] = 0;                                  /* bits per sample */
     memcpy(h + 36, "data", 4);
     for (int i = 0; i < 4; ++i) h[40 + i] = (unsigned char)((data_bytes >> (8 * i)) & 0xffu);
-    int okw = (fwrite(h, 1, 44, f) == 44) &&
+    int okw = (fwrite(h, 1, WA_HDR_BYTES, f) == WA_HDR_BYTES) &&
               (fwrite(pcm, 2, (size_t)frames * (size_t)channels, f) == (size_t)frames * (size_t)channels);
     if (fclose(f) != 0) okw = 0;
     return okw;
