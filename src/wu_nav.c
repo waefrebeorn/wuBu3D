@@ -2,6 +2,11 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_nav.h"
 
+/* Movement cost constants (values unchanged): the octile heuristic and the
+   diagonal step cost must agree or the heuristic turns inadmissible. */
+#define NAV_SQRT2      1.41421356f
+#define NAV_TRAVEL_MAX 255.0f /* grid values are bytes: 0 free .. 255 blocked */
+
 void nav_inflate(uint8_t *grid, int w, int h, int radius)
 {
     if (!grid || w < 1 || h < 1 || radius < 1) return;
@@ -28,7 +33,7 @@ static float heur(int ax, int ay, int bx, int by)
 {
     int dx = abs(ax - bx), dy = abs(ay - by);
     int mn = dx < dy ? dx : dy, mx = dx < dy ? dy : dx;
-    return (float)(mx - mn) + 1.41421356f * (float)mn;
+    return (float)(mx - mn) + NAV_SQRT2 * (float)mn;
 }
 
 int nav_path(const uint8_t *grid, int w, int h, int sx, int sy, int tx, int ty, int *out, int max)
@@ -83,9 +88,9 @@ int nav_path(const uint8_t *grid, int w, int h, int sx, int sy, int tx, int ty, 
                 if (dx && dy) {                                  /* no cutting a diagonal through corners */
                     if (grid[cy * w + nx] == 0 || grid[ny * w + cx] == 0) continue;
                 }
-                float cost = (dx && dy) ? 1.41421356f : 1.0f;
+                float cost = (dx && dy) ? NAV_SQRT2 : 1.0f;
                 /* expensive terrain costs more: (255 - value) scales the step up to 2x */
-                cost *= 1.0f + (255.0f - (float)grid[ni]) / 255.0f;
+                cost *= 1.0f + (NAV_TRAVEL_MAX - (float)grid[ni]) / NAV_TRAVEL_MAX;
                 float ng = g[cur] + cost;
                 if (ng < g[ni]) {
                     g[ni] = ng;
