@@ -11,6 +11,10 @@ compiler cannot hoist the call out of the loop.
 */
 #define _POSIX_C_SOURCE 199309L
 #include <stdio.h>
+
+/* Bench frame dims (values unchanged): default pixel count and camera agree. */
+#define SHBENCH_W 540
+#define SHBENCH_H 960
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -34,7 +38,7 @@ static double ms(void)
 
 int main(int argc, char **argv)
 {
-    int n = 540 * 960, reps = 5, fog = 1, lights = 2;
+    int n = SHBENCH_W * SHBENCH_H, reps = 5, fog = 1, lights = 2;
     float radius = 0.0f;
     for (int i = 1; i < argc; ++i) {
         if (!strncmp(argv[i], "--n=", 4)) n = atoi(argv[i] + 4);
@@ -54,7 +58,7 @@ int main(int argc, char **argv)
     f.lights[0] = v3(-4.0f, 9.0f, -1.0f); f.lint[0] = 45.0f; f.lcol[0] = v3(1.0f, 0.96f, 0.90f);
     f.lights[1] = v3(6.0f, 4.0f, -4.0f);  f.lint[1] = lights >= 2 ? 15.0f : 0.0f; f.lcol[1] = v3(0.62f, 0.70f, 1.0f);
     if (lights < 1) f.lint[0] = 0.0f;
-    Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, 540, 960);
+    Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, SHBENCH_W, SHBENCH_H);
     uint8_t col[3] = { 190, 150, 110 };
 
     double best = 1e9;
