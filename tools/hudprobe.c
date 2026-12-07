@@ -8,6 +8,13 @@ that changed, so a moved-but-broken overlay fails here instead of showing up as 
 #include "../src/wu_text.h"
 #include "toon_hud.h"
 
+/* Tag anchor (frame centre) and the flat background colour both tests share. */
+#define HP_TAG_X 180
+#define HP_TAG_Y 320
+#define HP_BG_R 12
+#define HP_BG_G 13
+#define HP_BG_B 16
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,17 +42,17 @@ int main(void)
     memset(&f, 0, sizeof f);
     if (!frame_alloc(&f, 360, 640, 1)) { printf("hudprobe: no frame\n"); return 1; }
 
-    reset(&f, 12, 13, 16);
-    toon_hud_tag(&f, "WHITE = GO", 180, 320, 0);
-    int n_tag = painted(&f, 12, 13, 16);
+    reset(&f, HP_BG_R, HP_BG_G, HP_BG_B);
+    toon_hud_tag(&f, "WHITE = GO", HP_TAG_X, HP_TAG_Y, 0);
+    int n_tag = painted(&f, HP_BG_R, HP_BG_G, HP_BG_B);
 
-    reset(&f, 12, 13, 16);
+    reset(&f, HP_BG_R, HP_BG_G, HP_BG_B);
     toon_hud_panel(&f, "SIGNAL", "WHITE = GO", "state ok", 0);
-    int n_panel = painted(&f, 12, 13, 16);
+    int n_panel = painted(&f, HP_BG_R, HP_BG_G, HP_BG_B);
 
     /* the glitch moves rows sideways: on a flat background it is invisible, which is why this one starts from the
        tag it just drew and compares against a copy taken before the tear. */
-    toon_hud_tag(&f, "SIGNAL", 180, 320, 1);
+    toon_hud_tag(&f, "SIGNAL", HP_TAG_X, HP_TAG_Y, 1);
     uint8_t *before = malloc((size_t)f.w * f.h * 3);
     if (!before) { printf("hudprobe: no copy buffer\n"); return 1; }
     memcpy(before, f.rgb, (size_t)f.w * f.h * 3);
