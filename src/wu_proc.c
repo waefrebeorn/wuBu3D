@@ -2,6 +2,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_proc.h"
 
+/* Byte full scale for the hash-field normaliser and normal pack (value unchanged). */
+#define PROC_B255 255.0f
+
 static uint32_t hsh(int x, int y, uint32_t seed)
 {
     uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + seed * 2246822519u;
@@ -69,8 +72,8 @@ int proc_voronoi(float *out, int w, int h, int cells, uint32_t seed)
                     int gx = cx + dx, gy = cy + dy;
                     /* jitter per cell, wrapped so the field tiles */
                     uint32_t hv = hsh(wrapi(gx, cells), wrapi(gy, cells), seed);
-                    float jx = (float)((hv >> 8) & 0xFF) / 255.0f;
-                    float jy = (float)((hv >> 16) & 0xFF) / 255.0f;
+                    float jx = (float)((hv >> 8) & 0xFF) / PROC_B255;
+                    float jy = (float)((hv >> 16) & 0xFF) / PROC_B255;
                     float px = (float)gx + jx, py = (float)gy + jy;
                     float d = (px - u) * (px - u) + (py - v) * (py - v);
                     if (d < best) best = d;
@@ -92,9 +95,9 @@ int proc_height_to_normal(const float *hmap, uint8_t *out, int w, int h, float s
             float dy = (hmap[yp * w + x] - hmap[ym * w + x]) * s;
             V3 n = vnorm(v3(-dx, -dy, 1.0f / (float)(w > h ? w : h)));
             int i = (y * w + x) * 3;
-            out[i] = (uint8_t)(clampf(n.x * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f + 0.5f);
-            out[i + 1] = (uint8_t)(clampf(n.y * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f + 0.5f);
-            out[i + 2] = (uint8_t)(clampf(n.z * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f + 0.5f);
+            float nc[3] = {n.x, n.y, n.z};
+            for (int c = 0; c < 3; ++c)
+                out[i + c] = (uint8_t)(clampf(nc[c] * 0.5f + 0.5f, 0.0f, 1.0f) * PROC_B255 + 0.5f);
         }
     return 0;
 }
