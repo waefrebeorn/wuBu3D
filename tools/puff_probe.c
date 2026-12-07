@@ -15,6 +15,10 @@
 int g_labels;
 int g_planar_shadow = 1;
 
+/* Mouth-box half extents (values unchanged). */
+#define PUFF_BOX_HX 110
+#define PUFF_BOX_HY 90
+
 static void probe_write_ppm(const Frame *f, const char *path)
 {
     FILE *fp = fopen(path, "wb");
@@ -73,8 +77,8 @@ static int run(int check_only)
     V3 ahead = v3(mouth.x + sinf(yaw) * 0.35f, mouth.y + 0.05f, mouth.z + cosf(yaw) * 0.35f);
     cam_project(&cam, cam_view(&cam, ahead), &ax2, &ay2, &ad2);
     cx = (int)ax2; cy = (int)ay2;
-    int bx0 = cx - 110 < 0 ? 0 : cx - 110, by0 = cy - 90 < 0 ? 0 : cy - 90;
-    int bx1 = cx + 110 > W ? W : cx + 110, by1 = cy + 90 > H ? H : cy + 90;
+    int bx0 = cx - PUFF_BOX_HX < 0 ? 0 : cx - PUFF_BOX_HX, by0 = cy - PUFF_BOX_HY < 0 ? 0 : cy - PUFF_BOX_HY;
+    int bx1 = cx + PUFF_BOX_HX > W ? W : cx + PUFF_BOX_HX, by1 = cy + PUFF_BOX_HY > H ? H : cy + PUFF_BOX_HY;
 
     int fails = 0;
     int dry = 0, wet = 0;
@@ -93,9 +97,10 @@ static int run(int check_only)
                 fo = fo * fo * (3.0f - 2.0f * fo);
                 float r = (0.03f + cyc * 0.14f) * fo * 1.0f;
                 if (r < 0.004f) continue;
-                V3 pp = v3(mouth.x + fd.x * (0.04f + cyc * 0.75f) + sd.x * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc,
+                float drift = 0.04f + cyc * 0.75f, sway = sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc;
+                V3 pp = v3(mouth.x + fd.x * drift + sd.x * sway,
                            mouth.y + cyc * 0.30f + 0.05f * sinf(t * 2.0f + (float)i),
-                           mouth.z + fd.z * (0.04f + cyc * 0.75f) + sd.z * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc);
+                           mouth.z + fd.z * drift + sd.z * sway);
                 draw_mesh_deferred(&f, &cam, &pm, m4_trs(pp, 0.0f, r), 0);
             }
         }
