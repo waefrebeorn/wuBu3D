@@ -9,6 +9,11 @@
 /* Actor shade percentages and arm geometry, named once (values unchanged). */
 #define ACTOR_PCT     100     /* shade percentages: channel * pct / ACTOR_PCT */
 #define ARM_HALF_LEN  0.2496f /* sleeve half-length (full sleeve = 2x) */
+#define ACTOR_LIP_PCT     62    /* lip shade percent of skin */
+#define ACTOR_CAVITY_PCT  20    /* mouth cavity shade percent of skin */
+#define ACTOR_SLEEVE_PCT  82    /* sleeve shade percent of shirt */
+#define ACTOR_HAND_PCT    78    /* hand shade percent of skin */
+#define ACTOR_WRIST_PCT   70    /* wrist/shoulder-cap shade percent */
 #include "toon_grasp.h"
 #include "film_gait.h"
 
@@ -93,11 +98,11 @@ Actor *toon_actor_new(const CastLook *look, float scale)
        never the static face. Cavity at 20% of the skin is a near-black brown on every tone this film uses - a hole, not a
        colour - and the lip at 62% is the same skin, shadowed. */
     mk_box(&a->mouth, v3(0, 0, -0.004f), v3(0.070f * a->s, 0.017f, 0.010f * a->s),
-           (uint8_t)((int)look->skin[0] * 62 / ACTOR_PCT), (uint8_t)((int)look->skin[1] * 62 / ACTOR_PCT),
-           (uint8_t)((int)look->skin[2] * 62 / ACTOR_PCT));
+           (uint8_t)((int)look->skin[0] * ACTOR_LIP_PCT / ACTOR_PCT), (uint8_t)((int)look->skin[1] * ACTOR_LIP_PCT / ACTOR_PCT),
+           (uint8_t)((int)look->skin[2] * ACTOR_LIP_PCT / ACTOR_PCT));
     mk_box(&a->mouth, v3(0, 0, 0), v3(0.062f * a->s, 0.014f, 0.012f * a->s),
-           (uint8_t)((int)look->skin[0] * 20 / ACTOR_PCT), (uint8_t)((int)look->skin[1] * 20 / ACTOR_PCT),
-           (uint8_t)((int)look->skin[2] * 20 / ACTOR_PCT));
+           (uint8_t)((int)look->skin[0] * ACTOR_CAVITY_PCT / ACTOR_PCT), (uint8_t)((int)look->skin[1] * ACTOR_CAVITY_PCT / ACTOR_PCT),
+           (uint8_t)((int)look->skin[2] * ACTOR_CAVITY_PCT / ACTOR_PCT));
     /* THE ARMS, IN SHOULDER-LOCAL SPACE. Hanging straight down from their own origin, so the draw transform IS the
        shoulder joint. Numbers from film_cast_body: hd 0.17 u, shoulder x +-1.505 hd = +-0.25585, shoulder y
        1.17 u + (0.151 u + 0.58 hd) = 1.4196, half-width 0.0986, half-length 0.2496. Sleeve = 82% of shirt, uniform. */
@@ -105,9 +110,9 @@ Actor *toon_actor_new(const CastLook *look, float scale)
         Mesh *am = ai ? &a->arm_mesh_r : &a->arm_mesh_l;
         mesh_init(am);
         mk_box(am, v3(0, -ARM_HALF_LEN * a->s, 0), v3(0.0986f * a->s, ARM_HALF_LEN * a->s, 0.0986f * a->s),
-               (uint8_t)((int)look->shirt[0] * 82 / ACTOR_PCT),
-               (uint8_t)((int)look->shirt[1] * 82 / ACTOR_PCT),
-               (uint8_t)((int)look->shirt[2] * 82 / ACTOR_PCT));
+               (uint8_t)((int)look->shirt[0] * ACTOR_SLEEVE_PCT / ACTOR_PCT),
+               (uint8_t)((int)look->shirt[1] * ACTOR_SLEEVE_PCT / ACTOR_PCT),
+               (uint8_t)((int)look->shirt[2] * ACTOR_SLEEVE_PCT / ACTOR_PCT));
         /* A SHOULDER, NOT A HINGE LINE. The sleeve's top face is exactly at this mesh's origin, which is the pivot, so
            the moment the arm swings the top face tips away from the torso and a notch opens between sleeve and shoulder -
            the arm reads as a slab in the air, which is what the frame showed at 55 degrees AND what it kept showing at
@@ -134,29 +139,29 @@ Actor *toon_actor_new(const CastLook *look, float scale)
                        correct 10 cm hand looked like a chip under a drainpipe. 0.072 is the compromise a blocky man needs -
                        wider than a hand, clearly narrower than the sleeve, and still not the glove the 0.101 cube was. */
                     v3(0.072f * a->s, 0.082f * a->s, 0.034f * a->s), 0.010f * a->s, 5,
-                    (uint8_t)((int)look->skin[0] * 78 / ACTOR_PCT),
-                    (uint8_t)((int)look->skin[1] * 78 / ACTOR_PCT),
-                    (uint8_t)((int)look->skin[2] * 78 / ACTOR_PCT));
+                    (uint8_t)((int)look->skin[0] * ACTOR_HAND_PCT / ACTOR_PCT),
+                    (uint8_t)((int)look->skin[1] * ACTOR_HAND_PCT / ACTOR_PCT),
+                    (uint8_t)((int)look->skin[2] * ACTOR_HAND_PCT / ACTOR_PCT));
             mk_rbox(am, v3(0, -(ARM_HALF_LEN * 2.0f - 0.018f) * a->s, 0.004f * a->s),
                     v3(0.044f * a->s, 0.020f * a->s, 0.026f * a->s), 0.008f * a->s, 5,
-                    (uint8_t)((int)look->skin[0] * 70 / ACTOR_PCT),
-                    (uint8_t)((int)look->skin[1] * 70 / ACTOR_PCT),
-                    (uint8_t)((int)look->skin[2] * 70 / ACTOR_PCT));
+                    (uint8_t)((int)look->skin[0] * ACTOR_WRIST_PCT / ACTOR_PCT),
+                    (uint8_t)((int)look->skin[1] * ACTOR_WRIST_PCT / ACTOR_PCT),
+                    (uint8_t)((int)look->skin[2] * ACTOR_WRIST_PCT / ACTOR_PCT));
         /* 70 %, NOT 82 %. The 18 % split was measured against a flat-lit torso and is invisible in the street light:
            at 720x1280 the sleeve reads as a darker BAND painted on the torso, not as a limb hanging off it, because the
            value step is smaller than the shading gradient across the wall behind. 30 % is the smallest split that
            survives the rig - the arm keeps the shirt's colour family and gains an edge. */
         mk_rbox(am, v3(0, 0, 0), v3(0.1046f * a->s, 0.1046f * a->s, 0.1046f * a->s), 0.030f * a->s, 5,
-                (uint8_t)((int)look->shirt[0] * 70 / ACTOR_PCT),
-                (uint8_t)((int)look->shirt[1] * 70 / ACTOR_PCT),
-                (uint8_t)((int)look->shirt[2] * 82 / ACTOR_PCT));
+                (uint8_t)((int)look->shirt[0] * ACTOR_WRIST_PCT / ACTOR_PCT),
+                (uint8_t)((int)look->shirt[1] * ACTOR_WRIST_PCT / ACTOR_PCT),
+                (uint8_t)((int)look->shirt[2] * ACTOR_SLEEVE_PCT / ACTOR_PCT));
     }
     /* DIGITS (toon_grasp): two segment meshes shared by both hands, drawn per hand with a solved curl
        against the set's grasp colliders. Same 78% skin as the mitt they grow out of. */
     grasp_build_segments(&a->finger_prox, &a->finger_dist, a->s,
-                         (uint8_t)((int)look->skin[0] * 78 / ACTOR_PCT),
-                         (uint8_t)((int)look->skin[1] * 78 / ACTOR_PCT),
-                         (uint8_t)((int)look->skin[2] * 78 / ACTOR_PCT));
+                         (uint8_t)((int)look->skin[0] * ACTOR_HAND_PCT / ACTOR_PCT),
+                         (uint8_t)((int)look->skin[1] * ACTOR_HAND_PCT / ACTOR_PCT),
+                         (uint8_t)((int)look->skin[2] * ACTOR_HAND_PCT / ACTOR_PCT));
     /* ONE EYELID, AUTHORED AT UNIT SCALE AT THE EYE'S OWN CENTRE, and squashed along y to blink. The numbers are the face
        build's: hw 0.250, hh 0.280, hdp 0.178, eyes at +-0.36 hw and 0.18 hh above the head's centre, radii 0.19 hw by
        0.20 hh, so the lid is 0.054 by 0.058 and sits 0.020 in front of the face plane, ahead of the pupil at 0.012.
