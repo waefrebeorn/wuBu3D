@@ -103,18 +103,22 @@ void film_street_init(FilmSets *s)
        the numbers of a small hatchback next to a 1.9 m character: 1.72 wide, 4.00 long, 1.30 to the roof, a 0.50 tall glass
        band, wheels of 0.62 diameter sitting on the axle line at 0.31, 1.05 of bonnet ahead of the screen and 0.75 of boot
        behind it. Every part is a separate solid so a missing one shows up as a missing part and not as a different shape. */
+    const float glass_y = 1.06f;                 /* glazing band centre height (all four glass pieces) */
+    const V3 glass_sz = v3(0.010f, 0.16f, 0.92f), bump_sz = v3(0.86f, 0.10f, 0.05f);
+    const float bump_y = 0.46f, hl_x = 0.62f;    /* bumper height; lamp lateral offset (both lamp pairs) */
+    const V3 hl_sz = v3(0.16f, 0.07f, 0.02f), tl_sz = v3(0.13f, 0.08f, 0.02f);
     mk_rbox(&s->car, v3(0.00f, 0.56f, 0.00f), v3(0.86f, 0.25f, 2.00f), 0.12f, 6, CAR_RED_R, CAR_RED_G, CAR_RED_B);   /* body, sits on the axles */
     mk_rbox(&s->car, v3(0.00f, 1.05f, -0.15f), v3(0.79f, 0.25f, 1.10f), 0.10f, 6, CAR_RED_R, CAR_RED_G, CAR_RED_B);  /* cabin, set back */
-    mk_box(&s->car, v3(0.795f, 1.06f, -0.15f), v3(0.010f, 0.16f, 0.92f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);            /* side glass, near */
-    mk_box(&s->car, v3(-0.795f, 1.06f, -0.15f), v3(0.010f, 0.16f, 0.92f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);           /* side glass, far */
-    mk_box(&s->car, v3(0.00f, 1.06f, 0.951f), v3(0.68f, 0.15f, 0.010f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);             /* windscreen */
-    mk_box(&s->car, v3(0.00f, 1.06f, -1.251f), v3(0.62f, 0.14f, 0.010f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);            /* backlight */
-    mk_box(&s->car, v3(0.00f, 0.46f, 2.010f), v3(0.86f, 0.10f, 0.05f), CAR_BUMPER_R, CAR_BUMPER_G, CAR_BUMPER_B);              /* front bumper */
-    mk_box(&s->car, v3(0.00f, 0.46f, -2.010f), v3(0.86f, 0.10f, 0.05f), CAR_BUMPER_R, CAR_BUMPER_G, CAR_BUMPER_B);             /* rear bumper */
-    mk_box(&s->car, v3(0.62f, 0.62f, 2.020f), v3(0.16f, 0.07f, 0.02f), CAR_HEADLAMP_R, CAR_HEADLAMP_G, CAR_HEADLAMP_B);           /* headlight, near */
-    mk_box(&s->car, v3(-0.62f, 0.62f, 2.020f), v3(0.16f, 0.07f, 0.02f), CAR_HEADLAMP_R, CAR_HEADLAMP_G, CAR_HEADLAMP_B);          /* headlight, far */
-    mk_box(&s->car, v3(0.62f, 0.66f, -2.020f), v3(0.13f, 0.08f, 0.02f), CAR_TAIL_R, CAR_TAIL_G, CAR_TAIL_B);            /* tail light, near */
-    mk_box(&s->car, v3(-0.62f, 0.66f, -2.020f), v3(0.13f, 0.08f, 0.02f), CAR_TAIL_R, CAR_TAIL_G, CAR_TAIL_B);           /* tail light, far */
+    mk_box(&s->car, v3(0.795f, glass_y, -0.15f), glass_sz, CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);            /* side glass, near */
+    mk_box(&s->car, v3(-0.795f, glass_y, -0.15f), glass_sz, CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);           /* side glass, far */
+    mk_box(&s->car, v3(0.00f, glass_y, 0.951f), v3(0.68f, 0.15f, 0.010f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);             /* windscreen */
+    mk_box(&s->car, v3(0.00f, glass_y, -1.251f), v3(0.62f, 0.14f, 0.010f), CAR_GLASS_R, CAR_GLASS_G, CAR_GLASS_B);            /* backlight */
+    mk_box(&s->car, v3(0.00f, bump_y, 2.010f), bump_sz, CAR_BUMPER_R, CAR_BUMPER_G, CAR_BUMPER_B);              /* front bumper */
+    mk_box(&s->car, v3(0.00f, bump_y, -2.010f), bump_sz, CAR_BUMPER_R, CAR_BUMPER_G, CAR_BUMPER_B);             /* rear bumper */
+    mk_box(&s->car, v3(hl_x, 0.62f, 2.020f), hl_sz, CAR_HEADLAMP_R, CAR_HEADLAMP_G, CAR_HEADLAMP_B);           /* headlight, near */
+    mk_box(&s->car, v3(-hl_x, 0.62f, 2.020f), hl_sz, CAR_HEADLAMP_R, CAR_HEADLAMP_G, CAR_HEADLAMP_B);          /* headlight, far */
+    mk_box(&s->car, v3(hl_x, 0.66f, -2.020f), tl_sz, CAR_TAIL_R, CAR_TAIL_G, CAR_TAIL_B);            /* tail light, near */
+    mk_box(&s->car, v3(-hl_x, 0.66f, -2.020f), tl_sz, CAR_TAIL_R, CAR_TAIL_G, CAR_TAIL_B);           /* tail light, far */
     for (int wx = -1; wx <= 1; wx += 2)
         for (int wz = -1; wz <= 1; wz += 2) {
             mk_rbox(&s->car, v3((float)wx * 0.80f, CAR_WHEEL_R, (float)wz * CAR_AXLE_Z),
