@@ -17,6 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Mark-moved threshold: the walk check and both report arrows read one value. */
+#define PC_MOVED_EPS 0.01f
+
 typedef struct { float x, y, z; } V3;
 
 static V3 v3(float x, float y, float z) { V3 v = { x, y, z }; return v; }
@@ -149,7 +152,8 @@ int main(int argc, char **argv)
 
         /* the walk's far end is checked too: a shot that starts framed and ends with him outside the lens is not a shot */
         float xf2 = xf, frac2 = frac;
-        if (fabsf(bx - ax) > 0.01f || fabsf(bz - az) > 0.01f) {
+        int moved = fabsf(bx - ax) > PC_MOVED_EPS || fabsf(bz - az) > PC_MOVED_EPS;
+        if (moved) {
             float ux, uy, uz, vx, vy, vz2;
             if (project(&c, v3(bx, stand_y, bz), &ux, &uy, &uz) && project(&c, v3(bx, stand_y + 1.92f, bz), &vx, &vy, &vz2)) {
                 xf2 = ux / (float)W;
@@ -180,9 +184,9 @@ int main(int argc, char **argv)
         if (!ok0) behind++;
         if (off || off2 || small || huge || !ok0) {
             printf("shot %2d  x %.2f", idx, xf);
-            if (fabsf(bx - ax) > 0.01f || fabsf(bz - az) > 0.01f) printf(" -> %.2f", xf2);
+            if (moved) printf(" -> %.2f", xf2);
             printf("  frac %.2f", frac);
-            if (fabsf(bx - ax) > 0.01f || fabsf(bz - az) > 0.01f) printf(" -> %.2f", frac2);
+            if (moved) printf(" -> %.2f", frac2);
             if (!ok0) printf("  BEHIND THE LENS");
             if (off || off2) printf("  OFF CENTRE");
             if (small) printf("  TOO SMALL");
