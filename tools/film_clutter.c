@@ -12,6 +12,15 @@ shots, which is what a body looks like.
 */
 #include "film_cast.h"
 
+/* Clutter-probe constants (values unchanged). */
+#define CLUTTER_TOP_N           6     /* brightest behind-outline candidates kept */
+#define CLUTTER_BRIGHT_MARGIN   45.0f /* luma above the actor's that counts as bright */
+
+static float clutter_luma(const uint8_t *p)
+{
+    return 0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2];
+}
+
 #include "../src/wu_render.h"
 
 #include <math.h>
@@ -101,8 +110,8 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
        be an object rather than sky. With the colour buffer fixed (the actor's luma reads 79-131 across ./toon's shots, not
        the constant 37 of the six earlier attempts) this can finally separate a lit lamp from a dusk wall. */
     long edge = 0, bright_edge = 0;
-    float top_sl[6] = { 0 }, top_dz[6] = { 0 };
-    int top_x[6] = { 0 }, top_y[6] = { 0 }, top_n = 0;
+    float top_sl[CLUTTER_TOP_N] = { 0 }, top_dz[CLUTTER_TOP_N] = { 0 };
+    int top_x[CLUTTER_TOP_N] = { 0 }, top_y[CLUTTER_TOP_N] = { 0 }, top_n = 0;
     {
         const int off[4][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } };
         for (int y = 1; y < h - 1; ++y) for (int x = 1; x < w - 1; ++x) {
@@ -118,12 +127,12 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
                 float sz = scene->zb[j];
                 if (sz < cz - 0.3f || sz > cz + 5.0f) break;    /* in front (occlusion) or far sky */
                 int b = j * 3;
-                float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
-                if (sl > actor_luma + 45.0f) bright_edge++;
+                float sl = clutter_luma(scene_rgb + b);
+                if (sl > actor_luma + CLUTTER_BRIGHT_MARGIN) bright_edge++;
                 /* the six brightest things standing behind the outline, kept so a number can be argued with a
                    pixel instead of a hedge. Contrast is what a viewer sees; the position names where to look. */
-                if (top_n < 6 || sl > top_sl[5]) {
-                    int q = (top_n < 6) ? top_n++ : 5;
+                if (top_n < CLUTTER_TOP_N || sl > top_sl[CLUTTER_TOP_N - 1]) {
+                    int q = (top_n < CLUTTER_TOP_N) ? top_n++ : CLUTTER_TOP_N - 1;
                     while (q > 0 && top_sl[q - 1] < sl) {
                         top_sl[q] = top_sl[q - 1]; top_dz[q] = top_dz[q - 1];
                         top_x[q] = top_x[q - 1]; top_y[q] = top_y[q - 1];
@@ -143,8 +152,8 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
         if (m.zb[i] < 1e29f || seen[i]) continue;
         hole++;
         int b = i * 3;
-        float sl = 0.299f * scene_rgb[b] + 0.587f * scene_rgb[b + 1] + 0.114f * scene_rgb[b + 2];
-        if (sl > actor_luma + 45.0f) hot++;
+        float sl = clutter_luma(scene_rgb + b);
+        if (sl > actor_luma + CLUTTER_BRIGHT_MARGIN) hot++;
     }
     free(stack);
     free(seen);
