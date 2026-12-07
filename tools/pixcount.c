@@ -11,13 +11,14 @@
 #include <stdlib.h>
 
 #define PC_CH 3 /* RGB channels per pixel (both stride sites) */
+#define PC_TOL_ARG 7 /* argv index of the optional tolerance (argc tests + fetch) */
 
 int main(int argc, char **argv)
 {
-    if (argc < 7) { fprintf(stderr, "usage: pixcount a.rgb <w> <h> <r> <g> <b> [tol]\n"); return 2; }
+    if (argc < PC_TOL_ARG) { fprintf(stderr, "usage: pixcount a.rgb <w> <h> <r> <g> <b> [tol]\n"); return 2; }
     const int w = atoi(argv[2]), h = atoi(argv[3]);
     const int tr = atoi(argv[4]), tg = atoi(argv[5]), tb = atoi(argv[6]);
-    const int tol = argc > 7 ? atoi(argv[7]) : 18;
+    const int tol = argc > PC_TOL_ARG ? atoi(argv[PC_TOL_ARG]) : 18;
     const size_t n = (size_t)w * (size_t)h * PC_CH;
     unsigned char *b = malloc(n);
     if (!b) return 1;
