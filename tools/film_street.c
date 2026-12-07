@@ -192,12 +192,12 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* A BALLAST TEXTURE OF ITS OWN. The set's floor tile is 16x16 and shared with every interior, so the bed was
            carrying a room floor stretched over 32 m -- smooth, and no repeat value can add detail a 16-texel source does
            not contain. 64x64 of deterministic stone grain costs 12 KB and gives the ground something to show. */
-        static uint8_t bp[64 * 64 * FS_BP_CH];
+        static uint8_t bp[FS_BP_W * FS_BP_W * FS_BP_CH];
         static int bp_built = 0;
         if (!bp_built) {
-            for (int by = 0; by < 64; ++by)
-                for (int bx2 = 0; bx2 < 64; ++bx2) {
-                    int i2 = (by * 64 + bx2);
+            for (int by = 0; by < FS_BP_W; ++by)
+                for (int bx2 = 0; bx2 < FS_BP_W; ++bx2) {
+                    int i2 = (by * FS_BP_W + bx2);
                     /* CONTRAST HAS TO SURVIVE THE TONEMAP. The researched failure is well known: an ACES-style curve
                        washes low-contrast patterns out, which is why +-16/255 of grain (6%) vanished on screen while the
                        same source measured fine off-screen. Real ballast is a mix of pale and dark stone, not a 6%
