@@ -1,5 +1,11 @@
 /* toon_grasp — digit segments, SDF colliders and the contact-curl solver. See toon_grasp.h. */
 #include "toon_grasp.h"
+
+/* Digit geometry (values unchanged): radius/depth shared by the solve and segment meshes,
+   segment corner radius, and the thumb's yaw+length factor. */
+#define GRASP_FINGER_R 0.0135f
+#define GRASP_SEG_R    0.004f
+#define GRASP_THUMB_F  0.85f
 #include "../src/wu_render.h"   /* draw_mesh_deferred */
 
 #include <math.h>
@@ -208,10 +214,10 @@ void grasp_build_segments(Mesh *prox, Mesh *dist, float s, uint8_t r, uint8_t g,
 {
     mesh_init(prox);
     mesh_init(dist);
-    mk_rbox(prox, v3(0, -GRASP_LEN1 * s * 0.5f, 0), v3(0.0115f * s, GRASP_LEN1 * s * 0.5f, 0.0135f * s),
-            0.004f * s, 5, r, g, b);
+    mk_rbox(prox, v3(0, -GRASP_LEN1 * s * 0.5f, 0), v3(0.0115f * s, GRASP_LEN1 * s * 0.5f, GRASP_FINGER_R * s),
+            GRASP_SEG_R * s, 5, r, g, b);
     mk_rbox(dist, v3(0, -GRASP_LEN2 * s * 0.5f, 0), v3(0.0105f * s, GRASP_LEN2 * s * 0.5f, 0.0125f * s),
-            0.004f * s, 5, r, g, b);
+            GRASP_SEG_R * s, 5, r, g, b);
 }
 
 void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4 handM, int sd, float s,
@@ -240,8 +246,8 @@ void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4
             ls = fls[d];
         } else {
             kn = v3((float)-sd * 0.058f * s, -0.578f * s, 0.028f * s);
-            yaw = (float)-sd * 0.85f;
-            ls = 0.85f;
+            yaw = (float)-sd * GRASP_THUMB_F;
+            ls = GRASP_THUMB_F;
         }
         float curl = 0.0f;
         if (!no_grasp) {
@@ -252,9 +258,9 @@ void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4
                 if (dd < near) near = dd;
             }
             if (amt > 0.001f)
-                curl = grasp_solve_curl_pose(g_cols, g_ncols, handM, kn, yaw, ls, 0.0135f * s, amt);
+                curl = grasp_solve_curl_pose(g_cols, g_ncols, handM, kn, yaw, ls, GRASP_FINGER_R * s, amt);
             else if (g_ncols > 0 && near < 0.45f)
-                curl = grasp_solve_curl(g_cols, g_ncols, handM, kn, yaw, ls, 0.0135f * s);
+                curl = grasp_solve_curl(g_cols, g_ncols, handM, kn, yaw, ls, GRASP_FINGER_R * s);
         }
         curls[d] = curl;
         M4 s1, s2;
