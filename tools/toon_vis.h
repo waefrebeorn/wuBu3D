@@ -134,6 +134,8 @@ typedef struct {
     float cx, cz;                /* the second framing mark (derived framing holds either) */
     float stand_y;               /* the surface the cast stands on in this set */
     float ayaw;                  /* the yaw the body will be drawn at */
+    float ayaw1;                 /* head-turn end yaw (0 = no turn); probe interpolates ayaw->ayaw1 at sample u,
+                                    exactly as toon_stage does per frame (hold 0.34, smoothstep over 0.30) */
     float motion;                /* the lens dial */
     float want;                  /* the authored frame fraction (the size ladder); 0 = host has no ladder */
     int   want_on;               /* the host HAS a ladder (TOON_SHOT_WANT in the camera TU); carried because the

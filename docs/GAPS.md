@@ -366,8 +366,8 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   9548 px). Gate also parses SUBJECT NOT IN FRAME as a 0.0 reading, skips
   insert shots (no solver line by design), and parses the two-shot solver
   skip (printed unconditionally now; was hidden behind WU_RF_DEBUG).
-  Remaining known delta: the ayaw1 head-turn interpolation is not carried
-  in rq, so late samples of turning shots can still differ.
+  The ayaw1 head-turn interpolation is now also carried in rq and applied
+  at each probe sample's u (hold 0.34, smoothstep over 0.30, as in stage).
 - `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
   frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
   392 shot 5 stages cast and shows none; more beyond the timeout). Same

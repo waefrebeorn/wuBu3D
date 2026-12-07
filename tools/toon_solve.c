@@ -139,12 +139,15 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        and WU_FORCE_YAW pins A. The probe used to turn each body to its eye unconditionally, so on an orbited
        solver candidate it measured a frontal body the film never draws: film2 shot 6 read B 0.50 in the probe
        (turned ~69 deg to face the orbited eye) against 0.32 in the frame (authored facing, back three-quarter
-       to the orbited lens). Remaining known delta: the ayaw1 head-turn interpolation (toon_stage.c) is not
-       carried in rq, so late samples of a turning shot still differ. */
+       to the orbited lens). The ayaw1 head turn is interpolated below at the sample's u. */
     float wayaw = rq->ayaw, wbyaw = rq->byaw;
+    if (rq->ayaw1 != 0.0f && rq->ayaw1 != rq->ayaw) {   /* the loop's head turn, at this sample's u (toon_stage.c) */
+        float p = (u - 0.34f) / 0.30f; p = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
+        wayaw = rq->ayaw + (rq->ayaw1 - rq->ayaw) * (p * p * (3.0f - 2.0f * p));
+    }
     { const char *rel = getenv("WU_LENS_YAW");
       if (rel && rel[0] == '1') {
-          wayaw = toon_yaw_to_lens(atan2f(tc.eye.x - pa.x, tc.eye.z - pa.z) + rq->ayaw, tc.eye.x, tc.eye.z, pa.x, pa.z);
+          wayaw = toon_yaw_to_lens(atan2f(tc.eye.x - pa.x, tc.eye.z - pa.z) + wayaw, tc.eye.x, tc.eye.z, pa.x, pa.z);
           wbyaw = toon_yaw_to_lens(atan2f(tc.eye.x - pb.x, tc.eye.z - pb.z) + rq->byaw, tc.eye.x, tc.eye.z, pb.x, pb.z);
       } }
     { const char *fy = getenv("WU_FORCE_YAW"); if (fy) wayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
