@@ -4,6 +4,7 @@
 
 /* 8-bit full scale for the reflected-ink clamp (value unchanged). */
 #define INK_CHMAX 255.0f
+#define INK_CH    3 /* RGB/XYZ stride: G-buffer writes and ink reads */
 #include <string.h>
 
 
@@ -54,15 +55,15 @@ static void hull_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 n, const uint8_
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;              /* the object itself wins wherever it exists */
             f->zb[i] = z;
-            f->alb[i * 3] = col[0]; f->alb[i * 3 + 1] = col[1]; f->alb[i * 3 + 2] = col[2];
+            f->alb[i * INK_CH] = col[0]; f->alb[i * INK_CH + 1] = col[1]; f->alb[i * INK_CH + 2] = col[2];
             if (f->gnrm) {
-                f->gnrm[i * 3] = n.x; f->gnrm[i * 3 + 1] = n.y; f->gnrm[i * 3 + 2] = n.z;
+                f->gnrm[i * INK_CH] = n.x; f->gnrm[i * INK_CH + 1] = n.y; f->gnrm[i * INK_CH + 2] = n.z;
             }
             if (f->gwp) {
                 float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
-                f->gwp[i * 3] = pw * wa.x + qw * wb.x + rw * wc.x;
-                f->gwp[i * 3 + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
-                f->gwp[i * 3 + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
+                f->gwp[i * INK_CH] = pw * wa.x + qw * wb.x + rw * wc.x;
+                f->gwp[i * INK_CH + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
+                f->gwp[i * INK_CH + 2] = pw * wa.z + qw * wb.z + rw * wc.z;
             }
             (*painted)++;
         }
@@ -148,15 +149,15 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
                 }
                 float zz = f->zb[j];
                 if (fabsf(zz - z) / z > depth_rel) { painted++; goto write; }
-                float d = f->gnrm[i * 3] * f->gnrm[j * 3] + f->gnrm[i * 3 + 1] * f->gnrm[j * 3 + 1] +
-                          f->gnrm[i * 3 + 2] * f->gnrm[j * 3 + 2];
+                float d = f->gnrm[i * INK_CH] * f->gnrm[j * INK_CH] + f->gnrm[i * INK_CH + 1] * f->gnrm[j * INK_CH + 1] +
+                          f->gnrm[i * INK_CH + 2] * f->gnrm[j * INK_CH + 2];
                 if (d < normal_cos) { painted++; goto write; }
             }
             continue;
         write: {
             float w = ink_weight_at(f, z);                /* the same line, weighted by how far it is */
             for (int k = 0; k < 3; ++k)
-                f->rgb[i * 3 + k] = (uint8_t)ink_apply(f, (float)f->rgb[i * 3 + k], strength, w);
+                f->rgb[i * INK_CH + k] = (uint8_t)ink_apply(f, (float)f->rgb[i * INK_CH + k], strength, w);
             if (f->inkm) f->inkm[i] = 1;
         }
         }
