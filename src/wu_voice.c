@@ -27,6 +27,10 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+#define VOICE_TEX_MAX   500   /* rewritten-text cap (say[] is sized cap + 20) */
+#define VOICE_PEAK_MAX  0.95f /* limiter ceiling */
+#define VOICE_PEAK_TGT  0.90f /* makeup-gain target */
+
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } Res;
 
 static void res_tune(Res *r, float f, float bw, int rate)
@@ -130,10 +134,10 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         {"have","hav"},    {"give","giv"},     {"live","liv"},
     };
     const char *src_text = text;
-    static char say[520];
+    static char say[VOICE_TEX_MAX + 20];
     {
         int w = 0, r = 0;
-        while (text[w] && r < 500) {
+        while (text[w] && r < VOICE_TEX_MAX) {
             char ch0 = text[w];
             if ((ch0 >= 'a' && ch0 <= 'z') || (ch0 >= 'A' && ch0 <= 'Z')) {
                 char word[32];
@@ -148,7 +152,7 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
                 for (unsigned q2 = 0; q2 < sizeof PRON / sizeof PRON[0]; ++q2)
                     if (!strcmp(word, PRON[q2].w)) { rep = PRON[q2].p; break; }
                 const char *srcw = rep ? rep : word;
-                for (const char *q2 = srcw; *q2 && r < 500; ++q2) say[r++] = *q2;
+                for (const char *q2 = srcw; *q2 && r < VOICE_TEX_MAX; ++q2) say[r++] = *q2;
             } else say[r++] = text[w++];
         }
         say[r] = 0;
@@ -328,20 +332,20 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
     /* A LIMITER, BECAUSE A VOICE THAT CLIPS IS LOUDER NOT CLEARER. Weighting the phones took the peak to 1.0380 - over full
        scale - and the film mixes this at 0.90, so it would have clipped there too. The whole take is scaled down rather
        than compressed, so the envelope and the glide survive; what changes is only how hard it drives the mix. */
-    if (peak > 0.95f) {
-        float g = 0.95f / peak;
+    if (peak > VOICE_PEAK_MAX) {
+        float g = VOICE_PEAK_MAX / peak;
         for (int i = 0; i < n; ++i) out[i] *= g;
-        peak = 0.95f;
+        peak = VOICE_PEAK_MAX;
     }
     /* MAKEUP GAIN, BECAUSE THE SCHWA TOOK 7 dB OFF EVERY LINE. Reducing the function words moved the formant energy down
        into 500-1500 Hz, where these three resonators pass less of it, and the take fell from 0.95 to 0.41 - correct in
        spectral balance and far too quiet for a film that mixes it at 0.90. The take is now brought UP to 0.90 as well as
        down to 0.95, so the level reaching the mix is the same whatever the words are made of. Per-shot loudness
        differences are then the caller's business, not an accident of which vowels a line happens to use. */
-    if (peak > 0.0001f && peak < 0.90f) {
-        float g = 0.90f / peak;
+    if (peak > 0.0001f && peak < VOICE_PEAK_TGT) {
+        float g = VOICE_PEAK_TGT / peak;
         for (int i = 0; i < n; ++i) out[i] *= g;
-        peak = 0.90f;
+        peak = VOICE_PEAK_TGT;
     }
     return peak;
 }
