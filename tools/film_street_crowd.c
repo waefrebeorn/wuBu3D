@@ -191,19 +191,20 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
        0.055, 0.13 tall, so its underside is inside the slab and its top is 4 cm proud of it, which is a person's weight on
        a slat), and the shin hangs from that knee to the pavement: 0.02 to 0.40 is seat_top - 0.15 with a 0.38 height. At
        seat_top - 0.30 with a 0.34 height the shins started 11 cm UNDER the pavement. */
+    const float seat_z = 0.02f; /* seated figure part plane (torso/arms/hands/head) */
     NS(-0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);  /* thighs, on the seat, forward over its edge */
     NS( 0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
     NS(-0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);   /* shins, knee to pavement */
     NS( 0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);
-    NS(0.0f, seat_top + 0.34f, 0.02f, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
+    NS(0.0f, seat_top + 0.34f, seat_z, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
                                                                           square box with a head on it */
     /* the same one-value-step sleeve the standing crowd got: arms in the torso's own colour are not arms */
     const float sle2[3] = { shirt[0] * NPC_SLEEVE_SHADE, shirt[1] * NPC_SLEEVE_SHADE, shirt[2] * NPC_SLEEVE_SHADE };
-    NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);   /* arms, against the torso */
-    NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);
-    NS(-0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
-    NS( 0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);
-    NS(0.0f, seat_top + 0.84f, 0.02f, 0.40f, 0.38f, 0.34f, skin);      /* head */
+    NS(-0.315f, seat_top + 0.32f, seat_z, 0.15f, 0.52f, 0.19f, sle2);   /* arms, against the torso */
+    NS( 0.315f, seat_top + 0.32f, seat_z, 0.15f, 0.52f, 0.19f, sle2);
+    NS(-0.315f, seat_top + 0.05f, seat_z, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
+    NS( 0.315f, seat_top + 0.05f, seat_z, 0.14f, 0.13f, 0.17f, skin);
+    NS(0.0f, seat_top + 0.84f, seat_z, 0.40f, 0.38f, 0.34f, skin);      /* head */
     NS(0.0f, seat_top + 1.04f, 0.04f, 0.42f, 0.10f, 0.36f, dark);      /* hair */
     /* SAME EYES AS THE STANDING CROWD. These were two 0.16 grey boxes on 0.72 skin, so on the shadow side the eye met the
        skin value and vanished -- the seated figure read as faceless at every camera angle, which is what the user saw. White
