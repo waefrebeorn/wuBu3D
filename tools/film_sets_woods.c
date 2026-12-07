@@ -41,6 +41,12 @@ static const float tr[11][4] = {          /* x, z, half-width, height */
 
 #define NT 11
 
+/* The woods lamppost's world position + head height, named once: film_post_at (the rig
+   query) and the fixture draw must agree or the light pools detach from the lamp. */
+#define WOODS_LAMP_X       0.20f
+#define WOODS_LAMP_Z       0.60f
+#define WOODS_LAMP_HEAD_Y  4.02f
+
 /* HOW MUCH ROOM THE LENS HAS, in metres from bark to glass. The woods set has never told the camera where its trunks
    are, so a shot can be framed from inside a tree: THE LAMP HILL frames 836-842 are 60 percent trunk with one cap
    peeking out, and no gate said a word, because the subject was "visible" -- a sliver of him was. 1e9 means "this set
@@ -56,7 +62,7 @@ float film_woods_lens_clear(float x, float z)
     }
     return best;
 }
-void film_post_at(float out[3]) { out[0] = 0.20f; out[1] = 4.02f; out[2] = 0.60f; }
+void film_post_at(float out[3]) { out[0] = WOODS_LAMP_X; out[1] = WOODS_LAMP_HEAD_Y; out[2] = WOODS_LAMP_Z; }
 
 void film_woods_leave(void) { g_in_woods = 0; }
 
@@ -239,7 +245,7 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         float r = 15.0f + 7.0f * (float)((i * 7) % 4);            /* 15..36 m, cycled */
         float x = cam->eye.x + sinf(a) * r;
         float z = cam->eye.z - cosf(a) * r;
-        float ang = 0.85f * (float)((i * 13) % 11);
+        float ang = 0.85f * (float)((i * 13) % NT);
         float k = 0.80f + 0.35f * (float)((i * 5) % 4) / 3.0f;
         float c = cosf(ang), sn = sinf(ang);
         M4 m = m4_identity();
@@ -265,10 +271,10 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             mk_box(&postpole, v3(0.0f, 4.18f, 0.0f), v3(0.17f, 0.03f, 0.17f), 52, 50, 48);   /* the cap */
             /* the head: warm glass, brighter with the state, so the pools on the grass have a source in frame */
             const int g3 = (g_woods_lamp >= 3) ? 255 : (g_woods_lamp == 2 ? 214 : 150);
-            mk_box(&posthead, v3(0.0f, 4.02f, 0.0f), v3(0.115f, 0.155f, 0.115f), 255, g3, (int)(g3 * 0.62f));
+            mk_box(&posthead, v3(0.0f, WOODS_LAMP_HEAD_Y, 0.0f), v3(0.115f, 0.155f, 0.115f), 255, g3, (int)(g3 * 0.62f));
             post_built = 1;
         }
-        const V3 at = v3(0.20f, 0.0f, 0.60f);
+        const V3 at = v3(WOODS_LAMP_X, 0.0f, WOODS_LAMP_Z);
         draw_mesh_deferred(f, cam, &postpole, m4_trs(at, 0.0f, 1.0f), 0);
         draw_mesh_deferred(f, cam, &posthead, m4_trs(at, 0.0f, 1.0f), 0);
     }
