@@ -236,8 +236,9 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 if (wy + wh > h - 0.6f) break;
                 for (int col = 0; col < 4; ++col) {
                     float wz = z0 + 1.15f + 2.15f * (float)col;
-                    V3 win[4] = { v3(ex + nx * 0.04f, wy, wz), v3(ex + nx * 0.04f, wy, wz + ww2),
-                                  v3(ex + nx * 0.04f, wy + wh, wz + ww2), v3(ex + nx * 0.04f, wy + wh, wz) };
+                    const float win_off = nx * 0.04f; /* window proud of the facade */
+                    V3 win[4] = { v3(ex + win_off, wy, wz), v3(ex + win_off, wy, wz + ww2),
+                                  v3(ex + win_off, wy + wh, wz + ww2), v3(ex + win_off, wy + wh, wz) };
                     tex_quad_uv(f, cam, &s->wall_tex, win, v3(nx, 0, 0), glass, 0, 0, 0, 1.0f, 1.0f);
                 }
             }
