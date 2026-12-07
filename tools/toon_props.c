@@ -5,6 +5,7 @@
    spacebar dip beats with the clock). */
 
 #include "toon_props.h"
+#include "film_gag.h"         /* scale-gag inserts: chart, pocket sign, calendar */
 #include "toon_grasp.h"     /* grasp_add, GraspCollider */
 #include "film_light.h"     /* film_underwater */
 #include "../src/wu_mesh.h" /* mk_sphere (bubbles) */
@@ -157,6 +158,35 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                            mouth.y + cyc * 0.30f + 0.05f * sinf(t * 2.0f + (float)i),
                            mouth.z + fd.z * (0.04f + cyc * 0.75f) + sd.z * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc);
                 draw_mesh_deferred(x->f, &x->c, &pm, m4_trs(pp, 0.0f, r), 0);
+            }
+        }
+    }
+    /* SCALE-GAG INSERTS (chart_on/gag_on/cal_on shot fields; WU_CHART_TEST / WU_GAG_TEST=n /
+       WU_CAL_TEST stage them beside the lead). Chart stands at his left on the ground, pocket
+       sign floats at his chest (insert framing; not held), calendar easel at his right. */
+    {
+        float chart_on = sh->chart_on, gag_on = sh->gag_on, cal_on = sh->cal_on;
+        int gag_n = sh->gag_n;
+        if (getenv("WU_CHART_TEST")) chart_on = 1.0f;
+        if (getenv("WU_CAL_TEST")) cal_on = 1.0f;
+        const char *ge = getenv("WU_GAG_TEST");
+        if (ge) { gag_on = 1.0f; gag_n = atoi(ge); }
+        if (chart_on > 0.5f || gag_on > 0.5f || cal_on > 0.5f) {
+            float sA = x->A ? x->A->s : 1.0f;
+            V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
+            V3 sd = v3(fd.z, 0.0f, -fd.x);
+            if (chart_on > 0.5f) {
+                V3 cp = v3(x->pa.x - sd.x * 0.85f * sA, x->pa.y, x->pa.z - sd.z * 0.85f * sA);
+                film_gag_chart(x->f, &x->c, cp, x->ayaw, 67.7f * sA);
+            }
+            if (gag_on > 0.5f) {
+                V3 sp2 = v3(x->pa.x + fd.x * 0.36f * sA, x->pa.y + 1.18f * sA, x->pa.z + fd.z * 0.36f * sA);
+                film_gag_sign(x->f, &x->c, sp2, x->ayaw, gag_n);
+            }
+            if (cal_on > 0.5f) {
+                V3 ep = v3(x->pa.x + sd.x * 0.85f * sA + fd.x * 0.2f * sA, x->pa.y,
+                           x->pa.z + sd.z * 0.85f * sA + fd.z * 0.2f * sA);
+                film_gag_calendar(x->f, &x->c, ep, x->ayaw);
             }
         }
     }

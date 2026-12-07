@@ -85,6 +85,10 @@ typedef struct {
     float kb_y;
     float uw;                    /* underwater amount 0..1 (film_underwater + bubbles) */
     float puff;                  /* mouth smoke puffs 0..1 (toon_props; gated by the speech envelope) */
+float chart_on;   /* height-chart insert beside the lead (0/1) */
+    float gag_on;     /* pocket-sign insert in front of the lead (0/1) */
+    int gag_n;        /* the count on the pocket sign */
+    float cal_on;     /* calendar insert beside the lead (0/1) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
