@@ -17,7 +17,7 @@ src/wu_denoise.c 34
 src/wu_depth.c 9
 src/wu_dof.c 4
 src/wu_dsp.c 35
-src/wu_exr.c 58
+src/wu_exr.c 51
 src/wu_frame.c 18
 src/wu_glow.c 12
 src/wu_grab.c 7

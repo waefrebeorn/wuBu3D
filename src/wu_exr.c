@@ -13,6 +13,7 @@
 #define EXR_ERR_CHUNK (-7) /* truncated chunk offset or scanline data */
 #define EXR_FP32_EXP_MASK 0xFFu
 #define EXR_HALF_INF      0x7C00u
+#define EXR_CH            3 /* RGB/normal stride: channel write and demux passes */
 
 typedef struct { uint8_t *p; size_t n, cap; } Buf;
 
@@ -154,10 +155,10 @@ static int write_exr(const char *path, Passes p)
                 int i = y * p.w + x;
                 float v = 0.0f;
                 /* chlist order: B, G, [NX, NY, NZ], R, [Z] */
-                if (pass == 0) v = p.rgb[i * 3 + 2];
-                else if (pass == 1) v = p.rgb[i * 3 + 1];
-                else if (p.nrm && pass >= 2 && pass <= 4) v = p.nrm[i * 3 + (pass - 2)];
-                else if (pass == (p.nrm ? 5 : 2)) v = p.rgb[i * 3];
+                if (pass == 0) v = p.rgb[i * EXR_CH + 2];
+                else if (pass == 1) v = p.rgb[i * EXR_CH + 1];
+                else if (p.nrm && pass >= 2 && pass <= 4) v = p.nrm[i * EXR_CH + (pass - 2)];
+                else if (pass == (p.nrm ? 5 : 2)) v = p.rgb[i * EXR_CH];
                 else v = p.z[i];
                 uint16_t hv = to_half(v);
                 put(&b, &hv, 2);
@@ -271,13 +272,13 @@ int exr_read(const char *path, float *rgb, float *z, float *nrm, int *w, int *h)
                 float v = from_half(hv);
                 int i = y * width + x;
                 const char *cn = names[c];
-                if (rgb && (cn[0] == 'R' && !cn[1])) rgb[i * 3] = v;
-                else if (rgb && (cn[0] == 'G' && !cn[1])) rgb[i * 3 + 1] = v;
-                else if (rgb && (cn[0] == 'B' && !cn[1])) rgb[i * 3 + 2] = v;
+                if (rgb && (cn[0] == 'R' && !cn[1])) rgb[i * EXR_CH] = v;
+                else if (rgb && (cn[0] == 'G' && !cn[1])) rgb[i * EXR_CH + 1] = v;
+                else if (rgb && (cn[0] == 'B' && !cn[1])) rgb[i * EXR_CH + 2] = v;
                 else if (z && (cn[0] == 'Z' && !cn[1])) z[i] = v;
-                else if (nrm && cn[0] == 'N' && cn[1] == 'X') nrm[i * 3] = v;
-                else if (nrm && cn[0] == 'N' && cn[1] == 'Y') nrm[i * 3 + 1] = v;
-                else if (nrm && cn[0] == 'N' && cn[1] == 'Z') nrm[i * 3 + 2] = v;
+                else if (nrm && cn[0] == 'N' && cn[1] == 'X') nrm[i * EXR_CH] = v;
+                else if (nrm && cn[0] == 'N' && cn[1] == 'Y') nrm[i * EXR_CH + 1] = v;
+                else if (nrm && cn[0] == 'N' && cn[1] == 'Z') nrm[i * EXR_CH + 2] = v;
             }
         }
     }
