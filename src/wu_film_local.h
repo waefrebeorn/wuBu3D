@@ -5,6 +5,8 @@
 #ifndef WU_FILM_LOCAL_H
 #define WU_FILM_LOCAL_H
 
+#include "wu_film.h" /* FilmShot/WuCut/WuEvent/WU_EVENT_CAP used by struct WuFilm below */
+
 /* the limiter ceiling, DERIVED from the delivery standard: -2 dBTP is 0.794 linear, not the 0.92 this engine used,
    which sat at -0.72 dBFS and would fail every broadcast and streaming QC gate there is. */
 #define WU_TRUE_PEAK_LINEAR (0.7943282f)
