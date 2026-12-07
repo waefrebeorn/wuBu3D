@@ -146,6 +146,9 @@ static JVal *j_get(const JVal *o, const char *k)
 /* ------------------------------------------------------------------ wav */
 typedef struct { short *pcm; long n; int rate, ch; } Wav;
 
+static uint32_t fs_rd16le(const unsigned char *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8); }
+static uint32_t fs_rd32le(const unsigned char *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+
 static Wav wav_read(const char *path)
 {
     Wav w = { 0, 0, 0, 0 };
@@ -157,12 +160,12 @@ static Wav wav_read(const char *path)
     for (;;) {
         unsigned char c[8];
         if (fread(c, 1, 8, f) != 8) break;
-        uint32_t sz = (uint32_t)c[4] | ((uint32_t)c[5] << 8) | ((uint32_t)c[6] << 16) | ((uint32_t)c[7] << 24);
+        uint32_t sz = fs_rd32le(c + 4);
         if (!memcmp(c, "fmt ", 4)) {
             unsigned char b[16];
             if (fread(b, 1, 16, f) != 16) break;
-            w.ch = (int)(b[2] | (b[3] << 8));
-            w.rate = (int)(b[4] | (b[5] << 8) | (b[6] << 16) | ((uint32_t)b[7] << 24));
+            w.ch = (int)fs_rd16le(b + 2);
+            w.rate = (int)fs_rd32le(b + 4);
             if (sz > 16) fseek(f, (long)(sz - 16), SEEK_CUR);
         } else if (!memcmp(c, "data", 4)) {
             data_off = ftell(f);
