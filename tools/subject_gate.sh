@@ -72,12 +72,13 @@ for bin in $FILMS; do
     out=$(awk -v bin="$bin" -v tol="$TOL" -v per="$PER" '
         $1 == "plan" { s = $2; np[s]++; pf[s, np[s]] = $3; next }
         $1 == "auto" { az[$2] = $6; av[$2] = $3; aw[$2] = $4; au[$2] = $5; nauto++; next }
-        $1 == "vis"  { vw[$2, $3] = $4; vv[$2, $3] = $5; seen[$2] = 1; next }
+        $1 == "vis"  { vw[$2, $3] = $4; vv[$2, $3] = $5; seen[$2] = 1; if ($4 != "X") real[$2] = 1; next }
         END {
             bad = 0; checked = 0; worst = 0.0; near = 0
             for (s in seen) {
                 if (!(s in av)) {
-                    printf("  FAIL %s shot %s: the frames name a body and the solver named none\n", bin, s); bad++; continue
+                    if (real[s]) { printf("  FAIL %s shot %s: the frames name a body and the solver named none\n", bin, s); bad++ }
+                    continue
                 }
                 # the sample the solver scored worst, mapped to the planned frame nearest that progress
                 best = 1; bd = 9
