@@ -355,18 +355,17 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   passed with the defect "restored". The control now forces frac=0.62 with
   have_ask=1 so the measurement loop re-aims every asked shot at the guard size.
   Gate PASS (35 measured, 0 outside tolerance; control fails as required).
-- `subject_gate` PARTIALLY FIXED this sweep: film2 now PASS (0 disagree, worst
-  0.040) after aligning the solver probe's yaw policy with the loop's (bodies
-  keep world authored yaw; lens-turn only under WU_LENS_YAW=1). The probe used
-  to turn each body to its eye unconditionally — film2 shot 6 read B 0.50 in
-  the probe vs 0.32 in the frame. why improved 8 -> 4 disagreements (shots
-  4, 5, 11, 13) after replicating the loop's descent+aim correction and
-  walk-pose/gait treatment in the probe (rf_descent_aim, pose_a override,
-  gait phase/rate/drop) and parsing SUBJECT NOT IN FRAME as a 0.0 reading in
-  the gate. Remaining why deltas cluster at u=1 on walking shots (probe eye
-  after ladder differs from loop final eye ~2 m; look-rotation divergence in
-  the aim/ladder interaction) plus the ayaw1 head-turn not carried in rq.
-  film10 not run to verdict this sweep (render time).
+- `subject_gate` film2 + why PASS this sweep (0 disagree each). Three
+  probe/loop divergences fixed in toon_solve.c's rf_measure: (1) yaw policy
+  (loop keeps world yaw; probe turned bodies to lens unconditionally — film2
+  shot 6: 0.50 vs 0.32); (2) descent+aim correction and walk-pose/gait
+  treatment replicated from solve_camera/toon_stage; (3) camera travel —
+  toon_stage dollies cam+look by the walk vector*u after toon_shot_cam, the
+  probe never did (why shot 13 at u=1: eyes 2.1 m apart, masks 17605 vs 9548 px).
+  Gate also parses SUBJECT NOT IN FRAME as a 0.0 reading and skips insert
+  shots (no solver line by design). film10 not run to verdict this sweep
+  (render time). Remaining known delta: the ayaw1 head-turn interpolation is
+  not carried in rq, so late samples of turning shots can still differ.
 - `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
   frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
   392 shot 5 stages cast and shows none; more beyond the timeout). Same

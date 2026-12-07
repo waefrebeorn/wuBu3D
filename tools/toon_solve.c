@@ -91,6 +91,11 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        solver's had not, so a shot "cleared at 1.00" rendered as SUBJECT NOT IN FRAME. */
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
                   u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
+    /* THE CAMERA TRAVELS WITH THE WALK (toon_stage.c): both arrays shift by the walk vector * u, before
+       solve_camera's descent/aim -- the probe stayed at the shot-start eye while the loop dollied (why
+       shot 13 at u=1: probe eye 2.1 m behind the drawn eye, mask totals 17605 vs 9548). */
+    { float wdx = rq->bx - rq->ax, wdz = rq->bz - rq->az;
+      if (fabsf(wdx) + fabsf(wdz) > 0.15f) { cam[0] += wdx * u; cam[2] += wdz * u; look[0] += wdx * u; look[2] += wdz * u; } }
     rf_descent_aim(rq, cam, look);   /* the loop's descent + aim correction, before the orbit */
     if (az != 0.0f) {
         float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
@@ -230,6 +235,8 @@ static void rf_cam_at(const ToonReframeReq *rq, float az, float cam[3])
     const float sx = 0.5f * (rq->ax + rq->bx), sz = 0.5f * (rq->az + rq->bz);
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
                   0.5f, rq->t0 + 0.5f * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
+    { float wdx = rq->bx - rq->ax, wdz = rq->bz - rq->az;   /* travel at u=0.5, as rf_measure (toon_stage.c) */
+      if (fabsf(wdx) + fabsf(wdz) > 0.15f) { cam[0] += wdx * 0.5f; cam[2] += wdz * 0.5f; look[0] += wdx * 0.5f; look[2] += wdz * 0.5f; } }
     rf_descent_aim(rq, cam, look);   /* same construction as rf_measure, bark eye included */
     const float rx0 = cam[0] - sx, rz0 = cam[2] - sz;
     cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
