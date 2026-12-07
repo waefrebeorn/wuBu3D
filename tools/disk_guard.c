@@ -20,6 +20,8 @@
  *       2 = usage error, 1 = cannot stat the root
  */
 #define _POSIX_C_SOURCE 200809L
+
+#define DG_HUMAN_BUF 32 /* human() output buffers (all call sites) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,7 +175,7 @@ static void log_line(const char *fmt, ...)
     time_t now = time(NULL);
     struct tm tmv;
     gmtime_r(&now, &tmv);
-    char ts[32];
+    char ts[DG_HUMAN_BUF];
     strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tmv);
     fprintf(f, "%s ", ts);
     va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap);
@@ -194,14 +196,14 @@ static int purge_tree(const char *rel)
     int before_files = 0;
     uint64_t before = tree_size(full, &before_files);
     if (before == 0) return 0;
-    char hb[32]; human(before, hb, sizeof hb);
+    char hb[DG_HUMAN_BUF]; human(before, hb, sizeof hb);
     if (g_dry) {
         printf("DRY  would purge %s (%s, %d files)\n", rel, hb, before_files);
         log_line("dry-would-purge path=%s bytes=%llu files=%d", rel, (unsigned long long)before, before_files);
         return 0;
     }
     rm_rf(full, rel);
-    char ha[32]; human(before, ha, sizeof ha);
+    char ha[DG_HUMAN_BUF]; human(before, ha, sizeof ha);
     printf("     purged %s (%s, %d files)\n", rel, ha, before_files);
     log_line("purged path=%s bytes=%llu files=%d", rel, (unsigned long long)before, before_files);
     g_freed += before;
@@ -279,7 +281,7 @@ static void stray_walk(const char *path, const char *rel, int depth)
         if (S_ISDIR(st.st_mode)) { stray_walk(child, crel, depth + 1); continue; }
         if (!S_ISREG(st.st_mode) || !ext_match(e->d_name)) continue;
         if (st.st_size < (1u << 20)) continue;           /* not worth the syscall under 1 MB */
-        char hb[32]; human((uint64_t)st.st_size, hb, sizeof hb);
+        char hb[DG_HUMAN_BUF]; human((uint64_t)st.st_size, hb, sizeof hb);
         if (g_dry) { printf("DRY  would delete stray %s (%s)\n", crel, hb); continue; }
         if (unlink(child) == 0) {
             printf("     stray %s (%s)\n", crel, hb);
@@ -323,7 +325,7 @@ static int keep_renders(int keep)
     for (int i = keep; i < n; ++i) {
         char full[MAXPATH];
         snprintf(full, sizeof full, "%s/%s", dirp, list[i].name);
-        char hb[32]; human(list[i].sz, hb, sizeof hb);
+        char hb[DG_HUMAN_BUF]; human(list[i].sz, hb, sizeof hb);
         if (g_dry) { printf("DRY  would prune render %s (%s)\n", list[i].name, hb); continue; }
         if (unlink(full) == 0) {
             printf("     pruned render %s (%s)\n", list[i].name, hb);
@@ -366,9 +368,9 @@ int main(int argc, char **argv)
 
     Vol v;
     if (vol_read(&v) != 0) { fprintf(stderr, "disk_guard: cannot stat %s: %s\n", g_root, strerror(errno)); return 1; }
-    char hu[32], hf[32];
+    char hu[DG_HUMAN_BUF], hf[DG_HUMAN_BUF];
     human(v.used, hu, sizeof hu); human(v.free, hf, sizeof hf);
-    char ht[32]; human(v.total, ht, sizeof ht);
+    char ht[DG_HUMAN_BUF]; human(v.total, ht, sizeof ht);
     printf("disk_guard: %s used %s of %s (%d%%), free %s\n", g_root, hu, ht, v.pct, hf);
     log_line("check used=%llu free=%llu pct=%d high=%d target=%d hard=%d", (unsigned long long)v.used,
              (unsigned long long)v.free, v.pct, high, target, hard);
@@ -401,8 +403,8 @@ int main(int argc, char **argv)
 
 done:
     if (vol_read(&v) != 0) v.pct = -1;
-    char hfa[32]; human(v.free, hfa, sizeof hfa);
-    char hfr[32]; human(g_freed, hfr, sizeof hfr);
+    char hfa[DG_HUMAN_BUF]; human(v.free, hfa, sizeof hfa);
+    char hfr[DG_HUMAN_BUF]; human(g_freed, hfr, sizeof hfr);
     printf("disk_guard: freed %s, %d files, %llu protected entries skipped; now %d%% used, free %s\n",
            hfr, g_deleted, (unsigned long long)g_skipped, v.pct, hfa);
     log_line("purge-done freed=%llu files=%d skipped_protected=%llu pct_after=%d", (unsigned long long)g_freed,
