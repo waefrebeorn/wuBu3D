@@ -18,6 +18,10 @@
  * film's caption style and blocky cast are. Intentional.
  */
 #include <math.h>
+
+/* ASCII case-fold offset/bit and the word buffer width (decl + bound). */
+#define WV_CASE_BIT 32
+#define WV_WORD_W 32
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -140,10 +144,10 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         while (text[w] && r < VOICE_TEX_MAX) {
             char ch0 = text[w];
             if ((ch0 >= 'a' && ch0 <= 'z') || (ch0 >= 'A' && ch0 <= 'Z')) {
-                char word[32];
+                char word[WV_WORD_W];
                 int n = 0;
-                while (text[w] && n < 31) {
-                    char cc = (char)(text[w] | 32);
+                while (text[w] && n < WV_WORD_W - 1) {
+                    char cc = (char)(text[w] | WV_CASE_BIT);
                     if (cc < 'a' || cc > 'z') break;
                     word[n++] = cc; w++;
                 }
@@ -176,8 +180,8 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
     int np = 0;
     for (int q = 0; q < len && np < 256; ) {
         char a = text[q], b2 = (q + 1 < len) ? text[q + 1] : 0;
-        char A = (a >= 'A' && a <= 'Z') ? (char)(a + 32) : a;
-        char B = (b2 >= 'A' && b2 <= 'Z') ? (char)(b2 + 32) : b2;
+        char A = (a >= 'A' && a <= 'Z') ? (char)(a + WV_CASE_BIT) : a;
+        char B = (b2 >= 'A' && b2 <= 'Z') ? (char)(b2 + WV_CASE_BIT) : b2;
         char o = A;
         int v = -1, used = 1;
         if      (A=='t' && B=='h') { o='h'; used=2; }            /* th -> fricative, one phone */
