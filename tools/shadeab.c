@@ -37,6 +37,7 @@ Usage: shadeab [--n=518400] [--reps=9]
 #define SHAB2_W 540
 #define SHAB2_H 960
 #define SHAB_CH 3 /* RGB stride in the reference-image buffer */
+#define SHAB_EPS_SQ 1e-9f /* squared-length rsqrt guards */
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -123,7 +124,7 @@ int main(int argc, char **argv)
         float t = (float)i / (float)n;
         px[i].wp = v3(0.2f * t, 0.4f + 0.6f * t, -1.0f - 6.0f * t);
         V3 nr = v3(0.3f, 1.0f, 0.2f * t);
-        px[i].nr = vmul(nr, 1.0f / sqrtf(dot3(nr, nr) + 1e-9f));
+        px[i].nr = vmul(nr, 1.0f / sqrtf(dot3(nr, nr) + SHAB_EPS_SQ));
         px[i].z = 4.0f + 8.0f * t;
     }
 
@@ -158,20 +159,20 @@ int main(int argc, char **argv)
                 }
                 case V_SQRT: {
                     V3 vd = vsub(cam.eye, wp);
-                    float sv = sqrtf(dot3(vd, vd) + 1e-9f);
+                    float sv = sqrtf(dot3(vd, vd) + SHAB_EPS_SQ);
                     acc += sv + dot3(nr, vd);
                     break;
                 }
                 case V_DIV: {
                     V3 vd = vsub(cam.eye, wp);
-                    V3 ev = vmul(vd, 1.0f / sqrtf(dot3(vd, vd) + 1e-9f));
+                    V3 ev = vmul(vd, 1.0f / sqrtf(dot3(vd, vd) + SHAB_EPS_SQ));
                     float rim = 1.0f - fabsf(dot3(nr, ev));
                     acc += rim * rim * rim;
                     break;
                 }
                 case V_RSQRT: {
                     V3 vd = vsub(cam.eye, wp);
-                    float ndv = dot3(nr, vd) * rsqrt1(dot3(vd, vd) + 1e-9f);
+                    float ndv = dot3(nr, vd) * rsqrt1(dot3(vd, vd) + SHAB_EPS_SQ);
                     float rim = 1.0f - fabsf(ndv);
                     acc += rim * rim * rim;
                     break;
