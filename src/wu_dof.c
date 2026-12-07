@@ -7,13 +7,14 @@
 #include <string.h>
 
 #define FAR_Z 1e29f
+#define DOF_CH 3 /* RGB stride: pixel copy and blend passes */
 
 /* copy one pixel unchanged (both early-outs in the gather pass) */
 static void dof_copy_px(uint8_t *out, const uint8_t *rgb, int i)
 {
-    out[i * 3] = rgb[i * 3];
-    out[i * 3 + 1] = rgb[i * 3 + 1];
-    out[i * 3 + 2] = rgb[i * 3 + 2];
+    out[i * DOF_CH] = rgb[i * DOF_CH];
+    out[i * DOF_CH + 1] = rgb[i * DOF_CH + 1];
+    out[i * DOF_CH + 2] = rgb[i * DOF_CH + 2];
 }
 
 
@@ -52,7 +53,7 @@ int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
         st->px_frame = (f && f->w > 0 && f->h > 0) ? (long)f->w * (long)f->h : 0;
     }
     if (!f->rgb || !f->zb || f->w <= 0 || f->h <= 0) return 0;
-    int w = f->w, h = f->h, n = w * h * 3;
+    int w = f->w, h = f->h, n = w * h * DOF_CH;
     int levels = p.levels < 1 ? 1 : (p.levels > WU_DOF_LEVELS ? WU_DOF_LEVELS : p.levels);
 
     uint8_t *lvl[WU_DOF_LEVELS] = {0};
@@ -101,8 +102,8 @@ int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
             const uint8_t *a = (li < 0) ? f->rgb : lvl[li];
             const uint8_t *b = lvl[li + 1];
             for (int c = 0; c < 3; ++c) {
-                float va = (float)a[i * 3 + c], vb = (float)b[i * 3 + c];
-                out[i * 3 + c] = (uint8_t)(va + (vb - va) * f2 + 0.5f);
+                float va = (float)a[i * DOF_CH + c], vb = (float)b[i * DOF_CH + c];
+                out[i * DOF_CH + c] = (uint8_t)(va + (vb - va) * f2 + 0.5f);
             }
         }
     }
