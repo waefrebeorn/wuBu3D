@@ -17,6 +17,7 @@
 # exit: 0 shipped, 1 the file is silent/short/absent
 
 set -e
+. "$(dirname "$0")/encode_spec.sh"
 if [ "$1" = "--check" ]; then      # check an existing file, no render: the control path
     OUT="$2"
     VOL=$(ffmpeg -hide_banner -i "$OUT" -af volumedetect -f null /dev/null 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p' | head -1)
@@ -90,12 +91,12 @@ fi
 
 RAW="${OUT%.mp4}_raw.mp4"
 ffmpeg -v error -y -i "$Y4M" -i "$AUDIO" \
-    -c:v libx264 -crf 20 -pix_fmt yuv420p -preset veryfast \
-    -c:a aac -b:a 192k -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
+    -c:v libx264 -crf "$ENC_CRF" -maxrate "$ENC_VMAXRATE" -bufsize "$ENC_VBUFSIZE" -pix_fmt yuv420p -preset veryfast \
+    -c:a aac -b:a "$ENC_AAC" -shortest -t "$(awk -v a="$A" -v b="$B" 'BEGIN{printf "%.3f", (b-a+1)/30}')" \
     "$RAW" || { echo "ship_film: ffmpeg failed"; exit 1; }
 
 if [ "${WU_LOUDNORM:-1}" != "0" ]; then
-    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" -14.7 || { echo "ship_film: master failed"; exit 1; }
+    sh "$(dirname "$0")/master_audio.sh" "$RAW" "$OUT" "$ENC_LUFS" || { echo "ship_film: master failed"; exit 1; }
     rm -f "$RAW"
 else
     mv "$RAW" "$OUT"

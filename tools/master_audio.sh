@@ -38,7 +38,7 @@ ITH=$(get input_thresh "$vals"); OFF=$(get target_offset "$vals")
 encode() {   # $1 = extra static gain in dB, $2 = output path
     ffmpeg -v error -y -i "$IN" -map 0:v -c:v copy -map 0:a \
       -af "loudnorm=I=$I:LRA=3.0:TP=-2.0:measured_I=$II:measured_TP=$ITP:measured_LRA=$ILRA:measured_thresh=$ITH:offset=$OFF:linear=true,volume=$1dB,aresample=192000,alimiter=limit=0.780:level=disabled,aresample=48000" \
-      -c:a aac -b:a 192k -ar 48000 -movflags +faststart "$2"
+      -c:a aac -b:a 256k   # encode_spec.sh ENC_AAC (single delivery spec) -ar 48000 -movflags +faststart "$2"
 }
 
 gain=0

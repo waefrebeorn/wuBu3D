@@ -17,6 +17,7 @@
 #   ./render_film.sh themark --video x.mp4   remux an existing video with the bed (no re-render)
 #   ./render_film.sh themark --no-bed        video only, for a frame check
 set -e
+. "$(dirname "$0")/encode_spec.sh"
 
 FILM="$1"
 [ -n "$FILM" ] || { echo "usage: render_film.sh FILM [--video f.mp4] [--dur s] [--no-bed]" >&2; exit 2; }
@@ -43,7 +44,7 @@ if [ -z "$VIDEO" ]; then
     echo "== render"
     ./"$FILM" "$TMP/${FILM}_r.y4m" "$TMP/${FILM}_cue.wav"
     VIDEO="$TMP/${FILM}_r.mp4"
-    ffmpeg -v error -y -i "$TMP/${FILM}_r.y4m" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p "$VIDEO"
+    ffmpeg -v error -y -i "$TMP/${FILM}_r.y4m" -c:v libx264 -preset veryfast -crf "$ENC_CRF" -maxrate "$ENC_VMAXRATE" -bufsize "$ENC_VBUFSIZE" -pix_fmt yuv420p "$VIDEO"
     rm -f "$TMP/${FILM}_r.y4m"
 fi
 
@@ -64,11 +65,11 @@ echo "== bed: six layers, ${DUR}s, ducked"
 make -s bin/bed_synth >/dev/null 2>&1 || cc -O2 -std=c11 -o bin/bed_synth tools/bed_synth.c -lm
 ./bin/bed_synth "$TMP/${FILM}_bed.wav" "$DUR" 1
 
-echo "== mix + loudnorm"
+echo "== mix + measured master (loudnorm ${ENC_LUFS} LUFS via master_audio.sh, the one delivery chain)"
 ffmpeg -v error -y -i "$VIDEO" -i "$TMP/${FILM}_bed.wav" \
-    -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 160k \
-    -af "loudnorm=I=-14.8:TP=-2.1:LRA=11" -movflags +faststart -shortest \
-    "$OUT_DIR/${FILM}_master.mp4"
+    -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a "$ENC_AAC" -movflags +faststart -shortest \
+    "$TMP/${FILM}_pre.mp4"
+sh "$(dirname "$0")/master_audio.sh" "$TMP/${FILM}_pre.mp4" "$OUT_DIR/${FILM}_master.mp4" "$ENC_LUFS"
 
 LUFS=$(ffmpeg -hide_banner -nostats -i "$OUT_DIR/${FILM}_master.mp4" -af ebur128=framelog=quiet -f null - 2>&1 |
        awk '/^ *I:/ { print $(NF-1), $NF; exit }')
