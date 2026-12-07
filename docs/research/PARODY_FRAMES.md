@@ -173,3 +173,23 @@ occludes it. At the surface the solver reaches contact (thumb curl 0.06 at fd*0.
 measured) but fingertip-over-the-front-edge still does not read with the symmetric
 two-hand cradle — recorded as a measured negative; a one-hand lateral grip pose is the
 remaining step. E1 gate unchanged PASS (paper .506, headline ink .201).
+
+## Batch 8 — one-hand hold pose (2026-12-07)
+
+Research: displaying a flat card one-handed is the lateral/key pinch (taxonomy #16:
+adducted thumb against the index side, thin card) or extension grip (#18: flat piece
+between thumb and finger pads, all five touching).
+
+Built `P_HOLD` (enum append): static insert pose, right arm pitched forward-up, held
+still (the prop carries the beat). Measured traps worth sequestering:
+- `cast_joint_centroid` AND `cast_joint_now` both report bind-pose positions for arm
+  joints (identical at pitch −0.95/−1.30/−1.90) — the drawn sleeve follows the
+  `arm_pitch` drives, so FK prints cannot locate the drawn hand; measure by eye + gate.
+- The rig overlay snaps dots to the visible surface (zb−0.03), so overlay spheres over
+  the poster never proved the hand was in front of it.
+- Drawn hand lands at waist height (world y≈0.92 at pa): the card staging lowered to
+  pa + fd*0.09, y+0.90 so its bottom edge rests at the fingers, front face behind the
+  fingertip reach. Fingers behind the card is the lateral grip's correct anatomy from
+  the front; thumb-over-front still does not read at insert scale (measured negative,
+  unchanged). E1 framing now headline+portrait full, reward cropped at the bottom edge
+  exactly as the ref crops its own lower text. Gate: paper .680, headline ink .070.

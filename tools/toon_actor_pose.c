@@ -119,6 +119,20 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         a->arm_pitch_r = -1.30f * k;  a->arm_yaw_r = -0.22f * k;
         cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
+    } else if (pose == P_HOLD) {
+        /* ONE HAND UP HOLDING A FLAT CARD (extension/lateral grip: thumb opposed on the front
+           face, fingers behind). Static by design — this pose exists for insert shots where the
+           prop, not the gesture, carries the beat, so no oscillation. The right arm pitches
+           forward-up to chest-face height; the hand lands in front of the torso front surface,
+           which is where the poster staging puts the card (toon_props, measured). */
+        cast_joint_rotate(a->c, a->spine, 0.03f, -0.02f);
+        cast_joint_rotate(a->c, a->head, 0.04f, 0.01f);
+        cast_joint_rotate(a->c, a->arm_l, 0.05f * sway, -0.12f);
+        cast_joint_rotate(a->c, a->arm_r, -0.10f, -1.30f);
+        a->arm_pitch_l = -0.12f;
+        a->arm_pitch_r = -1.30f; a->arm_yaw_r = -0.10f;
+        cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
+        cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
     } else if (pose == P_CARRY) {
         /* BOTH ARMS FORWARD AND UNDER, hands toward the centreline: the cradle a carried dog (or any
            carried thing) rests in — chest support and hindquarter support, the dog's spine level. The

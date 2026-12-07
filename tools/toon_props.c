@@ -57,7 +57,7 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
         const float sA = x->A ? x->A->s : 1.0f;
         grasp_add(&(GraspCollider){ GRASP_BOX,
-            v3(x->pa.x + fx * 0.14f * sA, x->pa.y + 1.12f * sA, x->pa.z + fz * 0.14f * sA),
+            v3(x->pa.x + fx * 0.09f * sA, x->pa.y + 0.90f * sA, x->pa.z + fz * 0.09f * sA),
             v3(0.22f * sA, 0.29f * sA, 0.012f * sA), 0, 0, x->ayaw });
     }
     /* THE KEYBOARD (film_keyboard): the lead's mark is ON the board, so his ground rises by the
@@ -239,7 +239,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (poster_on > 0.5f) {
             float sA = x->A ? x->A->s : 1.0f;
             V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
-            V3 pp2 = v3(x->pa.x + fd.x * 0.14f * sA, x->pa.y + 1.12f * sA, x->pa.z + fd.z * 0.14f * sA);
+            V3 pp2 = v3(x->pa.x + fd.x * 0.09f * sA, x->pa.y + 0.90f * sA, x->pa.z + fd.z * 0.09f * sA);
             if (getenv("WU_POSTERDBG")) { float sx2, sy2, sz2; cam_project(&x->c, cam_view(&x->c, pp2), &sx2, &sy2, &sz2); fprintf(stderr, "posterdbg pp2 %.2f %.2f %.2f proj %.1f %.1f z %.2f eye %.2f %.2f %.2f\n", pp2.x, pp2.y, pp2.z, sx2, sy2, sz2, x->c.eye.x, x->c.eye.y, x->c.eye.z); }
             film_gag_poster(x->f, &x->c, pp2, x->ayaw);
         }
@@ -272,6 +272,12 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                 else
                     cast_joint_now(who[a]->c, i, &lp);   /* soles (15/16) are code-added bones: FK point is the shoe */
                 jp[i] = m4_point(xf, lp);
+                if (getenv("WU_RIGDBG") && a == 0 && (i == 8 || i == 5)) {
+                    V3 fn = v3(0, 0, 0);
+                    cast_joint_now(who[a]->c, i, &fn);
+                    V3 fw = m4_point(xf, fn);
+                    fprintf(stderr, "rigfk j%d now-world %.2f %.2f %.2f (centroid %.2f %.2f %.2f)\n", i, fw.x, fw.y, fw.z, jp[i].x, jp[i].y, jp[i].z);
+                }
                 if (getenv("WU_RIGDBG") && a == 0)
                     fprintf(stderr, "rigdbg j%d %s world %.2f %.2f %.2f\n", i,
                             cast_joint_name(who[a]->c, i) ? cast_joint_name(who[a]->c, i) : "?", jp[i].x, jp[i].y, jp[i].z);

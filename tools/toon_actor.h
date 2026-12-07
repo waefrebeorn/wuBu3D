@@ -40,7 +40,7 @@ typedef struct {
     int       knee_l, knee_r, ankle_l, ankle_r, elbow_l, elbow_r;   /* named-joint ids (classify in toon_actor.c) */
 } Actor;
 
-enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN, P_CARRY };
+enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN, P_CARRY, P_HOLD };
 
 Actor *toon_actor_new(const CastLook *look, float scale);
 /* Release the actor, its two meshes and its rigged body. */
