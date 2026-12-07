@@ -218,8 +218,9 @@ void toon_look_pair(Actor *a, V3 pa, float ayaw, Actor *b, V3 pb, float byaw)
         float dx = other.x - self.x, dz = other.z - self.z;
         if (dx * dx + dz * dz < 0.25f) continue;      /* under half a metre apart there is nothing to look at */
         float want = atan2f(dx, dz) - body;
-        while (want > 3.14159265f) want -= 6.2831853f;
-        while (want < -3.14159265f) want += 6.2831853f;
+        const float pi = 3.14159265f, tau = 6.2831853f; /* wrap pair: bound and step */
+        while (want > pi) want -= tau;
+        while (want < -pi) want += tau;
         if (fabsf(want) > 1.6f) continue;
         float amt = 0.55f * want;
         if (amt > 0.55f) amt = 0.55f;

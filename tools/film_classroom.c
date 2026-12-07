@@ -25,6 +25,7 @@
 #define CR_Z0 2.5f     /* near wall behind the camera */
 #define CR_Z1 -9.0f    /* board wall */
 #define CR_BOARD_Z -8.90f
+#define CR_TAUF 6.2831853f /* full circle: clock hand angles */
 /* Tile sizes and shared construction constants (values unchanged): each wall tile's pixel
    dimensions, the clock's centre/radius reference, the rbox corner radius used by every
    shell/desk box, and the RGB channel stride. */
@@ -158,8 +159,8 @@ static void cr_init(void)
         cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, x0, y0, x1, y1, 44, 44, 50, 2);
     }
     {
-        float ha = (9.0f + 5.0f / 60.0f) / 12.0f * 6.2831853f;   /* hour hand */
-        float ma = 5.0f / 60.0f * 6.2831853f;                    /* minute hand */
+        float ha = (9.0f + 5.0f / 60.0f) / 12.0f * CR_TAUF;   /* hour hand */
+        float ma = 5.0f / 60.0f * CR_TAUF;                    /* minute hand */
         cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C + sinf(ha) * 58.0f, CR_CLOCK_C - cosf(ha) * 58.0f, 44, 44, 50, 4);
         cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C + sinf(ma) * 88.0f, CR_CLOCK_C - cosf(ma) * 88.0f, 44, 44, 50, 3);
         cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C, 168, 44, 38, 5);
