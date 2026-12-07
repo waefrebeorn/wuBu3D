@@ -381,7 +381,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     plate_quad(f, cam, s, v3(3.11f, 2.895f, -2.02f), 2.32f, 0.59f);
 
     /* a traffic light, because a street without one reads as a car park */
-    V3 tl_post[4] = { v3(3.72f, 0.0f, -1.95f), v3(3.82f, 0.0f, -1.95f), v3(3.82f, 3.05f, -1.95f), v3(3.72f, 3.05f, -1.95f) };
+    const float tl_z = -1.95f; /* traffic-light post plane */
+    V3 tl_post[4] = { v3(3.72f, 0.0f, tl_z), v3(3.82f, 0.0f, tl_z), v3(3.82f, 3.05f, tl_z), v3(3.72f, 3.05f, tl_z) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_post, v3(0, 0, 1), (const float[3]){ 0.22f, 0.23f, 0.24f }, 1, 0, 0, 0.2f, 1.0f);
     V3 tl_head[4] = { v3(3.62f, 2.72f, -1.93f), v3(3.94f, 2.72f, -1.93f), v3(3.94f, 3.22f, -1.93f), v3(3.62f, 3.22f, -1.93f) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_head, v3(0, 0, 1), (const float[3]){ 0.12f, 0.13f, 0.14f }, 1, 0, 0, 0.2f, 0.3f);
@@ -393,20 +394,21 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        frame — a flat card only works from straight on. */
     const float cream[3] = { 0.86f, 0.82f, 0.70f };
     const float steel[3] = { 0.55f, 0.57f, 0.60f };
+    const float stand_x = -1.95f; /* stand/shopfront centre plane */
     if (g_stand_on) {
-    film_street_box_quads(f, cam, &s->wall_tex, v3(-1.95f, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
     /* THE CANOPY WAS AT 1.24 m. That is chest height on a standing figure, so the yellow stripe hung across the actor's
        face from any camera between it and the subject, and it filled the lens when the derived framing pulled the eye to
        z = -0.04 (inside the canopy's own box). A canopy is a roof: 2.15 m clears a 2.11 m figure with 4 cm to spare, and
        the posts grow to reach it. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.95f, 2.15f, -0.74f), v3(1.78f, 0.09f, 0.98f), yellow, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.95f, 2.06f, -0.74f), v3(1.62f, 0.12f, 0.86f), white, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.15f, -0.74f), v3(1.78f, 0.09f, 0.98f), yellow, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.06f, -0.74f), v3(1.62f, 0.12f, 0.86f), white, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, 1.08f, -1.02f), v3(0.07f, 1.98f, 0.07f), steel, 1);
     film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, 1.08f, -1.02f), v3(0.07f, 1.98f, 0.07f), steel, 1);
     {
         /* wound so the face turns toward +z. Drawn the other way round, a two-sided quad shows its texture
            MIRRORED — the first cut shipped a stand whose sign read "WNIAM 21" from every camera. */
-        plate_quad(f, cam, s, v3(-1.95f, 0.95f, -0.455f), 1.20f, 0.30f);
+        plate_quad(f, cam, s, v3(stand_x, 0.95f, -0.455f), 1.20f, 0.30f);
     }
     }
 
