@@ -4,6 +4,13 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+/* Sampler constants (values unchanged): the 8.8 fixed-point weight range and the
+   footprint->tap-count thresholds shared by tex_sample_avg and the rasterisers. */
+#define TEX_FP_W    256      /* fixed-point weight max (8.8 weights) */
+#define TEX_FP_WF   256.0f
+#define TEX_TAP_HI  3.0f     /* footprint above this: 4 taps */
+#define TEX_TAP_LO  1.7f     /* footprint above this: 3 taps (else 2) */
+
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
 static int pick_x_px = -1, pick_y_px = -1;
 /* THE PICK PIXEL, ONCE. wu_raster.c had its own copy of this parser for the mesh path, which dupcheck scored as an
@@ -53,16 +60,16 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
        multiplies and the twelve float->int conversions here were producing a value with eight bits of meaning from a
        path carrying twenty-four. Eight-bit weights and a 32-bit accumulator are exact for 0..255 inputs (worst case
        255*256*256 = 16.7M, well inside int), and the single division happens once at the end. */
-    int fx = (int)((x - (float)x0) * 256.0f + 0.5f);
-    int fy = (int)((y - (float)y0) * 256.0f + 0.5f);
+    int fx = (int)((x - (float)x0) * TEX_FP_WF + 0.5f);
+    int fy = (int)((y - (float)y0) * TEX_FP_WF + 0.5f);
     /* ONE STATEMENT PER LINE. These two were written as `if (a) x; if (b) y;` on a single line each, which is what it does --
        but -Wall -Wextra reads the second `if` as misleadingly indented, as though it were guarded by the first, and the README
        claims a warning-free build. Same instructions, one per line. */
     if (fx < 0) fx = 0;
-    if (fx > 256) fx = 256;
+    if (fx > TEX_FP_W) fx = TEX_FP_W;
     if (fy < 0) fy = 0;
-    if (fy > 256) fy = 256;
-    const int ix = 256 - fx, iy = 256 - fy;
+    if (fy > TEX_FP_W) fy = TEX_FP_W;
+    const int ix = TEX_FP_W - fx, iy = TEX_FP_W - fy;
     const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * 3u;
     const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * 3u;
     for (int k = 0; k < 3; ++k) {
@@ -81,7 +88,7 @@ int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3]
        one texel per tap, which averages a 4-texel box no matter how large the footprint is -- the blur never reached the
        area that aliased, and the render came back byte-identical. The step has to span the footprint. */
     if (footprint <= 1.0f) return tex_sample(t, u, v, out);
-    int taps = footprint > 3.0f ? 4 : footprint > 1.7f ? 3 : 2;
+    int taps = footprint > TEX_TAP_HI ? 4 : footprint > TEX_TAP_LO ? 3 : 2;
     float stepu = footprint / (float)t->w, stepv = footprint / (float)t->h;
     float acc[3] = { 0, 0, 0 }, s[3];
     float u0 = u - 0.5f * stepu * (float)(taps - 1) / (float)taps;
@@ -284,7 +291,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                 }
                 float fp = du > dv ? du : dv;
                 fp_row = fp;
-                taps_row = fp > 3.0f ? 4 : fp > 1.7f ? 3 : fp > 0.9f ? 2 : 1;
+                taps_row = fp > TEX_TAP_HI ? 4 : fp > TEX_TAP_LO ? 3 : fp > 0.9f ? 2 : 1;
                 if (getenv("WU_TEXFILT_DEBUG") && (y % 40) == 0)
                     fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row);
             }
