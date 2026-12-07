@@ -1,6 +1,13 @@
 /* wu_lut implementation: one trilinear sampler, used by both the float and the frame entry points. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_lut.h"
+
+/* Return codes and the 8-bit edge scale (values unchanged). */
+#define LUT_ERR_ARG   (-1) /* invalid argument / unallocated LUT */
+#define LUT_ERR_IO    (-2) /* allocation or file-open failure */
+#define LUT_ERR_SIZE  (-3) /* .cube LUT_3D_SIZE missing or < 2 */
+#define LUT_ERR_SHORT (-4) /* .cube data ended before size^3 entries */
+#define LUT_CHMAX     255.0f
 #include "wu_num.h"
 
 #include <string.h>
@@ -8,10 +15,10 @@
 
 int lut_alloc(Lut3D *l, int size)
 {
-    if (!l || size < 2) return -1;
+    if (!l || size < 2) return LUT_ERR_ARG;
     size_t n = (size_t)size * size * size * 3;
     l->tab = (float *)malloc(n * sizeof(float));
-    if (!l->tab) { l->size = 0; return -2; }
+    if (!l->tab) { l->size = 0; return LUT_ERR_IO; }
     l->size = size;
     return 0;
 }
@@ -26,7 +33,7 @@ void lut_free(Lut3D *l)
 
 int lut_identity(Lut3D *l)
 {
-    if (!l || !l->tab || l->size < 2) return -1;
+    if (!l || !l->tab || l->size < 2) return LUT_ERR_ARG;
     int size = l->size;
     float maxi = (float)(size - 1);
     for (int b = 0; b < size; ++b)
@@ -44,7 +51,7 @@ int lut_identity(Lut3D *l)
    Not a film emulation — it is the plumbing a measured look plugs into. */
 int lut_from_curve(Lut3D *l, float contrast, float lift, float gamma)
 {
-    if (!l || !l->tab || l->size < 2) return -1;
+    if (!l || !l->tab || l->size < 2) return LUT_ERR_ARG;
     int size = l->size;
     float maxi = (float)(size - 1);
     float g = gamma > 0.01f ? gamma : 1.0f;
@@ -66,7 +73,7 @@ int lut_from_curve(Lut3D *l, float contrast, float lift, float gamma)
 /* The one sampler. Everything else in this file calls it. */
 int lut_apply(const Lut3D *l, float *rgb, int n, float strength)
 {
-    if (!l || !l->tab || l->size < 2 || !rgb || n < 1) return -1;
+    if (!l || !l->tab || l->size < 2 || !rgb || n < 1) return LUT_ERR_ARG;
     const float *tab = l->tab;
     int size = l->size;
     float s = wu_clamp01(strength);
@@ -98,24 +105,24 @@ int lut_apply(const Lut3D *l, float *rgb, int n, float strength)
 /* The engine writes 8-bit frames: convert at the edge, sample, convert back. */
 int lut_apply_frame(const Lut3D *l, Frame *f, float strength)
 {
-    if (!l || !f || !f->rgb || f->w <= 0 || f->h <= 0) return -1;
+    if (!l || !f || !f->rgb || f->w <= 0 || f->h <= 0) return LUT_ERR_ARG;
     int n = f->w * f->h;
     float *buf = (float *)malloc((size_t)n * 3 * sizeof(float));
-    if (!buf) return -2;
-    for (int i = 0; i < n * 3; ++i) buf[i] = (float)f->rgb[i] * (1.0f / 255.0f);
+    if (!buf) return LUT_ERR_IO;
+    for (int i = 0; i < n * 3; ++i) buf[i] = (float)f->rgb[i] * (1.0f / LUT_CHMAX);
     int rc = lut_apply(l, buf, n, strength);
     if (rc == 0)
         for (int i = 0; i < n * 3; ++i)
-            f->rgb[i] = (uint8_t)(wu_clamp01(buf[i]) * 255.0f + 0.5f);
+            f->rgb[i] = (uint8_t)(wu_clamp01(buf[i]) * LUT_CHMAX + 0.5f);
     free(buf);
     return rc;
 }
 
 int lut_write_cube(const Lut3D *l, const char *path)
 {
-    if (!l || !l->tab || l->size < 2 || !path) return -1;
+    if (!l || !l->tab || l->size < 2 || !path) return LUT_ERR_ARG;
     FILE *f = fopen(path, "w");
-    if (!f) return -2;
+    if (!f) return LUT_ERR_IO;
     fprintf(f, "TITLE \"wu3d\"\nLUT_3D_SIZE %d\n", l->size);
     for (int b = 0; b < l->size; ++b)
         for (int g = 0; g < l->size; ++g)
@@ -130,9 +137,9 @@ int lut_write_cube(const Lut3D *l, const char *path)
 /* Reads back exactly the format above, so a look can round-trip through disk without drifting. */
 int lut_read_cube(Lut3D *l, const char *path)
 {
-    if (!l || !path) return -1;
+    if (!l || !path) return LUT_ERR_ARG;
     FILE *f = fopen(path, "r");
-    if (!f) return -2;
+    if (!f) return LUT_ERR_IO;
     char line[256];
     int size = -1;
     while (fgets(line, sizeof(line), f)) {
@@ -141,8 +148,8 @@ int lut_read_cube(Lut3D *l, const char *path)
             break;
         }
     }
-    if (size < 2) { fclose(f); return -3; }
-    if (lut_alloc(l, size) != 0) { fclose(f); return -2; }
+    if (size < 2) { fclose(f); return LUT_ERR_SIZE; }
+    if (lut_alloc(l, size) != 0) { fclose(f); return LUT_ERR_IO; }
     int n = size * size * size, got = 0;
     while (got < n && fgets(line, sizeof(line), f)) {
         float a, b, c;
@@ -152,7 +159,7 @@ int lut_read_cube(Lut3D *l, const char *path)
         l->tab[got * 3 + 2] = c;
         got++;
     }
-    if (got < n) { fclose(f); lut_free(l); return -4; }
+    if (got < n) { fclose(f); lut_free(l); return LUT_ERR_SHORT; }
     fclose(f);
     return 0;
 }
