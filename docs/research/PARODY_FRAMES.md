@@ -56,7 +56,7 @@ margin; a camera-solver change that reframes a shot fails the gate.
 | # | Archetype | Reference | Our device | Verdict (by eye vs true ref frame) |
 |---|---|---|---|---|
 | B1 | Inverted falling figure | ~16.37 s (frame 491), tumbling against white | `roll=165` insert | **PASS** — whole frame inverted, head-down figure |
-| B2 | Corridor charge, telephoto stack | ~40.7 s, faces stacked charging the lens | far lens (fov 24 at 12 m) + `crowd=48` ranks behind walker (P_WALK toward camera); batch 5 surge | **PASS with note** — stacked ranks + surging advance (0.45–0.70 m/s, debug depths 1.00→0.60 at local 0.9 s); massing figures still stand (no walk-cycle legs — cast gap, not placement) |
+| B2 | Corridor charge, telephoto stack | ~40.7 s, faces stacked charging the lens | far lens (fov 24 at 12 m) + `crowd=48` ranks behind walker (P_WALK toward camera); batch 5 surge, batch 9 walk cycle | **PASS** — stacked ranks surge and walk (0.45–0.70 m/s, phase-matched stride; debug wph verified charged vs static) |
 | B3 | Elevated ranks from behind | ~29.1 s (frame 873), fortress ranks over-the-shoulder | `crowd=64`, elevated wide | **PASS** — ranks recede in ordered lines under the lens |
 | B4 | Underwater bubble-helmet scream | ~35.1 s (frame 1054), screaming faces in bubbles | `uw=1` + head solve ECU + bubble stream | **PARTIAL** — uw murk + bubbles + ECU compose ✓; no helmet dome, no scream expression (cast/prop gaps) |
 | B5 | Dangling fur-trim boots | ~5.3 s (frame 158), legs only toes-down over grass | insert low lens on legs | **PARTIAL** — legs-only crop ✓; planted not dangling, white shoes not fur-cuff boots |
@@ -135,6 +135,22 @@ midground car by shot end. B2 verdict upgraded PARTIAL → **PASS with note**: t
 reads; the crowd still stands (massing figures have sway/breathing, no walk-cycle legs —
 a cast-level gap, not a placement one). `crowd_gate` still passes (its renders sit early
 in their shots).
+
+## Batch 9 — crowd walk cycle (2026-12-07, B2 note resolved)
+
+Research: comfortable gait cycle ≈1.03 s, 117 steps/min, stride 70–82 cm (Murray et al.
+via VA gait monograph); cadence scales with speed (94 steps/min slow → 127 fast, children
+gait study). The massing figures' leg boxes already support a phase (`walk_ph`: ±0.17 m
+alternating offset = a drawn 0.68 m stride); they were called with phase 0.
+
+Wired: each surging figure's phase now runs at its own surge speed (ω = 2πv/0.68, so feet
+match ground speed instead of skating), hash-offset per figure; arms counter-swing in
+antiphase inside `npc_at` (zero effect when standing, so static figures are unchanged).
+Static/queue figures keep phase 0. Verified numerically (debug print): charged wph
+2.08/5.61/9.17 at spd .45/.57/.69 vs static 0.00/0.00/0.00. Honest limit: at crowd
+distance the fore-aft swing foreshortens in front/elevated stills — it reads in motion,
+not in single frames (same class as the batch-5 surge). B2 note resolved: the ranks now
+walk their charge.
 
 ## Batch 6 — held-poster insert (2026-12-07)
 

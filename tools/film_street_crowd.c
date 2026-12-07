@@ -124,13 +124,14 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        and the counter hid the only part that would have broken the silhouette. 88% of the shirt is one value step down --
        it does not read as a different garment, it reads as a limb that turns the corner. */
     const float sleeve[3] = { shirt[0] * 0.88f, shirt[1] * 0.88f, shirt[2] * 0.88f };
-    NP(-0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
+    NP(-0.355f, 1.19f, -sw * 0.55f, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
                                                                     39 cm clear of the body on each side, so every citizen read as a
                                                                     torso with two sticks hanging in the air beside it. 0.355 is the
-                                                                    torso's half-width plus half an arm. */
-    NP( 0.355f, 1.19f, 0.0f, 0.14f, 0.50f, 0.19f, sleeve);
-    NP(-0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);           /* hands */
-    NP( 0.355f, 0.90f, 0.0f, 0.13f, 0.13f, 0.17f, skin);
+                                                                    torso's half-width plus half an arm. Arm boxes counter-swing
+                                                                    against the legs (antiphase, batch 9) — zero when standing. */
+    NP( 0.355f, 1.19f,  sw * 0.55f, 0.14f, 0.50f, 0.19f, sleeve);
+    NP(-0.355f, 0.90f, -sw * 0.55f, 0.13f, 0.13f, 0.17f, skin);           /* hands */
+    NP( 0.355f, 0.90f,  sw * 0.55f, 0.13f, 0.13f, 0.17f, skin);
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
     NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
     /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
@@ -342,9 +343,10 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            (hash-jittered), capped at 2.4 m of travel so a long shot does not empty the ranks into
            the lens. Queue mode (side_axis) stays static: the line shuffles, it does not charge.
            WU_CROWD_STATIC=1 freezes it for measurement renders. */
+        float fig_spd = 0.0f;   /* this figure's surge speed (batch 9: drives its walk phase below) */
         if (!side_axis && tm > 0.0f && !(getenv("WU_CROWD_STATIC") && getenv("WU_CROWD_STATIC")[0] == '1')) {
-            const float spd = 0.45f + 0.25f * (float)((h >> 10) & 63) / 63.0f;
-            float adv = tm * spd;
+            fig_spd = 0.45f + 0.25f * (float)((h >> 10) & 63) / 63.0f;
+            float adv = tm * fig_spd;
             if (adv > 2.4f) adv = 2.4f;
             depth -= adv;
         }
@@ -385,7 +387,12 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
             V3 pv = cam_view(cam, p);
             if (pv.z < 0.9f) { g_npc_s = 1.0f; continue; }
         }
-        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
+        /* WALK CYCLE (batch 9): a surging figure walks — phase rate matched to its own surge
+           speed so feet do not skate: stride length 0.68 m (research: 70-82 cm at comfortable
+           speed; the 0.17 m leg offset draws a 0.68 m stride), phase = 2*pi*v/0.68 * tm.
+           Static/queue figures keep phase 0 (standing). Per-figure hash phase offsets the ranks. */
+        const float wph = fig_spd > 0.0f ? (tm * fig_spd * 9.24f + (float)((h >> 8) & 255) / 255.0f * 6.28318f) : 0.0f;
+        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, wph);
         g_npc_s = 1.0f;
         { float u = 0, v = 0, zz = 0;
           /* cam_project takes a VIEW-SPACE point -- every other caller wraps with cam_view(). Handed a world point it returns
@@ -393,8 +400,8 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
              standing in shot. */
           cam_project(cam, cam_view(cam, v3(p.x, gy + 0.9f, p.z)), &u, &v, &zz);
           if (getenv("WU_CROWD_DEBUG") && i < 3)
-              fprintf(stderr, "  fig %d lat %.2f depth %.2f -> u %.3f v %.3f z %.2f\n", i, (double)lat, (double)depth,
-                      (double)u, (double)v, (double)zz);
+              fprintf(stderr, "  fig %d lat %.2f depth %.2f wph %.2f spd %.2f -> u %.3f v %.3f z %.2f\n", i, (double)lat, (double)depth,
+                      (double)wph, (double)fig_spd, (double)u, (double)v, (double)zz);
           /* cam_project's u,v are NORMALISED (about -1..1), not pixels: a counter written against cam->w reported 0 of 20
              on a frame where nine figures were plainly standing in shot. */
           if (zz > 0.1f && u >= 0.0f && u < (float)cam->w && v >= 0.0f && v < (float)cam->h) in_frame++; }
