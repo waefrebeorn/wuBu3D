@@ -16,6 +16,9 @@ real TTS wav by the Python that generated this script. A mouth that never closes
 the failure mode; the envelope is measured, so it does both.
 */
 #include "../src/wu_render.h"
+
+/* Caption onset lag after the line start (value unchanged; measured on the caption track). */
+#define TOON_CAP_ONSET 0.20f
 #include "../src/wu_film.h"
 #include "../src/wu_light.h"
 #include "../src/wu_frame.h"
@@ -205,9 +208,10 @@ int main(int argc, char **argv)
            for as long as the beat plays and the mouth has something to follow for the whole line. */
         {
             float cend = (i + 1 < TOON_CAPTION_N) ? TOON_CAPTION[i + 1].t0 : film_duration(fl);
-            float cdur = cend - (TOON_CAPTION[i].t0 + 0.20f);
+            float cstart = TOON_CAPTION[i].t0 + TOON_CAP_ONSET;
+            float cdur = cend - cstart;
             if (cdur < 0.10f) cdur = TOON_CAPTION[i].t1 - TOON_CAPTION[i].t0;
-            film_caption(fl, TOON_CAPTION[i].text, TOON_CAPTION[i].t0 + 0.20f, cdur);
+            film_caption(fl, TOON_CAPTION[i].text, cstart, cdur);
         }
     /* ONE WORD PER SHOT (WU_LABELS=1). Reference 14 -- the only reference that is also a low-poly 3D character film --
        carries 48 captions for 48 shots, one word each, changing on the cut, mean 1.43 s. Ours carries 9 captions for 15
