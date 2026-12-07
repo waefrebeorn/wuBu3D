@@ -13,6 +13,8 @@
 #include <time.h>
 
 #define AOFAR 1e29f
+#define AO_ZLO -5.0f /* test-room z bounds, shared by floor and wall hit tests */
+#define AO_ZHI 12.0f
 
 static void build_corner(Frame *f, Cam *cam, float wall_x)
 {
@@ -30,13 +32,13 @@ static void build_corner(Frame *f, Cam *cam, float wall_x)
             if (d.y < -1e-6f) {
                 float t = -cam->eye.y / d.y;
                 V3 q = vadd(cam->eye, vmul(d, t));
-                if (q.x > -9.0f && q.x < 9.0f && q.z > -5.0f && q.z < 12.0f) { best = t; p = q; n = v3(0, 1, 0); hit = 1; }
+                if (q.x > -9.0f && q.x < 9.0f && q.z > AO_ZLO && q.z < AO_ZHI) { best = t; p = q; n = v3(0, 1, 0); hit = 1; }
             }
             float dx = wall_x - cam->eye.x;
             if (fabsf(d.x) > 1e-6f && dx / d.x > 0.0f) {
                 float t = dx / d.x;
                 V3 q = vadd(cam->eye, vmul(d, t));
-                if (t < best && q.y > 0.0f && q.y < 9.0f && q.z > -5.0f && q.z < 12.0f) { best = t; p = q; n = v3(-1, 0, 0); hit = 1; }
+                if (t < best && q.y > 0.0f && q.y < 9.0f && q.z > AO_ZLO && q.z < AO_ZHI) { best = t; p = q; n = v3(-1, 0, 0); hit = 1; }
             }
             f->rgb[i * 3] = f->rgb[i * 3 + 1] = f->rgb[i * 3 + 2] = 200;
             if (hit) {
