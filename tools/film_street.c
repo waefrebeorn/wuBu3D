@@ -188,7 +188,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* A BALLAST TEXTURE OF ITS OWN. The set's floor tile is 16x16 and shared with every interior, so the bed was
            carrying a room floor stretched over 32 m -- smooth, and no repeat value can add detail a 16-texel source does
            not contain. 64x64 of deterministic stone grain costs 12 KB and gives the ground something to show. */
-        static uint8_t bp[64 * 64 * 3];
+        static uint8_t bp[64 * 64 * FS_BP_CH];
         static int bp_built = 0;
         if (!bp_built) {
             for (int by = 0; by < 64; ++by)
@@ -227,9 +227,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        map or the tiles. Until the sampler gets a mip pyramid, the ground carries large soft blotches
                        instead of stones: nothing above the pixel scale, nothing to alias. */
                     int v = (int)(h & 31u) - 16;
-                    bp[i2 * 3 + 0] = (uint8_t)(104 + v);
-                    bp[i2 * 3 + 1] = (uint8_t)(108 + v);
-                    bp[i2 * 3 + 2] = (uint8_t)(118 + v);
+                    bp[i2 * FS_BP_CH + 0] = (uint8_t)(104 + v);
+                    bp[i2 * FS_BP_CH + 1] = (uint8_t)(108 + v);
+                    bp[i2 * FS_BP_CH + 2] = (uint8_t)(118 + v);
                 }
             bp_built = 1;
         }
