@@ -370,8 +370,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 }
             }
             /* luggage: two cases and a bag, at the foot of the board */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, 2.16f), v3(0.52f, 0.38f, 0.26f), FS_CASE1_TINT, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, 2.16f), v3(0.42f, 0.28f, 0.22f), FS_CASE2_TINT, 1);
+            const float case_z = 2.16f; /* luggage row plane */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, case_z), v3(0.52f, 0.38f, 0.26f), FS_CASE1_TINT, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, case_z), v3(0.42f, 0.28f, 0.22f), FS_CASE2_TINT, 1);
             film_street_box_quads(f, cam, &s->wall_tex, v3(-2.05f, 0.16f, 2.06f), v3(0.34f, 0.32f, 0.28f), FS_BAG_TINT, 1);
             /* THE FENCE WAS IN FRONT OF THE CAST. It sat at z 1.34 while every mark stands at z 1.55, and the lens works
                from the platform side, so the rail crossed the actor at hip height and cut his legs off in every shot of the
