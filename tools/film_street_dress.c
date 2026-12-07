@@ -177,25 +177,28 @@ static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
            8x8 radial ramp instead: full at the centre, squared off to nothing at the rim, so the ellipse it projects is soft
            at its edge from any camera height. The lens is a small bright core and the halo is the same texture at a quarter
            of the gain over a wider quad, which is what a sodium lamp does to wet air. */
-        static uint8_t radial[64];
+        enum { RAD_N = 8 }; /* radial falloff texels per side */
+        static uint8_t radial[RAD_N * RAD_N];
         if (!radial[0]) {
-            for (int j = 0; j < 8; ++j)
-                for (int i = 0; i < 8; ++i) {
+            for (int j = 0; j < RAD_N; ++j)
+                for (int i = 0; i < RAD_N; ++i) {
                     float dx = ((float)i - 3.5f) / 3.5f, dy = ((float)j - 3.5f) / 3.5f;
                     float rr = sqrtf(dx * dx + dy * dy);
                     float vv = 1.0f - rr;
                     if (vv < 0.0f) vv = 0.0f;
                     vv *= vv;
-                    radial[j * 8 + i] = (uint8_t)(255.0f * vv);
+                    radial[j * RAD_N + i] = (uint8_t)(255.0f * vv);
                 }
         }
-        Tex wt = { radial, 8, 8 };
-        V3 lens[4] = { v3(x - 0.22f, 3.985f, z + 0.40f), v3(x + 0.22f, 3.985f, z + 0.40f),
-                       v3(x + 0.22f, 3.985f, z + 1.04f), v3(x - 0.22f, 3.985f, z + 1.04f) };
+        Tex wt = { radial, RAD_N, RAD_N };
+        const float lens_y = 3.985f;
+        V3 lens[4] = { v3(x - 0.22f, lens_y, z + 0.40f), v3(x + 0.22f, lens_y, z + 0.40f),
+                       v3(x + 0.22f, lens_y, z + 1.04f), v3(x - 0.22f, lens_y, z + 1.04f) };
         const float warm[3] = { 1.00f, 0.84f, 0.52f };
         tex_quad_emit(f, cam, &wt, lens, v3(0, -1, 0), warm, 1);
-        V3 halo[4] = { v3(x - 0.90f, 3.975f, z - 0.28f), v3(x + 0.90f, 3.975f, z - 0.28f),
-                       v3(x + 0.90f, 3.975f, z + 1.72f), v3(x - 0.90f, 3.975f, z + 1.72f) };
+        const float halo_y = 3.975f;
+        V3 halo[4] = { v3(x - 0.90f, halo_y, z - 0.28f), v3(x + 0.90f, halo_y, z - 0.28f),
+                       v3(x + 0.90f, halo_y, z + 1.72f), v3(x - 0.90f, halo_y, z + 1.72f) };
         const float soft[3] = { 0.30f, 0.24f, 0.15f };
         tex_quad_emit(f, cam, &wt, halo, v3(0, -1, 0), soft, 1);
     }
