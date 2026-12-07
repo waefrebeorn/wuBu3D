@@ -508,10 +508,11 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             if (!sh.root) break;
             /* each node owns its mesh and node_free() frees it — the first version made both nodes borrow `box`
                and then freed them, which is a double free because the same vertex arrays were released twice */
+            const V3 box_sz = v3(0.55f, 0.55f, 0.55f); /* both boxes share size+colour */
             Node *na = node_new("boxA", v3(-0.9f, 0.55f, -1.1f));
             Node *nb = node_new("boxB", v3(0.85f, 0.42f, -2.0f));
-            if (na) { na->has_mesh = 1; mesh_init(&na->mesh); mk_box(&na->mesh, v3(0, 0, 0), v3(0.55f, 0.55f, 0.55f), 92, 120, 96); node_add(sh.root, na); }
-            if (nb) { nb->has_mesh = 1; mesh_init(&nb->mesh); mk_box(&nb->mesh, v3(0, 0, 0), v3(0.55f, 0.55f, 0.55f), 92, 120, 96); node_add(sh.root, nb); }
+            if (na) { na->has_mesh = 1; mesh_init(&na->mesh); mk_box(&na->mesh, v3(0, 0, 0), box_sz, 92, 120, 96); node_add(sh.root, na); }
+            if (nb) { nb->has_mesh = 1; mesh_init(&nb->mesh); mk_box(&nb->mesh, v3(0, 0, 0), box_sz, 92, 120, 96); node_add(sh.root, nb); }
             scene_update(&sh);
             /* bias 0.06, not 0.015: at 0.015 the boxes self-shadowed into a green stipple — acne, which reads
                as a texture and is therefore easy to mistake for one. PCF 2x2 softens the silhouette without
