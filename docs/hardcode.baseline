@@ -28,7 +28,7 @@ src/wu_iout.c 11
 src/wu_light.c 15
 src/wu_loudness.c 42
 src/wu_lut.c 20
-src/wu_main.c 147
+src/wu_main.c 129
 src/wu_mask.c 1
 src/wu_mesh.c 10
 src/wu_mesh_io.c 12

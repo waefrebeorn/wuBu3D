@@ -6,6 +6,12 @@
 #define DEMO_W         540
 #define DEMO_H         960
 #define DEMO_MIN_DIM   16    /* env sizes below this fall back to the defaults */
+#define ARM_R          0.085f /* demo figure limb capsules (both arms/legs) */
+#define ARM_LEN        0.20f
+#define ARM_SEG        12
+#define ARM_RING       6
+#define LEG_R          0.095f
+#define LEG_LEN        0.30f
 #define DEMO_CRIMSON_R 210   /* figure shirt (body + both sleeves) */
 #define DEMO_CRIMSON_G 90
 #define DEMO_CRIMSON_B 70
@@ -82,23 +88,25 @@ void render_demo(void)
     mk_sphere(&head->mesh, v3(0, 0, 0), 0.30f, 18, 12, 238, 206, 176);
     node_add(body, head);
 
+    const V3 arm_off = v3(0, -0.20f, 0); /* mirrored limbs share capsule params + offset */
+    const V3 leg_off = v3(0, -0.28f, 0);
     Node *arm_l = node_new("arm_l", v3(-0.34f, 0.24f, 0));
     arm_l->has_mesh = 1;
-    mk_capsule(&arm_l->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
+    mk_capsule(&arm_l->mesh, arm_off, ARM_R, ARM_LEN, ARM_SEG, ARM_RING, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
     node_add(body, arm_l);
 
     Node *arm_r = node_new("arm_r", v3(0.34f, 0.24f, 0));
     arm_r->has_mesh = 1;
-    mk_capsule(&arm_r->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
+    mk_capsule(&arm_r->mesh, arm_off, ARM_R, ARM_LEN, ARM_SEG, ARM_RING, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
     node_add(body, arm_r);
 
     Node *leg = node_new("leg", v3(-0.12f, -0.34f, 0));
     leg->has_mesh = 1;
-    mk_capsule(&leg->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
+    mk_capsule(&leg->mesh, leg_off, LEG_R, LEG_LEN, ARM_SEG, ARM_RING, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
     node_add(body, leg);
     Node *leg2 = node_new("leg2", v3(0.12f, -0.34f, 0));
     leg2->has_mesh = 1;
-    mk_capsule(&leg2->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
+    mk_capsule(&leg2->mesh, leg_off, LEG_R, LEG_LEN, ARM_SEG, ARM_RING, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
     node_add(body, leg2);
 
     /* props that exercise the rest of the primitive set */
