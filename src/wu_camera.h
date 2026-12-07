@@ -16,6 +16,10 @@ typedef struct {
 } Cam;
 
 Cam cam_make(V3 , V3 , float , int , int);
+/* Dutch roll: rotate right/up about the lens axis by deg (image tilts). cam_roll_degrees
+   resolves the authored value against the WU_ROLL_TEST staging override. */
+void cam_roll_apply(Cam *c, float deg);
+float cam_roll_degrees(float authored);
 V3 cam_view(Cam *, V3);
 void cam_project(Cam *, V3 , float *, float *, float *);
 

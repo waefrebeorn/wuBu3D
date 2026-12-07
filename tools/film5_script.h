@@ -66,6 +66,9 @@ float chart_on;   /* height-chart insert beside the lead (0/1) */
 float hud_on;     /* countdown/FINISH bar HUD (1 = show) */
     float hud_t0;     /* film time the countdown starts */
     float hud_span;   /* countdown length in seconds */
+float roll;       /* Dutch tilt, degrees (camera roll about the lens axis) */
+    float flash;      /* cut flash: +white / -black, seconds at the shot head */
+    float fg_on;      /* foreground occluder slab at frame edge (+1 right, -1 left) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

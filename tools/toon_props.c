@@ -161,6 +161,34 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             }
         }
     }
+    /* FOREGROUND OCCLUDER (blocking study: the giant limb/rock/shoulder between lens and subject
+       that builds the depth layer). A tall dark slab just off the lens axis at the frame edge,
+       placed from the shipped camera basis so probe and frame agree. fg_on sign = side. */
+    {
+        float fg_on = sh->fg_on;
+        if (getenv("WU_FG_TEST")) fg_on = 1.0f;
+        if (fabsf(fg_on) > 0.5f) {
+            static Mesh fgm;
+            static int fg_init = 0;
+            if (!fg_init) { mesh_init(&fgm); mk_rbox(&fgm, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.004f, 1, 34, 37, 46); fg_init = 1; }
+            float side = fg_on > 0.0f ? 1.0f : -1.0f;
+            float dist = 1.15f;
+            float halfW = dist * ((float)x->c.w * 0.5f) / x->c.f;
+            V3 ctr = vadd(x->c.eye, vadd(vmul(x->c.fwd, dist), vmul(x->c.right, side * halfW * 0.82f)));
+            float W2 = halfW * 0.55f, H2 = 2.6f;
+            M4 m = m4_identity();
+            m.m[0] = x->c.right.x * W2; m.m[1] = x->c.up.x * H2; m.m[2] = x->c.fwd.x * 0.25f; m.m[3] = ctr.x;
+            m.m[4] = x->c.right.y * W2; m.m[5] = x->c.up.y * H2; m.m[6] = x->c.fwd.y * 0.25f; m.m[7] = ctr.y;
+            m.m[8] = x->c.right.z * W2; m.m[9] = x->c.up.z * H2; m.m[10] = x->c.fwd.z * 0.25f; m.m[11] = ctr.z;
+            draw_mesh_deferred(x->f, &x->c, &fgm, m, 1);   /* two-sided: the cam basis (right,up,fwd) is left-handed vs this matrix */
+            if (getenv("WU_FGDBG")) {
+                float sx, sy, sz;
+                cam_project(&x->c, cam_view(&x->c, ctr), &sx, &sy, &sz);
+                fprintf(stderr, "fgdbg ctr %.2f %.2f %.2f halfW %.3f f %.1f proj %.1f %.1f z %.2f\n",
+                        ctr.x, ctr.y, ctr.z, (double)halfW, (double)x->c.f, (double)sx, (double)sy, (double)sz);
+            }
+        }
+    }
     /* SCALE-GAG INSERTS (chart_on/gag_on/cal_on shot fields; WU_CHART_TEST / WU_GAG_TEST=n /
        WU_CAL_TEST stage them beside the lead). Chart stands at his left on the ground, pocket
        sign floats at his chest (insert framing; not held), calendar easel at his right. */

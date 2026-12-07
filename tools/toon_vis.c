@@ -329,6 +329,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
         cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
     }
     Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+    cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
     /* THE LADDER THE FRAME WILL APPLY, applied here too (toon_ladder_apply): the probe must derive the shipped
        camera, ladder included, or it optimises for a lens the film never draws. Guarded on the carried flag, not
        the define: the per-film script header never reaches this TU, so TOON_SHOT_WANT is undefined here. */
@@ -444,6 +445,7 @@ static void rf_cam_at(const ToonReframeReq *rq, float az, float cam[3])
     cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
     if (rq->want_on) {   /* the eye the frame ships, ladder included: the bark is asked at THIS eye */
         Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+    cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
         toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
         cam[0] = tc.eye.x; cam[1] = tc.eye.y; cam[2] = tc.eye.z;
     }
@@ -512,6 +514,7 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
         float ez = sz + rx0 * sinf(best_az) + rz0 * cosf(best_az);
         if (rq->want_on) {   /* the direction is measured toward the eye the frame ships, ladder included */
             Cam tc = cam_make(v3(ex, cam[1], ez), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+    cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
             toon_ladder_apply(&tc, look, rq->ax, rq->az, rq->want, rq->shot->fov_deg, rq->W, rq->H);
             ex = tc.eye.x; ez = tc.eye.z;
         }

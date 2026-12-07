@@ -521,6 +521,16 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         if (fade_in > 0.0f && t < fade_in) fk = t / fade_in;
         if (x->total - t < fade_out) fk = (x->total - t) / fade_out;
         film_post_fade(x->f, fk);
+        {   /* FLASH TRANSITION (blocking study): a white/black punctuation frame(s) at the shot
+               head — the montage reset device. +flash = white, -flash = black, |flash| seconds. */
+            float fl = sh->flash;
+            if (getenv("WU_FLASH_TEST")) fl = 0.04f;
+            if (fabsf(fl) > 0.001f && fr.local < fabsf(fl)) {
+                uint8_t v = fl > 0.0f ? 255 : 0;
+                size_t nb = (size_t)x->f->w * (size_t)x->f->h * 3;
+                for (size_t i = 0; i < nb; ++i) x->f->rgb[i] = v;
+            }
+        }
         if (x->prof) fprintf(stderr, "PROF overlay %6.1f ms\n", 1000*(wu_now()-ptv));
         double pts = x->prof ? wu_now() : 0.0;
 

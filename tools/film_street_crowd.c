@@ -44,6 +44,7 @@ static int npc_blocks_lead(const Cam *cam, float x, float z, float gy)
     return dx < (lhh + fhh) * 0.16f && dy < (lhh + fhh) * 0.5f;
 }
 
+static float g_npc_s = 1.0f;   /* per-figure height scale (massing sets it per citizen; bench/seated stay 1) */
 static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy, float walk_ph)
 {
     /* CLEARANCE AROUND THE LEAD. Crowd figures were placed at fixed coordinates, so a shoulder drawn at x -2.6 could stand
@@ -84,9 +85,9 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     }
     float cy = cosf(yaw), sy = sinf(yaw);
     #define NP(ox, oy, oz, sx, sy2, sz, tint) do { \
-        float wx = x + (ox) * cy + (oz) * sy; \
-        float wz = z - (ox) * sy + (oz) * cy; \
-        film_street_box_quads(f, cam, t, v3(wx, (oy) + gy, wz), v3((sx), (sy2), (sz)), (tint), 1); \
+        float wx = x + (ox) * g_npc_s * cy + (oz) * g_npc_s * sy; \
+        float wz = z - (ox) * g_npc_s * sy + (oz) * g_npc_s * cy; \
+        film_street_box_quads(f, cam, t, v3(wx, (oy) * g_npc_s + gy, wz), v3((sx) * g_npc_s, (sy2) * g_npc_s, (sz) * g_npc_s), (tint), 1); \
     } while (0)
     const float skin[3] = { 0.72f, 0.58f, 0.44f };
     const float dark[3] = { 0.16f, 0.16f, 0.18f };
@@ -329,14 +330,18 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            before the split: behind-only ranks changed 2.3 % of frame and read as nothing; foreground-only filled 49 % of
            the frame and put bodies on both edges of a shot that the hero still owned. */
         const int front = fg ? 1 : (i & 1);
-        float depth = side_axis ? (dist0 * 0.4f + jd * 0.25f) : (dist0 + (float)row * dz + jd * 0.4f);
-        if (front) depth = -(0.9f + (float)(row % 2) * 0.7f + jd * 0.2f);
-        const float along = side_axis ? ((float)row - 1.5f) * dz : 0.0f;
+        /* QUEUE MODE (WU_CROWD_AXIS=s): a single file receding in depth from beside the lead —
+           the endless-line evidence (GAPS G). The old side-axis spread figures along X at the
+           lead's own depth, so all but the front rank fell outside the frame: measured, only
+           the lead + 1 foreground figure showed. Depth grows linearly; perspective does the rest. */
+        float depth = side_axis ? (1.5f + (float)i * 0.55f + jd * 0.3f) : (dist0 + (float)row * dz + jd * 0.4f);
+        if (front && !side_axis) depth = -(1.5f + (float)(row % 2) * 0.8f + jd * 0.2f);
+        const float along = 0.0f;
         /* A FAN, NOT A FIXED PITCH. A 9:16 frame's half-width is 0.235 x depth, so a fixed 0.9 m spacing puts the outer
            columns 3.3 m off-axis at 1 m depth -- measured u -2365 px, i.e. miles outside the frame. Scaling the lateral
            offset with depth keeps every rank inside the wedge the lens actually sees, which is also how a real crowd
            recedes. */
-        const float lat = ((float)col - 3.5f) * spacing * (0.06f * depth) + jr * 0.30f;
+        const float lat = side_axis ? jr * 0.5f : ((float)col - 3.5f) * spacing * (0.06f * depth) + jr * 0.30f;
         /* BODIES BREATHE. Twenty-four statues in a row read as scenery, not as a crowd -- reference 11's ranks shift weight
            and turn their heads. Two centimetres of sway at 0.3 Hz per figure, phase from the same hash that sets the tint,
            so the motion is stable frame to frame and identical across rebuilds. */
@@ -360,9 +365,12 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
             { 0.255f, 0.180f, 0.180f },   /* maroon */
             { 0.300f, 0.300f, 0.310f },   /* light grey */
         };
+        g_npc_s = 0.93f + 0.14f * (float)((h >> 20) & 15) / 15.0f;   /* height variation: identical figures read as stamps */
         const int ci = (int)((h >> 4) % 6u);
         const float vshake = 0.90f + 0.22f * (float)((h >> 12) & 15) / 15.0f;
-        const float tint[3] = { coats[ci][0] * vshake, coats[ci][1] * vshake, coats[ci][2] * vshake };        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
+        const float tint[3] = { coats[ci][0] * vshake, coats[ci][1] * vshake, coats[ci][2] * vshake };
+        npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
+        g_npc_s = 1.0f;
         { float u = 0, v = 0, zz = 0;
           /* cam_project takes a VIEW-SPACE point -- every other caller wraps with cam_view(). Handed a world point it returns
              nonsense (u -2365 px, v -344 px) and the counter reported 0 of 24 on a frame where the crowd was plainly

@@ -107,3 +107,20 @@ int cam_frustum_aabb(const float planes[24], V3 lo, V3 hi)
     }
     return 1;
 }
+
+void cam_roll_apply(Cam *c, float deg)
+{
+    if (!c || deg == 0.0f) return;
+    float a = deg * 0.017453292f;
+    float ca = cosf(a), sa = sinf(a);
+    V3 nr = vadd(vmul(c->right, ca), vmul(c->up, sa));
+    V3 nu = vadd(vmul(c->right, -sa), vmul(c->up, ca));
+    c->right = nr;
+    c->up = nu;
+}
+
+float cam_roll_degrees(float authored)
+{
+    const char *e = getenv("WU_ROLL_TEST");
+    return e ? (float)atof(e) : authored;
+}

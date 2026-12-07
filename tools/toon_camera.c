@@ -407,6 +407,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
 #ifdef TOON_SHOT_WANT
             rq.want = sh->want;   /* the ladder the probe must reproduce (toon_ladder_apply) */
             rq.want_on = 1;
+            rq.roll = sh->roll;
 #endif
             if (getenv("WU_SHOTDBG"))
                 fprintf(stderr, "shot %d marks a(%.2f,%.2f) b(%.2f,%.2f) c(%.2f,%.2f) cam(%.2f,%.2f,%.2f)\n",
@@ -505,6 +506,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                         (double)TOON_SHOT[i].bus_x, (double)TOON_SHOT[i].bus_z); } }
         if (getenv("WU_CAM2")) fprintf(stderr, "camafter shot %d eye (%.2f,%.2f,%.2f) fov %.1f head %d\n",
                                        fr.shot, (double)x->c.eye.x,(double)x->c.eye.y,(double)x->c.eye.z,(double)sh->fov, sh->head_frame);
+        cam_roll_apply(&x->c, cam_roll_degrees(sh->roll));   /* Dutch tilt last: every rebuild above wins over it otherwise */
         toon_report_size(&x->c, sh, fr.shot);
         const int profL = getenv("WU_PROF") != NULL;
         double pl0 = profL ? wu_now() : 0.0;

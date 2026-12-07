@@ -138,6 +138,7 @@ typedef struct {
     int   want_on;               /* the host HAS a ladder (TOON_SHOT_WANT in the camera TU); carried because the
                                     per-film script header never reaches toon_vis.c, so the define is absent here */
     int   ins;                   /* the shot is an insert (want < 0); same reason, same carrier */
+    float roll;               /* Dutch tilt degrees (probe must roll the same way) */
     const float *glow_gain;
 } ToonReframeReq;
 

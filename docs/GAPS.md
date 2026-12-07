@@ -188,7 +188,13 @@ metadata-classified by lane below; lane gaps are fired once, with the deep-measu
   @Rebel_Roblox `2129408545238196687` is a line of **4,000,112** — terrain-following over plains,
   canyon rope, snow and ocean, living in house-wagons with laundry, terminating at a grand gate;
   numbered chest tags are the identity system. The crowd body and the scatter pass are now measured
-  against a harder target than "100s of instances".
+  against a harder target than "100s of instances". **Update 2026-12-07**: massing now carries
+  per-figure height variation (0.93–1.07, hash-seeded) and a working queue mode (single file
+  receding in depth — the old side-axis spread put every figure but the front rank off-frame,
+  measured). `crowd_gate`: ranks 88/96 in frame at N=96, queue 57/120 at N=120, coverage
+  68,589 px (ranks) / 4,594 px (queue) vs no-crowd control, repeat render byte-identical.
+  Still open: terrain-following endless line and chest-tag identity (content-scale work, not
+  a placement gap now).
 - **HUD layer** (section B, still missing): the qilua monitor UI and the halftone like/view counter
   cards are two more instances of non-caption screen furniture the format expects.
 
@@ -215,4 +221,24 @@ freedom, subject, and the maker's own review. Deltas fired as gaps:
 | Freedom beats instruction in blind tests: 36k-word skill lost to a 1–2-line prompt; added checks lost 5/6; starter code copied into 10/10 films it was supplied in | This lane bets the opposite (skills + gates) — with deterministic-engine evidence (gates caught vis_crop, ladder, classify defects) | open experiment, not adoption: one prompt-only short vs one skill-built short, blind-compared; record honestly either way |
 | Sound target ≈ −14 LUFS integrated, small peak/quiet spread; X copy spec H264 CRF 17 ≤18 Mbps, AAC 256k | encode.sh loudnorm I=−13 ✓; but three encode scripts disagree (CRF 20/21, AAC 96/160/192k) | single encode spec for dailies; keep −13/−14 loudnorm. **BUILT 2026-12-07**: `tools/encode_spec.sh` is the one delivery spec (CRF17, maxrate 18M/bufsize 36M, AAC 256k, integrated −14.7 LUFS — this lane's measured shipped target inside the article's ±1 LUFS gate, enforced by the measured two-pass master chain); encode.sh/ship_film.sh/render_film.sh source it (render_film's single-pass dynamic loudnorm replaced by the master chain), master_audio.sh output at 256k. `encode_spec_gate` in `make check` fails on any deviating literal (it failed on the pre-unification tree with all 12 divergences listed, then passed) and on a spec nobody sources. Documented exceptions: ship_examples (repo-size clips) and mono voice previews |
 | Verify the GPU is really the GPU (6.4 s/frame CPU fallback vs 18 ms) | CPU renderer by design; WU_PROF phase timing exists | carried: measure the device you actually used, every run |
+
+## I. Blocking grammar — direct-file One Piece montage (2026-12-07, user-supplied)
+
+Measured in full (`docs/research/BLOCKING.md`): 74 s, 848×624, 109 cuts (mean 0.68 s),
+every sampled cut a complete setup reset. The grammar: scale alternates ECU↔EWS with no
+gradual steps; height flips low/high for power vs geography; axis flips behind/front/profile
+every cut; fragment crops (eye-only, boots-only, torso-only) are the default in ≥50% of
+frames; foreground occlusion builds the depth layer; camera mostly static within a shot —
+energy is the cut plus subject movement through the lens axis; Dutch/rolled shots are rare
+energy markers; white/black/kanji flash frames punctuate blocks; location and name cards
+are staged text.
+
+| Device | This lane before | Fired |
+|---|---|---|
+| Dutch roll | no roll in the shot record or camera basis | **BUILT**: `roll` shot field, `cam_roll_apply` applied last in the camera solve AND in the vis probes (carried on the reframe request — probe/frame agreement doctrine). Still reads ~25° system-wide; `blocking_gate` roll diff 80,164 px |
+| Flash transitions | glitch exists (fx), no white/black punctuation frame at cuts | **BUILT**: `flash` shot field (+white/−black, seconds at shot head, post-fade fill). Gate: flash frame mean 255.0 |
+| Foreground occluder staging | no FG placement from the shipped camera | **BUILT**: `fg_on` slab placed from the camera basis at the frame edge (two-sided draw — the cam basis is left-handed vs the slab matrix, measured: one-sided drew 0 px). Gate: 30,204 px, right 26% full height, straight edge |
+| Fragment/insert shot class | vis/subject doctrine holds the whole subject ≥80% in frame; no exempt fragment class | **open**: needs a `want` class that deliberately crops (eye/boots/torso fragments) with the gates taught to exempt it |
+| Location/name title cards | caption + nametag + HUD panel primitives exist; no shot-record location text | **open**: a `loc` string field through the titles device |
+| Cut-rate grammar | our films run 1.5–3 s dialogue coverage with reverse-angle continuations | by design for narrative dialogue; the montage devices above are the portable part |
 
