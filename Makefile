@@ -367,7 +367,8 @@ STREET_AMALGAM_SRCS = tools/film_street_box.c tools/film_street.c tools/film_str
 HOST_TAIL = tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c tools/film_gait.c tools/film_framing.c tools/film_shadow.c tools/film_dog.c tools/film_monitor.c tools/film_keyboard.c
 HOST_TAIL_NOCAST = $(filter-out tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c,$(HOST_TAIL))
 TOON_VIS_ETC = $(filter-out tools/toon.c tools/toon_actor.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c,$(TOONSRC))
-LUA_HOST_EXTRA = tools/film_cut.c tools/film_cut_setup.c tools/film_draw.c tools/film_camera.c tools/film_opts.c tools/film_exr.c tools/film_desc.c
+# toon_grasp.c is here because film_street.c calls grasp_add: FILM_HOST_C gets it via TOONSRC, LUA_HOST_C did not and failed to link
+LUA_HOST_EXTRA = tools/film_cut.c tools/film_cut_setup.c tools/film_draw.c tools/film_camera.c tools/film_opts.c tools/film_exr.c tools/film_desc.c tools/toon_grasp.c
 LUA_HOST_C = $(LUA_HOST_EXTRA) $(HOST_C_CORE) $(HOST_TAIL)
 FILM_HOST_C = $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL)
 # CAST_OBJS is defined above cast_place_probe (its first prerequisite use -- prereq lists expand at read time)

@@ -2,9 +2,6 @@
 /* wu_film — see wu_film.h. */
 #include <math.h>
 #include "wu_film.h"
-#include "wu_place.h"
-#include "wu_mixspec.h"
-#include "wu_loudness.h"
 
 #include "wu_film_local.h"
 
