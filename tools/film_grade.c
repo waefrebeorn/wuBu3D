@@ -2,6 +2,7 @@
 #include <math.h>
 
 #define FG_CH 3 /* RGB stride: channel sums and the gain pass */
+#define FG_BYTE_MAX 255.0f /* byte scale in the look pass */
 
 void film_grade_match(uint8_t *rgb, int w, int h, const unsigned char tgt[3])
 {
@@ -34,7 +35,7 @@ void film_grade_look(uint8_t *rgb, int w, int h, float expo_stops, float contras
     for (int p = 0; p < npx; ++p) {
         float c[3];
         for (int ch = 0; ch < FG_CH; ++ch) {
-            float v = (float)rgb[p * 3 + ch] / 255.0f * g;
+            float v = (float)rgb[p * FG_CH + ch] / FG_BYTE_MAX * g;
             v = (v - 0.5f) * (1.0f + contrast) + 0.5f;      /* contrast about mid grey */
             c[ch] = v;
         }
@@ -42,7 +43,7 @@ void film_grade_look(uint8_t *rgb, int w, int h, float expo_stops, float contras
         for (int ch = 0; ch < FG_CH; ++ch) {
             float v = y + (c[ch] - y) * (1.0f + sat);       /* saturation about luma, not about each channel */
             v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-            rgb[p * 3 + ch] = (uint8_t)(v * 255.0f + 0.5f);
+            rgb[p * FG_CH + ch] = (uint8_t)(v * FG_BYTE_MAX + 0.5f);
         }
     }
 }
