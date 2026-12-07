@@ -15,6 +15,17 @@
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 
+/* Crowd motion constants, named once (values unchanged): the charge surge speeds and walk rate
+   are the researched pedestrian numbers documented at their use sites below. */
+#define NPC_SWING         0.17f   /* alternating leg offset amplitude (m): the visible walk */
+#define NPC_ARM_SWING     0.55f   /* arm counter-swing as a fraction of the leg swing (antiphase) */
+#define NPC_SLEEVE_SHADE  0.88f   /* sleeve = shirt value x this: a limb, not a different garment */
+#define CROWD_SURGE_BASE  0.45f   /* charge speed floor (m/s): dense-crowd research (<0.5 at 4/m2) */
+#define CROWD_SURGE_SPAN  0.25f   /* + hash jitter to 0.70 m/s, between dense and free walk */
+#define CROWD_SURGE_CAP   2.4f    /* max metres a rank surges in one shot */
+#define CROWD_WALK_RATE   9.24f   /* phase rate per (m/s): 2*pi/stride, stride 0.68 m at own speed */
+#define CROWD_LENS_GUARD  0.9f    /* never draw a figure this close to the lens plane */
+
 /* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
    dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
 static V3 g_lead_pos;
@@ -111,7 +122,7 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* THE LEG SWING IS THE WHOLE DIFFERENCE between a citizen standing and a citizen walking, and at crowd distance it is the
        only part of a walk you can see: 0.17 m of alternating offset along the facing axis. walk_ph 0 is a stand, so every
        existing caller is unchanged. Without it a translated figure slides, which is worse than a static one. */
-    const float sw = sinf(walk_ph) * 0.17f;
+    const float sw = sinf(walk_ph) * NPC_SWING;
     NP(-0.080f, 0.46f,  sw, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
     NP( 0.080f, 0.46f, -sw, 0.12f, 0.92f, 0.20f, dark);
     NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
@@ -123,15 +134,15 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        behind the hot dog stand's counter showed as a blue box with a head, because the sleeve was the torso's own colour
        and the counter hid the only part that would have broken the silhouette. 88% of the shirt is one value step down --
        it does not read as a different garment, it reads as a limb that turns the corner. */
-    const float sleeve[3] = { shirt[0] * 0.88f, shirt[1] * 0.88f, shirt[2] * 0.88f };
-    NP(-0.355f, 1.19f, -sw * 0.55f, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
+    const float sleeve[3] = { shirt[0] * NPC_SLEEVE_SHADE, shirt[1] * NPC_SLEEVE_SHADE, shirt[2] * NPC_SLEEVE_SHADE };
+    NP(-0.355f, 1.19f, -sw * NPC_ARM_SWING, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
                                                                     39 cm clear of the body on each side, so every citizen read as a
                                                                     torso with two sticks hanging in the air beside it. 0.355 is the
                                                                     torso's half-width plus half an arm. Arm boxes counter-swing
                                                                     against the legs (antiphase, batch 9) — zero when standing. */
-    NP( 0.355f, 1.19f,  sw * 0.55f, 0.14f, 0.50f, 0.19f, sleeve);
-    NP(-0.355f, 0.90f, -sw * 0.55f, 0.13f, 0.13f, 0.17f, skin);           /* hands */
-    NP( 0.355f, 0.90f,  sw * 0.55f, 0.13f, 0.13f, 0.17f, skin);
+    NP( 0.355f, 1.19f,  sw * NPC_ARM_SWING, 0.14f, 0.50f, 0.19f, sleeve);
+    NP(-0.355f, 0.90f, -sw * NPC_ARM_SWING, 0.13f, 0.13f, 0.17f, skin);           /* hands */
+    NP( 0.355f, 0.90f,  sw * NPC_ARM_SWING, 0.13f, 0.13f, 0.17f, skin);
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
     NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
     /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
@@ -183,7 +194,7 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     NS(0.0f, seat_top + 0.34f, 0.02f, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
                                                                           square box with a head on it */
     /* the same one-value-step sleeve the standing crowd got: arms in the torso's own colour are not arms */
-    const float sle2[3] = { shirt[0] * 0.88f, shirt[1] * 0.88f, shirt[2] * 0.88f };
+    const float sle2[3] = { shirt[0] * NPC_SLEEVE_SHADE, shirt[1] * NPC_SLEEVE_SHADE, shirt[2] * NPC_SLEEVE_SHADE };
     NS(-0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);   /* arms, against the torso */
     NS( 0.315f, seat_top + 0.32f, 0.02f, 0.15f, 0.52f, 0.19f, sle2);
     NS(-0.315f, seat_top + 0.05f, 0.02f, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
@@ -345,9 +356,9 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            WU_CROWD_STATIC=1 freezes it for measurement renders. */
         float fig_spd = 0.0f;   /* this figure's surge speed (batch 9: drives its walk phase below) */
         if (!side_axis && tm > 0.0f && !(getenv("WU_CROWD_STATIC") && getenv("WU_CROWD_STATIC")[0] == '1')) {
-            fig_spd = 0.45f + 0.25f * (float)((h >> 10) & 63) / 63.0f;
+            fig_spd = CROWD_SURGE_BASE + CROWD_SURGE_SPAN * (float)((h >> 10) & 63) / 63.0f;
             float adv = tm * fig_spd;
-            if (adv > 2.4f) adv = 2.4f;
+            if (adv > CROWD_SURGE_CAP) adv = CROWD_SURGE_CAP;
             depth -= adv;
         }
         const float along = 0.0f;
@@ -385,13 +396,13 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
         const float tint[3] = { coats[ci][0] * vshake, coats[ci][1] * vshake, coats[ci][2] * vshake };
         {   /* never draw a figure the surge carried through the lens plane */
             V3 pv = cam_view(cam, p);
-            if (pv.z < 0.9f) { g_npc_s = 1.0f; continue; }
+            if (pv.z < CROWD_LENS_GUARD) { g_npc_s = 1.0f; continue; }
         }
         /* WALK CYCLE (batch 9): a surging figure walks — phase rate matched to its own surge
            speed so feet do not skate: stride length 0.68 m (research: 70-82 cm at comfortable
            speed; the 0.17 m leg offset draws a 0.68 m stride), phase = 2*pi*v/0.68 * tm.
            Static/queue figures keep phase 0 (standing). Per-figure hash phase offsets the ranks. */
-        const float wph = fig_spd > 0.0f ? (tm * fig_spd * 9.24f + (float)((h >> 8) & 255) / 255.0f * 6.28318f) : 0.0f;
+        const float wph = fig_spd > 0.0f ? (tm * fig_spd * CROWD_WALK_RATE + (float)((h >> 8) & 255) / 255.0f * 6.28318f) : 0.0f;
         npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, wph);
         g_npc_s = 1.0f;
         { float u = 0, v = 0, zz = 0;
