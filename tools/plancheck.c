@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define PC_MAXSHOTS 512 /* per-shot wall-clock table: storage and fill bound */
+
 /* Mark-moved threshold: the walk check and both report arrows read one value. */
 #define PC_MOVED_EPS 0.01f
 
@@ -96,7 +98,7 @@ int main(int argc, char **argv)
         }
     }
     /* per-shot wall clock, so a shot can be compared with what is being said under it */
-    static float shot_t0[512], shot_t1[512];
+    static float shot_t0[PC_MAXSHOTS], shot_t1[PC_MAXSHOTS];
     int nshot = 0;
     float tt = 0;
     rewind(f);
@@ -111,7 +113,7 @@ int main(int argc, char **argv)
             if (!comma) continue;
             float d = (float)atof(comma + 1);
             if (d <= 0) continue;
-            if (nshot < 512) { shot_t0[nshot] = tt; tt += d; shot_t1[nshot] = tt; nshot++; }
+            if (nshot < PC_MAXSHOTS) { shot_t0[nshot] = tt; tt += d; shot_t1[nshot] = tt; nshot++; }
         }
     }
 
