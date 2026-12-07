@@ -400,16 +400,18 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     const float cream[3] = { 0.86f, 0.82f, 0.70f };
     const float steel[3] = { 0.55f, 0.57f, 0.60f };
     const float stand_x = -1.95f; /* stand/shopfront centre plane */
+    const float stand_z = -0.74f; /* canopy centre plane */
+    const float post_y = 1.08f, post_zc = -1.02f; const V3 post_sz = v3(0.07f, 1.98f, 0.07f); /* stand post pair */
     if (g_stand_on) {
     film_street_box_quads(f, cam, &s->wall_tex, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
     /* THE CANOPY WAS AT 1.24 m. That is chest height on a standing figure, so the yellow stripe hung across the actor's
        face from any camera between it and the subject, and it filled the lens when the derived framing pulled the eye to
        z = -0.04 (inside the canopy's own box). A canopy is a roof: 2.15 m clears a 2.11 m figure with 4 cm to spare, and
        the posts grow to reach it. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.15f, -0.74f), v3(1.78f, 0.09f, 0.98f), yellow, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.06f, -0.74f), v3(1.62f, 0.12f, 0.86f), white, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, 1.08f, -1.02f), v3(0.07f, 1.98f, 0.07f), steel, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, 1.08f, -1.02f), v3(0.07f, 1.98f, 0.07f), steel, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.15f, stand_z), v3(1.78f, 0.09f, 0.98f), yellow, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.06f, stand_z), v3(1.62f, 0.12f, 0.86f), white, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, post_y, post_zc), post_sz, steel, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, post_y, post_zc), post_sz, steel, 1);
     {
         /* wound so the face turns toward +z. Drawn the other way round, a two-sided quad shows its texture
            MIRRORED — the first cut shipped a stand whose sign read "WNIAM 21" from every camera. */
