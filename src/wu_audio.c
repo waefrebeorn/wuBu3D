@@ -5,11 +5,17 @@
 
 #include "wu_audio.h"
 
+/* int16 full-scales (values unchanged): encode clamps to [MIN, MAX] after scaling by
+   MAX; decode divides by 2^15. */
+#define AUDIO_I16_MAX   32767.0f
+#define AUDIO_I16_MIN   (-32768.0f)
+#define AUDIO_I16_SCALE (1.0f / 32768.0f)
+
 int16_t audio_to_i16(float v)
 {
-    float s = v * 32767.0f;
-    if (s > 32767.0f) s = 32767.0f;
-    if (s < -32768.0f) s = -32768.0f;
+    float s = v * AUDIO_I16_MAX;
+    if (s > AUDIO_I16_MAX) s = AUDIO_I16_MAX;
+    if (s < AUDIO_I16_MIN) s = AUDIO_I16_MIN;
     return (int16_t)(s < 0.0f ? s - 0.5f : s + 0.5f);
 }
 
@@ -185,10 +191,10 @@ int mix_render(WuMix *m, float *out, int n)
             long src_i = (long)i - at;
             if (src_i < 0 || src_i >= s->frames) continue;
             if (s->channels == 2) {
-                out[i * 2] += (float)s->pcm[src_i * 2] * (1.0f / 32768.0f) * g;
-                out[i * 2 + 1] += (float)s->pcm[src_i * 2 + 1] * (1.0f / 32768.0f) * g;
+                out[i * 2] += (float)s->pcm[src_i * 2] * AUDIO_I16_SCALE * g;
+                out[i * 2 + 1] += (float)s->pcm[src_i * 2 + 1] * AUDIO_I16_SCALE * g;
             } else {
-                float v = (float)s->pcm[src_i] * (1.0f / 32768.0f) * g;
+                float v = (float)s->pcm[src_i] * AUDIO_I16_SCALE * g;
                 out[i * 2] += v;
                 out[i * 2 + 1] += v;
             }
