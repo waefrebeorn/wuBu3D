@@ -21,6 +21,10 @@
    design; one printed exemption in wu_scene.h.
 */
 #define _POSIX_C_SOURCE 200809L
+
+/* Type-name and header-path widths: struct fields, tables, and scratch agree. */
+#define OC_NAME_W 80
+#define OC_HDR_W 96
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +33,7 @@
 
 #define MAXST 512
 
-typedef struct { char name[80]; char hdr[96]; int fields; } Def;
+typedef struct { char name[OC_NAME_W]; char hdr[OC_HDR_W]; int fields; } Def;
 static Def defs[MAXST];
 static int ndefs;
 
@@ -136,10 +140,10 @@ int main(void)
     glob_t g;
     if (glob("src/*.h", 0, NULL, &g) != 0) { fprintf(stderr, "opaque_check: no src/*.h\n"); return 2; }
 
-    char constructs[MAXST][80];
+    char constructs[MAXST][OC_NAME_W];
     int ncon = 0;
     char exempt_reason[MAXST][512];
-    char exempt_hdr[MAXST][96];
+    char exempt_hdr[MAXST][OC_HDR_W];
     int nexempt = 0;
 
     for (size_t i = 0; i < g.gl_pathc; ++i) {
@@ -185,7 +189,7 @@ int main(void)
             const char *tb = te;
             while (tb > clean && is_ident((unsigned char)tb[-1])) --tb;
             if (te > tb) {
-                char tn[80];
+                char tn[OC_NAME_W];
                 snprintf(tn, sizeof tn, "%.*s", (int)(te - tb), tb);
                 int dup = 0;
                 for (int k = 0; k < ncon; ++k) if (strcmp(constructs[k], tn) == 0) dup = 1;
