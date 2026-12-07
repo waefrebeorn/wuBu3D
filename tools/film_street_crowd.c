@@ -27,7 +27,8 @@
 #define CROWD_LENS_GUARD  0.9f
 #define NPC_FACE_Z      0.155f  /* standing figure face plane (head half-depth 0.15, features proud of it) */
 #define NPC_SEAT_FACE_Z 0.205f  /* seated figure face plane */
-#define NPC_FACE_D      0.010f  /* eye/brow/mouth plate depth (both builders) */    /* never draw a figure this close to the lens plane */
+#define NPC_FACE_D      0.010f  /* eye/brow/mouth plate depth (both builders) */
+#define CROWD_BYTE_MAX 255.0f /* hash byte to unit interval (jitter + phase) */    /* never draw a figure this close to the lens plane */
 
 /* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
    dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
@@ -330,8 +331,8 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
     for (int i = 0; i < count; ++i) {
         const int row = i / 8, col = i % 8;
         const unsigned h = (unsigned)i * 2654435761u;
-        const float jr = (float)((h >> 8) & 255) / 255.0f - 0.5f;
-        const float jd = (float)((h >> 16) & 255) / 255.0f - 0.5f;
+        const float jr = (float)((h >> 8) & 255) / CROWD_BYTE_MAX - 0.5f;
+        const float jd = (float)((h >> 16) & 255) / CROWD_BYTE_MAX - 0.5f;
         /* ALONG THE STREET, NOT INTO IT. Rows were laid straight back from the hero, which on this shot means into the
            shopfront: the ranks measured a 28% x 17% bbox exactly over the facade strip and never once showed a body. The
            row axis is the lens's right vector (the street runs across the frame), the rank axis is the back vector. */
@@ -373,7 +374,7 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
         /* BODIES BREATHE. Twenty-four statues in a row read as scenery, not as a crowd -- reference 11's ranks shift weight
            and turn their heads. Two centimetres of sway at 0.3 Hz per figure, phase from the same hash that sets the tint,
            so the motion is stable frame to frame and identical across rebuilds. */
-        const float ph = (float)(h >> 24) / 255.0f * 6.2831853f;
+        const float ph = (float)(h >> 24) / CROWD_BYTE_MAX * 6.2831853f;
         const float sway = 0.02f * sinf(1.9f * tm + ph) + 0.008f * sinf(4.1f * tm + 2.0f * ph);
         const float swayz = 0.015f * sinf(1.4f * tm + 1.7f * ph);
         V3 p = v3(origin.x + (lat + along) + sway, gy,
@@ -405,7 +406,7 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            speed so feet do not skate: stride length 0.68 m (research: 70-82 cm at comfortable
            speed; the 0.17 m leg offset draws a 0.68 m stride), phase = 2*pi*v/0.68 * tm.
            Static/queue figures keep phase 0 (standing). Per-figure hash phase offsets the ranks. */
-        const float wph = fig_spd > 0.0f ? (tm * fig_spd * CROWD_WALK_RATE + (float)((h >> 8) & 255) / 255.0f * 6.28318f) : 0.0f;
+        const float wph = fig_spd > 0.0f ? (tm * fig_spd * CROWD_WALK_RATE + (float)((h >> 8) & 255) / CROWD_BYTE_MAX * 6.28318f) : 0.0f;
         npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, wph);
         g_npc_s = 1.0f;
         { float u = 0, v = 0, zz = 0;
