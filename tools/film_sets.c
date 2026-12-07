@@ -356,8 +356,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 const float pz = rz1 + 0.03f + 0.01f * (float)k;
                 V3 pf[4] = { v3(x0, y1, pz), v3(x1, y1, pz), v3(x1, y0, pz), v3(x0, y0, pz) };
                 tex_quad(f, cam, &s->wall_tex, pf, v3(0, 0, 1), picf_t, 1);
-                V3 pc[4] = { v3(x0 + 0.06f, y1 - 0.06f, pz - 0.005f), v3(x1 - 0.06f, y1 - 0.06f, pz - 0.005f),
-                             v3(x1 - 0.06f, y0 + 0.06f, pz - 0.005f), v3(x0 + 0.06f, y0 + 0.06f, pz - 0.005f) };
+                const float inset = 0.06f, pz_in = pz - 0.005f; /* picture-matte inset + proud plane */
+                V3 pc[4] = { v3(x0 + inset, y1 - inset, pz_in), v3(x1 - inset, y1 - inset, pz_in),
+                             v3(x1 - inset, y0 + inset, pz_in), v3(x0 + inset, y0 + inset, pz_in) };
                 tex_quad(f, cam, &s->wall_tex, pc, v3(0, 0, 1), pic_t, 1);
             }
             /* three beams under the lid, running across the room */
@@ -396,8 +397,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             V3 dp_q[4] = { v3(dx0, dy1, dz), v3(dx1, dy1, dz), v3(dx1, dy0, dz), v3(dx0, dy0, dz) };
             tex_quad(f, cam, &s->wall_tex, dp_q, v3(0, 0, 1), door_t, 1);
             /* handle: a brass bar at 1.02 m, on the hinge-far side */
-            V3 hd_q[4] = { v3(dx1 - 0.15f, 1.06f, dz + 0.02f), v3(dx1 - 0.07f, 1.06f, dz + 0.02f),
-                           v3(dx1 - 0.07f, 0.98f, dz + 0.02f), v3(dx1 - 0.15f, 0.98f, dz + 0.02f) };
+            const float hz = dz + 0.02f; /* handle plane */
+            V3 hd_q[4] = { v3(dx1 - 0.15f, 1.06f, hz), v3(dx1 - 0.07f, 1.06f, hz),
+                           v3(dx1 - 0.07f, 0.98f, hz), v3(dx1 - 0.15f, 0.98f, hz) };
             tex_quad(f, cam, &s->wall_tex, hd_q, v3(0, 0, 1), knob_t, 1);
 
             /* counter along the right wall: front face and top, the two that are ever in frame */
@@ -428,8 +430,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 tex_quad(f, cam, &s->wall_tex, pl, v3(-1, 0, 0), pot_t, 1);
                 /* a plate standing against the wall, tall enough to break the counter's line */
                 static const float pl_t[3] = { 1.45f, 1.42f, 1.36f };
-                V3 dq[4] = { v3(4.95f, py + 0.24f, -2.95f), v3(5.28f, py + 0.24f, -2.95f),
-                             v3(5.28f, py + 0.02f, -2.95f), v3(4.95f, py + 0.02f, -2.95f) };
+                const float wall_z = -2.95f; /* plate plane against the wall */
+                V3 dq[4] = { v3(4.95f, py + 0.24f, wall_z), v3(5.28f, py + 0.24f, wall_z),
+                             v3(5.28f, py + 0.02f, wall_z), v3(4.95f, py + 0.02f, wall_z) };
                 tex_quad(f, cam, &s->wall_tex, dq, v3(0, 0, 1), pl_t, 1);
             }
         }
