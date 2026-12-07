@@ -422,8 +422,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             film_street_disc_v(f, cam, &s->floor_tex, sp, 0.46f, v3(0, 0, 1), g_signmode == 1 ? red : yellow, 8);
         } else if (g_signmode == 3) {
             V3 q[4];
-            q[0] = v3(sp.x - 0.40f, sp.y - 0.40f, sp.z); q[1] = v3(sp.x + 0.40f, sp.y - 0.40f, sp.z);
-            q[2] = v3(sp.x + 0.40f, sp.y + 0.40f, sp.z); q[3] = v3(sp.x - 0.40f, sp.y + 0.40f, sp.z);
+            q[0] = v3(sp.x - CITY_SIGN_HALF, sp.y - CITY_SIGN_HALF, sp.z); q[1] = v3(sp.x + CITY_SIGN_HALF, sp.y - CITY_SIGN_HALF, sp.z);
+            q[2] = v3(sp.x + CITY_SIGN_HALF, sp.y + CITY_SIGN_HALF, sp.z); q[3] = v3(sp.x - CITY_SIGN_HALF, sp.y + CITY_SIGN_HALF, sp.z);
             tex_quad(f, cam, &s->floor_tex, q, v3(0, 0, 1), face, 1);
         } else {
             film_street_disc_v(f, cam, &s->floor_tex, sp, 0.42f, v3(0, 0, 1), face, 24);
@@ -447,10 +447,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         if (g_cover_on != 1) {                    /* square cover beside it, and its square hole */
             V3 c1 = v3(2.60f, 0.026f, -3.60f);
             V3 sq[4];
-            sq[0] = v3(c1.x - 0.52f, 0.028f, c1.z - 0.52f);
-            sq[1] = v3(c1.x + 0.52f, 0.028f, c1.z - 0.52f);
-            sq[2] = v3(c1.x + 0.52f, 0.028f, c1.z + 0.52f);
-            sq[3] = v3(c1.x - 0.52f, 0.028f, c1.z + 0.52f);
+            sq[0] = v3(c1.x - CITY_SQ_HALF, 0.028f, c1.z - CITY_SQ_HALF);
+            sq[1] = v3(c1.x + CITY_SQ_HALF, 0.028f, c1.z - CITY_SQ_HALF);
+            sq[2] = v3(c1.x + CITY_SQ_HALF, 0.028f, c1.z + CITY_SQ_HALF);
+            sq[3] = v3(c1.x - CITY_SQ_HALF, 0.028f, c1.z + CITY_SQ_HALF);
             tex_quad(f, cam, &s->floor_tex, sq, v3(0, 1, 0), dark, 1);
         }
     }

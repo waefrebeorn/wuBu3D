@@ -154,5 +154,7 @@
    because one huge quad straddling the eye plane is rejected whole by the rasteriser. */
 #define FC_GROUND_TILE  10.0f   /* pavement tile size and step */
 #define FC_GROUND_HALF  35.0f   /* pavement extent: -35..35 on both axes */
+#define CITY_SIGN_HALF  0.40f   /* square sign half-size (film_street_city) */
+#define CITY_SQ_HALF    0.52f   /* street-square half-size (film_street_city) */
 
 #endif /* FILM_STREET_LOCAL_H */
