@@ -7,6 +7,11 @@
 #define TOON_FPS 30
 #endif
 #define FPS TOON_FPS
+/* Stage constants (values unchanged): placeholder-mark radius, rad->deg for debug
+   prints, and the off-frame projection margin for contact shadows. */
+#define STAGE_PLACEHOLDER_R 15.0f
+#define STAGE_RAD2DEG       57.2958f
+#define STAGE_PROJ_MARGIN   40.0f
 #define WU_PROF_PHASE 1
 #include "toon_stage.h"
 #include "../src/wu_render.h"
@@ -69,22 +74,22 @@ void toon_stage_frame(ToonStageCtx *x, int k)
            used. The row is copied once, placeholders are replaced with the shot's own look point, and every later consumer --
            camera, cast, shadow, debug -- sees the same corrected shot. */
         ToonShot shc = TOON_SHOT[fr.shot];
-        int placeholder = (sqrtf(shc.ax * shc.ax + shc.az * shc.az) > 15.0f &&
-                           sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > 15.0f);
+        int placeholder = (sqrtf(shc.ax * shc.ax + shc.az * shc.az) > STAGE_PLACEHOLDER_R &&
+                           sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > STAGE_PLACEHOLDER_R);
         /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder: no mark of the shot's own. The snap below puts the
            cast at the look point so the camera has a target; `placeholder` says the position is the renderer's, which
            is what lets the standing-room search move it and forbids it from touching an authored mark. */
         {
             float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
             float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
-            if (oa > 15.0f || ob > 15.0f) {
+            if (oa > STAGE_PLACEHOLDER_R || ob > STAGE_PLACEHOLDER_R) {
                 if (getenv("FILM_FRAMING_DEBUG"))
                     printf("toon: shot %d stages its cast at (%.0f,%.0f)/(%.0f,%.0f); snapped to the look point\n",
                            fr.shot, (double)shc.ax, (double)shc.az, (double)shc.bx, (double)shc.bz);
-                if (oa > 15.0f) { shc.ax = shc.look[0]; shc.az = shc.look[2]; }
-                if (ob > 15.0f) { shc.bx = shc.look[0]; shc.bz = shc.look[2]; }
-                if (fabsf(shc.cx) > 15.0f) shc.cx = shc.look[0];
-                if (fabsf(shc.cz) > 15.0f) shc.cz = shc.look[2];
+                if (oa > STAGE_PLACEHOLDER_R) { shc.ax = shc.look[0]; shc.az = shc.look[2]; }
+                if (ob > STAGE_PLACEHOLDER_R) { shc.bx = shc.look[0]; shc.bz = shc.look[2]; }
+                if (fabsf(shc.cx) > STAGE_PLACEHOLDER_R) shc.cx = shc.look[0];
+                if (fabsf(shc.cz) > STAGE_PLACEHOLDER_R) shc.cz = shc.look[2];
             }
         }
         const ToonShot *sh = &shc;
@@ -214,14 +219,14 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         float lens_yaw = atan2f(x->c.eye.x - x->pa.x, x->c.eye.z - x->pa.z);
         x->ayaw = sh->ayaw;
         if (getenv("WU_YAWCMP")) fprintf(stderr, "yawcmp draw %.1f deg cam-bearing %.1f deg diff %.1f\n",
-            (double)(x->ayaw * 57.2958f),
-            (double)(atan2f(x->c.eye.x - x->pa.x, x->c.eye.z - x->pa.z) * 57.2958f),
-            (double)((atan2f(x->c.eye.x - x->pa.x, x->c.eye.z - x->pa.z) - x->ayaw) * 57.2958f));
+            (double)(x->ayaw * STAGE_RAD2DEG),
+            (double)(atan2f(x->c.eye.x - x->pa.x, x->c.eye.z - x->pa.z) * STAGE_RAD2DEG),
+            (double)((atan2f(x->c.eye.x - x->pa.x, x->c.eye.z - x->pa.z) - x->ayaw) * STAGE_RAD2DEG));
         { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') x->ayaw = toon_yaw_to_lens(lens_yaw + sh->ayaw, x->c.eye.x, x->c.eye.z, x->pa.x, x->pa.z); }
         { const char *fy = getenv("WU_FORCE_YAW"); if (fy) x->ayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
         if (getenv("WU_FACE_DEBUG") && x->ayaw != sh->ayaw)
             fprintf(stderr, "shot %d: actor turned %.0f deg to face the lens\n", (int)fr.shot,
-                    (double)((x->ayaw - sh->ayaw) * 57.2958f));
+                    (double)((x->ayaw - sh->ayaw) * STAGE_RAD2DEG));
         /* the second actor's facing: the lead's rule, applied to him too */
         float lens_yaw_b = atan2f(x->c.eye.x - x->pb.x, x->c.eye.z - x->pb.z);
         x->byaw = sh->byaw;   /* world orientation, same rule as the lead */
@@ -238,7 +243,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         }
         if (getenv("WU_YAWDBG2"))
             fprintf(stderr, "yawdbg2 shot %d: ayaw %.1f deg  byaw %.1f deg  B at (%.2f,%.2f) pose_b %d\n",
-                    (int)fr.shot, (double)(sh->ayaw * 57.2958f), (double)(x->byaw * 57.2958f),
+                    (int)fr.shot, (double)(sh->ayaw * STAGE_RAD2DEG), (double)(x->byaw * STAGE_RAD2DEG),
                     (double)x->pb.x, (double)x->pb.z, (int)sh->pose_b);
         { const char *rel = getenv("WU_LENS_YAW"); if (rel && rel[0] == '1') x->byaw = toon_yaw_to_lens(lens_yaw_b + sh->byaw, x->c.eye.x, x->c.eye.z, x->pb.x, x->pb.z); }
         toon_look_pair(x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
@@ -414,14 +419,14 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             float sx, sy, sz;
             V3 va_ = cam_view(&x->c, v3(x->pa.x, 0.9f, x->pa.z));
             cam_project(&x->c, va_, &sx, &sy, &sz);
-            if (sz > 0.0f && sx > -40.0f && sx < (float)x->RW + 40.0f && sy > -40.0f && sy < (float)x->RH + 40.0f)
+            if (sz > 0.0f && sx > -STAGE_PROJ_MARGIN && sx < (float)x->RW + STAGE_PROJ_MARGIN && sy > -STAGE_PROJ_MARGIN && sy < (float)x->RH + STAGE_PROJ_MARGIN)
                 if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(x->f, &x->c, cast_mesh(x->A->c), m4_trs(x->pa, sh->ayaw, 1.0f), ld_shadow, x->pa.y + 0.002f, 0.22f);
             /* ONE ACTOR, ONE SHADOW. On a single-cast shot pb sits on pa, and both planar shadows were drawn on top of
                each other -- two 38% darkenings composited to 62%, which is why the contact shadow read as a hole in the
                platform rather than a shadow on it. The second cast is skipped unless it is genuinely somewhere else. */
             V3 vb_ = cam_view(&x->c, v3(x->pb.x, 0.9f, x->pb.z));
             cam_project(&x->c, vb_, &sx, &sy, &sz);
-            if (sz > 0.0f && sx > -40.0f && sx < (float)x->RW + 40.0f && sy > -40.0f && sy < (float)x->RH + 40.0f
+            if (sz > 0.0f && sx > -STAGE_PROJ_MARGIN && sx < (float)x->RW + STAGE_PROJ_MARGIN && sy > -STAGE_PROJ_MARGIN && sy < (float)x->RH + STAGE_PROJ_MARGIN
                 && (fabsf(x->pb.x - x->pa.x) > 0.05f || fabsf(x->pb.z - x->pa.z) > 0.05f))
                 if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(x->f, &x->c, cast_mesh(x->B->c), m4_trs(x->pb, sh->byaw, 1.0f), ld_shadow, x->pb.y + 0.002f, 0.22f);
         }
