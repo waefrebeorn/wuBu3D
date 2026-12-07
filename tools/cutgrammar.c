@@ -23,6 +23,8 @@
 #include <string.h>
 
 #define PI 3.14159265358979323846
+#define CGR_MAXFIELDS 40 /* shot-record floats read positionally (scratch + bound) */
+#define CGR_NSECT 8 /* azimuth sectors: divisor and clamp must agree */
 
 typedef struct { double dur, size, ang, mark_x, mark_z, to_x, to_z; int insert, set, pose; } S;
 
@@ -51,9 +53,9 @@ int main(int argc, char **argv)
              0 set  1 dur  2-4 eye  5-7 look  8 fov  9 ax  10 az  11 bx  12 bz  13 ayaw  14 cx  15 cz  16 byaw
              17 pose_a  18 pose_b  19 talker  20 line  21 line_t0  22 night  23 ls  24 ld  25 expo
              26 fx  27 lamp  28 train  29 two  then tagc 30,31,32  33 car_x  34 stand_on  35 want */
-        double v[40];
+        double v[CGR_MAXFIELDS];
         int nv = 0;
-        for (const char *q = line; *q && nv < 40; ) {
+        for (const char *q = line; *q && nv < CGR_MAXFIELDS; ) {
             if (*q == '"') { ++q; while (*q && *q != '"') ++q; if (*q) ++q; continue; }
             if ((*q >= '0' && *q <= '9') || *q == '-' || (*q == '.' && q[1] >= '0' && q[1] <= '9')) {
                 char *end = NULL;
@@ -139,8 +141,8 @@ int main(int argc, char **argv)
     int sector[8] = { 0 };
     for (int i = 0; i < na; ++i) {
         double a = angs[i];
-        int k = (int)((a + 180.0) / 45.0);
-        k = k < 0 ? 0 : k > 7 ? 7 : k;
+        int k = (int)((a + 180.0) / (360.0 / CGR_NSECT));
+        k = k < 0 ? 0 : k > CGR_NSECT - 1 ? CGR_NSECT - 1 : k;
         sector[k]++;
     }
     double total = 0;
