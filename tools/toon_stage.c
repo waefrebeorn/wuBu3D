@@ -11,6 +11,7 @@
    prints, and the off-frame projection margin for contact shadows. */
 #define STAGE_PLACEHOLDER_R 15.0f
 #define STAGE_RAD2DEG       57.2958f
+#define STAGE_CH 3
 #define STAGE_PROJ_MARGIN   40.0f
 #define WU_PROF_PHASE 1
 #include "toon_stage.h"
@@ -534,7 +535,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             if (getenv("WU_FLASH_TEST")) fl = 0.04f;
             if (fabsf(fl) > 0.001f && fr.local < fabsf(fl)) {
                 uint8_t v = fl > 0.0f ? 255 : 0;
-                size_t nb = (size_t)x->f->w * (size_t)x->f->h * 3;
+                size_t nb = (size_t)x->f->w * (size_t)x->f->h * STAGE_CH;
                 for (size_t i = 0; i < nb; ++i) x->f->rgb[i] = v;
             }
         }
@@ -550,10 +551,10 @@ void toon_stage_frame(ToonStageCtx *x, int k)
                     int acc[3] = { 0, 0, 0 };
                     for (int sy = 0; sy < x->SS; ++sy)
                         for (int sx2 = 0; sx2 < x->SS; ++sx2) {
-                            const uint8_t *q = x->f->rgb + ((size_t)(y * x->SS + sy) * x->RW + (px * x->SS + sx2)) * 3;
+                            const uint8_t *q = x->f->rgb + ((size_t)(y * x->SS + sy) * x->RW + (px * x->SS + sx2)) * STAGE_CH;
                             acc[0] += q[0]; acc[1] += q[1]; acc[2] += q[2];
                         }
-                    uint8_t *o = x->fo->rgb + ((size_t)y * x->W + px) * 3;
+                    uint8_t *o = x->fo->rgb + ((size_t)y * x->W + px) * STAGE_CH;
                     o[0] = (uint8_t)(acc[0] / (x->SS * x->SS)); o[1] = (uint8_t)(acc[1] / (x->SS * x->SS)); o[2] = (uint8_t)(acc[2] / (x->SS * x->SS));
                 }
             wfr = x->fo;

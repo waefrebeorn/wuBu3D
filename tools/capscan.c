@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <math.h>
 
+#define CAP_CH 3 /* RGB stride: frame size and pixel addressing */
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
@@ -36,7 +38,7 @@ int main(int argc, char **argv)
     const int tr = use_rgb ? atoi(argv[5]) : 0, tg = use_rgb ? atoi(argv[6]) : 0;
     const int tb = use_rgb ? atoi(argv[7]) : 0, tol = use_rgb ? atoi(argv[8]) : 0;
     const int y0 = h - (int)(h * frac);
-    const size_t frame = (size_t)w * (size_t)h * 3;
+    const size_t frame = (size_t)w * (size_t)h * CAP_CH;
     unsigned char *buf = malloc(frame);
     if (!buf) return 1;
 
@@ -46,7 +48,7 @@ int main(int argc, char **argv)
         int px = 0;
         for (int y = y0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
-                const unsigned char *p = buf + ((size_t)y * (size_t)w + (size_t)x) * 3;
+                const unsigned char *p = buf + ((size_t)y * (size_t)w + (size_t)x) * CAP_CH;
                 int hit;
                 if (use_rgb) {
                     const int dr = (int)p[0] - tr, dg = (int)p[1] - tg, db = (int)p[2] - tb;
