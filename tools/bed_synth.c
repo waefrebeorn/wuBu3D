@@ -27,6 +27,12 @@
    conversion, and the drone layer's voice count. */
 #define CENTS_PER_OCTAVE 1200.0
 #define DRONE_NOTES      4
+/* Score section boundaries on the 40 s reference clock (values unchanged): the reveal
+   hole, the tick section start, the riser start, and the post-reveal return. */
+#define BED_REVEAL_T  31.0
+#define BED_TICK_T0   12.0
+#define BED_RISER_T0  23.0
+#define BED_RETURN_T  32.0
 #define PI      3.14159265358979323846
 #define TAU     (2.0 * PI)
 
@@ -101,7 +107,7 @@ static double saw(double *phase, double freq)
 /* pre-reveal hole: 1 everywhere except a 0.6 s dip around 31 s of the reference clock */
 static double hole_env(double tr)
 {
-    double a = 31.0, b = 31.45, c = 31.60, d = 31.9;
+    double a = BED_REVEAL_T, b = 31.45, c = 31.60, d = 31.9;
     if (tr < a || tr > d) return 1.0;
     if (tr < b) { double u = (tr-a)/(b-a); return 0.5 + 0.5*cos(PI*u); }
     if (tr < c) return 0.0;
@@ -357,17 +363,17 @@ int main(int argc, char **argv)
             drone_layer(t, &dl, &dr, &s); l += dl*g2; r += dr*g2; }
 
         /* L3 pulse: 8.0-31.0 and 32.0-36.0 of the reference clock */
-        double g3 = (tr >= 8.0 && tr < 31.0) ? 1.0 :
-                    (tr >= 32.0 && tr < 36.0) ? gate(tr, 32.0, 32.4, 35.5, 36.0) : 0.0;
+        double g3 = (tr >= 8.0 && tr < BED_REVEAL_T) ? 1.0 :
+                    (tr >= BED_RETURN_T && tr < 36.0) ? gate(tr, BED_RETURN_T, 32.4, 35.5, 36.0) : 0.0;
         if (solo && !(solo&4)) g3 = 0.0;
-        if (tr >= 32.0) g3 *= 1.19;               /* +1.5 dB on the return */
+        if (tr >= BED_RETURN_T) g3 *= 1.19;               /* +1.5 dB on the return */
         if (g3 > 0.0) { double pl = 0.0, pr = 0.0;
             pulse_layer(t, &pl, &pr, &s); l += pl*g3; r += pr*g3; }
 
         /* L4 tick: 12.0-31.0, every 2.0 s */
-        if (tr >= 12.0 && tr < 31.0 && (!solo || (solo&8))) {
-            double tt = fmod(tr - 12.0, 2.0);
-            double pan = (((int)floor((tr-12.0)/2.0)) % 2) ? 0.35 : -0.35;
+        if (tr >= BED_TICK_T0 && tr < BED_REVEAL_T && (!solo || (solo&8))) {
+            double tt = fmod(tr - BED_TICK_T0, 2.0);
+            double pan = (((int)floor((tr-BED_TICK_T0)/2.0)) % 2) ? 0.35 : -0.35;
             double tl = 0.0, trr = 0.0;
             tick_layer(tt, &tl, &trr, &s);
             double gl = sqrt(0.5*(1.0-pan)), gr = sqrt(0.5*(1.0+pan));
@@ -376,11 +382,11 @@ int main(int argc, char **argv)
         }
 
         /* L5 riser: 23.0-31.0 */
-        if (tr >= 23.0 && tr < 31.0 && (!solo || (solo&16))) {
-            double u = (tr - 23.0) / 8.0;
+        if (tr >= BED_RISER_T0 && tr < BED_REVEAL_T && (!solo || (solo&16))) {
+            double u = (tr - BED_RISER_T0) / 8.0;
             double rl = 0.0, rr = 0.0;
             riser_layer(u, &rl, &rr, &s);
-            double cut = gate(tr, 23.0, 23.2, 30.85, 31.0);
+            double cut = gate(tr, BED_RISER_T0, 23.2, 30.85, BED_REVEAL_T);
             l += rl * cut * db2lin(-12.0);
             r += rr * cut * db2lin(-12.0);
         }
