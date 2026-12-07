@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CY_CH 3 /* 4:4:4 / default frame size in channels */
+
 typedef struct { int w, h, fps_n, fps_d; char chroma[8]; } Hdr;
 
 static int read_header(FILE *f, Hdr *h)
@@ -43,10 +45,10 @@ static int read_header(FILE *f, Hdr *h)
 static size_t frame_bytes(const Hdr *h)
 {
     size_t y = (size_t)h->w * h->h;
-    if (!strcmp(h->chroma, "444")) return y * 3;
+    if (!strcmp(h->chroma, "444")) return y * CY_CH;
     if (!strcmp(h->chroma, "420")) return y + 2 * ((size_t)(h->w / 2) * (h->h / 2));
     if (!strcmp(h->chroma, "422")) return y + 2 * ((size_t)(h->w / 2) * h->h);
-    return y * 3;
+    return y * CY_CH;
 }
 
 /* returns 1 and fills buf on a frame, 0 at EOF */
@@ -64,8 +66,8 @@ int main(int argc, char **argv)
     int tol = 16;
     const char *csv = NULL;
     for (int i = 3; i < argc; ++i) {
-        if (!strncmp(argv[i], "--tol=", 6)) tol = atoi(argv[i] + 6);
-        else if (!strncmp(argv[i], "--csv=", 6)) csv = argv[i] + 6;
+        if (!strncmp(argv[i], "--tol=", sizeof "--tol=" - 1)) tol = atoi(argv[i] + sizeof "--tol=" - 1);
+        else if (!strncmp(argv[i], "--csv=", sizeof "--csv=" - 1)) csv = argv[i] + sizeof "--csv=" - 1;
     }
 
     FILE *fa = fopen(argv[1], "rb"), *fb = fopen(argv[2], "rb");

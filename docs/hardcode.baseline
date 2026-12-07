@@ -126,7 +126,7 @@ tools/cast_place_probe.c 12
 tools/chanmean.c 8
 tools/classroom_probe.c 58
 tools/cmp_stream.c 26
-tools/cmp_y4m.c 16
+tools/cmp_y4m.c 10
 tools/coverage.c 15
 tools/cut_grammar.c 16
 tools/cutgrammar.c 33
