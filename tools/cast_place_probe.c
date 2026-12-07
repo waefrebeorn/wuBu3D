@@ -11,18 +11,21 @@
    patch moves with him" is otherwise a comment that was false for months. */
 #include "film_cast.h"
 
+/* Spatial dimension: bbox arrays and both axis loops must agree. */
+#define CPP_DIM 3
+
 #include <stdio.h>
 #include <math.h>
 
-static void bbox(FilmCast *c, float lo[3], float hi[3])
+static void bbox(FilmCast *c, float lo[CPP_DIM], float hi[CPP_DIM])
 {
     const Mesh *m = cast_mesh(c);
-    for (int k = 0; k < 3; ++k) { lo[k] = 1e30f; hi[k] = -1e30f; }
+    for (int k = 0; k < CPP_DIM; ++k) { lo[k] = 1e30f; hi[k] = -1e30f; }
     for (int q = 0; q < m->n; ++q)
         for (int k = 0; k < 4; ++k) {
             const V3 v = m->q[q].v[k];
-            const float p[3] = { v.x, v.y, v.z };
-            for (int a = 0; a < 3; ++a) {
+            const float p[CPP_DIM] = { v.x, v.y, v.z };
+            for (int a = 0; a < CPP_DIM; ++a) {
                 if (p[a] < lo[a]) lo[a] = p[a];
                 if (p[a] > hi[a]) hi[a] = p[a];
             }
@@ -32,7 +35,7 @@ static void bbox(FilmCast *c, float lo[3], float hi[3])
 int main(void)
 {
     const V3 at[3] = { v3(0.0f, 0.0f, 0.0f), v3(0.0f, 0.0f, -2.0f), v3(-0.55f, 0.0f, -2.0f) };
-    float blo[3], bhi[3];
+    float blo[CPP_DIM], bhi[CPP_DIM];
     int fail = 0;
 
     for (int i = 0; i < 3; ++i) {
