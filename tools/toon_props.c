@@ -15,6 +15,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Shared props constants (values unchanged): radians-to-degrees for the prop draw calls
+   (dog/monitor/keyboard take degrees), and the held-poster staging offset+height used at
+   BOTH the grasp-registration site (pre) and the draw site (post) — measured to the
+   carrier's hands, see the poster block comments. */
+#define PROPS_RAD2DEG  57.29578f
+#define POSTER_FD      0.09f   /* poster centre forward of the actor origin */
+#define POSTER_Y       0.90f   /* poster centre height above the actor origin */
+
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 {
     (void)t;
@@ -57,7 +65,7 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
         const float sA = x->A ? x->A->s : 1.0f;
         grasp_add(&(GraspCollider){ GRASP_BOX,
-            v3(x->pa.x + fx * 0.09f * sA, x->pa.y + 0.90f * sA, x->pa.z + fz * 0.09f * sA),
+            v3(x->pa.x + fx * POSTER_FD * sA, x->pa.y + POSTER_Y * sA, x->pa.z + fz * POSTER_FD * sA),
             v3(0.22f * sA, 0.29f * sA, 0.012f * sA), 0, 0, x->ayaw });
     }
     /* THE KEYBOARD (film_keyboard): the lead's mark is ON the board, so his ground rises by the
@@ -110,7 +118,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         dp.wag = sh->dog_wag;
         dp.head_pitch = sh->dog_pitch;
         dp.breathe = x->prop_dog_pose == 4 ? 0.5f : 1.0f;
-        dog_draw(x->f, &x->c, x->dog, x->prop_dog_pos, x->prop_dog_yaw * 57.29578f, &dp);
+        dog_draw(x->f, &x->c, x->dog, x->prop_dog_pos, x->prop_dog_yaw * PROPS_RAD2DEG, &dp);
     }
     /* THE SCREEN IN THE SET (film_monitor): from the shot record, or WU_MON_TEST=<state>. */
     {
@@ -121,14 +129,14 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (mt && !mon_on) { float fx = sinf(x->ayaw), fz = cosf(x->ayaw); mon_on = 1; mon_state = atoi(mt); mon_pos = v3(x->pa.x + fx * 1.35f, 0.0f, x->pa.z + fz * 1.35f); mon_yaw = x->ayaw; mon_tilt = 0.12f; mon_scale = 1.15f; }
         if (mon_on && !x->mon) x->mon = monitor_new();
         if (mon_on && x->mon)
-            monitor_draw(x->f, &x->c, x->mon, mon_pos, mon_yaw * 57.29578f,
-                         mon_tilt * 57.29578f, mon_state, mon_scale);
+            monitor_draw(x->f, &x->c, x->mon, mon_pos, mon_yaw * PROPS_RAD2DEG,
+                         mon_tilt * PROPS_RAD2DEG, mon_state, mon_scale);
     }
     if (x->prop_kb_on) {
         if (!x->kb) x->kb = keyboard_new();
         if (x->kb)
-            keyboard_draw(x->f, &x->c, x->kb, x->prop_kb_pos, x->prop_kb_yaw * 57.29578f,
-                          x->prop_kb_tilt * 57.29578f, x->prop_kb_press);
+            keyboard_draw(x->f, &x->c, x->kb, x->prop_kb_pos, x->prop_kb_yaw * PROPS_RAD2DEG,
+                          x->prop_kb_tilt * PROPS_RAD2DEG, x->prop_kb_press);
     }
     /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
        they climb (pressure). Pure function of the film clock, like everything else here. */
@@ -301,7 +309,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (poster_on > 0.5f) {
             float sA = x->A ? x->A->s : 1.0f;
             V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
-            V3 pp2 = v3(x->pa.x + fd.x * 0.09f * sA, x->pa.y + 0.90f * sA, x->pa.z + fd.z * 0.09f * sA);
+            V3 pp2 = v3(x->pa.x + fd.x * POSTER_FD * sA, x->pa.y + POSTER_Y * sA, x->pa.z + fd.z * POSTER_FD * sA);
             if (getenv("WU_POSTERDBG")) { float sx2, sy2, sz2; cam_project(&x->c, cam_view(&x->c, pp2), &sx2, &sy2, &sz2); fprintf(stderr, "posterdbg pp2 %.2f %.2f %.2f proj %.1f %.1f z %.2f eye %.2f %.2f %.2f\n", pp2.x, pp2.y, pp2.z, sx2, sy2, sz2, x->c.eye.x, x->c.eye.y, x->c.eye.z); }
             film_gag_poster(x->f, &x->c, pp2, x->ayaw);
         }
