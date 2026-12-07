@@ -2,6 +2,17 @@
    payoff pair (0 -> 1), calendar page. --check: chart tick ink, sign digit-region diff between
    the two renders, calendar red px. Default writes gag.ppm, gag_sign0.ppm, gag_sign1.ppm. */
 #include "film_cast.h"
+
+/* Probe staging shared by gag_render() placements and run()'s measurement rects
+   (values unchanged): frame size, actor yaw, and the gag object anchors. */
+#define GAGP_W        720
+#define GAGP_H        540
+#define GAGP_YAW      0.17f  /* actor yaw; every gag item faces the same way */
+#define GAGP_CHART_X  (-0.75f)
+#define GAGP_CHART_Z  0.1f
+#define GAGP_CAL_X    1.25f
+#define GAGP_CAL_Z    0.15f
+#define GAGP_SIGN_POS v3(0.45f, 1.18f, 0.42f)
 #include "film_gag.h"
 #include "../src/wu_camera.h"
 #include "../src/wu_mesh.h"
@@ -45,7 +56,7 @@ static void rect_px(const Cam *cam, V3 c, float w, float h, int W, int H, int *x
 
 static Frame *gag_render(Cam *cam, int sign_n)
 {
-    const int W = 720, H = 540;
+    const int W = GAGP_W, H = GAGP_H;
     Frame *f = malloc(sizeof *f);
     memset(f, 0, sizeof *f);
     if (!frame_alloc(f, W, H, 1)) return NULL;
@@ -68,11 +79,11 @@ static Frame *gag_render(Cam *cam, int sign_n)
     if (cast) {
         cast_pose_clear(cast);
         cast_apply_pose(cast);
-        draw_mesh_deferred(f, cam, (Mesh *)cast_mesh(cast), m4_trs(v3(0.35f, 0, 0), 0.17f, 1.0f), 0);
+        draw_mesh_deferred(f, cam, (Mesh *)cast_mesh(cast), m4_trs(v3(0.35f, 0, 0), GAGP_YAW, 1.0f), 0);
     }
-    film_gag_chart(f, cam, v3(-0.75f, 0, 0.1f), 0.17f, 67.7f);
-    film_gag_sign(f, cam, v3(0.45f, 1.18f, 0.42f), 0.17f, sign_n);
-    film_gag_calendar(f, cam, v3(1.25f, 0, 0.15f), 0.17f);
+    film_gag_chart(f, cam, v3(GAGP_CHART_X, 0, GAGP_CHART_Z), GAGP_YAW, 67.7f);
+    film_gag_sign(f, cam, GAGP_SIGN_POS, GAGP_YAW, sign_n);
+    film_gag_calendar(f, cam, v3(GAGP_CAL_X, 0, GAGP_CAL_Z), GAGP_YAW);
     shade_pass(f, cam);
     if (cast) cast_free(cast);
     return f;
@@ -92,7 +103,7 @@ static int count_kind(const Frame *f, int x0, int y0, int x1, int y1, int red)
 
 static int run(int check_only)
 {
-    const int W = 720, H = 540;
+    const int W = GAGP_W, H = GAGP_H;
     Cam cam = cam_make(v3(0.25f, 1.05f, 3.1f), v3(0.25f, 0.95f, 0.0f), 50.0f, W, H);
     Frame *f1 = gag_render(&cam, 1);
     if (!f1) { printf("scale_gag_probe: no frame\n"); return 1; }
@@ -100,9 +111,9 @@ static int run(int check_only)
     if (!f0) { printf("scale_gag_probe: no frame0\n"); return 1; }
 
     int cx0, cy0, cx1, cy1, sx0, sy0, sx1, sy1, kx0, ky0, kx1, ky1;
-    rect_px(&cam, v3(-0.75f, 0.95f, 0.1f), 0.55f, 1.9f, W, H, &cx0, &cy0, &cx1, &cy1);
-    rect_px(&cam, v3(0.45f, 1.18f, 0.42f), 0.38f, 0.26f, W, H, &sx0, &sy0, &sx1, &sy1);
-    rect_px(&cam, v3(1.25f, 0.34f, 0.15f), 0.46f, 0.58f, W, H, &kx0, &ky0, &kx1, &ky1);
+    rect_px(&cam, v3(GAGP_CHART_X, 0.95f, GAGP_CHART_Z), 0.55f, 1.9f, W, H, &cx0, &cy0, &cx1, &cy1);
+    rect_px(&cam, GAGP_SIGN_POS, 0.38f, 0.26f, W, H, &sx0, &sy0, &sx1, &sy1);
+    rect_px(&cam, v3(GAGP_CAL_X, 0.34f, GAGP_CAL_Z), 0.46f, 0.58f, W, H, &kx0, &ky0, &kx1, &ky1);
     int ticks = count_kind(f1, cx0, cy0, cx1, cy1, 0);
     int reds = count_kind(f1, kx0, ky0, kx1, ky1, 1);
     int diff = 0;

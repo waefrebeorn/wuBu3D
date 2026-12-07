@@ -219,7 +219,7 @@ tools/puff_probe.c 80
 tools/rain_synth.c 53
 tools/ramp_sheet.c 29
 tools/raster_ref.c 49
-tools/scale_gag_probe.c 85
+tools/scale_gag_probe.c 63
 tools/script_check.c 5
 tools/scriptcheck.c 8
 tools/sfx_probe.c 54
