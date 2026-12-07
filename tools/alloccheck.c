@@ -34,6 +34,8 @@ static char *slurp(const char *path)
 
 /* count how many times `&name` follows the given call prefix, per identifier, into a small table */
 #define MAXID 64
+#define AC_MAXF 512 /* scanned-file cap: storage + scan bound */
+#define AC_NAME_W 256 /* file-name width: storage, copy bound, sort temp, memcpys */
 typedef struct { char name[64]; int n; } IdCount;
 
 static void scan_calls(const char *body, const char *prefix, IdCount *tab, int *ntab)
@@ -98,20 +100,20 @@ int main(void)
     for (int d = 0; d < 4; ++d) {
         DIR *dp = opendir(dirs[d]);
         if (!dp) continue;
-        static char names[512][256];
+        static char names[AC_MAXF][AC_NAME_W];
         int nn = 0;
         struct dirent *e;
-        while ((e = readdir(dp)) && nn < 512) {
+        while ((e = readdir(dp)) && nn < AC_MAXF) {
             size_t l = strlen(e->d_name);
             if (l > 2 && strcmp(e->d_name + l - 2, ".c") == 0 && e->d_name[0] != '.')
-                snprintf(names[nn++], 256, "%s", e->d_name);
+                snprintf(names[nn++], AC_NAME_W, "%s", e->d_name);
         }
         closedir(dp);
         for (int i = 0; i < nn; ++i)
             for (int j = i + 1; j < nn; ++j)
                 if (strcmp(names[j], names[i]) < 0) {
-                    char t[256];
-                    memcpy(t, names[i], 256); memcpy(names[i], names[j], 256); memcpy(names[j], t, 256);
+                    char t[AC_NAME_W];
+                    memcpy(t, names[i], AC_NAME_W); memcpy(names[i], names[j], AC_NAME_W); memcpy(names[j], t, AC_NAME_W);
                 }
 
         for (int f = 0; f < nn; ++f) {

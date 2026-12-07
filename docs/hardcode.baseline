@@ -115,7 +115,7 @@ src/www/wb_env.c 9
 src/www/wb_osc.c 7
 src/www/wb_reverb.c 9
 tools/abi_probe.c 7
-tools/alloccheck.c 9
+tools/alloccheck.c 4
 tools/aoab.c 38
 tools/audio_rms.c 17
 tools/bed_synth.c 196
