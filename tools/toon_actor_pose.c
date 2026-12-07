@@ -32,6 +32,9 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2);
         cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
         cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
+        /* the drawn sleeves take the same pitches (slice 4: gestures reach the meshes the lens sees) */
+        a->arm_pitch_l = -0.16f - 0.10f * env;
+        a->arm_pitch_r = -0.30f - 0.22f * env;
         cast_joint_rotate(a->c, a->leg_l, 0.02f * sway, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.02f * sway, 0);
     } else if (pose == P_POINT) {
@@ -43,6 +46,8 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         /* pitch carries the gesture: a hanging arm rotated about the vertical is a twist, and a twist is invisible
            at 540x960 — the point read as standing still until this went to 1.30 rad of pitch. */
         cast_joint_rotate(a->c, a->arm_r, -0.22f * k, -1.30f * k);
+        a->arm_pitch_l = -0.10f;
+        a->arm_pitch_r = -1.30f * k;  a->arm_yaw_r = -0.22f * k;
         cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
     } else if (pose == P_CARRY) {
@@ -65,6 +70,8 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->head, 0.0f, 0.12f * k);
         cast_joint_rotate(a->c, a->arm_l, 0.20f * k, -0.85f * k);
         cast_joint_rotate(a->c, a->arm_r, -0.20f * k, -0.85f * k);
+        a->arm_pitch_l = -0.85f * k;  a->arm_yaw_l = -0.20f * k;
+        a->arm_pitch_r = -0.85f * k;  a->arm_yaw_r = 0.20f * k;
     } else if (pose == P_WALK) {
         /* THE PLANTED-FOOT WALK, WHICH THE TOON PIPELINE COULD NOT REACH. `gait_pose` (film_gait.c) samples a keyed clip
            and folds the knee with `ik2` so the stance foot stays where it is; its gate measures the skate in millimetres
@@ -164,20 +171,24 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->head, 0.02f * sway, -0.10f);
         cast_joint_rotate(a->c, a->arm_l, 0.12f, -0.05f);
         cast_joint_rotate(a->c, a->arm_r, -0.12f, -0.05f);
+        a->arm_pitch_l = a->arm_pitch_r = -0.05f;
     } else if (pose == P_LISTEN) {
         cast_joint_rotate(a->c, a->spine, breathe * 0.5f, -0.02f);
         cast_joint_rotate(a->c, a->head, 0.06f * sway, 0.05f);
         cast_joint_rotate(a->c, a->arm_l, 0.03f * sway, -0.03f);
         cast_joint_rotate(a->c, a->arm_r, -0.03f * sway, -0.03f);
+        a->arm_pitch_l = a->arm_pitch_r = -0.03f;
     } else {
         cast_joint_rotate(a->c, a->spine, breathe, -0.01f);
         cast_joint_rotate(a->c, a->head, 0.05f * sway, 0.01f);
         cast_joint_rotate(a->c, a->arm_l, 0.12f * sway, -0.06f);
         cast_joint_rotate(a->c, a->arm_r, -0.12f * sway, -0.06f);
+        a->arm_pitch_l = a->arm_pitch_r = -0.06f;
     }
     (void)s;
     cast_apply_pose(a->c);
     if (getenv("WU_DUMP_POSE"))
-        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d\n",
-                pose, t, a->arm_l, a->arm_r, a->spine, a->head, a->leg_l, a->knee_l, a->ankle_l, a->leg_r, a->knee_r, a->ankle_r);
+        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d ap=%.3f/%.3f\n",
+                pose, t, a->arm_l, a->arm_r, a->spine, a->head, a->leg_l, a->knee_l, a->ankle_l, a->leg_r, a->knee_r, a->ankle_r,
+                (double)a->arm_pitch_l, (double)a->arm_pitch_r);
 }

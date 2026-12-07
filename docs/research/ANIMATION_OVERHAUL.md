@@ -79,7 +79,12 @@ don't actually do things right — overhaul the animation system entirely and de
   channel (`GaitFrame.arm` → arm_pitch fields). Measured on posed joints: knee bend 25–54°
   through the cycle, planted foot world-fixed (z constant to the mm), miss 0.000. The bend
   reads weakly in wide pant tubes at distance — costume legibility, not solver error.
-- Slices 3–4 remain as planned above.
+- **Slice 4 landed 2026-12-07**: every remaining pose (TALK/POINT/SHRUG/LEAN/LISTEN/STAND)
+  now sets the drawn-arm fields with the same pitches its cast joints take, so sleeves follow
+  the gesture the body makes. Verified in the POINT shot (right sleeve foreshortened forward,
+  hand in front of thigh) and the talk slice (arms naturally pitched, baseline re-blessed:
+  exact hashes moved, dhash descriptors unchanged). Pose-switch popping and secondary lag
+  remain slice 3.
 
 ## What did NOT change
 
