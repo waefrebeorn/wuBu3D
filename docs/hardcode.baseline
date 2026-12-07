@@ -13,7 +13,7 @@ src/wu_camera.c 19
 src/wu_cartoon.c 25
 src/wu_cloth.c 2
 src/wu_cut.c 2
-src/wu_denoise.c 34
+src/wu_denoise.c 30
 src/wu_depth.c 9
 src/wu_dof.c 4
 src/wu_dsp.c 35

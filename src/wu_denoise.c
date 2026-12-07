@@ -7,6 +7,7 @@
 #define DEN_DEFAULT_SCALES 3
 #define DEN_DEFAULT_CHROMA 1.8f
 #define DEN_CHMAX          255.0f
+#define DEN_CH             3 /* RGB stride in the denoise passes */
 
 static const float K5[5] = {1.0f / 16.0f, 4.0f / 16.0f, 6.0f / 16.0f, 4.0f / 16.0f, 1.0f / 16.0f};
 
@@ -70,7 +71,7 @@ int denoise_frame(Frame *f, DenoiseParams p)
     if (!Y || !Cb || !Cr || !Y0) { free(Y); free(Cb); free(Cr); free(Y0); return -2; }
 
     for (int i = 0; i < n; ++i) {
-        float r = (float)f->rgb[i * 3], g = (float)f->rgb[i * 3 + 1], b = (float)f->rgb[i * 3 + 2];
+        float r = (float)f->rgb[i * DEN_CH], g = (float)f->rgb[i * DEN_CH + 1], b = (float)f->rgb[i * DEN_CH + 2];
         Y[i] = 0.299f * r + 0.587f * g + 0.114f * b;
         Cb[i] = -0.168736f * r - 0.331264f * g + 0.5f * b;
         Cr[i] = 0.5f * r - 0.418688f * g - 0.081312f * b;
@@ -94,9 +95,9 @@ int denoise_frame(Frame *f, DenoiseParams p)
         float r = y + 1.402f * cr;
         float g = y - 0.344136f * cb - 0.714136f * cr;
         float b = y + 1.772f * cb;
-        f->rgb[i * 3] = (uint8_t)(clampf(r, 0.0f, DEN_CHMAX) + 0.5f);
-        f->rgb[i * 3 + 1] = (uint8_t)(clampf(g, 0.0f, DEN_CHMAX) + 0.5f);
-        f->rgb[i * 3 + 2] = (uint8_t)(clampf(b, 0.0f, DEN_CHMAX) + 0.5f);
+        f->rgb[i * DEN_CH] = (uint8_t)(clampf(r, 0.0f, DEN_CHMAX) + 0.5f);
+        f->rgb[i * DEN_CH + 1] = (uint8_t)(clampf(g, 0.0f, DEN_CHMAX) + 0.5f);
+        f->rgb[i * DEN_CH + 2] = (uint8_t)(clampf(b, 0.0f, DEN_CHMAX) + 0.5f);
     }
     free(Y); free(Cb); free(Cr); free(Y0);
     return 0;
