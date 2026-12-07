@@ -128,7 +128,7 @@ tools/classroom_probe.c 58
 tools/cmp_stream.c 26
 tools/cmp_y4m.c 16
 tools/coverage.c 18
-tools/cut_grammar.c 20
+tools/cut_grammar.c 16
 tools/cutgrammar.c 36
 tools/cutonword.c 10
 tools/cutscan.c 14

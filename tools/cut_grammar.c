@@ -25,6 +25,8 @@
 #include <math.h>
 
 #define MAXSHOT 512
+#define CG_FIELDS 9 /* floats per shot record: scratch and reader bound */
+#define CG_PCT 100.0f /* fraction-to-percent for the report lines */
 /* TWELVE DEGREES, NOT TWENTY. At twenty a pair 14.7 degrees apart was called a jump cut, and the frames checked by
    eye were two plainly different views -- one medium close with a passer-by behind him, one full figure further back.
    Twelve degrees is about the width of a head at a medium distance; below it the eye cannot name what moved. */
@@ -67,9 +69,9 @@ int main(int argc, char **argv)
         const char *p = strchr(line, '{');
         if (!p) continue;
         ++p;
-        float v[9];
+        float v[CG_FIELDS];
         int k = 0;
-        while (k < 9 && next_float(&p, &v[k])) ++k;
+        while (k < CG_FIELDS && next_float(&p, &v[k])) ++k;
         if (k < 8) continue;
         if (n >= MAXSHOT) break;
         r[n].camx = v[2]; r[n].camy = v[3]; r[n].camz = v[4];
@@ -147,7 +149,7 @@ int main(int argc, char **argv)
     printf("  sizes    : %d distinct classes\n", distinct);
     printf("  jumps    : %d same-size same-angle cut(s)\n", jumps);
     printf("  same size: %d consecutive pair(s) at the same class, of them %d a nudge (<35 deg)\n", same, same_nudge);
-    printf("  line     : %d side flip(s), %.0f%% of cuts (limit %.0f%%)\n", flips, 100.0f * flip_rate, 100.0f * LINE_MAX);
+    printf("  line     : %d side flip(s), %.0f%% of cuts (limit %.0f%%)\n", flips, CG_PCT * flip_rate, CG_PCT * LINE_MAX);
 
     int bad = 0;
     if (jumps) { printf("  FAIL %d jump cut(s): two shots that differ in nothing the eye can see\n", jumps); bad = 1; }
@@ -156,7 +158,7 @@ int main(int argc, char **argv)
     /* THE LINE IS A NOTE, NOT A GATE, FOR THIS GENRE. A film that cuts every second has no fixed axis to keep: the
        reference short cuts 135 times in 100 s and changes side constantly. Crossing the line is only a fault when the
        film claims a continuous space and breaks it -- which is a judgement about a scene, not a count over the film. */
-    if (flip_rate > 0.60f) { printf("  note the camera is on the other side of the subject on %.0f%% of cuts\n", 100.0f * flip_rate); }
+    if (flip_rate > 0.60f) { printf("  note the camera is on the other side of the subject on %.0f%% of cuts\n", CG_PCT * flip_rate); }
     printf("cut_grammar: %s\n", bad ? "FAIL" : "PASS");
     return bad;
 }
