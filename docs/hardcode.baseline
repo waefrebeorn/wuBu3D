@@ -33,7 +33,7 @@ src/wu_mask.c 1
 src/wu_mesh.c 15
 src/wu_mesh_io.c 20
 src/wu_mesh_op.c 18
-src/wu_mesh_prim.c 60
+src/wu_mesh_prim.c 44
 src/wu_mix.c 3
 src/wu_nav.c 8
 src/wu_particles.c 13

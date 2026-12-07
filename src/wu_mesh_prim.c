@@ -9,6 +9,14 @@
    file-static in the middle of the core, which is exactly why the first attempt at this split failed to compile — the
    solver was never self-contained, it only looked that way from inside one file. */
 #define _POSIX_C_SOURCE 200809L
+
+/* Loft + rbox limits (values unchanged). */
+#define MESH_LOFT_SIDES_MIN 6
+#define MESH_LOFT_SIDES_MAX 64
+#define MESH_LOFT_RINGS_MIN 2
+#define MESH_LOFT_RINGS_MAX 32
+#define MESH_SMOOTH         3.0f   /* smoothstep coefficient (3 - 2t) */
+#define MESH_RBOX_RADF      0.999f /* rbox corner radius cap as a fraction of the smallest half-extent */
 #include "wu_mesh.h"
 #include <string.h>
 #include <stdio.h>
@@ -45,15 +53,15 @@ void mk_box(Mesh *m, V3 c, V3 half, uint8_t r, uint8_t g, uint8_t b)
 void mk_loft(Mesh *m, V3 base, float h, V3 half_lo, V3 half_hi, int sides, int rings,
              uint8_t r0, uint8_t g0, uint8_t b0, uint8_t r1, uint8_t g1, uint8_t b1)
 {
-    if (sides < 6) sides = 6;
-    if (sides > 64) sides = 64;
-    if (rings < 2) rings = 2;
-    if (rings > 32) rings = 32;
-    V3 ring[32][64];
-    uint8_t cr[32], cg[32], cb[32];
+    if (sides < MESH_LOFT_SIDES_MIN) sides = MESH_LOFT_SIDES_MIN;
+    if (sides > MESH_LOFT_SIDES_MAX) sides = MESH_LOFT_SIDES_MAX;
+    if (rings < MESH_LOFT_RINGS_MIN) rings = MESH_LOFT_RINGS_MIN;
+    if (rings > MESH_LOFT_RINGS_MAX) rings = MESH_LOFT_RINGS_MAX;
+    V3 ring[MESH_LOFT_RINGS_MAX][MESH_LOFT_SIDES_MAX];
+    uint8_t cr[MESH_LOFT_RINGS_MAX], cg[MESH_LOFT_RINGS_MAX], cb[MESH_LOFT_RINGS_MAX];
     for (int j = 0; j < rings; ++j) {
         float t = (float)j / (float)(rings - 1);
-        float ts = t * t * (3.0f - 2.0f * t);                  /* smoothstep: no crease at either end */
+        float ts = t * t * (MESH_SMOOTH - 2.0f * t);                  /* smoothstep: no crease at either end */
         float hx = half_lo.x + (half_hi.x - half_lo.x) * ts;
         float hz = half_lo.z + (half_hi.z - half_lo.z) * ts;
         cr[j] = (uint8_t)(r0 + (int)((int)r1 - (int)r0) * ts);
@@ -93,11 +101,12 @@ void mk_loft(Mesh *m, V3 base, float h, V3 half_lo, V3 half_hi, int sides, int r
 void mk_loft_prof(Mesh *m, V3 base, float h, const float (*prof)[3], int nprof,
                   float hx, float hz, int sides, int rings, uint8_t r, uint8_t g, uint8_t b)
 {
-    if (sides < 6) sides = 6;
-    if (rings < 2) rings = 2;
-    if (rings > 32) rings = 32;
+    if (sides < MESH_LOFT_SIDES_MIN) sides = MESH_LOFT_SIDES_MIN;
+    if (sides > MESH_LOFT_SIDES_MAX) sides = MESH_LOFT_SIDES_MAX;   /* parity with mk_loft: ring is [MAX] wide */
+    if (rings < MESH_LOFT_RINGS_MIN) rings = MESH_LOFT_RINGS_MIN;
+    if (rings > MESH_LOFT_RINGS_MAX) rings = MESH_LOFT_RINGS_MAX;
     if (nprof < 2) return;
-    V3 ring[32][64];
+    V3 ring[MESH_LOFT_RINGS_MAX][MESH_LOFT_SIDES_MAX];
     for (int j = 0; j < rings; ++j) {
         float t = (float)j / (float)(rings - 1);
         int k = 0;
@@ -107,7 +116,7 @@ void mk_loft_prof(Mesh *m, V3 base, float h, const float (*prof)[3], int nprof,
         if (f < 0) f = 0;
         if (f > 1) f = 1;
         /* smoothstep WITHIN each profile segment, so the curvature does not step at a knot */
-        float fs = f * f * (3.0f - 2.0f * f);
+        float fs = f * f * (MESH_SMOOTH - 2.0f * f);
         float sx = prof[k][1] + (prof[k + 1][1] - prof[k][1]) * fs;
         float sz = prof[k][2] + (prof[k + 1][2] - prof[k][2]) * fs;
         for (int i = 0; i < sides; ++i) {
@@ -260,7 +269,7 @@ void mk_rbox(Mesh *m, V3 c, V3 half, float rad, int seg, uint8_t r, uint8_t g, u
     if (seg < 2) seg = 2;
     if (seg > 24) seg = 24;
     float mn = half.x < half.y ? (half.x < half.z ? half.x : half.z) : (half.y < half.z ? half.y : half.z);
-    if (rad > mn * 0.999f) rad = mn * 0.999f;
+    if (rad > mn * MESH_RBOX_RADF) rad = mn * MESH_RBOX_RADF;
     if (rad < 0.0f) rad = 0.0f;
     V3 inner = {half.x - rad, half.y - rad, half.z - rad};
 
@@ -324,8 +333,8 @@ void mk_ellipse(Mesh *m, V3 c, float rx, float ry, int seg, uint8_t r, uint8_t g
     if (seg > 64) seg = 64;
     const V3 n = {0, 0, 1};
     for (int i = 0; i < seg; ++i) {
-        float a0 = 6.28318530718f * (float)i / (float)seg;
-        float a1 = 6.28318530718f * (float)(i + 1) / (float)seg;
+        float a0 = TAU * (float)i / (float)seg;
+        float a1 = TAU * (float)(i + 1) / (float)seg;
         V3 v0 = v3(c.x, c.y, c.z);
         V3 v1 = v3(c.x + rx * cosf(a0), c.y + ry * sinf(a0), c.z);
         V3 v2 = v3(c.x + rx * cosf(a1), c.y + ry * sinf(a1), c.z);
