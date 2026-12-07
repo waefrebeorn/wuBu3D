@@ -25,6 +25,11 @@
 */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
+
+/* Name/allow-list widths (values unchanged): struct fields, reader buffers and
+   the allow-list bound must agree. */
+#define DC_NAME_W   96
+#define DC_ALLOW_N  256
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -34,8 +39,8 @@
 #define MAXTOK   512
 
 typedef struct {
-    char name[96];
-    char file[96];
+    char name[DC_NAME_W];
+    char file[DC_NAME_W];
     char *norm;                 /* normalised body, owned */
     unsigned long long hash;
     int tok[MAXTOK];            /* interned token ids, sorted, so intersection is a merge */
@@ -181,7 +186,7 @@ static void split_functions(const char *text, const char *file)
                 ++q;
             }
         }
-        char nm[96] = "";
+        char nm[DC_NAME_W] = "";
         if (last_word && last_word_end) snprintf(nm, sizeof nm, "%.*s", (int)(last_word_end - last_word), last_word);
         if (*q == '(' && last_word && last_word != s && !is_keyword(nm)) {
             /* parameters run to ')' with no ';' or braces; then optional whitespace, then '{' */
@@ -227,7 +232,7 @@ static void split_functions(const char *text, const char *file)
 }
 
 /* ---- allow list: "a b" pairs, # comments ---- */
-static char allow_a[256][96], allow_b[256][96];
+static char allow_a[DC_ALLOW_N][DC_NAME_W], allow_b[DC_ALLOW_N][DC_NAME_W];
 static int nallow;
 
 static void read_allow(const char *path)
@@ -239,8 +244,8 @@ static void read_allow(const char *path)
     for (char *line = strtok_r(t, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         char *hash = strchr(line, '#');
         if (hash) *hash = 0;
-        char x[96], y[96];
-        if (sscanf(line, "%95s %95s", x, y) == 2 && nallow < 256) {
+        char x[DC_NAME_W], y[DC_NAME_W];
+        if (sscanf(line, "%95s %95s", x, y) == 2 && nallow < DC_ALLOW_N) {
             snprintf(allow_a[nallow], sizeof allow_a[0], "%s", x);
             snprintf(allow_b[nallow], sizeof allow_b[0], "%s", y);
             ++nallow;

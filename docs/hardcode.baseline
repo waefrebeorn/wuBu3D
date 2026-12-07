@@ -134,7 +134,7 @@ tools/cutonword.c 10
 tools/cutscan.c 14
 tools/disk_guard.c 19
 tools/dog_probe.c 93
-tools/dupcheck.c 5
+tools/dupcheck.c 4
 tools/dupscan.c 8
 tools/elevation_probe.c 16
 tools/event_probe.c 11
