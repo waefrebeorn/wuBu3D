@@ -9,6 +9,9 @@
 #include "../src/wu_mesh.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_render.h"    /* draw_mesh_deferred */
+
+/* Box-face UV scale in metres (all faces share it; value unchanged). */
+#define SB_UV_SCALE 0.55f
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,12 +41,12 @@ void film_street_box_quads(Frame *f, Cam *cam, const Tex *t, V3 c, V3 s, const f
     V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
     V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
     V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
-    float su = s.x * 0.55f, sv = s.y * 0.55f;
+    float su = s.x * SB_UV_SCALE, sv = s.y * SB_UV_SCALE;
     tex_quad_uv(f, cam, t, front, v3(0, 0, 1), tint, two_sided, 0, 0, su, sv);
     tex_quad_uv(f, cam, t, back,  v3(0, 0, -1), tint, two_sided, 0, 0, su, sv);
     tex_quad_uv(f, cam, t, left,  v3(-1, 0, 0), tint, two_sided, 0, 0, sv, sv);
     tex_quad_uv(f, cam, t, right, v3(1, 0, 0), tint, two_sided, 0, 0, sv, sv);
-    tex_quad_uv(f, cam, t, top,   v3(0, 1, 0), tint, two_sided, 0, 0, su, s.z * 0.55f);
+    tex_quad_uv(f, cam, t, top,   v3(0, 1, 0), tint, two_sided, 0, 0, su, s.z * SB_UV_SCALE);
 }
 
 /* FLAT COLOUR FOR PROPS. Every street prop took &floor_tex and had its colour multiplied by the pavement's brick, so
