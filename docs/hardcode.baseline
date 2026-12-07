@@ -14,7 +14,7 @@ src/wu_cartoon.c 25
 src/wu_cloth.c 8
 src/wu_cut.c 3
 src/wu_denoise.c 34
-src/wu_depth.c 15
+src/wu_depth.c 9
 src/wu_dof.c 12
 src/wu_dsp.c 35
 src/wu_exr.c 58
