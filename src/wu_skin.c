@@ -9,6 +9,7 @@
 #define SKIN_BF_LEG_UP  0.325f
 #define SKIN_BF_LEG_MID 0.145f
 #define SKIN_BF_LEG_END 0.030f
+#define SKIN_CH       3 /* XYZ stride: position reads and skin writes */
 
 float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest)
 {
@@ -76,7 +77,7 @@ void skin_lbs(const float *pos, const float *W, int n, int bones, const float *m
 {
     if (!pos || !W || !mats || !out) return;
     for (int i = 0; i < n; ++i) {
-        const float *p = pos + (size_t)i * 3;
+        const float *p = pos + (size_t)i * SKIN_CH;
         const float *w = W + (size_t)i * bones;
         float ax = 0.0f, ay = 0.0f, az = 0.0f;
         for (int k = 0; k < bones; ++k) {
@@ -87,9 +88,9 @@ void skin_lbs(const float *pos, const float *W, int n, int bones, const float *m
             ay += wk * (m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7]);
             az += wk * (m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]);
         }
-        out[i * 3] = ax;
-        out[i * 3 + 1] = ay;
-        out[i * 3 + 2] = az;
+        out[i * SKIN_CH] = ax;
+        out[i * SKIN_CH + 1] = ay;
+        out[i * SKIN_CH + 2] = az;
     }
 }
 
@@ -178,7 +179,7 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
     for (int k = 0; k < bones; ++k) mat_to_dq(mats + (size_t)k * 16, &dqs[k]);
 
     for (int i = 0; i < n; ++i) {
-        const float *p = pos + (size_t)i * 3;
+        const float *p = pos + (size_t)i * SKIN_CH;
         const float *w = W + (size_t)i * bones;
         DQ acc;
         float sum = 0.0f;
@@ -196,13 +197,13 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
             else for (int c = 0; c < 4; ++c) { acc.r[c] += dqs[k].r[c] * wk; acc.d[c] += dqs[k].d[c] * wk; }
             sum += sign * w[k];
         }
-        if (!have) { out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2]; continue; }
+        if (!have) { out[i * SKIN_CH] = p[0]; out[i * SKIN_CH + 1] = p[1]; out[i * SKIN_CH + 2] = p[2]; continue; }
         float len = sqrtf(acc.r[0] * acc.r[0] + acc.r[1] * acc.r[1] + acc.r[2] * acc.r[2] +
                           acc.r[3] * acc.r[3]);
-        if (len < 1e-9f) { out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2]; continue; }
+        if (len < 1e-9f) { out[i * SKIN_CH] = p[0]; out[i * SKIN_CH + 1] = p[1]; out[i * SKIN_CH + 2] = p[2]; continue; }
         for (int c = 0; c < 4; ++c) { acc.r[c] /= len; acc.d[c] /= len; }
         (void)sum;
-        dq_apply(&acc, p, out + (size_t)i * 3);
+        dq_apply(&acc, p, out + (size_t)i * SKIN_CH);
     }
     free(dqs);
 }
@@ -483,7 +484,7 @@ int skin_weights_by_distance_masked(const V3 *a, const V3 *b, int bones, const f
     if (!a || !b || !pos || !W || bones < 1 || n < 1 || !mask) return -1;
     if (power <= 0.0f) power = 2.0f;
     for (int i = 0; i < n; ++i) {
-        const float px = pos[i * 3 + 0], py = pos[i * 3 + 1], pz = pos[i * 3 + 2];
+        const float px = pos[i * SKIN_CH + 0], py = pos[i * SKIN_CH + 1], pz = pos[i * SKIN_CH + 2];
         float *w = W + (size_t)i * bones;
         float sum = 0.0f;
         for (int k = 0; k < bones; ++k) {
@@ -544,7 +545,7 @@ int skin_weights_by_distance(const V3 *a, const V3 *b, int bones, const float *p
     if (!a || !b || !pos || !W || bones < 1 || n < 1) return -1;
     float power = falloff > 0.1f ? falloff : 0.1f;
     for (int i = 0; i < n; ++i) {
-        V3 p = v3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        V3 p = v3(pos[i * SKIN_CH], pos[i * SKIN_CH + 1], pos[i * SKIN_CH + 2]);
         float *w = W + (size_t)i * bones;
         for (int k = 0; k < bones; ++k) {
             float d = skin_seg_distance(p, a[k], b[k], NULL);
