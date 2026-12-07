@@ -24,7 +24,10 @@
 #define CROWD_SURGE_SPAN  0.25f   /* + hash jitter to 0.70 m/s, between dense and free walk */
 #define CROWD_SURGE_CAP   2.4f    /* max metres a rank surges in one shot */
 #define CROWD_WALK_RATE   9.24f   /* phase rate per (m/s): 2*pi/stride, stride 0.68 m at own speed */
-#define CROWD_LENS_GUARD  0.9f    /* never draw a figure this close to the lens plane */
+#define CROWD_LENS_GUARD  0.9f
+#define NPC_FACE_Z      0.155f  /* standing figure face plane (head half-depth 0.15, features proud of it) */
+#define NPC_SEAT_FACE_Z 0.205f  /* seated figure face plane */
+#define NPC_FACE_D      0.010f  /* eye/brow/mouth plate depth (both builders) */    /* never draw a figure this close to the lens plane */
 
 /* A background citizen: six boxes and a face plate. Not rigged, not animated — a crowd in this renderer is set
    dressing, and the film's eight NPCs have to be visible in a wide or the line is a lie. */
@@ -149,16 +152,16 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
     /* EYES AND BROWS WERE TOUCHING. Eyes at 1.665 with a 0.060 half-height reached 1.725, and the brows at 1.715 started
        inside them, so the four boxes fused into one dark band 13 cm tall across the face -- a blindfold, from every angle.
        Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
-    NP(-0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);   /* eyes: white, so they survive the shadow side */
-    NP( 0.082f, 1.660f, 0.155f, 0.048f, 0.042f, 0.010f, sclera);
+    NP(-0.082f, 1.660f, NPC_FACE_Z, 0.048f, 0.042f, NPC_FACE_D, sclera);   /* eyes: white, so they survive the shadow side */
+    NP( 0.082f, 1.660f, NPC_FACE_Z, 0.048f, 0.042f, NPC_FACE_D, sclera);
     NP(-0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);    /* pupils */
     NP( 0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);
     /* BROWS 0.045 WIDE, NOT 0.072. Each brow was 0.144 m across on a head 0.34 m wide, and the pair left a 2 cm gap at the
        centre line, so the two brows read as ONE continuous bar -- the band across the face was never a prop and never the
        eyes. The pixel picker named it: a dark box at world (-5.31, 1.75, -0.98), which is this line. */
-    NP(-0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);     /* brows */
-    NP( 0.082f, 1.752f, 0.155f, 0.045f, 0.013f, 0.010f, dark);
-    NP(0.0f, 1.575f, 0.155f, 0.095f, 0.020f, 0.010f, dark);        /* mouth */
+    NP(-0.082f, 1.752f, NPC_FACE_Z, 0.045f, 0.013f, NPC_FACE_D, dark);     /* brows */
+    NP( 0.082f, 1.752f, NPC_FACE_Z, 0.045f, 0.013f, NPC_FACE_D, dark);
+    NP(0.0f, 1.575f, NPC_FACE_Z, 0.095f, 0.020f, NPC_FACE_D, dark);        /* mouth */
     #undef NP
 }
 
@@ -207,14 +210,14 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
     {
         const float sclera[3] = { 0.93f, 0.91f, 0.87f };
         const float pupil[3]  = { 0.10f, 0.09f, 0.10f };
-        NS(-0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
-        NS( 0.10f, seat_top + 0.838f, 0.205f, 0.080f, 0.070f, 0.010f, sclera);
+        NS(-0.10f, seat_top + 0.838f, NPC_SEAT_FACE_Z, 0.080f, 0.070f, NPC_FACE_D, sclera);
+        NS( 0.10f, seat_top + 0.838f, NPC_SEAT_FACE_Z, 0.080f, 0.070f, NPC_FACE_D, sclera);
         NS(-0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
         NS( 0.098f, seat_top + 0.834f, 0.212f, 0.032f, 0.036f, 0.008f, pupil);
-        NS(-0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
-        NS( 0.10f, seat_top + 0.928f, 0.205f, 0.078f, 0.020f, 0.010f, dark);
+        NS(-0.10f, seat_top + 0.928f, NPC_SEAT_FACE_Z, 0.078f, 0.020f, NPC_FACE_D, dark);
+        NS( 0.10f, seat_top + 0.928f, NPC_SEAT_FACE_Z, 0.078f, 0.020f, NPC_FACE_D, dark);
     }
-    NS(0.0f, seat_top + 0.705f, 0.205f, 0.115f, 0.022f, 0.010f, dark);
+    NS(0.0f, seat_top + 0.705f, NPC_SEAT_FACE_Z, 0.115f, 0.022f, NPC_FACE_D, dark);
     #undef NS
 }
 
