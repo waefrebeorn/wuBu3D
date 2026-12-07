@@ -230,7 +230,7 @@ tools/shadeab.c 73
 tools/shadebench.c 53
 tools/shadowab.c 61
 tools/shot_fresh.c 4
-tools/sign_sheet.c 25
+tools/sign_sheet.c 17
 tools/size_gate.c 1
 tools/skyab.c 14
 tools/steps_probe.c 10

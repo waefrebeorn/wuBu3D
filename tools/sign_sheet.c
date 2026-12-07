@@ -23,21 +23,23 @@ int g_pass = 0, g_fail = 0;
 
 #define W 480
 #define H 200
+#define SS_CH 3 /* RGB channels per pixel */
+#define SS_PAY_PX 26.0f /* pay-table row text size (both rows) */
 
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "sign.ppm";
-    uint8_t *tile = malloc((size_t)W * H * 3);
+    uint8_t *tile = malloc((size_t)W * H * SS_CH);
     if (!tile) { fprintf(stderr, "alloc failed\n"); return 1; }
 
     /* board colour: near-black, the way the reference board's field reads through its own glow */
     for (int i = 0; i < W * H; ++i) {
-        tile[i * 3] = 14; tile[i * 3 + 1] = 12; tile[i * 3 + 2] = 16;
+        tile[i * SS_CH] = 14; tile[i * SS_CH + 1] = 12; tile[i * SS_CH + 2] = 16;
     }
     /* a 1 px frame so the tile reads as an object with an edge */
     for (int x = 0; x < W; ++x)
         for (int y = 0; y < 2; ++y) {
-            int i = (y * W + x) * 3, j = ((H - 1 - y) * W + x) * 3;
+            int i = (y * W + x) * SS_CH, j = ((H - 1 - y) * W + x) * SS_CH;
             tile[i] = tile[j] = 90; tile[i + 1] = tile[j + 1] = 82; tile[i + 2] = tile[j + 2] = 96;
         }
 
@@ -46,13 +48,13 @@ int main(int argc, char **argv)
 
     /* The story devices, in the two shapes the films actually use: a headline and a pay table. */
     int a = text_face_to_buffer(tile, W, H, "GRADE PAYOUTS", 0.10f, 52.0f, yellow, ink, 3);
-    int b = text_face_to_buffer(tile, W, H, "F $1,000", 0.56f, 26.0f, yellow, ink, 2);
-    int c = text_face_to_buffer(tile, W, H, "A+ $0", 0.74f, 26.0f, yellow, ink, 2);
+    int b = text_face_to_buffer(tile, W, H, "F $1,000", 0.56f, SS_PAY_PX, yellow, ink, 2);
+    int c = text_face_to_buffer(tile, W, H, "A+ $0", 0.74f, SS_PAY_PX, yellow, ink, 2);
 
     FILE *f = fopen(out, "wb");
     if (!f) { fprintf(stderr, "cannot write %s\n", out); free(tile); return 1; }
     fprintf(f, "P6\n%d %d\n255\n", W, H);
-    fwrite(tile, 1, (size_t)W * H * 3, f);
+    fwrite(tile, 1, (size_t)W * H * SS_CH, f);
     fclose(f);
     free(tile);
 
