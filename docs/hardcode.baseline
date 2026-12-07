@@ -25,7 +25,7 @@ src/wu_grade.c 16
 src/wu_ik.c 9
 src/wu_ink.c 25
 src/wu_iout.c 11
-src/wu_light.c 18
+src/wu_light.c 15
 src/wu_loudness.c 42
 src/wu_lut.c 20
 src/wu_main.c 147

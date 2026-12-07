@@ -1,5 +1,6 @@
 /* wu_light — see wu_light.h. */
 #include "wu_light.h"
+#define LIGHT_AMBIENT_FLOOR 0.09f /* per-channel ambient floor (see rig_lit_value) */
 #include "wu_frame.h"
 #include <stdlib.h>
 #include <string.h>
@@ -75,7 +76,7 @@ float rig_lit_value(const WuRig *r, V3 at, V3 nrm)
        1.05 of irradiance against an albedo whose red channel is already 0.89. A floor light is a CONSTANT, and a constant
        added to a face that is already near full is a clip waiting for the one orientation that adds up. 0.09 keeps a
        dark side dark and leaves the key responsible for the value. */
-    float sr = 0.09f, sg = 0.09f, sb = 0.09f;
+    float sr = LIGHT_AMBIENT_FLOOR, sg = LIGHT_AMBIENT_FLOOR, sb = LIGHT_AMBIENT_FLOOR;
     for (int i = 0; i < r->n; ++i) {
         V3 d = vsub(r->l[i].pos, at);
         float d2 = vdot(d, d);
