@@ -56,15 +56,17 @@ void film_street_rail_lamp(Frame *f, Cam *cam, const Tex *t, float x, float y, f
         /* the filament hot spot stays a small quad: it is meant to read as a point of white */
         const float hot[3] = { r * 0.45f + 0.55f, g * 0.45f + 0.55f, b * 0.45f + 0.55f };
         float hd2 = 0.026f;
-        V3 hq[4] = { v3(x - 0.010f, y + 0.020f + hd2, z + 0.006f), v3(x - 0.010f + hd2, y + 0.020f, z + 0.006f),
-                     v3(x - 0.010f, y + 0.020f - hd2, z + 0.006f), v3(x - 0.010f - hd2, y + 0.020f, z + 0.006f) };
+        const float hq_cx = x - 0.010f, hq_cy = y + 0.020f, hq_z = z + 0.006f; /* filament diamond */
+        V3 hq[4] = { v3(hq_cx, hq_cy + hd2, hq_z), v3(hq_cx + hd2, hq_cy, hq_z),
+                     v3(hq_cx, hq_cy - hd2, hq_z), v3(hq_cx - hd2, hq_cy, hq_z) };
         if (!film_street_emit_off(__LINE__)) tex_quad_emit(f, cam, t, hq, n, hot, 0);
     } else {
         film_street_disc_v(f, cam, t, v3(x, y, z + 0.002f), 0.090f, n, (const float[3]){ 0.09f, 0.09f, 0.10f }, NW);
     }
     {
-        V3 hd[4] = { v3(x - 0.125f, y + 0.105f, z - 0.005f), v3(x + 0.125f, y + 0.105f, z - 0.005f),
-                     v3(x + 0.135f, y + 0.150f, z + 0.085f), v3(x - 0.135f, y + 0.150f, z + 0.085f) };
+        const float hd_y0 = y + 0.105f, hd_y1 = y + 0.150f, hd_z0 = z - 0.005f, hd_z1 = z + 0.085f;
+        V3 hd[4] = { v3(x - 0.125f, hd_y0, hd_z0), v3(x + 0.125f, hd_y0, hd_z0),
+                     v3(x + 0.135f, hd_y1, hd_z1), v3(x - 0.135f, hd_y1, hd_z1) };
         tex_quad(f, cam, t, hd, v3(0, -0.4f, 0.9f), (const float[3]){ 0.55f, 0.57f, 0.62f }, 1);
     }
 }

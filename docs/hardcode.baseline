@@ -174,7 +174,7 @@ tools/film_street_crowd.c 315
 tools/film_street_dress.c 352
 tools/film_street_ground.c 11
 tools/film_street_props.c 116
-tools/film_street_rail.c 121
+tools/film_street_rail.c 108
 tools/film_street_sky.c 43
 tools/filmc.c 23
 tools/filmc_emit.c 26
