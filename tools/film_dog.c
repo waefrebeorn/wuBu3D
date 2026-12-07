@@ -6,6 +6,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Dog build constants, named once (values unchanged): the paw inset from the leg ends,
+   the nose/eye dark, the shared hip-pivot height, and the leg count. */
+#define DOG_PAW_INSET  0.022f /* paw centre inset from each leg end */
+#define DOG_DARK_R     38     /* nose + eyes */
+#define DOG_DARK_G     32
+#define DOG_DARK_B     34
+#define DOG_PIVOT_Y    0.38f  /* hip pivot height (all four legs) */
+#define DOG_LEGS       4
+
 static uint8_t stepv(uint8_t c, int pct)
 {
     int v = (int)c * pct / 100;
@@ -37,10 +46,10 @@ Dog *dog_new(const uint8_t coat[3])
     mk_rbox(&d->head, v3(0, -0.005f, 0.185f), v3(0.052f, 0.046f, 0.058f),
             0.018f, 6, light[0], light[1], light[2]);
     mk_rbox(&d->head, v3(0, 0.012f, 0.248f), v3(0.024f, 0.017f, 0.014f),
-            0.006f, 4, 38, 32, 34);
+            0.006f, 4, DOG_DARK_R, DOG_DARK_G, DOG_DARK_B);
     for (int s = -1; s <= 1; s += 2) {
         mk_rbox(&d->head, v3((float)s * 0.040f, 0.055f, 0.172f), v3(0.012f, 0.016f, 0.008f),
-                0.003f, 3, 38, 32, 34);
+                0.003f, 3, DOG_DARK_R, DOG_DARK_G, DOG_DARK_B);
         mk_rbox(&d->head, v3((float)s * 0.092f, 0.0f, 0.055f), v3(0.020f, 0.080f, 0.050f),
                 0.008f, 5, coat72[0], coat72[1], coat72[2]);
     }
@@ -48,9 +57,9 @@ Dog *dog_new(const uint8_t coat[3])
             0.003f, 3, 214, 110, 118);
     /* LEG about its pivot: peg leg, paler paw at the ground end. Paw underside is exactly DOG_LEG_LEN
        below the pivot, which is what dog_paw_y measures. */
-    mk_rbox(&d->leg, v3(0, -(DOG_LEG_LEN * 0.5f) + 0.022f, 0), v3(0.033f, (DOG_LEG_LEN - 0.044f) * 0.5f, 0.037f),
+    mk_rbox(&d->leg, v3(0, -(DOG_LEG_LEN * 0.5f) + DOG_PAW_INSET, 0), v3(0.033f, (DOG_LEG_LEN - 2.0f * DOG_PAW_INSET) * 0.5f, 0.037f),
             0.010f, 5, coat92[0], coat92[1], coat92[2]);
-    mk_rbox(&d->leg, v3(0, -DOG_LEG_LEN + 0.022f, 0.018f), v3(0.035f, 0.022f, 0.052f),
+    mk_rbox(&d->leg, v3(0, -DOG_LEG_LEN + DOG_PAW_INSET, 0.018f), v3(0.035f, 0.022f, 0.052f),
             0.008f, 4, light[0], light[1], light[2]);
     /* TAIL about its rear pivot, authored hanging -Y; the draw rotates it up. */
     mk_rbox(&d->tail, v3(0, -0.065f, 0), v3(0.023f, 0.065f, 0.023f),
@@ -71,9 +80,9 @@ void dog_free(Dog *d)
 }
 
 /* leg pivots: 0 LF, 1 RF, 2 LH, 3 RH (x = -0.072 is the dog's left, as the cast's -x is its left) */
-static const V3 LEG_PIVOT[4] = {
-    { -0.072f, 0.38f,  0.165f }, { 0.072f, 0.38f,  0.165f },
-    { -0.075f, 0.38f, -0.175f }, { 0.075f, 0.38f, -0.175f },
+static const V3 LEG_PIVOT[DOG_LEGS] = {
+    { -0.072f, DOG_PIVOT_Y,  0.165f }, { 0.072f, DOG_PIVOT_Y,  0.165f },
+    { -0.075f, DOG_PIVOT_Y, -0.175f }, { 0.075f, DOG_PIVOT_Y, -0.175f },
 };
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
@@ -125,7 +134,7 @@ void dog_draw(Frame *fr, Cam *cam, const Dog *d, V3 pos, float yaw_degrees, cons
     M4 headM = m4_mul(bodyM, m4_mul(m4_trs(neck, 0.0f, 1.0f),
                        m4_mul(m4_trs(v3(0, 0, 0), pose->head_yaw, 1.0f), m4_rotx(pose->head_pitch))));
     draw_mesh_deferred(fr, cam, (Mesh *)&d->head, headM, 0);
-    for (int leg = 0; leg < 4; ++leg)
+    for (int leg = 0; leg < DOG_LEGS; ++leg)
         draw_mesh_deferred(fr, cam, (Mesh *)&d->leg, leg_matrix(bodyM, pose, leg), 0);
     /* tail up at rest, drooping flat when lying, wagging inside the caller's envelope */
     float wag_sway = pose->wag * sinf(pose->phase * 9.0f) * 0.65f;

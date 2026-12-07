@@ -150,7 +150,7 @@ tools/film_clutter.c 34
 tools/film_cut.c 46
 tools/film_cut_setup.c 38
 tools/film_desc.c 91
-tools/film_dog.c 144
+tools/film_dog.c 130
 tools/film_draw.c 3
 tools/film_exr.c 6
 tools/film_finish.c 15
