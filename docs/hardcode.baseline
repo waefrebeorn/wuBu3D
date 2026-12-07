@@ -204,7 +204,7 @@ tools/lipsync_score.c 9
 tools/loudness_probe.c 23
 tools/lra_probe.c 33
 tools/mix_probe.c 22
-tools/monitor_probe.c 92
+tools/monitor_probe.c 90
 tools/opaque_check.c 9
 tools/overlap_probe.c 23
 tools/pace.c 6

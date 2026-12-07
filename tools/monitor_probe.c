@@ -19,6 +19,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Red-dominance margin for the playhead classifier (both channel comparisons). */
+#define MP_RED_MARGIN 80
+
 /* toon.c owns these two globals in every film host; the probe links the stage without toon.c's main. */
 int g_labels;
 int g_planar_shadow = 1;
@@ -42,7 +45,7 @@ static int is_gray(uint8_t r, uint8_t g, uint8_t b)
     return mx - mn <= 16;
 }
 
-static int is_red(uint8_t r, uint8_t g, uint8_t b) { return (int)r > (int)g + 80 && (int)r > (int)b + 80; }
+static int is_red(uint8_t r, uint8_t g, uint8_t b) { return (int)r > (int)g + MP_RED_MARGIN && (int)r > (int)b + MP_RED_MARGIN; }
 static int is_green(uint8_t r, uint8_t g, uint8_t b) { return (int)g > (int)r + 40 && (int)g > (int)b + 30; }
 static int is_blue(uint8_t r, uint8_t g, uint8_t b) { return (int)b > (int)r + 40 && (int)b > (int)g + 20; }
 
