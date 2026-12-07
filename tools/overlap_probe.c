@@ -21,6 +21,9 @@
    the 5 cm case reads 1.00 visible for both bodies and this probe fails. A gate that cannot fail is not a gate.
 */
 #include "film_cast.h"
+
+/* "Essentially fully visible" threshold shared by both body checks. */
+#define OP_VIS_MIN 0.99f
 #include "../src/wu_render.h"
 
 #include <stdio.h>
@@ -122,7 +125,7 @@ int main(void)
 
         if (!strcmp(cases[i].name, "apart 2 m")) {
             /* (2) NO OVERLAP IS NO RELATIONSHIP: nothing invented. */
-            if (a.over || b.over || a.touch || b.touch || a.vis < 0.99f || b.vis < 0.99f) {
+            if (a.over || b.over || a.touch || b.touch || a.vis < OP_VIS_MIN || b.vis < OP_VIS_MIN) {
                 printf("  FAIL apart: two bodies 2 m apart report over %ld/%ld touch %ld/%ld -- the attribution "
                        "invents an overlap\n", a.over, b.over, a.touch, b.touch);
                 fail = 1;
@@ -130,12 +133,12 @@ int main(void)
         } else if (!strcmp(cases[i].name, "clear 0.55 m")) {
             /* (3) ONE BODY GENUINELY IN FRONT OF THE OTHER: the far one is hidden, by the near one, and the near one
                is not the one paying for it. */
-            if (a.over <= 0 || a.vis > 0.99f) {
+            if (a.over <= 0 || a.vis > OP_VIS_MIN) {
                 printf("  FAIL clear: the body behind is not hidden by the body in front (over %ld, %.2f visible)\n",
                        a.over, (double)a.vis);
                 fail = 1;
             }
-            if (b.over != 0 || b.vis < 0.99f) {
+            if (b.over != 0 || b.vis < OP_VIS_MIN) {
                 printf("  FAIL clear: the body IN FRONT carries the occlusion (over %ld, %.2f visible)\n",
                        b.over, (double)b.vis);
                 fail = 1;

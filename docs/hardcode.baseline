@@ -206,7 +206,7 @@ tools/lra_probe.c 33
 tools/mix_probe.c 14
 tools/monitor_probe.c 90
 tools/opaque_check.c 9
-tools/overlap_probe.c 23
+tools/overlap_probe.c 19
 tools/pace.c 6
 tools/pixcount.c 5
 tools/place_probe.c 15
