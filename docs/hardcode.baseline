@@ -143,7 +143,7 @@ tools/film_camera.c 3
 tools/film_cast.c 53
 tools/film_cast2.c 11
 tools/film_cast_body.c 288
-tools/film_cast_pose.c 44
+tools/film_cast_pose.c 41
 tools/film_cast_torso.c 43
 tools/film_classroom.c 249
 tools/film_clutter.c 34

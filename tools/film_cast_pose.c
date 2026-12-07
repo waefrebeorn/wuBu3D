@@ -16,6 +16,12 @@ static void solve_pose(FilmCast *c);   /* defined at the end of this file; cast_
 #include <stdlib.h>
 #include <string.h>
 
+/* Pose constants (values unchanged). */
+#define CAST_IDLE_RATE 1.6f /* idle sway rate shared by head and spine */
+
+/* Which side a joint is on, from its rest x (not its name). */
+static float cast_side_sgn(const FilmCast *c, int i) { return c->rest[i].x > 0.0f ? 1.0f : -1.0f; }
+
 int cast_gesture(FilmCast *c, float t, float amp)
 {
     if (!c || amp <= 0.0f) return 0;
@@ -23,16 +29,16 @@ int cast_gesture(FilmCast *c, float t, float amp)
     for (int i = 0; i < c->sk.n; ++i) {
         const char *n = cast_joint_name(c, i);
         if (!n) continue;
-        const float sgn = (c->rest[i].x > 0.0f) ? 1.0f : -1.0f;
+        const float sgn = cast_side_sgn(c, i);
         if (strstr(n, "upperarm") || strstr(n, "upper_arm") || strstr(n, "shoulder")) {
             c->pit[i] += amp * 0.26f * (0.5f + 0.5f * sinf(t * 5.1f + (sgn > 0 ? 1.1f : 0.0f)));
             c->rot[i] += amp * 0.06f * sgn;
             moved++;
         } else if (strstr(n, "head") && !strstr(n, "fore")) {
-            c->rot[i] += amp * 0.20f * sinf(t * 1.6f);
+            c->rot[i] += amp * 0.20f * sinf(t * CAST_IDLE_RATE);
             moved++;
         } else if (strstr(n, "spine") || strstr(n, "chest")) {
-            c->rot[i] += amp * 0.05f * sinf(t * 1.6f + 0.7f);
+            c->rot[i] += amp * 0.05f * sinf(t * CAST_IDLE_RATE + 0.7f);
             moved++;
         }
     }
@@ -61,7 +67,7 @@ int cast_pose_at(FilmCast *c, int id, float t)
         /* WHICH SIDE COMES FROM THE RIG, NOT THE NAME. The first draft asked whether the joint name contained an "l",
            which is true of "shoulder" and of "elbow" -- every arm joint came back left and both arms rotated the same
            way, which reads as a man hugging one invisible object. The rest position's x is what actually says right. */
-        const float sgn = (c->rest[i].x > 0.0f) ? 1.0f : -1.0f;
+        const float sgn = cast_side_sgn(c, i);
         /* upper arm: swing it in toward the ribs. "upperarm"/"shoulder"/"arm" all appear in autotrig names. */
         const int is_upper = strstr(n, "upperarm") || strstr(n, "upper_arm") || strstr(n, "shoulder");
         const int is_fore  = strstr(n, "forearm") || strstr(n, "fore_arm") || strstr(n, "elbow");
