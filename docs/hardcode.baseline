@@ -160,7 +160,7 @@ tools/film_gait.c 46
 tools/film_grade.c 13
 tools/film_keyboard.c 54
 tools/film_light.c 256
-tools/film_monitor.c 244
+tools/film_monitor.c 241
 tools/film_opts.c 7
 tools/film_post.c 98
 tools/film_sets.c 321

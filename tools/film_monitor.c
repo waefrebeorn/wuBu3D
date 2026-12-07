@@ -206,8 +206,9 @@ void monitor_draw(Frame *fr, Cam *cam, const Monitor *m, V3 pos, float yaw_degre
                   m4_rotx(-tilt_degrees * MON_DEG2RAD));
     draw_mesh_deferred(fr, cam, (Mesh *)&m->body, g, 0);
     /* the screen: corners in monitor-local space (top-left first, image order), carried by the group */
-    V3 local[4] = { v3(-0.49f, 1.01f, 0.30f), v3(0.49f, 1.01f, 0.30f),
-                    v3(0.49f, 0.31f, 0.30f), v3(-0.49f, 0.31f, 0.30f) };
+    const float scr_z = 0.30f; /* screen plane in monitor-local space */
+    V3 local[4] = { v3(-0.49f, 1.01f, scr_z), v3(0.49f, 1.01f, scr_z),
+                    v3(0.49f, 0.31f, scr_z), v3(-0.49f, 0.31f, scr_z) };
     V3 corners[4], nrm;
     for (int i = 0; i < 4; ++i) corners[i] = m4_point(g, local[i]);
     nrm = vsub(m4_point(g, v3(0, 0, 1)), m4_point(g, v3(0, 0, 0)));
