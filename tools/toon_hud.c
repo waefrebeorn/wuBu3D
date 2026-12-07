@@ -15,7 +15,14 @@ of toon.c: 602 lines against a 600-line gate, 90 of them this.
 #define HUD_BUF_H       256  /* scratch buffer height */
 #define HUD_CH          3    /* RGB channel stride */
 #define LOCCARD_MAX_W   440  /* location card max width (px at reference width) */
-
+#define HUD_PLATE_R       16    /* shared plate background (tag + countdown bar) */
+#define HUD_PLATE_G       17
+#define HUD_PLATE_B       21
+#define HUD_WHITE_R       246   /* shared plate text white (tag + countdown clock) */
+#define HUD_WHITE_G       248
+#define HUD_WHITE_B       250
+#define HUD_BAR_MAX_W     560   /* countdown bar buffer width cap */
+#define HUD_BAR_MAX_H     96    /* countdown bar buffer height cap */
 
 
 /* ---- HUD -----------------------------------------------------------------------------------------
@@ -53,14 +60,14 @@ void toon_hud_tag(Frame *f, const char *s, int cx, int cy, int accent)
     if (!s || !s[0]) return;
     const int W2 = 300, H2 = 56;
     if (cx - W2 / 2 < 0 || cx + W2 / 2 > f->w) return;   /* a tag cut by the frame edge reads as a mistake */
-    fill(hudbuf, W2, H2, 16, 17, 21);
+    fill(hudbuf, W2, H2, HUD_PLATE_R, HUD_PLATE_G, HUD_PLATE_B);
     for (int x = 0; x < W2; ++x) {              /* border */
         for (int y = 0; y < 2; ++y) {
             hudbuf[((size_t)y * W2 + x) * HUD_CH + accent] = 190;
             hudbuf[((size_t)(H2 - 1 - y) * W2 + x) * HUD_CH + accent] = 190;
         }
     }
-    const uint8_t white[HUD_CH] = { 246, 248, 250 }, dark[HUD_CH] = { 10, 10, 12 };
+    const uint8_t white[HUD_CH] = { HUD_WHITE_R, HUD_WHITE_G, HUD_WHITE_B }, dark[HUD_CH] = { 10, 10, 12 };
     text_face_to_buffer(hudbuf, W2, H2, s, 0.16f, 30.0f, white, dark, 2);
     blit(f, hudbuf, W2, H2, cx - W2 / 2, cy - H2 / 2);
 }
@@ -112,7 +119,7 @@ void toon_hud_loccard(Frame *f, const char *line1, const char *line2, float fade
         uint8_t *r = hudbuf + ((size_t)y * W2 + W2 - 1) * HUD_CH;
         l[0] = r[0] = 90; l[1] = r[1] = 95; l[2] = r[2] = 105;
     }
-    const uint8_t white[HUD_CH] = { 246, 248, 250 }, sub[HUD_CH] = { 198, 204, 214 }, dark[HUD_CH] = { 18, 19, 24 };
+    const uint8_t white[HUD_CH] = { HUD_WHITE_R, HUD_WHITE_G, HUD_WHITE_B }, sub[HUD_CH] = { 198, 204, 214 }, dark[HUD_CH] = { 18, 19, 24 };
     const float sc = (float)W2 / (float)LOCCARD_MAX_W;
     text_face_to_buffer(hudbuf, W2, H2, line1, 0.14f, 30.0f * sc, white, dark, 1);
     if (line2 && line2[0]) text_face_to_buffer(hudbuf, W2, H2, line2, 0.58f, 21.0f * sc, sub, dark, 1);
@@ -253,13 +260,13 @@ void toon_hud_bar(Frame *f, float t, float t0, float span)
     if (el < 0.0f) el = 0.0f;
     if (el > span) el = span;
     int W2 = (int)(f->w * 0.75f);
-    if (W2 > 560) W2 = 560;
+    if (W2 > HUD_BAR_MAX_W) W2 = HUD_BAR_MAX_W;
     if (W2 < 200) W2 = 200;
     int H2 = W2 / 6;
-    if (H2 > 96) H2 = 96;
+    if (H2 > HUD_BAR_MAX_H) H2 = HUD_BAR_MAX_H;
     if (H2 < 36) H2 = 36;
-    static uint8_t buf[560 * 96 * HUD_CH];
-    fill(buf, W2, H2, 16, 17, 21);
+    static uint8_t buf[HUD_BAR_MAX_W * HUD_BAR_MAX_H * HUD_CH];
+    fill(buf, W2, H2, HUD_PLATE_R, HUD_PLATE_G, HUD_PLATE_B);
     for (int x = 0; x < W2; ++x)                       /* accent rules top+bottom, tag style */
         for (int y = 0; y < 2; ++y) {
             uint8_t *a2 = buf + ((size_t)y * W2 + x) * HUD_CH, *b2 = buf + ((size_t)(H2 - 1 - y) * W2 + x) * HUD_CH;
@@ -268,7 +275,7 @@ void toon_hud_bar(Frame *f, float t, float t0, float span)
     int secs = (int)(el + 0.5f);
     char clock[16];
     snprintf(clock, sizeof clock, "%02d:%02d", secs / 60, secs % 60);
-    const uint8_t white[HUD_CH] = { 246, 248, 250 }, dark[HUD_CH] = { 16, 17, 21 };
+    const uint8_t white[HUD_CH] = { HUD_WHITE_R, HUD_WHITE_G, HUD_WHITE_B }, dark[HUD_CH] = { 16, 17, 21 };
     float px = (float)H2 * 0.42f;
     if (px > 34.0f) px = 34.0f;
     text_face_to_buffer(buf, W2, H2, clock, 0.10f, px, white, dark, 1);

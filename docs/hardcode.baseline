@@ -244,7 +244,7 @@ tools/toon_actor_pose.c 169
 tools/toon_camera.c 93
 tools/toon_env.c 7
 tools/toon_grasp.c 49
-tools/toon_hud.c 187
+tools/toon_hud.c 166
 tools/toon_ink.c 3
 tools/toon_looks.c 20
 tools/toon_props.c 189
