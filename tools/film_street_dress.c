@@ -80,9 +80,11 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
     film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx, 2.44f, zf + o * 0.60f), v3(w * 0.66f, 0.16f, 0.05f),
                           (const float[3]){ 0.48f, 0.15f, 0.14f }, 1);
     const float bracket[3] = { 0.20f, 0.19f, 0.18f };
-    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx - w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
+    const float bracket_y = 2.50f, bracket_z = zf + o * 0.34f;
+    const V3 bracket_sz = v3(0.05f, 0.10f, 0.52f); /* bracket pair */
+    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx - w * 0.28f, bracket_y, bracket_z), bracket_sz,
                           bracket, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx + w * 0.28f, 2.50f, zf + o * 0.34f), v3(0.05f, 0.10f, 0.52f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx + w * 0.28f, bracket_y, bracket_z), bracket_sz,
                           bracket, 1);
     /* door */
     const float doorc[3] = { 0.28f, 0.20f, 0.16f };
@@ -143,8 +145,9 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
     for (int i = 0; i < 4; ++i) {
         float wx = x + (i & 1 ? 1 : -1) * (W * 0.48f);
         float wz = z + (i & 2 ? 1 : -1) * (L * 0.31f);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx, 0.31f, wz), v3(0.22f, 0.62f, 0.62f), tyre, 0);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.095f : -0.095f), 0.31f, wz),
+        const float tyre_y = 0.31f;
+                film_street_box_quads(f, cam, &s->wall_tex, v3(wx, tyre_y, wz), v3(0.22f, 0.62f, 0.62f), tyre, 0);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(wx + (i & 1 ? 0.095f : -0.095f), tyre_y, wz),
                               v3(0.06f, 0.19f, 0.19f), hub, 0);   /* 2 cm proud of the tyre face, not 5 mm: at 12 m a 5 mm
                                                                      gap is inside the depth buffer's precision and the hub
                                                                      and the tyre fought pixel by pixel -- the white speckle
@@ -157,10 +160,11 @@ static void parked_car(Frame *f, Cam *cam, FilmSets *s, float x, float z, const 
 static void lamp_post(Frame *f, Cam *cam, FilmSets *s, float x, float z)
 {
     const float iron[3] = { 0.16f, 0.17f, 0.19f };
+    const float head_z = z + 0.72f; /* lamp head/lens plane */
     film_street_box_quads(f, cam, &s->wall_tex, v3(x, 2.10f, z), v3(0.14f, 4.20f, 0.14f), iron, 0);
     film_street_box_quads(f, cam, &s->wall_tex, v3(x, 4.22f, z + 0.34f), v3(0.13f, 0.13f, 0.82f), iron, 0);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.14f, z + 0.72f), v3(0.34f, 0.22f, 0.44f), iron, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.02f, z + 0.72f), v3(0.26f, 0.08f, 0.34f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.14f, head_z), v3(0.34f, 0.22f, 0.44f), iron, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(x, 4.02f, head_z), v3(0.26f, 0.08f, 0.34f),
                           (const float[3]){ 1.00f, 0.86f, 0.58f }, 1);
     /* A LAMP WITH NO LIGHT IS A POST. The fixture above is lit as a surface, so at night it renders as a dark box under a
        bare arm -- measured on the frame: the post terminates in a T-shaped silhouette with nothing bright anywhere on it.
