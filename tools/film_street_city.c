@@ -386,11 +386,12 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
     /* a traffic light, because a street without one reads as a car park */
     const float tl_z = -1.95f; /* traffic-light post plane */
+    const float tl_head_z = -1.93f, tl_lamp_z = -1.90f;
     V3 tl_post[4] = { v3(3.72f, 0.0f, tl_z), v3(3.82f, 0.0f, tl_z), v3(3.82f, 3.05f, tl_z), v3(3.72f, 3.05f, tl_z) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_post, v3(0, 0, 1), (const float[3]){ 0.22f, 0.23f, 0.24f }, 1, 0, 0, 0.2f, 1.0f);
-    V3 tl_head[4] = { v3(3.62f, 2.72f, -1.93f), v3(3.94f, 2.72f, -1.93f), v3(3.94f, 3.22f, -1.93f), v3(3.62f, 3.22f, -1.93f) };
+    V3 tl_head[4] = { v3(3.62f, 2.72f, tl_head_z), v3(3.94f, 2.72f, tl_head_z), v3(3.94f, 3.22f, tl_head_z), v3(3.62f, 3.22f, tl_head_z) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_head, v3(0, 0, 1), (const float[3]){ 0.12f, 0.13f, 0.14f }, 1, 0, 0, 0.2f, 0.3f);
-    V3 tl_lamp[4] = { v3(3.70f, 2.80f, -1.90f), v3(3.86f, 2.80f, -1.90f), v3(3.86f, 2.96f, -1.90f), v3(3.70f, 2.96f, -1.90f) };
+    V3 tl_lamp[4] = { v3(3.70f, 2.80f, tl_lamp_z), v3(3.86f, 2.80f, tl_lamp_z), v3(3.86f, 2.96f, tl_lamp_z), v3(3.70f, 2.96f, tl_lamp_z) };
     tex_quad_emit(f, cam, &s->floor_tex, tl_lamp, v3(0, 0, 1), (const float[3]){ 0.30f, 1.00f, 0.42f }, 1);
 
     /* the stand: a real box, so it has a lit face and a shadowed one, plus a striped canopy overhanging the
