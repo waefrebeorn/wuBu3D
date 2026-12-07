@@ -26,6 +26,9 @@
 
 /* A 16-bit PCM wav reader, deliberately small: the assets this plays are mono one-shots. Stereo is averaged, 8-bit and
    float wavs are refused rather than mis-read, and a bad file leaves the pool empty so the caller falls back. */
+static unsigned sfx_rd16le(const unsigned char *p) { return (unsigned)p[0] | ((unsigned)p[1] << 8); }
+static unsigned sfx_rd32le(const unsigned char *p) { return (unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24); }
+
 static int wav_read(const char *path, float **out, int *out_n, int *out_rate)
 {
     FILE *fp = fopen(path, "rb");
@@ -36,13 +39,13 @@ static int wav_read(const char *path, float **out, int *out_n, int *out_rate)
     long data_at = 0, data_len = 0;
     unsigned char c[8];
     while (fread(c, 1, 8, fp) == 8) {
-        int len = c[4] | (c[5] << 8) | (c[6] << 16) | (c[7] << 24);
+        int len = (int)sfx_rd32le(c + 4);
         if (!memcmp(c, "fmt ", 4)) {
             unsigned char f[16];
             if (fread(f, 1, 16, fp) != 16) break;
-            channels = f[2] | (f[3] << 8);
-            rate = f[4] | (f[5] << 8) | (f[6] << 16) | (f[7] << 24);
-            bits = f[14] | (f[15] << 8);
+            channels = (int)sfx_rd16le(f + 2);
+            rate = (int)sfx_rd32le(f + 4);
+            bits = (int)sfx_rd16le(f + 14);
             if (len > 16) fseek(fp, len - 16, SEEK_CUR);
         } else if (!memcmp(c, "data", 4)) {
             data_at = ftell(fp); data_len = len; ok = 1; break;
