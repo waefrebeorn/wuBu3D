@@ -1,6 +1,9 @@
 /* wu_shadow implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shadow.h"
+
+/* Light-space near reject for shadow-map triangles (value unchanged). */
+#define SHADOW_NEAR_Z 0.05f
 #include <stdio.h>
 #include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
@@ -25,7 +28,7 @@ void shadow_raster_tri(Frame *f, V3 a, V3 b, V3 c)
         o[1] = m[4] * vs[k].x + m[5] * vs[k].y + m[6] * vs[k].z + m[7];
         o[2] = m[8] * vs[k].x + m[9] * vs[k].y + m[10] * vs[k].z + m[11];
     }
-    if (av[2] <= 0.05f || bv[2] <= 0.05f || cv[2] <= 0.05f) return;   /* no near clipping in light space */
+    if (av[2] <= SHADOW_NEAR_Z || bv[2] <= SHADOW_NEAR_Z || cv[2] <= SHADOW_NEAR_Z) return;   /* no near clipping in light space */
     float inv = 1.0f / f->shadow.tan;
     float ax = (av[0] / av[2] * inv * 0.5f + 0.5f) * f->shadow.ssize;
     float ay = (0.5f - av[1] / av[2] * inv * 0.5f) * f->shadow.ssize;
