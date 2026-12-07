@@ -1,6 +1,12 @@
 /* The inverse build cats this file in front of toon.c, so the POSIX feature macro has to be the first thing
    any of them says - a define after toon_sky.c has included <math.h> no longer reaches clock_gettime. */
 #define _POSIX_C_SOURCE 200809L
+
+/* Caption lane constants (values unchanged): the standard band top, cap height as a
+   frame-height fraction, and the widest a caption may run. */
+#define TITLES_BAND_Y  0.545f
+#define TITLES_CAP_H   0.050f
+#define TITLES_MAX_W   0.62f
 /* toon_titles.c - see toon_titles.h.
 
    Three devices, one rule: drawn after the tonemap, in pixels, over whatever the renderer produced.
@@ -14,6 +20,8 @@
    switches on, to prove the off paths are off and the on paths still paint. */
 #include "toon_titles.h"
 #include "toon_hud.h"
+
+static const uint8_t TITLES_HI[3] = { 255, 214, 74 }; /* keyword highlight (one colour, four former local decls) */
 
 #include "../src/wu_text.h"
 
@@ -79,7 +87,7 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        subtitle follows: prefer the standard band; if the figure is under it, go below his feet when there is room, else
        above his head; if neither has room, keep the standard band and say nothing -- an overlapped caption is the lane,
        a caption on the floor is a mistake. */
-    float y0 = 0.545f;
+    float y0 = TITLES_BAND_Y;
     /* A CUTAWAY HAS NO FIGURE TO STEP AROUND, so the rule had nothing to say and the caption sat at the lane's
        default 0.545 -- which on the signal shot is exactly where the lit lens is. No subject in frame means the
        lower third: nothing else lives there, and the lamp stays the brightest thing in the picture. */
@@ -89,7 +97,7 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        rendered frame as "too low" without this in mind led to three changes that did nothing. */
     if (q->head_shot) y0 = 0.84f;   /* low, clear of a face that fills the picture */
     if (q->has_subj) {
-        const float band_top = 0.545f, band_bot = 0.545f + 0.050f;
+        const float band_top = TITLES_BAND_Y, band_bot = TITLES_BAND_Y + TITLES_CAP_H;
         int overlap = !(q->subj_bot < band_top - 0.01f || q->subj_top > band_bot + 0.01f);
         /* THE REFERENCE OVERLAPS THE FIGURE, so overlap when the figure fills the frame. Every measured
            short keeps one caption band across the body at 0.62-0.72 and relies on the outline for
@@ -129,8 +137,8 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
        that fills the picture. */
     if (!q->head_shot && y0 > 0.70f) y0 = 0.70f;
     if (nw == 1) {
-        { static const uint8_t hi5[3] = { 255, 214, 74 };
-        text_face_fit_runs(f, w[0], y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
+        { 
+        text_face_fit_runs(f, w[0], y0, TITLES_CAP_H, TITLES_MAX_W, white, TITLES_HI, black, 5, NULL); }
         return 1;
     }
     float acc = 0.0f, cut = a * (float)total;
@@ -152,8 +160,8 @@ static int cap_word_draw(Frame *f, const char *card, float a, const ToonTitles *
         snprintf(phrase, sizeof phrase, "%.60s %.60s", w[pick], w[pick + 1]);
     else
         snprintf(phrase, sizeof phrase, "%.60s", w[pick]);
-    { static const uint8_t hi5[3] = { 255, 214, 74 };
-        text_face_fit_runs(f, phrase, y0, 0.050f, 0.62f, white, hi5, black, 5, NULL); }
+    { 
+        text_face_fit_runs(f, phrase, y0, TITLES_CAP_H, TITLES_MAX_W, white, TITLES_HI, black, 5, NULL); }
     return 1;
 }
 
@@ -310,13 +318,13 @@ int toon_titles_draw(Frame *f, const ToonTitles *q)
             for (const char *c = q->cap; *c && n < (int)sizeof up - 1; ++c) up[n++] = (char)toupper((unsigned char)*c);
             up[n] = 0;
             static const uint8_t top_col[3] = { 255, 255, 255 };
-            { static const uint8_t hi4[3] = { 255, 214, 74 };
-        text_face_fit_runs(f, up, 0.045f, 0.050f, 0.90f, top_col, hi4, cap_out, 4, NULL); }
+            { 
+        text_face_fit_runs(f, up, 0.045f, TITLES_CAP_H, 0.90f, top_col, TITLES_HI, cap_out, 4, NULL); }
         }
         else {
             cap_plate(f, 0.745f);
-            { static const uint8_t cap_hi[3] = { 255, 214, 74 };
-              text_face_fit_runs(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, cap_hi, cap_out, 3, NULL); }
+            { 
+              text_face_fit_runs(f, q->cap, 0.805f, 0.072f, 0.84f, cap_col, TITLES_HI, cap_out, 3, NULL); }
         }   /* 0.78, not 0.685: on a full-body
               shot the figure's sneakers sit at 68-74% of the frame, so every caption was printed across the shoes. The three
               references put the word under the feet, on the ground. */
