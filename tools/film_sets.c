@@ -15,12 +15,30 @@
 
 #include "film_sets_priv.h"   /* struct FilmSets + the street lane across the seam */
 
+/* Shared set-tile constants, named once (values unchanged): the 16x16 floor/wall tiles, the
+   8x8 grass/dirt tiles, the stage-sign plate size, and the bark/leaf colours reused across
+   the woodland meshes. */
+#define SET_TILE_PX   16    /* floor/wall tile edge (texels) */
+#define SET_TILE8_PX  8     /* grass/dirt tile edge (texels) */
+#define SET_SIGN_W    512   /* stage sign plate width */
+#define SET_SIGN_H    256   /* stage sign plate height */
+#define SET_CH        3     /* RGB channel stride in every tile buffer */
+#define WOOD_BARK_R   86
+#define WOOD_BARK_G   62
+#define WOOD_BARK_B   44
+#define LEAF_A_R      74    /* canopy lump green 1 (alternated, never mixed) */
+#define LEAF_A_G      124
+#define LEAF_A_B      60
+#define LEAF_B_R      58    /* canopy lump green 2 */
+#define LEAF_B_G      102
+#define LEAF_B_B      46
+
 static void build_sign(uint8_t *sign_px)
 {
-    for (int p = 0; p < 512 * 256; ++p) { sign_px[p * 3] = 10; sign_px[p * 3 + 1] = 4; sign_px[p * 3 + 2] = 5; }
+    for (int p = 0; p < SET_SIGN_W * SET_SIGN_H; ++p) { sign_px[p * SET_CH] = 10; sign_px[p * SET_CH + 1] = 4; sign_px[p * SET_CH + 2] = 5; }
     const uint8_t hot[3] = { 255, 104, 88 }, dim[3] = { 116, 24, 20 };
-    text_face_to_buffer(sign_px, 512, 256, "THE", 0.12f, 92.0f, hot, dim, 2);
-    text_face_to_buffer(sign_px, 512, 256, "ROOM", 0.48f, 92.0f, hot, dim, 2);
+    text_face_to_buffer(sign_px, SET_SIGN_W, SET_SIGN_H, "THE", 0.12f, 92.0f, hot, dim, 2);
+    text_face_to_buffer(sign_px, SET_SIGN_W, SET_SIGN_H, "ROOM", 0.48f, 92.0f, hot, dim, 2);
 }
 
 
@@ -34,19 +52,19 @@ FilmSets *film_sets_new(void)
     /* Woodland furniture. Bark is a dark warm brown and the limbs a shade lighter; both are plain boxes because at these
        distances a cylinder would cost six times the quads for a silhouette nobody can tell apart on a phone. */
     mesh_init(&s->trunk);
-    mk_box(&s->trunk, v3(0, 0, 0), v3(0.34f, 1.75f, 0.34f), 86, 62, 44);
+    mk_box(&s->trunk, v3(0, 0, 0), v3(0.34f, 1.75f, 0.34f), WOOD_BARK_R, WOOD_BARK_G, WOOD_BARK_B);
     mesh_init(&s->branch);
     mk_box(&s->branch, v3(0, 0, 0), v3(0.95f, 0.09f, 0.09f), 98, 74, 52);
     /* A tree is a trunk plus a canopy of three offset boxes, built once and instanced. Drawn as separate posts the
        woodland read as a fence with a dark band over it; a canopy that belongs to its trunk is what makes the silhouette
        a tree. The offsets are authored, not randomised: the film has to render to the same pixels every time. */
     mesh_init(&s->bare);
-    mk_box(&s->bare, v3(0.0f, 2.15f, 0.0f), v3(0.28f, 2.15f, 0.28f), 86, 62, 44);
+    mk_box(&s->bare, v3(0.0f, 2.15f, 0.0f), v3(0.28f, 2.15f, 0.28f), WOOD_BARK_R, WOOD_BARK_G, WOOD_BARK_B);
     mesh_init(&s->tree);
     /* Trunk to 4.3 m, INTO the canopy. At 3.5 m it stopped a half-metre short of the first canopy box underside, so every
        tree read as a post with a block floating above it — visible in the contact sheet, obvious once seen, and not
        fixable by lighting. */
-    mk_box(&s->tree, v3(0.0f, 2.15f, 0.0f), v3(0.34f, 2.15f, 0.34f), 86, 62, 44);
+    mk_box(&s->tree, v3(0.0f, 2.15f, 0.0f), v3(0.34f, 2.15f, 0.34f), WOOD_BARK_R, WOOD_BARK_G, WOOD_BARK_B);
     /* Smaller and higher than the first attempt: at 1.15 m half-width and 3.5 m up the canopies hung at head height and
        read as green ceilings. A real canopy at this trunk thickness is ~2.5x the trunk and starts well above eye level. */
     /* Five smaller lumps instead of three larger ones: a canopy of big boxes reads as a slab with a hard edge, and the
@@ -54,30 +72,30 @@ FilmSets *film_sets_new(void)
     /* Two greens, ALTERNATED between lumps and never mixed inside one — the standard low-poly canopy recipe, and the reason
        the first version read as one green mass: four near-identical greens averaged out to a slab. The lumps are also
        spaced so daylight shows between them, because the silhouette is what the eye reads in foliage, not the surface. */
-    mk_box(&s->tree, v3(-0.52f, 4.20f, 0.22f), v3(0.54f, 0.30f, 0.50f), 74, 124, 60);
-    mk_box(&s->tree, v3(0.44f, 4.34f, 0.36f), v3(0.48f, 0.27f, 0.46f), 58, 102, 46);
-    mk_box(&s->tree, v3(0.06f, 4.66f, -0.42f), v3(0.50f, 0.28f, 0.47f), 74, 124, 60);
-    mk_box(&s->tree, v3(-0.30f, 4.94f, 0.02f), v3(0.40f, 0.23f, 0.38f), 58, 102, 46);
-    mk_box(&s->tree, v3(0.22f, 5.16f, 0.10f), v3(0.31f, 0.19f, 0.30f), 74, 124, 60);
-    s->sign_tex.px = s->sign_px; s->sign_tex.w = 512; s->sign_tex.h = 256;
+    mk_box(&s->tree, v3(-0.52f, 4.20f, 0.22f), v3(0.54f, 0.30f, 0.50f), LEAF_A_R, LEAF_A_G, LEAF_A_B);
+    mk_box(&s->tree, v3(0.44f, 4.34f, 0.36f), v3(0.48f, 0.27f, 0.46f), LEAF_B_R, LEAF_B_G, LEAF_B_B);
+    mk_box(&s->tree, v3(0.06f, 4.66f, -0.42f), v3(0.50f, 0.28f, 0.47f), LEAF_A_R, LEAF_A_G, LEAF_A_B);
+    mk_box(&s->tree, v3(-0.30f, 4.94f, 0.02f), v3(0.40f, 0.23f, 0.38f), LEAF_B_R, LEAF_B_G, LEAF_B_B);
+    mk_box(&s->tree, v3(0.22f, 5.16f, 0.10f), v3(0.31f, 0.19f, 0.30f), LEAF_A_R, LEAF_A_G, LEAF_A_B);
+    s->sign_tex.px = s->sign_px; s->sign_tex.w = SET_SIGN_W; s->sign_tex.h = SET_SIGN_H;
     /* albedo, then lit by shade_pass: the earlier values (58/54/62) were copied from a probe that treated albedo as
        light, and under real shading they came out black. These are surfaces that can take a light.
        Back to 132: brightening the floor to make shot 3's shadow read blew out shot 1, which sees the same floor at a
        grazing angle near the key. One albedo cannot serve two shots with different exposure. */
     /* FLOOR BOARDS, warm, with a seam every fourth row and +-4 of grain. 132/126/138 was a blue-grey floor under a warm
        wall, which put the two halves of every frame in different colour temperatures. */
-    for (int py = 0; py < 16; ++py)
-        for (int px = 0; px < 16; ++px) {
+    for (int py = 0; py < SET_TILE_PX; ++py)
+        for (int px = 0; px < SET_TILE_PX; ++px) {
             int board = py / 4;
             static const int bv[4] = { 0, 5, -4, 2 };
-            int v = bv[board] + ((px * 3 + board * 7) % 5) - 2;
+            int v = bv[board] + ((px * SET_CH + board * 7) % 5) - 2;
             /* THE BOARD SEAM IS PART OF THE PAVING. A 14-step dark line every fourth row of a 16-pixel texture is a nice
                floorboard at room scale and graph paper when tiled across a street; three steps keeps the joint underfoot
                and takes the lattice out at distance. Verified by bytes at frame 176: seam -14 renders 90548, seam -3
                renders 90245, so this texel does reach the pavement. An asphalt swap on top of it returned 90245 again -
                identical - and was reverted as inert. */
             if ((py & 3) == 0) v -= 3;
-            int i = (py * 16 + px) * 3;
+            int i = (py * SET_TILE_PX + px) * SET_CH;
             s->floor_px[i + 0] = (uint8_t)(126 + v);
             s->floor_px[i + 1] = (uint8_t)(104 + v);
             s->floor_px[i + 2] = (uint8_t)(78 + v);
@@ -85,13 +103,13 @@ FilmSets *film_sets_new(void)
     /* WALL PLANKING: 16x16, four planks wide, a darker seam on every fourth column and +-4 of per-plank variation. The
        base is the measured 104/98/122; the plank step is small on purpose, because a strong pattern at this tile size
        aliases into diagonal moire once the wall is a few metres away (the grass learned that at +-9). */
-    for (int py = 0; py < 16; ++py)
-        for (int px = 0; px < 16; ++px) {
+    for (int py = 0; py < SET_TILE_PX; ++py)
+        for (int px = 0; px < SET_TILE_PX; ++px) {
             int plank = px / 4;
             static const int pv[4] = { 0, 4, -3, 2 };
-            int v = pv[plank] + ((py * 5 + plank * 3) % 5) - 2;
+            int v = pv[plank] + ((py * 5 + plank * SET_CH) % 5) - 2;
             if ((px & 3) == 0) v -= 16;                 /* the seam between planks */
-            int i = (py * 16 + px) * 3;
+            int i = (py * SET_TILE_PX + px) * SET_CH;
             /* WARM PLASTER, NOT LAVENDER. 104/98/122 is a blue-violet wall; under a warm key it stayed violet, and a
                violet room with a teal actor is the exact colour scheme of a default engine demo. 134/118/100 is the
                same value within a few points of luminance and reads as a lit wall. */
@@ -106,14 +124,14 @@ FilmSets *film_sets_new(void)
     /* Grass: 52/96/44 with a deterministic 8x8 variation, so the ground has structure instead of being one colour from the
        camera to the treeline. Deterministic by index — the film must render identically on every machine — and it stays one
        material, which is what keeps the film's look coherent across sets. */
-    for (int gy = 0; gy < 8; ++gy)
-        for (int gx = 0; gx < 8; ++gx) {
+    for (int gy = 0; gy < SET_TILE8_PX; ++gy)
+        for (int gx = 0; gx < SET_TILE8_PX; ++gx) {
             /* +-3, not +-9: at 2 m tiles the larger amplitude moired into diagonal stripes across the whole lower frame,
                which is a sampling artefact and not "texture". Subtle variation survives downsampling; strong variation
                aliases. */
             static const int var[8] = { 0, 3, -2, 1, -3, 2, -1, 3 };
-            int v = var[(gx + gy * 3) & 7];
-            int i = (gy * 8 + gx) * 3;
+            int v = var[(gx + gy * SET_CH) & 7];
+            int i = (gy * SET_TILE8_PX + gx) * SET_CH;
             /* 52/96/44 was a pigment, not a material: a green with almost no red or blue in it cannot survive any chroma
                gain, and this film's post gain multiplies (max-min)/max. Muted toward the mud a real lawn carries, so the
                graded frame lands inside the corpus band instead of clipping to fluoresecent. */
@@ -121,20 +139,20 @@ FilmSets *film_sets_new(void)
             s->grass_px[i + 1] = (uint8_t)(70 + v * 2);
             s->grass_px[i + 2] = (uint8_t)(42 + v);
         }
-    if (getenv("WU_GRASS_TEST")) { for (int i = 0; i < 8 * 8 * 3; i += 3) { s->grass_px[i] = 255; s->grass_px[i+1] = 0; s->grass_px[i+2] = 255; } }
-    s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = 8;
+    if (getenv("WU_GRASS_TEST")) { for (int i = 0; i < SET_TILE8_PX * SET_TILE8_PX * SET_CH; i += 3) { s->grass_px[i] = 255; s->grass_px[i+1] = 0; s->grass_px[i+2] = 255; } }
+    s->grass_tex.px = s->grass_px; s->grass_tex.w = s->grass_tex.h = SET_TILE8_PX;
     /* Same construction, warm earth instead of green: reference 12's night keeps its torch pools warm because the ground
        under them is sand. On grass the same light multiplies to olive, which is a material problem no amount of light fixes. */
-    for (int gy = 0; gy < 8; ++gy)
-        for (int gx = 0; gx < 8; ++gx) {
+    for (int gy = 0; gy < SET_TILE8_PX; ++gy)
+        for (int gx = 0; gx < SET_TILE8_PX; ++gx) {
             static const int dv[8] = { 0, 4, -3, 2, -4, 3, -2, 5 };
             int v = dv[(gx + gy * 5) & 7];
-            int i = (gy * 8 + gx) * 3;
+            int i = (gy * SET_TILE8_PX + gx) * SET_CH;
             s->dirt_px[i + 0] = (uint8_t)(132 + v);
             s->dirt_px[i + 1] = (uint8_t)(106 + v);
             s->dirt_px[i + 2] = (uint8_t)(78 + v);
         }
-    s->dirt_tex.px = s->dirt_px; s->dirt_tex.w = s->dirt_tex.h = 8;
+    s->dirt_tex.px = s->dirt_px; s->dirt_tex.w = s->dirt_tex.h = SET_TILE8_PX;
     /* asphalt: 62/62/64 with +-6 of deterministic grain, so it reads as a surface with texture rather than a flat card */
     for (int i = 0; i < 64; ++i) {
         /* A MODULAR PATTERN IS NOT GRAIN. (i * 37 + (i >> 3) * 11) % 13 has period 13 in a 64-texel texture: 37 mod 13 is
@@ -148,9 +166,9 @@ FilmSets *film_sets_new(void)
         int v = (int)(hh2 % 13u) - 6;
         /* 118, not 62. The road tint (0.31) multiplies this, and 62 x 0.31 = 19/255 -- a black void that read as no
            ground at all. Asphalt under daylight reads ~90 after the key light, which needs a material around 118. */
-        s->road_px[i * 3 + 0] = (uint8_t)(118 + v);
-        s->road_px[i * 3 + 1] = (uint8_t)(118 + v);
-        s->road_px[i * 3 + 2] = (uint8_t)(120 + v);
+        s->road_px[i * SET_CH + 0] = (uint8_t)(118 + v);
+        s->road_px[i * SET_CH + 1] = (uint8_t)(118 + v);
+        s->road_px[i * SET_CH + 2] = (uint8_t)(120 + v);
     }
     s->road_tex.px = s->road_px; s->road_tex.w = s->road_tex.h = 8;
     s->floor_tex.px = s->floor_px; s->floor_tex.w = s->floor_tex.h = 16;
