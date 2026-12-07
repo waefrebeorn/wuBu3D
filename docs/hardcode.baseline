@@ -241,7 +241,7 @@ tools/titlesprobe.c 11
 tools/toon.c 21
 tools/toon_actor.c 95
 tools/toon_actor_pose.c 169
-tools/toon_camera.c 93
+tools/toon_camera.c 91
 tools/toon_env.c 7
 tools/toon_grasp.c 42
 tools/toon_hud.c 166

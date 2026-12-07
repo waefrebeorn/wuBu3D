@@ -262,7 +262,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                at 0.55 m a 0.40 m head overfilled the picture, which is what a 0.30 assumption does to a 0.40 head. */
             const float skull = 0.40f;
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.75f;
-            float hid = sh->fov * 3.14159265f / 360.0f;
+            float hid = sh->fov * 3.14159265f / CAM_FULL_DEG;
             float d = skull / (2.0f * tanf(hid) * fill);
             if (d < 0.42f) d = 0.42f;
             /* STAND IN FRONT OF THE FACE, NOT IN FRONT OF THE BODY. The approach vector used to be the lens's own
@@ -481,7 +481,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             const float skull = 0.40f;
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.55f;
             if (getenv("WU_HEAD_FILL")) fill = (float)atof(getenv("WU_HEAD_FILL"));
-            float d = skull / (2.0f * tanf(sh->fov * 3.14159265f / 360.0f) * fill);
+            float d = skull / (2.0f * tanf(sh->fov * 3.14159265f / CAM_FULL_DEG) * fill);
             if (d < 0.42f) d = 0.42f;
             float hy = (x->pa.y > 0.05f ? x->pa.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f);
             float fx = sinf(sh->ayaw), fz2 = cosf(sh->ayaw);

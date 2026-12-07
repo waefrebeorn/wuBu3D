@@ -63,6 +63,7 @@ extern int g_planar_shadow;
    by shot & (CAM_RF_N-1)) and the ladder aim curve (want fraction where the aim starts
    lifting, the span to full head aim, and the head-top aim height for tight shots). */
 #define CAM_RF_N          128
+#define CAM_FULL_DEG      360.0f /* full circle: both fov half-angle conversions */
 #define LADDER_WANT_LO    0.30f
 #define LADDER_WANT_SPAN  0.35f
 #define LADDER_AIM_HEAD   1.62f
