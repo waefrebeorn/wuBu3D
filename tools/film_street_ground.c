@@ -2,6 +2,9 @@
    the size gate (679 lines). The city draw path and its prop-switch globals stay in film_street_city.c;
    these helpers take everything as parameters and touch no global state. Declarations in film_sets_priv.h. */
 #include "film_sets_priv.h"
+
+/* Full turn for the disc/ring fan loops (value unchanged). */
+#define SG_TAU 6.28318531f
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 #include "../src/wu_mesh.h"
@@ -38,8 +41,8 @@ void plate_quad(Frame *f, Cam *cam, FilmSets *s, V3 c, float w, float h)
 void disc_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const float *tint, int segs)
 {
     for (int i = 0; i < segs; ++i) {
-        float a0 = 6.28318531f * (float)i / (float)segs;
-        float a1 = 6.28318531f * (float)(i + 1) / (float)segs;
+        float a0 = SG_TAU * (float)i / (float)segs;
+        float a1 = SG_TAU * (float)(i + 1) / (float)segs;
         V3 q[4];
         q[0] = c;
         q[1] = v3(c.x + cosf(a0) * r, c.y, c.z + sinf(a0) * r);
@@ -53,8 +56,8 @@ void disc_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, V3 n, const flo
 void ring_quads(Frame *f, Cam *cam, const Tex *t, V3 c, float r, float w, V3 n, const float *tint, int segs)
 {
     for (int i = 0; i < segs; ++i) {
-        float a0 = 6.28318531f * (float)i / (float)segs;
-        float a1 = 6.28318531f * (float)(i + 1) / (float)segs;
+        float a0 = SG_TAU * (float)i / (float)segs;
+        float a1 = SG_TAU * (float)(i + 1) / (float)segs;
         V3 q[4];
         q[0] = v3(c.x + cosf(a0) * (r - w), c.y, c.z + sinf(a0) * (r - w));
         q[1] = v3(c.x + cosf(a0) * (r + w), c.y, c.z + sinf(a0) * (r + w));
