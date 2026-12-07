@@ -1,11 +1,15 @@
 /* wu_aa implementation. */
 #include "wu_aa.h"
+
+/* AA constants (values unchanged). */
+#define AA_CH    3      /* RGB byte stride / channel count */
+#define AA_CHMAX 255.0f /* 8-bit full scale */
 #include <string.h>
 #include <stdlib.h>
 
 static float lum8(const uint8_t *p)
 {
-    return (0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2]) / 255.0f;
+    return (0.299f * (float)p[0] + 0.587f * (float)p[1] + 0.114f * (float)p[2]) / AA_CHMAX;
 }
 
 float aa_coverage(float edge_sd, int samples)
@@ -27,18 +31,18 @@ void aa_fxaa(Frame *f, float thresh)
 {
     if (!f || !f->rgb || f->w < 3 || f->h < 3) return;
     int w = f->w, h = f->h;
-    uint8_t *src = (uint8_t *)malloc((size_t)w * h * 3);
+    uint8_t *src = (uint8_t *)malloc((size_t)w * h * AA_CH);
     if (!src) return;
-    memcpy(src, f->rgb, (size_t)w * h * 3);
+    memcpy(src, f->rgb, (size_t)w * h * AA_CH);
     float gate = 0.08f * (thresh > 0.0f ? thresh : 1.0f);
     for (int y = 1; y < h - 1; ++y)
         for (int x = 1; x < w - 1; ++x) {
-            const uint8_t *p = src + ((size_t)y * w + x) * 3;
+            const uint8_t *p = src + ((size_t)y * w + x) * AA_CH;
             float lc = lum8(p);
-            float ln = lum8(src + ((size_t)(y - 1) * w + x) * 3);
-            float ls = lum8(src + ((size_t)(y + 1) * w + x) * 3);
-            float lw = lum8(src + ((size_t)y * w + x - 1) * 3);
-            float le = lum8(src + ((size_t)y * w + x + 1) * 3);
+            float ln = lum8(src + ((size_t)(y - 1) * w + x) * AA_CH);
+            float ls = lum8(src + ((size_t)(y + 1) * w + x) * AA_CH);
+            float lw = lum8(src + ((size_t)y * w + x - 1) * AA_CH);
+            float le = lum8(src + ((size_t)y * w + x + 1) * AA_CH);
             float mn = fminf(lc, fminf(fminf(ln, ls), fminf(lw, le)));
             float mx = fmaxf(lc, fmaxf(fmaxf(ln, ls), fmaxf(lw, le)));
             if (mx - mn < gate) continue;                       /* flat: untouched */
@@ -48,12 +52,12 @@ void aa_fxaa(Frame *f, float thresh)
                edge was vertical, which averaged every pixel with two pixel-identical neighbours and left
                the seam exactly as it found it. Measured: left 0 | edge 255 | right 255, unchanged. */
             int edge_is_vertical = fabsf(ln - ls) < fabsf(lw - le);
-            uint8_t *o = f->rgb + ((size_t)y * w + x) * 3;
-            for (int c = 0; c < 3; ++c) {
-                int a = edge_is_vertical ? src[((size_t)y * w + x - 1) * 3 + c]
-                                         : src[((size_t)(y - 1) * w + x) * 3 + c];
-                int b = edge_is_vertical ? src[((size_t)y * w + x + 1) * 3 + c]
-                                         : src[((size_t)(y + 1) * w + x) * 3 + c];
+            uint8_t *o = f->rgb + ((size_t)y * w + x) * AA_CH;
+            for (int c = 0; c < AA_CH; ++c) {
+                int a = edge_is_vertical ? src[((size_t)y * w + x - 1) * AA_CH + c]
+                                         : src[((size_t)(y - 1) * w + x) * AA_CH + c];
+                int b = edge_is_vertical ? src[((size_t)y * w + x + 1) * AA_CH + c]
+                                         : src[((size_t)(y + 1) * w + x) * AA_CH + c];
 /* 4/6 own, 1/6 each neighbour, not 2/4 + 1/4 + 1/4. An even blend made every silhouette pixel half its
                    neighbour's colour, so a teal torso against a bright sky got a 1-pixel CYAN bar along its top edge —
                    the "weird line over everything" — and a dark object against a light wall got a pale rim.
@@ -70,7 +74,7 @@ void aa_taa(Frame *out, const Frame *cur, const Frame *prev, const float *mv,
     if (!out || !cur || !prev || !out->rgb || !cur->rgb || !prev->rgb) return;
     if (out->w != cur->w || out->h != cur->h || prev->w != cur->w || prev->h != cur->h) return;
     int w = cur->w, h = cur->h;
-    float lim = clampf(clamp_col, 0.0f, 1.0f) * 255.0f;
+    float lim = clampf(clamp_col, 0.0f, 1.0f) * AA_CHMAX;
     float fb = clampf(feedback, 0.0f, 0.95f);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -82,14 +86,14 @@ void aa_taa(Frame *out, const Frame *cur, const Frame *prev, const float *mv,
                 sx = sx < 0 ? 0 : (sx >= w ? w - 1 : sx);
                 sy = sy < 0 ? 0 : (sy >= h ? h - 1 : sy);
             }
-            const uint8_t *c = cur->rgb + (size_t)i * 3;
-            const uint8_t *p = prev->rgb + ((size_t)sy * w + sx) * 3;
-            uint8_t *o = out->rgb + (size_t)i * 3;
-            for (int k = 0; k < 3; ++k) {
+            const uint8_t *c = cur->rgb + (size_t)i * AA_CH;
+            const uint8_t *p = prev->rgb + ((size_t)sy * w + sx) * AA_CH;
+            uint8_t *o = out->rgb + (size_t)i * AA_CH;
+            for (int k = 0; k < AA_CH; ++k) {
                 float d = fabsf((float)c[k] - (float)p[k]);
                 float hist = d > lim ? (float)c[k] : (float)p[k];    /* reject stale history */
                 float v = (float)c[k] * (1.0f - fb) + hist * fb;
-                o[k] = (uint8_t)(clampf(v, 0.0f, 255.0f) + 0.5f);
+                o[k] = (uint8_t)(clampf(v, 0.0f, AA_CHMAX) + 0.5f);
             }
         }
 }
