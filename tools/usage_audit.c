@@ -34,8 +34,9 @@
 
 #define MAXFN 8192
 #define MAXMOD 256
+#define UA_STEM_W 64 /* module-stem width: every stem table must agree */
 
-typedef struct { char stem[64]; char fn[96]; int prod, test; } Entry;
+typedef struct { char stem[UA_STEM_W]; char fn[96]; int prod, test; } Entry;
 
 static Entry ent[MAXFN];
 static int nent;
@@ -181,7 +182,7 @@ static int cmp_entry(const void *a, const void *b)
 static int cmp_str(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 
 static int stems_seen[MAXMOD];
-static char seen_name[MAXMOD][64];
+static char seen_name[MAXMOD][UA_STEM_W];
 static int nseen;
 static int prod_by[MAXMOD];
 
@@ -197,7 +198,7 @@ static int stem_index(const char *s)
 /* ---- --gate: the dead_modules baseline, both directions ---- */
 static int gate(void)
 {
-    char dead[MAXMOD][64];
+    char dead[MAXMOD][UA_STEM_W];
     int ndead = 0;
     for (int i = 0; i < nseen; ++i) {
         int any_prod = 0;
@@ -210,7 +211,7 @@ static int gate(void)
     char *btext = slurp("docs/dead_modules.baseline", &len);
     if (!btext) { printf("dead_modules: no baseline at docs/dead_modules.baseline\n"); return 2; }
 
-    char base[MAXMOD][64];
+    char base[MAXMOD][UA_STEM_W];
     int nbase = 0;
     const char *p = btext;
     while (*p) {
@@ -229,8 +230,8 @@ static int gate(void)
     free(btext);
 
     int bad = 0;
-    char newdead[MAXMOD][64]; int nnew = 0;
-    char fixed[MAXMOD][64]; int nfix = 0;
+    char newdead[MAXMOD][UA_STEM_W]; int nnew = 0;
+    char fixed[MAXMOD][UA_STEM_W]; int nfix = 0;
     for (int i = 0; i < ndead; ++i) {
         int in = 0;
         for (int k = 0; k < nbase; ++k) if (strcmp(dead[i], base[k]) == 0) in = 1;
@@ -283,7 +284,7 @@ int main(int argc, char **argv)
     for (size_t h = 0; h < hg.gl_pathc; ++h) {
         const char *base = strrchr(hg.gl_pathv[h], '/');
         base = base ? base + 1 : hg.gl_pathv[h];
-        char stem[64];
+        char stem[UA_STEM_W];
         snprintf(stem, sizeof stem, "%.*s", (int)(strlen(base) - 2), base);
         if (only && strcmp(stem, only) != 0) continue;
 
@@ -346,7 +347,7 @@ int main(int argc, char **argv)
     }
     char *names[MAXMOD];
     int ndead = 0;
-    char dead_names[MAXMOD][64];
+    char dead_names[MAXMOD][UA_STEM_W];
     for (int i = 0; i < nseen; ++i)
         if (prod_by[i] == 0) snprintf(dead_names[ndead++], sizeof dead_names[0], "%s", seen_name[i]);
     for (int i = 0; i < ndead; ++i) names[i] = dead_names[i];
@@ -373,7 +374,7 @@ int main(int argc, char **argv)
         if (!any) continue;
         printf("%s\n", title);
         /* module -> count */
-        typedef struct { char stem[64]; int n; } ModCount;
+        typedef struct { char stem[UA_STEM_W]; int n; } ModCount;
         ModCount mc[MAXMOD];
         int nmc = 0;
         for (int i = 0; i < nent; ++i) {
