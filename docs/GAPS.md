@@ -290,3 +290,21 @@ where the characters recede to specks over a held clock-tower plaza — no end c
 | Birds / small animals as cast | dog (quadruped) built; humanoid cast otherwise | **open, low**: hop/flap small-animal figures tracked by perch cuts |
 | Recede-to-speck ending | films end on dialogue coverage | grammar note: characters shrink to specks over a held wide, hard stop, no end card |
 
+## L. Serialised town story, part form — @0xfrosteeze `2129833573272195151` (2026-12-07, user-supplied)
+
+"In my city nobody dies from being sick" — 179.3 s vertical (720×1280, FROSTEEZE pill
+watermark top-edge every frame). A city whose cathedral angel absorbs illness into hosts:
+a child follows the official from a propaganda classroom ("NO ONE SUFFERS HERE", "2 + 3 = 5")
+down an elevator to sublevel −17, where the angel hangs restrained behind glass and a
+counter ticks 284,619 → 284,620 ACTIVE CONDITIONS. Ends mid-sentence on a black frame —
+a serialised part, like §K.
+
+| Device | This lane before | Fired |
+|---|---|---|
+| Word-per-second captions | §J colour-keyword, §K karaoke | **open** (strengthened): ONE word per second, fragments across shots, sentences straddle edits; the third data point for the brand's caption grammar |
+| Animated in-world screens (counter ticks on lever press; transfer diagram dotted-line grows + colour inverts; connections count explodes 214 → 226,915) | monitor/screen tiles are static; poster/sign repaint precedent exists at actor scale | **open**: screen-tile repaint as a shot state (counter increment, diagram colour swap) — same mechanism as the pocket-sign repaint, applied to monitor tiles |
+| Glass containment chamber (restrained tall figure, mechanical arms/tubes, cracked glass) | glass partitions exist; no chamber-with-figure staging | **open**: glass box set + static figure + restraint arms as props |
+| Sublevel descent (elevator display −8 → −17, "SUBLEVEL ACCESS", pipe corridor) | corridor/door tiles exist | by design covered as set pieces; the numbered-floor display is a tile variant |
+| Rain-streak grade (teal wash + streaks on angel shots) | post passes exist (fade, vignette); no rain | **open**: streak-overlay post pass |
+| Mid-sentence cut to black | films end resolved | grammar note: serialised parts end on an unfinished word over black; series branding lives in the post text, not the frame |
+
