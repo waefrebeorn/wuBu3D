@@ -258,4 +258,4 @@ tools/vbap_probe.c 8
 tools/wu_audio_regress.c 38
 tools/wu_flicker.c 32
 tools/wu_regress.c 24
-tools/www_audio_probe.c 10
+tools/www_audio_probe.c 9

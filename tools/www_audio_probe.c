@@ -27,8 +27,9 @@ int main(void)
     printf("emitted %llu  dropped %llu  active %d\n",
            (unsigned long long)wb_audio_emitted(&a), (unsigned long long)wb_audio_dropped(&a), wb_audio_active(&a));
     /* the voice cap is a real behaviour, not a hope: fire more than WB_AUDIO_MAX_VOICES at once */
-    for (int i = 0; i < WB_AUDIO_MAX_VOICES + 4; ++i) wb_audio_emit(&a, WB_SND_FOOTSTEP);
-    printf("after flooding %d voices: active %d, dropped %llu\n", WB_AUDIO_MAX_VOICES + 4, wb_audio_active(&a),
+    int flood = WB_AUDIO_MAX_VOICES + 4;
+    for (int i = 0; i < flood; ++i) wb_audio_emit(&a, WB_SND_FOOTSTEP);
+    printf("after flooding %d voices: active %d, dropped %llu\n", flood, wb_audio_active(&a),
            (unsigned long long)wb_audio_dropped(&a));
     wb_audio_free(&a);
     return 0;
