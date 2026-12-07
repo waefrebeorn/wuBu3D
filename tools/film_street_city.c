@@ -508,12 +508,14 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         V3 band[4] = { v3(-13.72f, ybase - 0.20f, -27.84f), v3(-10.28f, ybase - 0.20f, -27.84f),
                        v3(-10.28f, ybase - 0.04f, -27.84f), v3(-13.72f, ybase - 0.04f, -27.84f) };
         tex_quad_emit(f, cam, &s->floor_tex, band, v3(0, 0, 1), (const float[3]){ 0.42f, 0.40f, 0.37f }, 1);
+        const float fr_in = -0.05f, fr_out = 0.39f, fr_top = 1.00f, fr_z = -27.85f;
+        const float win_w = 0.34f, win_h = 0.95f, win_z = -27.86f;
         for (int col = 0; col < 6; ++col) {
             float x = -13.6f + 0.52f * (float)col, y = ybase;
-            V3 fr[4] = { v3(x - 0.05f, y - 0.05f, -27.85f), v3(x + 0.39f, y - 0.05f, -27.85f),
-                         v3(x + 0.39f, y + 1.00f, -27.85f), v3(x - 0.05f, y + 1.00f, -27.85f) };
+            V3 fr[4] = { v3(x + fr_in, y + fr_in, fr_z), v3(x + fr_out, y + fr_in, fr_z),
+                         v3(x + fr_out, y + fr_top, fr_z), v3(x + fr_in, y + fr_top, fr_z) };
             tex_quad_emit(f, cam, &s->floor_tex, fr, v3(0, 0, 1), (const float[3]){ 0.62f, 0.62f, 0.60f }, 1);
-            V3 w[4] = { v3(x, y, -27.86f), v3(x + 0.34f, y, -27.86f), v3(x + 0.34f, y + 0.95f, -27.86f), v3(x, y + 0.95f, -27.86f) };
+            V3 w[4] = { v3(x, y, win_z), v3(x + win_w, y, win_z), v3(x + win_w, y + win_h, win_z), v3(x, y + win_h, win_z) };
             tex_quad_emit(f, cam, &s->floor_tex, w, v3(0, 0, 1), (const float[3]){ 0.16f, 0.21f, 0.28f }, 1);
         }
     }
