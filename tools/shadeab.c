@@ -36,6 +36,7 @@ Usage: shadeab [--n=518400] [--reps=9]
 /* Bench frame dims (values unchanged): the default pixel count and the camera agree. */
 #define SHAB2_W 540
 #define SHAB2_H 960
+#define SHAB_CH 3 /* RGB stride in the reference-image buffer */
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -116,7 +117,7 @@ int main(int argc, char **argv)
     uint8_t col[3] = { 190, 150, 110 };
 
     Px *px = (Px *)malloc((size_t)n * sizeof(Px));
-    uint8_t *ref = (uint8_t *)malloc((size_t)n * 3);   /* the shipped fogged image, quantised, for the diff count */
+    uint8_t *ref = (uint8_t *)malloc((size_t)n * SHAB_CH);   /* the shipped fogged image, quantised, for the diff count */
     if (!px || !ref) return 1;
     for (int i = 0; i < n; ++i) {
         float t = (float)i / (float)n;
@@ -189,11 +190,11 @@ int main(int argc, char **argv)
                     hash[v] = (hash[v] ^ q8(o[1])) * 1099511628211ULL;
                     hash[v] = (hash[v] ^ q8(o[2])) * 1099511628211ULL;
                 }
-                if (v == V_SHADE2FOG) { ref[i * 3] = q8(o[0]); ref[i * 3 + 1] = q8(o[1]); ref[i * 3 + 2] = q8(o[2]); }
+                if (v == V_SHADE2FOG) { ref[i * SHAB_CH] = q8(o[0]); ref[i * SHAB_CH + 1] = q8(o[1]); ref[i * SHAB_CH + 2] = q8(o[2]); }
                 if (v == V_REFFOG) {
-                    ndiff += q8(o[0]) != ref[i * 3];
-                    ndiff += q8(o[1]) != ref[i * 3 + 1];
-                    ndiff += q8(o[2]) != ref[i * 3 + 2];
+                    ndiff += q8(o[0]) != ref[i * SHAB_CH];
+                    ndiff += q8(o[1]) != ref[i * SHAB_CH + 1];
+                    ndiff += q8(o[2]) != ref[i * SHAB_CH + 2];
                 }
             }
             double b = now_ms();
@@ -226,7 +227,7 @@ int main(int argc, char **argv)
            hash[V_SHADE2FOG] == hash[V_REFFOG] ? "identical image" : "different image",
            hash[V_SHADE2FOG], hash[V_REFFOG]);
     printf("shadeab: gate fog: the frozen module's fogged image differs in %ld of %ld channels (its rim is pre-item-11)\n",
-           ndiff, (long)n * 3);
+           ndiff, (long)n * SHAB_CH);
     printf("shadeab: rim: div costs %+.1f ns/px over sqrt, the rsqrt form %+.1f vs div; counters cost %+.1f\n",
            (best[V_DIV] - best[V_SQRT]) * 1e6 / (double)n,
            (best[V_RSQRT] - best[V_DIV]) * 1e6 / (double)n,
