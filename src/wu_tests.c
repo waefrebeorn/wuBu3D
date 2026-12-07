@@ -23,8 +23,8 @@ Clip make_walk(void)
     c.ch[0].t[1] = 0.5f; c.ch[0].v[1] = 0.2f;
     c.ch[0].t[2] = 1.0f; c.ch[0].v[2] = 0.0f;
     c.nev = 2;
-    c.ev_t[0] = 0.25f; snprintf(c.ev_name[0], 24, "step");
-    c.ev_t[1] = 0.75f; snprintf(c.ev_name[1], 24, "step");
+    c.ev_t[0] = 0.25f; snprintf(c.ev_name[0], sizeof c.ev_name[0], "step");
+    c.ev_t[1] = 0.75f; snprintf(c.ev_name[1], sizeof c.ev_name[1], "step");
     return c;
 }
 

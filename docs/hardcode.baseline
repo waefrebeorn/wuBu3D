@@ -54,7 +54,7 @@ src/wu_sim.c 2
 src/wu_skin.c 98
 src/wu_sky.c 29
 src/wu_space.c 35
-src/wu_tests.c 11
+src/wu_tests.c 9
 src/wu_tests_ao_30.c 137
 src/wu_tests_brdf_5.c 202
 src/wu_tests_caption_2.c 130
