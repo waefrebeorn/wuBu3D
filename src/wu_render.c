@@ -7,6 +7,8 @@
 #include <string.h>
 #include <pthread.h>
 
+#define RENDER_FAR_Z 1e30f /* depth-buffer "nothing drawn" value: inits and tests */
+
 
 static int g_draw_path_warnings;
 
@@ -112,7 +114,7 @@ void render_scene(Frame *f, Cam *cam, Scene *s)
     f->fragments = 0; f->tris_culled = 0; f->tris_drawn = 0;
     if (f->deferred) {
         memset(f->alb, 0, (size_t)f->w * f->h * 3);
-        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = 1e30f;
+        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = RENDER_FAR_Z;
     } else {
         frame_clear(f, 26, 30, 40);
     }
@@ -145,7 +147,7 @@ void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
 
     if (f->deferred) {
         memset(f->alb, 0, (size_t)f->w * f->h * 3);
-        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = 1e30f;
+        for (int i = 0; i < f->w * f->h; ++i) f->zb[i] = RENDER_FAR_Z;
     } else {
         frame_clear(f, 26, 30, 40);
     }
@@ -241,7 +243,7 @@ void run_bench(int frames, int threads)
     t_fwd = (now_ms() - t0) / frames;
     write_ppm("/tmp/bench_fwd.ppm", &f);
     int covered_fwd = 0;
-    for (int i = 0; i < W * H; ++i) covered_fwd += f.zb[i] < 1e30f;
+    for (int i = 0; i < W * H; ++i) covered_fwd += f.zb[i] < RENDER_FAR_Z;
 
     /* copy the forward image so the deferred run can be compared against it */
     uint8_t *ref = (uint8_t *)malloc((size_t)W * H * 3);
