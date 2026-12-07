@@ -293,8 +293,9 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            had, which is why every earlier frame read as figures standing on an endless plane. */
         const float kerb[3] = { 0.315f, 0.310f, 0.300f };
         const float gut[3]  = { 0.175f, 0.172f, 0.166f };
-        film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.085f, 7.28f), v3(24.0f, 0.17f, 0.22f), kerb, 0);
-        film_street_box_quads(f, cam, &kwhite, v3(0.0f, 0.020f, 7.52f), v3(24.0f, 0.04f, 0.28f), gut, 0);
+        const float span_x = 0.0f, span_w = 24.0f; /* kerb/gutter street span */
+        film_street_box_quads(f, cam, &kwhite, v3(span_x, 0.085f, 7.28f), v3(span_w, 0.17f, 0.22f), kerb, 0);
+        film_street_box_quads(f, cam, &kwhite, v3(span_x, 0.020f, 7.52f), v3(span_w, 0.04f, 0.28f), gut, 0);
     }
     /* THE NEAR PAVEMENT, AND THE 0.06 WAS A METRE PER TEXEL. This call is the ground the two-hander stands on - the walk at
        :410 is a far strip twenty metres behind and is not in shot, which is why editing that one's repeat changed nothing.
