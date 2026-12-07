@@ -1,6 +1,8 @@
 /* wu_grab implementation. */
 #include "wu_grab.h"
 
+#define GRAB_AUG_W 6 /* 3x3 block + identity rhs in the Gauss-Jordan solve */
+
 /* Gauss-Jordan on the 3x3 block, with the translation solved after it: a 4x4 inverse where the bottom row
    is known to be (0,0,0,1) is cheaper and has one failure mode instead of three. */
 int grab_grip(M4 hand, M4 want, M4 *out)
@@ -9,7 +11,7 @@ int grab_grip(M4 hand, M4 want, M4 *out)
     /* M4 is ROW-major in this engine with the translation in m[3], m[7], m[11] — not the column-major
        m[12..14] that most libraries use. Assuming otherwise inverted a matrix that was never read that way,
        and the round trip missed by 1.40 units. */
-    float a[3][6];
+    float a[3][GRAB_AUG_W];
     for (int r = 0; r < 3; ++r) {
         for (int c = 0; c < 3; ++c) a[r][c] = hand.m[r * 4 + c];
         for (int c = 0; c < 3; ++c) a[r][3 + c] = (r == c) ? 1.0f : 0.0f;
@@ -19,14 +21,14 @@ int grab_grip(M4 hand, M4 want, M4 *out)
         for (int r = col + 1; r < 3; ++r)
             if (fabsf(a[r][col]) > fabsf(a[piv][col])) piv = r;
         if (fabsf(a[piv][col]) < 1e-8f) return 1;                    /* singular: no grip exists */
-        if (piv != col) for (int c = 0; c < 6; ++c) { float t = a[col][c]; a[col][c] = a[piv][c]; a[piv][c] = t; }
+        if (piv != col) for (int c = 0; c < GRAB_AUG_W; ++c) { float t = a[col][c]; a[col][c] = a[piv][c]; a[piv][c] = t; }
         float inv = 1.0f / a[col][col];
-        for (int c = 0; c < 6; ++c) a[col][c] *= inv;
+        for (int c = 0; c < GRAB_AUG_W; ++c) a[col][c] *= inv;
         for (int r = 0; r < 3; ++r) {
             if (r == col) continue;
             float f = a[r][col];
             if (f == 0.0f) continue;
-            for (int c = 0; c < 6; ++c) a[r][c] -= f * a[col][c];
+            for (int c = 0; c < GRAB_AUG_W; ++c) a[r][c] -= f * a[col][c];
         }
     }
     M4 invh = m4_identity();
