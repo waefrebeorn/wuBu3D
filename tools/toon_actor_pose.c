@@ -12,6 +12,7 @@
 #define POSE_BLEND_NJ  24
 /* P_HOLD's raised-arm pitch (radians): written to both the joint and the arm drive. */
 #define HOLD_ARM_PITCH (-0.55f)
+#define POSE_PI 3.14159265f /* gait phase pi: stride rate + opposite-side offsets */
 
 #include <math.h>
 #include <stdio.h>
@@ -235,7 +236,7 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         /* THE STRIDE HAS TO MATCH THE GROUND. This was t * 5.6 for every shot, so a figure crossing 4 m in 2 s
            (2 m/s) and one crossing 0.4 m in 2 s (0.2 m/s) took the same number of steps: one skated, the other
            marched on the spot. A cycle covers about 1.3 m of ground, so the rate is 4.83 * speed rad/s. */
-        float rate = (speed > 0.15f) ? (2.0f * 3.14159265f * speed / 1.30f) : 5.6f;
+        float rate = (speed > 0.15f) ? (2.0f * POSE_PI * speed / 1.30f) : 5.6f;
         float ph = t * rate;
         /* THE PHASED GAIT (ANIMATION_OVERHAUL slice 1). The old sine walk rotated the hip only — a rigid
            pendulum scissoring with scuffing flat feet (measured on the profile strip, docs/research/
@@ -250,7 +251,7 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
            0.35 rad lag — the lag is the cheapest secondary motion there is and it reads instantly.
            Body drop twice per cycle (gait_drop, applied by the stage on this path too now). */
         for (int side = 0; side < 2; ++side) {
-            float f = ph + (side ? 3.14159265f : 0.0f);
+            float f = ph + (side ? POSE_PI : 0.0f);
             float hip = 0.50f * sinf(f);
             float sb = sinf(f + 2.2f);   /* peak just before the passing pose: mid-swing, not toe-off */
             float bend = sb > 0.0f ? 0.85f * powf(sb, 1.2f) : 0.0f;
@@ -271,13 +272,13 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         }
         {
             float apl = 0.55f * sinf(ph - 0.35f) - 0.08f;
-            float apr = 0.55f * sinf(ph + 3.14159265f - 0.35f) - 0.08f;
+            float apr = 0.55f * sinf(ph + POSE_PI - 0.35f) - 0.08f;
             a->arm_pitch_l = apl;  a->arm_yaw_l = -0.08f;
             a->arm_pitch_r = apr;  a->arm_yaw_r = 0.08f;
             if (a->arm_l >= 0) cast_joint_rotate(a->c, a->arm_l, -0.08f, apl);
             if (a->arm_r >= 0) cast_joint_rotate(a->c, a->arm_r, 0.08f, apr);
             if (a->elbow_l >= 0) cast_joint_rotate(a->c, a->elbow_l, 0.0f, -0.28f - 0.12f * sinf(ph - 0.35f));
-            if (a->elbow_r >= 0) cast_joint_rotate(a->c, a->elbow_r, 0.0f, -0.28f - 0.12f * sinf(ph + 3.14159265f - 0.35f));
+            if (a->elbow_r >= 0) cast_joint_rotate(a->c, a->elbow_r, 0.0f, -0.28f - 0.12f * sinf(ph + POSE_PI - 0.35f));
         }
         cast_joint_rotate(a->c, a->spine, -0.10f * sinf(ph), -0.03f + 0.02f * sinf(ph * 2.0f));
         cast_joint_rotate(a->c, a->head, 0.07f * sinf(ph), 0.02f - 0.015f * sinf(ph * 2.0f));
