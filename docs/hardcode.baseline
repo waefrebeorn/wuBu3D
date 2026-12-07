@@ -110,7 +110,7 @@ src/wu_vis.c 12
 src/wu_voice.c 88
 src/wu_y4m.c 18
 src/www/wb_audio.c 48
-src/www/wb_biquad.c 6
+src/www/wb_biquad.c 2
 src/www/wb_env.c 9
 src/www/wb_osc.c 7
 src/www/wb_reverb.c 9

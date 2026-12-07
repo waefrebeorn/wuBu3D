@@ -21,6 +21,7 @@ void wb_biquad_set(wb_biquad *f, int type, float freq, float q, float gain_db) {
     float w0 = (float)(2.0 * M_PI * freq / sr);
     float cw = cosf(w0), sw = sinf(w0);
     float alpha = sw / (2.0f * q);
+    float a1n = -2.0f * cw; /* shared a1 numerator across every filter type */
 
     float norm;
     switch (type) {
@@ -29,7 +30,7 @@ void wb_biquad_set(wb_biquad *f, int type, float freq, float q, float gain_db) {
         f->b0 = (1.0f - cw) * 0.5f * norm;
         f->b1 = (1.0f - cw) * norm;
         f->b2 = (1.0f - cw) * 0.5f * norm;
-        f->a1 = (-2.0f * cw) * norm;
+        f->a1 = a1n * norm;
         f->a2 = (1.0f - alpha) * norm;
         break;
     case 1: /* highpass */
@@ -37,7 +38,7 @@ void wb_biquad_set(wb_biquad *f, int type, float freq, float q, float gain_db) {
         f->b0 = (1.0f + cw) * 0.5f * norm;
         f->b1 = -(1.0f + cw) * norm;
         f->b2 = (1.0f + cw) * 0.5f * norm;
-        f->a1 = (-2.0f * cw) * norm;
+        f->a1 = a1n * norm;
         f->a2 = (1.0f - alpha) * norm;
         break;
     case 2: /* bandpass (constant 0 dB peak gain) */
@@ -45,15 +46,15 @@ void wb_biquad_set(wb_biquad *f, int type, float freq, float q, float gain_db) {
         f->b0 = alpha * norm;
         f->b1 = 0.0f;
         f->b2 = -alpha * norm;
-        f->a1 = (-2.0f * cw) * norm;
+        f->a1 = a1n * norm;
         f->a2 = (1.0f - alpha) * norm;
         break;
     case 3: /* notch */
         norm = 1.0f / (1.0f + alpha);
         f->b0 = 1.0f * norm;
-        f->b1 = (-2.0f * cw) * norm;
+        f->b1 = a1n * norm;
         f->b2 = 1.0f * norm;
-        f->a1 = (-2.0f * cw) * norm;
+        f->a1 = a1n * norm;
         f->a2 = (1.0f - alpha) * norm;
         break;
     default:
