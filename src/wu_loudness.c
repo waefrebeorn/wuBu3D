@@ -8,6 +8,11 @@
  * compliance only; a mix can be peak-legal and 12 LU too loud.
  */
 #include "wu_loudness.h"
+
+/* BS.1770 loudness constants (values unchanged). */
+#define LOUD_K_OFF     (-0.691)  /* K-weighting offset in the LUFS identity */
+#define LOUD_SILENCE   (-1.0e9)  /* digital-silence return */
+#define LOUD_ABS_GATE  (-70.0)   /* absolute gate, LUFS */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,8 +87,8 @@ static double block_lufs(const WU_Loudness *L, int seg)
     int k;
     for (k = 0; k < 4; ++k) z += L->seg_ms[seg + k];
     z /= 4.0;
-    if (z <= 0.0) return -1.0e9;                      /* digital silence */
-    return -0.691 + 10.0 * log10(z);
+    if (z <= 0.0) return LOUD_SILENCE;                      /* digital silence */
+    return LOUD_K_OFF + 10.0 * log10(z);
 }
 
 /* LOUDNESS RANGE, EBU Tech 3342. Short-term loudness is a 3 s sliding window sampled at 10 Hz (my 100 ms segments, 30 of
@@ -102,13 +107,13 @@ double wu_loudness_range(const WU_Loudness *L)
         double z = 0.0;
         for (int k = 0; k < 30; ++k) z += L->seg_ms[seg + k];
         z /= 30.0;
-        if (z > 0.0) st[ns++] = -0.691 + 10.0 * log10(z);
+        if (z > 0.0) st[ns++] = LOUD_K_OFF + 10.0 * log10(z);
     }
     if (ns < 1) return 0.0;
     /* absolute gate */
     static double gated[WU_LOUD_MAX_SEG];
     int ng = 0;
-    for (int i = 0; i < ns; ++i) if (st[i] >= -70.0) gated[ng++] = st[i];
+    for (int i = 0; i < ns; ++i) if (st[i] >= LOUD_ABS_GATE) gated[ng++] = st[i];
     if (ng < 1) return 0.0;
     /* relative gate, -20 LU, from the absolute-gated mean power */
     double p = 0.0;
@@ -127,21 +132,21 @@ double wu_loudness_range(const WU_Loudness *L)
 
 double wu_loudness_integrated(const WU_Loudness *L)
 {
-    if (!L || L->nseg < 4) return -1.0e9;
+    if (!L || L->nseg < 4) return LOUD_SILENCE;
     int nb = L->nseg - 3;
     /* first gate: absolute -70 LKFS */
     double sum = 0.0; int cnt = 0;
     for (int b2 = 0; b2 < nb; ++b2) {
         double lk = block_lufs(L, b2);
-        if (lk > -70.0) { sum += pow(10.0, (lk + 0.691) / 10.0); ++cnt; }
+        if (lk > LOUD_ABS_GATE) { sum += pow(10.0, (lk - LOUD_K_OFF) / 10.0); ++cnt; }
     }
-    if (!cnt) return -1.0e9;
-    double rel = -0.691 + 10.0 * log10(sum / cnt) - 10.0;   /* relative gate */
+    if (!cnt) return LOUD_SILENCE;
+    double rel = LOUD_K_OFF + 10.0 * log10(sum / cnt) - 10.0;   /* relative gate */
     sum = 0.0; cnt = 0;
     for (int b2 = 0; b2 < nb; ++b2) {
         double lk = block_lufs(L, b2);
-        if (lk > -70.0 && lk > rel) { sum += pow(10.0, (lk + 0.691) / 10.0); ++cnt; }
+        if (lk > LOUD_ABS_GATE && lk > rel) { sum += pow(10.0, (lk - LOUD_K_OFF) / 10.0); ++cnt; }
     }
-    if (!cnt) return -1.0e9;
-    return -0.691 + 10.0 * log10(sum / cnt);
+    if (!cnt) return LOUD_SILENCE;
+    return LOUD_K_OFF + 10.0 * log10(sum / cnt);
 }
