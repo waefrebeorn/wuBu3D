@@ -27,6 +27,7 @@
 #define MAXSHOT 512
 #define CG_FIELDS 9 /* floats per shot record: scratch and reader bound */
 #define CG_PCT 100.0f /* fraction-to-percent for the report lines */
+#define CG_FULL_DEG 360.0f /* full circle: azimuth wrap and reflection */
 /* TWELVE DEGREES, NOT TWENTY. At twenty a pair 14.7 degrees apart was called a jump cut, and the frames checked by
    eye were two plainly different views -- one medium close with a passer-by behind him, one full figure further back.
    Twelve degrees is about the width of a head at a medium distance; below it the eye cannot name what moved. */
@@ -99,7 +100,7 @@ int main(int argc, char **argv)
         float dx = r[i].camx - r[i].lx, dz = r[i].camz - r[i].lz;
         float d = sqrtf(dx * dx + dz * dz);
         az[i] = atan2f(dx, dz) * 57.29578f;
-        if (az[i] < 0) az[i] += 360.0f;
+        if (az[i] < 0) az[i] += CG_FULL_DEG;
         side[i] = (dx >= 0.0f) ? 1 : -1;
         if (r[i].want > 0.0f) cls[i] = r[i].want;
         else cls[i] = (d > 0.01f) ? 1.0f / d : 0.0f;   /* class ~ 1/distance when nothing was asked */
@@ -110,7 +111,7 @@ int main(int argc, char **argv)
         ++cuts;
         if (r[i].insert || r[i - 1].insert) { ++insb; continue; }
         float da = fabsf(az[i] - az[i - 1]);
-        if (da > 180.0f) da = 360.0f - da;
+        if (da > 180.0f) da = CG_FULL_DEG - da;
         float dc = fabsf(cls[i] - cls[i - 1]);
         /* SAME SIZE IS RELATIVE: 0.34 -> 0.44 is a visible change on a wide and nothing on a close-up. A tenth of the
            larger class is the width of one rung of the framing ladder. */
