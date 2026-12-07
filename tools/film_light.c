@@ -5,6 +5,15 @@
 #include "film_sets.h"        /* film_post_state/film_post_at: where the woods lamp stands, asked by the rig */
 #include "../src/wu_glow.h"     /* glow_clear: the clear and the glow buffer are cleared together */
 
+/* Shared night-city rig constants (values unchanged): the sodium lamp colour used by the
+   woods post light and both city street lamps, and the moon/sun key position+strength
+   shared by the city night and day branches. */
+#define LIGHT_SODIUM_R  1.00f
+#define LIGHT_SODIUM_G  0.64f
+#define LIGHT_SODIUM_B  0.30f
+#define LIGHT_MOON_POS  v3(-5.0f, 8.0f, 1.5f)
+#define LIGHT_MOON_STR  1.45f
+
 
 static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
 {
@@ -41,7 +50,7 @@ static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
           if (ps) {
               float pa[3]; film_post_at(pa);
               rig_add(rig, v3(pa[0], pa[1], pa[2]), (ps >= 3 ? 22.0f : (ps == 2 ? 15.0f : 8.0f)),
-                      v3(1.00f, 0.64f, 0.30f));
+                      v3(LIGHT_SODIUM_R, LIGHT_SODIUM_G, LIGHT_SODIUM_B));
           } }
         /* Haze slightly lighter than the sky, and a touch denser. At 0.09/0.12/0.20 the fog was DARKER than the trunks it was
            supposed to separate, so the mid-ground collapsed into one mass; distance has to read as lighter than the thing in
@@ -98,14 +107,14 @@ static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
            The moon was doing 0.34 of the key's work and the two street lamps were EMISSIVE PROPS, i.e. geometry that
            glows without lighting anything, so the pavement they stand on got nothing from them. The lamps are lights now
            (the crosswalk beacons stand at x +-3.60, z -1.70, globes at 2.32 m) and the moon is up to 0.62. */
-        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 1.45f, 0.78f,
+        rig_three_point(rig, LIGHT_MOON_POS, LIGHT_MOON_STR, 0.78f,
                         v3(0.62f, 0.70f, 0.98f),    /* moon */
                         v3(0.34f, 0.42f, 0.68f),    /* sky */
                         v3(0.56f, 0.64f, 0.88f));   /* rim from the sky */
         rig_add(rig, v3(0.0f, -0.5f, -3.0f), 1.60f, v3(0.24f, 0.25f, 0.30f));   /* cold asphalt bounce */
         /* the two street lamps, as lights: warm sodium, close enough to the pavement to pool */
-        rig_add(rig, v3(-3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
-        rig_add(rig, v3( 3.60f, 2.32f, -1.70f), 11.0f, v3(1.00f, 0.64f, 0.30f));
+        rig_add(rig, v3(-3.60f, 2.32f, -1.70f), 11.0f, v3(LIGHT_SODIUM_R, LIGHT_SODIUM_G, LIGHT_SODIUM_B));
+        rig_add(rig, v3( 3.60f, 2.32f, -1.70f), 11.0f, v3(LIGHT_SODIUM_R, LIGHT_SODIUM_G, LIGHT_SODIUM_B));
         /* FACE FILL. The moon is high and behind the street and the two sodium lamps pool on the pavement, so a face
            turned toward the lens was lit by nothing at all - two people talking in darkness in the night beat. A weak
            cool source just above the camera gives every face that looks at the audience a readable eye and mouth without
@@ -127,7 +136,7 @@ static WuRig *light_build_inner(Frame *f, const Cam *cam, const FilmLightReq *r)
         /* Fill and haze CUT hard. With a 2.4 fill and sky-coloured haze, asphalt (albedo 0.12) measured 157,176,199 —
            within a few counts of the clear colour, so the road was indistinguishable from sky and every frame read as an
            empty pale field even though 9 of 12 road strips were writing pixels. It was never missing geometry. */
-        rig_three_point(rig, v3(-5.0f, 8.0f, 1.5f), 1.45f, 0.95f,
+        rig_three_point(rig, LIGHT_MOON_POS, LIGHT_MOON_STR, 0.95f,
                         v3(1.00f, 0.97f, 0.90f),
                         v3(0.66f, 0.74f, 0.94f),
                         v3(0.94f, 0.92f, 0.86f));
