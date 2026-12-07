@@ -92,12 +92,15 @@ uint32_t hash_u32(uint32_t x)
     return x;
 }
 
+/* one 16-bit hash field mapped to [-1, 1] */
+static float boil_unit(uint32_t h) { return (float)(h & 0xffff) / 65535.0f * 2.0f - 1.0f; }
+
 V3 boil_offset(uint32_t frame, uint32_t seed, float amp)
 {
     uint32_t a = hash_u32(frame * 1973u + seed), b = hash_u32(a), c = hash_u32(b);
-    float fx = (float)(a & 0xffff) / 65535.0f * 2.0f - 1.0f;
-    float fy = (float)(b & 0xffff) / 65535.0f * 2.0f - 1.0f;
-    float fr = (float)(c & 0xffff) / 65535.0f * 2.0f - 1.0f;
+    float fx = boil_unit(a);
+    float fy = boil_unit(b);
+    float fr = boil_unit(c);
     return v3(fx * amp, fy * amp, fr * amp * 0.15f);
 }
 
