@@ -201,7 +201,7 @@ tools/itd_probe.c 9
 tools/join_probe.c 11
 tools/keyboard_probe.c 67
 tools/lipsync_score.c 9
-tools/loudness_probe.c 23
+tools/loudness_probe.c 18
 tools/lra_probe.c 33
 tools/mix_probe.c 22
 tools/monitor_probe.c 90

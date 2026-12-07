@@ -11,16 +11,19 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "wu_loudness.h"
+
+#define LP_SR 48000 /* probe sample rate: buffer, phase and meter must agree */
+#define LP_BLOCK 4096 /* feed block: buffers and flush bound */
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
 
 static double measure_sine(double amp)
 {
-    enum { N = 48000 * 3 };
+    enum { N = LP_SR * 3 };
     static float l[N], r[N];
-    for (int i = 0; i < N; ++i) { float v = (float)(amp * sin(2.0 * M_PI * 1000.0 * i / 48000.0)); l[i] = r[i] = v; }
-    WU_Loudness *m = wu_loudness_new(48000.0);
+    for (int i = 0; i < N; ++i) { float v = (float)(amp * sin(2.0 * M_PI * 1000.0 * i / LP_SR)); l[i] = r[i] = v; }
+    WU_Loudness *m = wu_loudness_new((double)LP_SR);
     wu_loudness_feed(m, l, r, N);
     double L = wu_loudness_integrated(m);
     wu_loudness_free(m);
@@ -34,13 +37,13 @@ static int measure_wav(const char *path)
     unsigned char h[44];
     if (fread(h, 1, 44, f) != 44) { fclose(f); return 0; }
     int ch = h[22] | (h[23] << 8), bits = h[34] | (h[35] << 8), rate = h[24] | (h[25] << 8) | (h[26] << 16) | (h[27] << 24);
-    WU_Loudness *m = wu_loudness_new(rate > 0 ? rate : 48000.0);
-    static float bl[4096], br[4096];
+    WU_Loudness *m = wu_loudness_new(rate > 0 ? rate : (double)LP_SR);
+    static float bl[LP_BLOCK], br[LP_BLOCK];
     int16_t s[2];
     int n = 0;
     while (fread(s, 2, ch >= 2 ? 2 : 1, f) == (size_t)(ch >= 2 ? 2 : 1)) {
         bl[n] = s[0] / 32768.0f; br[n] = (ch >= 2) ? s[1] / 32768.0f : bl[n];
-        if (++n == 4096) { wu_loudness_feed(m, bl, br, n); n = 0; }
+        if (++n == LP_BLOCK) { wu_loudness_feed(m, bl, br, n); n = 0; }
     }
     if (n) wu_loudness_feed(m, bl, br, n);
     double L = wu_loudness_integrated(m), pk = wu_loudness_peak(m);
