@@ -43,7 +43,7 @@ src/wu_proc.c 16
 src/wu_ramp.c 1
 src/wu_raster.c 11
 src/wu_render.c 92
-src/wu_scatter.c 4
+src/wu_scatter.c 2
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
 src/wu_shade.c 41
@@ -133,7 +133,7 @@ tools/cutgrammar.c 33
 tools/cutonword.c 10
 tools/cutscan.c 14
 tools/disk_guard.c 14
-tools/dog_probe.c 93
+tools/dog_probe.c 89
 tools/dupcheck.c 4
 tools/dupscan.c 8
 tools/elevation_probe.c 16
@@ -199,7 +199,7 @@ tools/imgdiff.c 2
 tools/inccheck.c 2
 tools/itd_probe.c 9
 tools/join_probe.c 11
-tools/keyboard_probe.c 67
+tools/keyboard_probe.c 65
 tools/lipsync_score.c 6
 tools/loudness_probe.c 18
 tools/lra_probe.c 25
@@ -247,7 +247,7 @@ tools/toon_grasp.c 38
 tools/toon_hud.c 166
 tools/toon_ink.c 3
 tools/toon_looks.c 20
-tools/toon_props.c 189
+tools/toon_props.c 187
 tools/toon_sky.c 50
 tools/toon_stage.c 74
 tools/toon_titles.c 63

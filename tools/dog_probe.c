@@ -9,6 +9,7 @@
 
 /* Phase-sweep turn (both pose sweeps; value unchanged). */
 #define DP_TAU 6.2831853f
+#define DP_INF 1e30f
 #include "film_finish.h"
 
 #include "../src/wu_camera.h"
@@ -45,10 +46,10 @@ static int run_check(void)
     /* walk cycle: support always near ground, nothing under it, swing legs lift clear */
     DogPose walk = pose0();
     walk.speed = 1.0f;
-    float support_min = 1e30f, deepest = 1e30f, highest = -1e30f;
+    float support_min = DP_INF, deepest = DP_INF, highest = -DP_INF;
     for (int i = 0; i < 64; ++i) {
         walk.phase = (float)i / 64.0f * DP_TAU;
-        float cycle_min = 1e30f;
+        float cycle_min = DP_INF;
         for (int leg = 0; leg < 4; ++leg) {
             float y = dog_paw_y(&walk, leg);
             if (y < cycle_min) cycle_min = y;

@@ -5,6 +5,7 @@
    spacebar dip beats with the clock). */
 
 #include "toon_props.h"
+#define PROPS_FAR_Z 1e29f
 #include "film_gag.h"         /* scale-gag inserts: chart, pocket sign, calendar */
 #include "toon_grasp.h"     /* grasp_add, GraspCollider */
 #include "film_light.h"     /* film_underwater */
@@ -362,7 +363,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                     int px = (int)sx, py = (int)sy;
                     if (px >= 0 && py >= 0 && px < x->f->w && py < x->f->h) {
                         float sz = x->f->zb[(size_t)py * (size_t)x->f->w + (size_t)px];
-                        if (sz < 1e29f && sz > 0.1f) {
+                        if (sz < PROPS_FAR_Z && sz > 0.1f) {
                             float tz = sz - 0.03f;
                             V3 nv = v3((sx - x->c.cx) * tz / x->c.f, -(sy - x->c.cy) * tz / x->c.f, tz);
                             jp[i] = vadd(x->c.eye, vadd(vadd(vmul(x->c.right, nv.x), vmul(x->c.up, nv.y)), vmul(x->c.fwd, nv.z)));
@@ -397,7 +398,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                         int px = (int)sx, py = (int)sy;
                         if (px >= 0 && py >= 0 && px < x->f->w && py < x->f->h) {
                             float sz = x->f->zb[(size_t)py * (size_t)x->f->w + (size_t)px];
-                            if (sz < 1e29f && sz > 0.1f) {
+                            if (sz < PROPS_FAR_Z && sz > 0.1f) {
                                 float tz = sz - 0.03f;
                                 V3 nv = v3((sx - x->c.cx) * tz / x->c.f, -(sy - x->c.cy) * tz / x->c.f, tz);
                                 jp[i] = vadd(x->c.eye, vadd(vadd(vmul(x->c.right, nv.x), vmul(x->c.up, nv.y)), vmul(x->c.fwd, nv.z)));

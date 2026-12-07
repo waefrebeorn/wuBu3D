@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_scatter.h"
 #include "wu_num.h"
+#define SCATTER_INF 1e30f
 
 static int too_close(const Instance *pts, int n, V2f p, float r2)
 {
@@ -55,10 +56,10 @@ void scatter_stats(const Instance *in, int n, float *min_dist, float *nn_cv)
     if (min_dist) *min_dist = 0.0f;
     if (nn_cv) *nn_cv = 0.0f;
     if (!in || n < 2) return;
-    float best = 1e30f;
+    float best = SCATTER_INF;
     double sum = 0.0, sum2 = 0.0;
     for (int i = 0; i < n; ++i) {
-        float nn = 1e30f;
+        float nn = SCATTER_INF;
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
             float dx = in[i].pos.x - in[j].pos.x, dy = in[i].pos.y - in[j].pos.y;

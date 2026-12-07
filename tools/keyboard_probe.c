@@ -8,6 +8,7 @@
    KB_TOP_Y (the platform proof: paws on keycaps, board at true scale under a 0.45 m dog), and the
    spacebar dipped under press from a low front angle. */
 #include "film_keyboard.h"
+#define KB_INF 1e30f
 #include "film_dog.h"
 
 #include "../src/wu_camera.h"
@@ -26,8 +27,8 @@ int g_planar_shadow = 1;
 
 static void bbox(const Mesh *m, V3 *mn, V3 *mx)
 {
-    mn->x = mn->y = mn->z = 1e30f;
-    mx->x = mx->y = mx->z = -1e30f;
+    mn->x = mn->y = mn->z = KB_INF;
+    mx->x = mx->y = mx->z = -KB_INF;
     for (int i = 0; i < m->n; ++i)
         for (int k = 0; k < 4; ++k) {
             V3 v = m->q[i].v[k];
