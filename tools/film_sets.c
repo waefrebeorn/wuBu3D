@@ -446,6 +446,9 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     } else {
         film_woods_leave();   /* another set: the trunk table is not this shot's world */
     }
+    if (shot->set == WU_SET_CLASSROOM) {
+        film_classroom_build(f, cam, shot, s, local, dur, glow_gain, extra, extra_pos, night);
+    }
 
 #ifndef WU_NO_STREET_LANE
     /* WU_SET_RAIL, WU_SET_CITY and WU_SET_WORKSHOP live in tools/film_street.c. The per-shot switches were

@@ -39,6 +39,7 @@ enum {
     WU_SET_WORKSHOP,      /* the same room with the floor covered in stacked boxes — the render farm */
     WU_SET_CITY,          /* MAIN STREET: road, sidewalk, glass towers, a sign, a stand, a car that keeps driving past */
     WU_SET_RAIL,          /* a railway at dusk: ballast, two rails, a signal in any of three lamp states, a signal box, a train */
+    WU_SET_CLASSROOM,     /* a dressed classroom down -Z: chalkboard, rules poster, clock, desk rows facing the board */
     WU_SET_COUNT
 };
 

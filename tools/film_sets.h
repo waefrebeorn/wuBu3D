@@ -44,6 +44,10 @@ float film_woods_lens_clear(float x, float z);
 /* the woods builder itself, split into film_sets_woods.c to keep this file's dispatcher under the size gate */
 void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                       float local, const Mesh *extra, V3 extra_pos, int night);
+/* the classroom builder (film_classroom.c): shell + desk rows + chalkboard/poster/clock tiles */
+void film_classroom_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
+                          float local, float dur, const float glow_gain[3], const Mesh *extra,
+                          V3 extra_pos, int night);
 void film_woods_leave(void);            /* WOODS: the chalk mark on the near trunk (1 = the shot shows it) */              /* 1 = ground is wet: puddles drawn on the ballast */   /* train centre in tenths of a metre; two = a second train nose-to-nose */
 void film_set_night(int on);            /* 1 = the street is lit for night: no day clouds, no daylight sky */
 void film_set_car(float x);              /* MAIN STREET: park the car at x instead of driving it on the clock (-999 = clock) */

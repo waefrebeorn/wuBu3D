@@ -270,6 +270,12 @@ puff_probe: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -Itools -o puff_probe tools/puff_probe.c $(filter-out tools/toon.c,$(FILM_HOST_SRCS)) $(SHIP_OBJS) $(WWW_SRC) -lm
 puff_gate: puff_probe
 	@./puff_probe --check
+# classroom_gate: the chalkboard/poster/clock tiles drew legible ink in a dressed room render.
+.PHONY: classroom_probe classroom_gate
+classroom_probe: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -Itools -o classroom_probe tools/classroom_probe.c $(filter-out tools/toon.c,$(FILM_HOST_SRCS)) $(SHIP_OBJS) $(WWW_SRC) -lm
+classroom_gate: classroom_probe
+	@./classroom_probe --check
 
 # keyboard_gate: the key field's real extents (15u row, 6 rows, keycap tops at KB_TOP_Y, spacebar
 # centred on its slot) measured from the built meshes. Default mode renders the platform stills.
@@ -345,13 +351,13 @@ TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_actor_pose.c tools/toon_ink
 # HOST SOURCE LISTS, DEFINED ONCE (GAPS 81). Every film-host recipe used to hand-list the same 19-24 .c files;
 # each copy drifted separately (www omitted, film_shadow.c omitted, film_street_rail.c omitted, film_gait.c
 # omitted) and the link errors arrived one target at a time. A recipe that needs the host links these variables.
-HOST_C_CORE = tools/film_sets.c tools/film_sets_woods.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_street_box.c tools/film_street_ground.c
+HOST_C_CORE = tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_street_box.c tools/film_street_ground.c
 # The unsplit amalgam's concatenation order is LOAD-BEARING: it is one TU, so file order decides cross-file
 # inlining (and with it floating-point contraction), which street_gate's byte-identical claim measures. This is
 # the pre-split order (street files in their original sequence, sets last) with the extracted box/ground TUs at
 # the positions their code occupied inside film_street.c/film_street_city.c. Do not "tidy" it into HOST_C_CORE
 # order -- that changed a lamp pixel at why frame 950 and failed the gate honestly.
-STREET_AMALGAM_SRCS = tools/film_street_box.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_ground.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_sets.c tools/film_sets_woods.c
+STREET_AMALGAM_SRCS = tools/film_street_box.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_ground.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c
 HOST_TAIL = tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c tools/film_gait.c tools/film_framing.c tools/film_shadow.c tools/film_dog.c tools/film_monitor.c tools/film_keyboard.c
 HOST_TAIL_NOCAST = $(filter-out tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c,$(HOST_TAIL))
 TOON_VIS_ETC = $(filter-out tools/toon.c tools/toon_actor.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c,$(TOONSRC))
@@ -386,7 +392,7 @@ toon_unsplit: $(OBJS) build/unsplit/film_sets_unsplit.o $(FILM_HOST_SRCS)
 	      $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
 
 
-build/film_sets.o: tools/film_sets.c tools/film_sets_woods.c tools/film_sets_priv.h
+build/film_sets.o: tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c tools/film_sets_priv.h
 	@mkdir -p $(OBJ)
 	$(CC) $(CFLAGS) -Isrc -Itools -c $< -o $@
 
@@ -1023,7 +1029,7 @@ headers: bin/hdrcheck
 
 # The doctrine gates, in one command: ISO C11 with no warnings, self-contained headers, no function written twice.
 .PHONY: check
-check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate keyboard_gate hardcode_gate
+check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate keyboard_gate hardcode_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
