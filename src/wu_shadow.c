@@ -4,6 +4,7 @@
 
 /* Light-space near reject for shadow-map triangles (value unchanged). */
 #define SHADOW_NEAR_Z 0.05f
+#define SHADOW_FAR_Z 1e30f
 #include <stdio.h>
 #include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
@@ -83,7 +84,7 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
     f->shadow.tan = tanf(fov_deg * PI / 360.0f);
     f->shadow.smap = (float *)malloc((size_t)size * size * sizeof(float));
     if (!f->shadow.smap) return 0;
-    for (int i = 0; i < size * size; ++i) f->shadow.smap[i] = 1e30f;
+    for (int i = 0; i < size * size; ++i) f->shadow.smap[i] = SHADOW_FAR_Z;
 
     V3 fwd = vnorm(vsub(centre, light));
     V3 ref = v3(0, 1, 0);
@@ -97,7 +98,7 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
 
     shadow_draw(f, s->root, m4_identity());
     int written = 0;
-    for (int i = 0; i < size * size; ++i) written += f->shadow.smap[i] < 1e30f;
+    for (int i = 0; i < size * size; ++i) written += f->shadow.smap[i] < SHADOW_FAR_Z;
     return written;
 }
 

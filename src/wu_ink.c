@@ -5,6 +5,7 @@
 /* 8-bit full scale for the reflected-ink clamp (value unchanged). */
 #define INK_CHMAX 255.0f
 #define INK_CH    3 /* RGB/XYZ stride: G-buffer writes and ink reads */
+#define INK_FAR_Z 1e30f
 #include <string.h>
 
 
@@ -139,11 +140,11 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
     for (int y = 1; y < H - 1; ++y) {
         for (int x = 1; x < W - 1; ++x) {
             int i = y * W + x;
-            if (f->zb[i] >= 1e30f) continue;                  /* sky is not ink */
+            if (f->zb[i] >= INK_FAR_Z) continue;                  /* sky is not ink */
             float z = f->zb[i];
             for (int k = 0; k < 2; ++k) {                     /* right, then down */
                 int j = k == 0 ? i + 1 : i + W;
-                if (f->zb[j] >= 1e30f) {                      /* silhouette against the background */
+                if (f->zb[j] >= INK_FAR_Z) {                      /* silhouette against the background */
                     painted++;
                     goto write;
                 }

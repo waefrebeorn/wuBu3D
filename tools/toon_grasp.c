@@ -6,6 +6,7 @@
 #define GRASP_FINGER_R 0.0135f
 #define GRASP_SEG_R    0.004f
 #define GRASP_THUMB_F  0.85f
+#define GRASP_INF 1e30f
 #include "../src/wu_render.h"   /* draw_mesh_deferred */
 
 #include <math.h>
@@ -40,7 +41,7 @@ float grasp_sdf(const GraspCollider *col, V3 p)
         float rho = sqrtf(q.x * q.x + q.z * q.z);
         float r = col->r1, h = col->r2;
         /* distance to the three edges */
-        float d2 = 1e30f;
+        float d2 = GRASP_INF;
         /* base edge (0,0)-(r,0) */
         { float e = fabsf(q.y); if (q.y >= 0.0f) { float t = rho < 0.0f ? 0.0f : (rho > r ? r : rho); float dd = sqrtf((rho-t)*(rho-t) + q.y*q.y); if (dd < d2) d2 = dd; } else { float dd = sqrtf((rho > r ? rho-r : 0.0f)*(rho > r ? rho-r : 0.0f) + q.y*q.y); if (dd < d2) d2 = dd; } (void)e; }
         /* slant edge (r,0)-(0,h) */
@@ -64,7 +65,7 @@ float grasp_sdf(const GraspCollider *col, V3 p)
         return sqrtf(rho * rho + q.y * q.y) - col->r2;
     }
     }
-    return 1e30f;
+    return GRASP_INF;
 }
 
 static GraspCollider g_cols[32];
@@ -103,7 +104,7 @@ static float digit_clearance(const GraspCollider *cols, int ncols, M4 handM, V3 
 {
     M4 s1, s2;
     finger_mats(handM, knuckle, thumb_yaw, len_scale, s, curl, &s1, &s2);
-    float best = 1e30f;
+    float best = GRASP_INF;
     static const float fr[3] = { 0.35f, 0.7f, 1.0f };
     for (int i = 0; i < 3; ++i) {
         V3 p1 = m4_point(s1, v3(0, -GRASP_LEN1 * s * fr[i], 0));
@@ -252,7 +253,7 @@ void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4
         float curl = 0.0f;
         if (!no_grasp) {
             V3 wk = m4_point(handM, kn);
-            float near = 1e30f;
+            float near = GRASP_INF;
             for (int k = 0; k < g_ncols; ++k) {
                 float dd = grasp_sdf(&g_cols[k], wk);
                 if (dd < near) near = dd;

@@ -23,7 +23,7 @@ src/wu_glow.c 12
 src/wu_grab.c 7
 src/wu_grade.c 12
 src/wu_ik.c 8
-src/wu_ink.c 13
+src/wu_ink.c 11
 src/wu_iout.c 11
 src/wu_light.c 15
 src/wu_loudness.c 42
@@ -47,7 +47,7 @@ src/wu_scatter.c 4
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
 src/wu_shade.c 41
-src/wu_shadow.c 18
+src/wu_shadow.c 16
 src/wu_sheet.c 2
 src/wu_shutter.c 2
 src/wu_sim.c 2
@@ -243,7 +243,7 @@ tools/toon_actor.c 95
 tools/toon_actor_pose.c 169
 tools/toon_camera.c 91
 tools/toon_env.c 7
-tools/toon_grasp.c 42
+tools/toon_grasp.c 38
 tools/toon_hud.c 166
 tools/toon_ink.c 3
 tools/toon_looks.c 20
