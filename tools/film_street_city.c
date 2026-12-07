@@ -505,8 +505,9 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        lit frame, which is what makes it read as glass rather than as paint. */
     for (int row = 0; row < 6; ++row) {
         float ybase = 1.4f + 1.55f * (float)row;
-        V3 band[4] = { v3(-13.72f, ybase - 0.20f, -27.84f), v3(-10.28f, ybase - 0.20f, -27.84f),
-                       v3(-10.28f, ybase - 0.04f, -27.84f), v3(-13.72f, ybase - 0.04f, -27.84f) };
+        const float band_z = -27.84f; /* shop band plane */
+        V3 band[4] = { v3(-13.72f, ybase - 0.20f, band_z), v3(-10.28f, ybase - 0.20f, band_z),
+                       v3(-10.28f, ybase - 0.04f, band_z), v3(-13.72f, ybase - 0.04f, band_z) };
         tex_quad_emit(f, cam, &s->floor_tex, band, v3(0, 0, 1), (const float[3]){ 0.42f, 0.40f, 0.37f }, 1);
         const float fr_in = -0.05f, fr_out = 0.39f, fr_top = 1.00f, fr_z = -27.85f;
         const float win_w = 0.34f, win_h = 0.95f, win_z = -27.86f;
