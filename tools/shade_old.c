@@ -14,6 +14,12 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_shade.h"
+
+/* Frozen-copy constants (values unchanged, mirroring src/wu_shade.c). */
+#define SHADE_EXP_N_OLD      256
+#define SHADE_EXP_SCALE_OLD  32.0f
+#define SHADE_EXP_RANGE_OLD  8.0f
+#define SHADE_CHMAX_OLD      255.0f
 #include <string.h>
 #include <time.h>
 
@@ -21,13 +27,13 @@
 /* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
    it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
    use this one function the A/B check still demands a bit-identical image. */
-float g_exp_lut_old[257];
+float g_exp_lut_old[SHADE_EXP_N_OLD + 1];
 int g_exp_lut_ready_old;
 
 void exp_lut_init_old(void)
 {
     if (g_exp_lut_ready_old) return;
-    for (int i = 0; i <= 256; ++i) g_exp_lut_old[i] = expf(-(float)i / 32.0f);
+    for (int i = 0; i <= SHADE_EXP_N_OLD; ++i) g_exp_lut_old[i] = expf(-(float)i / SHADE_EXP_SCALE_OLD);
     g_exp_lut_ready_old = 1;
 }
 
@@ -38,8 +44,8 @@ float fast_exp_neg_old(float t)
        A table that only one entry point initialises is a bug with a delay on it. */
     if (!g_exp_lut_ready_old) exp_lut_init_old();
     if (t <= 0.0f) return 1.0f;
-    if (t >= 8.0f) return g_exp_lut_old[256];
-    float f = t * 32.0f;
+    if (t >= SHADE_EXP_RANGE_OLD) return g_exp_lut_old[SHADE_EXP_N_OLD];
+    float f = t * SHADE_EXP_SCALE_OLD;
     int i = (int)f;
     float u = f - (float)i;
     return g_exp_lut_old[i] + (g_exp_lut_old[i + 1] - g_exp_lut_old[i]) * u;
@@ -140,15 +146,15 @@ void shade_pixel_old(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], fl
     V3 ev = vmul(vd, 1.0f / sqrtf(vdot(vd, vd) + 1e-9f));
     float rim = 1.0f - fabsf(vdot(nrm, ev));
     rim = rim * rim * rim * 0.18f;
-    float r = col[0] * sr + 255.0f * rim;
-    float g = col[1] * sg + 255.0f * rim;
-    float bl = col[2] * sb + 255.0f * rim;
+    float r = col[0] * sr + SHADE_CHMAX_OLD * rim;
+    float g = col[1] * sg + SHADE_CHMAX_OLD * rim;
+    float bl = col[2] * sb + SHADE_CHMAX_OLD * rim;
     if (f->fogd > 0.0f) {
         float hz = fast_exp_neg_old(f->fogh * fmaxf(0.0f, wp.y));
         float t = clampf(1.0f - fast_exp_neg_old(f->fogd * z * hz), 0.0f, 1.0f);
-        r = r * (1 - t) + 255.0f * f->fogc.x * t;
-        g = g * (1 - t) + 255.0f * f->fogc.y * t;
-        bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
+        r = r * (1 - t) + SHADE_CHMAX_OLD * f->fogc.x * t;
+        g = g * (1 - t) + SHADE_CHMAX_OLD * f->fogc.y * t;
+        bl = bl * (1 - t) + SHADE_CHMAX_OLD * f->fogc.z * t;
     }
     o[0] = r; o[1] = g; o[2] = bl;
 }

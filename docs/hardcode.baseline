@@ -225,7 +225,7 @@ tools/scriptcheck.c 8
 tools/sfx_probe.c 36
 tools/sfx_sheet.c 46
 tools/sfx_take_probe.c 7
-tools/shade_old.c 44
+tools/shade_old.c 34
 tools/shadeab.c 73
 tools/shadebench.c 53
 tools/shadowab.c 61
