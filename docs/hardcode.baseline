@@ -194,7 +194,7 @@ tools/grasp_probe.c 158
 tools/hardcode_scan.c 1
 tools/hdrcheck.c 2
 tools/hudprobe.c 10
-tools/ild_probe.c 13
+tools/ild_probe.c 11
 tools/imgdiff.c 7
 tools/inccheck.c 7
 tools/itd_probe.c 9

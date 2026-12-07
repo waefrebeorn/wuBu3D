@@ -7,15 +7,17 @@
 #include <math.h>
 #include "www/wb_atmos.h"
 
+#define IL_SR 48000 /* probe sample rate: create and tone phase must agree */
+
 static void tone(float az, float hz)
 {
     enum { N = 8192 };
     static float in[N], l[N], r[N];
-    wb_atmos *sp = wb_atmos_create(48000);
+    wb_atmos *sp = wb_atmos_create(IL_SR);
     wb_atmos_set_binaural(sp, 1);
     wb_atmos_set_room(sp, 0.0f, 20.0f);
     wb_atmos_set_position(sp, az, 0.0f, 1.0f);
-    for (int i = 0; i < N; ++i) in[i] = 0.5f * sinf(6.2831853f * hz * (float)i / 48000.0f);
+    for (int i = 0; i < N; ++i) in[i] = 0.5f * sinf(6.2831853f * hz * (float)i / (float)IL_SR);
     wb_atmos_process(sp, in, l, r, N);
     double el = 0.0, er = 0.0;
     for (int i = N / 2; i < N; ++i) { el += (double)l[i] * l[i]; er += (double)r[i] * r[i]; }
