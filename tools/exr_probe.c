@@ -13,6 +13,17 @@
 #include <math.h>
 #include "../src/wu_exr.h"
 
+/* Probe constants (values unchanged). */
+#define EXRP_NAMEBUF 256      /* attribute name/type buffer (bounds are size-1) */
+#define EXRP_NB_GRID 16       /* normal-direction quantisation grid per axis */
+#define EXRP_NB_COUNT (EXRP_NB_GRID * EXRP_NB_GRID) /* direction buckets */
+#define EXRP_NQ      15.99f   /* quantiser scale (grid - epsilon, avoids overflow bucket) */
+
+static unsigned rd32le(const unsigned char *p)
+{
+    return (unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) { printf("usage: exr_probe <file.exr> [out.ppm]\n"); return 2; }
@@ -29,26 +40,26 @@ int main(int argc, char **argv)
     long pos = 8;
     while (1) {
         fseek(fp, pos, SEEK_SET);
-        char name[256]; int n = 0; int c;
-        while ((c = fgetc(fp)) > 0 && n < 255) name[n++] = (char)c;
+        char name[EXRP_NAMEBUF]; int n = 0; int c;
+        while ((c = fgetc(fp)) > 0 && n < EXRP_NAMEBUF - 1) name[n++] = (char)c;
         name[n] = 0;
         if (c != 0) { printf("truncated header\n"); return 1; }
         if (n == 0) break;                      /* empty name ends the attribute list */
-        int typeend = 0; char type[256]; int tn = 0;
-        while ((c = fgetc(fp)) > 0 && tn < 255) type[tn++] = (char)c;
+        int typeend = 0; char type[EXRP_NAMEBUF]; int tn = 0;
+        while ((c = fgetc(fp)) > 0 && tn < EXRP_NAMEBUF - 1) type[tn++] = (char)c;
         type[tn] = 0; typeend = tn;
         long size_pos = ftell(fp);
         unsigned int sz = 0;
         unsigned char b4[4];
         if (fread(b4, 1, 4, fp) != 4) break;
-        sz = (unsigned)b4[0] | ((unsigned)b4[1] << 8) | ((unsigned)b4[2] << 16) | ((unsigned)b4[3] << 24);
+        sz = (unsigned)rd32le(b4);
         if (!strcmp(name, "dataWindow") && sz == 16) {
             unsigned char dw[16];
             if (fread(dw, 1, 16, fp) != 16) break;
-            int x0 = (int)((unsigned)dw[0] | ((unsigned)dw[1] << 8) | ((unsigned)dw[2] << 16) | ((unsigned)dw[3] << 24));
-            int y0 = (int)((unsigned)dw[4] | ((unsigned)dw[5] << 8) | ((unsigned)dw[6] << 16) | ((unsigned)dw[7] << 24));
-            int x1 = (int)((unsigned)dw[8] | ((unsigned)dw[9] << 8) | ((unsigned)dw[10] << 16) | ((unsigned)dw[11] << 24));
-            int y1 = (int)((unsigned)dw[12] | ((unsigned)dw[13] << 8) | ((unsigned)dw[14] << 16) | ((unsigned)dw[15] << 24));
+            int x0 = (int)((unsigned)rd32le(dw + 0));
+            int y0 = (int)((unsigned)rd32le(dw + 4));
+            int x1 = (int)((unsigned)rd32le(dw + 8));
+            int y1 = (int)((unsigned)rd32le(dw + 12));
             w = x1 - x0 + 1;
             h = y1 - y0 + 1;
             break;
@@ -75,18 +86,18 @@ int main(int argc, char **argv)
         else zzero++;
     }
     /* distinct normal directions, quantised: a flat frame of "no normals" collapses to one bucket */
-    int nb[4096]; memset(nb, 0, sizeof nb);
+    int nb[EXRP_NB_COUNT]; memset(nb, 0, sizeof nb);
     long ncount = 0;
     for (size_t i = 0; i < n; ++i) {
         float x = nrm[i * 3], y = nrm[i * 3 + 1], zz = nrm[i * 3 + 2];
         if (x == 0.0f && y == 0.0f && zz == 0.0f) continue;
-        int qx = (int)((x * 0.5f + 0.5f) * 15.99f), qy = (int)((y * 0.5f + 0.5f) * 15.99f);
-        int idx = (qx * 16 + qy) & 4095;
+        int qx = (int)((x * 0.5f + 0.5f) * EXRP_NQ), qy = (int)((y * 0.5f + 0.5f) * EXRP_NQ);
+        int idx = (qx * EXRP_NB_GRID + qy) & (EXRP_NB_COUNT - 1);
         nb[idx]++;
         ncount++;
     }
     int buckets = 0;
-    for (int i = 0; i < 4096; ++i) if (nb[i]) buckets++;
+    for (int i = 0; i < EXRP_NB_COUNT; ++i) if (nb[i]) buckets++;
 
     double sum = 0.0;
     for (size_t i = 0; i < n * 3; ++i) sum += rgb[i];
