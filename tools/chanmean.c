@@ -11,12 +11,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define CM_CH 3 /* RGB channels per pixel: size, pixel count and indexing */
+
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "usage: chanmean a.rgb <w> <h> [frames]\n"); return 2; }
     const long w = atol(argv[2]), h = atol(argv[3]);
     const int frames = argc > 4 ? atoi(argv[4]) : 1;
-    const size_t n = (size_t)w * (size_t)h * 3 * (size_t)frames;
+    const size_t n = (size_t)w * (size_t)h * CM_CH * (size_t)frames;
     unsigned char *b = malloc(n);
     if (!b) return 1;
     FILE *f = fopen(argv[1], "rb");
@@ -26,8 +28,8 @@ int main(int argc, char **argv)
     if (!got) { fprintf(stderr, "chanmean: empty input\n"); return 1; }
 
     double s[3] = { 0, 0, 0 };
-    const size_t px = got / 3;
-    for (size_t i = 0; i < px; ++i) { s[0] += b[i * 3]; s[1] += b[i * 3 + 1]; s[2] += b[i * 3 + 2]; }
+    const size_t px = got / CM_CH;
+    for (size_t i = 0; i < px; ++i) { s[0] += b[i * CM_CH]; s[1] += b[i * CM_CH + 1]; s[2] += b[i * CM_CH + 2]; }
     const double m[3] = { s[0] / (double)px, s[1] / (double)px, s[2] / (double)px };
     printf("chanmean: R %.2f  G %.2f  B %.2f  (%zu px)\n", m[0], m[1], m[2], px);
     int dead = -1, live = -1;
