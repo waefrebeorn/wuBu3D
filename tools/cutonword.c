@@ -21,8 +21,10 @@
 #include <string.h>
 
 #define MAXW 20000
+#define COW_WORD_W 64  /* word buffer width: struct field and both readers */
+#define COW_PCT    100 /* percent factor in the gate and the printout */
 
-typedef struct { double t, t1; char w[64]; } Onset;
+typedef struct { double t, t1; char w[COW_WORD_W]; } Onset;
 
 static int cmp_d(const void *a, const void *b)
 {
@@ -78,7 +80,7 @@ int main(int argc, char **argv)
             if (inword && !strncmp(line, "};", 2)) break;
             if (!inword) continue;
             double t0, t1;
-            char word[64];
+            char word[COW_WORD_W];
             if (sscanf(line, " { \"%63[^\"]\", %lff, %lf", word, &t0, &t1) == 3) {
                 on[non].t = t0;
                 on[non].t1 = t1;
@@ -91,7 +93,7 @@ int main(int argc, char **argv)
         if (!w) { fprintf(stderr, "cutonword: cannot read %s\n", argv[2]); return 2; }
         while (fgets(line, sizeof line, w) && non < MAXW) {
             double t0, t1;
-            char word[64];
+            char word[COW_WORD_W];
             if (sscanf(line, "%lf %lf %63s", &t0, &t1, word) == 3) {
                 on[non].t = t0;
                 on[non].t1 = t1;
@@ -128,11 +130,11 @@ int main(int argc, char **argv)
     qsort(d, (size_t)nb, sizeof(double), cmp_d);
     double median = nb % 2 ? d[nb / 2] : 0.5 * (d[nb / 2 - 1] + d[nb / 2]);
     double p95 = d[(int)(0.95 * (nb - 1))];   /* ascending: p95 is the worst 5 % */
-    int pass = (median < 0.15) && (100.0 * within02 / nb >= 95.0);
+    int pass = (median < 0.15) && ((double)COW_PCT * within02 / nb >= 95.0);
 
     printf("cutonword: %d cuts against %d word onsets\n", nb, non);
     printf("  median %.3f s   p95 %.3f s   within 2 frames %d %%   within 0.2 s %d %%   exactly on a word %d %%\n",
-           median, p95, 100 * within2 / nb, 100 * within02 / nb, 100 * onword / nb);
+           median, p95, COW_PCT * within2 / nb, COW_PCT * within02 / nb, COW_PCT * onword / nb);
     printf("  gate: median < 0.15 s and 95 %% within 0.2 s  -> %s\n", pass ? "PASS" : "FAIL");
     free(d); free(cuts); free(on);
     return pass ? 0 : 1;
