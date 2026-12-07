@@ -127,8 +127,13 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        only part of a walk you can see: 0.17 m of alternating offset along the facing axis. walk_ph 0 is a stand, so every
        existing caller is unchanged. Without it a translated figure slides, which is worse than a static one. */
     const float sw = sinf(walk_ph) * NPC_SWING;
-    NP(-0.080f, 0.46f,  sw, 0.12f, 0.92f, 0.20f, dark);          /* two legs */
-    NP( 0.080f, 0.46f, -sw, 0.12f, 0.92f, 0.20f, dark);
+    const float leg_y = 0.46f, leg_w = 0.12f, leg_h = 0.92f, leg_d = 0.20f; /* leg pair */
+    const float arm_y = 1.19f, arm_w = 0.14f, arm_h = 0.50f, arm_d = 0.19f; /* arm pair */
+    const float hand_y = 0.90f, hand_w = 0.13f, hand_d = 0.13f, hand_d2 = 0.17f; /* hand pair */
+    const float eye_y = 1.660f, eye_w = 0.048f, eye_h = 0.042f, face_x = 0.082f; /* eye pair */
+    const float brow_y = 1.752f, brow_w = 0.045f, brow_h = 0.013f; /* brow pair (face_x shared) */
+    NP(-0.080f, leg_y,  sw, leg_w, leg_h, leg_d, dark);          /* two legs */
+    NP( 0.080f, leg_y, -sw, leg_w, leg_h, leg_d, dark);
     NP(0.0f, 1.21f, 0.0f, 0.58f, 0.58f, 0.28f, shirt);             /* torso */
     /* ARMS OUTSIDE THE TORSO. At x 0.37 with a 0.15 half-width the arm spanned 0.22..0.52, entirely INSIDE the torso's
        0.58 half-width -- so every crowd figure in every shot was a shirt-coloured box with a head, and the arms, hands and
@@ -139,29 +144,29 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
        and the counter hid the only part that would have broken the silhouette. 88% of the shirt is one value step down --
        it does not read as a different garment, it reads as a limb that turns the corner. */
     const float sleeve[3] = { shirt[0] * NPC_SLEEVE_SHADE, shirt[1] * NPC_SLEEVE_SHADE, shirt[2] * NPC_SLEEVE_SHADE };
-    NP(-0.355f, 1.19f, -sw * NPC_ARM_SWING, 0.14f, 0.50f, 0.19f, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
+    NP(-0.355f, arm_y, -sw * NPC_ARM_SWING, arm_w, arm_h, arm_d, sleeve);         /* arms, touching the torso. THE CROWD'S ARMS WERE 0.70 m FROM ITS CENTRE LINE on a torso 0.58 m wide: they floated
                                                                     39 cm clear of the body on each side, so every citizen read as a
                                                                     torso with two sticks hanging in the air beside it. 0.355 is the
                                                                     torso's half-width plus half an arm. Arm boxes counter-swing
                                                                     against the legs (antiphase, batch 9) — zero when standing. */
-    NP( 0.355f, 1.19f,  sw * NPC_ARM_SWING, 0.14f, 0.50f, 0.19f, sleeve);
-    NP(-0.355f, 0.90f, -sw * NPC_ARM_SWING, 0.13f, 0.13f, 0.17f, skin);           /* hands */
-    NP( 0.355f, 0.90f,  sw * NPC_ARM_SWING, 0.13f, 0.13f, 0.17f, skin);
+    NP( 0.355f, arm_y,  sw * NPC_ARM_SWING, arm_w, arm_h, arm_d, sleeve);
+    NP(-0.355f, hand_y, -sw * NPC_ARM_SWING, hand_w, hand_d, hand_d2, skin);           /* hands */
+    NP( 0.355f, hand_y,  sw * NPC_ARM_SWING, hand_w, hand_d, hand_d2, skin);
     NP(0.0f, 1.65f, 0.0f, 0.34f, 0.30f, 0.30f, skin);              /* head */
     NP(0.0f, 1.82f, 0.02f, 0.36f, 0.09f, 0.32f, dark);             /* hair */
     /* FACE on the front plane: 0.155 against a 0.15 half-depth, so nothing can z-fight the skull. */
     /* EYES AND BROWS WERE TOUCHING. Eyes at 1.665 with a 0.060 half-height reached 1.725, and the brows at 1.715 started
        inside them, so the four boxes fused into one dark band 13 cm tall across the face -- a blindfold, from every angle.
        Human eyes sit just above the middle of the head with a clear brow above them; 0.042 eyes at 1.660 and brows at 1.752. */
-    NP(-0.082f, 1.660f, NPC_FACE_Z, 0.048f, 0.042f, NPC_FACE_D, sclera);   /* eyes: white, so they survive the shadow side */
-    NP( 0.082f, 1.660f, NPC_FACE_Z, 0.048f, 0.042f, NPC_FACE_D, sclera);
+    NP(-face_x, eye_y, NPC_FACE_Z, eye_w, eye_h, NPC_FACE_D, sclera);   /* eyes: white, so they survive the shadow side */
+    NP( face_x, eye_y, NPC_FACE_Z, eye_w, eye_h, NPC_FACE_D, sclera);
     NP(-0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);    /* pupils */
     NP( 0.080f, 1.656f, 0.162f, 0.020f, 0.022f, 0.008f, pupil);
     /* BROWS 0.045 WIDE, NOT 0.072. Each brow was 0.144 m across on a head 0.34 m wide, and the pair left a 2 cm gap at the
        centre line, so the two brows read as ONE continuous bar -- the band across the face was never a prop and never the
        eyes. The pixel picker named it: a dark box at world (-5.31, 1.75, -0.98), which is this line. */
-    NP(-0.082f, 1.752f, NPC_FACE_Z, 0.045f, 0.013f, NPC_FACE_D, dark);     /* brows */
-    NP( 0.082f, 1.752f, NPC_FACE_Z, 0.045f, 0.013f, NPC_FACE_D, dark);
+    NP(-face_x, brow_y, NPC_FACE_Z, brow_w, brow_h, NPC_FACE_D, dark);     /* brows */
+    NP( face_x, brow_y, NPC_FACE_Z, brow_w, brow_h, NPC_FACE_D, dark);
     NP(0.0f, 1.575f, NPC_FACE_Z, 0.095f, 0.020f, NPC_FACE_D, dark);        /* mouth */
     #undef NP
 }
