@@ -14,6 +14,11 @@
  * Exit status: 0 all checks pass, 1 a check failed, 2 the film could not be read.
  */
 #include <ctype.h>
+
+/* Envelope clock (must match the 60 Hz blocks envelope_from_wav produces) and
+   the per-line token cap (token storage and its reader bound). */
+#define FC_ENV_HZ 60.0
+#define FC_MAXTOK 64
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -140,21 +145,21 @@ static void place_words_on_audio(Film *f, const float *env, int nn)
 {
     if (!env || nn < 10) return;
     const float thresh = 0.055f;
-    char tok[64][64];
+    char tok[FC_MAXTOK][64];
     for (int b = 0; b < f->nbeats; ++b) {
         Beat *be = &f->beats[b];
-        int n = script_tokens(be->line ? be->line : "", tok, 64);
+        int n = script_tokens(be->line ? be->line : "", tok, FC_MAXTOK);
         if (n <= 0) continue;
         double lo = be->t0, hi = (b + 1 < f->nbeats) ? f->beats[b + 1].t0 : f->seconds;
         if (hi <= lo + 0.05) hi = lo + 0.4;
-        int a = (int)((lo - 0.25) * 60.0);
-        int z = (int)((hi - 0.02) * 60.0);
+        int a = (int)((lo - 0.25) * FC_ENV_HZ);
+        int z = (int)((hi - 0.02) * FC_ENV_HZ);
         if (a < 0) a = 0;
         if (z > nn - 1) z = nn - 1;
         int first = -1, last = -1;
         for (int k = a; k <= z; ++k) if (env[k] > thresh) { if (first < 0) first = k; last = k; }
         double t0, t1;
-        if (first >= 0) { t0 = first / 60.0; t1 = (last + 1) / 60.0; }
+        if (first >= 0) { t0 = first / FC_ENV_HZ; t1 = (last + 1) / FC_ENV_HZ; }
         else { t0 = lo; t1 = hi; }             /* no speech found: keep the synthesiser's slot */
         if (t1 - t0 < 0.18) t1 = t0 + 0.18;
 
@@ -243,7 +248,7 @@ int main(int argc, char **argv)
        their interior boundaries snapped to those same onsets. Placing the words after make_shots (as this did) left the
        cuts on whisper's segment clock and the captions on the voice's -- the two disagreed by up to 1.8 s inside a line. */
     if (f->voice_wav) {
-        int en = (int)(f->seconds * 60.0) + 1, g2 = 0;
+        int en = (int)(f->seconds * FC_ENV_HZ) + 1, g2 = 0;
         float *ev = envelope_from_wav(f->voice_wav, en, &g2);
         if (ev) { place_words_on_audio(f, ev, g2); free(ev); }
     }
