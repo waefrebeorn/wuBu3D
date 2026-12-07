@@ -10,6 +10,9 @@
 #define SKIN_BF_LEG_MID 0.145f
 #define SKIN_BF_LEG_END 0.030f
 #define SKIN_CH       3 /* XYZ stride: position reads and skin writes */
+#define SKIN_EPS_LEN  1e-9f /* degenerate-length guard */
+#define SKIN_EPS_WSUM 1e-8f /* weight-sum guard */
+#define SKIN_EPS_W    1e-7f /* negligible-weight skip */
 
 float skin_seg_distance(V3 p, V3 a, V3 b, V3 *nearest)
 {
@@ -26,7 +29,7 @@ void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16])
 {
     V3 u = vsub(rb, ra), v = vsub(pb, pa);
     float lu = vlen(u), lv = vlen(v);
-    if (lu < 1e-9f || lv < 1e-9f) {
+    if (lu < SKIN_EPS_LEN || lv < SKIN_EPS_LEN) {
         for (int i = 0; i < 16; ++i) m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
         return;
     }
@@ -36,7 +39,7 @@ void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16])
     V3 axis = vcross(u, v);
     float s = vlen(axis);
     float R[9];
-    if (s < 1e-9f) {
+    if (s < SKIN_EPS_LEN) {
         float sign = c > 0.0f ? 1.0f : -1.0f;      /* parallel or exactly reversed */
         R[0] = sign; R[1] = 0; R[2] = 0;
         R[3] = 0; R[4] = sign; R[5] = 0;
@@ -66,7 +69,7 @@ void skin_normalize(float *W, int n, int bones)
     for (int i = 0; i < n; ++i) {
         float *w = W + (size_t)i * bones, sum = 0.0f;
         for (int k = 0; k < bones; ++k) sum += w[k] > 0.0f ? w[k] : 0.0f;
-        if (sum > 1e-8f)
+        if (sum > SKIN_EPS_WSUM)
             for (int k = 0; k < bones; ++k) w[k] = (w[k] > 0.0f ? w[k] : 0.0f) / sum;
         else
             w[0] = 1.0f;                        /* an unweighted vertex rides the root */
@@ -82,7 +85,7 @@ void skin_lbs(const float *pos, const float *W, int n, int bones, const float *m
         float ax = 0.0f, ay = 0.0f, az = 0.0f;
         for (int k = 0; k < bones; ++k) {
             float wk = w[k];
-            if (wk <= 1e-7f) continue;
+            if (wk <= SKIN_EPS_W) continue;
             const float *m = mats + (size_t)k * 16;
             ax += wk * (m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3]);
             ay += wk * (m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7]);
@@ -137,7 +140,7 @@ static int mat_to_quat(const float *m, float q[4])
         q[2] = qf * s;
     }
     float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-    if (n < 1e-9f) return 0;
+    if (n < SKIN_EPS_LEN) return 0;
     for (int i = 0; i < 4; ++i) q[i] /= n;
     return 1;
 }
@@ -186,7 +189,7 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
         int first = -1;
         int have = 0;
         for (int k = 0; k < bones; ++k) {
-            if (w[k] <= 1e-7f) continue;
+            if (w[k] <= SKIN_EPS_W) continue;
             if (first < 0) first = k;
             /* antipodal quaternions are the same rotation: flip so the blend does not go the long way */
             float sign = (dqs[k].r[0] * dqs[first].r[0] + dqs[k].r[1] * dqs[first].r[1] +
@@ -200,7 +203,7 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
         if (!have) { out[i * SKIN_CH] = p[0]; out[i * SKIN_CH + 1] = p[1]; out[i * SKIN_CH + 2] = p[2]; continue; }
         float len = sqrtf(acc.r[0] * acc.r[0] + acc.r[1] * acc.r[1] + acc.r[2] * acc.r[2] +
                           acc.r[3] * acc.r[3]);
-        if (len < 1e-9f) { out[i * SKIN_CH] = p[0]; out[i * SKIN_CH + 1] = p[1]; out[i * SKIN_CH + 2] = p[2]; continue; }
+        if (len < SKIN_EPS_LEN) { out[i * SKIN_CH] = p[0]; out[i * SKIN_CH + 1] = p[1]; out[i * SKIN_CH + 2] = p[2]; continue; }
         for (int c = 0; c < 4; ++c) { acc.r[c] /= len; acc.d[c] /= len; }
         (void)sum;
         dq_apply(&acc, p, out + (size_t)i * SKIN_CH);
@@ -274,7 +277,7 @@ int skin_topk(float *W, int n, int bones, int k)
         for (int b = k; b < bones; ++b) w[b] = 0.0f;
         float sum = 0.0f;
         for (int b = 0; b < bones; ++b) sum += w[b];
-        if (sum > 1e-8f)
+        if (sum > SKIN_EPS_WSUM)
             for (int b = 0; b < bones; ++b) w[b] /= sum;
         else
             w[0] = 1.0f;
@@ -304,7 +307,7 @@ int skin_weights_diffuse(float *W, int n, int bones, const int *off, const int *
             }
             float sum = 0.0f;
             for (int b = 0; b < bones; ++b) sum += W[(size_t)v * bones + b];
-            if (sum > 1e-8f)
+            if (sum > SKIN_EPS_WSUM)
                 for (int b = 0; b < bones; ++b) W[(size_t)v * bones + b] /= sum;
             else
                 W[(size_t)v * bones] = 1.0f;
@@ -420,14 +423,14 @@ int skin_autorig(const Mesh *m, Skeleton *out)
 static void qnorm4(float q[4])
 {
     float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-    if (n > 1e-8f) for (int i = 0; i < 4; ++i) q[i] /= n;
+    if (n > SKIN_EPS_WSUM) for (int i = 0; i < 4; ++i) q[i] /= n;
 }
 
 void skin_swing_twist(const float q[4], const float axis[3], float swing[4], float *twist_deg)
 {
     if (!q || !axis || !swing) return;
     float an = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
-    if (an < 1e-8f) { swing[0] = swing[1] = swing[2] = 0.0f; swing[3] = 1.0f; if (twist_deg) *twist_deg = 0.0f; return; }
+    if (an < SKIN_EPS_WSUM) { swing[0] = swing[1] = swing[2] = 0.0f; swing[3] = 1.0f; if (twist_deg) *twist_deg = 0.0f; return; }
     float ax[3] = {axis[0] / an, axis[1] / an, axis[2] / an};
     /* the twist is the projection of the quaternion's vector part onto the axis */
     float proj = q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2];
