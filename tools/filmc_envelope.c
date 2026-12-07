@@ -1,6 +1,12 @@
 /* filmc_envelope -- voice-envelope extraction from wav, moved out of filmc.c by the size gate. */
 #include "filmc_priv.h"
 
+/* Envelope blocks per second (must match FC_ENV_HZ in filmc.c). */
+#define FE_ENV_HZ 60.0
+
+static uint32_t fe_rd16le(const unsigned char *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8); }
+static uint32_t fe_rd32le(const unsigned char *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+
 float *envelope_from_wav(const char *path, int env_n, int *got)
 {
     FILE *fh = fopen(path, "rb");
@@ -12,13 +18,13 @@ float *envelope_from_wav(const char *path, int env_n, int *got)
     for (;;) {
         unsigned char ck[8];
         if (fread(ck, 1, 8, fh) != 8) break;
-        uint32_t sz = (uint32_t)ck[4] | ((uint32_t)ck[5] << 8) | ((uint32_t)ck[6] << 16) | ((uint32_t)ck[7] << 24);
+        uint32_t sz = fe_rd32le(ck + 4);
         if (!memcmp(ck, "fmt ", 4)) {
             unsigned char f[16];
             if (fread(f, 1, 16, fh) != 16) break;
-            ch = (int)(f[2] | (f[3] << 8));
-            rate = (int)(f[4] | (f[5] << 8) | (f[6] << 16) | ((uint32_t)f[7] << 24));
-            bits = (int)(f[14] | (f[15] << 8));
+            ch = (int)fe_rd16le(f + 2);
+            rate = (int)fe_rd32le(f + 4);
+            bits = (int)fe_rd16le(f + 14);
             if (sz > 16) fseek(fh, (long)(sz - 16), SEEK_CUR);
         } else if (!memcmp(ck, "data", 4)) {
             data_off = ftell(fh);
@@ -42,7 +48,7 @@ float *envelope_from_wav(const char *path, int env_n, int *got)
     fclose(fh);
 
     float *env = xmalloc(sizeof(float) * (size_t)env_n);
-    double per = (double)rate / 60.0;               /* samples a 60 Hz block */
+    double per = (double)rate / FE_ENV_HZ;               /* samples a 60 Hz block */
     *got = env_n;
     for (int k = 0; k < env_n; ++k) {
         long a = (long)(k * per), b = (long)((k + 1) * per);
