@@ -2,14 +2,20 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_denoise.h"
 
+/* Defaults shared by denoise_defaults() and denoise_frame()'s fallbacks (values unchanged). */
+#define DEN_DEFAULT_SIGMA  10.0f
+#define DEN_DEFAULT_SCALES 3
+#define DEN_DEFAULT_CHROMA 1.8f
+#define DEN_CHMAX          255.0f
+
 static const float K5[5] = {1.0f / 16.0f, 4.0f / 16.0f, 6.0f / 16.0f, 4.0f / 16.0f, 1.0f / 16.0f};
 
 void denoise_defaults(DenoiseParams *p)
 {
     if (!p) return;
-    p->sigma = 10.0f;
-    p->scales = 3;
-    p->chroma_sigma = 1.8f;
+    p->sigma = DEN_DEFAULT_SIGMA;
+    p->scales = DEN_DEFAULT_SCALES;
+    p->chroma_sigma = DEN_DEFAULT_CHROMA;
     p->keep = 0.15f;
 }
 
@@ -71,14 +77,14 @@ int denoise_frame(Frame *f, DenoiseParams p)
         Y0[i] = Y[i];
     }
 
-    float sigma = p.sigma > 0.0f ? p.sigma : 10.0f;
-    int scales = p.scales > 0 ? p.scales : 3;
+    float sigma = p.sigma > 0.0f ? p.sigma : DEN_DEFAULT_SIGMA;
+    int scales = p.scales > 0 ? p.scales : DEN_DEFAULT_SCALES;
     if (scales > 6) scales = 6;
     for (int s = 0; s < scales; ++s) {
         int step = 1 << s;
         atrous(Y, Y0, f->w, f->h, step, sigma);
-        atrous(Cb, Y0, f->w, f->h, step, sigma * (p.chroma_sigma > 0.0f ? p.chroma_sigma : 1.8f));
-        atrous(Cr, Y0, f->w, f->h, step, sigma * (p.chroma_sigma > 0.0f ? p.chroma_sigma : 1.8f));
+        atrous(Cb, Y0, f->w, f->h, step, sigma * (p.chroma_sigma > 0.0f ? p.chroma_sigma : DEN_DEFAULT_CHROMA));
+        atrous(Cr, Y0, f->w, f->h, step, sigma * (p.chroma_sigma > 0.0f ? p.chroma_sigma : DEN_DEFAULT_CHROMA));
     }
 
     float keep = clampf(p.keep, 0.0f, 1.0f);
@@ -88,9 +94,9 @@ int denoise_frame(Frame *f, DenoiseParams p)
         float r = y + 1.402f * cr;
         float g = y - 0.344136f * cb - 0.714136f * cr;
         float b = y + 1.772f * cb;
-        f->rgb[i * 3] = (uint8_t)(clampf(r, 0.0f, 255.0f) + 0.5f);
-        f->rgb[i * 3 + 1] = (uint8_t)(clampf(g, 0.0f, 255.0f) + 0.5f);
-        f->rgb[i * 3 + 2] = (uint8_t)(clampf(b, 0.0f, 255.0f) + 0.5f);
+        f->rgb[i * 3] = (uint8_t)(clampf(r, 0.0f, DEN_CHMAX) + 0.5f);
+        f->rgb[i * 3 + 1] = (uint8_t)(clampf(g, 0.0f, DEN_CHMAX) + 0.5f);
+        f->rgb[i * 3 + 2] = (uint8_t)(clampf(b, 0.0f, DEN_CHMAX) + 0.5f);
     }
     free(Y); free(Cb); free(Cr); free(Y0);
     return 0;
