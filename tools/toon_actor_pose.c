@@ -75,8 +75,10 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         a->gait_drop = 0.0f;
         {
             static int gait_enable = -1;
-            if (gait_enable < 0) { const char *e = getenv("WU_TOON_GAIT"); gait_enable = (e && e[0] == '1') ? 1 : 0;  /* DEFAULT OFF: measured, the solver works and the SHOE detaches
-                                                          from the ankle -- see the ledger entry. WU_TOON_GAIT=1 to watch it. */ }
+            if (gait_enable < 0) { const char *e = getenv("WU_TOON_GAIT"); gait_enable = (e && e[0] == '0') ? 0 : 1;  /* DEFAULT ON (slice 2):
+                                                          the old shoe-detach reason is fixed in the rig (zero-length sole bone at
+                                                          each ankle, film_cast.c) and the strip shows shoes planted flat with the
+                                                          solver on. WU_TOON_GAIT=0 falls back to the sine walk below. */ }
             GaitFrame gf;
             /* MATCH THE CLIP RATE TO THE MARK. gait_speed() is the rate the stance foot travels back in body space; the
                mark moves at gait_rate m/s in world space. Playing the clip at 1:1 while the mark moves at any other speed
@@ -89,9 +91,15 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
                     fprintf(stderr, "gaitrate mps %.3f gait_speed %.3f clip_t %.3f\n", (double)a->gait_rate, (double)gs, (double)tt);
                 a->gait_on = 1;
                 a->gait_drop = gf.drop;
+                /* the DRAWN sleeves ride envelope sway only, so the clip's arm channel must reach the
+                   drive fields or the solver's cast arms swing invisibly (slice 2): side-0 pitch as authored,
+                   side-1 negated, the same antiphase the cast joints just took. */
+                a->arm_pitch_l = gf.arm;
+                a->arm_pitch_r = -gf.arm;
                 if (getenv("WU_GAITDBG2"))
-                    fprintf(stderr, "gait2 t %.3f drop %.3f advance %.3f miss %.3f/%.3f footL z%.3f y%.3f footR z%.3f y%.3f\n",
+                    fprintf(stderr, "gait2 t %.3f drop %.3f advance %.3f miss %.3f/%.3f knee %.1f/%.1f footL z%.3f y%.3f footR z%.3f y%.3f\n",
                             (double)t, (double)gf.drop, (double)gf.advance, (double)gf.miss[0], (double)gf.miss[1],
+                            (double)(gf.knee[0] * 57.29578f), (double)(gf.knee[1] * 57.29578f),
                             (double)gf.foot[0][0], (double)gf.foot[0][1], (double)gf.foot[1][0], (double)gf.foot[1][1]);
                 return;   /* the solver posed every joint it owns, arms included */
             }

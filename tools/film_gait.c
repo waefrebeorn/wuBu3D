@@ -185,6 +185,7 @@ int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out)
 
     const float speed = gait_speed();
     g.advance = speed * t;          /* the body travels at exactly the rate the stance foot travels back */
+    g.arm = arm;
     g.drop = drop;
     g.body = v3(0.0f, -drop, g.advance);
     for (int s = 0; s < 2; ++s) {

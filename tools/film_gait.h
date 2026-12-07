@@ -27,6 +27,7 @@ typedef struct {
     float advance;           /* metres travelled along +z since t = 0 */
     float drop;              /* metres the body sits below its standing height */
     float knee[2];           /* knee bend per side, radians, 0 = straight, measured on the pose */
+    float arm;               /* the clip's arm channel this instant (side-0 shoulder pitch, cast-rig sign) */
     float miss[2];           /* how far each ankle missed its IK target, metres */
     float foot[2][2];        /* world (z, y) of each ankle: the two numbers a skate shows up in */
 } GaitFrame;

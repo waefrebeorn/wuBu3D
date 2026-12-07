@@ -72,7 +72,14 @@ don't actually do things right — overhaul the animation system entirely and de
   hyperextension), regress baseline re-blessed deliberately (exact hashes changed by the
   classify fix taking effect in every pose; all six dhash descriptors bit-identical).
   gait/det/split/size gates green.
-- Slices 2–4 remain as planned above.
+- **Slice 2 landed 2026-12-07**: planted-foot solver ON by default (`WU_TOON_GAIT=0` falls back
+  to the sine walk). The recorded shoe-detach reason is already fixed in the rig (zero-length
+  sole bone at each ankle, film_cast.c — weights translate, never rotate about the knee);
+  solver strip shows shoes planted flat and attached. Drawn sleeves now take the clip's arm
+  channel (`GaitFrame.arm` → arm_pitch fields). Measured on posed joints: knee bend 25–54°
+  through the cycle, planted foot world-fixed (z constant to the mm), miss 0.000. The bend
+  reads weakly in wide pant tubes at distance — costume legibility, not solver error.
+- Slices 3–4 remain as planned above.
 
 ## What did NOT change
 
