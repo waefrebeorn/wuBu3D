@@ -11,6 +11,7 @@
 #define TEX_TAP_HI  3.0f     /* footprint above this: 4 taps */
 #define TEX_TAP_LO  1.7f     /* footprint above this: 3 taps (else 2) */
 #define TEX_CH      3        /* RGB stride in the G-buffer writeback */
+#define TEX_BYTE_MAX 255.0f /* byte scale/clamp in the texel conversions */
 
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
 static int pick_x_px = -1, pick_y_px = -1;
@@ -77,7 +78,7 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
         int a = (int)r0[x0 * TEX_CH + k] * ix + (int)r0[x1 * TEX_CH + k] * fx;
         int b = (int)r1[x0 * TEX_CH + k] * ix + (int)r1[x1 * TEX_CH + k] * fx;
         int val = (a * iy + b * fy) >> 16;
-        out[k] = (float)val * (1.0f / 255.0f);
+        out[k] = (float)val * (1.0f / TEX_BYTE_MAX);
     }
     return 1;
 }
@@ -177,8 +178,8 @@ int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
     float s[3];
     if (!tex_sample(t, u, v, s)) return 0;
     for (int k = 0; k < 3; ++k) {
-        float v8 = s[k] * 255.0f + 0.5f;
-        out[k] = (uint8_t)(v8 < 0.0f ? 0.0f : (v8 > 255.0f ? 255.0f : v8));
+        float v8 = s[k] * TEX_BYTE_MAX + 0.5f;
+        out[k] = (uint8_t)(v8 < 0.0f ? 0.0f : (v8 > TEX_BYTE_MAX ? TEX_BYTE_MAX : v8));
     }
     return 1;
 }
@@ -347,9 +348,9 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                         (double)(b0 * w[0].x + b1 * w[1].x + b2 * w[2].x),
                         (double)(b0 * w[0].y + b1 * w[1].y + b2 * w[2].y),
                         (double)(b0 * w[0].z + b1 * w[1].z + b2 * w[2].z));
-            f->alb[i * TEX_CH] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
-            f->alb[i * TEX_CH + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
-            f->alb[i * TEX_CH + 2] = (uint8_t)(s[2] * tint[2] * 255.0f + 0.5f);
+            f->alb[i * TEX_CH] = (uint8_t)(s[0] * tint[0] * TEX_BYTE_MAX + 0.5f);
+            f->alb[i * TEX_CH + 1] = (uint8_t)(s[1] * tint[1] * TEX_BYTE_MAX + 0.5f);
+            f->alb[i * TEX_CH + 2] = (uint8_t)(s[2] * tint[2] * TEX_BYTE_MAX + 0.5f);
             if (f->gnrm) {
                 f->gnrm[i * TEX_CH] = n.x; f->gnrm[i * TEX_CH + 1] = n.y; f->gnrm[i * TEX_CH + 2] = n.z;
             }
