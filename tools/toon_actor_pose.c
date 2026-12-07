@@ -20,6 +20,8 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     cast_pose_clear(a->c);
     a->arm_pitch_l = a->arm_pitch_r = 0.0f;
     a->arm_yaw_l = a->arm_yaw_r = 0.0f;
+    a->gait_drop = 0.0f;
+    a->gait_on = 0;
     float sway = sinf(t * 1.7f) * motion;   /* the body moves at the same dial as the lens */
     float sway2 = sinf(t * 2.3f + 0.7f) * motion;
     float breathe = 0.018f * sinf(t * 1.1f);
@@ -103,17 +105,51 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
            marched on the spot. A cycle covers about 1.3 m of ground, so the rate is 4.83 * speed rad/s. */
         float rate = (speed > 0.15f) ? (2.0f * 3.14159265f * speed / 1.30f) : 5.6f;
         float ph = t * rate;
-        float sw = 0.55f * sinf(ph);
-        /* HIP ONLY -- the chain rotation was a REGRESSION. Joint rotations accumulate down the leg, so applying the same
-           0.55 rad to hip, knee and foot bent the leg through 1.65 rad and folded it up inside the body: rendered, he
-           has no legs at all in the walk shot. One joint, one swing. The shoe that then lags behind is a weighting
-           problem and is still open in the ledger. */
-        cast_joint_rotate(a->c, a->leg_l, 0.0f, sw);
-        cast_joint_rotate(a->c, a->leg_r, 0.0f, -sw);
-        cast_joint_rotate(a->c, a->arm_l, -0.10f, -0.40f * sinf(ph) - 0.10f);
-        cast_joint_rotate(a->c, a->arm_r, 0.10f, 0.40f * sinf(ph) - 0.10f);
-        cast_joint_rotate(a->c, a->spine, 0.03f * sinf(ph * 2.0f), -0.03f);
-        cast_joint_rotate(a->c, a->head, 0.02f * sinf(ph), 0.02f);
+        /* THE PHASED GAIT (ANIMATION_OVERHAUL slice 1). The old sine walk rotated the hip only — a rigid
+           pendulum scissoring with scuffing flat feet (measured on the profile strip, docs/research/
+           ANIMATION_OVERHAUL.md). Per leg, phase phi = ph (+pi for the right leg):
+             hip    0.50 sin(phi)                      stride, as before
+             knee   flexion peaking in swing-through  (pow(sin(phi-0.9),1.5) clamped >= 0): the foot
+                    clears because the leg shortens, not because the body lifts
+             ankle  -(hip+knee)*0.6 + roll            keeps the foot near-level in stance and rolls
+                    heel->toe through the step (research: Standard of Iron, Mesquida locomotion)
+           The spine counter-rotates against the pelvis swing, the head counter-rotates ~70% of the
+           spine's (stabilisation), and the DRAWN arms counter-swing on the pose-drive fields with a
+           0.35 rad lag — the lag is the cheapest secondary motion there is and it reads instantly.
+           Body drop twice per cycle (gait_drop, applied by the stage on this path too now). */
+        for (int side = 0; side < 2; ++side) {
+            float f = ph + (side ? 3.14159265f : 0.0f);
+            float hip = 0.50f * sinf(f);
+            float sb = sinf(f + 2.2f);   /* peak just before the passing pose: mid-swing, not toe-off */
+            float bend = sb > 0.0f ? 0.85f * powf(sb, 1.2f) : 0.0f;
+            float knee = -bend;
+            float strike = cosf(f - 1.35f);   /* toe-up bump just before heel strike (hip max at pi/2) */
+            float sbump = strike > 0.0f ? powf(strike, 3.0f) : 0.0f;
+            /* ankle compensation is phase-dependent: near-full in stance (foot flat while the shin travels
+               over it), partial in swing (the trailing toe points down naturally and must not be levelled
+               into the ground). comp blends 0.35 (swing, f=0) .. 0.80 (mid-stance, f=pi) smoothly. */
+            float comp = 0.575f - 0.225f * cosf(f);
+            float ankle = -(hip + knee) * comp + 0.10f * sinf(f + 1.2f) - 0.14f * sbump;
+            int jhip = side ? a->leg_r : a->leg_l;
+            int jknee = side ? a->knee_r : a->knee_l;
+            int jank = side ? a->ankle_r : a->ankle_l;
+            if (jhip >= 0) cast_joint_rotate(a->c, jhip, 0.0f, hip);
+            if (jknee >= 0) cast_joint_rotate(a->c, jknee, 0.0f, knee);
+            if (jank >= 0) cast_joint_rotate(a->c, jank, 0.0f, ankle);
+        }
+        {
+            float apl = 0.55f * sinf(ph - 0.35f) - 0.08f;
+            float apr = 0.55f * sinf(ph + 3.14159265f - 0.35f) - 0.08f;
+            a->arm_pitch_l = apl;  a->arm_yaw_l = -0.08f;
+            a->arm_pitch_r = apr;  a->arm_yaw_r = 0.08f;
+            if (a->arm_l >= 0) cast_joint_rotate(a->c, a->arm_l, -0.08f, apl);
+            if (a->arm_r >= 0) cast_joint_rotate(a->c, a->arm_r, 0.08f, apr);
+            if (a->elbow_l >= 0) cast_joint_rotate(a->c, a->elbow_l, 0.0f, -0.28f - 0.12f * sinf(ph - 0.35f));
+            if (a->elbow_r >= 0) cast_joint_rotate(a->c, a->elbow_r, 0.0f, -0.28f - 0.12f * sinf(ph + 3.14159265f - 0.35f));
+        }
+        cast_joint_rotate(a->c, a->spine, -0.10f * sinf(ph), -0.03f + 0.02f * sinf(ph * 2.0f));
+        cast_joint_rotate(a->c, a->head, 0.07f * sinf(ph), 0.02f - 0.015f * sinf(ph * 2.0f));
+        a->gait_drop = 0.022f * (0.5f + 0.5f * cosf(ph * 2.0f));
     } else if (pose == P_LEAN) {
         /* leaning back away from the other one — the whole torso, which the spine joint carries */
         cast_joint_rotate(a->c, a->spine, 0.02f * sway, 0.20f);
@@ -134,6 +170,6 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     (void)s;
     cast_apply_pose(a->c);
     if (getenv("WU_DUMP_POSE"))
-        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d\n",
-                pose, t, a->arm_l, a->arm_r, a->spine, a->head);
+        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d\n",
+                pose, t, a->arm_l, a->arm_r, a->spine, a->head, a->leg_l, a->knee_l, a->ankle_l, a->leg_r, a->knee_r, a->ankle_r);
 }

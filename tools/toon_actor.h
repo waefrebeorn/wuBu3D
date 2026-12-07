@@ -30,6 +30,7 @@ typedef struct {
     float     gait_rate;  /* metres per second the mark travels; the clip plays at the rate that keeps the stance foot planted */
     int       gait_on;    /* 1 when gait_pose drove the legs this frame */
     int       arm_l, arm_r, head, spine, leg_l, leg_r;
+    int       knee_l, knee_r, ankle_l, ankle_r, elbow_l, elbow_r;   /* named-joint ids (classify in toon_actor.c) */
 } Actor;
 
 enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN, P_CARRY };

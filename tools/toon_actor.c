@@ -19,29 +19,40 @@
 
 static void classify(Actor *a)
 {
+    /* NAMED JOINTS (cast_leg_joints/cast_arm_joints over the autorig's L/R names), not a position scan.
+       The scan this replaced inferred roles from rest-geometry windows and missed every limb joint —
+       arm ids stayed 0, the hips sat above its y-window — so every pose rotated joint 0 and the limbs
+       never moved: the measured root cause of the simplistic animation (2026-12-07, ANIMATION_OVERHAUL).
+       Left/right by rest x sign, so the fields mean the same on either side of either rig. */
+    a->spine = a->head = a->arm_l = a->arm_r = a->leg_l = a->leg_r = -1;
+    a->knee_l = a->knee_r = a->ankle_l = a->ankle_r = a->elbow_l = a->elbow_r = -1;
     int n = cast_joint_count(a->c);
-    float best_y = -1.0f;
-    if (a->spine < 0) {
-        int nz = cast_joint_count(a->c);
-        for (int i = 0; i < nz; ++i) {
-            const char *nm = cast_joint_name(a->c, i);
-            if (nm && (strcmp(nm, "UpperTorso") == 0 || strcmp(nm, "Spine") == 0)) { a->spine = i; break; }
+    for (int i = 0; i < n; ++i) {
+        const char *nm = cast_joint_name(a->c, i);
+        if (!nm) continue;
+        if (strcmp(nm, "UpperTorso") == 0 || strcmp(nm, "Spine") == 0) a->spine = i;
+        else if (strcmp(nm, "Head") == 0) a->head = i;
+    }
+    for (int side = 0; side < 2; ++side) {
+        /* side 0 is the L chain by name (LUpperLeg/LUpperArm — measured in the joint dump), so the
+           index IS the side; rest x cannot tell (arm rest positions are parent-relative, x ~ 0). */
+        int hip, knee, ankle, upper, lower, hand;
+        if (cast_leg_joints(a->c, side, &hip, &knee, &ankle)) {
+            if (side == 0) { a->leg_l = hip; a->knee_l = knee; a->ankle_l = ankle; }
+            else           { a->leg_r = hip; a->knee_r = knee; a->ankle_r = ankle; }
+        }
+        if (cast_arm_joints(a->c, side, &upper, &lower, &hand)) {
+            if (side == 0) { a->arm_l = upper; a->elbow_l = lower; }
+            else           { a->arm_r = upper; a->elbow_r = lower; }
         }
     }
-    for (int i = 0; i < n; ++i) {
-        V3 r; int p;
-        if (!cast_joint_rest(a->c, i, &r, &p)) continue;
-        float y = r.y / (a->s > 0 ? a->s : 1.0f);
-        float x = r.x / (a->s > 0 ? a->s : 1.0f);
-        if (y > best_y) { best_y = y; a->head = i; }
-        if (y > 0.85f && y < 1.40f) {
-            if (x < -0.28f) a->arm_l = i;
-            else if (x > 0.28f) a->arm_r = i;
-            else a->spine = i;
-        }
-        if (y > 0.05f && y < 0.80f) {
-            if (x < -0.05f) a->leg_l = i;
-            else if (x > 0.05f) a->leg_r = i;
+    if (a->head < 0) {   /* unnamed rig: the head is still the highest joint */
+        float best_y = -1.0f;
+        for (int i = 0; i < n; ++i) {
+            V3 r; int par;
+            if (!cast_joint_rest(a->c, i, &r, &par)) continue;
+            float y = r.y / (a->s > 0 ? a->s : 1.0f);
+            if (y > best_y) { best_y = y; a->head = i; }
         }
     }
 }

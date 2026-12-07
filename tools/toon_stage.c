@@ -163,9 +163,12 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             }
             x->A->grasp = sh->grasp;
             toon_actor_pose(x->A, pose_a, t, x->envA, motion, sp);
-            if (toon_actor_gait_on(x->A)) {
-                /* the planted-foot solver lowered the body; the mark has to follow or he sinks into the ground */
-                x->pa.y -= toon_actor_gait_drop(x->A);
+            float gd = toon_actor_gait_drop(x->A);
+            if (gd > 0.0005f) {
+                /* the planted-foot solver lowered the body; the mark has to follow or he sinks into the ground.
+                   The sine walk sets gait_drop too now (ANIMATION_OVERHAUL slice 1), so the drop applies
+                   whenever a pose produced one, solver or not. */
+                x->pa.y -= gd;
                 if (getenv("WU_GAITDBG"))
                     fprintf(stderr, "gaitdbg shot %d local %.3f drop %.3f pose %d\n", fr.shot, (double)t,
                             (double)toon_actor_gait_drop(x->A), pose_a);
