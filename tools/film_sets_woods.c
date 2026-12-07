@@ -134,10 +134,11 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float lx = shot->look[0], lz = shot->look[2];
         float bestscore = 1e9f;
         for (int i = 0; i < NT; ++i) {
-            const float dx = tr[i][0] + 0.17f - cam->eye.x;
+            const float trx = tr[i][0] + 0.17f; /* marked trunk offset */
+            const float dx = trx - cam->eye.x;
             const float dz = tr[i][1] + tr[i][2] - cam->eye.z;
             const float depth = dx * cam->fwd.x + dz * cam->fwd.z;
-            const float ldx = tr[i][0] + 0.17f - lx, ldz = tr[i][1] + tr[i][2] - lz;
+            const float ldx = trx - lx, ldz = tr[i][1] + tr[i][2] - lz;
             const float d2 = ldx * ldx + ldz * ldz;
             if (depth < 0.02f) continue;                 /* behind the lens: not in this frame */
             const float score = d2 + (depth < 0.6f ? 0.0f : fabsf(dx * cam->right.x + dz * cam->right.z) * 0.02f);
@@ -337,8 +338,9 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             b.m[4] = -sn * k; b.m[5] = c * k;
             /* Half a limb along the tilted axis, so the box STARTS at the trunk instead of straddling it: the mesh is
                centred on the origin, and anchoring it at the trunk left both halves sticking out like a floating stick. */
-            b.m[3] = limb[i][0] + c * k * 0.95f;
-            b.m[7] = limb[i][1] + sn * k * 0.95f;
+            const float reach = k * 0.95f; /* half-limb along the tilted axis */
+            b.m[3] = limb[i][0] + c * reach;
+            b.m[7] = limb[i][1] + sn * reach;
             b.m[11] = limb[i][2];
             draw_mesh_deferred(f, cam, &s->branch, b, 0);
         }
