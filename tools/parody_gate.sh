@@ -1,0 +1,60 @@
+#!/bin/sh
+# parody_gate — parody-frame batch 1 (docs/research/PARODY_FRAMES.md): each authored archetype
+# shot must land its framing band (face-fill, sky-dominant worm's-eye, OTS layering, torso
+# fragment, eye-band, wide tiny subject, profile duo, back-of-head POV). Bands measured on the
+# shipped frames; a solver change that reframes a shot fails here instead of shipping silently.
+set -eu
+cd "$(dirname "$0")/.."
+timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=239 /tmp/wu/par_gate.y4m >/dev/null 2>&1
+python3 - <<'EOF'
+import subprocess, sys
+for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225], 1):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/wu/par_gate.y4m',
+                    '-vf', f"select='eq(n\\,{fr})'", '-frames:v', '1',
+                    f'/tmp/wu/par_g_{i}.ppm'], check=True)
+def load(p):
+    d = open(p, 'rb').read(); parts = d.split(b'\n', 3)
+    w, h = map(int, parts[1].split()); return w, h, parts[3]
+def frac(img, w, h, x0, x1, y0, y1, pred):
+    n = hit = 0
+    for y in range(int(h * y0), int(h * y1), 2):
+        for x in range(int(w * x0), int(w * x1), 2):
+            o = (y * w + x) * 3
+            n += 1
+            if pred(img[o], img[o+1], img[o+2]): hit += 1
+    return hit / max(n, 1)
+SKIN = lambda r, g, b: r > 170 and g > 130 and b < 170 and r > b + 35
+WHITE = lambda r, g, b: r > 195 and g > 195 and b > 195
+SKY = lambda r, g, b: b >= g - 2 and b > r + 20 and g > 150   # measured sky (219,255,255)
+TEAL = lambda r, g, b: g > r + 15 and b >= g - 5 and b > r + 30 and r < 170   # cyan shirt: not pale sky (r219), not green trees (b<<g)
+RED = lambda r, g, b: r > g + 35 and r > b + 35
+ORANGE = lambda r, g, b: r > 170 and 90 < g < 180 and b < 110
+fails = 0
+def check(name, val, want, op):
+    global fails
+    ok = val > want if op == '>' else val < want
+    print(f"{name}: {val:.3f} (want {op} {want}) {'ok' if ok else 'FAIL'}")
+    if not ok: fails += 1
+A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 9)]
+w, h, im = A[0]; check('A1 centre skin (face ECU)', frac(im, w, h, .33, .67, .25, .75, SKIN), .35, '>')
+w, h, im = A[1]; check('A2 top-third sky (worms-eye)', frac(im, w, h, 0, 1, 0, .33, SKY), .45, '>')
+w, h, im = A[2]
+check('A3 right FG red', frac(im, w, h, .67, 1, .2, .8, RED), .05, '>')
+check('A3 centre beyond teal', frac(im, w, h, .33, .67, .2, .8, TEAL), .03, '>')
+w, h, im = A[3]; check('A4 top torso teal (no head)', frac(im, w, h, .2, .8, 0, .15, TEAL), .30, '>')
+w, h, im = A[4]
+check('A5 edge whites mid-band', (frac(im, w, h, 0, .06, .4, .6, WHITE) + frac(im, w, h, .94, 1, .4, .6, WHITE)) / 2, .25, '>')
+check('A5 centre nose orange', frac(im, w, h, .35, .65, .4, .6, ORANGE), .10, '>')
+w, h, im = A[5]; check('A6 tiny subject (skin+teal whole frame)', frac(im, w, h, 0, 1, 0, 1, SKIN) + frac(im, w, h, 0, 1, 0, 1, TEAL), .20, '<')
+w, h, im = A[6]
+check('A7 left teal (duo L)', frac(im, w, h, 0, .25, .2, .8, TEAL), .03, '>')
+check('A7 right red (duo R)', frac(im, w, h, .75, 1, .2, .8, RED), .03, '>')
+w, h, im = A[7]
+HAIR = lambda r, g, b: r < 85 and g < 85 and b < 85
+check('A8 top-centre hair (back of head)', frac(im, w, h, .35, .65, .05, .25, HAIR), .30, '>')
+BRIGHT = lambda r, g, b: r > 120 and g > 120
+corners = (frac(im, w, h, 0, .18, 0, .25, BRIGHT) + frac(im, w, h, .82, 1, 0, .25, BRIGHT)) / 2
+check('A8 top corners bright bg', corners, .25, '>')
+print(f"parody_gate: {'FAIL' if fails else 'PASS'} ({fails} failures)")
+sys.exit(1 if fails else 0)
+EOF

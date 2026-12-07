@@ -1,0 +1,76 @@
+/* parody_script.h — parody-frame reconstruction batch 1: framing archetypes copied from the
+   whole-series recap corpus (docs/research/PARODY_FRAMES.md).
+
+   Mark semantics (toon_lens.h toon_cast_place): A walks (ax,az)->(bx,bz) over the shot, B stands
+   at (cx,cz). Static A therefore sets start=end; a parked B goes to (-12,-12) (an authored mark
+   past the set edge), never (40,40) — that placeholder snaps B a shoulder-width from A, in frame.
+   TOON_NO_CAM_MOTION keeps the lens authored; want=-1 marks inserts (toon_insert.h) which the
+   aim solver, autofix and feet-descent all leave alone; head_frame shots are solved last from
+   the head measurement (toon_camera.c). Designated initializers: the record grows by appends. */
+#ifndef PARODY_SCRIPT_H
+#define PARODY_SCRIPT_H
+
+#define TOON_NO_CAM_MOTION 1
+#define TOON_SHOT_WANT 1
+#define TOON_SHOT_N 8
+#define TOON_W 540
+#define TOON_H 960
+#define TOON_ENV_RATE 60
+#define TOON_TOTAL 8.000f
+#define TOON_ENV_N 0
+
+#include "toon_shot.h"
+
+/* A static at (ax,az); B parked off-set at (-12,-12) unless a shot says otherwise via .cx/.cz */
+#define P_BASE(ax_, az_, ay_) \
+    .set = 5, .dur = 1.000f, .light_strength = 0.850f, .light_dist = 14.0f, .expo = 0.660f, \
+    .tag_a = "", .tag_b = "", .panel = "", .line = 0, .talker = 0, \
+    .ax = (ax_), .az = (az_), .bx = (ax_), .bz = (az_), .ayaw = (ay_), \
+    .cx = -12.0f, .cz = -12.0f, .byaw = 0.0f, .pose_a = 0, .pose_b = 0
+
+static const ToonShot TOON_SHOT[8] = {
+    /* A1 ECU face-fill (ref ~18.2s): native head solve, fill 0.80 */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
+      .head_frame = 1, .head_fill = 0.800f },
+    /* A2 worm's-eye (ref ~13.9s): insert, low lens looking up, subject towers against sky */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {0.150f, 0.180f, 3.400f}, .look = {0.150f, 2.100f, 0.150f}, .fov = 50.0f,
+      .want = -1.0f },
+    /* A3 over-shoulder FG (ref ~50.0s): B back-to-lens FG right-of-frame (screen-right is world -x
+       on this lens), A beyond left; pose_b=1 keeps the reframe solver off the authored two-shot */
+    { P_BASE(-0.450f, -0.900f, 0.100f),
+      .cam = {0.100f, 1.520f, 3.000f}, .look = {-0.050f, 1.400f, -0.200f}, .fov = 44.0f,
+      .cx = 0.550f, .cz = 0.900f, .byaw = 3.14159f, .pose_b = 1, .want = -1.0f },
+    /* A4 torso fragment, no head (ref ~21.6s): insert, chest fills width, head cropped */
+    { P_BASE(0.150f, 0.150f, 0.000f),
+      .cam = {0.150f, 1.320f, 1.650f}, .look = {0.150f, 1.040f, 0.150f}, .fov = 36.0f,
+      .want = -1.0f },
+    /* A5 extreme face fragment (ref ~68.6s): insert lens at eye level, face cropped all edges
+       (the head solve centres the skull; an authored insert can sit on the eye line) */
+    { P_BASE(0.150f, 0.150f, 0.000f),
+      .cam = {0.150f, 1.760f, 0.680f}, .look = {0.150f, 1.740f, 0.150f}, .fov = 30.0f,
+      .want = -1.0f },
+    /* A6 wide establishing (ref ~39.6s): insert, subject tiny in geography */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .cam = {3.400f, 2.600f, 7.500f}, .look = {0.000f, 1.000f, -2.000f}, .fov = 50.0f,
+      .want = -1.0f },
+    /* A7 profile duo (ref ~34.4s): profiles facing across the lens, faces cropped by the frame
+       edges (portrait width at 2 m is ~0.9 m, so the duo stands +-0.5 m) */
+    { P_BASE(-0.380f, 0.000f, 1.57080f),
+      .cam = {0.000f, 1.450f, 2.300f}, .look = {0.000f, 1.320f, 0.000f}, .fov = 42.0f,
+      .cx = 0.380f, .cz = 0.000f, .byaw = -1.57080f, .pose_b = 1, .want = -1.0f },
+    /* A8 back-of-head POV (ref ~19.2s): A's back FG lower frame, B small beyond his shoulder
+       (on-axis B hides behind A entirely — measured) */
+    { P_BASE(0.000f, 1.300f, 3.14159f),
+      .cam = {0.000f, 1.620f, 3.000f}, .look = {-0.150f, 1.350f, -3.000f}, .fov = 44.0f,
+      .cx = 1.350f, .cz = -2.200f, .byaw = 0.0f, .pose_b = 1, .want = -1.0f },
+};
+#undef P_BASE
+
+static const ToonEnvSpan TOON_ENV_SPAN[1] = { { 0, 0 } };
+static const float TOON_ENV[1] = { 0.0f };
+#define TOON_CAPTION_N 0
+static const ToonCaption TOON_CAPTION[1] = { { "", 0.0f, 0.0f } };
+
+#endif
