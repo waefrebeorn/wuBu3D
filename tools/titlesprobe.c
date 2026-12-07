@@ -21,6 +21,9 @@
 #define BG_R 12
 #define BG_G 13
 #define BG_B 16
+#define TP_W 360       /* probe frame: alloc and camera must agree */
+#define TP_H 640
+#define TP_HEAD_Y 1.62f /* both heads at chest-height framing */
 
 static void blank(Frame *f)
 {
@@ -43,17 +46,17 @@ int main(void)
 {
     Frame f;
     memset(&f, 0, sizeof f);
-    if (!frame_alloc(&f, 360, 640, 1)) { printf("titlesprobe: no frame\n"); return 1; }
+    if (!frame_alloc(&f, TP_W, TP_H, 1)) { printf("titlesprobe: no frame\n"); return 1; }
 
     /* A two-shot held at chest height, the way a caption frame is framed: both heads on screen, so a plate asked for
        would land on one of them. */
-    Cam cam = cam_make(v3(0.0f, 1.55f, 2.4f), v3(0.0f, 1.50f, 0.0f), 40.0f, 360, 640);
+    Cam cam = cam_make(v3(0.0f, 1.55f, 2.4f), v3(0.0f, 1.50f, 0.0f), 40.0f, TP_W, TP_H);
 
     ToonTitles q;
     memset(&q, 0, sizeof q);
     q.cam = &cam;
-    q.a = v3(-0.35f, 1.62f, 0.0f);
-    q.b = v3( 0.35f, 1.62f, 0.0f);
+    q.a = v3(-0.35f, TP_HEAD_Y, 0.0f);
+    q.b = v3( 0.35f, TP_HEAD_Y, 0.0f);
     q.c = v3( 0.00f, 1.20f, -0.8f);
     q.tag_a = "JAMES";
     q.tag_b = "WUBU";

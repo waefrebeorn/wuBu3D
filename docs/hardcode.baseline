@@ -237,7 +237,7 @@ tools/steps_probe.c 10
 tools/story_shape.c 9
 tools/test_census.c 13
 tools/tilebench.c 51
-tools/titlesprobe.c 17
+tools/titlesprobe.c 11
 tools/toon.c 23
 tools/toon_actor.c 95
 tools/toon_actor_pose.c 169
