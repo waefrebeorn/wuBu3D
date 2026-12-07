@@ -88,13 +88,15 @@ void film_street_rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float di
        and a cream waist stripe make it read as a locomotive at a platform. */
     for (int w = 0; w < 3; ++w) {
         float wx = cx - 1.70f * dir + (-0.46f + 0.46f * (float)w) * dir;
-        V3 q[4] = { v3(wx - 0.17f, 1.74f, film_street_train_z + 0.705f), v3(wx + 0.17f, 1.74f, film_street_train_z + 0.705f),
-                    v3(wx + 0.17f, 2.00f, film_street_train_z + 0.705f), v3(wx - 0.17f, 2.00f, film_street_train_z + 0.705f) };
+        const float win_y0 = 1.74f, win_y1 = 2.00f, win_hw = 0.17f, win_z = film_street_train_z + 0.705f;
+        V3 q[4] = { v3(wx - win_hw, win_y0, win_z), v3(wx + win_hw, win_y0, win_z),
+                    v3(wx + win_hw, win_y1, win_z), v3(wx - win_hw, win_y1, win_z) };
         /* SHADED glass, not emissive: an emissive quad at any tint renders as a glaring panel, and a train
            window at night is dim warm glass, not a light source. */
         tex_quad(f, cam, t, q, v3(0, 0, 1), (const float[3]){ 0.44f, 0.40f, 0.30f }, 1);
     }
-    film_street_box_quads(f, cam, t, v3(cx, 1.44f, film_street_train_z + 0.66f), v3(4.55f, 0.07f, 0.03f), (const float[3]){ 0.92f, 0.86f, 0.70f }, 1);
+    const V3 body_c = v3(cx, 1.44f, film_street_train_z + 0.66f); /* stripe + lamp-projection centre */
+    film_street_box_quads(f, cam, t, body_c, v3(4.55f, 0.07f, 0.03f), (const float[3]){ 0.92f, 0.86f, 0.70f }, 1);
 
     const float wheelc[3] = { 0.24f, 0.24f, 0.26f };
     for (int w = 0; w < 4; ++w) {
@@ -109,14 +111,15 @@ void film_street_rail_train(Frame *f, Cam *cam, const Tex *t, float cx, float di
        when the body's own centre projects inside the frame. */
     {
         float bx, by, bz;
-        cam_project(cam, cam_view(cam, v3(cx, 1.44f, film_street_train_z + 0.66f)), &bx, &by, &bz);
+        cam_project(cam, cam_view(cam, body_c), &bx, &by, &bz);
         if (bz > 0.2f && bx > -RAIL_LAMP_MARGIN && bx < (float)f->w + RAIL_LAMP_MARGIN && by > -RAIL_LAMP_MARGIN && by < (float)f->h + RAIL_LAMP_MARGIN) {
             /* ON THE NOSE, NOT INSIDE THE BODY. The body spans z film_street_train_z +- 0.65 (4.60 long, 1.30 deep) and the lamp
                sat at z = 0.10 -- inside the 0.66-tint body -- yet it printed as a bright square, because emission is
                added without a depth test. Measured: body tinted green gives 7,941 pixels at rows 484-648, so the train
                is squarely in frame and the lamp was painting through it. */
-            V3 hl[4] = { v3(cx + 2.24f * dir - 0.12f, 1.62f, film_street_train_z + 0.68f), v3(cx + 2.24f * dir + 0.12f, 1.62f, film_street_train_z + 0.68f),
-                         v3(cx + 2.24f * dir + 0.12f, 1.86f, film_street_train_z + 0.68f), v3(cx + 2.24f * dir - 0.12f, 1.86f, film_street_train_z + 0.68f) };
+            const float hl_x = cx + 2.24f * dir, hl_hw = 0.12f, hl_y0 = 1.62f, hl_y1 = 1.86f, hl_z = film_street_train_z + 0.68f;
+            V3 hl[4] = { v3(hl_x - hl_hw, hl_y0, hl_z), v3(hl_x + hl_hw, hl_y0, hl_z),
+                         v3(hl_x + hl_hw, hl_y1, hl_z), v3(hl_x - hl_hw, hl_y1, hl_z) };
             if (!film_street_emit_off(__LINE__)) tex_quad_emit(f, cam, t, hl, v3(0, 0, 1), (const float[3]){ 1.0f, 0.92f, 0.62f }, 0);
         }
     }
