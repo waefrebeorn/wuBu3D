@@ -33,6 +33,8 @@
 #define FQA_YUV_OFF   128   /* BT.601 chroma centre offset */
 #define FQA_MAX       255   /* 8-bit channel clamp */
 #define FQA_CH        3     /* RGB channel stride */
+#define FQA_WIN_EPS   0.2   /* window-edge test tolerance, both bounds */
+#define FQA_PCT       100   /* fraction-to-percent in the report lines */
 #define FQA_WHITE_T   232   /* caption-white threshold (near-white text) */
 #include <unistd.h>
 
@@ -83,8 +85,8 @@ static int in_caption(const double t)
 static int near_caption_edge(const double t)
 {
     for (int i = 0; i < g_nwin; ++i) {
-        if (t >= g_win[i].t0 - 0.2 && t <= g_win[i].t0 + 0.2) return 1;
-        if (t >= g_win[i].t1 - 0.2 && t <= g_win[i].t1 + 0.2) return 1;
+        if (t >= g_win[i].t0 - FQA_WIN_EPS && t <= g_win[i].t0 + FQA_WIN_EPS) return 1;
+        if (t >= g_win[i].t1 - FQA_WIN_EPS && t <= g_win[i].t1 + FQA_WIN_EPS) return 1;
     }
     return 0;
 }
@@ -349,7 +351,7 @@ static int report_frame(const Frame *f, int idx, int closeup, int quiet, double 
     int fails = 0;
     char why[256] = { 0 };
     if (r.cover > OVERLAP_FAIL) {
-        snprintf(why + strlen(why), sizeof why - strlen(why), "caption on subject %.1f%%; ", r.cover * 100);
+        snprintf(why + strlen(why), sizeof why - strlen(why), "caption on subject %.1f%%; ", r.cover * FQA_PCT);
         fails++;
     }
     if (r.colours > COLOUR_FAIL) {
@@ -363,7 +365,7 @@ static int report_frame(const Frame *f, int idx, int closeup, int quiet, double 
        loop (docs/research/VISION_LOOP.md), which is the check that can see a shoulder. */
     if (!quiet)
         printf("frame %4d  caption x %.2f-%.2f y %.2f-%.2f  subject x %.2f-%.2f  on-body %5.1f%%  band colours %4d  %s\n",
-               idx, r.cap_x0, r.cap_x1, r.cap_y0, r.cap_y1, r.sx0, r.sx1, r.cover * 100, r.colours,
+               idx, r.cap_x0, r.cap_x1, r.cap_y0, r.cap_y1, r.sx0, r.sx1, r.cover * FQA_PCT, r.colours,
                fails ? "FAIL" : "ok");
     if (fails && !quiet && strlen(why)) printf("           %s\n", why);
     return fails ? 1 : 0;
