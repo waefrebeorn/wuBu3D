@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Gate tolerance: the within-0.2s count and the verbose flag read one value. */
+#define COW_TOL02 0.2
+
 #define MAXW 20000
 #define COW_WORD_W 64  /* word buffer width: struct field and both readers */
 #define COW_PCT    100 /* percent factor in the gate and the printout */
@@ -122,9 +125,9 @@ int main(int argc, char **argv)
         }
         d[i] = best;
         if (best <= 2.0 / 30.0 + 1e-6) within2++;
-        if (best <= 0.2 + 1e-6) within02++;
+        if (best <= COW_TOL02 + 1e-6) within02++;
         if (best <= 1e-3) onword++;
-        if (verbose && best > 0.2)
+        if (verbose && best > COW_TOL02)
             printf("  cut %6.3f s  nearest word %8.3f s (%s)  off by %.3f s\n", cuts[i], bw, on[bi].w, best);
     }
     qsort(d, (size_t)nb, sizeof(double), cmp_d);
