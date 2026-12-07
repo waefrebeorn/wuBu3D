@@ -19,7 +19,10 @@
 #include "wu_frame.h"
 #include "toon_titles.h"
 
-static int capprobe_last_l = 9999, capprobe_last_r = 9999;   /* margins of the last probe, read by probe_header */
+/* Unset-margin sentinel: globals and per-run locals must agree on "no probe yet". */
+#define CP_UNSET_MARGIN 9999
+
+static int capprobe_last_l = CP_UNSET_MARGIN, capprobe_last_r = CP_UNSET_MARGIN;   /* margins of the last probe, read by probe_header */
 
 static void fill(Frame *f, unsigned char v)
 {
@@ -63,7 +66,7 @@ static int probe_header(const char *path, int card, float mh, float mw)
     }
     fclose(fp);
     if (n == 0) { printf("capprobe: %s: no caption lines found\n", path); return 2; }
-    int bad = 0, pl = 9999, pr = 9999;
+    int bad = 0, pl = CP_UNSET_MARGIN, pr = CP_UNSET_MARGIN;
     for (int k = 0; k < 3 && bestlen[k] > 0; ++k) {
         if (probe_one(best[k], 720, 1280, card, mh, mw, 1) != 0) ++bad;
         if (capprobe_last_l < pl) pl = capprobe_last_l;
