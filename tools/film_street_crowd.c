@@ -197,18 +197,23 @@ static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float
        a slat), and the shin hangs from that knee to the pavement: 0.02 to 0.40 is seat_top - 0.15 with a 0.38 height. At
        seat_top - 0.30 with a 0.34 height the shins started 11 cm UNDER the pavement. */
     const float seat_z = 0.02f; /* seated figure part plane (torso/arms/hands/head) */
-    NS(-0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);  /* thighs, on the seat, forward over its edge */
-    NS( 0.085f, seat_top + 0.055f, 0.16f, 0.13f, 0.13f, 0.36f, pants);
-    NS(-0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);   /* shins, knee to pavement */
-    NS( 0.085f, seat_top - 0.15f, 0.32f, 0.12f, 0.38f, 0.12f, pants);
+    const float leg_x = 0.085f, arm_x = 0.315f; /* seated pair offsets */
+    const float thi_y = seat_top + 0.055f, thi_z = 0.16f, thi_w = 0.13f, thi_h = 0.13f, thi_d = 0.36f;
+    const float shin_y = seat_top - 0.15f, shin_z = 0.32f, shin_w = 0.12f, shin_h = 0.38f, shin_d = 0.12f;
+    const float sarm_y = seat_top + 0.32f, sarm_w = 0.15f, sarm_h = 0.52f, sarm_d = 0.19f;
+    const float shand_y = seat_top + 0.05f, shand_w = 0.14f, shand_h = 0.13f, shand_d = 0.17f;
+    NS(-leg_x, thi_y, thi_z, thi_w, thi_h, thi_d, pants);  /* thighs, on the seat, forward over its edge */
+    NS( leg_x, thi_y, thi_z, thi_w, thi_h, thi_d, pants);
+    NS(-leg_x, shin_y, shin_z, shin_w, shin_h, shin_d, pants);   /* shins, knee to pavement */
+    NS( leg_x, shin_y, shin_z, shin_w, shin_h, shin_d, pants);
     NS(0.0f, seat_top + 0.34f, seat_z, 0.50f, 0.68f, 0.28f, shirt);     /* torso, narrower and taller: at 0.62 x 0.62 it was a
                                                                           square box with a head on it */
     /* the same one-value-step sleeve the standing crowd got: arms in the torso's own colour are not arms */
     const float sle2[3] = { shirt[0] * NPC_SLEEVE_SHADE, shirt[1] * NPC_SLEEVE_SHADE, shirt[2] * NPC_SLEEVE_SHADE };
-    NS(-0.315f, seat_top + 0.32f, seat_z, 0.15f, 0.52f, 0.19f, sle2);   /* arms, against the torso */
-    NS( 0.315f, seat_top + 0.32f, seat_z, 0.15f, 0.52f, 0.19f, sle2);
-    NS(-0.315f, seat_top + 0.05f, seat_z, 0.14f, 0.13f, 0.17f, skin);   /* hands on the thighs */
-    NS( 0.315f, seat_top + 0.05f, seat_z, 0.14f, 0.13f, 0.17f, skin);
+    NS(-arm_x, sarm_y, seat_z, sarm_w, sarm_h, sarm_d, sle2);   /* arms, against the torso */
+    NS( arm_x, sarm_y, seat_z, sarm_w, sarm_h, sarm_d, sle2);
+    NS(-arm_x, shand_y, seat_z, shand_w, shand_h, shand_d, skin);   /* hands on the thighs */
+    NS( arm_x, shand_y, seat_z, shand_w, shand_h, shand_d, skin);
     NS(0.0f, seat_top + 0.84f, seat_z, 0.40f, 0.38f, 0.34f, skin);      /* head */
     NS(0.0f, seat_top + 1.04f, 0.04f, 0.42f, 0.10f, 0.36f, dark);      /* hair */
     /* SAME EYES AS THE STANDING CROWD. These were two 0.16 grey boxes on 0.72 skin, so on the shadow side the eye met the
