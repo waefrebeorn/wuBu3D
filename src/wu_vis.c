@@ -2,6 +2,11 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_vis.h"
 
+/* OIT weight clamps and stride (values unchanged). */
+#define VIS_CH     3 /* RGB channels per pixel */
+#define OIT_W_MIN  0.01f
+#define OIT_W_MAX  3000.0f
+
 /* ---------------------------------------------------------------- visibility buffer */
 
 static inline float edge(float ax, float ay, float bx, float by, float px, float py)
@@ -82,7 +87,7 @@ int oit_init(OitBuffer *b, int w, int h)
 {
     if (!b || w <= 0 || h <= 0) return -1;
     b->w = w; b->h = h;
-    b->acc = (float *)calloc((size_t)w * h * 3, sizeof(float));
+    b->acc = (float *)calloc((size_t)w * h * VIS_CH, sizeof(float));
     b->rev = (float *)calloc((size_t)w * h, sizeof(float));
     if (!b->acc || !b->rev) { oit_free(b); return -2; }
     return 0;
@@ -108,8 +113,8 @@ float oit_weight(float alpha, float z, float scale)
     float d = z * s, d2 = d * d;
     float f = d * 0.04f, f3 = f * f * f, f6 = f3 * f3;
     float w = 10.0f / (1e-5f + d2 + f6);
-    if (w < 0.01f) w = 0.01f;
-    if (w > 3000.0f) w = 3000.0f;
+    if (w < OIT_W_MIN) w = OIT_W_MIN;
+    if (w > OIT_W_MAX) w = OIT_W_MAX;
     return alpha * w;
 }
 
@@ -135,11 +140,11 @@ int oit_resolve(const OitBuffer *b, Frame *f)
         float rev = b->rev[i];
         if (rev <= 1e-6f) continue;                    /* nothing transparent here */
         float cov = clampf(rev, 0.0f, 1.0f);
-        for (int c = 0; c < 3; ++c) {
-            float bg = (float)f->rgb[i * 3 + c] * (1.0f - cov);
-            float fg = b->acc[i * 3 + c] / rev;
+        for (int c = 0; c < VIS_CH; ++c) {
+            float bg = (float)f->rgb[i * VIS_CH + c] * (1.0f - cov);
+            float fg = b->acc[i * VIS_CH + c] / rev;
             float v = bg + fg * cov;
-            f->rgb[i * 3 + c] = (uint8_t)(clampf(v, 0.0f, 255.0f) + 0.5f);
+            f->rgb[i * VIS_CH + c] = (uint8_t)(clampf(v, 0.0f, 255.0f) + 0.5f);
         }
     }
     return 0;
