@@ -477,11 +477,13 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
 
+            const float shelter_x = -5.40f, shelter_z = -3.20f; /* shelter centre */
+            const float win_z = -2.14f; /* shelter window plane */
             after_practicals:
-            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 1.35f, -3.20f), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
-            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(-5.40f, 2.85f, -3.20f), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
+            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(shelter_x, 1.35f, shelter_z), v3(2.60f, 2.70f, 2.10f), (const float[3]){ 0.30f, 0.19f, 0.15f }, 1);
+            if (!getenv("WU_HIDE_SHELTER")) film_street_box_quads(f, cam, &s->wall_tex, v3(shelter_x, 2.85f, shelter_z), v3(2.90f, 0.30f, 2.40f), (const float[3]){ 0.12f, 0.12f, 0.13f }, 1);
         {
-            V3 win[4] = { v3(-6.10f, 1.55f, -2.14f), v3(-5.30f, 1.55f, -2.14f), v3(-5.30f, 2.20f, -2.14f), v3(-6.10f, 2.20f, -2.14f) };
+            V3 win[4] = { v3(-6.10f, 1.55f, win_z), v3(-5.30f, 1.55f, win_z), v3(-5.30f, 2.20f, win_z), v3(-6.10f, 2.20f, win_z) };
             /* A LIT WINDOW IS NOT A LAMP. At 1.00/0.82/0.48 this quad clipped and, because the shelter wall covers most
                of it, the visible remainder was an L-shaped sliver of pure yellow beside the actor's shoulder -- which
                reads as a selection box, not a window. Dimmed to an amber glow behind glass. */
