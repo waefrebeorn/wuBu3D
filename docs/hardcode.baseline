@@ -232,7 +232,7 @@ tools/shadowab.c 61
 tools/shot_fresh.c 4
 tools/sign_sheet.c 25
 tools/size_gate.c 1
-tools/skyab.c 15
+tools/skyab.c 14
 tools/steps_probe.c 10
 tools/story_shape.c 9
 tools/test_census.c 7

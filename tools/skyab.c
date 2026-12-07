@@ -13,6 +13,7 @@
    this box has one effective core and a wall clock measurement of a 4-thread machine reports contention.
 */
 #include "wu_sky.h"
+#define SKYAB_VARIANTS 3 /* grad, disc, full — name[] and v[] must agree */
 #include <stdio.h>
 #include <time.h>
 
@@ -45,9 +46,9 @@ int main(void)
     Sky disc = s;
     disc.glow = 0.0f;
 
-    const char *name[3] = { "grad", "disc", "full" };
-    const Sky *v[3] = { &grad, &disc, &s };
-    for (int i = 0; i < 3; ++i) {
+    const char *name[SKYAB_VARIANTS] = { "grad", "disc", "full" };
+    const Sky *v[SKYAB_VARIANTS] = { &grad, &disc, &s };
+    for (int i = 0; i < SKYAB_VARIANTS; ++i) {
         SkyStats st;
         double ms = fill_ms(&f, &cam, v[i], &st);
         printf("%-5s %7.1f ms  %6.1f ns/px  %ld px, %ld disc, mean level %.1f\n",
