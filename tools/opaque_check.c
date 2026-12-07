@@ -93,26 +93,26 @@ static void find_defs(const char *clean, const char *hdr)
 {
     const char *p = clean;
     while ((p = strstr(p, "typedef")) != NULL) {
-        const char *q = p + 7;
+        const char *q = p + (sizeof "typedef" - 1);
         while (isspace((unsigned char)*q)) ++q;
-        if (strncmp(q, "struct", 6) != 0) { p += 7; continue; }
+        if (strncmp(q, "struct", 6) != 0) { p += sizeof "typedef" - 1; continue; }
         q += 6;
         const char *brace = strchr(q, '{');
         const char *semi_before = strchr(q, ';');
-        if (!brace || (semi_before && semi_before < brace)) { p += 7; continue; }
+        if (!brace || (semi_before && semi_before < brace)) { p += sizeof "typedef" - 1; continue; }
         /* the tag between "struct" and "{" must be a bare identifier or nothing */
         const char *t = q;
         while (t < brace && (is_ident((unsigned char)*t) || isspace((unsigned char)*t))) ++t;
-        if (t != brace) { p += 7; continue; }
+        if (t != brace) { p += sizeof "typedef" - 1; continue; }
         const char *close = strchr(brace, '}');
-        if (!close) { p += 7; continue; }
+        if (!close) { p += sizeof "typedef" - 1; continue; }
         const char *r = close + 1;
         while (isspace((unsigned char)*r)) ++r;
         const char *nb = r;
         while (is_ident((unsigned char)*r)) ++r;
-        if (r == nb) { p += 7; continue; }
+        if (r == nb) { p += sizeof "typedef" - 1; continue; }
         while (isspace((unsigned char)*r)) ++r;
-        if (*r != ';') { p += 7; continue; }
+        if (*r != ';') { p += sizeof "typedef" - 1; continue; }
         if (ndefs < MAXST && (size_t)(r - nb) < sizeof defs[0].name) {
             char body[1];
             (void)body;
