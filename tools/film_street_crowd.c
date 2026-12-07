@@ -336,6 +336,18 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
            the lead + 1 foreground figure showed. Depth grows linearly; perspective does the rest. */
         float depth = side_axis ? (1.5f + (float)i * 0.55f + jd * 0.3f) : (dist0 + (float)row * dz + jd * 0.4f);
         if (front && !side_axis) depth = -(1.5f + (float)(row % 2) * 0.8f + jd * 0.2f);
+        /* CHARGE: the ranks surge toward the lens over the shot (parody batch 5, B2 upgrade).
+           Speed from pedestrian research: free-flow walk 1.2-1.5 m/s, dense crowd <0.5 m/s at
+           4 ppl/m^2 — a hurried charge in a packed street sits between, 0.45-0.70 m/s per figure
+           (hash-jittered), capped at 2.4 m of travel so a long shot does not empty the ranks into
+           the lens. Queue mode (side_axis) stays static: the line shuffles, it does not charge.
+           WU_CROWD_STATIC=1 freezes it for measurement renders. */
+        if (!side_axis && tm > 0.0f && !(getenv("WU_CROWD_STATIC") && getenv("WU_CROWD_STATIC")[0] == '1')) {
+            const float spd = 0.45f + 0.25f * (float)((h >> 10) & 63) / 63.0f;
+            float adv = tm * spd;
+            if (adv > 2.4f) adv = 2.4f;
+            depth -= adv;
+        }
         const float along = 0.0f;
         /* A FAN, NOT A FIXED PITCH. A 9:16 frame's half-width is 0.235 x depth, so a fixed 0.9 m spacing puts the outer
            columns 3.3 m off-axis at 1 m depth -- measured u -2365 px, i.e. miles outside the frame. Scaling the lateral
@@ -369,6 +381,10 @@ void film_crowd_massing(Frame *f, Cam *cam, const Tex *t, float gy, int count, f
         const int ci = (int)((h >> 4) % 6u);
         const float vshake = 0.90f + 0.22f * (float)((h >> 12) & 15) / 15.0f;
         const float tint[3] = { coats[ci][0] * vshake, coats[ci][1] * vshake, coats[ci][2] * vshake };
+        {   /* never draw a figure the surge carried through the lens plane */
+            V3 pv = cam_view(cam, p);
+            if (pv.z < 0.9f) { g_npc_s = 1.0f; continue; }
+        }
         npc_at(f, cam, t, p.x, p.z, yaw, tint, gy, 0.0f);
         g_npc_s = 1.0f;
         { float u = 0, v = 0, zz = 0;

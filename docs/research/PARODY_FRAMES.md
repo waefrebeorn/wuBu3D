@@ -56,7 +56,7 @@ margin; a camera-solver change that reframes a shot fails the gate.
 | # | Archetype | Reference | Our device | Verdict (by eye vs true ref frame) |
 |---|---|---|---|---|
 | B1 | Inverted falling figure | ~16.37 s (frame 491), tumbling against white | `roll=165` insert | **PASS** — whole frame inverted, head-down figure |
-| B2 | Corridor charge, telephoto stack | ~40.7 s, faces stacked charging the lens | far lens (fov 24 at 12 m) + `crowd=48` ranks behind walker (P_WALK toward camera) | **PARTIAL** — stacked ranks behind the walker ✓; static backdrop, not a charge (crowd massing is idle-standing) |
+| B2 | Corridor charge, telephoto stack | ~40.7 s, faces stacked charging the lens | far lens (fov 24 at 12 m) + `crowd=48` ranks behind walker (P_WALK toward camera); batch 5 surge | **PASS with note** — stacked ranks + surging advance (0.45–0.70 m/s, debug depths 1.00→0.60 at local 0.9 s); massing figures still stand (no walk-cycle legs — cast gap, not placement) |
 | B3 | Elevated ranks from behind | ~29.1 s (frame 873), fortress ranks over-the-shoulder | `crowd=64`, elevated wide | **PASS** — ranks recede in ordered lines under the lens |
 | B4 | Underwater bubble-helmet scream | ~35.1 s (frame 1054), screaming faces in bubbles | `uw=1` + head solve ECU + bubble stream | **PARTIAL** — uw murk + bubbles + ECU compose ✓; no helmet dome, no scream expression (cast/prop gaps) |
 | B5 | Dangling fur-trim boots | ~5.3 s (frame 158), legs only toes-down over grass | insert low lens on legs | **PARTIAL** — legs-only crop ✓; planted not dangling, white shoes not fur-cuff boots |
@@ -120,3 +120,18 @@ hold 2.0 s. D1 verdict **PASS**: circular mask cropped by edges + top-left title
 deltas: plain white type vs the gold logo lettering, our circle's soft edge wider.
 
 Gate (measured): corners-dark 1.000, title-whites .053, no-bumper control corners .002.
+
+## Batch 5 — crowd charge motion (2026-12-07, B2 upgrade)
+
+Research: free-flow walking speed 1.2–1.5 m/s; at crowd densities of 4 people/m² speed
+collapses below 0.5 m/s (NPTEL pedestrian studies; WA event guidelines). A packed charge
+sits between: implemented 0.45–0.70 m/s per figure (hash-jittered), capped at 2.4 m of
+travel, queue mode exempt, `WU_CROWD_STATIC=1` freezes for measurement renders. Figures
+the surge carries through the lens plane (view z < 0.9 m) are skipped, not drawn.
+
+Evidence: debug depths at B2 local 0.9 s — fig0 depth 1.00 static → 0.60 surged (≈0.45 m
+at 0.5 m/s × 0.9 s); early→late stills show walker + ranks advancing and occluding the
+midground car by shot end. B2 verdict upgraded PARTIAL → **PASS with note**: the charge
+reads; the crowd still stands (massing figures have sway/breathing, no walk-cycle legs —
+a cast-level gap, not a placement one). `crowd_gate` still passes (its renders sit early
+in their shots).
