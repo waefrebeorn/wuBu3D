@@ -347,11 +347,14 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   pixels". Split-vs-unsplit frame hashes match, so the bus draws identically in both
   builds; the gate's camera/thresholds vs the bus staging (dimmed 0.42 repaint, bus
   mostly out of the check frame) are the open question. Not caused by the naming passes.
-- `framing_gate` is likewise RED on HEAD independent of recent changes (verified by
-  reverting `toon_camera.c`/`toon_stage.h` to the published versions: identical
-  failure): "6 of 41 planned shots printed no size line" on film2, while the measured
-  shots are all within tolerance (0 outside 0.05). The size-line printing path for
-  those 6 shots is the open question.
+- `framing_gate` FIXED this sweep (was RED on HEAD): two stacked defects.
+  (1) The gate counted inserts with grep `-1.000f },` but the emitter writes
+  `-1.000f ,` — 6 inserts miscounted as silent shots (41 planned, 35 measured).
+  (2) The WU_GUARD_FIXED control had gone vacuous: it cleared have_ask, so with
+  the generator's analytic placement accurate, nothing re-aimed and the control
+  passed with the defect "restored". The control now forces frac=0.62 with
+  have_ask=1 so the measurement loop re-aims every asked shot at the guard size.
+  Gate PASS (35 measured, 0 outside tolerance; control fails as required).
 - `subject_gate` RED pre-existing (verified identical on the 8440d49 tree vs HEAD
   after the naming/const/include passes): film2 shots 6, 21, 22 disagree
   (solver vs frame: 0.50/0.32, 0.99/0.94, 0.99/0.94; worst |Δ| 0.180). Likely the

@@ -39,8 +39,10 @@ run() {   # $1 = output file for the size lines
 frames=$(run)
 nplan=$(printf '%s\n' "$frames" | tr ',' '\n' | grep -c '[0-9]')
 # AN INSERT HAS NO SUBJECT TO MEASURE. It carries a negative ask (want = -1, see film2_build's INSERTS) and prints no
-# size line on purpose, so the count that has to line up is shots minus inserts, not shots.
-nins=$(sed -n '/TOON_SHOT[[]/,/^};/p' "${HDR:-tools/film2_script.h}" 2>/dev/null | grep -c -F -- '-1.000f },')
+# size line on purpose, so the count that has to line up is shots minus inserts, not shots. The emitter writes the
+# want field as "-1.000f ," (space before the comma); this grep must match that spelling or every insert is
+# miscounted as a silent shot (41 planned - 0 counted inserts = 6 phantom failures on film2).
+nins=$(sed -n '/TOON_SHOT[[]/,/^};/p' "${HDR:-tools/film2_script.h}" 2>/dev/null | grep -c -F -- '-1.000f ,')
 [ -n "$nins" ] || nins=0
 [ "$nins" -ge 0 ] 2>/dev/null || nins=0
 if [ -z "$frames" ] || [ "$nplan" -eq 0 ]; then

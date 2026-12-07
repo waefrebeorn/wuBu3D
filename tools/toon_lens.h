@@ -95,8 +95,12 @@ static inline float toon_shot_cam(float cam[3], float look[3], float sx, float s
             if (ask >= 0.15f && ask <= 2.60f) { frac = ask; have_ask = 1; }
         }
         /* THE OLD GUARD, RESTORED FOR THE CONTROL. tools/framing_gate.sh runs the film a second time with this set and
-           requires it to FAIL: a gate that passes with the defect put back is not measuring the fix. */
-        if (getenv("WU_GUARD_FIXED")) { frac = 0.62f; have_ask = 0; }
+           requires it to FAIL: a gate that passes with the defect put back is not measuring the fix. have_ask stays 1
+           (with frac forced to 0.62) so the measurement loop below actively re-aims every asked shot at the guard's
+           own size. It used to clear have_ask instead, and once the generator's analytic placement got accurate the
+           control went vacuous: nothing re-aimed, shots landed at their asks anyway, and the gate passed with the
+           defect "restored" -- a control that cannot fail is decoration. */
+        if (getenv("WU_GUARD_FIXED")) { frac = 0.62f; have_ask = 1; }
         /* WU_FORCE_FRAC: ask every shot for one size, so a single frame can be rendered at a class the ladder does not
            emit (it is how the 2.20 face crop was found to be blocked by the set rather than by the arithmetic). */
         { const char *ff = getenv("WU_FORCE_FRAC"); if (ff) { frac = (float)atof(ff); have_ask = 1; } }
