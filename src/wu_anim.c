@@ -36,7 +36,7 @@ float clip_channel(const Clip *c, const char *name, float time)
 }
 
 /* events by ABSOLUTE time: a looping clip fires each marker once per pass with no bookkeeping */
-int clip_events(const Clip *c, float t0, float t1, const char *out[8])
+int clip_events(const Clip *c, float t0, float t1, const char *out[MAX_EVENTS])
 {
     int n = 0;
     if (c->length <= 0.0f || t1 <= t0) return 0;
@@ -44,7 +44,7 @@ int clip_events(const Clip *c, float t0, float t1, const char *out[8])
     for (int e = 0; e < c->nev; ++e)
         for (int k = k0; k <= k1; ++k) {
             float at = (float)k * c->length + c->ev_t[e];
-            if (at > t0 && at <= t1 && n < 8) out[n++] = c->ev_name[e];
+            if (at > t0 && at <= t1 && n < MAX_EVENTS) out[n++] = c->ev_name[e];
         }
     return n;
 }

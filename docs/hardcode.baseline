@@ -4,7 +4,7 @@
 # Re-blessed 2026-12-07: all current files locked at their scanned counts (18 lane files had never
 # been baselined, so the gate was red unnoticed). Naming passes shrink a file's count + re-bless here.
 src/wu_aa.c 26
-src/wu_anim.c 2
+src/wu_anim.c 1
 src/wu_ao.c 12
 src/wu_audio.c 46
 src/wu_blur.c 1

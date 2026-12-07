@@ -11,6 +11,7 @@
 
 #define MAX_KEYS 16
 #define MAX_CH 4
+#define MAX_EVENTS 8 /* clip_events output capacity: signature and fill bound */
 typedef struct {
     const char *channel;        /* "y", "rot_y", "x", "scale" */
     int nkeys;
@@ -37,7 +38,7 @@ typedef struct {
 
 float clip_sample_ch(const Channel *, float);
 float clip_channel(const Clip *, const char *, float);
-int clip_events(const Clip *, float , float , const char *out[8]);
+int clip_events(const Clip *, float , float , const char *out[MAX_EVENTS]);
 void anim_init(Animator *, const Clip *);
 void anim_play(Animator *, const Clip *, float);
 float anim_tick(Animator *, const char *, float);
