@@ -1,5 +1,9 @@
 /* wu_space — see wu_space.h. Design reference: waefrebeorn/big-mac (wb_delay.c, wb_reverb.c). */
 #include "wu_space.h"
+
+/* Space constants (values unchanged). */
+#define SPACE_FB_MAX 0.99f  /* feedback/damping ceiling (stability margin below 1.0) */
+#define SPACE_MS2S   0.001f /* milliseconds to seconds for delay lengths */
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,14 +48,14 @@ void delay_set(WuDelay *d, float time_s, float feedback, float mix)
     if (n < 1) n = 1;
     if (n > d->cap - 1) n = d->cap - 1;
     d->len = n;
-    d->fb = feedback < 0.0f ? 0.0f : (feedback > 0.99f ? 0.99f : feedback);
+    d->fb = feedback < 0.0f ? 0.0f : (feedback > SPACE_FB_MAX ? SPACE_FB_MAX : feedback);
     d->mix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
 }
 
 void delay_set_damp(WuDelay *d, float amt)
 {
     if (!d) return;
-    d->damp = amt < 0.0f ? 0.0f : (amt > 0.99f ? 0.99f : amt);
+    d->damp = amt < 0.0f ? 0.0f : (amt > SPACE_FB_MAX ? SPACE_FB_MAX : amt);
 }
 
 int delay_samples(const WuDelay *d) { return d ? d->len : 0; }
@@ -110,14 +114,14 @@ WuVerb *verb_new(float sr, int lines)
     static const float ms8[8] = { 23.3f, 29.7f, 33.7f, 37.1f, 41.1f, 43.7f, 47.9f, 53.3f };
     for (int i = 0; i < lines; ++i) {
         float ms = lines == 4 ? ms4[i] : ms8[i];
-        v->len[i] = (int)(ms * 0.001f * sr);
+        v->len[i] = (int)(ms * SPACE_MS2S * sr);
         if (v->len[i] < 1) v->len[i] = 1;
         v->buf[i] = calloc((size_t)v->len[i], sizeof(float));
         if (!v->buf[i]) { for (int j = 0; j < i; ++j) free(v->buf[j]); free(v); return NULL; }
     }
     static const float ap_ms[2] = { 5.0f, 1.7f };
     for (int i = 0; i < 2; ++i) {
-        v->ap_len[i] = (int)(ap_ms[i] * 0.001f * sr);
+        v->ap_len[i] = (int)(ap_ms[i] * SPACE_MS2S * sr);
         if (v->ap_len[i] < 1) v->ap_len[i] = 1;
         v->ap[i] = calloc((size_t)v->ap_len[i], sizeof(float));
         if (!v->ap[i]) { ap_free(v); for (int j = 0; j < lines; ++j) free(v->buf[j]); free(v); return NULL; }
