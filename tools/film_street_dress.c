@@ -65,9 +65,10 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
 
     /* street level: a shopfront band, then a door to one side of it */
     const float shop_cx = x - w * 0.13f, door_cx = x + w * 0.30f;
+    const float proud_z = zf + o * 0.05f; /* shop glass + door share the proud offset */
     const float shopglass[3] = { 0.16f, 0.20f, 0.24f };
     const float awning[3]    = { 0.62f, 0.20f, 0.18f };
-    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx, 1.45f, zf + o * 0.05f), v3(w * 0.62f, 1.90f, 0.10f),
+    film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx, 1.45f, proud_z), v3(w * 0.62f, 1.90f, 0.10f),
                           shopglass, 1);
     /* awning over the shopfront: a thin slab leaning out */
     film_street_box_quads(f, cam, &s->floor_tex, v3(shop_cx, 2.58f, zf + o * 0.30f), v3(w * 0.66f, 0.14f, 0.62f),
@@ -85,7 +86,7 @@ static void building(Frame *f, Cam *cam, FilmSets *s, float x, float zf, float w
                           bracket, 1);
     /* door */
     const float doorc[3] = { 0.28f, 0.20f, 0.16f };
-    film_street_box_quads(f, cam, &s->floor_tex, v3(door_cx, 1.12f, zf + o * 0.05f), v3(1.12f, 2.24f, 0.10f), doorc, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(door_cx, 1.12f, proud_z), v3(1.12f, 2.24f, 0.10f), doorc, 1);
     /* step */
     film_street_box_quads(f, cam, &s->floor_tex, v3(door_cx, 0.09f, zf + o * 0.24f), v3(1.40f, 0.18f, 0.46f),
                           (const float[3]){ 0.60f, 0.58f, 0.54f }, 1);
