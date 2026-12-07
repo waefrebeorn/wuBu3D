@@ -202,7 +202,7 @@ tools/join_probe.c 11
 tools/keyboard_probe.c 67
 tools/lipsync_score.c 9
 tools/loudness_probe.c 18
-tools/lra_probe.c 33
+tools/lra_probe.c 25
 tools/mix_probe.c 14
 tools/monitor_probe.c 90
 tools/opaque_check.c 9

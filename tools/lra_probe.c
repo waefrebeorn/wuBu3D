@@ -8,22 +8,25 @@
 #include <math.h>
 #include "wu_loudness.h"
 
+#define LRA_SR 48000 /* probe sample rate: tone, phase and meter must agree */
+#define LRA_BLOCK 4800 /* 0.1 s feed block at LRA_SR */
+
 static double run_case(const double *db, int nseg, int secs_each)
 {
-    WU_Loudness *m = wu_loudness_new(48000.0);
-    static float l[4800], r[4800];
+    WU_Loudness *m = wu_loudness_new((double)LRA_SR);
+    static float l[LRA_BLOCK], r[LRA_BLOCK];
     long n = 0;                                    /* the global sample counter keeps the tone phase continuous */
     for (int s2 = 0; s2 < nseg; ++s2) {
         double a = pow(10.0, db[s2] / 20.0);
-        long total = (long)secs_each * 48000;
-        for (long done = 0; done < total; done += 4800) {
-            for (int i = 0; i < 4800; ++i, ++n)
-                l[i] = r[i] = (float)(a * sin(2.0 * M_PI * 1000.0 * (double)n / 48000.0));
-            wu_loudness_feed(m, l, r, 4800);
+        long total = (long)secs_each * LRA_SR;
+        for (long done = 0; done < total; done += LRA_BLOCK) {
+            for (int i = 0; i < LRA_BLOCK; ++i, ++n)
+                l[i] = r[i] = (float)(a * sin(2.0 * M_PI * 1000.0 * (double)n / (double)LRA_SR));
+            wu_loudness_feed(m, l, r, LRA_BLOCK);
         }
     }
-    for (int i = 0; i < 4800; ++i) l[i] = r[i] = 0.0f;
-    for (int b = 0; b < 50; ++b) wu_loudness_feed(m, l, r, 4800);   /* 5 s trailing silence, as the standard requires */
+    for (int i = 0; i < LRA_BLOCK; ++i) l[i] = r[i] = 0.0f;
+    for (int b = 0; b < 5 * LRA_SR / LRA_BLOCK; ++b) wu_loudness_feed(m, l, r, LRA_BLOCK);   /* 5 s trailing silence, as the standard requires */
     double v = wu_loudness_range(m);
     wu_loudness_free(m);
     return v;
