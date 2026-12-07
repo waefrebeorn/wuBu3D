@@ -250,3 +250,43 @@ name/location cards ride on the shot ("Dalton — King of the Cherry Blossom Kin
 | Cut-rate grammar | our films run 1.5–3 s dialogue coverage with reverse-angle continuations | by design for narrative dialogue; the montage devices above are the portable part |
 | Parody-frame corpus (learning framing from the recap) | the recap is 2218 series frames — a corpus of good framing | **BATCH 1 BUILT 2026-12-07** (`docs/research/PARODY_FRAMES.md`): 8 archetypes reconstructed through the film path and judged side-by-side — A1/A3/A4/A5/A6/A8 PASS, A2/A7 PARTIAL (no elevated staging surface; portrait width). `parody_gate` bands in `make check`. Backlog in the doc: rolled action, poster-in-hand, logo bumpers, location cards, corridor charge, crowd wide, underwater ECU |
 
+## J. Loop-erasure short — @philosophymeme0 `2129813598197195120` (2026-12-07, user-supplied)
+
+127.9 s vertical Roblox capture (1078×1920, 30 fps, InShot watermark in every frame —
+the recurring editor-defect evidence). A rememberer narrates a world that is erased and
+rebuilt every 2 minutes; a girl in a yellow scarf meets him every loop; the sky grows a
+white crack, and a giant face reads them like text from behind the glass of the sky.
+
+Measured grammar: locked-off shots with slow push-ins; word-by-word captions synced to
+narration with ONE colour-highlighted keyword per phrase (red/blue/yellow/green/purple),
+and blank caption holds on reaction frames; hard cuts between locations punctuated by
+full-white erasure frames; expression morphs on held close-ups (o-mouth/grimace/smile
+per line) instead of coverage cuts; torn-paper/frost irregular borders mark memory and
+flashback frames against the clean present-day frame; the ending breaks the fourth wall
+(a hand swiping a photo of the protagonist, caption "SWIPE. / you.").
+
+| Device | This lane before | Fired |
+|---|---|---|
+| Erasure ramp (desaturate-to-white over ~2 s, blank hold, repopulate) | `flash` field writes instant white/black frames at shot heads | **open**: an `erase` ramp field — fade the whole frame to white over 1–2 s (post pass), hold blank, then the new set. The §I flash is the punctuation-frame version; this is the world-reset transition |
+| Torn-paper memory border | circular bumper vignette (smooth edge) is the only frame-edge device | **open**: irregular noisy-edge pale vignette for flashback/memory shots (`mem` post pass, radius noise by angle) |
+| Colour-keyword timed captions | caption systems accumulate/phrase-switch; no per-word colour highlight | **open** (strengthens the §G caption work): word-timed reveal with one coloured keyword per phrase, blank on reaction holds |
+| Giant face/thumb behind the sky | fg occluder slab; scale-gag inserts | **open, low**: sky-dome giant head + thumb press read as a scale gag against the town — staging exists (fg slab, inserts), the dome-scale head does not |
+| Held-CU expression morphs | looks/expressions exist per shot | by design already possible; the evidence is cut-count economy (one framing, morph per line) |
+
+## K. Serialised town story — @slickmanthing `2129621886375981148` (2026-12-07, user-supplied)
+
+"|post 23| in this town" — 112.3 s vertical (576×1024, **no watermark**, unlike the
+InShot-edited shorts). Post 23 of a serialised bird story: choice doors (LION / EAGLE /
+LITTLE BIRD, signed with icons), a little orange bird tracked across town by perch-hopping
+cuts, a dusty empty house, a newspaper headline insert ("FAMILY OF FOUR KILLED IN HIGHWAY
+CRASH"), tap-tap window inserts intercut with memories, a posed family photo, and an ending
+where the characters recede to specks over a held clock-tower plaza — no end card, hard stop.
+
+| Device | This lane before | Fired |
+|---|---|---|
+| One-word-per-second karaoke captions | phrase/accumulating caption systems | **open** (with §J): single-word timed reveal, deliberately fragmented, sometimes lyric-mismatched to image; series branding in the post text ("|post 23|") |
+| Labelled choice doors | sign tiles + walk marks exist; no door-choice staging | **open**: door + icon sign tile + figure walks to it (all components exist; the composition is the device) |
+| Newspaper headline insert | poster/sign/calendar tiles (`film_gag`) | by design covered — masthead + headline + photo tile is the poster pattern |
+| Birds / small animals as cast | dog (quadruped) built; humanoid cast otherwise | **open, low**: hop/flap small-animal figures tracked by perch cuts |
+| Recede-to-speck ending | films end on dialogue coverage | grammar note: characters shrink to specks over a held wide, hard stop, no end card |
+

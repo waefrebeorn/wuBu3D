@@ -78,6 +78,15 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         }
     }
     if (x->prop_kb_on) x->pa.y += KB_TOP_Y;
+    /* SEAT RAISE (sit_on): the lead sits on a ledge (props_post draws it), so his root rises by
+       the seat height and the P_SIT legs hang free below the edge. WU_SIT_TEST stages the pose
+       beside the lead for staging tests. */
+    {
+        float sit_on = sh->sit_on;
+        if (getenv("WU_SIT_TEST")) sit_on = 0.55f;
+        x->prop_sit_on = sit_on;
+        if (sit_on > 0.01f) x->pa.y += sit_on * (x->A ? x->A->s : 1.0f);
+    }
     /* UNDERWATER (film_underwater): the shot's uw amount, or WU_UW_TEST. Applied here, after the
        look preset set the air fog, before shade_pass reads it back. Bubbles draw in post. */
     {
@@ -229,6 +238,25 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                 film_gag_calendar(x->f, &x->c, ep, x->ayaw);
             }
         }
+    }
+    /* SEAT LEDGE (sit_on, drawn after the actor so the dangling shins read against it): a plain
+       concrete block under the pelvis, top edge at the seat contact, extending below ground.
+       Width along the actor's side axis, depth along his forward, so it reads from any angle. */
+    if (x->prop_sit_on > 0.01f) {
+        static Mesh ledge;
+        static int ledge_init = 0;
+        if (!ledge_init) { mesh_init(&ledge); mk_rbox(&ledge, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.004f, 1, 122, 120, 114); ledge_init = 1; }
+        float sA = x->A ? x->A->s : 1.0f;
+        V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
+        V3 sd = v3(fd.z, 0.0f, -fd.x);
+        const float topY = x->pa.y + 0.42f * sA;
+        const float Hh = topY - 0.05f;
+        V3 ctr = v3(x->pa.x + fd.x * 0.02f * sA, topY - Hh * 0.5f, x->pa.z + fd.z * 0.02f * sA);
+        M4 m = m4_identity();
+        m.m[0] = sd.x * 0.95f * sA; m.m[1] = 0; m.m[2] = fd.x * 0.40f * sA; m.m[3] = ctr.x;
+        m.m[4] = sd.y * 0.95f * sA; m.m[5] = Hh;     m.m[6] = fd.y * 0.40f * sA; m.m[7] = ctr.y;
+        m.m[8] = sd.z * 0.95f * sA; m.m[9] = 0;      m.m[10] = fd.z * 0.40f * sA; m.m[11] = ctr.z;
+        draw_mesh_deferred(x->f, &x->c, &ledge, m, 0);
     }
     /* HELD POSTER (poster_on field; WU_POSTER_TEST stages it): the wanted-poster hand insert —
        card upright in the lead's cradled hands (P_CARRY), facing his forward. Frame it tight

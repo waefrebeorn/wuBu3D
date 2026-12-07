@@ -128,11 +128,35 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->spine, 0.03f, -0.02f);
         cast_joint_rotate(a->c, a->head, 0.04f, 0.01f);
         cast_joint_rotate(a->c, a->arm_l, 0.05f * sway, -0.12f);
-        cast_joint_rotate(a->c, a->arm_r, -0.10f, -1.30f);
+        cast_joint_rotate(a->c, a->arm_r, -0.10f, -0.55f);
         a->arm_pitch_l = -0.12f;
-        a->arm_pitch_r = -1.30f; a->arm_yaw_r = -0.10f;
+        a->arm_pitch_r = -0.55f; a->arm_yaw_r = -0.10f;
         cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
+    } else if (pose == P_SIT) {
+        /* SEATED, FEET DANGLING (90-90-90 rule: hips ~90 deg flexion, knees ~90 deg, research):
+           thighs forward horizontal, shins hanging down, toes pointed slightly down. Built for
+           the boots insert — the seat height comes from the shot's sit_on root raise (props). */
+        cast_joint_rotate(a->c, a->spine, 0.05f, -0.06f);
+        cast_joint_rotate(a->c, a->head, 0.10f, 0.04f);
+        cast_joint_rotate(a->c, a->arm_l, 0.04f * sway, -0.35f);
+        cast_joint_rotate(a->c, a->arm_r, -0.04f * sway, -0.35f);
+        if (a->elbow_l >= 0) cast_joint_rotate(a->c, a->elbow_l, 0.0f, -0.55f);
+        if (a->elbow_r >= 0) cast_joint_rotate(a->c, a->elbow_r, 0.0f, -0.55f);
+        a->arm_pitch_l = -0.35f; a->arm_pitch_r = -0.35f;
+        /* Signs/topology in this solver (film_cast_pose solve_pose): segment offsets rotate
+           independently (not cumulative), forward is NEGATIVE pitch, and joint i's pitch rotates
+           the segment ENDING at i — so the thigh direction is the KNEE joint's pitch (the hip
+           joint sits at the pelvis with a near-zero offset; the gait solver's ik2 writes the same
+           joints). Seated: knee -1.45 (thigh forward horizontal), ankle 0 (shin hangs vertical). */
+        for (int side = 0; side < 2; ++side) {
+            int jhip = side ? a->leg_r : a->leg_l;
+            int jknee = side ? a->knee_r : a->knee_l;
+            int jank = side ? a->ankle_r : a->ankle_l;
+            if (jhip >= 0) cast_joint_rotate(a->c, jhip, 0.0f, 0.0f);
+            if (jknee >= 0) cast_joint_rotate(a->c, jknee, 0.0f, -1.45f);
+            if (jank >= 0) cast_joint_rotate(a->c, jank, 0.0f, 0.0f);
+        }
     } else if (pose == P_CARRY) {
         /* BOTH ARMS FORWARD AND UNDER, hands toward the centreline: the cradle a carried dog (or any
            carried thing) rests in — chest support and hindquarter support, the dog's spine level. The
@@ -273,8 +297,14 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     (void)s;
     pose_finish(a, t);
     cast_apply_pose(a->c);
-    if (getenv("WU_DUMP_POSE"))
-        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d ap=%.3f/%.3f\n",
+    if (getenv("WU_DUMP_POSE")) {
+        float p9 = 0, p10 = 0, p12 = 0, p13 = 0;
+        cast_joint_rotation(a->c, a->leg_l, NULL, &p9);
+        cast_joint_rotation(a->c, a->knee_l, NULL, &p10);
+        cast_joint_rotation(a->c, a->leg_r, NULL, &p12);
+        cast_joint_rotation(a->c, a->knee_r, NULL, &p13);
+        fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d ap=%.3f/%.3f pitL=%.2f/%.2f pitR=%.2f/%.2f\n",
                 pose, t, a->arm_l, a->arm_r, a->spine, a->head, a->leg_l, a->knee_l, a->ankle_l, a->leg_r, a->knee_r, a->ankle_r,
-                (double)a->arm_pitch_l, (double)a->arm_pitch_r);
+                (double)a->arm_pitch_l, (double)a->arm_pitch_r, (double)p9, (double)p10, (double)p12, (double)p13);
+    }
 }

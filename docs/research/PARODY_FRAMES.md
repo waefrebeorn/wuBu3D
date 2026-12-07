@@ -209,3 +209,27 @@ still (the prop carries the beat). Measured traps worth sequestering:
   the front; thumb-over-front still does not read at insert scale (measured negative,
   unchanged). E1 framing now headline+portrait full, reward cropped at the bottom edge
   exactly as the ref crops its own lower text. Gate: paper .680, headline ink .070.
+
+**Addendum (same day, pose_a fix)**: E1 originally used `.post` (the post field) instead
+of `.pose_a`, so batches 6–8's poster shots actually ran STAND — the framing/gate numbers
+above are STAND numbers. With `.pose_a = P_HOLD` corrected, the raised blocky sleeve
+crosses the insert centre at every pitch tried (−0.55/−0.85/−1.30: paper .352–.487 vs
+.680 standing) — a measured tradeoff: the sleeve is too large for this insert. E1 stays
+STAND (gate .680/.070 restored); P_HOLD remains available for wider framings where the
+arm does not occlude the prop.
+
+## Batch 10 — dangling-boots seat (WIP, documented negative)
+
+Built toward B5's remaining delta (dangling, fur-cuff boots): `P_SIT` pose (90-90 seat),
+`sit_on` root raise + ledge box staging. Measured blockers, sequestered:
+- Shot field is `pose_a`, not `post` (E1/E2 silently ran STAND through batches 6–10 until
+  a dump print proved no pose=9 ever reached the pose function).
+- Drawn legs do not follow manual hip/knee pitches the way the gait solver's do: at
+  hip −1.45 and knee −1.45 (both sign conventions tried, dump-verified pitch values in
+  the joint array) the drawn legs stayed straight — the solver writes via ik2 +
+  `cast_apply_pose` in `film_gait.c`; manual-pitch leg posing needs the same path
+  investigated (likely a leg drive field like the arm drives, not yet found).
+- Fur-cuff boots not yet staged (cuff boxes at the sole FK points are the planned step
+  once the seat bends).
+E2 shot removed from the parody table until the seat bends; P_SIT/sit_on code stays
+dormant in-tree. B5 verdict unchanged (PARTIAL: legs-only crop ✓, planted not dangling).

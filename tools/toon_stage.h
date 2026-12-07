@@ -29,6 +29,7 @@ typedef struct {
     V3 prop_dog_pos;
     float prop_dog_yaw;
     int prop_kb_on;
+    float prop_sit_on;   /* ledge-seat raise (set in pre, read in post) */
     V3 prop_kb_pos;
     float prop_kb_yaw, prop_kb_tilt, prop_kb_press;
     float prop_uw;         /* underwater amount resolved this frame (shot field or WU_UW_TEST) */
