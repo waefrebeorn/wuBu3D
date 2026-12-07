@@ -4,6 +4,8 @@
 #include <string.h>
 
 #define AO_FAR 1e29f          /* the same "nothing here" the depth pass and the DOF test use */
+#define AO_TAU 6.2831853f
+#define AO_CH 3 /* RGB channels per pixel */
 #define AO_MAX_SAMPLES 256
 
 /* Deterministic per-pixel decorrelation. A counter would make the pass depend on the order pixels were
@@ -36,7 +38,7 @@ static void ao_table(void)
 {
     if (g_ao_tab_ready) return;
     for (int i = 0; i < AO_MAX_SAMPLES; ++i) {
-        float a = 6.2831853f * ao_vdc((uint32_t)i);
+        float a = AO_TAU * ao_vdc((uint32_t)i);
         g_ao_tab[i][0] = cosf(a);
         g_ao_tab[i][1] = sinf(a);
     }
@@ -62,8 +64,8 @@ float ao_pixel(const Frame *f, const Cam *cam, int x, int y, const AoParams *p)
     int i = y * f->w + x;
     if (!(f->zb[i] < AO_FAR)) return 1.0f;               /* background is open by definition, not by test */
 
-    V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
-    V3 nr = vnorm(v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]));
+    V3 wp = v3(f->gwp[i * AO_CH], f->gwp[i * AO_CH + 1], f->gwp[i * AO_CH + 2]);
+    V3 nr = vnorm(v3(f->gnrm[i * AO_CH], f->gnrm[i * AO_CH + 1], f->gnrm[i * AO_CH + 2]));
 #ifdef WU_AO_NO_NORMAL
     /* The negative control (`make aoctl`). Hemisphere around the VIEW direction instead of the surface
        normal: the geometry of an open floor is unchanged, but half the hemisphere now points into the
@@ -82,7 +84,7 @@ float ao_pixel(const Frame *f, const Cam *cam, int x, int y, const AoParams *p)
        corner estimate inside a few percent at 64 samples. */
     ao_table();
     float rot = (float)(ao_hash((uint32_t)x * 1973u ^ (uint32_t)y * 9277u) >> 8) * (1.0f / 16777216.0f);
-    float cr = cosf(6.2831853f * rot), sr = sinf(6.2831853f * rot);
+    float cr = cosf(AO_TAU * rot), sr = sinf(AO_TAU * rot);
     float bias = 0.01f * p->radius;
     int occluded = 0;
 
@@ -119,8 +121,8 @@ float ao_pixel(const Frame *f, const Cam *cam, int x, int y, const AoParams *p)
            pixels of an open plane came out below 1.000 (mean 0.9913) — one sample in 32. The plane test is
            exact on a plane: a point above the floor is in front of it at every distance, and a point behind
            a wall is behind it however far away it is. */
-        V3 bw = v3(f->gwp[j * 3], f->gwp[j * 3 + 1], f->gwp[j * 3 + 2]);
-        V3 bn = v3(f->gnrm[j * 3], f->gnrm[j * 3 + 1], f->gnrm[j * 3 + 2]);
+        V3 bw = v3(f->gwp[j * AO_CH], f->gwp[j * AO_CH + 1], f->gwp[j * AO_CH + 2]);
+        V3 bn = v3(f->gnrm[j * AO_CH], f->gnrm[j * AO_CH + 1], f->gnrm[j * AO_CH + 2]);
         float behind = -vdot(vsub(sp, bw), bn);
         if (behind > bias) occluded++;
     }
@@ -149,8 +151,8 @@ int ao_pass(Frame *f, const Cam *cam, const AoParams *p, AoStats *st)
             /* round-half-up, and m == 1.0f must leave the byte alone exactly: a truncating multiply would
                shave a level off every pixel of an open frame and the "1.0 = untouched" claim would be false */
             for (int k = 0; k < 3; ++k) {
-                float v = (float)f->rgb[i * 3 + k] * m + 0.5f;
-                f->rgb[i * 3 + k] = to8(v);
+                float v = (float)f->rgb[i * AO_CH + k] * m + 0.5f;
+                f->rgb[i * AO_CH + k] = to8(v);
             }
             applied++;
         }
