@@ -381,7 +381,7 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
             draw_mesh_deferred(fr, cam, sd < 0 ? &a->arm_mesh_l : &a->arm_mesh_r, m, 0);
             /* THE DIGITS ride the same arm matrix: knuckles at the mitt's end edge, curl solved against
                the set's grasp colliders (toon_grasp). No colliders registered = open hands. */
-            grasp_draw_hand(fr, cam, &a->finger_prox, &a->finger_dist, m, sd, a->s);
+            grasp_draw_hand(fr, cam, &a->finger_prox, &a->finger_dist, m, sd, a->s, a->grasp);
         }
     }
     {

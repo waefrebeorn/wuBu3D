@@ -112,14 +112,18 @@ static float digit_clearance(const GraspCollider *cols, int ncols, M4 handM, V3 
     return best;
 }
 
+static float hand_scale(M4 handM)
+{
+    float s = sqrtf(handM.m[0] * handM.m[0] + handM.m[4] * handM.m[4] + handM.m[8] * handM.m[8]);
+    return s > 0.01f ? s : 1.0f;
+}
+
 float grasp_solve_curl(const GraspCollider *cols, int ncols, M4 handM, V3 knuckle, float thumb_yaw,
                        float len_scale, float radius)
 {
     if (!cols || ncols <= 0) return 0.0f;
-    /* segment lengths enter through the draw matrices; the solve needs the same scale the hand draws at.
-       Recover it from handM's first column scale (arm matrices carry the actor scale there). */
-    float s = sqrtf(handM.m[0] * handM.m[0] + handM.m[4] * handM.m[4] + handM.m[8] * handM.m[8]);
-    if (!(s > 0.01f)) s = 1.0f;
+    /* segment lengths enter through the draw matrices; the solve needs the same scale the hand draws at */
+    float s = hand_scale(handM);
     const float maxc = GRASP_MAX_CURL;
     float cl0 = digit_clearance(cols, ncols, handM, knuckle, thumb_yaw, len_scale, s, radius, 0.0f);
     if (cl0 > 0.05f) return 0.0f;   /* nothing within reach: the hand stays open */
@@ -171,6 +175,33 @@ float grasp_solve_curl(const GraspCollider *cols, int ncols, M4 handM, V3 knuckl
     return 0.0f;
 }
 
+float grasp_solve_curl_pose(const GraspCollider *cols, int ncols, M4 handM, V3 knuckle, float thumb_yaw,
+                            float len_scale, float radius, float amount)
+{
+    /* the autograsp blend: pose intent toward amount*GRASP_POSE_CURL, stopped by the measured surface.
+       amount<=0 is the contact solver unchanged (every existing film). The final clearance check is the
+       guarantee: whatever branch arithmetic produced, a penetrating candidate falls back to the contact
+       curl, so intent can never push a finger through a prop. */
+    float amt = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
+    float want = amt * GRASP_POSE_CURL;
+    if (amt <= 0.001f) return grasp_solve_curl(cols, ncols, handM, knuckle, thumb_yaw, len_scale, radius);
+    if (!cols || ncols <= 0) return want;
+    float s = hand_scale(handM);
+    float cl0 = digit_clearance(cols, ncols, handM, knuckle, thumb_yaw, len_scale, s, radius, 0.0f);
+    if (cl0 > 0.05f) return want;    /* free air: the pose curls, nothing to feel */
+    float ccon = grasp_solve_curl(cols, ncols, handM, knuckle, thumb_yaw, len_scale, radius);
+    float clq = digit_clearance(cols, ncols, handM, knuckle, thumb_yaw, len_scale, s, radius, GRASP_MAX_CURL * 0.3f);
+    float cand;
+    if (clq < cl0)                    /* wrapping: stop at first contact, never past it */
+        cand = ccon > 0.0f ? (want < ccon ? want : ccon) : want;
+    else                              /* resting: never below the smallest feasible curl */
+        cand = want > ccon ? want : ccon;
+    if (cand > GRASP_MAX_CURL) cand = GRASP_MAX_CURL;
+    if (digit_clearance(cols, ncols, handM, knuckle, thumb_yaw, len_scale, s, radius, cand) < -0.0015f)
+        cand = ccon;
+    return cand;
+}
+
 /* ------------------------------------------------------------------ meshes + draw */
 
 void grasp_build_segments(Mesh *prox, Mesh *dist, float s, uint8_t r, uint8_t g, uint8_t b)
@@ -183,11 +214,18 @@ void grasp_build_segments(Mesh *prox, Mesh *dist, float s, uint8_t r, uint8_t g,
             0.004f * s, 5, r, g, b);
 }
 
-void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4 handM, int sd, float s)
+void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4 handM, int sd, float s,
+                     float intent)
 {
     static int no_grasp = -1, dbg = -1;
+    static float pose_env = -1.0f;
     if (no_grasp < 0) no_grasp = getenv("WU_NO_GRASP") ? 1 : 0;
     if (dbg < 0) dbg = getenv("WU_GRASP_DEBUG") ? 1 : 0;
+    if (pose_env < 0.0f) {
+        const char *e = getenv("WU_GRASP_POSE");
+        pose_env = e ? strtof(e, NULL) : -1.0f;
+    }
+    float amt = pose_env >= 0.0f ? pose_env : intent;
     /* knuckle line at the mitt's end edge: mitt centre y -(0.4992+0.070) with half-height 0.082 puts its
        end edge at -0.6512 (x s); knuckles sit just inside it so the digits grow out of the mitt, not
        off a separate palm that would read as a second hand. */
@@ -206,14 +244,16 @@ void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4
             ls = 0.85f;
         }
         float curl = 0.0f;
-        if (!no_grasp && g_ncols > 0) {
+        if (!no_grasp) {
             V3 wk = m4_point(handM, kn);
             float near = 1e30f;
             for (int k = 0; k < g_ncols; ++k) {
                 float dd = grasp_sdf(&g_cols[k], wk);
                 if (dd < near) near = dd;
             }
-            if (near < 0.45f)
+            if (amt > 0.001f)
+                curl = grasp_solve_curl_pose(g_cols, g_ncols, handM, kn, yaw, ls, 0.0135f * s, amt);
+            else if (g_ncols > 0 && near < 0.45f)
                 curl = grasp_solve_curl(g_cols, g_ncols, handM, kn, yaw, ls, 0.0135f * s);
         }
         curls[d] = curl;

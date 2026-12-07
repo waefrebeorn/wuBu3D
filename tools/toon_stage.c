@@ -158,6 +158,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
                 toon_actor_gait_phase(x->A, gait_cycle() * u);
                 toon_actor_gait_rate(x->A, sp);   /* clip rate follows the mark, so the planted foot stays planted on screen */
             }
+            x->A->grasp = sh->grasp;
             toon_actor_pose(x->A, pose_a, t, x->envA, motion, sp);
             if (toon_actor_gait_on(x->A)) {
                 /* the planted-foot solver lowered the body; the mark has to follow or he sinks into the ground */
@@ -167,6 +168,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
                             (double)toon_actor_gait_drop(x->A), pose_a);
             }
         }
+        x->B->grasp = sh->grasp;
         toon_actor_pose(x->B, sh->pose_b, t, x->envB, motion, 0.0f);
         if (getenv("WU_ACTOR_DEBUG")) {
             const Mesh *mm = cast_mesh(x->A->c);

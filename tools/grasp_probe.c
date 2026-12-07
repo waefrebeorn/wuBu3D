@@ -82,6 +82,31 @@ static int run_check(void)
                ok ? "ok" : "FAIL");
         if (!ok) ++fails;
     }
+    /* pose-intent cases (grasp_solve_curl_pose): free air curls to the intent; a wrap stops at the contact
+       boundary the plain solver measured; a loose intent stays loose; a resting intent never penetrates */
+    {
+        float want_free = 0.7f * GRASP_POSE_CURL;
+        float pf = grasp_solve_curl_pose(&cases[0].col, 1, hand, kn, 0.0f, 1.0f, radius, 0.7f);
+        int okf = fabsf(pf - want_free) <= 0.04f;
+        printf("%-26s intent 0.7 curl %.3f %s\n", "pose free air", (double)pf, okf ? "ok" : "FAIL");
+        if (!okf) ++fails;
+        float ccon = grasp_solve_curl(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, radius);
+        float pw = grasp_solve_curl_pose(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, radius, 1.0f);
+        float clw = probe_clearance(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, 1.0f, radius, pw);
+        int okw = pw <= ccon + 0.01f && clw >= -0.0015f;
+        printf("%-26s curl %.3f (contact %.3f) cl %+.4f %s\n", "pose wrap stops", (double)pw, (double)ccon,
+               (double)clw, okw ? "ok" : "FAIL");
+        if (!okw) ++fails;
+        float pl = grasp_solve_curl_pose(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, radius, 0.09f);
+        int okl = pl <= 0.15f && pl > 0.05f;
+        printf("%-26s curl %.3f %s\n", "pose loose hold", (double)pl, okl ? "ok" : "FAIL");
+        if (!okl) ++fails;
+        float pr = grasp_solve_curl_pose(&cases[1].col, 1, hand, kn, 0.0f, 1.0f, radius, 0.5f);
+        float clr = probe_clearance(&cases[1].col, 1, hand, kn, 0.0f, 1.0f, 1.0f, radius, pr);
+        int okr = pr >= 0.20f && clr >= -0.0015f;
+        printf("%-26s curl %.3f cl %+.4f %s\n", "pose rest intent", (double)pr, (double)clr, okr ? "ok" : "FAIL");
+        if (!okr) ++fails;
+    }
     /* negative control: the same sphere case with the hand lifted clear must relax to zero */
     M4 lifted = m4_trs(v3(0, 1.6f, 0), 0.0f, 1.0f);
     float c2 = grasp_solve_curl(&cases[1].col, 1, lifted, kn, 0.0f, 1.0f, radius);
@@ -161,7 +186,7 @@ static int run_render(void)
         M4 handM = m4_mul(m4_trs(v3(px[i], top_y[i] + 0.045f + 0.412f, pz[i]), 0.0f, 1.0f), m4_rotx(-0.85f));
         draw_mesh_deferred(&f, &cam, &sleeve, handM, 0);
         draw_mesh_deferred(&f, &cam, &mitt, handM, 0);
-        grasp_draw_hand(&f, &cam, &prox, &dist, handM, 1, 1.0f);
+        grasp_draw_hand(&f, &cam, &prox, &dist, handM, 1, 1.0f, 0.0f);
         film_finish_frame(&f, &req);
         char path[64];
         snprintf(path, sizeof path, "grasp_%d.ppm", i);

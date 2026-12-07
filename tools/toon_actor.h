@@ -19,6 +19,7 @@ typedef struct {
     Mesh      lid;        /* one eyelid, authored at the eye's centre and squashed to blink; drawn twice */
     Mesh      hull;       /* world-space copy of the posed body, extruded by ink_hull for the outline */
     float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */
+    float     grasp;      /* pose grasp amount 0..1 from the shot record: intent curl, contact-clamped at draw */
     float     blink_phase;
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */

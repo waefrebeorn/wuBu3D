@@ -59,8 +59,20 @@ void grasp_build_segments(Mesh *prox, Mesh *dist, float s, uint8_t r, uint8_t g,
 float grasp_solve_curl(const GraspCollider *cols, int ncols, M4 handM, V3 knuckle, float thumb_yaw,
                        float len_scale, float radius);
 
+/* Pose-driven variant (the autograsp blend: open->closed by amount, stopped by the surface). amount<=0
+   defers to the contact solver above; amount>0 curls toward amount*GRASP_POSE_CURL but never past the
+   contact boundary the solver measured — wrapping stops at first contact, resting stops at the smallest
+   feasible curl, and a final clearance check falls the answer back to the contact curl if the intent
+   would penetrate. Free air curls to the intent, which is how a hand holds something staging put there
+   without a registered collider. */
+#define GRASP_POSE_CURL 1.15f
+float grasp_solve_curl_pose(const GraspCollider *cols, int ncols, M4 handM, V3 knuckle, float thumb_yaw,
+                            float len_scale, float radius, float amount);
+
 /* Draw one hand's five digits under the arm matrix handM (side sd: -1 left, +1 right), solving each
-   digit's curl against the registry. Knuckle positions are arm-local at actor scale s. */
-void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4 handM, int sd, float s);
+   digit's curl against the registry with the pose intent amount (0..1; WU_GRASP_POSE overrides when set).
+   Knuckle positions are arm-local at actor scale s. */
+void grasp_draw_hand(Frame *fr, Cam *cam, const Mesh *prox, const Mesh *dist, M4 handM, int sd, float s,
+                     float intent);
 
 #endif /* TOON_GRASP_H */

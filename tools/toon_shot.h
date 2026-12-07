@@ -49,6 +49,9 @@ typedef struct {
                                         ("He turned his head about an inch") had no way to happen. 0 = no turn.
                                         LAST, because the emitter writes bus_x, bus_z, ayaw1 in that order and a
                                         positional initialiser follows the declaration, not the comment. */
+    float grasp;                     /* POSE GRASP AMOUNT 0..1: intent curl for both hands, clamped at contact
+                                        by toon_grasp (the fingers feel the prop and stop). 0 = contact-driven
+                                        only (open hands that conform when they touch). WU_GRASP_POSE overrides. */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
