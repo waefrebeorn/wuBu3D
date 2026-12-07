@@ -339,6 +339,38 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
 | Fragmented intro captions completing across cuts ("I'M MARIO I'M" / "THE PLUMBER") | §J–§M caption family | **open** (strengthened): white uppercase bold variant; sentences deliberately split mid-phrase across the cut |
 | Ending on the empty arena (pairing blasted into the portal, set holds alone) | §K recede-to-speck ending | grammar note: the set-as-final-image variant — characters exit, arena holds |
 
+## P. Angel sister / demon brother reversal — @_robloxstories 2130030082206953506 (2026-12-07, user-supplied)
+
+"My Sister Was Born an Angel, But I Was Born a Demon 😈🪽" — 116.4 s vertical (720×1280, 30 fps,
+3493 frames). No watermark in frames; bottom-centre captions white with yellow keyword highlight
+throughout. Story: same-night births, Celeste (blonde ponytail, white/blue, gold halo, pale wings,
+lantern) adored; narrator (black hair/hoodie/chain, black wings) blamed for the age-eight bakery fire
+("THE DEMON DID IT" as he pulls the baker out), exiled to a stone tower over the wall, taught by a
+grey-bun older woman that wings show what is inside. Sun Mirror ceremony in a church is set up to
+reveal true wings; curtains catch fire mid-ceremony; the "demon" walks through fire carrying out
+children, then Celeste herself; final captions invert the premise ("EVERYONE LOOKED AT… THE LIGHT…
+HE IS… ME"). Devices worth stealing: wing-colour coding as identity (white/blue vs black; children
+in pink/green/blue), babies already winged in cradles, fire as the moral lighting pivot (moonlight
+exile → daylight adoration → fire danger → blinding mirror light), inserts doing narrative work
+(single black wing on ground, burning white wings close-up, lantern, chained wings at the moonlit
+window), crowd-of-winged-townspeople staging (square + church congregation), rear-view walk down the
+aisle to the glowing mirror as the finale shot. Intake: cache/scratch/intake/robloxstories_2130030082206953506/.
+
+## Q. Mouth-forbidden town, Part 2 — @lucy_4343 2130052402023653770 (2026-12-07, user-supplied)
+
+"In This Town, Opening Your Mouth Is Strictly Forbidden - Part 2" — 48.9 s vertical (608×1080, 30 fps,
+1467 frames). Persistent red "PART 2" pill top-centre; bottom captions white/black-outline with the
+key word in caps. Serialised horror: the Listener (red fiery humanoid → wall crack → spider form →
+mouth-covered tentacle limb) hunts the sound of an open mouth; dad breaks the rule to help a fallen
+boy, monster turns away from both ("somehow it never GOT HIM"); townsfolk see only the monster,
+protest with torches and SILENCE KEEPS US SAFE signs; dad is tied to the plaza statue so he cannot
+close his mouth, mouth re-covered by the purple-fedora antagonist; cliffhanger insert: a grey limb
+covered in small red mouths ("Every mouth on its BODY"). Devices: form-shifting monster across shots
+(same creature, four silhouettes), taped-mouth close-up as reaction grammar, statue-punishment wide
+shot (ropes around torso, crowd ring, narrator boy's back-view watching), sign-legible crowd insert,
+extreme limb close-up as part-break cliffhanger, day→dusk→torch-night lighting descent. Intake:
+cache/scratch/intake/lucy_4343_2130052402023653770/.
+
 ## O. Known gate state (2026-12-07)
 
 - `street_gate` FIXED this sweep: (1) bus counts failed (3569 px painted,

@@ -9,3 +9,4 @@ l_x l_y                        # two VM bindings for different fields; the shape
 l_rot l_scale                  # same: rungs of the same binding table, not shared logic
 main main                      # wu3d (engine demo) and wu3d_host (ABI+Wua) are separate binaries; neither links both
 tex_quad tex_quad_emit          # same quad, two modes: one writes depth+colour, the other emits additively into the glow buffer
+film_event_set_pos film_event_get_pos   # getter and its setter for the event position slot; identical token sets, opposite directions
