@@ -212,7 +212,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_uv(f, cam, &s->wall_tex, side, v3(1, 0, 0), glass, 0, 0, 0, dep * u4, h * u4);
         V3 lid[4] = { v3(x - wdt / 2, h, z + dep / 2), v3(x + wdt / 2, h, z + dep / 2),
                       v3(x + wdt / 2, h, z - dep / 2), v3(x - wdt / 2, h, z - dep / 2) };
-        tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ 0.22f, 0.24f, 0.28f }, 0, 0, 0, wdt * u4, dep * u4);
+        tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ CITY_ROOF_R, CITY_ROOF_G, CITY_ROOF_B }, 0, 0, 0, wdt * u4, dep * u4);
     }
 
     /* THE ENDS OF THE STREET. Closing the far side and the near side still left the two ends open, so a lens looking
@@ -242,7 +242,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 }
             }
             V3 lid[4] = { v3(ex, h, z0), v3(ex, h, z0 + w), v3(ex - nx * 4.0f, h, z0 + w), v3(ex - nx * 4.0f, h, z0) };
-            tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ 0.22f, 0.24f, 0.28f }, 0, 0, 0, w * u4, 1.0f);
+            tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ CITY_ROOF_R, CITY_ROOF_G, CITY_ROOF_B }, 0, 0, 0, w * u4, 1.0f);
         }
     }
     }

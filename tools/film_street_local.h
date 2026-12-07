@@ -16,6 +16,9 @@
 #define FS_BED_TEX_U        2.2f    /* ballast texture repeat across a tile */
 #define FS_BED_TEX_V        1.2f    /* ballast texture repeat along a tile */
 #define FS_SLEEPER_N        26      /* sleepers under the rails */
+#define CITY_ROOF_R         0.22f   /* shared roof-lid tint (terrace + end blocks) */
+#define CITY_ROOF_G         0.24f
+#define CITY_ROOF_B         0.28f
 #define FS_SLEEPER_X0       -9.0f   /* first sleeper centre x */
 #define FS_SLEEPER_STEP     0.72f   /* sleeper spacing */
 #define FS_SLEEPER_Y        0.07f   /* sleeper centre height */
