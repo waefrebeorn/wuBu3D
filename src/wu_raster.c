@@ -56,64 +56,50 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     int pkx = 0, pky = 0;
     const int have_pk = wu_pick_xy(&pkx, &pky);   /* resolved once per triangle: the pick point cannot move mid-triangle */
-    /* INCREMENTAL EDGES: w0 and w1 are affine in (px, py), so the step along a row is a constant — two adds per pixel
-       instead of two multiplies, two subtracts and a multiply by inv. Each row is SEEDED with the original expression
-       at x0, so the first pixel of every row is bit-identical to the old code; only the drift accumulated along a row
-       (a few ULP over at most a few hundred pixels) can differ, and the image hash says whether it did. */
-    /* ROW-INVARIANT TERMS HOISTED. (cy - py), (by - py) and (ay - py) do not change across a row, so they are computed
-       once per row instead of once per pixel: four subtractions per pixel become none. Unlike incremental
-       accumulation this is BIT-EXACT — the same values are multiplied in the same order, so the product rounds
-       identically. The incremental version was tried first and changed the image (hash 4b769e29 -> ca499b66, with
-       coverage intact); a gate that demands max channel diff 0 rules it out, and the queue's gate is the right one. */
+    /* The first INCREMENTAL EDGES comment below was the original (rejected-then) description; the stepping at the
+       loop is that design, accepted deliberately with raster_tri. Row-invariant terms are hoisted per row. */
+    /* BLOCKED EDGE STEPPING, as in raster_tri (accepted-change; see there): seed per row, step per pixel. */
+    const float eps = RASTER_EDGE_EPS;
     for (int y = y0; y <= y1; ++y) {
         const float py = (float)y + 0.5f;
         const float kc = cy - py, kb = by - py, ka = ay - py;
+        const float px0 = (float)x0 + 0.5f;
+        float w0 = ((bx - px0) * kc - (cx - px0) * kb) * inv;
+        float w1 = ((cx - px0) * ka - (ax - px0) * kc) * inv;
+        float w2 = ((ax - px0) * kb - (bx - px0) * ka) * inv;   /* computed, not subtracted: see raster_tri */
+        const float dw0 = (kb - kc) * inv, dw1 = (kc - ka) * inv, dw2 = (ka - kb) * inv;
         for (int x = x0; x <= x1; ++x) {
-            const float px = (float)x + 0.5f;
-            float w0 = ((bx - px) * kc - (cx - px) * kb) * inv;
-            float w1 = ((cx - px) * ka - (ax - px) * kc) * inv;
-            /* w2 IS COMPUTED, NOT SUBTRACTED. It used to be 1 - w0 - w1, which is the complement rather than the edge
-               function: roundoff lands it a hair negative on pixels that are genuinely inside, and the neighbouring
-               triangle rounds the other way, so both reject the same pixel and a one-pixel crack opens between adjacent
-               quads. Through that crack the surface BEHIND shows -- on the character that was a column of torso colour
-               between two sleeve pixels, and through the head it read as the shirt being transparent. Same formula as the
-               other two weights, plus a tolerance of 1e-6 so a shared edge is covered once from both sides instead of
-               falling between them. */
-            float w2 = ((ax - px) * kb - (bx - px) * ka) * inv;
-            float eps = RASTER_EDGE_EPS;   /* sub-pixel: at 540 px wide this is ~0.2 px of overlap, invisibly small, but it covers the
-                                     dashed 1-px crack that a bit-exact `>= 0` leaves along every near-vertical shared edge --
-                                     the dashes are the rows where the two adjacent quads round the edge the same way. */
-            if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
-            float iz = w0 * iza + w1 * izb + w2 * izc;
-            if (iz <= 0.0f) continue;
-            /* ONE DIVISION PER PIXEL, replaced by an approximate reciprocal + one Newton step. divss costs ~11-13
-               cycles and is not pipelined; rcpss is 4 and the step brings it back to within an ulp of the same value.
-               At 518k pixels a frame this is the raster's single most repeated expensive instruction. */
-            float z = wu_rcp(iz);
-            int i = y * f->w + x;
-            if (z >= f->zb[i]) continue;
-            f->zb[i] = z;
-            if (have_pk && x == pkx && y == pky)
-                fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
-                        col[0], col[1], col[2], (double)z,
-                        (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
-                        (double)((wa.z + wb.z + wc.z) / 3.0f));
-            if (f->nbuf) { f->nbuf[i * RASTER_CH] = nrm.x; f->nbuf[i * RASTER_CH + 1] = nrm.y; f->nbuf[i * RASTER_CH + 2] = nrm.z; }
-
-            float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
-            V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
-                       pw * wa.z + qw * wb.z + rw * wc.z);
-            if (flat) {                     /* signs and captions: no lighting term at all */
-                f->rgb[i * RASTER_CH] = col[0];
-                f->rgb[i * RASTER_CH + 1] = col[1];
-                f->rgb[i * RASTER_CH + 2] = col[2];
-                continue;
+            if (w0 >= -eps && w1 >= -eps && w2 >= -eps) {
+                float iz = w0 * iza + w1 * izb + w2 * izc;
+                if (iz > 0.0f) {
+                    float z = wu_rcp(iz);
+                    int i = y * f->w + x;
+                    if (z < f->zb[i]) {
+                        f->zb[i] = z;
+                        if (have_pk && x == pkx && y == pky)
+                            fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
+                                    col[0], col[1], col[2], (double)z,
+                                    (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
+                                    (double)((wa.z + wb.z + wc.z) / 3.0f));
+                        if (f->nbuf) { f->nbuf[i * RASTER_CH] = nrm.x; f->nbuf[i * RASTER_CH + 1] = nrm.y; f->nbuf[i * RASTER_CH + 2] = nrm.z; }
+                        float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
+                        V3 wp = v3(pw * wa.x + qw * wb.x + rw * wc.x, pw * wa.y + qw * wb.y + rw * wc.y,
+                                   pw * wa.z + qw * wb.z + rw * wc.z);
+                        if (flat) {                     /* signs and captions: no lighting term at all */
+                            f->rgb[i * RASTER_CH] = col[0];
+                            f->rgb[i * RASTER_CH + 1] = col[1];
+                            f->rgb[i * RASTER_CH + 2] = col[2];
+                        } else {
+                            float o[3];
+                            shade_pixel(f, cam, wp, nrm, col, z, o);
+                            f->rgb[i * RASTER_CH] = to8(o[0]);
+                            f->rgb[i * RASTER_CH + 1] = to8(o[1]);
+                            f->rgb[i * RASTER_CH + 2] = to8(o[2]);
+                        }
+                    }
+                }
             }
-            float o[3];
-            shade_pixel(f, cam, wp, nrm, col, z, o);
-            f->rgb[i * RASTER_CH] = to8(o[0]);
-            f->rgb[i * RASTER_CH + 1] = to8(o[1]);
-            f->rgb[i * RASTER_CH + 2] = to8(o[2]);
+            w0 += dw0; w1 += dw1; w2 += dw2;
         }
     }
 }
