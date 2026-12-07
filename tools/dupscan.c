@@ -13,8 +13,9 @@
 
 #define MAXF 512
 #define MAXFN 8192
+#define DS_NAME_W 96 /* identifier width: record field and scanner scratch */
 
-typedef struct { char file[64]; char name[96]; unsigned long long hash; int line; size_t tok; } Fn;
+typedef struct { char file[64]; char name[DS_NAME_W]; unsigned long long hash; int line; size_t tok; } Fn;
 static Fn *fns; static int nfns, cap;
 
 static void add(const char *file, const char *name, unsigned long long h, int line, size_t tok)
@@ -83,7 +84,7 @@ static void scan_file(const char *path, const char *label)
         if (prev <= 0) continue;
         if (!(ident((unsigned char)t[prev]) || t[prev] == '*' || t[prev] == ']')) continue;
         /* exclude control flow: if/while/for/switch/do */
-        char nm[96]; memcpy(nm, t + ns, (size_t)nl); nm[nl] = 0;
+        char nm[DS_NAME_W]; memcpy(nm, t + ns, (size_t)nl); nm[nl] = 0;
         if (!strcmp(nm, "if") || !strcmp(nm, "while") || !strcmp(nm, "for") || !strcmp(nm, "switch") || !strcmp(nm, "sizeof")) continue;
 
         /* body: to the matching close brace */
