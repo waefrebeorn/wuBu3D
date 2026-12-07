@@ -23,6 +23,11 @@
 #include <string.h>
 #include <stdint.h>
 
+/* y4m chroma tags as integers: token match and plane sizing must agree. */
+#define WR_C420 420
+#define WR_C422 422
+#define WR_C444 444
+
 static uint64_t fnv1a(const uint8_t *p, size_t n)
 {
     uint64_t h = 1469598103934665603ull;
@@ -82,16 +87,16 @@ int main(int argc, char **argv)
        separately: the first version folded both into one divisor and sized a 420 stream at half, so every frame after
        the first was read offset by half a frame. Absent tag means 420, per the y4m header spec. Chroma plane sizes
        assume even dimensions, which 422/420 streams require anyway. */
-    int chroma = 420;
+    int chroma = WR_C420;
     char *save = NULL;
     for (char *tok = strtok_r(line, " \n", &save); tok; tok = strtok_r(NULL, " \n", &save)) {
         if (tok[0] != 'C') continue;
-        if (!strncmp(tok, "C444", 4)) chroma = 444;
-        else if (!strncmp(tok, "C422", 4)) chroma = 422;
-        else if (!strncmp(tok, "C420", 4)) chroma = 420;
+        if (!strncmp(tok, "C444", sizeof "C444" - 1)) chroma = WR_C444;
+        else if (!strncmp(tok, "C422", sizeof "C422" - 1)) chroma = WR_C422;
+        else if (!strncmp(tok, "C420", sizeof "C420" - 1)) chroma = WR_C420;
     }
     size_t ysz = (size_t)w * h;
-    size_t csz = (chroma == 444) ? ysz : (chroma == 422) ? ysz / 2 : ysz / 4;
+    size_t csz = (chroma == WR_C444) ? ysz : (chroma == WR_C422) ? ysz / 2 : ysz / 4;
     size_t fsz = ysz + 2 * csz;
 
     int compare = argc > 2;
