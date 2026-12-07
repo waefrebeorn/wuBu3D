@@ -1,6 +1,10 @@
 /* wu_particles implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_particles.h"
+
+/* Composite constants (values unchanged). */
+#define PS_CH    3
+#define PS_CHMAX 255.0f
 #include "wu_num.h"
 
 int ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed)
@@ -157,12 +161,12 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
                 float lit = ps->light_scale > 0.0f ? ps_lit(f, q->pos) * ps->light_scale : 1.0f;
                 if (lit > 1.0f) lit = 1.0f;
                 lit *= cov;
-                for (int c = 0; c < 3; ++c) {
-                    float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * 255.0f * lit;
-                    float dst = (float)f->rgb[idx * 3 + c];
+                for (int c = 0; c < PS_CH; ++c) {
+                    float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * PS_CHMAX * lit;
+                    float dst = (float)f->rgb[idx * PS_CH + c];
                     float out = ps->additive ? dst + src * col[3]                       /* scattering adds */
                                              : dst * (1.0f - col[3]) + src * col[3];    /* smoke occludes */
-                    f->rgb[idx * 3 + c] = (uint8_t)(clampf(out, 0.0f, 255.0f) + 0.5f);
+                    f->rgb[idx * PS_CH + c] = (uint8_t)(clampf(out, 0.0f, PS_CHMAX) + 0.5f);
                 }
                 painted++;
             }
