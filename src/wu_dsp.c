@@ -1,12 +1,16 @@
 /* wu_dsp — see wu_dsp.h. Design reference: waefrebeorn/big-mac (Big Mac DAW), reimplemented in this engine's shape. */
 #include "wu_dsp.h"
 
+/* DSP constants (values unchanged). */
+#define DSP_TAU         6.28318531f
+#define DSP_SR_DEFAULT  48000.0f /* fallback sample rate when sr <= 0 is passed */
+
 /* ---------------------------------------------------------------- oscillator */
 
 void osc_init(Osc *o, float sr, float freq, uint32_t seed)
 {
     if (!o) return;
-    o->sr = sr > 0.0f ? sr : 48000.0f;
+    o->sr = sr > 0.0f ? sr : DSP_SR_DEFAULT;
     o->freq = freq;
     o->phase = 0.0f;
     o->rng = seed ? seed : 0x9e3779b9u;      /* never zero: a zero state in an xorshift stays zero forever */
@@ -29,7 +33,7 @@ float osc_next(Osc *o, int wave)
     if (!o) return 0.0f;
     float v;
     switch (wave) {
-    case WU_WAVE_SINE:   v = sinf(6.28318531f * o->phase); break;
+    case WU_WAVE_SINE:   v = sinf(DSP_TAU * o->phase); break;
     case WU_WAVE_SAW:    v = 2.0f * o->phase - 1.0f; break;
     case WU_WAVE_SQUARE: v = o->phase < 0.5f ? 1.0f : -1.0f; break;
     case WU_WAVE_TRI:    v = o->phase < 0.5f ? (4.0f * o->phase - 1.0f) : (3.0f - 4.0f * o->phase); break;
@@ -54,7 +58,7 @@ static float pole_coef(float seconds, float sr)
 void adsr_init(Adsr *e, float sr)
 {
     if (!e) return;
-    e->sr = sr > 0.0f ? sr : 48000.0f;
+    e->sr = sr > 0.0f ? sr : DSP_SR_DEFAULT;
     e->a = 0.005f; e->d = 0.10f; e->s = 0.7f; e->r = 0.20f;
     e->level = 0.0f;
     e->target = 0.0f;
@@ -136,7 +140,7 @@ float adsr_next(Adsr *e)
 void biquad_init(Biquad *f, float sr)
 {
     if (!f) return;
-    f->sr = sr > 0.0f ? sr : 48000.0f;
+    f->sr = sr > 0.0f ? sr : DSP_SR_DEFAULT;
     f->b0 = 1.0f; f->b1 = 0.0f; f->b2 = 0.0f; f->a1 = 0.0f; f->a2 = 0.0f;
     f->x1 = f->x2 = f->y1 = f->y2 = 0.0f;
     f->type = WU_FILT_LP;
@@ -153,26 +157,27 @@ void biquad_set(Biquad *f, int type, float freq, float q)
     if (freq < 10.0f) freq = 10.0f;
     if (freq > sr * 0.48f) freq = sr * 0.48f;       /* stay below Nyquist; above it the bilinear warp breaks down */
     if (q < 0.05f) q = 0.05f;
-    float w0 = 6.28318531f * freq / sr;
+    float w0 = DSP_TAU * freq / sr;
     float cw = cosf(w0), sw = sinf(w0);
     float alpha = sw / (2.0f * q);
     float a0, b0, b1, b2, a1, a2;
+    float a1v = -2.0f * cw;   /* shared denominator tap (and notch b1) */
     switch (type) {
     case WU_FILT_HP:
         b0 = (1.0f + cw) * 0.5f; b1 = -(1.0f + cw); b2 = (1.0f + cw) * 0.5f;
-        a0 = 1.0f + alpha; a1 = -2.0f * cw; a2 = 1.0f - alpha;
+        a0 = 1.0f + alpha; a1 = a1v; a2 = 1.0f - alpha;
         break;
     case WU_FILT_BP:
         b0 = alpha; b1 = 0.0f; b2 = -alpha;
-        a0 = 1.0f + alpha; a1 = -2.0f * cw; a2 = 1.0f - alpha;
+        a0 = 1.0f + alpha; a1 = a1v; a2 = 1.0f - alpha;
         break;
     case WU_FILT_NOTCH:
-        b0 = 1.0f; b1 = -2.0f * cw; b2 = 1.0f;
-        a0 = 1.0f + alpha; a1 = -2.0f * cw; a2 = 1.0f - alpha;
+        b0 = 1.0f; b1 = a1v; b2 = 1.0f;
+        a0 = 1.0f + alpha; a1 = a1v; a2 = 1.0f - alpha;
         break;
     default:                                        /* lowpass */
         b0 = (1.0f - cw) * 0.5f; b1 = 1.0f - cw; b2 = (1.0f - cw) * 0.5f;
-        a0 = 1.0f + alpha; a1 = -2.0f * cw; a2 = 1.0f - alpha;
+        a0 = 1.0f + alpha; a1 = a1v; a2 = 1.0f - alpha;
         break;
     }
     float inv = 1.0f / a0;
@@ -196,7 +201,7 @@ float biquad_mag_at(const Biquad *f, float hz)
 {
     if (!f) return 0.0f;
     /* evaluate H(z) on the unit circle at the bin nearest hz: |b0 + b1 z^-1 + b2 z^-2| / |1 + a1 z^-1 + a2 z^-2| */
-    float w = 6.28318531f * hz / f->sr;
+    float w = DSP_TAU * hz / f->sr;
     float c1 = cosf(w), s1 = -sinf(w);          /* z^-1 */
     float c2 = cosf(2.0f * w), s2 = -sinf(2.0f * w);
     float nr = f->b0 + f->b1 * c1 + f->b2 * c2;
@@ -213,7 +218,7 @@ float biquad_mag_at(const Biquad *f, float hz)
 void limiter_init(Limiter *l, float sr, float thr)
 {
     if (!l) return;
-    l->sr = sr > 0.0f ? sr : 48000.0f;
+    l->sr = sr > 0.0f ? sr : DSP_SR_DEFAULT;
     l->thr = thr > 0.0f ? (thr > 1.0f ? 1.0f : thr) : 0.9f;
     l->env = 0.0f;
     l->atk_coef = pole_coef(0.0005f, l->sr);      /* half a millisecond: fast enough to catch a transient */
