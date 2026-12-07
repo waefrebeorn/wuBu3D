@@ -24,6 +24,13 @@
 #define WU_RIM_DIVFREE 0
 #endif
 
+/* Shade constants (values unchanged): the fog exp table's size/scale/range (init and
+   lookup must agree or the fog curve shifts) and the 0..255 channel maximum. */
+#define SHADE_EXP_N      256     /* exp LUT intervals (257 entries over [0,8]) */
+#define SHADE_EXP_SCALE  32.0f   /* LUT entries per unit t */
+#define SHADE_EXP_RANGE  8.0f    /* LUT covers t in [0, SHADE_EXP_RANGE] */
+#define SHADE_CHMAX      255.0f  /* 8-bit channel maximum (rim/fog/hdr scale) */
+
 /* Does a fogged pixel run the inline exp core, or call the public entry twice (the pre-item-12 shape)? The shipped
    build is 1; 0 is the suite's negative control, because a gate about what the hot path skips has to be able to
    fail — a build with the old fog block must report the old counts. */
@@ -49,7 +56,7 @@
 /* exp(-t) for fog, from a 257-entry table over [0,8]. expf costs ~30 cycles and the shade pass calls
    it twice per pixel; the table costs two loads and a lerp. Error under 1e-4, and because both pipelines
    use this one function the A/B check still demands a bit-identical image. */
-float g_exp_lut[257];
+float g_exp_lut[SHADE_EXP_N + 1];
 int g_exp_lut_ready;
 
 /* noinline + cold: this runs once per process, and inlined into shade_pixel it put a 257-iteration expf loop
@@ -58,7 +65,7 @@ int g_exp_lut_ready;
 __attribute__((noinline, cold)) void exp_lut_init(void)
 {
     if (g_exp_lut_ready) return;
-    for (int i = 0; i <= 256; ++i) g_exp_lut[i] = expf(-(float)i / 32.0f);
+    for (int i = 0; i <= SHADE_EXP_N; ++i) g_exp_lut[i] = expf(-(float)i / SHADE_EXP_SCALE);
     g_exp_lut_ready = 1;
 }
 
@@ -73,8 +80,8 @@ static inline float exp_neg_core(float t)
 {
     if (g_shade_count) g_shade_ops[SHADE_OP_FOG_CORE]++;
     if (t <= 0.0f) return 1.0f;
-    if (t >= 8.0f) return g_exp_lut[256];
-    float f = t * 32.0f;
+    if (t >= SHADE_EXP_RANGE) return g_exp_lut[SHADE_EXP_N];
+    float f = t * SHADE_EXP_SCALE;
     int i = (int)f;
     float u = f - (float)i;
     return g_exp_lut[i] + (g_exp_lut[i + 1] - g_exp_lut[i]) * u;
@@ -440,9 +447,9 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 #else
     (void)vd;
 #endif
-    float r = col[0] * sr + 255.0f * rim;
-    float g = col[1] * sg + 255.0f * rim;
-    float bl = col[2] * sb + 255.0f * rim;
+    float r = col[0] * sr + SHADE_CHMAX * rim;
+    float g = col[1] * sg + SHADE_CHMAX * rim;
+    float bl = col[2] * sb + SHADE_CHMAX * rim;
     if (f->fogd > 0.0f) {
 #if WU_FOG_INLINE
         /* Item 12. Two things were in this path that a pixel does not need: `fmaxf(0.0f, wp.y)` is a libm PLT call
@@ -464,9 +471,9 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
             g *= fast_exp_neg(f->absorb.y * z);
             bl *= fast_exp_neg(f->absorb.z * z);
         }
-        r = r * (1 - t) + 255.0f * f->fogc.x * t;
-        g = g * (1 - t) + 255.0f * f->fogc.y * t;
-        bl = bl * (1 - t) + 255.0f * f->fogc.z * t;
+        r = r * (1 - t) + SHADE_CHMAX * f->fogc.x * t;
+        g = g * (1 - t) + SHADE_CHMAX * f->fogc.y * t;
+        bl = bl * (1 - t) + SHADE_CHMAX * f->fogc.z * t;
     }
     o[0] = r; o[1] = g; o[2] = bl;
 }
@@ -484,9 +491,9 @@ void shade_pass(Frame *f, Cam *cam)
         float o[3];
         shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
         if (f->hdr) {                       /* the value to8 is about to truncate, kept at full precision */
-            f->hdr[i * 3] = o[0] / 255.0f;
-            f->hdr[i * 3 + 1] = o[1] / 255.0f;
-            f->hdr[i * 3 + 2] = o[2] / 255.0f;
+            f->hdr[i * 3] = o[0] / SHADE_CHMAX;
+            f->hdr[i * 3 + 1] = o[1] / SHADE_CHMAX;
+            f->hdr[i * 3 + 2] = o[2] / SHADE_CHMAX;
         }
         /* THE CLIP IS AT THE WRITE, NOT IN THE LIGHT SUM. Normalising the irradiance left this pixel at 255 anyway, because
            the GGX specular highlight is added to the sum AFTER the light loop - so a face whose diffuse already sat at 228
@@ -499,7 +506,7 @@ void shade_pass(Frame *f, Cam *cam)
             /* o[] IS ALREADY 0..255 HERE, not unit scale: dividing by its own maximum turned the frame black in one build
                (rgb 1,0,0 at the probe), which is what a unit-scale assumption costs. The over-range value is whatever
                exceeds 255, so the divisor is 255/mx and a pixel at or under the display maximum is untouched. */
-            if (mx > 255.0f) { const float g3 = 255.0f / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
+            if (mx > SHADE_CHMAX) { const float g3 = SHADE_CHMAX / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
         }
         f->rgb[i * 3] = to8(o[0]);
         f->rgb[i * 3 + 1] = to8(o[1]);
