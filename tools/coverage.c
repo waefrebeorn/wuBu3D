@@ -17,6 +17,9 @@
  * Built by make coverage; no dependencies beyond stdio and libm.
  */
 #include <stdio.h>
+
+/* Full turn in degrees (both wrap adjustments and the initial best arc). */
+#define COV_FULL_DEG 360.0f
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -101,7 +104,7 @@ int main(int argc, char **argv)
         if (fabsf(dx) < 1e-4f && fabsf(dz) < 1e-4f) deg = 0.0f;
         else {
             deg = atan2f(dx, dz) * 57.29578f;
-            if (deg < 0.0f) deg += 360.0f;
+            if (deg < 0.0f) deg += COV_FULL_DEG;
         }
         az[nsub++] = deg;
     }
@@ -110,12 +113,12 @@ int main(int argc, char **argv)
 
     /* narrowest arc holding 75% of the shots: walk a window over the sorted circle, counting the wrap */
     int need = (n * 3 + 3) / 4;
-    float best = 360.0f;
+    float best = COV_FULL_DEG;
     int best_lo = 0;
     for (int i = 0; i < n; ++i) {
         float a0 = az[i], a1 = az[(i + need - 1) % n];
         float span = a1 - a0;
-        if (span < 0.0f) span += 360.0f;
+        if (span < 0.0f) span += COV_FULL_DEG;
         if (span < best) { best = span; best_lo = i; }
     }
 
