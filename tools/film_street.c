@@ -432,8 +432,9 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                             v3(-3.98f, 2.40f, -1.42f), v3(-3.72f, 2.40f, -1.42f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
             }
-            film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 1.42f, 1.60f), v3(0.09f, 2.84f, 0.09f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(2.60f, 2.92f, 1.60f), v3(0.34f, 0.10f, 0.34f), iron, 1);
+            const float lamp_x = 2.60f, lamp_z = 1.60f; /* standard-lamp post centre */
+            film_street_box_quads(f, cam, &s->wall_tex, v3(lamp_x, 1.42f, lamp_z), v3(0.09f, 2.84f, 0.09f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(lamp_x, 2.92f, lamp_z), v3(0.34f, 0.10f, 0.34f), iron, 1);
             /* THE STANDARD LAMP HAD NO LAMP. Bisected on the frame with WU_PICK: the tall silhouette at the left is this
                column -- world (2.46, 2.92, 1.77) is its own cap -- and the cap was a plain iron box, so the thing lighting
                the platform was invisible in the shot it lights. A lens under the cap, emissive, plus a wider dim halo. */
@@ -441,12 +442,12 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 static uint8_t w2[12];
                 if (!w2[0]) for (int i = 0; i < 12; ++i) w2[i] = 255;
                 Tex wt = { w2, 2, 2 };
-                V3 lens[4] = { v3(2.60f - 0.26f, 2.855f, 1.60f - 0.26f), v3(2.60f + 0.26f, 2.855f, 1.60f - 0.26f),
-                               v3(2.60f + 0.26f, 2.855f, 1.60f + 0.26f), v3(2.60f - 0.26f, 2.855f, 1.60f + 0.26f) };
+                V3 lens[4] = { v3(lamp_x - 0.26f, 2.855f, lamp_z - 0.26f), v3(lamp_x + 0.26f, 2.855f, lamp_z - 0.26f),
+                               v3(lamp_x + 0.26f, 2.855f, lamp_z + 0.26f), v3(lamp_x - 0.26f, 2.855f, lamp_z + 0.26f) };
                 const float warm[3] = { 1.00f, 0.85f, 0.55f };
                 tex_quad_emit(f, cam, &wt, lens, v3(0, -1, 0), warm, 1);
-                V3 halo[4] = { v3(2.60f - 0.62f, 2.845f, 1.60f - 0.62f), v3(2.60f + 0.62f, 2.845f, 1.60f - 0.62f),
-                               v3(2.60f + 0.62f, 2.845f, 1.60f + 0.62f), v3(2.60f - 0.62f, 2.845f, 1.60f + 0.62f) };
+                V3 halo[4] = { v3(lamp_x - 0.62f, 2.845f, lamp_z - 0.62f), v3(lamp_x + 0.62f, 2.845f, lamp_z - 0.62f),
+                               v3(lamp_x + 0.62f, 2.845f, lamp_z + 0.62f), v3(lamp_x - 0.62f, 2.845f, lamp_z + 0.62f) };
                 const float soft[3] = { 0.18f, 0.15f, 0.10f };
                 tex_quad_emit(f, cam, &wt, halo, v3(0, -1, 0), soft, 1);
             }
