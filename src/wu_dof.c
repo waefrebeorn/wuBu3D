@@ -8,6 +8,14 @@
 
 #define FAR_Z 1e29f
 
+/* copy one pixel unchanged (both early-outs in the gather pass) */
+static void dof_copy_px(uint8_t *out, const uint8_t *rgb, int i)
+{
+    out[i * 3] = rgb[i * 3];
+    out[i * 3 + 1] = rgb[i * 3 + 1];
+    out[i * 3 + 2] = rgb[i * 3 + 2];
+}
+
 
 int dof_level_radius(DofParams p, int level)
 {
@@ -71,15 +79,11 @@ int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
                radius-3 buffer and moved edge pixels by 19 levels — visible as a shimmer on a surface that
                is supposed to be in focus. */
             if (coc * p.max_radius < 0.75f) {
-                out[i * 3] = f->rgb[i * 3];
-                out[i * 3 + 1] = f->rgb[i * 3 + 1];
-                out[i * 3 + 2] = f->rgb[i * 3 + 2];
+                dof_copy_px(out, f->rgb, i);
                 continue;
             }
             if (levels == 1 || coc <= 0.0f) {
-                out[i * 3] = f->rgb[i * 3];
-                out[i * 3 + 1] = f->rgb[i * 3 + 1];
-                out[i * 3 + 2] = f->rgb[i * 3 + 2];
+                dof_copy_px(out, f->rgb, i);
                 continue;
             }
             /* counted only where the pass rewrote the pixel, which is what makes the printed fraction mean what it says:
