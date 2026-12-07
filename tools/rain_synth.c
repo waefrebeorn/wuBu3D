@@ -23,7 +23,9 @@
 #include <stdint.h>
 
 #define SR 48000
-
+#define RAIN_TAU   6.28318531  /* 2*pi (double, gust LFOs + droplet tone) */
+#define RAIN_TAUF  6.28318531f /* 2*pi (float, filter phase terms) */
+#define RAIN_CHMAX 32767.0f    /* int16 full-scale for the WAV write */
 static uint32_t xs(uint32_t *s)
 {
     uint32_t x = *s;
@@ -69,8 +71,8 @@ int main(int argc, char **argv)
     if (!L || !R) { fprintf(stderr, "rain_synth: out of memory\n"); return 1; }
 
     /* band-limited noise: one-pole high pass at 400 Hz, two-pole low pass at 5 kHz */
-    const float a_hp = 1.0f / (1.0f + 6.28318531f * 400.0f / (float)SR);
-    const float a_lp = 6.28318531f * 5000.0f / (float)SR;
+    const float a_hp = 1.0f / (1.0f + RAIN_TAUF * 400.0f / (float)SR);
+    const float a_lp = RAIN_TAUF * 5000.0f / (float)SR;
     const float a_lp2 = a_lp / (1.0f + a_lp);
     float hp_l = 0, hp_r = 0, prev_l = 0, prev_r = 0;
     float lp1_l = 0, lp1_r = 0, lp2_l = 0, lp2_r = 0;
@@ -88,8 +90,8 @@ int main(int argc, char **argv)
 
         double t = (double)i / (double)SR;
         /* gusts: two slow LFOs that never line up, so the bed does not pulse on a beat */
-        float gust = 0.80f + 0.14f * (float)sin(6.28318531 * 0.071 * t)
-                          + 0.06f * (float)sin(6.28318531 * 0.173 * t + 1.7);
+        float gust = 0.80f + 0.14f * (float)sin(RAIN_TAU * 0.071 * t)
+                          + 0.06f * (float)sin(RAIN_TAU * 0.173 * t + 1.7);
 
         L[i] = lp2_l * gust;
         R[i] = lp2_r * gust;
@@ -103,7 +105,7 @@ int main(int argc, char **argv)
         long len = (long)(0.035 * (double)SR);
         for (long k = 0; k < len && i + k < n; ++k) {
             float env = expf(-(float)k / (0.009f * (float)SR));
-            float tone = (float)sin(6.28318531 * 2300.0 * (double)k / (double)SR);
+            float tone = (float)sin(RAIN_TAU * 2300.0 * (double)k / (double)SR);
             float v = amp * env * tone * 0.22f;
             L[i + k] += v;
             R[i + k] += (k & 1) ? v * 0.86f : v;
@@ -130,8 +132,8 @@ int main(int argc, char **argv)
         if (l < -1.0f) l = -1.0f;
         if (r > 1.0f) r = 1.0f;
         if (r < -1.0f) r = -1.0f;
-        put16(f, (int)lrintf(l * 32767.0f));
-        put16(f, (int)lrintf(r * 32767.0f));
+        put16(f, (int)lrintf(l * RAIN_CHMAX));
+        put16(f, (int)lrintf(r * RAIN_CHMAX));
     }
     fclose(f);
     free(L); free(R);

@@ -216,7 +216,7 @@ tools/probe_cut.c 5
 tools/probe_font.c 1
 tools/probe_tex.c 57
 tools/puff_probe.c 80
-tools/rain_synth.c 60
+tools/rain_synth.c 53
 tools/ramp_sheet.c 29
 tools/raster_ref.c 49
 tools/scale_gag_probe.c 85
