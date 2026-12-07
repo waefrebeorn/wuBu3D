@@ -5,6 +5,7 @@
 #include "wu_mix.h"
 
 #define WU_MIX_PI 3.14159265f
+#define WM_PAN_LIM 1.0f /* hard pan limit: compare bound and clamp value */
 
 typedef struct {
     float *buf;
@@ -50,7 +51,7 @@ void wu_mix_set_gain(WuMix *m, int t, float g) { if (track_ok(m, t)) m->t[t].gai
 void wu_mix_set_pan(WuMix *m, int t, float p)
 {
     if (!track_ok(m, t)) return;
-    m->t[t].pan = p < -1.0f ? -1.0f : (p > 1.0f ? 1.0f : p);
+    m->t[t].pan = p < -WM_PAN_LIM ? -WM_PAN_LIM : (p > WM_PAN_LIM ? WM_PAN_LIM : p);
 }
 
 void wu_mix_set_mute(WuMix *m, int t, int muted) { if (track_ok(m, t)) m->t[t].muted = muted ? 1 : 0; }

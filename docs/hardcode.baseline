@@ -34,7 +34,7 @@ src/wu_mesh.c 10
 src/wu_mesh_io.c 12
 src/wu_mesh_op.c 16
 src/wu_mesh_prim.c 44
-src/wu_mix.c 3
+src/wu_mix.c 1
 src/wu_nav.c 4
 src/wu_particles.c 8
 src/wu_place.c 1
