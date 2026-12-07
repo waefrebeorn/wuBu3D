@@ -52,6 +52,11 @@ typedef struct {
     float grasp;                     /* POSE GRASP AMOUNT 0..1: intent curl for both hands, clamped at contact
                                         by toon_grasp (the fingers feel the prop and stop). 0 = contact-driven
                                         only (open hands that conform when they touch). WU_GRASP_POSE overrides. */
+    int   dog_pose;                  /* THE DOG (film_dog): 0 = no dog in shot, 1 stand, 2 walk, 3 carry (by
+                                        actor A at the chest, spine level, torso registered as a grasp
+                                        collider), 4 lying still. WU_DOG_TEST=<pose> stages one for tests. */
+    float dog_x, dog_z, dog_yaw;     /* the dog's mark (ground point + facing radians); carry ignores x/z */
+    float dog_wag, dog_pitch, dog_phase;   /* tail envelope, head pitch (lick/dying drop), gait clock offset */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

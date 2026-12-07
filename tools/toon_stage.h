@@ -9,6 +9,7 @@
 #include "../src/wu_film.h"     /* WuFilm */
 #include "film_sets.h"          /* FilmSets */
 #include "toon_actor.h"         /* Actor */
+#include "film_dog.h"           /* Dog */
 #include "../src/wu_light.h"     /* WuRig */
 #include "../src/wu_camera.h"    /* Cam */
 #include "../src/wu_math.h"      /* V3 */
@@ -19,6 +20,7 @@ typedef struct {
     Y4mWriter *yw;
     FilmSets *sets;
     Actor *A, *B;
+    Dog *dog;              /* built lazily on the first shot that stages one (film_dog) */
     WuRig *rig;
     float *lin;
     float *glow_gain;

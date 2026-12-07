@@ -325,6 +325,7 @@ int main(int argc, char **argv)
     if (SS > 1) frame_release(&fo);
     toon_actor_free(A);   /* the rigged body, the mouth and the lid: three heap objects with no owner until now */
     toon_actor_free(B);   /* frame_free does not exist; the release is frame_release */
+    dog_free(stage.dog);
     free(lin);
     frame_release(&f);
     film_sets_free(sets);

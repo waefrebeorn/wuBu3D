@@ -20,6 +20,9 @@ typedef struct {
     Mesh      hull;       /* world-space copy of the posed body, extruded by ink_hull for the outline */
     float     now;        /* the film clock, stamped by toon_actor_pose -- the blink is a function of it */
     float     grasp;      /* pose grasp amount 0..1 from the shot record: intent curl, contact-clamped at draw */
+    float     arm_pitch_l, arm_pitch_r;   /* drawn-arm pose drive (toon_actor_pose -> toon_actor_draw);
+                                             0 = envelope sway only, as every pose before P_CARRY worked */
+    float     arm_yaw_l, arm_yaw_r;
     float     blink_phase;
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */
@@ -29,7 +32,7 @@ typedef struct {
     int       arm_l, arm_r, head, spine, leg_l, leg_r;
 } Actor;
 
-enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN };
+enum { P_STAND = 0, P_TALK, P_POINT, P_SHRUG, P_WALK, P_LEAN, P_LISTEN, P_CARRY };
 
 Actor *toon_actor_new(const CastLook *look, float scale);
 /* Release the actor, its two meshes and its rigged body. */
