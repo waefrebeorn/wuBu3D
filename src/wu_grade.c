@@ -1,6 +1,7 @@
 /* wu_grade implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_grade.h"
+#define GRADE_CH 3 /* RGB channels per pixel */
 #include <string.h>
 
 
@@ -37,11 +38,11 @@ void grade_pass(Frame *f, const Grade *g)
     if (!f || !f->rgb || !g) return;
     int n = f->w * f->h;
     for (int i = 0; i < n; ++i) {
-        float r = (float)f->rgb[i * 3] * g->exposure * g->tint.x;
-        float gg = (float)f->rgb[i * 3 + 1] * g->exposure * g->tint.y;
-        float b = (float)f->rgb[i * 3 + 2] * g->exposure * g->tint.z;
-        f->rgb[i * 3] = to8(r);
-        f->rgb[i * 3 + 1] = to8(gg);
-        f->rgb[i * 3 + 2] = to8(b);
+        float r = (float)f->rgb[i * GRADE_CH] * g->exposure * g->tint.x;
+        float gg = (float)f->rgb[i * GRADE_CH + 1] * g->exposure * g->tint.y;
+        float b = (float)f->rgb[i * GRADE_CH + 2] * g->exposure * g->tint.z;
+        f->rgb[i * GRADE_CH] = to8(r);
+        f->rgb[i * GRADE_CH + 1] = to8(gg);
+        f->rgb[i * GRADE_CH + 2] = to8(b);
     }
 }
