@@ -10,6 +10,10 @@
    solver was never self-contained, it only looked that way from inside one file. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_mesh.h"
+
+/* Default face colour for OBJ faces without one (values unchanged). */
+#define MESH_IO_DEFCOL   200
+#define MESH_IO_DEFALPHA 255
 #include <string.h>
 #include <stdio.h>
 
@@ -50,8 +54,8 @@ int mesh_load_obj(Mesh *m, const char *path)
                 q.v[0] = verts[idx[0]]; q.v[1] = verts[idx[1]];
                 q.v[2] = verts[idx[2]]; q.v[3] = verts[idx[3]];
                 q.n = v3(0, 0, 1);
-                q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
-                q.alpha = 255;
+                q.col[0] = MESH_IO_DEFCOL; q.col[1] = MESH_IO_DEFCOL; q.col[2] = MESH_IO_DEFCOL;
+                q.alpha = MESH_IO_DEFALPHA;
                 mesh_push(m, q);
             } else {
                 for (int k = 1; k + 1 < n; ++k) {
@@ -60,8 +64,8 @@ int mesh_load_obj(Mesh *m, const char *path)
                     Quad q;
                     q.v[0] = verts[a]; q.v[1] = verts[b]; q.v[2] = verts[c]; q.v[3] = verts[c];
                     q.n = v3(0, 0, 1);
-                    q.col[0] = 200; q.col[1] = 200; q.col[2] = 200;
-                    q.alpha = 255;
+                    q.col[0] = MESH_IO_DEFCOL; q.col[1] = MESH_IO_DEFCOL; q.col[2] = MESH_IO_DEFCOL;
+                    q.alpha = MESH_IO_DEFALPHA;
                     mesh_push(m, q);
                 }
             }

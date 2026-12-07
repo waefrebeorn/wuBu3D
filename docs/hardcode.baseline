@@ -31,7 +31,7 @@ src/wu_lut.c 20
 src/wu_main.c 147
 src/wu_mask.c 1
 src/wu_mesh.c 10
-src/wu_mesh_io.c 20
+src/wu_mesh_io.c 12
 src/wu_mesh_op.c 18
 src/wu_mesh_prim.c 44
 src/wu_mix.c 3
