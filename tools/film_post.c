@@ -59,9 +59,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
         if (f && f->alb && px >= 0 && px < f->w && py >= 0 && py < f->h) {
             int i = py * f->w + px;
             fprintf(stderr, "PICK gbuf alb %d %d %d z %.3f world %.2f %.2f %.2f at %d,%d\n",
-                    f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2], (double)f->zb[i],
-                    f->gwp ? (double)f->gwp[i * 3] : 0.0, f->gwp ? (double)f->gwp[i * 3 + 1] : 0.0,
-                    f->gwp ? (double)f->gwp[i * 3 + 2] : 0.0, px, py);
+                    f->alb[i * FP_CH], f->alb[i * FP_CH + 1], f->alb[i * FP_CH + 2], (double)f->zb[i],
+                    f->gwp ? (double)f->gwp[i * FP_CH] : 0.0, f->gwp ? (double)f->gwp[i * FP_CH + 1] : 0.0,
+                    f->gwp ? (double)f->gwp[i * FP_CH + 2] : 0.0, px, py);
             px = -2;
         }
     }
@@ -121,7 +121,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     const float gain = (!night && set == WU_SET_WOODS) ? 1.22f : 1.62f;
     if (getenv("WU_POSTDBG")) fprintf(stderr, "post: set %d night %d gain %.2f sat %.2f street %d\n", set, night, (double)gain, (double)pp.saturation, daylight_street);
     for (int p2 = 0; p2 < w * h; ++p2) {
-        float r = lin[p2 * 3] * gain, g = lin[p2 * 3 + 1] * gain, b = lin[p2 * 3 + 2] * gain;
+        float r = lin[p2 * FP_CH] * gain, g = lin[p2 * FP_CH + 1] * gain, b = lin[p2 * FP_CH + 2] * gain;
         if (daylight_street) {
             float L = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             /* shadow tint: WARM. Cool shadows were the single biggest palette miss: measured against ref22 our frames
@@ -139,9 +139,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
             g = L + (g - L) * POST_CHROMA_STREET;
             b = L + (b - L) * POST_CHROMA_STREET;
         }
-        lin[p2 * 3] = r < 0.0f ? 0.0f : r;
-        lin[p2 * 3 + 1] = g < 0.0f ? 0.0f : g;
-        lin[p2 * 3 + 2] = b < 0.0f ? 0.0f : b;
+        lin[p2 * FP_CH] = r < 0.0f ? 0.0f : r;
+        lin[p2 * FP_CH + 1] = g < 0.0f ? 0.0f : g;
+        lin[p2 * FP_CH + 2] = b < 0.0f ? 0.0f : b;
     }
     post_encode(lin, f->rgb, w * h);
 }
@@ -153,7 +153,7 @@ void film_post_fade(Frame *f, float k)
 {
     if (!f || k >= 0.999f) return;
     if (k < 0.0f) k = 0.0f;
-    size_t n = (size_t)f->w * f->h * 3;
+    size_t n = (size_t)f->w * f->h * FP_CH;
     for (size_t i = 0; i < n; ++i) f->rgb[i] = (uint8_t)((float)f->rgb[i] * k);
 }
 
@@ -185,7 +185,7 @@ void film_post_rain(Frame *f, double t, float amount)
        weather in one place: the same flag that draws the rain also wets the frame. */
     size_t npx = (size_t)w * (size_t)h;
     for (size_t i = 0; i < npx; ++i) {
-        uint8_t *q = &f->rgb[i * 3];
+        uint8_t *q = &f->rgb[i * FP_CH];
         q[0] = (uint8_t)((float)q[0] * 0.87f);
         q[1] = (uint8_t)((float)q[1] * 0.90f);
         q[2] = (uint8_t)((float)q[2] * 0.95f + 6.0f);
@@ -236,14 +236,14 @@ void film_post_rain(Frame *f, double t, float amount)
                 if (zscene > 0.0f && zscene < depth) continue;            /* the scene is in front of this drop */
             }
             float a2 = alpha * taper;
-            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * 3];
+            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * FP_CH];
             q[0] = (uint8_t)((float)q[0] * (1.0f - a2) + 236.0f * a2);
             q[1] = (uint8_t)((float)q[1] * (1.0f - a2) + 240.0f * a2);
             q[2] = (uint8_t)((float)q[2] * (1.0f - a2) + 255.0f * a2);
             /* TWO PIXELS, not one: a one-pixel streak disappears into the grain at 720 wide. The second
                column is dimmer, which is what makes it read as a lit drop rather than a hairline. */
             if (ix + 1 < w) {
-                uint8_t *q2 = &f->rgb[((size_t)iy * (size_t)w + (size_t)(ix + 1)) * 3];
+                uint8_t *q2 = &f->rgb[((size_t)iy * (size_t)w + (size_t)(ix + 1)) * FP_CH];
                 float b2 = a2 * 0.55f;
                 q2[0] = (uint8_t)((float)q2[0] * (1.0f - b2) + 236.0f * b2);
                 q2[1] = (uint8_t)((float)q2[1] * (1.0f - b2) + 240.0f * b2);
@@ -278,7 +278,7 @@ void film_post_rain(Frame *f, double t, float amount)
             float ry2 = cy + sinf(ang) * rad * 0.30f;                                /* ground plane squash */
             int ix = (int)rx2, iy = (int)ry2;
             if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
-            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * 3];
+            uint8_t *q = &f->rgb[((size_t)iy * (size_t)w + (size_t)ix) * FP_CH];
             q[0] = (uint8_t)((float)q[0] * (1.0f - a_ring) + 226.0f * a_ring);
             q[1] = (uint8_t)((float)q[1] * (1.0f - a_ring) + 236.0f * a_ring);
             q[2] = (uint8_t)((float)q[2] * (1.0f - a_ring) + 250.0f * a_ring);
@@ -291,7 +291,7 @@ void film_post_accent(Frame *f, float hue_deg, float keep_deg, float world)
     if (!f || !f->rgb || world >= 1.0f) return;
     size_t npx = (size_t)f->w * (size_t)f->h;
     for (size_t i = 0; i < npx; ++i) {
-        uint8_t *q = &f->rgb[i * 3];
+        uint8_t *q = &f->rgb[i * FP_CH];
         float r = (float)q[0], g = (float)q[1], b = (float)q[2];
         float mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
         float mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
