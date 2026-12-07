@@ -123,7 +123,7 @@ tools/capprobe.c 23
 tools/capscan.c 12
 tools/card_sheet.c 68
 tools/cast_place_probe.c 10
-tools/chanmean.c 4
+tools/chanmean.c 3
 tools/classroom_probe.c 58
 tools/cmp_stream.c 26
 tools/cmp_y4m.c 10

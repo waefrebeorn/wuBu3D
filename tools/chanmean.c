@@ -12,12 +12,13 @@
 #include <stdlib.h>
 
 #define CM_CH 3 /* RGB channels per pixel: size, pixel count and indexing */
+#define CM_FRAMES_ARG 4 /* argv index of the optional frames argument */
 
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "usage: chanmean a.rgb <w> <h> [frames]\n"); return 2; }
     const long w = atol(argv[2]), h = atol(argv[3]);
-    const int frames = argc > 4 ? atoi(argv[4]) : 1;
+    const int frames = argc > CM_FRAMES_ARG ? atoi(argv[CM_FRAMES_ARG]) : 1;
     const size_t n = (size_t)w * (size_t)h * CM_CH * (size_t)frames;
     unsigned char *b = malloc(n);
     if (!b) return 1;
