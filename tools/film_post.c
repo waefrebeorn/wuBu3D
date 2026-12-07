@@ -19,6 +19,8 @@
 #define POST_CHROMA_STREET  1.42f       /* daylight-street chroma push */
 #define POST_HUE_SECTOR     60.0f       /* degrees per hue sector */
 #define POST_HUE_FULL       360.0f      /* degrees in the hue circle */
+#define FP_SHADOW_PULL      0.030f      /* warm-floor pull rate, all channels */
+#define FP_CH               3           /* RGB channels per pixel */
 
 float film_post_exposure(int set, int night, float expo_override)
 {
@@ -66,9 +68,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     if (!f || !lin) return;
     /* Decode to linear FIRST. shade_pass already wrote display-referred sRGB; applying ACES to that and encoding again is
        double gamma on top of a tone curve. */
-    for (int p = 0; p < w * h * 3; ++p)
+    for (int p = 0; p < w * h * FP_CH; ++p)
         lin[p] = post_srgb_decode((float)f->rgb[p] * (1.0f / 255.0f));
-    if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * 3);   /* probe: glow off */
+    if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * FP_CH);   /* probe: glow off */
 
     PostParams pp;
     post_defaults(&pp);
@@ -126,9 +128,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
                averaged (61,54,67) and (39,35,53) — blue-violet — while the reference's dark tones are (53,47,42) and
                (14,12,13). Shadows go to a warm brown floor at a 1.00 : 0.89 : 0.79 ratio, which is the reference's. */
             float sh = 1.0f - (L < 1.0f ? L : 1.0f);
-            r += 0.030f * sh * (0.400f - r);
-            g += 0.030f * sh * (0.356f - g);
-            b += 0.030f * sh * (0.316f - b);
+            r += FP_SHADOW_PULL * sh * (0.400f - r);
+            g += FP_SHADOW_PULL * sh * (0.356f - g);
+            b += FP_SHADOW_PULL * sh * (0.316f - b);
             float hi = L * L;                    /* highlight warmth */
             r *= 1.0f + 0.10f * hi;
             g *= 1.0f + 0.03f * hi;
