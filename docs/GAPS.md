@@ -308,3 +308,18 @@ a serialised part, like §K.
 | Rain-streak grade (teal wash + streaks on angel shots) | post passes exist (fade, vignette); no rain | **open**: streak-overlay post pass |
 | Mid-sentence cut to black | films end resolved | grammar note: serialised parts end on an unfinished word over black; series branding lives in the post text, not the frame |
 
+## M. Picture-portal story — @justblox12 `2129813699682816206` (2026-12-07, user-supplied)
+
+"In this town something crawl out of photographs at midnight" — 170.3 s vertical
+(576×1024, **no watermark**). A child packs a keepsake box labelled GRANDMA; at midnight
+the framed sunflower photograph ripples and Grandma (then a tall black faceless man from
+another frame) steps out onto the desk and into the room. Ends mid-sentence, hands on the
+box lid, cut to black padding — the serialised-part grammar of §K/§L again.
+
+| Device | This lane before | Fired |
+|---|---|---|
+| Yellow one-word karaoke captions | §J white colour-keywords, §K/§L white per-word | **open** (strengthened): same per-second single-word grammar, YELLOW bold with black outline — caption colour is per-series branding |
+| Photograph emergence (concentric ripple rings in the frame, then hand/leg, then the full figure stepping out onto the furniture) | picture/poster tiles exist; figures never emerge from them | **open**: staged emergence — frame tile + figure half-out at the frame plane + ripple rings (flat ring props); the half-emerged composition is the device |
+| Frame-within-frame POV (camera looks through a dark frame at a distant figure, slow zoom) | fg occluder slab exists (solid); inserts exist | **open, low**: a frame-shaped foreground mask (slab with a hole) as a POV device |
+| Clock-to-midnight beats (repeated clock close-ups approaching 12:00) | classroom clock tile exists | by design covered — tile variant + insert shots |
+

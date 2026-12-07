@@ -25,16 +25,27 @@
 #define CR_Z0 2.5f     /* near wall behind the camera */
 #define CR_Z1 -9.0f    /* board wall */
 #define CR_BOARD_Z -8.90f
+/* Tile sizes and shared construction constants (values unchanged): each wall tile's pixel
+   dimensions, the clock's centre/radius reference, the rbox corner radius used by every
+   shell/desk box, and the RGB channel stride. */
+#define CR_BOARD_W   512   /* chalkboard tile */
+#define CR_BOARD_H   256
+#define CR_POSTER_W  256   /* rules poster tile */
+#define CR_POSTER_H  384
+#define CR_CLOCK_PX  256   /* clock tile (square) */
+#define CR_CLOCK_C   128.0f /* clock face centre (px) */
+#define CR_RBOX_R    0.004f /* corner radius on every shell/desk box */
+#define CR_CH        3     /* RGB channel stride */
 
 static Mesh g_shell, g_desk;
 static Tex g_white; static uint8_t g_white_px[16 * 16 * 3];   /* ceiling tile */
 static Tex g_board, g_poster, g_clock;
-static uint8_t g_board_px[512 * 256 * 3], g_poster_px[256 * 384 * 3], g_clock_px[256 * 256 * 3];
+static uint8_t g_board_px[CR_BOARD_W * CR_BOARD_H * CR_CH], g_poster_px[CR_POSTER_W * CR_POSTER_H * CR_CH], g_clock_px[CR_CLOCK_PX * CR_CLOCK_PX * CR_CH];
 static int g_cr_init = 0;
 
 static void cr_fill(uint8_t *px, int w, int h, int r, int g, int b)
 {
-    for (int i = 0; i < w * h; ++i) { px[i * 3] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
+    for (int i = 0; i < w * h; ++i) { px[i * CR_CH] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
 }
 
 static void cr_line(uint8_t *px, int w, int h, float x0, float y0, float x1, float y1, int r, int g, int b, int rad)
@@ -49,7 +60,7 @@ static void cr_line(uint8_t *px, int w, int h, float x0, float y0, float x1, flo
             for (int ox = -rad; ox <= rad; ++ox) {
                 int X = cx + ox, Y = cy + oy;
                 if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-                uint8_t *p = px + ((size_t)Y * (size_t)w + (size_t)X) * 3;
+                uint8_t *p = px + ((size_t)Y * (size_t)w + (size_t)X) * CR_CH;
                 p[0] = (uint8_t)r; p[1] = (uint8_t)g; p[2] = (uint8_t)b;
             }
     }
@@ -61,87 +72,87 @@ static void cr_init(void)
     g_cr_init = 1;
     mesh_init(&g_shell);
     /* floor slab (top at y=0.02 over the dispatch ground strips), walls, ceiling */
-    mk_rbox(&g_shell, v3(0, -0.01f, (CR_Z0 + CR_Z1) * 0.5f), v3((CR_W * 2) * 0.5f, (0.06f) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), 0.004f, 1, 146, 120, 92);
-    mk_rbox(&g_shell, v3(0, CR_H * 0.5f, CR_Z1 - 0.05f), v3((CR_W * 2) * 0.5f, (CR_H) * 0.5f, (0.1f) * 0.5f), 0.004f, 1, 196, 192, 168);       /* board wall */
-    mk_rbox(&g_shell, v3(-CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), 0.004f, 1, 188, 198, 196); /* window wall */
-    mk_rbox(&g_shell, v3(CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), 0.004f, 1, 192, 190, 172);
+    mk_rbox(&g_shell, v3(0, -0.01f, (CR_Z0 + CR_Z1) * 0.5f), v3((CR_W * 2) * 0.5f, (0.06f) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 146, 120, 92);
+    mk_rbox(&g_shell, v3(0, CR_H * 0.5f, CR_Z1 - 0.05f), v3((CR_W * 2) * 0.5f, (CR_H) * 0.5f, (0.1f) * 0.5f), CR_RBOX_R, 1, 196, 192, 168);       /* board wall */
+    mk_rbox(&g_shell, v3(-CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 188, 198, 196); /* window wall */
+    mk_rbox(&g_shell, v3(CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 192, 190, 172);
     cr_fill(g_white_px, 16, 16, 238, 236, 228);
     g_white.px = g_white_px; g_white.w = 16; g_white.h = 16;
     /* wainscot band on the board wall (the lower band every classroom paint scheme has) */
-    mk_rbox(&g_shell, v3(0, 0.45f, CR_Z1 + 0.02f), v3((CR_W * 2) * 0.5f, (0.9f) * 0.5f, (0.04f) * 0.5f), 0.004f, 1, 118, 140, 132);
+    mk_rbox(&g_shell, v3(0, 0.45f, CR_Z1 + 0.02f), v3((CR_W * 2) * 0.5f, (0.9f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 118, 140, 132);
     /* board frame + tray */
-    mk_rbox(&g_shell, v3(0, 1.47f, CR_BOARD_Z - 0.04f), v3((4.5f) * 0.5f, (1.62f) * 0.5f, (0.06f) * 0.5f), 0.004f, 1, 96, 74, 52);
-    mk_rbox(&g_shell, v3(0, 0.68f, CR_BOARD_Z + 0.06f), v3((4.5f) * 0.5f, (0.05f) * 0.5f, (0.18f) * 0.5f), 0.004f, 1, 96, 74, 52);
+    mk_rbox(&g_shell, v3(0, 1.47f, CR_BOARD_Z - 0.04f), v3((4.5f) * 0.5f, (1.62f) * 0.5f, (0.06f) * 0.5f), CR_RBOX_R, 1, 96, 74, 52);
+    mk_rbox(&g_shell, v3(0, 0.68f, CR_BOARD_Z + 0.06f), v3((4.5f) * 0.5f, (0.05f) * 0.5f, (0.18f) * 0.5f), CR_RBOX_R, 1, 96, 74, 52);
     /* windows: bright slabs + cross bars on the left wall */
     for (int i = 0; i < 3; ++i) {
         float wz = -2.0f - (float)i * 3.0f;
-        mk_rbox(&g_shell, v3(-CR_W + 0.06f, 1.85f, wz), v3((0.06f) * 0.5f, (1.9f) * 0.5f, (1.7f) * 0.5f), 0.004f, 1, 205, 225, 242);
-        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (0.07f) * 0.5f, (1.7f) * 0.5f), 0.004f, 1, 220, 220, 214);
-        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (1.9f) * 0.5f, (0.07f) * 0.5f), 0.004f, 1, 220, 220, 214);
+        mk_rbox(&g_shell, v3(-CR_W + 0.06f, 1.85f, wz), v3((0.06f) * 0.5f, (1.9f) * 0.5f, (1.7f) * 0.5f), CR_RBOX_R, 1, 205, 225, 242);
+        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (0.07f) * 0.5f, (1.7f) * 0.5f), CR_RBOX_R, 1, 220, 220, 214);
+        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (1.9f) * 0.5f, (0.07f) * 0.5f), CR_RBOX_R, 1, 220, 220, 214);
     }
     /* teacher desk at the front-left */
-    mk_rbox(&g_shell, v3(-2.9f, 0.74f, -6.9f), v3((1.5f) * 0.5f, (0.05f) * 0.5f, (0.75f) * 0.5f), 0.004f, 1, 128, 96, 62);
-    mk_rbox(&g_shell, v3(-3.55f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), 0.004f, 1, 112, 84, 54);
-    mk_rbox(&g_shell, v3(-2.25f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), 0.004f, 1, 112, 84, 54);
+    mk_rbox(&g_shell, v3(-2.9f, 0.74f, -6.9f), v3((1.5f) * 0.5f, (0.05f) * 0.5f, (0.75f) * 0.5f), CR_RBOX_R, 1, 128, 96, 62);
+    mk_rbox(&g_shell, v3(-3.55f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), CR_RBOX_R, 1, 112, 84, 54);
+    mk_rbox(&g_shell, v3(-2.25f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), CR_RBOX_R, 1, 112, 84, 54);
 
     /* one pupil desk + chair, authored at origin facing -Z (drawn 12x by translation) */
     mesh_init(&g_desk);
-    mk_rbox(&g_desk, v3(0, 0.72f, 0), v3((0.60f) * 0.5f, (0.04f) * 0.5f, (0.45f) * 0.5f), 0.004f, 1, 150, 116, 76);          /* top */
-    mk_rbox(&g_desk, v3(0, 0.52f, -0.18f), v3((0.56f) * 0.5f, (0.36f) * 0.5f, (0.04f) * 0.5f), 0.004f, 1, 132, 100, 64);     /* modesty panel */
-    mk_rbox(&g_desk, v3(-0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), 0.004f, 1, 96, 96, 100);  /* legs */
-    mk_rbox(&g_desk, v3(0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), 0.004f, 1, 96, 96, 100);
-    mk_rbox(&g_desk, v3(-0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), 0.004f, 1, 96, 96, 100);
-    mk_rbox(&g_desk, v3(0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), 0.004f, 1, 96, 96, 100);
-    mk_rbox(&g_desk, v3(0, 0.44f, 0.62f), v3((0.42f) * 0.5f, (0.04f) * 0.5f, (0.40f) * 0.5f), 0.004f, 1, 110, 92, 70);        /* chair seat (behind the desk) */
-    mk_rbox(&g_desk, v3(0, 0.78f, 0.82f), v3((0.42f) * 0.5f, (0.55f) * 0.5f, (0.04f) * 0.5f), 0.004f, 1, 110, 92, 70);        /* chair back */
+    mk_rbox(&g_desk, v3(0, 0.72f, 0), v3((0.60f) * 0.5f, (0.04f) * 0.5f, (0.45f) * 0.5f), CR_RBOX_R, 1, 150, 116, 76);          /* top */
+    mk_rbox(&g_desk, v3(0, 0.52f, -0.18f), v3((0.56f) * 0.5f, (0.36f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 132, 100, 64);     /* modesty panel */
+    mk_rbox(&g_desk, v3(-0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, 96, 96, 100);  /* legs */
+    mk_rbox(&g_desk, v3(0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, 96, 96, 100);
+    mk_rbox(&g_desk, v3(-0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, 96, 96, 100);
+    mk_rbox(&g_desk, v3(0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, 96, 96, 100);
+    mk_rbox(&g_desk, v3(0, 0.44f, 0.62f), v3((0.42f) * 0.5f, (0.04f) * 0.5f, (0.40f) * 0.5f), CR_RBOX_R, 1, 110, 92, 70);        /* chair seat (behind the desk) */
+    mk_rbox(&g_desk, v3(0, 0.78f, 0.82f), v3((0.42f) * 0.5f, (0.55f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 110, 92, 70);        /* chair back */
 
     /* chalkboard tile: dark green, title + spelling list in chalk white */
-    cr_fill(g_board_px, 512, 256, 34, 64, 50);
+    cr_fill(g_board_px, CR_BOARD_W, CR_BOARD_H, 34, 64, 50);
     const uint8_t chalk[3] = { 238, 240, 235 }, chalk_out[3] = { 30, 58, 45 };
-    text_face_to_buffer(g_board_px, 512, 256, "SPELLING", 0.13f, 30.0f, chalk, chalk_out, 2);
-    text_face_to_buffer(g_board_px, 512, 256, "because   different", 0.36f, 23.0f, chalk, chalk_out, 2);
-    text_face_to_buffer(g_board_px, 512, 256, "quiet   beautiful", 0.54f, 23.0f, chalk, chalk_out, 2);
-    text_face_to_buffer(g_board_px, 512, 256, "their   through", 0.72f, 23.0f, chalk, chalk_out, 2);
-    text_face_to_buffer(g_board_px, 512, 256, "friday: test!", 0.89f, 20.0f, chalk, chalk_out, 2);
-    g_board.px = g_board_px; g_board.w = 512; g_board.h = 256;
+    text_face_to_buffer(g_board_px, CR_BOARD_W, CR_BOARD_H, "SPELLING", 0.13f, 30.0f, chalk, chalk_out, 2);
+    text_face_to_buffer(g_board_px, CR_BOARD_W, CR_BOARD_H, "because   different", 0.36f, 23.0f, chalk, chalk_out, 2);
+    text_face_to_buffer(g_board_px, CR_BOARD_W, CR_BOARD_H, "quiet   beautiful", 0.54f, 23.0f, chalk, chalk_out, 2);
+    text_face_to_buffer(g_board_px, CR_BOARD_W, CR_BOARD_H, "their   through", 0.72f, 23.0f, chalk, chalk_out, 2);
+    text_face_to_buffer(g_board_px, CR_BOARD_W, CR_BOARD_H, "friday: test!", 0.89f, 20.0f, chalk, chalk_out, 2);
+    g_board.px = g_board_px; g_board.w = CR_BOARD_W; g_board.h = CR_BOARD_H;
 
     /* rules poster tile: paper, dark ink */
-    cr_fill(g_poster_px, 256, 384, 238, 232, 208);
+    cr_fill(g_poster_px, CR_POSTER_W, CR_POSTER_H, 238, 232, 208);
     const uint8_t ink[3] = { 42, 42, 46 }, ink_out[3] = { 238, 232, 208 };
     const uint8_t red[3] = { 168, 44, 38 };
-    text_face_to_buffer(g_poster_px, 256, 384, "CLASS RULES", 0.09f, 21.0f, red, ink_out, 1);
-    text_face_to_buffer(g_poster_px, 256, 384, "1. LISTEN", 0.26f, 20.0f, ink, ink_out, 1);
-    text_face_to_buffer(g_poster_px, 256, 384, "2. BE KIND", 0.41f, 20.0f, ink, ink_out, 1);
-    text_face_to_buffer(g_poster_px, 256, 384, "3. TRY HARD", 0.56f, 20.0f, ink, ink_out, 1);
-    text_face_to_buffer(g_poster_px, 256, 384, "4. SHARE", 0.71f, 20.0f, ink, ink_out, 1);
-    text_face_to_buffer(g_poster_px, 256, 384, "5. TIDY UP", 0.86f, 20.0f, ink, ink_out, 1);
-    g_poster.px = g_poster_px; g_poster.w = 256; g_poster.h = 384;
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "CLASS RULES", 0.09f, 21.0f, red, ink_out, 1);
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "1. LISTEN", 0.26f, 20.0f, ink, ink_out, 1);
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "2. BE KIND", 0.41f, 20.0f, ink, ink_out, 1);
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "3. TRY HARD", 0.56f, 20.0f, ink, ink_out, 1);
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "4. SHARE", 0.71f, 20.0f, ink, ink_out, 1);
+    text_face_to_buffer(g_poster_px, CR_POSTER_W, CR_POSTER_H, "5. TIDY UP", 0.86f, 20.0f, ink, ink_out, 1);
+    g_poster.px = g_poster_px; g_poster.w = CR_POSTER_W; g_poster.h = CR_POSTER_H;
 
     /* clock tile: white face, rim, ticks, hands at 9:05 */
-    cr_fill(g_clock_px, 256, 256, 60, 60, 66);
-    for (int y = 0; y < 256; ++y)
-        for (int x = 0; x < 256; ++x) {
-            float dx = (float)x - 128.0f, dy = (float)y - 128.0f;
+    cr_fill(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, 60, 60, 66);
+    for (int y = 0; y < CR_CLOCK_PX; ++y)
+        for (int x = 0; x < CR_CLOCK_PX; ++x) {
+            float dx = (float)x - CR_CLOCK_C, dy = (float)y - CR_CLOCK_C;
             float rr = sqrtf(dx * dx + dy * dy);
             if (rr > 118.0f) continue;
-            uint8_t *pp = g_clock_px + ((size_t)y * 256 + (size_t)x) * 3;
+            uint8_t *pp = g_clock_px + ((size_t)y * CR_CLOCK_PX + (size_t)x) * CR_CH;
             if (rr > 108.0f) { pp[0] = 44; pp[1] = 44; pp[2] = 50; }
             else { pp[0] = 240; pp[1] = 238; pp[2] = 230; }
         }
     for (int i = 0; i < 12; ++i) {
         float a = (float)i * 0.5235988f;
-        float x0 = 128.0f + sinf(a) * 92.0f, y0 = 128.0f - cosf(a) * 92.0f;
-        float x1 = 128.0f + sinf(a) * 104.0f, y1 = 128.0f - cosf(a) * 104.0f;
-        cr_line(g_clock_px, 256, 256, x0, y0, x1, y1, 44, 44, 50, 2);
+        float x0 = CR_CLOCK_C + sinf(a) * 92.0f, y0 = CR_CLOCK_C - cosf(a) * 92.0f;
+        float x1 = CR_CLOCK_C + sinf(a) * 104.0f, y1 = CR_CLOCK_C - cosf(a) * 104.0f;
+        cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, x0, y0, x1, y1, 44, 44, 50, 2);
     }
     {
         float ha = (9.0f + 5.0f / 60.0f) / 12.0f * 6.2831853f;   /* hour hand */
         float ma = 5.0f / 60.0f * 6.2831853f;                    /* minute hand */
-        cr_line(g_clock_px, 256, 256, 128, 128, 128 + sinf(ha) * 58.0f, 128 - cosf(ha) * 58.0f, 44, 44, 50, 4);
-        cr_line(g_clock_px, 256, 256, 128, 128, 128 + sinf(ma) * 88.0f, 128 - cosf(ma) * 88.0f, 44, 44, 50, 3);
-        cr_line(g_clock_px, 256, 256, 128, 128, 128, 128, 168, 44, 38, 5);
+        cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C + sinf(ha) * 58.0f, CR_CLOCK_C - cosf(ha) * 58.0f, 44, 44, 50, 4);
+        cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C + sinf(ma) * 88.0f, CR_CLOCK_C - cosf(ma) * 88.0f, 44, 44, 50, 3);
+        cr_line(g_clock_px, CR_CLOCK_PX, CR_CLOCK_PX, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C, CR_CLOCK_C, 168, 44, 38, 5);
     }
-    g_clock.px = g_clock_px; g_clock.w = 256; g_clock.h = 256;
+    g_clock.px = g_clock_px; g_clock.w = CR_CLOCK_PX; g_clock.h = CR_CLOCK_PX;
 }
 
 static void cr_quad(Frame *f, Cam *cam, const Tex *t, V3 c, float w, float h)
