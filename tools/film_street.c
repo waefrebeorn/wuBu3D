@@ -459,15 +459,17 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
             {
                 float gc[3] = { 0.34f, 0.25f, 0.13f };
-                V3 g[4] = { v3(2.46f, 2.86f, 1.46f), v3(2.74f, 2.86f, 1.46f),
-                            v3(2.74f, 2.86f, 1.74f), v3(2.46f, 2.86f, 1.74f) };
+                const float g_y = 2.86f; /* glow quad plane */
+                V3 g[4] = { v3(2.46f, g_y, 1.46f), v3(2.74f, g_y, 1.46f),
+                            v3(2.74f, g_y, 1.74f), v3(2.46f, g_y, 1.74f) };
                 tex_quad(f, cam, &s->road_tex, g, v3(0, -1, 0), gc, 1);
             }
             /* a litter bin, and the catenary wire over the track so the sky is not empty either */
             film_street_box_quads(f, cam, &s->wall_tex, v3(-0.55f, 0.36f, 2.12f), v3(0.30f, 0.72f, 0.30f), iron, 1);
             {
-                V3 w1[4] = { v3(-9.0f, 4.60f, -0.72f), v3(9.0f, 4.55f, -0.72f),
-                             v3(9.0f, 4.51f, -0.72f), v3(-9.0f, 4.56f, -0.72f) };
+                const float wire_z = -0.72f; /* catenary plane */
+                V3 w1[4] = { v3(-9.0f, 4.60f, wire_z), v3(9.0f, 4.55f, wire_z),
+                             v3(9.0f, 4.51f, wire_z), v3(-9.0f, 4.56f, wire_z) };
                 /* A WIRE IS DARK, NOT LIGHT GREY. At 0.55/0.55/0.60 this 18 m catenary - a quad 5 to 9 cm tall at 4.6 m -
                    read as a hard white streak across the sky in every exterior that framed it. Five eliminations missed
                    it: it is not a glow (grazing cull inert), not an indexed prop (grey ladder leaves it white), not the
