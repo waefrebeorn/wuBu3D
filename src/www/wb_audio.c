@@ -8,6 +8,7 @@
 #include <string.h>
 
 #define WB_TWO_PI 6.283185307179586476925286766559
+#define WB_CLIP 1.0f /* soft-clip rail: both bounds and clamp values */
 
 typedef struct {
     double f0, f1;   /* glide, Hz */
@@ -210,10 +211,10 @@ void wb_audio_mix(wb_audio *a, float *out_l, float *out_r, int nframes) {
     /* Soft-clip: a loud moment must not wrap, it must saturate. */
     for (int i = 0; i < nframes; i++) {
         float l = out_l[i], r = out_r[i];
-        if (l >  1.0f) l =  1.0f;
-        if (l < -1.0f) l = -1.0f;
-        if (r >  1.0f) r =  1.0f;
-        if (r < -1.0f) r = -1.0f;
+        if (l >  WB_CLIP) l =  WB_CLIP;
+        if (l < -WB_CLIP) l = -WB_CLIP;
+        if (r >  WB_CLIP) r =  WB_CLIP;
+        if (r < -WB_CLIP) r = -WB_CLIP;
         out_l[i] = l;
         out_r[i] = r;
     }
