@@ -212,7 +212,7 @@ tools/pixcount.c 3
 tools/place_probe.c 15
 tools/plancheck.c 9
 tools/probe_box.c 1
-tools/probe_cut.c 5
+tools/probe_cut.c 1
 tools/probe_font.c 1
 tools/probe_tex.c 46
 tools/puff_probe.c 67
