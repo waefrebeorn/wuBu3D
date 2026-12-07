@@ -252,7 +252,7 @@ tools/toon_sky.c 61
 tools/toon_stage.c 96
 tools/toon_titles.c 89
 tools/toon_vis.c 29
-tools/underwater_probe.c 151
+tools/underwater_probe.c 143
 tools/usage_audit.c 9
 tools/vbap_probe.c 11
 tools/wu_audio_regress.c 38

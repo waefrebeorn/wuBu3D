@@ -74,6 +74,9 @@ static void px_at(const Frame *f, V3 world, Cam *cam, uint8_t out[3])
     out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
 }
 
+/* the shared air-haze setup both passes start from (values unchanged) */
+static void uw_fog(Frame *f) { f->fogd = 0.004f; f->fogh = 0.05f; f->fogc = v3(0.55f, 0.66f, 0.80f); f->absorb = v3(0, 0, 0); }
+
 static int run(int check_only)
 {
     const int W = 640, H = 480;
@@ -105,9 +108,10 @@ static int run(int check_only)
     const float t = 1.35f;
 
     /* dry pass: air haze only */
-    f.fogd = 0.004f; f.fogh = 0.05f; f.fogc = v3(0.55f, 0.66f, 0.80f); f.absorb = v3(0, 0, 0);
+    uw_fog(&f);
     uw_draw_scene(&f, &cam, cast, &bed, &rock, &farrock, 0, t);
     shade_pass(&f, &cam);
+    const V3 far_pt = v3(1.7f, 0.30f, -5.2f); /* the far warm rock both passes sample */
     uint8_t dry_far[3], dry_bed[3];
     int dry_pale = 0;
     for (int y = 20; y < H * 3 / 4; ++y)
@@ -115,17 +119,17 @@ static int run(int check_only)
             const uint8_t *p = f.rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
             if (p[1] > 90 && p[2] >= p[1] && p[1] > p[0] + 10) ++dry_pale;
         }
-    px_at(&f, v3(1.7f, 0.30f, -5.2f), &cam, dry_far);
+    px_at(&f, far_pt, &cam, dry_far);
     px_at(&f, v3(-2.2f, 0.05f, -3.4f), &cam, dry_bed);
     if (!check_only) probe_write_ppm(&f, "dry.ppm");
 
     /* underwater pass: same scene through the water column, bubbles on */
-    f.fogd = 0.004f; f.fogh = 0.05f; f.fogc = v3(0.55f, 0.66f, 0.80f); f.absorb = v3(0, 0, 0);
+    uw_fog(&f);
     film_underwater(&f, 1.0f);
     uw_draw_scene(&f, &cam, cast, &bed, &rock, &farrock, 1, t);
     shade_pass(&f, &cam);
     uint8_t uw_far[3], uw_bed[3];
-    px_at(&f, v3(1.7f, 0.30f, -5.2f), &cam, uw_far);
+    px_at(&f, far_pt, &cam, uw_far);
     px_at(&f, v3(-2.2f, 0.05f, -3.4f), &cam, uw_bed);
     if (!check_only) probe_write_ppm(&f, "underwater.ppm");
 
