@@ -6,6 +6,7 @@
    encode/decode, channel stride and 8-bit full scale. */
 #define POST_CH        3
 #define POST_CHMAX     255.0f
+#define POST_FAR_Z   1e30f /* depth-buffer "nothing drawn" value */
 #define POST_SRGB_DIV  12.92f
 #define POST_SRGB_A    1.055f
 #define POST_SRGB_B    0.055f
@@ -302,13 +303,13 @@ int post_outline(Frame *f, float depth_thresh, float normal_thresh, V3 colour)
         for (int x = 1; x < w - 1; ++x) {
             int i = y * w + x;
             float z = f->zb[i];
-            if (!(z < 1e30f)) continue;
+            if (!(z < POST_FAR_Z)) continue;
             int edge = 0;
             for (int k = 0; k < 4 && !edge; ++k) {
                 int dx = (k == 0) - (k == 1), dy = (k == 2) - (k == 3);
                 int j = (y + dy) * w + x + dx;
                 float z2 = f->zb[j];
-                if (!(z2 < 1e30f)) { edge = 1; break; }        /* silhouette against nothing */
+                if (!(z2 < POST_FAR_Z)) { edge = 1; break; }        /* silhouette against nothing */
                 if (fabsf(z - z2) > depth_thresh * z) edge = 1;
                 if (f->gnrm) {
                     float nd = f->gnrm[i * POST_CH] * f->gnrm[j * POST_CH] +
@@ -337,7 +338,7 @@ float post_contact_shadow(const Frame *f, int x, int y, int reach, float max_dif
 {
     if (!f || !f->zb || x < 0 || y < 0 || x >= f->w || y >= f->h) return 1.0f;
     float z = f->zb[y * f->w + x];
-    if (!(z < 1e30f)) return 1.0f;
+    if (!(z < POST_FAR_Z)) return 1.0f;
     float best = 1.0f;
     for (int r = 1; r <= reach; ++r) {
         for (int k = 0; k < 8; ++k) {
