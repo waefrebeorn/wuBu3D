@@ -2,6 +2,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_ik.h"
 
+/* Chain segment cap: the length scratch and its bound must agree (value unchanged). */
+#define IK_MAX_SEG 64
+
 V2f ik2(V2f root, V2f target, float l1, float l2, int bend, V2f *elbow_out)
 {
     float dx = target.x - root.x, dy = target.y - root.y;
@@ -33,8 +36,8 @@ float ik_fabrik(V3 *pts, int n, V3 target, int iters, float tol)
     if (iters < 1) iters = 1;
 
     /* lengths are read once: every pass below must preserve them exactly */
-    float len[64];
-    if (n - 1 > 64) return -1.0f;
+    float len[IK_MAX_SEG];
+    if (n - 1 > IK_MAX_SEG) return -1.0f;
     for (int i = 1; i < n; ++i) len[i - 1] = vlen(vsub(pts[i], pts[i - 1]));
 
     float total = 0.0f;

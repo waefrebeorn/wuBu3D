@@ -22,7 +22,7 @@ src/wu_frame.c 18
 src/wu_glow.c 12
 src/wu_grab.c 17
 src/wu_grade.c 12
-src/wu_ik.c 9
+src/wu_ik.c 8
 src/wu_ink.c 25
 src/wu_iout.c 11
 src/wu_light.c 15
