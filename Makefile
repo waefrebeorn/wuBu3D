@@ -753,7 +753,7 @@ film9: $(OBJS)
 # script_gate: invariants over every generated *_script.h without rendering a frame (no zero-length captions, no
 # overlaps, no cue the HUD cannot set, shot durations that sum to TOON_TOTAL).
 .PHONY: script_gate
-script_gate:
+script_gate: bin/script_check
 	bin/script_check
 
 # host_gate: the ABI's own smoke test. It runs the Wua script path end to end, so a broken binding fails here rather than

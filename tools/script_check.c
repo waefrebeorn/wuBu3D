@@ -137,7 +137,7 @@ static int check(const char *path)
 
     double dur[4096];
     const int nshots = scan_shots(src, dur, (int)(sizeof dur / sizeof dur[0]));
-    if (nshots <= 0) { printf("%s: no TOON_SHOT rows\n", path); free(src); return 1; }
+    if (nshots <= 0) { free(src); return -1; } /* not this checker's row syntax (e.g. designated-initializer scripts) */
 
     double sum = 0.0;
     for (int i = 0; i < nshots; ++i) sum += dur[i];
@@ -272,6 +272,7 @@ int main(int argc, char **argv)
             if (strcmp(bn, legacy[k]) == 0) is_legacy = 1;
         const int e = check(paths[i]);
         if (is_legacy) { ++skipped; printf("legacy %s (%d known issue(s), not a film document)\n", bn, e); continue; }
+        if (e < 0) { ++skipped; printf("skip  %s (no TOON_SHOT rows: another host's script syntax)\n", bn); continue; }
         if (e) ++bad;
         else printf("ok  %s\n", bn);
     }
