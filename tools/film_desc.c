@@ -22,6 +22,13 @@
 
 #include <string.h>
 
+/* Shared rig values across the stated shots (values unchanged): the lamp strength/dist
+   both descriptions state for the stage/sign setups, and the shipped film's lens. Shot
+   cameras/looks stay stated per shot by design (see the header doctrine). */
+#define DESC_LAMP_STRENGTH  0.34f
+#define DESC_LAMP_DIST      14.0f
+#define DESC_FOV_DEG        58.0f
+
 void film_desc_words(WuFilm *fl)
 {
     if (!fl) return;
@@ -48,7 +55,7 @@ static void describe_portrait(WuFilm *fl)
 {
     FilmShot s;
     memset(&s, 0, sizeof s);
-    s.fov_deg = 58.0f;
+    s.fov_deg = DESC_FOV_DEG;
     /* The room's backdrop, stated per shot. `s` is reused between shots (the exposure bug above came from relying on
        that), and the sky is the newest field that could inherit silently — so it is set here, once, from the named
        dusk, with the opt-in made explicit. A shot that wanted a different sky states it after this line; nothing is
@@ -60,13 +67,13 @@ static void describe_portrait(WuFilm *fl)
     s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 1.0f; s.cam[2] = 3.6f;
     s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
     s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
-    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     film_add(fl, 1.6f, 1, &s);
 
     /* 2. the sign, centred: in portrait the sign is the subject, and a subject at the edge of a narrow slice is a crop */
     s.set = WU_SET_SIGN;   s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
     s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
-    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
     film_add(fl, 1.2f, 2, &s);
 
@@ -94,12 +101,12 @@ void film_desc_ref(WuFilm *fl, int w, int h)
     for (int i = 0; i < REF_SHOT_COUNT; ++i) {
         FilmShot s;
         memset(&s, 0, sizeof s);
-        s.fov_deg = 58.0f;
+        s.fov_deg = DESC_FOV_DEG;
         s.set = sets[i % 3];
         if (s.set == WU_SET_SIGN) {
             s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
             s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
-            s.light.strength = 0.34f; s.light.dist = 14.0f;
+            s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
         } else if (s.set == WU_SET_BOXES) {
             s.cam[0] = 0.15f; s.cam[1] = 0.85f; s.cam[2] = 2.4f;
             s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
@@ -107,7 +114,7 @@ void film_desc_ref(WuFilm *fl, int w, int h)
         } else {
             s.cam[0] = 0.0f; s.cam[1] = 1.0f; s.cam[2] = (h > w) ? 3.6f : 6.2f;
             s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
-            s.light.strength = 0.34f; s.light.dist = 14.0f;
+            s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
         }
         s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
         float dur = REF_SHOTS[i].t1 - REF_SHOTS[i].t0;
@@ -125,7 +132,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
 
     FilmShot s;
     memset(&s, 0, sizeof s);
-    s.fov_deg = 58.0f;
+    s.fov_deg = DESC_FOV_DEG;
     /* The room's backdrop, stated per shot. `s` is reused between shots (the exposure bug above came from relying on
        that), and the sky is the newest field that could inherit silently — so it is set here, once, from the named
        dusk, with the opt-in made explicit. A shot that wanted a different sky states it after this line; nothing is
@@ -136,7 +143,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
     s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 0.9f; s.cam[2] = 6.2f;
     s.look[0] = 0.0f; s.look[1] = 0.7f; s.look[2] = -2.0f;
     s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
-    s.light.strength = 0.34f; s.light.dist = 14.0f;      /* the wide shot: dimmer, the room reads as a room */
+    s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;      /* the wide shot: dimmer, the room reads as a room */
     /* the C description is skipped when a script supplied the film */
     film_add(fl, 1.6f, 1, &s);                       /* a wide establishing shot */
 
@@ -144,7 +151,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
     s.look[0] = -0.4f; s.look[1] = 1.0f; s.look[2] = -3.0f;
     /* stated, not inherited: `s` is reused between shots, so leaving this out meant shot 2 silently carried shot 1's
        exposure. The Lua record memsets each shot, so the two descriptions disagreed on the field that matters most. */
-    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
     film_add(fl, 1.2f, 2, &s);                       /* on twos, closer, on the sign */
 
@@ -169,7 +176,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
        geometry further in. */
     s.sky.sun[0] = 0.30f; s.sky.sun[1] = 0.42f; s.sky.sun[2] = -0.85f;
     s.look[0] = 0.0f; s.look[1] = 1.40f; s.look[2] = -8.0f;
-    s.light.strength = 0.34f; s.light.dist = 14.0f;
+    s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
     film_add(fl, 2.4f, 1, &s);                       /* the closing wide */
 }
