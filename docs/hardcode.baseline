@@ -140,7 +140,7 @@ tools/elevation_probe.c 18
 tools/event_probe.c 12
 tools/exr_probe.c 42
 tools/film_camera.c 3
-tools/film_cast.c 60
+tools/film_cast.c 53
 tools/film_cast2.c 11
 tools/film_cast_body.c 288
 tools/film_cast_pose.c 44

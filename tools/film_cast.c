@@ -14,6 +14,10 @@
 
 #include "film_cast_priv.h"   /* the FilmCast layout: film_cast.c (rig) and film_cast_pose.c (posing) share it */
 
+/* Cast constants (values unchanged). */
+#define CAST_IK_FAIL (-1.0f) /* cast_leg_ik failure return (bad side / degenerate leg) */
+#define CAST_CH      3       /* RGB channels in a look colour */
+
 void cast_look_default(CastLook *l)
 {
     if (!l) return;
@@ -25,8 +29,8 @@ void cast_look_default(CastLook *l)
     static const unsigned char pants[3] = { 46, 56, 82 };
     static const unsigned char hair[3]  = { 226, 108, 30 };
     static const unsigned char skin[3]  = { 228, 186, 156 };
-    memcpy(l->shirt, shirt, 3); memcpy(l->pants, pants, 3);
-    memcpy(l->hair, hair, 3);   memcpy(l->skin, skin, 3);
+    memcpy(l->shirt, shirt, CAST_CH); memcpy(l->pants, pants, CAST_CH);
+    memcpy(l->hair, hair, CAST_CH);   memcpy(l->skin, skin, CAST_CH);
     l->hair_style = 1;
     l->pattern = 0;
     l->mood = 0;
@@ -469,14 +473,14 @@ int cast_arm_joints(const FilmCast *c, int side, int *upper, int *lower, int *ha
 
 float cast_leg_ik(FilmCast *c, int side, float target_z, float target_y)
 {
-    if (!c || side < 0 || side > 1) return -1.0f;
+    if (!c || side < 0 || side > 1) return CAST_IK_FAIL;
     int hi = c->leg[side][0], ki = c->leg[side][1], fi = c->leg[side][2];
-    if (hi < 0 || ki < 0 || fi < 0) return -1.0f;
+    if (hi < 0 || ki < 0 || fi < 0) return CAST_IK_FAIL;
 
     V3 H = c->rest[hi], K = c->rest[ki], F = c->rest[fi];
     float l1 = sqrtf((K.y - H.y) * (K.y - H.y) + (K.z - H.z) * (K.z - H.z));
     float l2 = sqrtf((F.y - K.y) * (F.y - K.y) + (F.z - K.z) * (F.z - K.z));
-    if (!(l1 > 1e-5f) || !(l2 > 1e-5f)) return -1.0f;
+    if (!(l1 > 1e-5f) || !(l2 > 1e-5f)) return CAST_IK_FAIL;
 
     V2f root = { H.z, H.y }, tgt = { target_z, target_y }, elbow;
     /* The knee leads FORWARD (+z). A knee that folds the other way is a bird's leg, and the sign is the whole
