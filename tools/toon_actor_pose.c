@@ -8,6 +8,11 @@
 #include "toon_actor.h"
 #include "film_gait.h"
 
+/* Crossfade snapshot capacity: must not exceed the prev_* arrays in toon_actor.h [24]. */
+#define POSE_BLEND_NJ  24
+/* P_HOLD's raised-arm pitch (radians): written to both the joint and the arm drive. */
+#define HOLD_ARM_PITCH (-0.55f)
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,9 +52,9 @@ static void pose_finish(Actor *a, float t)
             a->blend_on = 0;
         } else {
             u = u * u * (3.0f - 2.0f * u);
-            float cy[24], cp[24];
+            float cy[POSE_BLEND_NJ], cp[POSE_BLEND_NJ];
             int nj = cast_joint_count(a->c);
-            if (nj > 24) nj = 24;
+            if (nj > POSE_BLEND_NJ) nj = POSE_BLEND_NJ;
             cast_values(a->c, cy, cp);
             for (int i = 0; i < nj; ++i) {
                 cy[i] = a->prev_rot[i] + (cy[i] - a->prev_rot[i]) * u;
@@ -73,9 +78,9 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     if (pose != a->last_pose) {
         if (a->last_pose >= 0) {
             /* snapshot the outgoing pose BEFORE the clear wipes it (crossfade source) */
-            float cy[24], cp[24];
+            float cy[POSE_BLEND_NJ], cp[POSE_BLEND_NJ];
             int nj = cast_joint_count(a->c);
-            if (nj > 24) nj = 24;
+            if (nj > POSE_BLEND_NJ) nj = POSE_BLEND_NJ;
             cast_values(a->c, cy, cp);
             for (int i = 0; i < nj; ++i) { a->prev_rot[i] = cy[i]; a->prev_pit[i] = cp[i]; }
             a->prev_ap[0] = a->arm_pitch_l; a->prev_ap[1] = a->arm_pitch_r;
@@ -128,9 +133,9 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         cast_joint_rotate(a->c, a->spine, 0.03f, -0.02f);
         cast_joint_rotate(a->c, a->head, 0.04f, 0.01f);
         cast_joint_rotate(a->c, a->arm_l, 0.05f * sway, -0.12f);
-        cast_joint_rotate(a->c, a->arm_r, -0.10f, -0.55f);
+        cast_joint_rotate(a->c, a->arm_r, -0.10f, HOLD_ARM_PITCH);
         a->arm_pitch_l = -0.12f;
-        a->arm_pitch_r = -0.55f; a->arm_yaw_r = -0.10f;
+        a->arm_pitch_r = HOLD_ARM_PITCH; a->arm_yaw_r = -0.10f;
         cast_joint_rotate(a->c, a->leg_l, 0.01f, 0);
         cast_joint_rotate(a->c, a->leg_r, -0.01f, 0);
     } else if (pose == P_SIT) {

@@ -240,7 +240,7 @@ tools/tilebench.c 74
 tools/titlesprobe.c 17
 tools/toon.c 23
 tools/toon_actor.c 129
-tools/toon_actor_pose.c 175
+tools/toon_actor_pose.c 169
 tools/toon_camera.c 104
 tools/toon_env.c 7
 tools/toon_grasp.c 49
