@@ -26,6 +26,7 @@
 #define CR_Z1 -9.0f    /* board wall */
 #define CR_BOARD_Z -8.90f
 #define CR_TAUF 6.2831853f /* full circle: clock hand angles */
+#define CR_HALFF 0.5f /* halving: centres + rbox half-extents */
 /* Tile sizes and shared construction constants (values unchanged): each wall tile's pixel
    dimensions, the clock's centre/radius reference, the rbox corner radius used by every
    shell/desk box, and the RGB channel stride. */
@@ -85,39 +86,39 @@ static void cr_init(void)
     g_cr_init = 1;
     mesh_init(&g_shell);
     /* floor slab (top at y=0.02 over the dispatch ground strips), walls, ceiling */
-    mk_rbox(&g_shell, v3(0, -0.01f, (CR_Z0 + CR_Z1) * 0.5f), v3((CR_W * 2) * 0.5f, (0.06f) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 146, 120, 92);
-    mk_rbox(&g_shell, v3(0, CR_H * 0.5f, CR_Z1 - 0.05f), v3((CR_W * 2) * 0.5f, (CR_H) * 0.5f, (0.1f) * 0.5f), CR_RBOX_R, 1, 196, 192, 168);       /* board wall */
-    mk_rbox(&g_shell, v3(-CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 188, 198, 196); /* window wall */
-    mk_rbox(&g_shell, v3(CR_W, CR_H * 0.5f, (CR_Z0 + CR_Z1) * 0.5f), v3((0.1f) * 0.5f, (CR_H) * 0.5f, (CR_Z0 - CR_Z1) * 0.5f), CR_RBOX_R, 1, 192, 190, 172);
+    mk_rbox(&g_shell, v3(0, -0.01f, (CR_Z0 + CR_Z1) * CR_HALFF), v3((CR_W * 2) * CR_HALFF, (0.06f) * CR_HALFF, (CR_Z0 - CR_Z1) * CR_HALFF), CR_RBOX_R, 1, 146, 120, 92);
+    mk_rbox(&g_shell, v3(0, CR_H * CR_HALFF, CR_Z1 - 0.05f), v3((CR_W * 2) * CR_HALFF, (CR_H) * CR_HALFF, (0.1f) * CR_HALFF), CR_RBOX_R, 1, 196, 192, 168);       /* board wall */
+    mk_rbox(&g_shell, v3(-CR_W, CR_H * CR_HALFF, (CR_Z0 + CR_Z1) * CR_HALFF), v3((0.1f) * CR_HALFF, (CR_H) * CR_HALFF, (CR_Z0 - CR_Z1) * CR_HALFF), CR_RBOX_R, 1, 188, 198, 196); /* window wall */
+    mk_rbox(&g_shell, v3(CR_W, CR_H * CR_HALFF, (CR_Z0 + CR_Z1) * CR_HALFF), v3((0.1f) * CR_HALFF, (CR_H) * CR_HALFF, (CR_Z0 - CR_Z1) * CR_HALFF), CR_RBOX_R, 1, 192, 190, 172);
     cr_fill(g_white_px, 16, 16, 238, 236, 228);
     g_white.px = g_white_px; g_white.w = 16; g_white.h = 16;
     /* wainscot band on the board wall (the lower band every classroom paint scheme has) */
-    mk_rbox(&g_shell, v3(0, 0.45f, CR_Z1 + 0.02f), v3((CR_W * 2) * 0.5f, (0.9f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 118, 140, 132);
+    mk_rbox(&g_shell, v3(0, 0.45f, CR_Z1 + 0.02f), v3((CR_W * 2) * CR_HALFF, (0.9f) * CR_HALFF, (0.04f) * CR_HALFF), CR_RBOX_R, 1, 118, 140, 132);
     /* board frame + tray */
-    mk_rbox(&g_shell, v3(0, 1.47f, CR_BOARD_Z - 0.04f), v3((4.5f) * 0.5f, (1.62f) * 0.5f, (0.06f) * 0.5f), CR_RBOX_R, 1, CR_WOOD_R, CR_WOOD_G, CR_WOOD_B);
-    mk_rbox(&g_shell, v3(0, 0.68f, CR_BOARD_Z + 0.06f), v3((4.5f) * 0.5f, (0.05f) * 0.5f, (0.18f) * 0.5f), CR_RBOX_R, 1, CR_WOOD_R, CR_WOOD_G, CR_WOOD_B);
+    mk_rbox(&g_shell, v3(0, 1.47f, CR_BOARD_Z - 0.04f), v3((4.5f) * CR_HALFF, (1.62f) * CR_HALFF, (0.06f) * CR_HALFF), CR_RBOX_R, 1, CR_WOOD_R, CR_WOOD_G, CR_WOOD_B);
+    mk_rbox(&g_shell, v3(0, 0.68f, CR_BOARD_Z + 0.06f), v3((4.5f) * CR_HALFF, (0.05f) * CR_HALFF, (0.18f) * CR_HALFF), CR_RBOX_R, 1, CR_WOOD_R, CR_WOOD_G, CR_WOOD_B);
     /* windows: bright slabs + cross bars on the left wall */
     for (int i = 0; i < 3; ++i) {
         float wz = -2.0f - (float)i * 3.0f;
-        mk_rbox(&g_shell, v3(-CR_W + 0.06f, 1.85f, wz), v3((0.06f) * 0.5f, (1.9f) * 0.5f, (1.7f) * 0.5f), CR_RBOX_R, 1, 205, 225, 242);
-        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (0.07f) * 0.5f, (1.7f) * 0.5f), CR_RBOX_R, 1, CR_WINBAR_R, CR_WINBAR_G, CR_WINBAR_B);
-        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * 0.5f, (1.9f) * 0.5f, (0.07f) * 0.5f), CR_RBOX_R, 1, CR_WINBAR_R, CR_WINBAR_G, CR_WINBAR_B);
+        mk_rbox(&g_shell, v3(-CR_W + 0.06f, 1.85f, wz), v3((0.06f) * CR_HALFF, (1.9f) * CR_HALFF, (1.7f) * CR_HALFF), CR_RBOX_R, 1, 205, 225, 242);
+        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * CR_HALFF, (0.07f) * CR_HALFF, (1.7f) * CR_HALFF), CR_RBOX_R, 1, CR_WINBAR_R, CR_WINBAR_G, CR_WINBAR_B);
+        mk_rbox(&g_shell, v3(-CR_W + 0.10f, 1.85f, wz), v3((0.05f) * CR_HALFF, (1.9f) * CR_HALFF, (0.07f) * CR_HALFF), CR_RBOX_R, 1, CR_WINBAR_R, CR_WINBAR_G, CR_WINBAR_B);
     }
     /* teacher desk at the front-left */
-    mk_rbox(&g_shell, v3(-2.9f, 0.74f, -6.9f), v3((1.5f) * 0.5f, (0.05f) * 0.5f, (0.75f) * 0.5f), CR_RBOX_R, 1, 128, 96, 62);
-    mk_rbox(&g_shell, v3(-3.55f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), CR_RBOX_R, 1, CR_TDESK_R, CR_TDESK_G, CR_TDESK_B);
-    mk_rbox(&g_shell, v3(-2.25f, 0.36f, -6.9f), v3((0.06f) * 0.5f, (0.72f) * 0.5f, (0.7f) * 0.5f), CR_RBOX_R, 1, CR_TDESK_R, CR_TDESK_G, CR_TDESK_B);
+    mk_rbox(&g_shell, v3(-2.9f, 0.74f, -6.9f), v3((1.5f) * CR_HALFF, (0.05f) * CR_HALFF, (0.75f) * CR_HALFF), CR_RBOX_R, 1, 128, 96, 62);
+    mk_rbox(&g_shell, v3(-3.55f, 0.36f, -6.9f), v3((0.06f) * CR_HALFF, (0.72f) * CR_HALFF, (0.7f) * CR_HALFF), CR_RBOX_R, 1, CR_TDESK_R, CR_TDESK_G, CR_TDESK_B);
+    mk_rbox(&g_shell, v3(-2.25f, 0.36f, -6.9f), v3((0.06f) * CR_HALFF, (0.72f) * CR_HALFF, (0.7f) * CR_HALFF), CR_RBOX_R, 1, CR_TDESK_R, CR_TDESK_G, CR_TDESK_B);
 
     /* one pupil desk + chair, authored at origin facing -Z (drawn 12x by translation) */
     mesh_init(&g_desk);
-    mk_rbox(&g_desk, v3(0, 0.72f, 0), v3((0.60f) * 0.5f, (0.04f) * 0.5f, (0.45f) * 0.5f), CR_RBOX_R, 1, 150, 116, 76);          /* top */
-    mk_rbox(&g_desk, v3(0, 0.52f, -0.18f), v3((0.56f) * 0.5f, (0.36f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 132, 100, 64);     /* modesty panel */
-    mk_rbox(&g_desk, v3(-0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);  /* legs */
-    mk_rbox(&g_desk, v3(0.26f, 0.35f, 0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
-    mk_rbox(&g_desk, v3(-0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
-    mk_rbox(&g_desk, v3(0.26f, 0.35f, -0.18f), v3((0.05f) * 0.5f, (0.70f) * 0.5f, (0.05f) * 0.5f), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
-    mk_rbox(&g_desk, v3(0, 0.44f, 0.62f), v3((0.42f) * 0.5f, (0.04f) * 0.5f, (0.40f) * 0.5f), CR_RBOX_R, 1, 110, 92, 70);        /* chair seat (behind the desk) */
-    mk_rbox(&g_desk, v3(0, 0.78f, 0.82f), v3((0.42f) * 0.5f, (0.55f) * 0.5f, (0.04f) * 0.5f), CR_RBOX_R, 1, 110, 92, 70);        /* chair back */
+    mk_rbox(&g_desk, v3(0, 0.72f, 0), v3((0.60f) * CR_HALFF, (0.04f) * CR_HALFF, (0.45f) * CR_HALFF), CR_RBOX_R, 1, 150, 116, 76);          /* top */
+    mk_rbox(&g_desk, v3(0, 0.52f, -0.18f), v3((0.56f) * CR_HALFF, (0.36f) * CR_HALFF, (0.04f) * CR_HALFF), CR_RBOX_R, 1, 132, 100, 64);     /* modesty panel */
+    mk_rbox(&g_desk, v3(-0.26f, 0.35f, 0.18f), v3((0.05f) * CR_HALFF, (0.70f) * CR_HALFF, (0.05f) * CR_HALFF), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);  /* legs */
+    mk_rbox(&g_desk, v3(0.26f, 0.35f, 0.18f), v3((0.05f) * CR_HALFF, (0.70f) * CR_HALFF, (0.05f) * CR_HALFF), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
+    mk_rbox(&g_desk, v3(-0.26f, 0.35f, -0.18f), v3((0.05f) * CR_HALFF, (0.70f) * CR_HALFF, (0.05f) * CR_HALFF), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
+    mk_rbox(&g_desk, v3(0.26f, 0.35f, -0.18f), v3((0.05f) * CR_HALFF, (0.70f) * CR_HALFF, (0.05f) * CR_HALFF), CR_RBOX_R, 1, CR_LEG_R, CR_LEG_G, CR_LEG_B);
+    mk_rbox(&g_desk, v3(0, 0.44f, 0.62f), v3((0.42f) * CR_HALFF, (0.04f) * CR_HALFF, (0.40f) * CR_HALFF), CR_RBOX_R, 1, 110, 92, 70);        /* chair seat (behind the desk) */
+    mk_rbox(&g_desk, v3(0, 0.78f, 0.82f), v3((0.42f) * CR_HALFF, (0.55f) * CR_HALFF, (0.04f) * CR_HALFF), CR_RBOX_R, 1, 110, 92, 70);        /* chair back */
 
     /* chalkboard tile: dark green, title + spelling list in chalk white */
     cr_fill(g_board_px, CR_BOARD_W, CR_BOARD_H, 34, 64, 50);
@@ -171,8 +172,8 @@ static void cr_init(void)
 static void cr_quad(Frame *f, Cam *cam, const Tex *t, V3 c, float w, float h)
 {
     /* corner order (0,0),(1,0),(1,1),(0,1): top-left, top-right, bottom-right, bottom-left */
-    V3 q[4] = { v3(c.x - w * 0.5f, c.y + h * 0.5f, c.z), v3(c.x + w * 0.5f, c.y + h * 0.5f, c.z),
-                v3(c.x + w * 0.5f, c.y - h * 0.5f, c.z), v3(c.x - w * 0.5f, c.y - h * 0.5f, c.z) };
+    V3 q[4] = { v3(c.x - w * CR_HALFF, c.y + h * CR_HALFF, c.z), v3(c.x + w * CR_HALFF, c.y + h * CR_HALFF, c.z),
+                v3(c.x + w * CR_HALFF, c.y - h * CR_HALFF, c.z), v3(c.x - w * CR_HALFF, c.y - h * CR_HALFF, c.z) };
     static const float one3[3] = { 1.0f, 1.0f, 1.0f };
     tex_quad(f, cam, t, q, v3(0, 0, 1), one3, 1);
 }
