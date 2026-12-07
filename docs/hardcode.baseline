@@ -108,7 +108,7 @@ src/wu_tex.c 56
 src/wu_text.c 39
 src/wu_vis.c 21
 src/wu_voice.c 88
-src/wu_y4m.c 26
+src/wu_y4m.c 18
 src/www/wb_audio.c 48
 src/www/wb_biquad.c 6
 src/www/wb_env.c 9
