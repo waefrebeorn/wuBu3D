@@ -36,7 +36,7 @@ scope error that reads exactly like a finding.
 | ~~`wu_layout`~~ | 3 | panel/board layout | **left the list**: `arrange()` now has a production call site (measured; the baseline was stale) |
 | `wu_denoise` | 2 | spatial/temporal denoise | the render is analytic, not sampled — no noise to remove until path-traced GI exists |
 | `wu_proc` | 3 | procedural noise/tiling | the film's set is hand-built; textures are baked |
-| `wu_scatter` | 2 | instanced scatter | no scatter pass |
+| ~~`wu_scatter`~~ | 2 | instanced scatter | **left the list**: `scatter_poisson` now places the woods treeline band (film_sets_woods.c, seeded world positions with keep-out clearing) — measured in frame |
 | `wu_check` | 1 | assertion macro | reached through `CHECK` in test units; no production caller by design |
 
 ## Resolved, kept for reference

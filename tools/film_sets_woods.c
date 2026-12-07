@@ -12,6 +12,7 @@
 #include "../src/wu_mesh.h"
 #include "../src/wu_shadow.h"
 #include "../src/wu_render.h"
+#include "../src/wu_scatter.h"   /* scatter_poisson: the treeline band (below) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -239,23 +240,30 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        and the chalk goes on its front face. */
     /* TREELINE. Seven trees close to the camera leave the ground ending in a hard cut against the sky; the reference
        woodland recedes into haze. A band of instances 15-36 m out gives the horizon an edge made of trunks, and the
-       fog does the rest. Deterministic — position and yaw come from the index, never from rand(), because the film has
-       to render to the same pixels on every machine. */
-    for (int i = 0; i < NT; ++i) {
-        float a = -1.30f + 2.60f * (float)i / 29.0f;              /* an arc across the view */
-        float r = 15.0f + 7.0f * (float)((i * 7) % 4);            /* 15..36 m, cycled */
-        float x = cam->eye.x + sinf(a) * r;
-        float z = cam->eye.z - cosf(a) * r;
-        float ang = 0.85f * (float)((i * 13) % NT);
-        float k = 0.80f + 0.35f * (float)((i * 5) % 4) / 3.0f;
-        float c = cosf(ang), sn = sinf(ang);
-        M4 m = m4_identity();
-        /* BARE TRUNKS for the far band. The standard trick for a dense forest is that not every tree needs a canopy:
-           the near trees make the canopy, and trunks between them add density for a fraction of the geometry — and at
-           this distance a canopy is a few pixels of the same green anyway. */
-        m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k * 1.35f; m.m[8] = sn * k; m.m[10] = c * k;
-        m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
-        draw_mesh_deferred(f, cam, &s->bare, m, 0);
+       fog does the rest. Placed by wu_scatter (Poisson-disc, seeded): WORLD positions computed once, so the band
+       parallaxes correctly instead of travelling with the lens as the old camera-relative arc did. The keep-out
+       clearing holds the acting area (hero trees, lamp, marks) clear of the far band. */
+    {
+        static Instance band[140];
+        static int band_n = -1;
+        if (band_n < 0) {
+            Scatter sc = { 3.2f, { -26.0f, -34.0f }, { 52.0f, 68.0f }, 140,
+                           { 0.0f, -1.0f }, 10.0f, 0.80f, 1.15f, 1337u };
+            band_n = scatter_poisson(&sc, band, 140);
+            if (band_n < 0) band_n = 0;
+        }
+        for (int i = 0; i < band_n; ++i) {
+            float x = band[i].pos.x, z = band[i].pos.y;
+            float ang = band[i].rot, k = band[i].scale;
+            float c = cosf(ang), sn = sinf(ang);
+            M4 m = m4_identity();
+            /* BARE TRUNKS for the far band. The standard trick for a dense forest is that not every tree needs a canopy:
+               the near trees make the canopy, and trunks between them add density for a fraction of the geometry — and at
+               this distance a canopy is a few pixels of the same green anyway. */
+            m.m[0] = c * k; m.m[2] = -sn * k; m.m[5] = k * 1.35f; m.m[8] = sn * k; m.m[10] = c * k;
+            m.m[3] = x; m.m[7] = 0.0f; m.m[11] = z;
+            draw_mesh_deferred(f, cam, &s->bare, m, 0);
+        }
     }
     /* THE LAMP ITSELF, which this set has never had. THE LAMP HILL asks for `lamp` on ten of its twenty-four shots
        and `film_set_lamp()` is the RAIL SIGNAL's three lenses (red, amber, green) -- a different object, on a

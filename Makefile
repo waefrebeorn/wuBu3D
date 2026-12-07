@@ -650,6 +650,12 @@ why: $(OBJS)
 film2: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"film2_script.h"' -o film2 $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
 
+# lamphill: THE LAMP HILL (24 shots, woods set) — the script header existed with no binary target, so the woods
+# set could not be rendered by name at all. Same link line as film2 with its own header.
+.PHONY: lamphill
+lamphill: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"thelamphill_script.h"' -o lamphill $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
+
 
 
 # twobit: the two-hander at the bus stop — nine lines, one set, one clock. This target did not exist: the binary was

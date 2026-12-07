@@ -16,7 +16,7 @@ to a film; ours is furniture in a room.
 | reference feature | engine capability | evidence | verdict |
 |---|---|---|---|
 | A cast of characters, posed and animated | `wu_skin` (14 API: LBS/DQS, auto-rig), `wu_anim` (6: clips, playback, events), `wu_ik` (3: two-bone + FABRIK) | all three now have production callers: `tools/film_cast.c` rigs and skins the body, `tools/film_gait.c` keys the walk as a `wu_anim` `Clip` and places each ankle with `ik2` — the planted foot moves **0.0 mm** over a stance against **347.4 mm** for the knee-locked control, and `wu_tests_rig_33` holds the rig to "every joint inside the body" after ten of fifteen were found at the world origin | **closed for one character** — there is no cast of *several*, and the walk is the only clip |
-| Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | baseline: **"no scatter pass"**; the tower film puts 100s of instances in frame | **dormant** |
+| Crowds of identical citizens | `wu_scatter` (Bridson + per-instance jitter) | **wired for set dressing**: `scatter_poisson` places the woods treeline band (seeded world positions, keep-out clearing, verified in frame); crowd *figures* still come from film_street_crowd ranks | **partially closed** — scatter pass exists; instanced crowd geometry does not |
 | Secondary motion (hair, cloth, hanging signs) | `wu_cloth` (5 API) | `grep cloth_ tools/*.c` → **no callers** | **dormant** |
 | Depth of field / rack focus | `wu_dof` (3 API) | **wired (item 21)**: `FilmShot.dof` (`src/wu_film.h`) carries the plane, `film_light_dof()` is the one conversion, `film_finish` runs the pass FIRST (before FXAA, before the caption), and `--dof=<m>[:<band>]` is the one-number route. `make dof_gate` fails on a build with the pass compiled out: a 400 m band is a byte no-op on frame 30 (**0 of 110,592 px**), focus 2 m and 12 m differ (**88,229 px / 6,742 px**), and the control renders one hash for every setting | **done** |
 | Order-independent transparency | `wu_vis` (9 API) | baseline reason: only additive dust, which needs no sorting | dormant, not needed yet |
@@ -370,6 +370,48 @@ covered in small red mouths ("Every mouth on its BODY"). Devices: form-shifting 
 shot (ropes around torso, crowd ring, narrator boy's back-view watching), sign-legible crowd insert,
 extreme limb close-up as part-break cliffhanger, day→dusk→torch-night lighting descent. Intake:
 cache/scratch/intake/lucy_4343_2130052402023653770/.
+
+## R. Mother-statue town, post 26 — @slickmanthing 2129970221800653080 (2026-12-07, user-supplied)
+
+"|post 26| in this town....." — 140.4 s vertical (720×1280, 30 fps, 4211 frames). Same serial universe
+as §Q (lucy_4343's mouth-forbidden town, slickman's lane): a giant closed-eyed, flat-mouth Mother
+statue dominates the square; asking/speaking without permission turns people to stone (grey skin,
+mouths wide open); chalkboard fragments read "MOTHER SAID YOU […] TIMES TODAY" (a daily speech
+allowance); a house fire upstairs triggers pleading ("Please… may I… help…") which the statue
+answers "No."; the pink-pajama child demonstrates petrification; P steps anyway, a crack appears,
+"years" later the stone people still stand at the corner; final daylight smile loops to the opening
+"a single step". Devices: petrification as the rule's visible price (stone = open mouth), statue
+face extreme close-ups as the law's reaction shots, chalkboard/plaque inserts carrying cropped rule
+text, day→night lighting descent, aerial square reveal with tiny crowd, loop ending on the opening
+gesture. Intake: cache/scratch/intake/slickmanthing_2129970221800653080/.
+
+## S. Every baby born with a remote — @justblox12 2129904501561937998 (2026-12-07, user-supplied)
+
+"Every baby born with a remote" — 107.7 s vertical (720×1280, 30 fps, 3232 frames). Word-by-word
+captions; hard jump-cuts with a new face decal per cut; editing overlays (pause ||, mute speaker-X,
+fast-forward >>) pop in when buttons are "pressed". Premise: every person is born holding a TV-style
+remote (grey body, blue bar button, red mute button, yellow speed button); pause freezes, mute
+silences, fast-forward speeds to max (demonstrated on a man, an elder on a crosswalk, a plaza crowd
+of 5000). Control is transferable — mothers hold newborns' remotes, an intruder grabs the
+protagonist's. Climax: father tries to mute his crying newborn, remote is BROKEN, baby cries louder;
+night final shot: the baby herself is HOLDING her own glowing remote — paused cliffhanger. Devices:
+player-control iconography as diegetic UI, bassinet top-downs, crowd-of-5000 wide, extreme
+button-press close-up insert, power-reversal ending on the held glowing prop. Intake:
+cache/scratch/intake/justblox12_2129904501561937998/.
+
+## T. Run out of words, you die — @_robloxstories 2130055499311656972 (2026-12-07, user-supplied)
+
+"When You Run Out of Words, You Die💀" — 159.4 s vertical (720×1280, 30 fps, 4782 frames). Yellow-
+keyword captions throughout. Premise stated over a bassinet card ("A SET NUMBER") and tombstones
+("YOU DIE"); no numeric counter anywhere. Mom, out of words, communicates by sticky notes (wall of
+yellow notes; one kept note: "Proud of you"); Grandma warns "don't waste them"; Leo wastes his
+yelling at Mom after the school play and can only write "I can't"; Mom's words shown literally
+dissolving as glowing particles from her hands/face; twelve years of silence; rainy-night truck:
+Mom spends her voice to save him and dies, the note in her pocket "her last words ever"; epilogue at
+her snow-covered grave (BRAVE) bookending the opening cemetery. Devices: birth-card→tombstone
+bookending, note-wall as a character's voice, fading/glowing handwriting insert, words-as-particles
+dissolve (the one literal spend), overhead grief shots (crosswalk, graveyard), repeated closed-mouth
+close-ups captioned SOUND/SILENCE. Intake: cache/scratch/intake/robloxstories_2130055499311656972/.
 
 ## O. Known gate state (2026-12-07)
 
