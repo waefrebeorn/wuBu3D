@@ -17,11 +17,14 @@
    and there is no value break to read a limb by), and now a single uniform 82% on R, G and B together. Scaling every
    channel by the same number keeps the hue exactly and moves only the value, which is the separation a flat-shaded box
    needs against an identical flat-shaded box beside it. */
-static inline uint8_t sleeve_v(uint8_t c) { return (uint8_t)((int)c * 82 / 100); }
+#define TORSO_PCT        100 /* shade percentages: channel * pct / TORSO_PCT */
+#define TORSO_SLEEVE_PCT 82  /* sleeve shade percent of shirt (uniform, hue-preserving) */
+#define TORSO_MITT_PCT   62  /* mitt shade percent of skin */
+#define TORSO_THUMB_PCT  58  /* thumb shade percent of skin */
+static inline uint8_t sleeve_v(uint8_t c) { return (uint8_t)((int)c * TORSO_SLEEVE_PCT / TORSO_PCT); }
 #define SLEEVE_R(c) sleeve_v(c)
 #define SLEEVE_G(c) sleeve_v(c)
 #define SLEEVE_B(c) sleeve_v(c)
-
 void cast_build_torso_arms(Mesh *m, V3 o, float u, float hd, float hy, float tst, const CastLook *look)
 {
     /* torso: 2 wide, 2 tall, 1 deep */
@@ -191,8 +194,8 @@ void cast_build_torso_arms(Mesh *m, V3 o, float u, float hd, float hy, float tst
         if (getenv("WU_BODY_MITT"))
         mk_rbox(m, v3(ax, o.y + 1.17f * u - ahh - arad - arad * 0.55f + 0.040f * u, o.z + arad * 0.06f),
                 v3(arad * 0.92f, arad * 0.95f, arad * 0.95f),
-                arad * 0.34f, 5, (uint8_t)(look->skin[0] * 62 / 100), (uint8_t)(look->skin[1] * 62 / 100),
-                (uint8_t)(look->skin[2] * 62 / 100));
+                arad * 0.34f, 5, (uint8_t)(look->skin[0] * TORSO_MITT_PCT / TORSO_PCT), (uint8_t)(look->skin[1] * TORSO_MITT_PCT / TORSO_PCT),
+                (uint8_t)(look->skin[2] * TORSO_MITT_PCT / TORSO_PCT));
         /* A HAND, NOT A SHOVEL. It was 1.50 x 0.85 x 1.15 of the sleeve radius for one build, which is a hand twice the width of
            the arm it is on -- the note that fixed the cuff read overshot into boxing gloves. A hand is about the width of the
            wrist and a little deeper than it: 1.02 x 0.68 x 0.92 of the sleeve radius, telescoped 0.60 arad up into the sleeve
@@ -201,8 +204,8 @@ void cast_build_torso_arms(Mesh *m, V3 o, float u, float hd, float hy, float tst
         if (getenv("WU_BODY_MITT"))
         mk_rbox(m, v3(ax - (float)s2 * arad * 0.78f, o.y + 1.17f * u - ahh - arad * 1.18f, o.z + arad * 0.42f),
                 v3(arad * 0.30f, arad * 0.38f, arad * 0.30f), arad * 0.04f, 4,
-                (uint8_t)(look->skin[0] * 58 / 100), (uint8_t)(look->skin[1] * 58 / 100),
-                (uint8_t)(look->skin[2] * 58 / 100));
+                (uint8_t)(look->skin[0] * TORSO_THUMB_PCT / TORSO_PCT), (uint8_t)(look->skin[1] * TORSO_THUMB_PCT / TORSO_PCT),
+                (uint8_t)(look->skin[2] * TORSO_THUMB_PCT / TORSO_PCT));
         /* arad * 1.45, NOT 0.50. The hand's height was written against a shoulder at 1.00 u, and when the shoulder came
            down to 0.94 the mitt stayed where it was -- inside the capsule's bottom cap, so the arms ended in a sleeve
            with no hand at all on screen. 1.45 puts the mitt's centre past the cap's surface, and 1.18 of the arm radius
