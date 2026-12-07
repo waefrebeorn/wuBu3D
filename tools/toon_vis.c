@@ -350,9 +350,20 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
     toon_actor_pose(rq->actor, rq->pose, rq->t0 + u * rq->dur, 0.0f, rq->motion,
                     sqrtf((rq->bx - rq->ax) * (rq->bx - rq->ax) + (rq->bz - rq->az) * (rq->bz - rq->az)) / (rq->dur > 0.01f ? rq->dur : 0.01f));
     toon_actor_pose(rq->actor_b, rq->pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion, 0.0f);
-    /* the yaw the lens will actually draw: each body turned to the eye when its authored facing points away from it */
-    float wayaw = toon_yaw_to_lens(rq->ayaw, tc.eye.x, tc.eye.z, pa.x, pa.z);
-    float wbyaw = toon_yaw_to_lens(rq->byaw, tc.eye.x, tc.eye.z, pb.x, pb.z);
+    /* THE YAW THE LENS WILL ACTUALLY DRAW -- the loop's policy (toon_stage.c), not the old always-face-the-lens
+       rule. Bodies keep their WORLD authored yaw; the lens-relative correction applies only under WU_LENS_YAW=1,
+       and WU_FORCE_YAW pins A. The probe used to turn each body to its eye unconditionally, so on an orbited
+       solver candidate it measured a frontal body the film never draws: film2 shot 6 read B 0.50 in the probe
+       (turned ~69 deg to face the orbited eye) against 0.32 in the frame (authored facing, back three-quarter
+       to the orbited lens). Remaining known delta: the ayaw1 head-turn interpolation (toon_stage.c) is not
+       carried in rq, so late samples of a turning shot still differ. */
+    float wayaw = rq->ayaw, wbyaw = rq->byaw;
+    { const char *rel = getenv("WU_LENS_YAW");
+      if (rel && rel[0] == '1') {
+          wayaw = toon_yaw_to_lens(atan2f(tc.eye.x - pa.x, tc.eye.z - pa.z) + rq->ayaw, tc.eye.x, tc.eye.z, pa.x, pa.z);
+          wbyaw = toon_yaw_to_lens(atan2f(tc.eye.x - pb.x, tc.eye.z - pb.z) + rq->byaw, tc.eye.x, tc.eye.z, pb.x, pb.z);
+      } }
+    { const char *fy = getenv("WU_FORCE_YAW"); if (fy) wayaw = (float)atof(fy) * 3.14159265f / 180.0f; }
     frame_clear(probe, 0, 0, 0);
     film_build_set(probe, &tc, rq->shot, (FilmSets *)rq->sets, u * rq->dur, rq->dur, rq->glow_gain, NULL, pa,
                    rq->night);

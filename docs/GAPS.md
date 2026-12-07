@@ -355,11 +355,17 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   passed with the defect "restored". The control now forces frac=0.62 with
   have_ask=1 so the measurement loop re-aims every asked shot at the guard size.
   Gate PASS (35 measured, 0 outside tolerance; control fails as required).
-- `subject_gate` RED pre-existing (verified identical on the 8440d49 tree vs HEAD
-  after the naming/const/include passes): film2 shots 6, 21, 22 disagree
-  (solver vs frame: 0.50/0.32, 0.99/0.94, 0.99/0.94; worst |Δ| 0.180). Likely the
-  same solver-vs-frame divergence family as framing_gate's missing size lines.
-  The gate also renders slowly (>590 s to completion on this box).
+- `subject_gate` PARTIALLY FIXED this sweep: film2 now PASS (0 disagree, worst
+  0.040) after aligning the solver probe's yaw policy with the loop's (bodies
+  keep world authored yaw; lens-turn only under WU_LENS_YAW=1). The probe used
+  to turn each body to its eye unconditionally — film2 shot 6 read B 0.50 in
+  the probe vs 0.32 in the frame. why remains RED pre-existing (identical
+  autofix lines on the 8440d49 tree): the solver samples u={0,0.5,1} while the
+  gate pairs the worst-u sample with the nearest planned frame, and at u=0 on
+  walking shots the guard-aimed probe camera sees nobody (why shot 10: solver
+  0.00 vs frame 0.93). film10 not run to verdict this sweep (render time).
+  Remaining known probe/loop delta: the ayaw1 head-turn interpolation is not
+  carried in rq, so late samples of turning shots still differ.
 - `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
   frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
   392 shot 5 stages cast and shows none; more beyond the timeout). Same
