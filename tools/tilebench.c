@@ -10,6 +10,13 @@ are shared with everything else running. A mean measures the neighbours; the min
 Interleave old and new binaries in the same loop when comparing — never run one build to completion and then the other.
 */
 #define _POSIX_C_SOURCE 199309L   /* clock_gettime in C11 without a GNU mode */
+
+/* Bench camera + fog, stated once (values unchanged): both loops must measure the
+   same view through the same atmosphere or the thread comparison is meaningless. */
+#define TB_EYE  v3(0.2f, 2.4f, 4.0f)
+#define TB_LOOK v3(0.0f, 0.9f, -4.0f)
+#define TB_FOV  44.0f
+#define TB_FOGD 0.02f
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +25,8 @@ Interleave old and new binaries in the same loop when comparing — never run on
 #include "../src/wu_scene.h"
 #include "../src/wu_render.h"
 #include "pxhash.h"
+
+static void tb_fog(Frame *f, float fogd) { f->fogd = fogd; f->fogh = 0.08f; f->fogc = v3(0.42f, 0.48f, 0.58f); }
 
 int g_pass = 0, g_fail = 0;          /* run_bench's counters; the tool does not link the test binary */
 
@@ -82,10 +91,10 @@ int main(int argc, char **argv)
 
     Frame f;
     for (int r = 0; r < reps; ++r) {
-        Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, W, H);
+        Cam cam = cam_make(TB_EYE, TB_LOOK, TB_FOV, W, H);
         /* interleaved, one and four threads alternating inside the same loop */
         if (!frame_alloc(&f, W, H, 1)) { printf("alloc failed\n"); return 1; }
-        f.fogd = fog ? 0.02f : 0.0f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+        tb_fog(&f, fog ? TB_FOGD : 0.0f);
         double a = tb_now_ms();
         render_scene_mt(&f, &cam, s, 1, sh);
         double b = tb_now_ms();
@@ -94,7 +103,7 @@ int main(int argc, char **argv)
         frame_release(&f);
 
         if (!frame_alloc(&f, W, H, 1)) { printf("alloc failed\n"); return 1; }
-        f.fogd = fog ? 0.02f : 0.0f; f.fogh = 0.08f; f.fogc = v3(0.42f, 0.48f, 0.58f);
+        tb_fog(&f, fog ? TB_FOGD : 0.0f);
         double c = tb_now_ms();
         render_scene_mt(&f, &cam, s, 4, sh);
         double d = tb_now_ms();
@@ -114,11 +123,9 @@ int main(int argc, char **argv)
         double best[NCFG] = { 1e9, 1e9, 1e9 };
         for (int r = 0; r < reps; ++r) {
             for (int c = 0; c < NCFG; ++c) {
-                Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, W, H);
+                Cam cam = cam_make(TB_EYE, TB_LOOK, TB_FOV, W, H);
                 if (!frame_alloc(&f, W, H, 1)) return 1;
-                f.fogd = (c == 1) ? 0.0f : 0.02f;
-                f.fogh = 0.08f;
-                f.fogc = v3(0.42f, 0.48f, 0.58f);
+                tb_fog(&f, (c == 1) ? 0.0f : TB_FOGD);
                 double a = tb_now_ms();
                 render_scene_mt(&f, &cam, s, 1, c == 2 ? 0 : 1);   /* c==2: rasterise only, no shading */
                 double b = tb_now_ms();
