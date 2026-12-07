@@ -1,5 +1,17 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
+
+/* Demo defaults, named once (values unchanged): the film resolution fallback and the
+   primitive figure's shirt/trouser colours. */
+#define DEMO_W         540
+#define DEMO_H         960
+#define DEMO_MIN_DIM   16    /* env sizes below this fall back to the defaults */
+#define DEMO_CRIMSON_R 210   /* figure shirt (body + both sleeves) */
+#define DEMO_CRIMSON_G 90
+#define DEMO_CRIMSON_B 70
+#define DEMO_NAVY_R    70    /* figure trousers (both legs) */
+#define DEMO_NAVY_G    84
+#define DEMO_NAVY_B    120
 #include "wu_main.h"
 #include "wu_post.h"      /* PostParams / post_defaults — the app configures the post chain itself */
 #include "wu_lut.h"       /* Lut3D — the grade LUT the app applies */
@@ -33,15 +45,15 @@ static int   g_demo_threads = 4;   /* --threads: the demo has to honour it or th
 static void demo_size(int *w, int *h)
 {
     const char *ew = getenv("WU_W"), *eh = getenv("WU_H");
-    *w = ew ? atoi(ew) : 540;
-    *h = eh ? atoi(eh) : 960;
-    if (*w < 16) *w = 540;
-    if (*h < 16) *h = 960;
+    *w = ew ? atoi(ew) : DEMO_W;
+    *h = eh ? atoi(eh) : DEMO_H;
+    if (*w < DEMO_MIN_DIM) *w = DEMO_W;
+    if (*h < DEMO_MIN_DIM) *h = DEMO_H;
 }
 
 void render_demo(void)
 {
-    int W = 540, H = 960;
+    int W = DEMO_W, H = DEMO_H;
     demo_size(&W, &H);
     Frame f;
     if (!frame_alloc(&f, W, H, 1)) return;      /* deferred: the ink pass needs normals and depth */
@@ -61,7 +73,7 @@ void render_demo(void)
     /* a character out of primitives: capsule limbs, sphere head, box body */
     Node *body = node_new("body", v3(0, 1.05f, -2.0f));
     body->has_mesh = 1;
-    mk_box(&body->mesh, v3(0, 0, 0), v3(0.26f, 0.34f, 0.18f), 210, 90, 70);
+    mk_box(&body->mesh, v3(0, 0, 0), v3(0.26f, 0.34f, 0.18f), DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
     node_add(s.root, body);
 
     Node *head = node_new("head", v3(0, 0.62f, 0));
@@ -72,21 +84,21 @@ void render_demo(void)
 
     Node *arm_l = node_new("arm_l", v3(-0.34f, 0.24f, 0));
     arm_l->has_mesh = 1;
-    mk_capsule(&arm_l->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    mk_capsule(&arm_l->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
     node_add(body, arm_l);
 
     Node *arm_r = node_new("arm_r", v3(0.34f, 0.24f, 0));
     arm_r->has_mesh = 1;
-    mk_capsule(&arm_r->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, 210, 90, 70);
+    mk_capsule(&arm_r->mesh, v3(0, -0.20f, 0), 0.085f, 0.20f, 12, 6, DEMO_CRIMSON_R, DEMO_CRIMSON_G, DEMO_CRIMSON_B);
     node_add(body, arm_r);
 
     Node *leg = node_new("leg", v3(-0.12f, -0.34f, 0));
     leg->has_mesh = 1;
-    mk_capsule(&leg->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    mk_capsule(&leg->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
     node_add(body, leg);
     Node *leg2 = node_new("leg2", v3(0.12f, -0.34f, 0));
     leg2->has_mesh = 1;
-    mk_capsule(&leg2->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, 70, 84, 120);
+    mk_capsule(&leg2->mesh, v3(0, -0.28f, 0), 0.095f, 0.30f, 12, 6, DEMO_NAVY_R, DEMO_NAVY_G, DEMO_NAVY_B);
     node_add(body, leg2);
 
     /* props that exercise the rest of the primitive set */
