@@ -359,13 +359,14 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   0.040) after aligning the solver probe's yaw policy with the loop's (bodies
   keep world authored yaw; lens-turn only under WU_LENS_YAW=1). The probe used
   to turn each body to its eye unconditionally — film2 shot 6 read B 0.50 in
-  the probe vs 0.32 in the frame. why remains RED pre-existing (identical
-  autofix lines on the 8440d49 tree): the solver samples u={0,0.5,1} while the
-  gate pairs the worst-u sample with the nearest planned frame, and at u=0 on
-  walking shots the guard-aimed probe camera sees nobody (why shot 10: solver
-  0.00 vs frame 0.93). film10 not run to verdict this sweep (render time).
-  Remaining known probe/loop delta: the ayaw1 head-turn interpolation is not
-  carried in rq, so late samples of turning shots still differ.
+  the probe vs 0.32 in the frame. why improved 8 -> 4 disagreements (shots
+  4, 5, 11, 13) after replicating the loop's descent+aim correction and
+  walk-pose/gait treatment in the probe (rf_descent_aim, pose_a override,
+  gait phase/rate/drop) and parsing SUBJECT NOT IN FRAME as a 0.0 reading in
+  the gate. Remaining why deltas cluster at u=1 on walking shots (probe eye
+  after ladder differs from loop final eye ~2 m; look-rotation divergence in
+  the aim/ladder interaction) plus the ayaw1 head-turn not carried in rq.
+  film10 not run to verdict this sweep (render time).
 - `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
   frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
   392 shot 5 stages cast and shows none; more beyond the timeout). Same

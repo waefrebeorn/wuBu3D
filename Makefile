@@ -345,7 +345,7 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
 # overlays (toon_hud.c), the title devices that left the staging loop in item 25 (toon_titles.c) and the sky plate
 # (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
 # toon.c is one edit here and no edit in fifteen recipes.
-TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_actor_pose.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c tools/toon_vis.c \
+TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_actor_pose.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c tools/toon_vis.c tools/toon_solve.c \
 	  tools/film_clutter.c tools/toon_env.c tools/toon_looks.c tools/toon_stage.c tools/toon_camera.c tools/toon_grasp.c tools/film_gag.c tools/toon_props.c
 
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them

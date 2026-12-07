@@ -15,6 +15,7 @@ This is also where toon.c's overage went -- the block was 55 of the 610 lines th
 #include "../src/wu_math.h"
 #include "film_cast.h"
 #include "toon_actor.h"
+#include "film_gait.h"        /* gait_cycle: the loop's per-shot gait phase seed */
 #include "film_sets.h"
 #include "../src/wu_film.h"
 #include "../src/wu_cut.h"

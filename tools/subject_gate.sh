@@ -59,6 +59,11 @@ for bin in $FILMS; do
     echo "  $note"
     sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\) actor \([AB]\): \([0-9.]*\) visible.*/vis \2 \1 \3 \4/p' \
         $SG/raw.txt >> $SG/norm.txt
+    # SUBJECT NOT IN FRAME is a reading too (value 0, no named actor): without it the pairing below reports
+    # "no visibility reading at frame N" for a frame the verdict DID measure -- as nobody. The solver's
+    # unmeasurable sample (0.00) and the frame's NOT IN FRAME then agree, which is the correct verdict.
+    sed -n 's/^vis frame \([0-9]\{1,\}\) shot \([0-9]\{1,\}\): SUBJECT NOT IN FRAME/vis \2 \1 X 0/p' \
+        $SG/raw.txt >> $SG/norm.txt
     sed -n 's/^autofix shot \([0-9]\{1,\}\): chose \([-0-9]*\) deg, subject \([0-9.]*\) visible (actor \([AB]\) at u \([0-9.]*\),.*/auto \1 \3 \4 \5 \2/p' \
         $SG/raw.txt >> $SG/norm.txt
     # a solver that prints nothing is a shot it refused; those are counted against the film below
