@@ -14,6 +14,7 @@ shots, which is what a body looks like.
 
 /* Clutter-probe constants (values unchanged). */
 #define CLUTTER_TOP_N           6     /* brightest behind-outline candidates kept */
+#define CLUT_FAR_Z            1e29f /* depth-buffer "nothing drawn" value */
 #define CLUTTER_BRIGHT_MARGIN   45.0f /* luma above the actor's that counts as bright */
 
 static float clutter_luma(const uint8_t *p)
@@ -61,7 +62,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
     double luma_sum = 0.0;
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
         int i = y * w + x;
-        if (m.zb[i] >= 1e29f) continue;
+        if (m.zb[i] >= CLUT_FAR_Z) continue;
         body++;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
@@ -82,13 +83,13 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
     long sp = 0;
     for (int x = x0; x <= x1; ++x) {
         int a = y0 * w + x, b = y1 * w + x;
-        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
-        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
+        if (m.zb[a] >= CLUT_FAR_Z && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
+        if (m.zb[b] >= CLUT_FAR_Z && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
     }
     for (int y = y0; y <= y1; ++y) {
         int a = y * w + x0, b = y * w + x1;
-        if (m.zb[a] >= 1e29f && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
-        if (m.zb[b] >= 1e29f && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
+        if (m.zb[a] >= CLUT_FAR_Z && !seen[a]) { seen[a] = 1; stack[sp++] = a; }
+        if (m.zb[b] >= CLUT_FAR_Z && !seen[b]) { seen[b] = 1; stack[sp++] = b; }
     }
     while (sp > 0) {
         int i = stack[--sp];
@@ -98,7 +99,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
             int nx = x + dx[k], ny = y + dy[k];
             if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
             int j = ny * w + nx;
-            if (seen[j] || m.zb[j] < 1e29f) continue;
+            if (seen[j] || m.zb[j] < CLUT_FAR_Z) continue;
             seen[j] = 1;
             stack[sp++] = j;
         }
@@ -116,13 +117,13 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
         const int off[4][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } };
         for (int y = 1; y < h - 1; ++y) for (int x = 1; x < w - 1; ++x) {
             int i = y * w + x;
-            if (m.zb[i] >= 1e29f) continue;
+            if (m.zb[i] >= CLUT_FAR_Z) continue;
             float cz = m.zb[i];
             for (int k = 0; k < 4; ++k) {
                 int nx = x + off[k][0], ny = y + off[k][1];
                 if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
                 int j = ny * w + nx;
-                if (m.zb[j] < 1e29f) continue;                 /* neighbour is body: not an outline pixel */
+                if (m.zb[j] < CLUT_FAR_Z) continue;                 /* neighbour is body: not an outline pixel */
                 edge++;
                 float sz = scene->zb[j];
                 if (sz < cz - 0.3f || sz > cz + 5.0f) break;    /* in front (occlusion) or far sky */
@@ -149,7 +150,7 @@ int cast_boundary_clutter(FilmCast *c, Cam *cam, int w, int h, V3 place, float y
     long hole = 0, hot = 0;
     for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
         int i = y * w + x;
-        if (m.zb[i] < 1e29f || seen[i]) continue;
+        if (m.zb[i] < CLUT_FAR_Z || seen[i]) continue;
         hole++;
         int b = i * 3;
         float sl = clutter_luma(scene_rgb + b);
