@@ -26,6 +26,7 @@
 */
 
 #include "film_sets_priv.h"
+#include "film_street_local.h"
 
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
@@ -53,6 +54,7 @@
 #define SIGN_EDGE_B     22
 #define SIGN_TEXT_SCALE 0.16f
 #define SIGN_TEXT_PX    76.0f
+
 
 static void build_street_sign(uint8_t *px, int flip)
 {
@@ -234,15 +236,15 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         int bedw = 0;
         for (int bz = 0; bz < 4; ++bz)
             for (int bx = 0; bx < 8; ++bx) {
-                float x0 = -16.0f + (float)bx * 4.0f, z0 = 3.0f - (float)bz * 2.25f;
+                float x0 = FS_BED_X0 + (float)bx * FS_BED_TILE_W, z0 = FS_BED_Z0 - (float)bz * FS_BED_TILE_D;
                 /* AT THE WALKING PLANE, NOT UNDER IT. Bisected the bed's height against an emissive green tint:
                    y 0.01 -> 0 green pixels, y 0.30 -> 24,943, y 0.60 -> 11,758, y 1.00 -> 3,373. So a surface covers the
                    ground somewhere between 1 cm and 30 cm, and the ballast has been buried under it in every frame of
                    every film. The actor stands at 0.226 (film_street's own stand_y), so the bed belongs at 0.226:
                    measured, the ground under him goes from a flat 43 mean to 69.2 mean (std 4.86) and the void under his
                    feet closes. */
-                V3 tile[4] = { v3(x0, 0.226f, z0), v3(x0 + 4.0f, 0.226f, z0),
-                               v3(x0 + 4.0f, 0.226f, z0 - 2.25f), v3(x0, 0.226f, z0 - 2.25f) };
+                V3 tile[4] = { v3(x0, FS_BED_Y, z0), v3(x0 + FS_BED_TILE_W, FS_BED_Y, z0),
+                               v3(x0 + FS_BED_TILE_W, FS_BED_Y, z0 - FS_BED_TILE_D), v3(x0, FS_BED_Y, z0 - FS_BED_TILE_D) };
                 if (getenv("WU_BED_DEBUG") && bz == 0) {
                     float z0v = cam_view(cam, tile[0]).z, z1v = cam_view(cam, tile[1]).z;
                     float z2v = cam_view(cam, tile[2]).z, z3v = cam_view(cam, tile[3]).z;
@@ -253,31 +255,31 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                             x0, z0, z0v, z1v, z2v, z3v, sx0, sy0, sx2, sy2);
                 }
                 bedw += tex_quad_uv(f, cam, &btex, tile, v3(0, 1, 0), ballast, 1,
-                                    (float)bx * 2.2f, (float)bz * 1.2f, 2.2f, 1.2f);
+                                    (float)bx * FS_BED_TEX_U, (float)bz * FS_BED_TEX_V, FS_BED_TEX_U, FS_BED_TEX_V);
             }
         if (getenv("WU_BED_DEBUG")) fprintf(stderr, "bed tiles drawn %d of 32  tex %dx%d\n", bedw,
                                             s->floor_tex.w, s->floor_tex.h);
-        for (int i = 0; i < 26; ++i) {
-            float x = -9.0f + 0.72f * (float)i;
-            film_street_box_quads(f, cam, &s->floor_tex, v3(x, 0.07f, -0.30f), v3(0.20f, 0.14f, 2.10f), sleeper, 1);
+        for (int i = 0; i < FS_SLEEPER_N; ++i) {
+            float x = FS_SLEEPER_X0 + FS_SLEEPER_STEP * (float)i;
+            film_street_box_quads(f, cam, &s->floor_tex, v3(x, FS_SLEEPER_Y, FS_SLEEPER_Z), v3(FS_SLEEPER_W, FS_SLEEPER_H, FS_SLEEPER_D), sleeper, 1);
         }
-        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.21f, 0.72f), v3(20.0f, 0.14f, 0.14f), steel, 1);
-        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, 0.21f, -0.72f), v3(20.0f, 0.14f, 0.14f), steel, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, FS_RAIL_Y, FS_RAIL_Z), v3(FS_RAIL_LEN, FS_RAIL_H, FS_RAIL_W), steel, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(0.0f, FS_RAIL_Y, -FS_RAIL_Z), v3(FS_RAIL_LEN, FS_RAIL_H, FS_RAIL_W), steel, 1);
 
-        film_street_box_quads(f, cam, &s->floor_tex, v3(3.40f, 1.55f, -1.85f), v3(0.13f, 3.10f, 0.13f), mastc, 1);
-        film_street_box_quads(f, cam, &s->wall_tex, v3(3.40f, 2.75f, -1.80f), v3(0.62f, 1.45f, 0.24f), headc, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(FS_SIG_X, FS_SIG_MAST_Y, FS_SIG_MAST_Z), v3(FS_SIG_MAST_W, FS_SIG_MAST_H, FS_SIG_MAST_D), mastc, 1);
+        film_street_box_quads(f, cam, &s->wall_tex, v3(FS_SIG_X, FS_SIG_HEAD_Y, FS_SIG_HEAD_Z), v3(FS_SIG_HEAD_W, FS_SIG_HEAD_H, FS_SIG_HEAD_D), headc, 1);
         {
             /* the face plate: 2 cm proud and a step lighter than the sides, so the head reads as a box with a front
                instead of a silhouette. Both alternatives were worse -- a flush dark front kept it a slab, and a
                bright plate fought the lens for attention. */
-            V3 q[4] = { v3(3.14f, 2.09f, -1.672f), v3(3.66f, 2.09f, -1.672f),
-                        v3(3.66f, 3.41f, -1.672f), v3(3.14f, 3.41f, -1.672f) };
+            V3 q[4] = { v3(FS_SIG_FACE_X0, FS_SIG_FACE_Y0, FS_SIG_FACE_Z), v3(FS_SIG_FACE_X1, FS_SIG_FACE_Y0, FS_SIG_FACE_Z),
+                        v3(FS_SIG_FACE_X1, FS_SIG_FACE_Y1, FS_SIG_FACE_Z), v3(FS_SIG_FACE_X0, FS_SIG_FACE_Y1, FS_SIG_FACE_Z) };
             /* ABOVE WHITE IS NOT ROAD. These road quads carried tints of 1.05/1.08/1.16 and 1.45/1.50/1.60 - values over 1, which
                clip - so the surface the whole film stands on rendered pale blue-white and read as ice. A road is darker than
                the sky, not brighter than white. */
             tex_quad(f, cam, &s->road_tex, q, v3(0, 0, 1), (const float[3]){ 1.05f, 1.08f, 1.16f }, 1);
-            V3 rim[4] = { v3(3.12f, 3.43f, -1.660f), v3(3.68f, 3.43f, -1.660f),
-                          v3(3.68f, 3.47f, -1.660f), v3(3.12f, 3.47f, -1.660f) };
+            V3 rim[4] = { v3(FS_SIG_RIM_X0, FS_SIG_RIM_Y0, FS_SIG_RIM_Z), v3(FS_SIG_RIM_X1, FS_SIG_RIM_Y0, FS_SIG_RIM_Z),
+                          v3(FS_SIG_RIM_X1, FS_SIG_RIM_Y1, FS_SIG_RIM_Z), v3(FS_SIG_RIM_X0, FS_SIG_RIM_Y1, FS_SIG_RIM_Z) };
             tex_quad(f, cam, &s->road_tex, rim, v3(0, 0, 1), (const float[3]){ 0.80f, 0.79f, 0.77f }, 1);
         }
         {
@@ -289,21 +291,21 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             /* -1.66, and both alternatives are recorded because both were worse: at +5.20 the mast moved behind his head
                as a green box, and at -4.20 the backing board grew into a black slab beside it. The crowding is the least
                bad of the three and the only one that reads as a real signal. */
-            float zz = -1.66f;
-            const float *d = (const float[3]){ 0.09f, 0.09f, 0.10f };      /* unlit lens */
-            const float *red   = (const float[3]){ 1.00f, 0.16f, 0.12f };
-            const float *amber = (const float[3]){ 1.00f, 0.72f, 0.14f };
-            const float *grn   = (const float[3]){ 0.22f, 1.00f, 0.34f };
-            const float *white = (const float[3]){ 1.00f, 0.98f, 0.92f };
+            float zz = FS_SIG_LENS_Z;
+            const float *d = FS_SIG_DARK;      /* unlit lens */
+            const float *red   = FS_SIG_RED;
+            const float *amber = FS_SIG_AMBER;
+            const float *grn   = FS_SIG_GRN;
+            const float *white = FS_SIG_WHITE;
             const float *top = d, *mid = d, *bot = d;
             if (g_rail_lamp == 3)      { top = white; }                   /* the incident: red lens gone, lamp behind showing */
             else if (g_rail_lamp == 2) { mid = amber; }
             else if (g_rail_lamp == 1) { bot = grn; }
             else                       { top = red; }
             if (!getenv("WU_HIDE_A_LAMPS")) {
-            film_street_rail_lamp(f, cam, &s->road_tex, 3.40f, 3.22f, zz, top[0], top[1], top[2]);
-            film_street_rail_lamp(f, cam, &s->road_tex, 3.40f, 2.75f, zz, mid[0], mid[1], mid[2]);
-            film_street_rail_lamp(f, cam, &s->road_tex, 3.40f, 2.28f, zz, bot[0], bot[1], bot[2]);
+            film_street_rail_lamp(f, cam, &s->road_tex, FS_SIG_X, FS_SIG_LAMP_TOP_Y, zz, top[0], top[1], top[2]);
+            film_street_rail_lamp(f, cam, &s->road_tex, FS_SIG_X, FS_SIG_HEAD_Y, zz, mid[0], mid[1], mid[2]);
+            film_street_rail_lamp(f, cam, &s->road_tex, FS_SIG_X, FS_SIG_LAMP_BOT_Y, zz, bot[0], bot[1], bot[2]);
             }
         }
 
@@ -327,47 +329,47 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                      film_night() ? 0.050f : 0.098f };
             const float boards[3] = { 0.50f, 0.44f, 0.34f };
             /* bench, facing the track */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-1.86f, 0.22f, 1.92f), v3(0.07f, 0.44f, 0.30f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BENCH_LEG_X0, FS_BENCH_LEG_Y, FS_BENCH_Z), v3(FS_BENCH_LEG_W, FS_BENCH_LEG_H, FS_BENCH_DEPTH), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BENCH_LEG_X1, FS_BENCH_LEG_Y, FS_BENCH_Z), v3(FS_BENCH_LEG_W, FS_BENCH_LEG_H, FS_BENCH_DEPTH), iron, 1);
             /* bench, facing the track. A solid backrest panel read as a heavy dark slab beside the
                figure in every wide; three slats and two arms give it a silhouette that says "bench"
                at thumbnail size, which is the size that matters. */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.60f, 0.45f, 1.92f), v3(1.10f, 0.06f, 0.34f), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BENCH_SEAT_X, FS_BENCH_SEAT_Y, FS_BENCH_Z), v3(FS_BENCH_SEAT_W, FS_BENCH_SEAT_H, FS_BENCH_SEAT_D), wood, 1);
             for (int bi = 0; bi < 3; ++bi)
                 film_street_box_quads(f, cam, &s->wall_tex,
-                    v3(-3.60f, 0.62f + 0.17f * (float)bi, 1.75f), v3(1.10f, 0.11f, 0.05f), wood, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-4.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-3.10f, 0.74f, 1.92f), v3(0.05f, 0.05f, 0.30f), iron, 1);
+                    v3(FS_BENCH_SEAT_X, FS_BENCH_SLAT_Y0 + FS_BENCH_SLAT_STEP * (float)bi, FS_BENCH_SLAT_Z), v3(FS_BENCH_SEAT_W, FS_BENCH_SLAT_H, FS_BENCH_SLAT_D), wood, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BENCH_LEG_X0, FS_BENCH_ARM_Y, FS_BENCH_Z), v3(FS_BENCH_ARM_W, FS_BENCH_ARM_W, FS_BENCH_DEPTH), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BENCH_ARM_X1, FS_BENCH_ARM_Y, FS_BENCH_Z), v3(FS_BENCH_ARM_W, FS_BENCH_ARM_W, FS_BENCH_DEPTH), iron, 1);
             /* timetable board on two posts, angled toward the platform */
-            if (!getenv("WU_HIDE_BOARD")) film_street_box_quads(f, cam, &s->wall_tex, v3(1.05f, 1.02f, 1.86f), v3(1.30f, 0.86f, 0.06f), boards, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(0.50f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(1.60f, 0.55f, 1.86f), v3(0.06f, 1.10f, 0.06f), iron, 1);
+            if (!getenv("WU_HIDE_BOARD")) film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BOARD_X, FS_BOARD_Y, FS_BOARD_Z), v3(FS_BOARD_W, FS_BOARD_H, FS_BOARD_D), boards, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BOARD_POST_X0, FS_BOARD_POST_Y, FS_BOARD_Z), v3(FS_BOARD_POST_W, FS_BOARD_POST_H, FS_BOARD_D), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_BOARD_POST_X1, FS_BOARD_POST_Y, FS_BOARD_Z), v3(FS_BOARD_POST_W, FS_BOARD_POST_H, FS_BOARD_D), iron, 1);
             {
                 /* a paper timetable on the board: a pale panel with dark rules */
-                V3 tp[4] = { v3(0.62f, 1.20f, 1.815f), v3(1.48f, 1.20f, 1.815f),
-                             v3(1.48f, 1.62f, 1.815f), v3(0.62f, 1.62f, 1.815f) };
+                V3 tp[4] = { v3(FS_PAPER_X0, FS_PAPER_Y0, FS_PAPER_Z), v3(FS_PAPER_X1, FS_PAPER_Y0, FS_PAPER_Z),
+                             v3(FS_PAPER_X1, FS_PAPER_Y1, FS_PAPER_Z), v3(FS_PAPER_X0, FS_PAPER_Y1, FS_PAPER_Z) };
                 tex_quad(f, cam, &s->road_tex, tp, v3(0, 0, 1), (const float[3]){ 0.70f, 0.68f, 0.60f }, 1);
-                for (int r = 0; r < 5; ++r) {
-                    float y = 1.28f + 0.062f * (float)r;
-                    V3 ln[4] = { v3(0.70f, y, 1.812f), v3(1.40f, y, 1.812f),
-                                 v3(1.40f, y + 0.016f, 1.812f), v3(0.70f, y + 0.016f, 1.812f) };
+                for (int r = 0; r < FS_RULE_N; ++r) {
+                    float y = FS_RULE_Y0 + FS_RULE_STEP * (float)r;
+                    V3 ln[4] = { v3(FS_RULE_X0, y, FS_RULE_Z), v3(FS_RULE_X1, y, FS_RULE_Z),
+                                 v3(FS_RULE_X1, y + FS_RULE_H, FS_RULE_Z), v3(FS_RULE_X0, y + FS_RULE_H, FS_RULE_Z) };
                     tex_quad(f, cam, &s->road_tex, ln, v3(0, 0, 1), (const float[3]){ 0.30f, 0.30f, 0.34f }, 1);
                 }
             }
             /* luggage: two cases and a bag, at the foot of the board */
-            film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, 2.16f), v3(0.52f, 0.38f, 0.26f), (const float[3]){ 0.34f, 0.26f, 0.20f }, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, 2.16f), v3(0.42f, 0.28f, 0.22f), (const float[3]){ 0.40f, 0.31f, 0.22f }, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.05f, 0.16f, 2.06f), v3(0.34f, 0.32f, 0.28f), (const float[3]){ 0.22f, 0.26f, 0.34f }, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(1.95f, 0.19f, 2.16f), v3(0.52f, 0.38f, 0.26f), FS_CASE1_TINT, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(2.02f, 0.52f, 2.16f), v3(0.42f, 0.28f, 0.22f), FS_CASE2_TINT, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.05f, 0.16f, 2.06f), v3(0.34f, 0.32f, 0.28f), FS_BAG_TINT, 1);
             /* THE FENCE WAS IN FRONT OF THE CAST. It sat at z 1.34 while every mark stands at z 1.55, and the lens works
                from the platform side, so the rail crossed the actor at hip height and cut his legs off in every shot of the
                set -- the thing that reads as "he is standing behind a fence" is exactly that. A fence belongs behind the
                waiting position, not between it and the camera: moved to 1.85, still on the platform, no longer in the way. */
-            for (int i = 0; i < 9; ++i) {
-                float fx = -6.40f + 1.02f * (float)i;
-                film_street_box_quads(f, cam, &s->wall_tex, v3(fx, 0.48f, 1.85f), v3(0.08f, 0.96f, 0.08f), iron, 1);
+            for (int i = 0; i < FS_FENCE_N; ++i) {
+                float fx = FS_FENCE_X0 + FS_FENCE_STEP * (float)i;
+                film_street_box_quads(f, cam, &s->wall_tex, v3(fx, FS_FENCE_POST_Y, FS_FENCE_Z), v3(FS_FENCE_POST_W, FS_FENCE_POST_H, FS_FENCE_POST_D), iron, 1);
             }
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.92f, 1.85f), v3(8.30f, 0.05f, 0.05f), iron, 1);
-            film_street_box_quads(f, cam, &s->wall_tex, v3(-2.30f, 0.52f, 1.85f), v3(8.30f, 0.05f, 0.05f), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_FENCE_RAIL_X, FS_FENCE_RAIL_TOP_Y, FS_FENCE_Z), v3(FS_FENCE_RAIL_LEN, FS_FENCE_RAIL_H, FS_FENCE_RAIL_W), iron, 1);
+            film_street_box_quads(f, cam, &s->wall_tex, v3(FS_FENCE_RAIL_X, FS_FENCE_RAIL_BOT_Y, FS_FENCE_Z), v3(FS_FENCE_RAIL_LEN, FS_FENCE_RAIL_H, FS_FENCE_RAIL_W), iron, 1);
             if (getenv("WU_HIDE_A_PROPS")) return;
             /* PUDDLES. Rain drawn on the lens but not on the ground reads as scratches over a dry
                shot. These are flat pale quads on the ballast -- they catch the key and the practicals

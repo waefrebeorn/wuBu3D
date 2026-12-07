@@ -156,3 +156,47 @@ Each row is a fault whose cause was found by printing a number or by looking at 
 
 **A constant that should vary is invisible in a still.** The flat envelope and the billboard crowd have the same signature: they look correct in one frame and are wrong in time or in space. Only a per-frame print or a second angle exposes them.
 
+## G. Every link sent, gaps refired (2026-12-07)
+
+Census: the message store holds **345 user messages carrying x.com/status links, 199 distinct
+status IDs** (harvest: `messages` where role=user, regex `x\.com/<handle>/status/<id>` over
+`/opt/data/state.db`). Metadata fetched for **151/199** at sweep time: **119 videos** (98 vertical,
+21 landscape; median duration 105 s) and 32 photo/text posts. The other **48 could not be fetched**
+(deleted posts or rate limit at harvest; the serial retry recovered none — the @stellan628605 cluster
+is most of them). Deep-measured this session, with contact sheets read by eye: @Rebel_Roblox
+`2129195771086230009`, @Rebel_Roblox `2129408545238196687`, @qilua02 `2129423037871370666`,
+@philosophymeme0 `2129552422926197010`, @BlazeAddons `2129652707992502642`. Everything else is
+metadata-classified by lane below; lane gaps are fired once, with the deep-measured links as evidence.
+
+### Open — new this sweep
+
+| gap | evidence (link) | mechanical cause | test that closes it |
+|---|---|---|---|
+| **No fingers — hands are mitts** | @BlazeAddons `2129652707992502642` (AutoPose 2.5 finger/grasp teaser; public 2.x docs state fingers unsupported — this is the coming feature) | the drawing hand is one rounded box inside the arm mesh (`tools/toon_actor.c`, mitt at the sleeve end); there are no digit segments and no contact solve, so a hand cannot feel a prop — it can only intersect it or float | digit segments + SDF contact-curl solver; ECU probe frames over sphere/torus/cone/box with no penetration and a grasp gate |
+| **No quadruped dog** | @philosophymeme0 `2129552422926197010` — Max carries the whole film (carry, one tail wag, death) | the cast is humanoid-only (`film_cast_body.c`); there is no dog build to pose | blocky dog stills strip: stand, wag-once, lie still; one full frame at dog close-up |
+| **Screen-within-the-set** | @qilua02 `2129423037871370666` — giant CRT in the pond showing clay render → edit timeline → waveforms → upload progress → view counts | no screen-content plane type (a quad whose texture is a per-shot UI), and the HUD layer of section B is still missing | monitor prop frame with a legible timeline UI and a push-in on it |
+| **Keyboard platform prop** | @qilua02 `2129423037871370666` — the goose performs on a giant keyboard | no such prop kind; props are bus/car/sign/box kinds | keyboard still with the cast standing on the spacebar |
+| **Underwater volume** | @qilua02 `2129423037871370666` — murky teal underwater shots, bubbles, inverted goose | no underwater fog/volume treatment in any set | one underwater still: inverted cast readable through murk |
+| **Classroom text set** | @Rebel_Roblox `2129408545238196687` second half — chalkboard spelling list, class-rules poster, wall clock, desk rows | legible text on surfaces exists (section C) but there is no classroom set and no poster-wall dressing at shot distance | still with the rules poster readable at its authored distance |
+| **Mouthpiece puff FX** | @qilua02 `2129423037871370666` — white smoke puffs curling from the goose's beak | additive dust exists (section C) but no particle emit hooked to an actor attachment point | frame with puffs at the beak/mouthpiece |
+| **Scale-gag insert props** | @Rebel_Roblox `2129195771086230009` — height chart, pocket-sign payoff (0 → 1), calendar | sign text is code-drawn, but chart/calendar insert props do not exist as kinds | insert stills: chart beside the shrunken cast, sign payoff pair |
+| **Rig overlay QC view** | @BlazeAddons `2129652707992502642` leaves bones/controls drawn through the whole demo | no debug draw of joint positions exists for staging QC; the outline hull is silhouette only | env flag drawing joint lines on the cast in one frame |
+
+### Open — strengthened by this sweep (already tracked above, new evidence)
+
+- **Crowds at impossible scale** (section A `wu_scatter` dormant + section E "crowd bodies are the leads"):
+  @Rebel_Roblox `2129408545238196687` is a line of **4,000,112** — terrain-following over plains,
+  canyon rope, snow and ocean, living in house-wagons with laundry, terminating at a grand gate;
+  numbered chest tags are the identity system. The crowd body and the scatter pass are now measured
+  against a harder target than "100s of instances".
+- **HUD layer** (section B, still missing): the qilua monitor UI and the halftone like/view counter
+  cards are two more instances of non-caption screen furniture the format expects.
+
+### Carried by both caption lanes (not gaps)
+
+- Single-word cards (@Rebel_Roblox `2129408545238196687`, bold white/black-outline, bottom-centre)
+  and lowercase phrase cards (@philosophymeme0, @Rebel_Roblox `2129195771086230009`) are both already
+  carried: `film_caption` word timing (`wu_tests_caption_track_27`) and the bare-type caption rule.
+  The InShot watermark and dotted template rows in `2129552422926197010` are free-export defects of
+  the reference, deliberately not copied.
+
