@@ -32,6 +32,10 @@ Usage: shadeab [--n=518400] [--reps=9]
 */
 #define _POSIX_C_SOURCE 199309L
 #include <stdio.h>
+
+/* Bench frame dims (values unchanged): the default pixel count and the camera agree. */
+#define SHAB2_W 540
+#define SHAB2_H 960
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -86,7 +90,7 @@ enum { V_FLOOR, V_DOT, V_SQRT, V_DIV, V_RSQRT, V_SHADE0, V_REF, V_SHADE2, V_SHAD
 
 int main(int argc, char **argv)
 {
-    int n = 540 * 960, reps = 9;
+    int n = SHAB2_W * SHAB2_H, reps = 9;
     for (int i = 1; i < argc; ++i) {
         if (!strncmp(argv[i], "--n=", 4)) n = atoi(argv[i] + 4);
         if (!strncmp(argv[i], "--reps=", 7)) reps = atoi(argv[i] + 7);
@@ -108,7 +112,7 @@ int main(int argc, char **argv)
     fog_off.lights[0] = fog_on.lights[0]; fog_off.lint[0] = fog_on.lint[0]; fog_off.lcol[0] = fog_on.lcol[0];
     fog_off.lights[1] = fog_on.lights[1]; fog_off.lint[1] = fog_on.lint[1]; fog_off.lcol[1] = fog_on.lcol[1];
 
-    Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, 540, 960);
+    Cam cam = cam_make(v3(0.2f, 2.4f, 4.0f), v3(0.0f, 0.9f, -4.0f), 44.0f, SHAB2_W, SHAB2_H);
     uint8_t col[3] = { 190, 150, 110 };
 
     Px *px = (Px *)malloc((size_t)n * sizeof(Px));
