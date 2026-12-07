@@ -71,11 +71,11 @@ int tex_sample(const Tex *t, float u, float v, float out[3])
     if (fy < 0) fy = 0;
     if (fy > TEX_FP_W) fy = TEX_FP_W;
     const int ix = TEX_FP_W - fx, iy = TEX_FP_W - fy;
-    const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * 3u;
-    const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * 3u;
+    const uint8_t *r0 = t->px + (size_t)y0 * (size_t)t->w * TEX_CH;
+    const uint8_t *r1 = t->px + (size_t)y1 * (size_t)t->w * TEX_CH;
     for (int k = 0; k < 3; ++k) {
-        int a = (int)r0[x0 * 3 + k] * ix + (int)r0[x1 * 3 + k] * fx;
-        int b = (int)r1[x0 * 3 + k] * ix + (int)r1[x1 * 3 + k] * fx;
+        int a = (int)r0[x0 * TEX_CH + k] * ix + (int)r0[x1 * TEX_CH + k] * fx;
+        int b = (int)r1[x0 * TEX_CH + k] * ix + (int)r1[x1 * TEX_CH + k] * fx;
         int val = (a * iy + b * fy) >> 16;
         out[k] = (float)val * (1.0f / 255.0f);
     }
@@ -131,7 +131,7 @@ static int mip_build(const Tex *t)
     g_mipcache[k].px[0] = NULL; g_mipcache[k].lw[0] = w; g_mipcache[k].lh[0] = h;
     while (n + 1 < WU_MIP_MAX_LEVELS && w > 1 && h > 1) {
         int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
-        uint8_t *dst = (uint8_t *)malloc((size_t)nw * (size_t)nh * 3);
+        uint8_t *dst = (uint8_t *)malloc((size_t)nw * (size_t)nh * TEX_CH);
         if (!dst) break;
         const uint8_t *src = (n == 0) ? t->px : g_mipcache[k].px[n];
         for (int y = 0; y < nh; ++y)
@@ -141,10 +141,10 @@ static int mip_build(const Tex *t)
                     for (int dx = 0; dx < 2; ++dx) {
                         int sx = x * 2 + dx, sy = y * 2 + dy;
                         if (sx >= w || sy >= h) continue;
-                        const uint8_t *p = src + ((size_t)sy * (size_t)w + (size_t)sx) * 3;
+                        const uint8_t *p = src + ((size_t)sy * (size_t)w + (size_t)sx) * TEX_CH;
                         acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2]; ++cnt;
                     }
-                uint8_t *q = dst + ((size_t)y * (size_t)nw + (size_t)x) * 3;
+                uint8_t *q = dst + ((size_t)y * (size_t)nw + (size_t)x) * TEX_CH;
                 q[0] = (uint8_t)(acc[0] / (cnt ? cnt : 1));
                 q[1] = (uint8_t)(acc[1] / (cnt ? cnt : 1));
                 q[2] = (uint8_t)(acc[2] / (cnt ? cnt : 1));
@@ -331,7 +331,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             float s[3];
             if (!tex_sample_mip(t, uu, ev, fp_row, s)) return;
             if (emit) {
-                for (int k = 0; k < 3; ++k) f->emis[i * 3 + k] += s[k] * tint[k];
+                for (int k = 0; k < 3; ++k) f->emis[i * TEX_CH + k] += s[k] * tint[k];
                 if (f->emis_z && (f->emis_z[i] == 0.0f || z < f->emis_z[i])) f->emis_z[i] = z;
                 (*written)++;
                 continue;                                  /* an emitter is not a surface: no depth write */

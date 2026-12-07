@@ -104,7 +104,7 @@ src/wu_tests_y4m_7_a_tail.c 66
 src/wu_tests_y4m_7_b.c 128
 src/wu_tests_y4m_7_b_tail.c 75
 src/wu_tests_y4m_7_c.c 150
-src/wu_tex.c 50
+src/wu_tex.c 40
 src/wu_text.c 36
 src/wu_vis.c 10
 src/wu_voice.c 84
@@ -119,7 +119,7 @@ tools/alloccheck.c 4
 tools/aoab.c 24
 tools/audio_rms.c 17
 tools/bed_synth.c 196
-tools/capprobe.c 23
+tools/capprobe.c 19
 tools/capscan.c 12
 tools/card_sheet.c 68
 tools/cast_place_probe.c 10

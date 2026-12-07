@@ -21,12 +21,13 @@
 
 /* Unset-margin sentinel: globals and per-run locals must agree on "no probe yet". */
 #define CP_UNSET_MARGIN 9999
+#define CP_CH 3
 
 static int capprobe_last_l = CP_UNSET_MARGIN, capprobe_last_r = CP_UNSET_MARGIN;   /* margins of the last probe, read by probe_header */
 
 static void fill(Frame *f, unsigned char v)
 {
-    memset(f->rgb, v, (size_t)f->w * (size_t)f->h * 3u);
+    memset(f->rgb, v, (size_t)f->w * (size_t)f->h * CP_CH);
 }
 
 static int probe_one(const char *cap, int w, int h, int card, float mh, float mw, int quiet);
@@ -123,9 +124,9 @@ static int probe_one(const char *cap, int w, int h, int card, float mh, float mw
     long ink = 0;
     int x0 = w, x1 = -1, y0 = h, y1 = -1;
     for (int y = 0; y < h; ++y) {
-        const unsigned char *row = f.rgb + (size_t)y * (size_t)w * 3u;
+        const unsigned char *row = f.rgb + (size_t)y * (size_t)w * CP_CH;
         for (int x = 0; x < w; ++x) {
-            const int r = row[x * 3], g = row[x * 3 + 1], b = row[x * 3 + 2];
+            const int r = row[x * CP_CH], g = row[x * CP_CH + 1], b = row[x * CP_CH + 2];
             if (r + g + b > 90) {
                 ++ink;
                 if (x < x0) x0 = x;
