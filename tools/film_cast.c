@@ -17,6 +17,7 @@
 /* Cast constants (values unchanged). */
 #define CAST_IK_FAIL (-1.0f) /* cast_leg_ik failure return (bad side / degenerate leg) */
 #define CAST_CH      3       /* RGB channels in a look colour */
+#define CAST_POS_CH  3       /* XYZ stride in the position buffer */
 
 void cast_look_default(CastLook *l)
 {
@@ -73,7 +74,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     c->slots = c->body.n * 4;
     c->W = calloc((size_t)c->slots * WU_SKIN_JOINTS, sizeof(float));
     c->mats = calloc((size_t)16 * WU_SKIN_JOINTS, sizeof(float));
-    c->pos = calloc((size_t)c->slots * 3, sizeof(float));
+    c->pos = calloc((size_t)c->slots * CAST_POS_CH, sizeof(float));
     if (!c->W || !c->mats || !c->pos) { cast_free(c); return NULL; }
 
     for (int i = 0; i < c->sk.n; ++i) { c->rest[i] = c->sk.j[i].pos; c->posed_j[i] = c->sk.j[i].pos; }
@@ -136,9 +137,9 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     for (int q = 0; q < c->body.n; ++q)
         for (int k = 0; k < 4; ++k) {
             int slot = q * 4 + k;
-            c->pos[slot * 3 + 0] = c->body.q[q].v[k].x;
-            c->pos[slot * 3 + 1] = c->body.q[q].v[k].y;
-            c->pos[slot * 3 + 2] = c->body.q[q].v[k].z;
+            c->pos[slot * CAST_POS_CH + 0] = c->body.q[q].v[k].x;
+            c->pos[slot * CAST_POS_CH + 1] = c->body.q[q].v[k].y;
+            c->pos[slot * CAST_POS_CH + 2] = c->body.q[q].v[k].z;
         }
 
     /* one bone per joint: the segment from its parent to itself */
@@ -180,7 +181,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         const float tol = 0.02f * c->scale;
         unsigned char mask[WU_SKIN_JOINTS];
         for (int i = 0; i < c->slots; ++i) {
-            const float px = c->pos[i * 3 + 0], py = c->pos[i * 3 + 1];
+            const float px = c->pos[i * CAST_POS_CH + 0], py = c->pos[i * CAST_POS_CH + 1];
             const int s2 = px < 0.0f ? 0 : 1;
             for (int k = 0; k < c->sk.n; ++k) mask[k] = 0;
             if (jh >= 0 && py >= headY - 0.12f * c->scale) {
@@ -211,7 +212,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
             int any = 0;
             for (int k = 0; k < c->sk.n; ++k) any += mask[k];
             if (!any) for (int k = 0; k < c->sk.n; ++k) mask[k] = 1;   /* a rig with no names to classify by: old behaviour */
-            skin_weights_by_distance_masked(a, b, c->sk.n, c->pos + (size_t)i * 3, 1, mask, 7.0f, c->W + (size_t)i * c->sk.n);
+            skin_weights_by_distance_masked(a, b, c->sk.n, c->pos + (size_t)i * CAST_POS_CH, 1, mask, 7.0f, c->W + (size_t)i * c->sk.n);
         }
         skin_normalize(c->W, c->slots, c->sk.n);
         /* WU_SKIN_BLEND=1 keeps the blended bind for a control render: the arm must read as a BOX with it off. */
@@ -234,13 +235,13 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
         if (jl >= 0 && jr >= 0) {
             int nv = c->body.n * 4, nb = c->sk.n;
             float miny = 1e9f;
-            for (int v = 0; v < nv; ++v) if (c->pos[v * 3 + 1] < miny) miny = c->pos[v * 3 + 1];
+            for (int v = 0; v < nv; ++v) if (c->pos[v * CAST_POS_CH + 1] < miny) miny = c->pos[v * CAST_POS_CH + 1];
             float thr = miny + 0.10f * c->scale;
             int bound = 0;
             for (int v = 0; v < nv; ++v) {
-                if (c->pos[v * 3 + 1] > thr) continue;
+                if (c->pos[v * CAST_POS_CH + 1] > thr) continue;
                 for (int b = 0; b < nb; ++b) c->W[(size_t)v * nb + b] = 0.0f;
-                c->W[(size_t)v * nb + (c->pos[v * 3 + 0] < 0.0f ? jl : jr)] = 1.0f;
+                c->W[(size_t)v * nb + (c->pos[v * CAST_POS_CH + 0] < 0.0f ? jl : jr)] = 1.0f;
                 ++bound;
             }
             c->slots = c->slots;
