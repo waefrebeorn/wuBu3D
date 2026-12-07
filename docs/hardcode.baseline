@@ -222,7 +222,7 @@ tools/raster_ref.c 49
 tools/scale_gag_probe.c 63
 tools/script_check.c 5
 tools/scriptcheck.c 8
-tools/sfx_probe.c 54
+tools/sfx_probe.c 36
 tools/sfx_sheet.c 46
 tools/sfx_take_probe.c 7
 tools/shade_old.c 44
