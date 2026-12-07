@@ -127,4 +127,37 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             draw_mesh_deferred(x->f, &x->c, &bub, m4_trs(bp, 0.0f, r), 0);
         }
     }
+    /* PUFFS: smoke curling from the lead's mouth (the goose's mouthpiece, GAPS G). Spheres grow,
+       drift forward/up and shrink out smoothstep at cycle end (the stylised fade, in mesh form);
+       the stream density rides the speech envelope so puffs pulse with the line. */
+    {
+        float puff = sh->puff;
+        const char *pe = getenv("WU_PUFF_TEST");
+        if (pe) puff = (float)atof(pe);
+        if (puff > 0.03f && x->A) {
+            static Mesh pm;
+            static int pm_init = 0;
+            if (!pm_init) { mesh_init(&pm); mk_sphere(&pm, v3(0, 0, 0), 1.0f, 8, 6, 240, 238, 232); pm_init = 1; }
+            float sA = x->A->s;
+            V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));   /* cast face is local +Z: Ry(ayaw) maps it to (sin,cos) */
+            V3 sd = v3(fd.z, 0.0f, -fd.x);
+            V3 mouth = v3(x->pa.x + fd.x * 0.24f * sA, x->pa.y + 1.40f * sA, x->pa.z + fd.z * 0.24f * sA);
+            float gate = puff * (0.35f + 0.65f * x->envA);
+            if (gate < puff * 0.55f) gate = puff * 0.55f;   /* a breath stream always half-present */
+            if (gate > 1.0f) gate = 1.0f;
+            for (int i = 0; i < 12; ++i) {
+                if ((float)(i + 0.5f) / 12.0f > gate) continue;
+                float cyc = t * 0.85f + (float)i * 0.0833f;
+                cyc -= floorf(cyc);
+                float fo = cyc < 0.75f ? 1.0f : 1.0f - (cyc - 0.75f) / 0.25f;
+                fo = fo * fo * (3.0f - 2.0f * fo);
+                float r = (0.03f + cyc * 0.14f) * fo * (0.7f + 0.3f * sA);
+                if (r < 0.004f) continue;
+                V3 pp = v3(mouth.x + fd.x * (0.04f + cyc * 0.75f) + sd.x * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc,
+                           mouth.y + cyc * 0.30f + 0.05f * sinf(t * 2.0f + (float)i),
+                           mouth.z + fd.z * (0.04f + cyc * 0.75f) + sd.z * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc);
+                draw_mesh_deferred(x->f, &x->c, &pm, m4_trs(pp, 0.0f, r), 0);
+            }
+        }
+    }
 }

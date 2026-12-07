@@ -66,6 +66,7 @@ typedef struct {
     float kb_tilt, kb_press;
     float kb_y;
     float uw;                    /* underwater amount 0..1 (film_underwater + bubbles) */
+    float puff;                  /* mouth smoke puffs 0..1 (toon_props; gated by the speech envelope) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
