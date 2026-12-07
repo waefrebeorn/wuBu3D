@@ -4,6 +4,7 @@
 
 /* Run buffer for the *highlight* strip (values unchanged). */
 #define TEXT_RUNBUF 512
+#define TEXT_CH 3 /* RGB stride: glyph write and atlas addressing */
 #include <stdio.h>
 #include <string.h>
 
@@ -154,9 +155,9 @@ static int caption_ink(Frame *f, const char *s, float y_frac, float px, const ui
                     for (int x = x0; x < x1; ++x) {
                         if (x < 0 || y < 0 || x >= f->w || y >= f->h) continue;
                         int i = y * f->w + x;
-                        f->rgb[i * 3] = col[0];
-                        f->rgb[i * 3 + 1] = col[1];
-                        f->rgb[i * 3 + 2] = col[2];
+                        f->rgb[i * TEXT_CH] = col[0];
+                        f->rgb[i * TEXT_CH + 1] = col[1];
+                        f->rgb[i * TEXT_CH + 2] = col[2];
                         ink++;
                     }
             }
@@ -264,7 +265,7 @@ static int anton_ink(TextTarget *t, const char *s, int x0, int y_base, float sca
                     float sx = (float)wu_anton_x[g] + ((float)xx + 0.5f) / scale;
                     float cov = anton_cov(a, sx, sy);
                     if (cov <= 0.004f) continue;
-                    uint8_t *p = t->px + ((size_t)fy * t->w + fx2) * 3;
+                    uint8_t *p = t->px + ((size_t)fy * t->w + fx2) * TEXT_CH;
                     for (int k = 0; k < 3; ++k)
                         p[k] = (uint8_t)((float)p[k] * (1.0f - cov) + (float)col[k] * cov + 0.5f);
                     ink++;
