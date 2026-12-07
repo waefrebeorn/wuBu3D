@@ -132,7 +132,7 @@ tools/cut_grammar.c 16
 tools/cutgrammar.c 33
 tools/cutonword.c 10
 tools/cutscan.c 14
-tools/disk_guard.c 19
+tools/disk_guard.c 14
 tools/dog_probe.c 93
 tools/dupcheck.c 4
 tools/dupscan.c 8

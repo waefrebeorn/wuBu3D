@@ -22,6 +22,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #define DG_HUMAN_BUF 32 /* human() output buffers (all call sites) */
+#define DG_MIB (1ull << 20) /* mebibytes: human() unit and the 1 MB stray floor */
+#define DG_GIB (1ull << 30) /* gibibytes: human() unit */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -156,8 +158,8 @@ static int vol_read(Vol *v)
 
 static void human(uint64_t b, char *out, size_t n)
 {
-    if (b >= (1ull << 30)) snprintf(out, n, "%.2fG", (double)b / (double)(1ull << 30));
-    else if (b >= (1ull << 20)) snprintf(out, n, "%.1fM", (double)b / (double)(1ull << 20));
+    if (b >= DG_GIB) snprintf(out, n, "%.2fG", (double)b / (double)DG_GIB);
+    else if (b >= DG_MIB) snprintf(out, n, "%.1fM", (double)b / (double)DG_MIB);
     else if (b >= 1024) snprintf(out, n, "%.0fK", (double)b / 1024.0);
     else snprintf(out, n, "%lluB", (unsigned long long)b);
 }
@@ -280,7 +282,7 @@ static void stray_walk(const char *path, const char *rel, int depth)
         if (lstat(child, &st) != 0) continue;
         if (S_ISDIR(st.st_mode)) { stray_walk(child, crel, depth + 1); continue; }
         if (!S_ISREG(st.st_mode) || !ext_match(e->d_name)) continue;
-        if (st.st_size < (1u << 20)) continue;           /* not worth the syscall under 1 MB */
+        if (st.st_size < DG_MIB) continue;           /* not worth the syscall under 1 MB */
         char hb[DG_HUMAN_BUF]; human((uint64_t)st.st_size, hb, sizeof hb);
         if (g_dry) { printf("DRY  would delete stray %s (%s)\n", crel, hb); continue; }
         if (unlink(child) == 0) {
