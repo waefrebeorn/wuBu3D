@@ -9,6 +9,7 @@
 #define WU_MEDIAN_EPS   1.0e-6f           /* below this both lateral and forward are zero: the degenerate vertical */
 #define WU_ATT_REF_M    1.0f              /* the distance at which attenuation is unity */
 #define WU_PI 3.14159265f
+#define WU_RAD_PER_DEG (WU_PI / 180.0f) /* azimuth/yaw conversion, both sites */
 
 WuPlace wu_place_from(float x, float y, float z)
 {
@@ -31,7 +32,7 @@ WuPlace wu_place_from(float x, float y, float z)
 
     /* Equal power across the pair: p = sin(azimuth) is the lateral coordinate the binaural stage already uses, so a
        source behind the listener lands centred here too, exactly as it does in wb_atmos. */
-    float pan = sinf(az * (WU_PI / 180.0f));
+    float pan = sinf(az * WU_RAD_PER_DEG);
     float th = (pan + 1.0f) * (WU_PI / 4.0f);
     p.gl = cosf(th);
     p.gr = sinf(th);
@@ -48,7 +49,7 @@ WuPlace wu_place_from(float x, float y, float z)
 WuPlace wu_place_in(const WuSpace *space, float x, float y, float z)
 {
     if (!space) return wu_place_from(x, y, z);
-    float r = space->yaw_deg * (WU_PI / 180.0f);
+    float r = space->yaw_deg * WU_RAD_PER_DEG;
     float c = cosf(r), s = sinf(r);
     /* clockwise-positive yaw: a child straight ahead (-Z) lands on +X when the parent faces +90 */
     float wx = space->x + (x * c - z * s);
