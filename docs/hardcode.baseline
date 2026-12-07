@@ -105,7 +105,7 @@ src/wu_tests_y4m_7_b.c 128
 src/wu_tests_y4m_7_b_tail.c 75
 src/wu_tests_y4m_7_c.c 150
 src/wu_tex.c 56
-src/wu_text.c 47
+src/wu_text.c 39
 src/wu_vis.c 21
 src/wu_voice.c 88
 src/wu_y4m.c 26

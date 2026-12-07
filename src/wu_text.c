@@ -1,6 +1,9 @@
 /* wu_text implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_text.h"
+
+/* Run buffer for the *highlight* strip (values unchanged). */
+#define TEXT_RUNBUF 512
 #include <stdio.h>
 #include <string.h>
 
@@ -86,8 +89,9 @@ void node_face(Node *head, float scale, float eye_gap, float mouth_drop)
     snprintf(nm, sizeof(nm), "mouth_%d", made);
     Node *mo = node_new(nm, v3(0, -mouth_drop * scale, z));
     mo->has_mesh = mo->two_sided = mo->unlit = 1;
-    mesh_push(&mo->mesh, quad_make(v3(-card * 1.6f, -card * 0.35f, 0), v3(card * 1.6f, -card * 0.35f, 0),
-                                   v3(card * 1.6f, card * 0.35f, 0), v3(-card * 1.6f, card * 0.35f, 0),
+    float hx = card * 1.6f, hy = card * 0.35f;
+    mesh_push(&mo->mesh, quad_make(v3(-hx, -hy, 0), v3(hx, -hy, 0),
+                                   v3(hx, hy, 0), v3(-hx, hy, 0),
                                    v3(0, 0, 1), 28, 20, 20));
     node_add(head, mo);
     made++;
@@ -329,10 +333,10 @@ static int face_blit_runs(TextTarget *t, const char *s, float y_frac, float px,
                           const uint8_t col[3], const uint8_t hi[3], const uint8_t out_col[3], int thick)
 {
     if (!t || !t->px || !s || px <= 0.0f) return 0;
-    char clean[512];
-    unsigned char flag[512];
+    char clean[TEXT_RUNBUF];
+    unsigned char flag[TEXT_RUNBUF];
     int n = 0, on = 0;
-    for (const char *p = s; *p && n < 511; ++p) {
+    for (const char *p = s; *p && n < TEXT_RUNBUF - 1; ++p) {
         if (*p == '*') { on = !on; continue; }
         clean[n] = *p; flag[n] = (unsigned char)on; ++n;
     }
@@ -347,7 +351,7 @@ static int face_blit_runs(TextTarget *t, const char *s, float y_frac, float px,
     while (i < n) {
         int j = i;
         while (j < n && flag[j] == flag[i]) ++j;
-        char run[512];
+        char run[TEXT_RUNBUF];
         memcpy(run, clean + i, (size_t)(j - i));
         run[j - i] = 0;
         if (thick > 0 && out_col)
@@ -365,7 +369,7 @@ static int face_blit_runs(TextTarget *t, const char *s, float y_frac, float px,
     while (i < n) {
         int j = i;
         while (j < n && flag[j] == flag[i]) ++j;
-        char run[512];
+        char run[TEXT_RUNBUF];
         memcpy(run, clean + i, (size_t)(j - i));
         run[j - i] = 0;
         ink += anton_ink(t, run, x, y, scale, flag[i] ? hi : col, 0, 0);
@@ -406,7 +410,7 @@ int text_face_fit_runs(Frame *f, const char *s, float y_frac, float max_frac_h, 
     if (!f || !s) return 0;
     char clean[512];
     int n = 0;
-    for (const char *p = s; *p && n < 511; ++p) if (*p != '*') clean[n++] = *p;
+    for (const char *p = s; *p && n < TEXT_RUNBUF - 1; ++p) if (*p != '*') clean[n++] = *p;
     clean[n] = 0;
     float cap = max_frac_h * (float)f->h;
     int w_cap = text_face_width(clean, cap);
