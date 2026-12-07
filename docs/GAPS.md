@@ -323,3 +323,19 @@ box lid, cut to black padding — the serialised-part grammar of §K/§L again.
 | Frame-within-frame POV (camera looks through a dark frame at a distant figure, slow zoom) | fg occluder slab exists (solid); inserts exist | **open, low**: a frame-shaped foreground mask (slab with a hole) as a POV device |
 | Clock-to-midnight beats (repeated clock close-ups approaching 12:00) | classroom clock tile exists | by design covered — tile variant + insert shots |
 
+## N. Character-vs rap battle (AI render, outside the Roblox lane) — @sam_the_tuna `2129858241131659388` (2026-12-07, user-supplied)
+
+50.4 s vertical (720×1280, no text in post, no watermark). NOT a Roblox capture:
+photoreal AI-rendered game characters face off in a ruined arena in successive pairs
+(Mario/Sonic, Kratos/Doom Slayer, Pikachu/Charizard, Lara/Master Chief, Pac-Man/Ryu),
+introducing themselves in a call-and-response lyric. Filed because the user supplied it;
+the likeness renders are out of lane, but the structural grammar mostly is not.
+
+| Device | This lane before | Fired |
+|---|---|---|
+| Pairing structure: wide two-shot face-off → alternating ECU intros (expression morphs per line) → action pose → effects-only transition → next pairing | §I blocking (two-shot, inserts, held-CU morphs §J) | by design covered — the matchup rhythm is our existing coverage grammar at higher cut density |
+| Effects-only full-frame transition (portal vortex / explosion / tornado fills the frame, no characters) | `flash` field writes white/black frames at shot heads | **open, low**: a full-frame effects tile (burst/swirl texture) as the transition insert, vs the plain white frame |
+| Colour-coded aura per character (red/blue/green/yellow rim energy) | rig lights carry per-light colours | by design covered at staging level (rim light colour per character); emissive aura shells are not modelled |
+| Fragmented intro captions completing across cuts ("I'M MARIO I'M" / "THE PLUMBER") | §J–§M caption family | **open** (strengthened): white uppercase bold variant; sentences deliberately split mid-phrase across the cut |
+| Ending on the empty arena (pairing blasted into the portal, set holds alone) | §K recede-to-speck ending | grammar note: the set-as-final-image variant — characters exit, arena holds |
+
