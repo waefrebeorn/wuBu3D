@@ -6,6 +6,7 @@
 
 /* The far plane the rasteriser and frame_clear use. A pixel at or past it received no geometry. */
 #define SKY_FAR 1e29f
+#define SKY_CHMAX 255.0f /* 8-bit full scale for the radiance clamp */
 
 /* Linear ramp with EXACT endpoints. `a + (b - a) * t` is right in the middle and can be one ulp off at t == 1;
    the whole point of the endpoint test is that zenith and horizon come back bit-identical, so the ends are
@@ -121,9 +122,9 @@ static V3 sky_sample(const Sky *s, V3 dir, float *cover_out)
         float g = s->glow * powf(cs, s->glow_pow > 0.0f ? s->glow_pow : 1.0f);
         c.x += g; c.y += g; c.z += g;
     }
-    c.x = clampf(c.x, 0.0f, 255.0f);
-    c.y = clampf(c.y, 0.0f, 255.0f);
-    c.z = clampf(c.z, 0.0f, 255.0f);
+    c.x = clampf(c.x, 0.0f, SKY_CHMAX);
+    c.y = clampf(c.y, 0.0f, SKY_CHMAX);
+    c.z = clampf(c.z, 0.0f, SKY_CHMAX);
     if (cover_out) *cover_out = cov;
     return c;
 }
