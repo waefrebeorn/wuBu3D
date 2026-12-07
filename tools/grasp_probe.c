@@ -20,6 +20,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Probe fixtures, named once (values unchanged): the clearance pass tolerance, the
+   stills' prop white and skin tone, and the default hand z behind each prop. */
+#define GRASP_CL_TOL     (-0.0015f) /* clearance pass threshold (m of allowed penetration) */
+#define PROBE_WHITE_R    232
+#define PROBE_WHITE_G    232
+#define PROBE_WHITE_B    234
+#define PROBE_SKIN_R     214
+#define PROBE_SKIN_G     172
+#define PROBE_SKIN_B     140
+#define PROBE_HAND_Z     (-0.44f)   /* default hand z behind the prop (cone apex differs) */
+
 /* toon.c owns these two globals in every film host; the probe links the stage without toon.c's main. */
 int g_labels;
 int g_planar_shadow = 1;
@@ -77,7 +88,7 @@ static int run_check(void)
         float curl = grasp_solve_curl(&cases[i].col, 1, hand, kn, 0.0f, 1.0f, radius);
         float cl = probe_clearance(&cases[i].col, 1, hand, kn, 0.0f, 1.0f, 1.0f, radius, curl);
         int ok = curl >= cases[i].min_curl && curl <= cases[i].max_curl
-              && (!cases[i].clearance_checked || cl >= -0.0015f);
+              && (!cases[i].clearance_checked || cl >= GRASP_CL_TOL);
         printf("%-26s curl %.3f  clearance %+.4f  %s\n", cases[i].name, (double)curl, (double)cl,
                ok ? "ok" : "FAIL");
         if (!ok) ++fails;
@@ -93,7 +104,7 @@ static int run_check(void)
         float ccon = grasp_solve_curl(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, radius);
         float pw = grasp_solve_curl_pose(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, radius, 1.0f);
         float clw = probe_clearance(&cases[2].col, 1, hand, kn, 0.0f, 1.0f, 1.0f, radius, pw);
-        int okw = pw <= ccon + 0.01f && clw >= -0.0015f;
+        int okw = pw <= ccon + 0.01f && clw >= GRASP_CL_TOL;
         printf("%-26s curl %.3f (contact %.3f) cl %+.4f %s\n", "pose wrap stops", (double)pw, (double)ccon,
                (double)clw, okw ? "ok" : "FAIL");
         if (!okw) ++fails;
@@ -103,7 +114,7 @@ static int run_check(void)
         if (!okl) ++fails;
         float pr = grasp_solve_curl_pose(&cases[1].col, 1, hand, kn, 0.0f, 1.0f, radius, 0.5f);
         float clr = probe_clearance(&cases[1].col, 1, hand, kn, 0.0f, 1.0f, 1.0f, radius, pr);
-        int okr = pr >= 0.20f && clr >= -0.0015f;
+        int okr = pr >= 0.20f && clr >= GRASP_CL_TOL;
         printf("%-26s curl %.3f cl %+.4f %s\n", "pose rest intent", (double)pr, (double)clr, okr ? "ok" : "FAIL");
         if (!okr) ++fails;
     }
@@ -139,21 +150,21 @@ static int run_render(void)
     f.amb_ground = v3(0.30f, 0.27f, 0.24f);
 
     Mesh prox, dist, sleeve, mitt;
-    grasp_build_segments(&prox, &dist, 1.0f, 214, 172, 140);
+    grasp_build_segments(&prox, &dist, 1.0f, PROBE_SKIN_R, PROBE_SKIN_G, PROBE_SKIN_B);
     mesh_init(&sleeve);
     mk_rbox(&sleeve, v3(0, -0.25f, 0), v3(0.058f, 0.27f, 0.058f), 0.012f, 5, 62, 88, 150);
     mesh_init(&mitt);
-    mk_rbox(&mitt, v3(0, -0.5692f, 0), v3(0.072f, 0.082f, 0.034f), 0.006f, 5, 214, 172, 140);
+    mk_rbox(&mitt, v3(0, -0.5692f, 0), v3(0.072f, 0.082f, 0.034f), 0.006f, 5, PROBE_SKIN_R, PROBE_SKIN_G, PROBE_SKIN_B);
 
     /* the primitive row, on a slab: faceted sphere, torus, cone, smooth sphere, cube */
     Mesh slab, props[5];
     mesh_init(&slab);
     mk_rbox(&slab, v3(0, 0.72f, 0), v3(1.15f, 0.08f, 0.34f), 0.01f, 4, 92, 96, 104);
-    mesh_init(&props[0]); mk_sphere(&props[0], v3(-0.72f, 0.89f, 0), 0.09f, 7, 5, 232, 232, 234);
-    mesh_init(&props[1]); mk_torus(&props[1], v3(-0.36f, 0.845f, 0), 0.085f, 0.038f, 18, 9, 232, 232, 234);
-    mesh_init(&props[2]); mk_cone(&props[2], v3(0.0f, 0.80f, 0), 0.09f, 0.02f, 0.19f, 14, 232, 232, 234);
-    mesh_init(&props[3]); mk_sphere(&props[3], v3(0.36f, 0.89f, 0), 0.09f, 16, 11, 232, 232, 234);
-    mesh_init(&props[4]); mk_rbox(&props[4], v3(0.72f, 0.86f, 0), v3(0.06f, 0.06f, 0.06f), 0.008f, 3, 232, 232, 234);
+    mesh_init(&props[0]); mk_sphere(&props[0], v3(-0.72f, 0.89f, 0), 0.09f, 7, 5, PROBE_WHITE_R, PROBE_WHITE_G, PROBE_WHITE_B);
+    mesh_init(&props[1]); mk_torus(&props[1], v3(-0.36f, 0.845f, 0), 0.085f, 0.038f, 18, 9, PROBE_WHITE_R, PROBE_WHITE_G, PROBE_WHITE_B);
+    mesh_init(&props[2]); mk_cone(&props[2], v3(0.0f, 0.80f, 0), 0.09f, 0.02f, 0.19f, 14, PROBE_WHITE_R, PROBE_WHITE_G, PROBE_WHITE_B);
+    mesh_init(&props[3]); mk_sphere(&props[3], v3(0.36f, 0.89f, 0), 0.09f, 16, 11, PROBE_WHITE_R, PROBE_WHITE_G, PROBE_WHITE_B);
+    mesh_init(&props[4]); mk_rbox(&props[4], v3(0.72f, 0.86f, 0), v3(0.06f, 0.06f, 0.06f), 0.008f, 3, PROBE_WHITE_R, PROBE_WHITE_G, PROBE_WHITE_B);
     GraspCollider cols[5] = {
         { GRASP_SPHERE, { -0.72f, 0.89f, 0 }, { 0, 0, 0 }, 0.09f, 0, 0 },
         { GRASP_TORUS,  { -0.36f, 0.845f, 0 }, { 0, 0, 0 }, 0.085f, 0.038f, 0 },
@@ -165,7 +176,7 @@ static int run_render(void)
     static const float px[5] = { -0.72f, -0.36f, 0.0f, 0.36f, 0.72f };
     /* hand z per prop: the cone narrows upward, so its hand sits behind the apex and the fingers,
        pointing down-forward, cross the cone body instead of passing in front of the tip */
-    static const float pz[5] = { -0.44f, -0.44f, -0.51f, -0.44f, -0.44f };
+    static const float pz[5] = { PROBE_HAND_Z, PROBE_HAND_Z, -0.51f, PROBE_HAND_Z, PROBE_HAND_Z };
 
     Cam cam = cam_make(v3(0, 1.18f, 1.55f), v3(0, 0.92f, 0), 42.0f, W, H);
     if (getenv("WU_GRASP_SIDE"))   /* profile view: the curl that reads as depth from the front reads here as bend */

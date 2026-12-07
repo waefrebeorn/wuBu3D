@@ -190,7 +190,7 @@ tools/gait_gate.c 32
 tools/gait_probe.c 3
 tools/glow_sheet.c 89
 tools/grad16.c 21
-tools/grasp_probe.c 186
+tools/grasp_probe.c 158
 tools/hardcode_scan.c 1
 tools/hdrcheck.c 6
 tools/hudprobe.c 26
