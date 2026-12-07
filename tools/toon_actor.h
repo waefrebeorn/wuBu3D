@@ -23,6 +23,13 @@ typedef struct {
     float     arm_pitch_l, arm_pitch_r;   /* drawn-arm pose drive (toon_actor_pose -> toon_actor_draw);
                                              0 = envelope sway only, as every pose before P_CARRY worked */
     float     arm_yaw_l, arm_yaw_r;
+    /* pose crossfade + head secondary spring (toon_actor_pose): on a pose change the previous joint
+       array is snapshotted and blended over 0.12 s; the head lags its primary through a spring-damper
+       (w = 2pi*2.2 Hz, zeta 0.55) so cuts settle instead of popping. State is per-actor and fully
+       initialised in toon_actor_new (det_gate: pattern-init builds must not leak). */
+    float     prev_rot[24], prev_pit[24], prev_ap[4];
+    int       last_pose, blend_on, spring_init;
+    float     pose_t0, last_t, head_lag_y, head_lag_p, head_lag_vy, head_lag_vp;
     float     blink_phase;
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */

@@ -61,6 +61,8 @@ Actor *toon_actor_new(const CastLook *look, float scale)
 {
     Actor *a = calloc(1, sizeof *a);
     if (!a) return NULL;
+    a->last_pose = -1;
+    a->pose_t0 = -1.0e9f;
     a->c = cast_new_look(v3(0, 0, 0), scale, look);
     if (!a->c) { free(a); return NULL; }
     a->s = cast_scale(a->c);

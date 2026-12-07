@@ -20,12 +20,37 @@
 static V3 g_lead_pos;
 static int g_lead_on;
 
+/* VIEW-AWARE CLEARANCE. The radial rule below keeps citizens out of a 1.55 m box around the lead, but a citizen
+   7 m from him can still stand exactly on the lens-to-lead sightline and hide him whole: measured on why shot 9,
+   frame 636, where the citizen at (6.50,-1.05) sat on the camera-lead line, the frame measurement found ZERO
+   unoccluded lead pixels and the solver's 3-point sampling read 0.55 at u=1.0 (the walker had not crossed yet at
+   u=0.5). A nearer figure whose projected box overlaps the lead's projected box is not drawn. The probes build the
+   same set through the same funnel, so solver and shipped frame apply the same rule. */
+static int npc_blocks_lead(const Cam *cam, float x, float z, float gy)
+{
+    if (!g_lead_on || !cam) return 0;
+    float lx, ly, ld, fx, fy, fd, dd;
+    cam_project(cam, cam_view(cam, v3(g_lead_pos.x, g_lead_pos.y + 0.85f, g_lead_pos.z)), &lx, &ly, &ld);
+    cam_project(cam, cam_view(cam, v3(x, gy + 0.85f, z)), &fx, &fy, &fd);
+    if (ld <= 0.1f || fd <= 0.1f || fd > ld - 0.35f) return 0;   /* not between lens and lead */
+    float ly0, ly1, fy0, fy1;
+    cam_project(cam, cam_view(cam, v3(g_lead_pos.x, g_lead_pos.y, g_lead_pos.z)), &lx, &ly0, &dd);
+    cam_project(cam, cam_view(cam, v3(g_lead_pos.x, g_lead_pos.y + 1.7f, g_lead_pos.z)), &lx, &ly1, &dd);
+    cam_project(cam, cam_view(cam, v3(x, gy, z)), &fx, &fy0, &dd);
+    cam_project(cam, cam_view(cam, v3(x, gy + 1.7f, z)), &fx, &fy1, &dd);
+    float lhh = fabsf(ly1 - ly0), fhh = fabsf(fy1 - fy0);
+    if (lhh < 1.0f || fhh < 1.0f) return 0;
+    float dx = fabsf(fx - lx), dy = fabsf(fy - ly);
+    return dx < (lhh + fhh) * 0.16f && dy < (lhh + fhh) * 0.5f;
+}
+
 static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3], float gy, float walk_ph)
 {
     /* CLEARANCE AROUND THE LEAD. Crowd figures were placed at fixed coordinates, so a shoulder drawn at x -2.6 could stand
        inside the person the shot is about -- the clipping the user named at the start of this session. Any citizen within
        1.55 m of the lead is not drawn: a crowd is a background, and a background that intersects the subject is a bug. */
     if (g_lead_on && fabsf(x - g_lead_pos.x) < 1.55f && fabsf(z - g_lead_pos.z) < 1.55f) return;
+    if (npc_blocks_lead(cam, x, z, gy)) return;
     /* CLEARANCE AROUND THE LENS, the other half of the same rule. The crowd marks are fixed street coordinates and the
        camera stands wherever the framing put it, so a wide that backs up eight metres lands the lens 0.4 m from a
        citizen's shoulder: half the frame is a teal wall, the head is off the top edge and what the shot is about is
@@ -129,6 +154,7 @@ static void npc_at(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw
 static void npc_seated(Frame *f, Cam *cam, const Tex *t, float x, float z, float yaw, const float shirt[3],
                        float gy, float seat_top)
 {
+    if (npc_blocks_lead(cam, x, z, gy)) return;
     float cy = cosf(yaw), sy = sinf(yaw);
     #define NS(ox, oy, oz, sx, sy2, sz, tint) do { \
         float wx = x + (ox) * cy + (oz) * sy; \

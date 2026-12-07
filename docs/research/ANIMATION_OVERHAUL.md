@@ -84,7 +84,18 @@ don't actually do things right — overhaul the animation system entirely and de
   the gesture the body makes. Verified in the POINT shot (right sleeve foreshortened forward,
   hand in front of thigh) and the talk slice (arms naturally pitched, baseline re-blessed:
   exact hashes moved, dhash descriptors unchanged). Pose-switch popping and secondary lag
-  remain slice 3.
+- **Slice 3 landed 2026-12-07**: pose crossfade (previous pose snapshotted on change, joint-array
+  blend over 0.12 s smoothstep — research: short transitions only) + head secondary spring
+  (spring-damper lag toward the head primary, w=2π·2.2 Hz, ζ=0.55; probes/out-of-order calls
+  resync). Verified: cut strip settles instead of popping, talk slice re-blessed (frame 0
+  identical at sync, frames 1–5 moved by the lag, descriptors unchanged), det_gate clean.
+  Two latent defects surfaced and were fixed on the way: (a) film5–film10 + props_probe inline
+  shot headers lacked the dog/grasp fields (those binaries had not compiled since the dog
+  commit — field census + builders patched); (b) a hand-placed crowd citizen at (6.50,−1.05)
+  stood exactly on the why shot-9 camera→lead sightline, hiding the lead whole at frame 636
+  while the solver's 3-point sampling read 0.55 — crowd figures now carry a view-aware
+  clearance (nearer figure whose projected box overlaps the lead's is skipped; probes build
+  the same set through the same funnel). pose_gate PASS (61 measured).
 
 ## What did NOT change
 

@@ -12,11 +12,80 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* SECONDARY + CROSSFADE FINISH (slice 3). Every pose branch computes primary joint values; this
+   pass (a) lags the HEAD through a spring-damper toward its primary (w=2pi*2.2, zeta=0.55: the researched
+   underdamped follow-through — secondary motion follows primary and never changes its goals), and
+   (b) crossfades the whole joint array from the previous pose's snapshot over 0.12 s smoothstep on a
+   pose change (short transitions only — long blends read robotic). Integration uses dt between pose
+   calls; out-of-order or jumpy calls (solver probes, range renders) resync instead of integrating.
+   The detached look pair (toon_actor_look) runs after posing and adds on top, so it is not lagged. */
+static void pose_finish(Actor *a, float t)
+{
+    float hy = 0.0f, hp = 0.0f;
+    cast_joint_rotation(a->c, a->head, &hy, &hp);
+    float dt = t - a->last_t;
+    if (!a->spring_init || dt <= 0.0f || dt > 0.25f) {
+        a->head_lag_y = hy; a->head_lag_p = hp;
+        a->head_lag_vy = a->head_lag_vp = 0.0f;
+        a->spring_init = 1;
+    } else {
+        const float w = 13.82f, z = 0.55f;
+        int n = (int)(dt / 0.0083f) + 1;
+        if (n > 8) n = 8;
+        float h = dt / (float)n;
+        for (int i = 0; i < n; ++i) {
+            float ay = w * w * (hy - a->head_lag_y) - 2.0f * z * w * a->head_lag_vy;
+            float ap = w * w * (hp - a->head_lag_p) - 2.0f * z * w * a->head_lag_vp;
+            a->head_lag_vy += ay * h; a->head_lag_y += a->head_lag_vy * h;
+            a->head_lag_vp += ap * h; a->head_lag_p += a->head_lag_vp * h;
+        }
+    }
+    cast_joint_rotate(a->c, a->head, a->head_lag_y, a->head_lag_p);
+    if (a->blend_on) {
+        float u = (t - a->pose_t0) / 0.12f;
+        if (u >= 1.0f || u < 0.0f) {
+            a->blend_on = 0;
+        } else {
+            u = u * u * (3.0f - 2.0f * u);
+            float cy[24], cp[24];
+            int nj = cast_joint_count(a->c);
+            if (nj > 24) nj = 24;
+            cast_values(a->c, cy, cp);
+            for (int i = 0; i < nj; ++i) {
+                cy[i] = a->prev_rot[i] + (cy[i] - a->prev_rot[i]) * u;
+                cp[i] = a->prev_pit[i] + (cp[i] - a->prev_pit[i]) * u;
+            }
+            cast_set_values(a->c, cy, cp);
+            a->arm_pitch_l = a->prev_ap[0] + (a->arm_pitch_l - a->prev_ap[0]) * u;
+            a->arm_pitch_r = a->prev_ap[1] + (a->arm_pitch_r - a->prev_ap[1]) * u;
+            a->arm_yaw_l = a->prev_ap[2] + (a->arm_yaw_l - a->prev_ap[2]) * u;
+            a->arm_yaw_r = a->prev_ap[3] + (a->arm_yaw_r - a->prev_ap[3]) * u;
+        }
+    }
+    a->last_t = t;
+}
+
 /* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
 void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float speed)
 {
     float s = a->s;
     a->now = t;
+    if (pose != a->last_pose) {
+        if (a->last_pose >= 0) {
+            /* snapshot the outgoing pose BEFORE the clear wipes it (crossfade source) */
+            float cy[24], cp[24];
+            int nj = cast_joint_count(a->c);
+            if (nj > 24) nj = 24;
+            cast_values(a->c, cy, cp);
+            for (int i = 0; i < nj; ++i) { a->prev_rot[i] = cy[i]; a->prev_pit[i] = cp[i]; }
+            a->prev_ap[0] = a->arm_pitch_l; a->prev_ap[1] = a->arm_pitch_r;
+            a->prev_ap[2] = a->arm_yaw_l;   a->prev_ap[3] = a->arm_yaw_r;
+            a->pose_t0 = t;
+            a->blend_on = 1;
+            a->spring_init = 0;   /* head spring resyncs to the new primary, then settles */
+        }
+        a->last_pose = pose;
+    }
     cast_pose_clear(a->c);
     a->arm_pitch_l = a->arm_pitch_r = 0.0f;
     a->arm_yaw_l = a->arm_yaw_r = 0.0f;
@@ -108,6 +177,8 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
                             (double)t, (double)gf.drop, (double)gf.advance, (double)gf.miss[0], (double)gf.miss[1],
                             (double)(gf.knee[0] * 57.29578f), (double)(gf.knee[1] * 57.29578f),
                             (double)gf.foot[0][0], (double)gf.foot[0][1], (double)gf.foot[1][0], (double)gf.foot[1][1]);
+                pose_finish(a, t);   /* head spring + crossfade on the solver's primaries */
+                cast_apply_pose(a->c);
                 return;   /* the solver posed every joint it owns, arms included */
             }
         }
@@ -186,6 +257,7 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
         a->arm_pitch_l = a->arm_pitch_r = -0.06f;
     }
     (void)s;
+    pose_finish(a, t);
     cast_apply_pose(a->c);
     if (getenv("WU_DUMP_POSE"))
         fprintf(stderr, "pose=%d t=%.3f arm_l=%d arm_r=%d spine=%d head=%d leg_l=%d knee_l=%d ankle_l=%d leg_r=%d knee_r=%d ankle_r=%d ap=%.3f/%.3f\n",

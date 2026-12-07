@@ -168,6 +168,24 @@ int cast_joint_rotation(const FilmCast *c, int i, float *yaw, float *pitch)
     return 1;
 }
 
+void cast_values(const FilmCast *c, float *yaw, float *pitch)
+{
+    if (!c) return;
+    for (int i = 0; i < c->sk.n; ++i) {
+        if (yaw) yaw[i] = c->rot[i];
+        if (pitch) pitch[i] = c->pit[i];
+    }
+}
+
+void cast_set_values(FilmCast *c, const float *yaw, const float *pitch)
+{
+    if (!c) return;
+    for (int i = 0; i < c->sk.n; ++i) {
+        if (yaw) c->rot[i] = yaw[i];
+        if (pitch) c->pit[i] = pitch[i];
+    }
+}
+
 void cast_apply_pose(FilmCast *c)
 {
     if (!c) return;

@@ -126,6 +126,10 @@ int   cast_joint_rest(const FilmCast *c, int i, V3 *rest, int *parent);
 int   cast_joint_now(const FilmCast *c, int i, V3 *pos);      /* posed position, after apply */
 void  cast_pose_clear(FilmCast *c);
 void  cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch);
+/* snapshot/restore the whole joint-value array (pose crossfade in toon_actor_pose): copies
+   cast_joint_count values into caller buffers sized >= that count */
+void  cast_values(const FilmCast *c, float *yaw, float *pitch);
+void  cast_set_values(FilmCast *c, const float *yaw, const float *pitch);
 int   cast_joint_rotation(const FilmCast *c, int i, float *yaw, float *pitch);
 void  cast_apply_pose(FilmCast *c);
 
