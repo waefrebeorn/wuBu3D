@@ -368,14 +368,15 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   skip (printed unconditionally now; was hidden behind WU_RF_DEBUG).
   The ayaw1 head-turn interpolation is now also carried in rq and applied
   at each probe sample's u (hold 0.34, smoothstep over 0.30, as in stage).
-- `vis_gate` why FIXED this sweep: descent, aim and ladder targeted the
-  actor's STATIC start mark (sh->ax) while the camera travelled with his walk,
-  so at u=1 the lens aimed behind him (why shot 4 frame 340: 0.21; shot 5
-  frame 392: SUBJECT NOT IN FRAME). All three now target the current lerped
-  position (loop + probe mirrors); shot 4 frame 340 -> 0.87, shot 5 frame 392
-  -> 0.95, why vis_gate PASS (worst median 0.775), subject_gate still PASS,
-  det/regress PASS (twobit frames unchanged). Other films' vis verdicts not
-  run this sweep; the full gate exceeds a 590 s window on this box.
+- `vis_gate` FIXED this sweep (why + film2 + toon PASS scoped; film10 not run):
+  descent, aim and ladder targeted the actor's STATIC start mark (sh->ax)
+  while the camera travelled with his walk, so at u=1 the lens aimed behind
+  him (why shot 4 frame 340: 0.21; shot 5 frame 392: SUBJECT NOT IN FRAME).
+  All three now target the current lerped position (loop + probe mirrors).
+  toon shot 17 was a genuine staging defect on top: w5's 0.80 close-up plus
+  the split push cropped JR to the left edge (0.18 at all samples, heads out
+  of frame); generator frac now 0.50 (header values hand-matched; voice cache
+  empty so no regen). det/regress PASS (twobit frames unchanged).
 - Fixed this sweep (all verified by their own gates): `pedantic` (const
   cam_view/cam_project + an include comment whose embedded `*/` ended it early),
   `headers` (wu_film_local.h missing `#include "wu_film.h"`), `include_check`

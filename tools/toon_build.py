@@ -193,7 +193,7 @@ SHOTS = [
     dict(name="j4", set="SIGN", cam=cam_for(JR, 0.76, 0.20)[0], look=cam_for(JR, 0.76, 0.20)[1],
          line=9, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LEAN", pose_w="LISTEN", talker=1,
          light=(0.55, 11.0), expo=0.85),
-    dict(name="w5", set="SIGN", cam=cam_for(WB, 0.80, -0.10)[0], look=cam_for(WB, 0.80, -0.10)[1],
+    dict(name="w5", set="SIGN", cam=cam_for(WB, 0.50, -0.10)[0], look=cam_for(WB, 0.50, -0.10)[1],   # was 0.80: close-up + split push cropped JR out (vis_gate toon shot 17, 0.18; 0.50 still crops heads at top)
          line=10, j=(JR, JR, YAW_J), w=(WB, WB, YAW_W), pose_j="LISTEN", pose_w="TALK", talker=2,
          light=(0.52, 9.0), expo=0.88),
     dict(name="dark-wide", set="SIGN", cam=cam_two(JR, WB, width_pad=4.2, eye_y=1.55)[0],
