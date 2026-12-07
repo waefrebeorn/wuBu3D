@@ -24,7 +24,7 @@ src/wu_grab.c 5
 src/wu_grade.c 12
 src/wu_ik.c 5
 src/wu_ink.c 11
-src/wu_iout.c 11
+src/wu_iout.c 7
 src/wu_light.c 15
 src/wu_loudness.c 42
 src/wu_lut.c 6
@@ -252,7 +252,7 @@ tools/toon_sky.c 50
 tools/toon_stage.c 74
 tools/toon_titles.c 63
 tools/toon_vis.c 29
-tools/underwater_probe.c 143
+tools/underwater_probe.c 139
 tools/usage_audit.c 9
 tools/vbap_probe.c 8
 tools/wu_audio_regress.c 32

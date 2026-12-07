@@ -10,6 +10,7 @@
 #define PPM16_MAXV      65535
 #define PPM16_MAXVF     65535.0f
 #define PPM16_NLEVELS   (PPM16_MAXV + 1)
+#define IOUT_CH         3 /* RGB stride in the PPM16 I/O passes */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,14 +33,14 @@ int ppm16_write(const char *path, const float *enc01, int w, int h)
     if (!fp) return PPM16_ERR_OPEN;
     if (fprintf(fp, "P6\n%d %d\n65535\n", w, h) < 0 || ferror(fp)) { fclose(fp); return PPM16_ERR_HDR; }
 
-    size_t n = (size_t)w * h * 3;
+    size_t n = (size_t)w * h * IOUT_CH;
     unsigned char *row = (unsigned char *)malloc(n / 3 * 6);   /* one scanline of big-endian pairs */
     if (!row) { fclose(fp); return PPM16_ERR_ALLOC; }
 
     int rc = 0;
     for (int y = 0; y < h && rc == 0; ++y) {
-        const float *src = enc01 + (size_t)y * w * 3;
-        for (int i = 0; i < w * 3; ++i) {
+        const float *src = enc01 + (size_t)y * w * IOUT_CH;
+        for (int i = 0; i < w * IOUT_CH; ++i) {
             uint16_t v = encode16(src[i]);
             row[i * 2] = (unsigned char)(v >> 8);
             row[i * 2 + 1] = (unsigned char)(v & 0xFF);
@@ -66,7 +67,7 @@ int ppm16_read(const char *path, uint16_t *out, int w, int h)
     }
     if (fgetc(fp) == EOF) { fclose(fp); return PPM16_ERR_HDR; }   /* single whitespace after maxval */
 
-    size_t n = (size_t)w * h * 3;
+    size_t n = (size_t)w * h * IOUT_CH;
     unsigned char *buf = (unsigned char *)malloc(n * 2);
     if (!buf) { fclose(fp); return PPM16_ERR_ALLOC; }
     if (fread(buf, 1, n * 2, fp) != n * 2) { free(buf); fclose(fp); return PPM16_ERR_IO; }
@@ -82,7 +83,7 @@ int ppm16_levels(const uint16_t *px, int w, int h)
     if (!px || w < 1 || h < 1) return PPM16_ERR_ARG;
     unsigned char seen[PPM16_NLEVELS];
     memset(seen, 0, sizeof seen);
-    for (int i = 0; i < w * h; ++i) seen[px[(size_t)i * 3]] = 1;
+    for (int i = 0; i < w * h; ++i) seen[px[(size_t)i * IOUT_CH]] = 1;
     int n = 0;
     for (int v = 0; v < PPM16_NLEVELS; ++v) n += seen[v];
     return n;

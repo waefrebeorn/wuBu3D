@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define UWP_CH 3 /* RGB stride: frame writes and pixel probes */
+
 int g_labels;
 int g_planar_shadow = 1;
 
@@ -24,7 +26,7 @@ static void probe_write_ppm(const Frame *f, const char *path)
     FILE *fp = fopen(path, "wb");
     if (!fp) { fprintf(stderr, "underwater_probe: cannot write %s\n", path); return; }
     fprintf(fp, "P6\n%d %d\n255\n", f->w, f->h);
-    fwrite(f->rgb, 1, (size_t)f->w * (size_t)f->h * 3, fp);
+    fwrite(f->rgb, 1, (size_t)f->w * (size_t)f->h * UWP_CH, fp);
     fclose(fp);
 }
 
@@ -70,7 +72,7 @@ static void px_at(const Frame *f, V3 world, Cam *cam, uint8_t out[3])
     cam_project(cam, cam_view(cam, world), &sx, &sy, &d);
     int x = (int)sx, y = (int)sy;
     if (x < 0 || y < 0 || x >= f->w || y >= f->h) { out[0] = out[1] = out[2] = 0; return; }
-    const uint8_t *p = f->rgb + ((size_t)y * (size_t)f->w + (size_t)x) * 3;
+    const uint8_t *p = f->rgb + ((size_t)y * (size_t)f->w + (size_t)x) * UWP_CH;
     out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
 }
 
@@ -116,7 +118,7 @@ static int run(int check_only)
     int dry_pale = 0;
     for (int y = 20; y < H * 3 / 4; ++y)
         for (int x = W / 4; x < 3 * W / 4; ++x) {
-            const uint8_t *p = f.rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
+            const uint8_t *p = f.rgb + ((size_t)y * (size_t)W + (size_t)x) * UWP_CH;
             if (p[1] > 90 && p[2] >= p[1] && p[1] > p[0] + 10) ++dry_pale;
         }
     px_at(&f, far_pt, &cam, dry_far);
@@ -147,7 +149,7 @@ static int run(int check_only)
     int pale = 0;
     for (int y = 20; y < H * 3 / 4; ++y)
         for (int x = W / 4; x < 3 * W / 4; ++x) {
-            const uint8_t *p = f.rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
+            const uint8_t *p = f.rgb + ((size_t)y * (size_t)W + (size_t)x) * UWP_CH;
             if (p[1] > 90 && p[2] >= p[1] && p[1] > p[0] + 10) ++pale;
         }
     printf("bubble teal-bright px %d dry %d %s\n", pale, dry_pale, pale > dry_pale + 120 ? "ok" : "FAIL");
