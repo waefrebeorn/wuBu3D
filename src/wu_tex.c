@@ -10,6 +10,7 @@
 #define TEX_FP_WF   256.0f
 #define TEX_TAP_HI  3.0f     /* footprint above this: 4 taps */
 #define TEX_TAP_LO  1.7f     /* footprint above this: 3 taps (else 2) */
+#define TEX_CH      3        /* RGB stride in the G-buffer writeback */
 
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
 static int pick_x_px = -1, pick_y_px = -1;
@@ -346,17 +347,17 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                         (double)(b0 * w[0].x + b1 * w[1].x + b2 * w[2].x),
                         (double)(b0 * w[0].y + b1 * w[1].y + b2 * w[2].y),
                         (double)(b0 * w[0].z + b1 * w[1].z + b2 * w[2].z));
-            f->alb[i * 3] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
-            f->alb[i * 3 + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
-            f->alb[i * 3 + 2] = (uint8_t)(s[2] * tint[2] * 255.0f + 0.5f);
+            f->alb[i * TEX_CH] = (uint8_t)(s[0] * tint[0] * 255.0f + 0.5f);
+            f->alb[i * TEX_CH + 1] = (uint8_t)(s[1] * tint[1] * 255.0f + 0.5f);
+            f->alb[i * TEX_CH + 2] = (uint8_t)(s[2] * tint[2] * 255.0f + 0.5f);
             if (f->gnrm) {
-                f->gnrm[i * 3] = n.x; f->gnrm[i * 3 + 1] = n.y; f->gnrm[i * 3 + 2] = n.z;
+                f->gnrm[i * TEX_CH] = n.x; f->gnrm[i * TEX_CH + 1] = n.y; f->gnrm[i * TEX_CH + 2] = n.z;
             }
             if (f->gwp) {
                 float pw = b0 * iza * z, qw = b1 * izb * z, rw = b2 * izc * z;
-                f->gwp[i * 3] = pw * w[0].x + qw * w[1].x + rw * w[2].x;
-                f->gwp[i * 3 + 1] = pw * w[0].y + qw * w[1].y + rw * w[2].y;
-                f->gwp[i * 3 + 2] = pw * w[0].z + qw * w[1].z + rw * w[2].z;
+                f->gwp[i * TEX_CH] = pw * w[0].x + qw * w[1].x + rw * w[2].x;
+                f->gwp[i * TEX_CH + 1] = pw * w[0].y + qw * w[1].y + rw * w[2].y;
+                f->gwp[i * TEX_CH + 2] = pw * w[0].z + qw * w[1].z + rw * w[2].z;
             }
             (*written)++;
         }
