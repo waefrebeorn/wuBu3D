@@ -28,6 +28,13 @@
 #define DESC_LAMP_STRENGTH  0.34f
 #define DESC_LAMP_DIST      14.0f
 #define DESC_FOV_DEG        58.0f
+#define DESC_CUE_HALL_GAIN   0.55f /* per-cue gains, shared by both shot lists */
+#define DESC_CUE_THUD_GAIN   0.85f
+#define DESC_CUE_WHOOSH_GAIN 0.7f
+#define DESC_PROPS_STRENGTH  0.75f /* props-shot light: lifts the floor until contact shadows read */
+#define DESC_PROPS_DIST      9.0f
+#define DESC_DUR_ESTABLISH   1.6f  /* establishing-shot duration, both lists */
+#define DESC_DUR_CU          1.2f  /* close-shot duration, both lists */
 
 void film_desc_words(WuFilm *fl)
 {
@@ -66,25 +73,25 @@ static void describe_portrait(WuFilm *fl)
     /* 1. the room, close enough that the far wall and the floor read as a space, not a swatch of paint */
     s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 1.0f; s.cam[2] = 3.6f;
     s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
-    s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+    s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
-    film_add(fl, 1.6f, 1, &s);
+    film_add(fl, DESC_DUR_ESTABLISH, 1, &s);
 
     /* 2. the sign, centred: in portrait the sign is the subject, and a subject at the edge of a narrow slice is a crop */
     s.set = WU_SET_SIGN;   s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
     s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
-    s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
-    film_add(fl, 1.2f, 2, &s);
+    s.cue = WU_CUE_THUD; s.cue_gain = DESC_CUE_THUD_GAIN;
+    film_add(fl, DESC_DUR_CU, 2, &s);
 
     /* 3. the props, from low: looking slightly up at boxes on the floor keeps the floor from eating the bottom half */
     /* first attempt put the box hard against the right edge of the slice: the camera aimed at x=0 while the props sit
        off-axis in this set. Aim at where the boxes actually are. */
     s.set = WU_SET_BOXES;  s.cam[0] = 0.15f; s.cam[1] = 0.85f; s.cam[2] = 2.4f;
     s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
-    s.light.strength = 0.75f; s.light.dist = 9.0f;
-    s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.7f;
-    film_add(fl, 1.2f, 1, &s);
+    s.light.strength = DESC_PROPS_STRENGTH; s.light.dist = DESC_PROPS_DIST;
+    s.cue = WU_CUE_WHOOSH; s.cue_gain = DESC_CUE_WHOOSH_GAIN;
+    film_add(fl, DESC_DUR_CU, 1, &s);
 }
 
 int film_ref_shot_at(float t)
@@ -110,13 +117,13 @@ void film_desc_ref(WuFilm *fl, int w, int h)
         } else if (s.set == WU_SET_BOXES) {
             s.cam[0] = 0.15f; s.cam[1] = 0.85f; s.cam[2] = 2.4f;
             s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
-            s.light.strength = 0.75f; s.light.dist = 9.0f;
+            s.light.strength = DESC_PROPS_STRENGTH; s.light.dist = DESC_PROPS_DIST;
         } else {
             s.cam[0] = 0.0f; s.cam[1] = 1.0f; s.cam[2] = (h > w) ? 3.6f : 6.2f;
             s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
             s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
         }
-        s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+        s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
         float dur = REF_SHOTS[i].t1 - REF_SHOTS[i].t0;
         if (dur <= 0.0f) dur = 1.0f;
         /* A rejected shot must be visible. Twenty of twenty-eight were dropped once because the record's capacity was
@@ -142,26 +149,26 @@ void film_describe_c(WuFilm *fl, int w, int h)
 
     s.set = WU_SET_STAGE;  s.cam[0] = 0.0f;  s.cam[1] = 0.9f; s.cam[2] = 6.2f;
     s.look[0] = 0.0f; s.look[1] = 0.7f; s.look[2] = -2.0f;
-    s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+    s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;      /* the wide shot: dimmer, the room reads as a room */
     /* the C description is skipped when a script supplied the film */
-    film_add(fl, 1.6f, 1, &s);                       /* a wide establishing shot */
+    film_add(fl, DESC_DUR_ESTABLISH, 1, &s);                       /* a wide establishing shot */
 
     s.set = WU_SET_SIGN;   s.cam[0] = -1.2f; s.cam[1] = 1.1f; s.cam[2] = 3.4f;
     s.look[0] = -0.4f; s.look[1] = 1.0f; s.look[2] = -3.0f;
     /* stated, not inherited: `s` is reused between shots, so leaving this out meant shot 2 silently carried shot 1's
        exposure. The Lua record memsets each shot, so the two descriptions disagreed on the field that matters most. */
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
-    s.cue = WU_CUE_THUD; s.cue_gain = 0.85f;
-    film_add(fl, 1.2f, 2, &s);                       /* on twos, closer, on the sign */
+    s.cue = WU_CUE_THUD; s.cue_gain = DESC_CUE_THUD_GAIN;
+    film_add(fl, DESC_DUR_CU, 2, &s);                       /* on twos, closer, on the sign */
 
     s.set = WU_SET_BOXES;  s.cam[0] = 0.9f;  s.cam[1] = 1.5f; s.cam[2] = 4.2f;
     s.look[0] = 0.0f; s.look[1] = 0.55f; s.look[2] = -2.0f;
     /* the props shot needs its own exposure: 0.75 lifts the floor until the contact shadows read, without touching
        the establishing shot, which is the whole reason exposure moved into the record */
-    s.light.strength = 0.75f; s.light.dist = 9.0f;
-    s.cue = WU_CUE_WHOOSH; s.cue_gain = 0.7f;
-    film_add(fl, 1.2f, 1, &s);                       /* and out on the props */
+    s.light.strength = DESC_PROPS_STRENGTH; s.light.dist = DESC_PROPS_DIST;
+    s.cue = WU_CUE_WHOOSH; s.cue_gain = DESC_CUE_WHOOSH_GAIN;
+    film_add(fl, DESC_DUR_CU, 1, &s);                       /* and out on the props */
 
     /* 4. OUT ON THE WORLD, under a sky. The three room shots never show a background pixel: the stage wall fills the
        frame from top to bottom, so a backdrop in the record has nothing to paint on. The first attempt at this item
@@ -177,6 +184,6 @@ void film_describe_c(WuFilm *fl, int w, int h)
     s.sky.sun[0] = 0.30f; s.sky.sun[1] = 0.42f; s.sky.sun[2] = -0.85f;
     s.look[0] = 0.0f; s.look[1] = 1.40f; s.look[2] = -8.0f;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
-    s.cue = WU_CUE_HALL; s.cue_gain = 0.55f;
+    s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
     film_add(fl, 2.4f, 1, &s);                       /* the closing wide */
 }
