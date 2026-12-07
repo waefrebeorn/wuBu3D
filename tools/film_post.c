@@ -13,6 +13,12 @@
 /* Night is calibrated separately: the reference night measures 65.9 mean luminance against the day's 87.1, and a
    night rendered at the day exposure came out at 13.8 — four times too dark. */
 #define FILM_POST_NIGHT_EXPO 0.682f
+/* Shared post constants (values unchanged): the rain hash's 24-bit unit fraction, the
+   daylight-street chroma push, and the hue-sector/full-circle degrees. */
+#define POST_HASH24         16777216.0f /* 2^24: (hash >> 8) / POST_HASH24 in [0,1) */
+#define POST_CHROMA_STREET  1.42f       /* daylight-street chroma push */
+#define POST_HUE_SECTOR     60.0f       /* degrees per hue sector */
+#define POST_HUE_FULL       360.0f      /* degrees in the hue circle */
 
 float film_post_exposure(int set, int night, float expo_override)
 {
@@ -127,9 +133,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
             r *= 1.0f + 0.10f * hi;
             g *= 1.0f + 0.03f * hi;
             b *= 1.0f - 0.06f * hi;
-            r = L + (r - L) * 1.42f;             /* chroma: 1.42 measured against the references' 0.39-0.42 */
-            g = L + (g - L) * 1.42f;
-            b = L + (b - L) * 1.42f;
+            r = L + (r - L) * POST_CHROMA_STREET;             /* chroma: 1.42 measured against the references' 0.39-0.42 */
+            g = L + (g - L) * POST_CHROMA_STREET;
+            b = L + (b - L) * POST_CHROMA_STREET;
         }
         lin[p2 * 3] = r < 0.0f ? 0.0f : r;
         lin[p2 * 3 + 1] = g < 0.0f ? 0.0f : g;
@@ -193,9 +199,9 @@ void film_post_rain(Frame *f, double t, float amount)
         uint32_t h1 = rain_hash((uint32_t)i * 2654435761u + 12345u);
         uint32_t h2 = rain_hash((uint32_t)i * 40503u + 977u);
         uint32_t h3 = rain_hash((uint32_t)i * 2246822519u + 7u);
-        float x = (float)(h1 >> 8) / 16777216.0f * (float)w;
-        float y0 = (float)(h2 >> 8) / 16777216.0f;
-        float speed = 0.55f + 0.75f * ((float)(h3 >> 8) / 16777216.0f);   /* frame heights per second */
+        float x = (float)(h1 >> 8) / POST_HASH24 * (float)w;
+        float y0 = (float)(h2 >> 8) / POST_HASH24;
+        float speed = 0.55f + 0.75f * ((float)(h3 >> 8) / POST_HASH24);   /* frame heights per second */
         float len = speed * shutter * (float)h;
         float yy = (float)h * (y0 + (float)t * speed);
         yy = fmodf(yy, (float)h + 2.0f * len) - len;                      /* wrap above the frame */
@@ -214,7 +220,7 @@ void film_post_rain(Frame *f, double t, float amount)
            as the streaks in the sky behind him, and without it they are not. */
         static int no_depth = -1;
         if (no_depth < 0) no_depth = getenv("WU_RAIN_NODEPTH") != NULL;
-        float depth = 1.5f + 40.0f * ((float)(h4 >> 8) / 16777216.0f) * ((float)(h4 >> 8) / 16777216.0f);
+        float depth = 1.5f + 40.0f * ((float)(h4 >> 8) / POST_HASH24) * ((float)(h4 >> 8) / POST_HASH24);
         alpha = 0.46f - 0.26f * (depth / 41.5f);                          /* near drops brighter, far drops dimmer */
         for (float s2 = 0.0f; s2 < len; s2 += 1.0f) {
             float px = x + dx * (s2 / len);
@@ -254,13 +260,13 @@ void film_post_rain(Frame *f, double t, float amount)
         uint32_t r1 = rain_hash((uint32_t)i * 668265263u + 915u);
         uint32_t r2 = rain_hash((uint32_t)i * 374761393u + 331u);
         uint32_t r3 = rain_hash((uint32_t)i * 1103515245u + 63u);
-        float cx = (float)(r1 >> 8) / 16777216.0f * (float)w;
+        float cx = (float)(r1 >> 8) / POST_HASH24 * (float)w;
         /* THE GROUND BAND, NOT THE LOWER HALF. Measured on thegreen frame 615: rings spread over 55-100 % of the
            frame height mostly landed behind the character or off the bottom edge, and the ones that survived were
            5-31 px across -- smaller than the grain. A splash that reads is 20-60 px on a 720x1280 frame, and it
            lives in the band of floor the camera can actually see, which at a close-up is the last quarter. */
-        float cy = (float)h * (0.72f + 0.28f * ((float)(r2 >> 8) / 16777216.0f));
-        float ph = fmodf((float)t * (0.6f + 0.8f * ((float)(r3 >> 8) / 16777216.0f)) + (float)(r3 & 255) / 255.0f, 1.0f);
+        float cy = (float)h * (0.72f + 0.28f * ((float)(r2 >> 8) / POST_HASH24));
+        float ph = fmodf((float)t * (0.6f + 0.8f * ((float)(r3 >> 8) / POST_HASH24)) + (float)(r3 & 255) / 255.0f, 1.0f);
         float rad = (0.010f + 0.042f * ph) * (float)h;
         float a_ring = 0.45f * (1.0f - ph);                                          /* fades as it spreads */
         int steps = (int)(rad * 6.6f) + 12;
@@ -291,12 +297,12 @@ void film_post_accent(Frame *f, float hue_deg, float keep_deg, float world)
         if (mx <= 1.0f || d <= 1.0f) continue;                 /* grey stays grey: nothing to mute */
         /* hue of the pixel, 0..360 */
         float hdeg;
-        if (mx == r)      hdeg = 60.0f * fmodf((g - b) / d, 6.0f);
-        else if (mx == g) hdeg = 60.0f * (((b - r) / d) + 2.0f);
-        else              hdeg = 60.0f * (((r - g) / d) + 4.0f);
-        if (hdeg < 0.0f) hdeg += 360.0f;
+        if (mx == r)      hdeg = POST_HUE_SECTOR * fmodf((g - b) / d, 6.0f);
+        else if (mx == g) hdeg = POST_HUE_SECTOR * (((b - r) / d) + 2.0f);
+        else              hdeg = POST_HUE_SECTOR * (((r - g) / d) + 4.0f);
+        if (hdeg < 0.0f) hdeg += POST_HUE_FULL;
         float dd = fabsf(hdeg - hue_deg);
-        if (dd > 180.0f) dd = 360.0f - dd;
+        if (dd > 180.0f) dd = POST_HUE_FULL - dd;
         if (dd <= keep_deg) continue;                          /* the accent itself is left alone */
         /* outside the accent cone: scale chroma toward the pixel's own luma, harder the further the hue */
         /* The falloff is squared rather than linear. Measured on themark frame 234 with a linear ramp: a brown trunk
