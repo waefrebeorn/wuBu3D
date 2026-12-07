@@ -54,6 +54,8 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
     if (y0 > y1) return;
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    int pkx = 0, pky = 0;
+    const int have_pk = wu_pick_xy(&pkx, &pky);   /* resolved once per triangle: the pick point cannot move mid-triangle */
     /* INCREMENTAL EDGES: w0 and w1 are affine in (px, py), so the step along a row is a constant — two adds per pixel
        instead of two multiplies, two subtracts and a multiply by inv. Each row is SEEDED with the original expression
        at x0, so the first pixel of every row is bit-identical to the old code; only the drift accumulated along a row
@@ -91,8 +93,7 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;
             f->zb[i] = z;
-            int pkx = 0, pky = 0;
-            if (wu_pick_xy(&pkx, &pky) && x == pkx && y == pky)
+            if (have_pk && x == pkx && y == pky)
                 fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
                         col[0], col[1], col[2], (double)z,
                         (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
@@ -166,6 +167,8 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
     if (x0 > x1 || y0 > y1) return;                    /* outside this band, but on screen */
 
     float iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
+    int pkx = 0, pky = 0;
+    const int have_pk = wu_pick_xy(&pkx, &pky);   /* resolved once per triangle: the pick point cannot move mid-triangle */
     /* incremental edges — see shade_tri_x for why the row is seeded rather than accumulated from the first row */
     /* ROW-INVARIANT TERMS HOISTED. (cy - py), (by - py) and (ay - py) do not change across a row, so they are computed
        once per row instead of once per pixel: four subtractions per pixel become none. Unlike incremental
@@ -197,8 +200,7 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
             int i = y * f->w + x;
             if (z >= f->zb[i]) continue;
             f->zb[i] = z;
-            int pkx = 0, pky = 0;
-            if (wu_pick_xy(&pkx, &pky) && x == pkx && y == pky)
+            if (have_pk && x == pkx && y == pky)
                 fprintf(stderr, "PICK mesh col %d %d %d z %.3f world %.2f %.2f %.2f\n",
                         col[0], col[1], col[2], (double)z,
                         (double)((wa.x + wb.x + wc.x) / 3.0f), (double)((wa.y + wb.y + wc.y) / 3.0f),
