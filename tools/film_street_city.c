@@ -376,7 +376,8 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     if (!getenv("WU_NO_CROSS")) film_street_crossing(f, cam, s, g_crosswalk, g_beacon);
 
     /* the sign on its post: the set's title card */
-    V3 post[4] = { v3(3.05f, 0.0f, -2.10f), v3(3.17f, 0.0f, -2.10f), v3(3.17f, 3.30f, -2.10f), v3(3.05f, 3.30f, -2.10f) };
+    const float post_z = -2.10f; /* sign-post plane */
+    V3 post[4] = { v3(3.05f, 0.0f, post_z), v3(3.17f, 0.0f, post_z), v3(3.17f, 3.30f, post_z), v3(3.05f, 3.30f, post_z) };
     tex_quad_uv(f, cam, &s->floor_tex, post, v3(0, 0, 1), (const float[3]){ 0.30f, 0.44f, 0.34f }, 1, 0, 0, 0.2f, 1.0f);
     /* x DECREASING, like the stand card: with the tile flipped in build_street_sign, the clockwise order is
        the one whose u axis runs left-to-right on screen. Wound the other way, every plate read "TS NIAM". */
