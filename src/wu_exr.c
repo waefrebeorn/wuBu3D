@@ -2,6 +2,18 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_exr.h"
 
+/* Return codes (values unchanged; -1 also covers buffer-grow OOM in the writer helpers)
+   and the float->half field constants. */
+#define EXR_ERR_ARG   (-1) /* invalid argument / generic failure */
+#define EXR_ERR_IO    (-2) /* write put / open / alloc failure */
+#define EXR_ERR_READ  (-3) /* cannot open or fully read the input */
+#define EXR_ERR_MAGIC (-4) /* not an EXR (bad magic) */
+#define EXR_ERR_TRUNC (-5) /* truncated attribute header or value */
+#define EXR_ERR_SHAPE (-6) /* no valid dataWindow / channel list */
+#define EXR_ERR_CHUNK (-7) /* truncated chunk offset or scanline data */
+#define EXR_FP32_EXP_MASK 0xFFu
+#define EXR_HALF_INF      0x7C00u
+
 typedef struct { uint8_t *p; size_t n, cap; } Buf;
 
 static int put(Buf *b, const void *src, size_t n)
@@ -10,7 +22,7 @@ static int put(Buf *b, const void *src, size_t n)
         size_t cap = b->cap ? b->cap : 1024;
         while (cap < b->n + n) cap *= 2;
         uint8_t *np = (uint8_t *)realloc(b->p, cap);
-        if (!np) return -1;
+        if (!np) return EXR_ERR_ARG;
         b->p = np;
         b->cap = cap;
     }
@@ -29,10 +41,10 @@ static uint16_t to_half(float f)
     union { float f; uint32_t u; } v;
     v.f = f;
     uint32_t sign = (v.u >> 16) & 0x8000u;
-    int32_t exp = (int32_t)((v.u >> 23) & 0xFF) - 127 + 15;
+    int32_t exp = (int32_t)((v.u >> 23) & EXR_FP32_EXP_MASK) - 127 + 15;
     uint32_t mant = v.u & 0x7FFFFFu;
-    if (((v.u >> 23) & 0xFF) == 0xFF) return (uint16_t)(sign | 0x7C00u);      /* inf/nan */
-    if (exp >= 31) return (uint16_t)(sign | 0x7C00u);
+    if (((v.u >> 23) & EXR_FP32_EXP_MASK) == 0xFF) return (uint16_t)(sign | EXR_HALF_INF);      /* inf/nan */
+    if (exp >= 31) return (uint16_t)(sign | EXR_HALF_INF);
     if (exp <= 0) {
         if (exp < -10) return (uint16_t)sign;
         mant |= 0x800000u;
@@ -68,19 +80,19 @@ static float from_half(uint16_t h)
 /* One channel description in a chlist: name, HALF, sampling 1:1. */
 static int put_channel(Buf *b, const char *name)
 {
-    if (put_str(b, name) != 0) return -1;
-    if (put_i32(b, 1) != 0) return -1;      /* pixelType: HALF */
+    if (put_str(b, name) != 0) return EXR_ERR_ARG;
+    if (put_i32(b, 1) != 0) return EXR_ERR_ARG;      /* pixelType: HALF */
     uint8_t linear = 0, pad[3] = {0, 0, 0};
-    if (put(b, &linear, 1) != 0 || put(b, pad, 3) != 0) return -1;
-    if (put_i32(b, 1) != 0 || put_i32(b, 1) != 0) return -1;
+    if (put(b, &linear, 1) != 0 || put(b, pad, 3) != 0) return EXR_ERR_ARG;
+    if (put_i32(b, 1) != 0 || put_i32(b, 1) != 0) return EXR_ERR_ARG;
     return 0;
 }
 
 /* name -> value bytes attribute */
 static int put_attr(Buf *b, const char *name, const char *type, const void *val, uint32_t len)
 {
-    if (put_str(b, name) != 0 || put_str(b, type) != 0) return -1;
-    if (put_i32(b, (int32_t)len) != 0) return -1;
+    if (put_str(b, name) != 0 || put_str(b, type) != 0) return EXR_ERR_ARG;
+    if (put_i32(b, (int32_t)len) != 0) return EXR_ERR_ARG;
     return put(b, val, len);
 }
 
@@ -91,13 +103,13 @@ typedef struct {
 
 static int write_exr(const char *path, Passes p)
 {
-    if (!path || !p.rgb || p.w < 1 || p.h < 1) return -1;
+    if (!path || !p.rgb || p.w < 1 || p.h < 1) return EXR_ERR_ARG;
     Buf b;
     memset(&b, 0, sizeof(b));
 
     int32_t magic = 0x01312f76;                       /* 0x76 0x2f 0x31 0x01 little endian */
     int32_t version = 2;
-    if (put(&b, &magic, 4) != 0 || put(&b, &version, 4) != 0) { free(b.p); return -2; }
+    if (put(&b, &magic, 4) != 0 || put(&b, &version, 4) != 0) { free(b.p); return EXR_ERR_IO; }
 
     /* chlist: B, G, NX, NY, NZ, R, Z — alphabetical, because readers assume it */
     Buf ch;
@@ -109,27 +121,27 @@ static int write_exr(const char *path, Passes p)
     if (p.z) put_channel(&ch, "Z");
     uint8_t term = 0;
     put(&ch, &term, 1);
-    if (put_attr(&b, "channels", "chlist", ch.p, (uint32_t)ch.n) != 0) { free(ch.p); free(b.p); return -2; }
+    if (put_attr(&b, "channels", "chlist", ch.p, (uint32_t)ch.n) != 0) { free(ch.p); free(b.p); return EXR_ERR_IO; }
     free(ch.p);
 
     uint8_t comp = 0;                                 /* NO_COMPRESSION */
-    if (put_attr(&b, "compression", "compression", &comp, 1) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "compression", "compression", &comp, 1) != 0) { free(b.p); return EXR_ERR_IO; }
 
     int32_t box[4] = {0, 0, p.w - 1, p.h - 1};
-    if (put_attr(&b, "dataWindow", "box2i", box, 16) != 0) { free(b.p); return -2; }
-    if (put_attr(&b, "displayWindow", "box2i", box, 16) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "dataWindow", "box2i", box, 16) != 0) { free(b.p); return EXR_ERR_IO; }
+    if (put_attr(&b, "displayWindow", "box2i", box, 16) != 0) { free(b.p); return EXR_ERR_IO; }
 
     uint8_t line_order = 0;                           /* INCREASING_Y */
-    if (put_attr(&b, "lineOrder", "lineOrder", &line_order, 1) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "lineOrder", "lineOrder", &line_order, 1) != 0) { free(b.p); return EXR_ERR_IO; }
     float par = 1.0f;
-    if (put_attr(&b, "pixelAspectRatio", "float", &par, 4) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "pixelAspectRatio", "float", &par, 4) != 0) { free(b.p); return EXR_ERR_IO; }
     float swc[2] = {0.0f, 0.0f};
-    if (put_attr(&b, "screenWindowCenter", "v2f", swc, 8) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "screenWindowCenter", "v2f", swc, 8) != 0) { free(b.p); return EXR_ERR_IO; }
     float sww = 1.0f;
-    if (put_attr(&b, "screenWindowWidth", "float", &sww, 4) != 0) { free(b.p); return -2; }
+    if (put_attr(&b, "screenWindowWidth", "float", &sww, 4) != 0) { free(b.p); return EXR_ERR_IO; }
 
     term = 0;                                          /* end of header */
-    if (put(&b, &term, 1) != 0) { free(b.p); return -2; }
+    if (put(&b, &term, 1) != 0) { free(b.p); return EXR_ERR_IO; }
 
     /* scanlines, uncompressed: y, size, then each channel in chlist order */
     int nch = 3 + (p.nrm ? 3 : 0) + (p.z ? 1 : 0);
@@ -154,7 +166,7 @@ static int write_exr(const char *path, Passes p)
     }
 
     FILE *f = fopen(path, "wb");
-    if (!f) { free(b.p); return -3; }
+    if (!f) { free(b.p); return EXR_ERR_READ; }
     size_t wrote = fwrite(b.p, 1, b.n, f);
     fclose(f);
     free(b.p);
@@ -195,19 +207,19 @@ static const char *rd_str(const uint8_t *d, size_t n, size_t *off)
 
 int exr_read(const char *path, float *rgb, float *z, float *nrm, int *w, int *h)
 {
-    if (!path) return -1;
+    if (!path) return EXR_ERR_ARG;
     FILE *f = fopen(path, "rb");
-    if (!f) return -2;
+    if (!f) return EXR_ERR_IO;
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (sz < 16) { fclose(f); return -3; }
+    if (sz < 16) { fclose(f); return EXR_ERR_READ; }
     uint8_t *d = (uint8_t *)malloc((size_t)sz);
-    if (!d) { fclose(f); return -2; }
-    if (fread(d, 1, (size_t)sz, f) != (size_t)sz) { free(d); fclose(f); return -3; }
+    if (!d) { fclose(f); return EXR_ERR_IO; }
+    if (fread(d, 1, (size_t)sz, f) != (size_t)sz) { free(d); fclose(f); return EXR_ERR_READ; }
     fclose(f);
 
-    if (rd_i32(d) != 0x01312f76) { free(d); return -4; }        /* not an EXR */
+    if (rd_i32(d) != 0x01312f76) { free(d); return EXR_ERR_MAGIC; }        /* not an EXR */
 
     size_t off = 8;
     int width = 0, height = 0, nch = 0;
@@ -216,10 +228,10 @@ int exr_read(const char *path, float *rgb, float *z, float *nrm, int *w, int *h)
     while (off < (size_t)sz && d[off]) {
         const char *name = rd_str(d, (size_t)sz, &off);
         const char *type = rd_str(d, (size_t)sz, &off);
-        if (!name || !type || off + 4 > (size_t)sz) { free(d); return -5; }
+        if (!name || !type || off + 4 > (size_t)sz) { free(d); return EXR_ERR_TRUNC; }
         int32_t len = rd_i32(d + off);
         off += 4;
-        if (off + (size_t)len > (size_t)sz) { free(d); return -5; }
+        if (off + (size_t)len > (size_t)sz) { free(d); return EXR_ERR_TRUNC; }
         const uint8_t *val = d + off;
         if (strcmp(name, "dataWindow") == 0 && len >= 16) {
             width = rd_i32(val + 8) + 1;
@@ -243,14 +255,14 @@ int exr_read(const char *path, float *rgb, float *z, float *nrm, int *w, int *h)
         off += (size_t)len;
     }
     off++;                                              /* header terminator */
-    if (width <= 0 || height <= 0 || nch < 3) { free(d); return -6; }
+    if (width <= 0 || height <= 0 || nch < 3) { free(d); return EXR_ERR_SHAPE; }
 
     for (int y = 0; y < height; ++y) {
-        if (off + 8 > (size_t)sz) { free(d); return -7; }
+        if (off + 8 > (size_t)sz) { free(d); return EXR_ERR_CHUNK; }
         int32_t ly = rd_i32(d + off);
         int32_t bytes = rd_i32(d + off + 4);
         off += 8;
-        if (ly != y || off + (size_t)bytes > (size_t)sz) { free(d); return -7; }
+        if (ly != y || off + (size_t)bytes > (size_t)sz) { free(d); return EXR_ERR_CHUNK; }
         for (int c = 0; c < nch; ++c) {
             for (int x = 0; x < width; ++x) {
                 uint16_t hv;
