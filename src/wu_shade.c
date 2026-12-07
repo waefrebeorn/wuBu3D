@@ -30,6 +30,7 @@
 #define SHADE_EXP_SCALE  32.0f   /* LUT entries per unit t */
 #define SHADE_EXP_RANGE  8.0f    /* LUT covers t in [0, SHADE_EXP_RANGE] */
 #define SHADE_CHMAX      255.0f  /* 8-bit channel maximum (rim/fog/hdr scale) */
+#define SHADE_CH         3       /* RGB stride in the shading writeback */
 
 /* Does a fogged pixel run the inline exp core, or call the public entry twice (the pre-item-12 shape)? The shipped
    build is 1; 0 is the suite's negative control, because a gate about what the hot path skips has to be able to
@@ -485,15 +486,15 @@ void shade_pass(Frame *f, Cam *cam)
     int start = band_y0(f) * f->w, end = band_y1(f) * f->w;
     for (int i = start; i < end; ++i) {
         if (f->zb[i] >= 1e30f) continue;
-        V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
-        V3 nr = v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]);
-        uint8_t col[3] = {f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2]};
+        V3 wp = v3(f->gwp[i * SHADE_CH], f->gwp[i * SHADE_CH + 1], f->gwp[i * SHADE_CH + 2]);
+        V3 nr = v3(f->gnrm[i * SHADE_CH], f->gnrm[i * SHADE_CH + 1], f->gnrm[i * SHADE_CH + 2]);
+        uint8_t col[3] = {f->alb[i * SHADE_CH], f->alb[i * SHADE_CH + 1], f->alb[i * SHADE_CH + 2]};
         float o[3];
         shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
         if (f->hdr) {                       /* the value to8 is about to truncate, kept at full precision */
-            f->hdr[i * 3] = o[0] / SHADE_CHMAX;
-            f->hdr[i * 3 + 1] = o[1] / SHADE_CHMAX;
-            f->hdr[i * 3 + 2] = o[2] / SHADE_CHMAX;
+            f->hdr[i * SHADE_CH] = o[0] / SHADE_CHMAX;
+            f->hdr[i * SHADE_CH + 1] = o[1] / SHADE_CHMAX;
+            f->hdr[i * SHADE_CH + 2] = o[2] / SHADE_CHMAX;
         }
         /* THE CLIP IS AT THE WRITE, NOT IN THE LIGHT SUM. Normalising the irradiance left this pixel at 255 anyway, because
            the GGX specular highlight is added to the sum AFTER the light loop - so a face whose diffuse already sat at 228
@@ -508,9 +509,9 @@ void shade_pass(Frame *f, Cam *cam)
                exceeds 255, so the divisor is 255/mx and a pixel at or under the display maximum is untouched. */
             if (mx > SHADE_CHMAX) { const float g3 = SHADE_CHMAX / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
         }
-        f->rgb[i * 3] = to8(o[0]);
-        f->rgb[i * 3 + 1] = to8(o[1]);
-        f->rgb[i * 3 + 2] = to8(o[2]);
+        f->rgb[i * SHADE_CH] = to8(o[0]);
+        f->rgb[i * SHADE_CH + 1] = to8(o[1]);
+        f->rgb[i * SHADE_CH + 2] = to8(o[2]);
     }
 }
 
