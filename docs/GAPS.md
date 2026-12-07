@@ -352,4 +352,15 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   failure): "6 of 41 planned shots printed no size line" on film2, while the measured
   shots are all within tolerance (0 outside 0.05). The size-line printing path for
   those 6 shots is the open question.
+- `subject_gate` RED pre-existing (verified identical on the 8440d49 tree vs HEAD
+  after the naming/const/include passes): film2 shots 6, 21, 22 disagree
+  (solver vs frame: 0.50/0.32, 0.99/0.94, 0.99/0.94; worst |Δ| 0.180). Likely the
+  same solver-vs-frame divergence family as framing_gate's missing size lines.
+  The gate also renders slowly (>590 s to completion on this box).
+- Fixed this sweep (all verified by their own gates): `pedantic` (const
+  cam_view/cam_project + an include comment whose embedded `*/` ended it early),
+  `headers` (wu_film_local.h missing `#include "wu_film.h"`), `include_check`
+  (4 unused includes), `lua_gate`/`film_sky_gate` (toon_grasp.c missing from
+  LUA_HOST_C link), `script_gate` (parody_script.h in another host's syntax +
+  stale checker binary with no rebuild dependency).
 
