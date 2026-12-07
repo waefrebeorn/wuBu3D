@@ -3,6 +3,10 @@
 
 #define GRAB_DIM 3 /* the 3x3 rotation block being inverted */
 #define GRAB_AUG_W 6 /* 3x3 block + identity rhs in the Gauss-Jordan solve */
+/* Row-major M4 translation slots: read and written in both places below. */
+#define GRAB_TX 3
+#define GRAB_TY 7
+#define GRAB_TZ 11
 
 /* Gauss-Jordan on the 3x3 block, with the translation solved after it: a 4x4 inverse where the bottom row
    is known to be (0,0,0,1) is cheaper and has one failure mode instead of three. */
@@ -37,9 +41,9 @@ int grab_grip(M4 hand, M4 want, M4 *out)
         for (int c = 0; c < GRAB_DIM; ++c) invh.m[r * 4 + c] = a[r][GRAB_DIM + c];
 
     /* translation of the inverse: -R^-1 * t, in the same row-major slots */
-    V3 t = v3(hand.m[3], hand.m[7], hand.m[11]);
+    V3 t = v3(hand.m[GRAB_TX], hand.m[GRAB_TY], hand.m[GRAB_TZ]);
     V3 it = vmul(m4_dir(invh, t), -1.0f);
-    invh.m[3] = it.x; invh.m[7] = it.y; invh.m[11] = it.z;
+    invh.m[GRAB_TX] = it.x; invh.m[GRAB_TY] = it.y; invh.m[GRAB_TZ] = it.z;
 
     *out = m4_mul(invh, want);
     return 0;
