@@ -8,6 +8,8 @@
 #include "../src/wu_math.h"
 #include "../src/wu_tex.h"
 
+#define SSKY_PUFFS 7 /* boxes per cloud cluster: table and loop must agree */
+
 /* CLOUDS. Every exterior in this film had an empty sky -- a flat gradient with nothing in it -- and none of the three
    reference shorts ever shows an empty sky; the sky is half the frame in a 9:16 shot. A cloud is five or six flattened
    rounded boxes in two whites, not a sprite: it takes the light, it sits behind the buildings so their rooflines cut its
@@ -18,14 +20,14 @@ static void cloud_puff(Frame *f, Cam *cam, const Tex *t, float side, float out, 
     /* TIGHT, OVERLAPPING, UNEVEN. The first shape spread six puffs 0.85 scale apart, so they read as a row of bricks with
        gaps and each box showed its own dark underside. A cloud is one mass: offsets inside 0.5 scale and sizes from 0.55 to
        0.95 of the cluster, so the boxes interpenetrate and only the outline is made of steps. */
-    static const float off[7][4] = {
+    static const float off[SSKY_PUFFS][4] = {
         {  0.00f,  0.00f, 0.95f }, { -0.42f, -0.06f, 0.80f }, {  0.44f, -0.04f, 0.74f },
         {  0.16f,  0.14f, 0.66f }, { -0.18f,  0.12f, 0.62f }, {  0.02f, -0.14f, 0.72f },
         { -0.62f,  0.02f, 0.55f },
     };
     const float cx = cam->eye.x + cam->fwd.x * out + cam->right.x * side;
     const float cz = cam->eye.z + cam->fwd.z * out + cam->right.z * side;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < SSKY_PUFFS; ++i) {
         float k = scale * off[i][2];
         film_street_box_quads(f, cam, t,
             v3(cx + off[i][0] * scale, up_y + off[i][1] * scale, cz),
