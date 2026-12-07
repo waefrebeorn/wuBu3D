@@ -357,6 +357,10 @@ the likeness renders are out of lane, but the structural grammar mostly is not.
   (solver vs frame: 0.50/0.32, 0.99/0.94, 0.99/0.94; worst |Δ| 0.180). Likely the
   same solver-vs-frame divergence family as framing_gate's missing size lines.
   The gate also renders slowly (>590 s to completion on this box).
+- `vis_gate` RED pre-existing (identical FAIL lines on the 8440d49 tree: why
+  frame 340 shot 4 reads 0.21 visible; shot 4 median 0.736 above midline; frame
+  392 shot 5 stages cast and shows none; more beyond the timeout). Same
+  staging/solver family; the gate also exceeds a 590 s window on this box.
 - Fixed this sweep (all verified by their own gates): `pedantic` (const
   cam_view/cam_project + an include comment whose embedded `*/` ended it early),
   `headers` (wu_film_local.h missing `#include "wu_film.h"`), `include_check`
