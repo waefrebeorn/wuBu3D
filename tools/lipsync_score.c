@@ -17,6 +17,9 @@
  * exit:   0 pass, 1 fail, 2 unreadable
  */
 #include <stdio.h>
+
+/* Minimum usable samples: input sanity and the lag-overlap floor are one rule. */
+#define LS_MIN_N 20
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -67,14 +70,14 @@ int main(int argc, char **argv)
     if (argc < 3) { fprintf(stderr, "usage: lipsync_score <env.txt> <rms.txt>\n"); return 2; }
     static double env[MAXS], rms[MAXS];
     int ne = load(argv[1], env), nr = load(argv[2], rms);
-    if (ne < 20 || nr < 20) { fprintf(stderr, "lipsync_score: %d env, %d rms\n", ne, nr); return 2; }
+    if (ne < LS_MIN_N || nr < LS_MIN_N) { fprintf(stderr, "lipsync_score: %d env, %d rms\n", ne, nr); return 2; }
     int n = ne < nr ? ne : nr;
 
     double c0 = corr(env, rms, n);
     double best = -2.0; int bl = 0;
     for (int lag = -MAXLAG; lag <= MAXLAG; ++lag) {
         int m = n - (lag > 0 ? lag : -lag);
-        if (m < 20) continue;
+        if (m < LS_MIN_N) continue;
         double c = lag >= 0 ? corr(env + lag, rms, m) : corr(env, rms + (-lag), m);
         if (c > best) { best = c; bl = lag; }
     }
