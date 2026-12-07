@@ -16,37 +16,49 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Gag tile dimensions and shared colours, named once (values unchanged): all four tiles
+   share the 256 px width; heights are per tile. */
+#define GAG_TILE_W    256  /* every gag tile's width (px) */
+#define GAG_CHART_H   1024 /* height chart tile height */
+#define GAG_SIGN_H    192  /* pocket sign tile height */
+#define GAG_CAL_H     320  /* calendar tile height */
+#define GAG_POSTER_H  336  /* wanted poster tile height */
+#define GAG_CH        3    /* RGB channel stride */
+#define GAG_RED_R     168  /* sign border / calendar band red */
+#define GAG_RED_G     44
+#define GAG_RED_B     38
+
 /* film_gag.h contents inlined for the TU (single consumer pair: toon_props + probe) */
 
 static Mesh g_box, g_red;
 static int g_box_init = 0;
 static Tex g_chart, g_sign, g_cal, g_poster;
-static uint8_t g_chart_px[256 * 1024 * 3], g_sign_px[256 * 192 * 3], g_cal_px[256 * 320 * 3], g_poster_px[256 * 336 * 3];
+static uint8_t g_chart_px[GAG_TILE_W * GAG_CHART_H * GAG_CH], g_sign_px[GAG_TILE_W * GAG_SIGN_H * GAG_CH], g_cal_px[GAG_TILE_W * GAG_CAL_H * GAG_CH], g_poster_px[GAG_TILE_W * GAG_POSTER_H * GAG_CH];
 static int g_sign_n = -1;
 static int g_gag_init = 0;
 
 static void gg_fill(uint8_t *px, int n, int r, int g, int b)
 {
-    for (int i = 0; i < n; ++i) { px[i * 3] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
+    for (int i = 0; i < n; ++i) { px[i * GAG_CH] = (uint8_t)r; px[i * 3 + 1] = (uint8_t)g; px[i * 3 + 2] = (uint8_t)b; }
 }
 
 static void gg_paint_sign(int n)
 {
     /* white card, red inset border, two text lines and the big count */
-    gg_fill(g_sign_px, 256 * 192, 244, 242, 236);
-    for (int y = 0; y < 192; ++y)
-        for (int x = 0; x < 256; ++x) {
+    gg_fill(g_sign_px, GAG_TILE_W * GAG_SIGN_H, 244, 242, 236);
+    for (int y = 0; y < GAG_SIGN_H; ++y)
+        for (int x = 0; x < GAG_TILE_W; ++x) {
             if (x < 10 || y < 10 || x >= 246 || y >= 182) {
-                uint8_t *p = g_sign_px + ((size_t)y * 256 + (size_t)x) * 3;
-                p[0] = 168; p[1] = 44; p[2] = 38;
+                uint8_t *p = g_sign_px + ((size_t)y * GAG_TILE_W + (size_t)x) * GAG_CH;
+                p[0] = GAG_RED_R; p[1] = GAG_RED_G; p[2] = GAG_RED_B;
             }
         }
     const uint8_t ink[3] = { 36, 36, 40 }, out[3] = { 244, 242, 236 };
-    text_face_to_buffer(g_sign_px, 256, 192, "THINGS ONLY I", 0.24f, 24.0f, ink, out, 1);
-    text_face_to_buffer(g_sign_px, 256, 192, "CAN DO:", 0.46f, 24.0f, ink, out, 1);
+    text_face_to_buffer(g_sign_px, GAG_TILE_W, GAG_SIGN_H, "THINGS ONLY I", 0.24f, 24.0f, ink, out, 1);
+    text_face_to_buffer(g_sign_px, GAG_TILE_W, GAG_SIGN_H, "CAN DO:", 0.46f, 24.0f, ink, out, 1);
     char buf[16];
     snprintf(buf, sizeof buf, ": %d", n);
-    text_face_to_buffer(g_sign_px, 256, 192, buf, 0.70f, 40.0f, ink, out, 2);
+    text_face_to_buffer(g_sign_px, GAG_TILE_W, GAG_SIGN_H, buf, 0.70f, 40.0f, ink, out, 2);
     g_sign_n = n;
 }
 
@@ -59,9 +71,9 @@ static void gg_init(void)
     mk_rbox(&g_box, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.004f, 1, 200, 196, 188);   /* unit backing, scaled per draw */
     mk_rbox(&g_red, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.004f, 1, 196, 40, 34);      /* chart marker tab */
     /* height chart tile: 0..72 in over the tile height, tick each inch, longer each 6, numbered each foot */
-    gg_fill(g_chart_px, 256 * 1024, 242, 240, 232);
+    gg_fill(g_chart_px, GAG_TILE_W * GAG_CHART_H, 242, 240, 232);
     const uint8_t ink[3] = { 44, 44, 50 }, out[3] = { 242, 240, 232 };
-    const int H = 1024;
+    const int H = GAG_CHART_H;
     for (int inch = 0; inch <= 72; ++inch) {
         float fy = 1.0f - (float)inch / 73.0f;              /* tile row fraction (0 at bottom = 0 in) */
         int y = (int)(fy * (float)(H - 8)) + 4;
@@ -69,81 +81,81 @@ static void gg_init(void)
         if (inch == 0) len = 90;
         for (int x = 8; x < 8 + len; ++x)
             for (int t = 0; t < 3; ++t) {
-                uint8_t *p = g_chart_px + ((size_t)(y + t) * 256 + (size_t)x) * 3;
+                uint8_t *p = g_chart_px + ((size_t)(y + t) * GAG_TILE_W + (size_t)x) * GAG_CH;
                 p[0] = 44; p[1] = 44; p[2] = 50;
             }
         if (inch % 12 == 0 && inch > 0) {
             char buf[8];
             snprintf(buf, sizeof buf, "%d", inch);
-            text_face_to_buffer(g_chart_px, 256, H, buf, fy + 0.006f, 21.0f, ink, out, 1);
+            text_face_to_buffer(g_chart_px, GAG_TILE_W, H, buf, fy + 0.006f, 21.0f, ink, out, 1);
         }
     }
-    text_face_to_buffer(g_chart_px, 256, H, "INCHES", 0.038f, 20.0f, ink, out, 1);
-    g_chart.px = g_chart_px; g_chart.w = 256; g_chart.h = H;
+    text_face_to_buffer(g_chart_px, GAG_TILE_W, H, "INCHES", 0.038f, 20.0f, ink, out, 1);
+    g_chart.px = g_chart_px; g_chart.w = GAG_TILE_W; g_chart.h = H;
     gg_paint_sign(0);
-    g_sign.px = g_sign_px; g_sign.w = 256; g_sign.h = 192;
+    g_sign.px = g_sign_px; g_sign.w = GAG_TILE_W; g_sign.h = GAG_SIGN_H;
     /* calendar tile: big-day page (the text painter centres every line, so a 7x5 grid cannot be
        placed with it): red month band, the day huge, weekday + year under it */
-    gg_fill(g_cal_px, 256 * 320, 246, 244, 238);
+    gg_fill(g_cal_px, GAG_TILE_W * GAG_CAL_H, 246, 244, 238);
     for (int y = 0; y < 64; ++y)
-        for (int x = 0; x < 256; ++x) {
-            uint8_t *pp = g_cal_px + ((size_t)y * 256 + (size_t)x) * 3;
-            pp[0] = 168; pp[1] = 44; pp[2] = 38;
+        for (int x = 0; x < GAG_TILE_W; ++x) {
+            uint8_t *pp = g_cal_px + ((size_t)y * GAG_TILE_W + (size_t)x) * GAG_CH;
+            pp[0] = GAG_RED_R; pp[1] = GAG_RED_G; pp[2] = GAG_RED_B;
         }
     const uint8_t wh[3] = { 250, 248, 244 };
-    text_face_to_buffer(g_cal_px, 256, 320, "DECEMBER", 0.09f, 26.0f, wh, (const uint8_t[]){ 168, 44, 38 }, 1);
-    text_face_to_buffer(g_cal_px, 256, 320, "17", 0.52f, 110.0f, ink, out, 2);
-    text_face_to_buffer(g_cal_px, 256, 320, "THURSDAY", 0.82f, 21.0f, ink, out, 1);
-    text_face_to_buffer(g_cal_px, 256, 320, "2026", 0.93f, 15.0f, ink, out, 1);
-    g_cal.px = g_cal_px; g_cal.w = 256; g_cal.h = 320;
+    text_face_to_buffer(g_cal_px, GAG_TILE_W, GAG_CAL_H, "DECEMBER", 0.09f, 26.0f, wh, (const uint8_t[]){ GAG_RED_R, GAG_RED_G, GAG_RED_B }, 1);
+    text_face_to_buffer(g_cal_px, GAG_TILE_W, GAG_CAL_H, "17", 0.52f, 110.0f, ink, out, 2);
+    text_face_to_buffer(g_cal_px, GAG_TILE_W, GAG_CAL_H, "THURSDAY", 0.82f, 21.0f, ink, out, 1);
+    text_face_to_buffer(g_cal_px, GAG_TILE_W, GAG_CAL_H, "2026", 0.93f, 15.0f, ink, out, 1);
+    g_cal.px = g_cal_px; g_cal.w = GAG_TILE_W; g_cal.h = GAG_CAL_H;
     /* wanted-poster tile (parody batch 6 hand insert): researched layout — WANTED headline,
        DEAD OR ALIVE under it, framed portrait centre, name, REWARD large at the foot, double
        border on aged paper. The portrait is a flat silhouette plate (head + shoulders). */
-    gg_fill(g_poster_px, 256 * 336, 238, 222, 182);
+    gg_fill(g_poster_px, GAG_TILE_W * GAG_POSTER_H, 238, 222, 182);
     for (int b = 0; b < 2; ++b) {
-        const int m0 = 6 + b * 7, m1 = 256 - 7 - b * 7, t0 = 6 + b * 7, t1 = 336 - 7 - b * 7;
+        const int m0 = 6 + b * 7, m1 = GAG_TILE_W - 7 - b * 7, t0 = 6 + b * 7, t1 = GAG_POSTER_H - 7 - b * 7;
         for (int x = m0; x < m1; ++x)
             for (int t = 0; t < 3; ++t) {
-                uint8_t *p0 = g_poster_px + ((size_t)(t0 + t) * 256 + x) * 3;
-                uint8_t *p1 = g_poster_px + ((size_t)(t1 - t) * 256 + x) * 3;
+                uint8_t *p0 = g_poster_px + ((size_t)(t0 + t) * GAG_TILE_W + x) * GAG_CH;
+                uint8_t *p1 = g_poster_px + ((size_t)(t1 - t) * GAG_TILE_W + x) * GAG_CH;
                 p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
             }
         for (int y = t0; y < t1; ++y)
             for (int t = 0; t < 3; ++t) {
-                uint8_t *p0 = g_poster_px + ((size_t)y * 256 + m0 + t) * 3;
-                uint8_t *p1 = g_poster_px + ((size_t)y * 256 + m1 - 1 - t) * 3;
+                uint8_t *p0 = g_poster_px + ((size_t)y * GAG_TILE_W + m0 + t) * GAG_CH;
+                uint8_t *p1 = g_poster_px + ((size_t)y * GAG_TILE_W + m1 - 1 - t) * GAG_CH;
                 p0[0] = 40; p0[1] = 36; p0[2] = 30; p1[0] = 40; p1[1] = 36; p1[2] = 30;
             }
     }
     const uint8_t paper[3] = { 238, 222, 182 };
-    text_face_to_buffer(g_poster_px, 256, 336, "WANTED", 0.095f, 42.0f, ink, paper, 2);
-    text_face_to_buffer(g_poster_px, 256, 336, "DEAD OR ALIVE", 0.215f, 17.0f, ink, paper, 1);
+    text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "WANTED", 0.095f, 42.0f, ink, paper, 2);
+    text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "DEAD OR ALIVE", 0.215f, 17.0f, ink, paper, 1);
     for (int y = 128; y < 228; ++y)          /* portrait box: sepia plate, ink frame */
         for (int x = 62; x < 194; ++x) {
-            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            uint8_t *pp = g_poster_px + ((size_t)y * GAG_TILE_W + x) * GAG_CH;
             const int edge = (x < 66 || x >= 190 || y < 132 || y >= 224);
             if (edge) { pp[0] = 40; pp[1] = 36; pp[2] = 30; }
             else { pp[0] = 150; pp[1] = 130; pp[2] = 102; }
         }
     for (int y = 196; y < 224; ++y)          /* shoulders */
         for (int x = 82; x < 174; ++x) {
-            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            uint8_t *pp = g_poster_px + ((size_t)y * GAG_TILE_W + x) * GAG_CH;
             pp[0] = 110; pp[1] = 92; pp[2] = 74;
         }
     for (int y = 140; y < 196; ++y) {        /* hair cap + simple face cues so the plate reads as a portrait */
         for (int x = 100; x < 156; ++x) {
             const float dx = (float)x - 128.0f, dy = (float)y - 168.0f;
             const float d2 = dx * dx + dy * dy;
-            uint8_t *pp = g_poster_px + ((size_t)y * 256 + x) * 3;
+            uint8_t *pp = g_poster_px + ((size_t)y * GAG_TILE_W + x) * GAG_CH;
             if (d2 < 26.0f * 26.0f && dy < -6.0f) { pp[0] = 74; pp[1] = 58; pp[2] = 44; }
             if ((x >= 114 && x < 122 && y >= 168 && y < 172) || (x >= 134 && x < 142 && y >= 168 && y < 172)) { pp[0] = 30; pp[1] = 26; pp[2] = 22; }
             if (x >= 120 && x < 136 && y >= 182 && y < 186) { pp[0] = 52; pp[1] = 40; pp[2] = 34; }
         }
     }
-    text_face_to_buffer(g_poster_px, 256, 336, "THE CAPTAIN", 0.745f, 23.0f, ink, paper, 1);
-    text_face_to_buffer(g_poster_px, 256, 336, "REWARD", 0.835f, 18.0f, ink, paper, 1);
-    text_face_to_buffer(g_poster_px, 256, 336, "10,000,000", 0.915f, 27.0f, ink, paper, 2);
-    g_poster.px = g_poster_px; g_poster.w = 256; g_poster.h = 336;
+    text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "THE CAPTAIN", 0.745f, 23.0f, ink, paper, 1);
+    text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "REWARD", 0.835f, 18.0f, ink, paper, 1);
+    text_face_to_buffer(g_poster_px, GAG_TILE_W, GAG_POSTER_H, "10,000,000", 0.915f, 27.0f, ink, paper, 2);
+    g_poster.px = g_poster_px; g_poster.w = GAG_TILE_W; g_poster.h = GAG_POSTER_H;
 }
 
 static void gg_card(Frame *f, Cam *cam, const Tex *t, V3 pos, float yaw, float w, float h, float back_r, float back_g, float back_b)
