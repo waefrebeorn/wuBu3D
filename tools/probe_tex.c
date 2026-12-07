@@ -13,12 +13,17 @@ three different bugs, so this prints the row: albedo red across the quad at mid-
 
 int g_pass = 0, g_fail = 0;
 
+/* Probe geometry (values unchanged): frame size and the sampled row. */
+#define PTEX_W     160
+#define PTEX_H     120
+#define PTEX_ROW_Y 60   /* mid-height row the red channel is printed from */
+
 static void row(Frame *f, const char *label)
 {
     printf("%s (y=60, red channel, x=10..140 step 5):\n  ", label);
-    for (int x = 10; x <= 140; x += 5) printf("%3d ", f->alb[(60 * f->w + x) * 3]);
+    for (int x = 10; x <= 140; x += 5) printf("%3d ", f->alb[(PTEX_ROW_Y * f->w + x) * 3]);
     printf("\n  zb at x=10,80,140: %.2f %.2f %.2f\n",
-           (double)f->zb[60 * f->w + 10], (double)f->zb[60 * f->w + 80], (double)f->zb[60 * f->w + 140]);
+           (double)f->zb[PTEX_ROW_Y * f->w + 10], (double)f->zb[PTEX_ROW_Y * f->w + 80], (double)f->zb[PTEX_ROW_Y * f->w + 140]);
 }
 
 int main(void)
@@ -26,8 +31,8 @@ int main(void)
     static const uint8_t strip[4 * 3] = { 200, 0, 0, 200, 0, 0, 0, 0, 200, 0, 0, 200 };
     Tex tx = { strip, 4, 1 };
     Frame f;
-    if (!frame_alloc(&f, 160, 120, 1)) { printf("frame_alloc failed\n"); return 1; }
-    Cam cam = cam_make(v3(0, 0, 8), v3(0, 0, 0), 50.0f, 160, 120);
+    if (!frame_alloc(&f, PTEX_W, PTEX_H, 1)) { printf("frame_alloc failed\n"); return 1; }
+    Cam cam = cam_make(v3(0, 0, 8), v3(0, 0, 0), 50.0f, PTEX_W, PTEX_H);
     /* far corners IN FRONT of the eye at z = 8: 3.5 .. 7.5 */
     V3 quad[4] = { v3(-2.0f, 1.2f, 3.5f), v3(2.5f, 1.2f, 7.5f),
                    v3(2.5f, -1.2f, 7.5f), v3(-2.0f, -1.2f, 3.5f) };
@@ -47,8 +52,8 @@ int main(void)
     frame_clear(&f, 0, 0, 0);
     int wsq = tex_quad(&f, &cam, &tx, sq, v3(0, 0, 1), one, 0);
     int sqseam = -1, sqstart = -1;
-    for (int x = 0; x < 160; ++x) {
-        int i = (60 * 160 + x) * 3;
+    for (int x = 0; x < PTEX_W; ++x) {
+        int i = (PTEX_ROW_Y * PTEX_W + x) * 3;
         if (sqstart < 0) { if (f.alb[i] > 150) sqstart = x; }
         else if (f.alb[i] < 100) { sqseam = x; break; }
     }
