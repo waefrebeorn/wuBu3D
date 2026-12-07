@@ -179,7 +179,7 @@ tools/film_street_sky.c 44
 tools/filmc.c 23
 tools/filmc_emit.c 26
 tools/filmc_envelope.c 27
-tools/filmc_json.c 12
+tools/filmc_json.c 6
 tools/filmc_shots.c 83
 tools/filmc_words.c 62
 tools/filmsay.c 47

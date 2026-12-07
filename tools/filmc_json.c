@@ -106,9 +106,9 @@ static JVal *j_val(void)
         }
     }
     if (*P == '"') { JVal *v = j_new(J_STR); v->str = j_string(); return v; }
-    if (!strncmp(P, "true", 4)) { P += 4; JVal *v = j_new(J_BOOL); v->b = 1; return v; }
-    if (!strncmp(P, "false", 5)) { P += 5; JVal *v = j_new(J_BOOL); v->b = 0; return v; }
-    if (!strncmp(P, "null", 4)) { P += 4; return j_new(J_NULL); }
+    if (!strncmp(P, "true", sizeof "true" - 1)) { P += sizeof "true" - 1; JVal *v = j_new(J_BOOL); v->b = 1; return v; }
+    if (!strncmp(P, "false", sizeof "false" - 1)) { P += sizeof "false" - 1; JVal *v = j_new(J_BOOL); v->b = 0; return v; }
+    if (!strncmp(P, "null", sizeof "null" - 1)) { P += sizeof "null" - 1; return j_new(J_NULL); }
     {
         char *end = NULL;
         double d = strtod(P, &end);
