@@ -158,3 +158,18 @@ fill .700 vs no-poster control .099; headline ink .307.
 **Corpus backlog cleared**: batches 1–6 built every queued archetype from the recap study
 (fragments, roll/flash/FG, crowd + charge, underwater, cards, bumper, poster). Remaining
 work is refinement of the noted deltas, not new devices.
+
+## Batch 7 — poster grasp refinement (2026-12-07)
+
+Research: holding a thin card is a precision pinch / lateral prehension (grasp taxonomy
+#9/#23, CMU): thumb pad opposed on the front face, fingers behind. The poster now registers
+as a yawed GRASP_BOX before actors draw, so the cradling fingers solve against the paper
+instead of through it.
+
+Measured while placing it: CARRY hand joints sit at (pa.x, world y≈0.92, pa.z) — inside the
+torso depth. The card therefore stages at the torso front surface (pa + fd*0.14, y+1.12):
+at fd*0.34 it floated a hand's-width in front of the fingers; at fd*0.04 the torso mesh
+occludes it. At the surface the solver reaches contact (thumb curl 0.06 at fd*0.04,
+measured) but fingertip-over-the-front-edge still does not read with the symmetric
+two-hand cradle — recorded as a measured negative; a one-hand lateral grip pose is the
+remaining step. E1 gate unchanged PASS (paper .506, headline ink .201).

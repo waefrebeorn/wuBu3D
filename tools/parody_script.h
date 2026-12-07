@@ -107,7 +107,7 @@ static const ToonShot TOON_SHOT[17] = {
        card cradled in both hands, camera tight on the paper. roll carries the tilt. */
     { P_BASE(0.150f, 0.150f, 0.000f),
       .post = 7, .poster_on = 1.0f, .roll = 12.0f,
-      .cam = {0.200f, 1.220f, 1.300f}, .look = {0.150f, 0.960f, 0.490f}, .fov = 40.0f,
+      .cam = {0.200f, 1.420f, 1.050f}, .look = {0.150f, 1.280f, 0.190f}, .fov = 40.0f,
       .want = -1.0f },
 };
 #undef P_BASE

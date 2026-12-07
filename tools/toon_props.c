@@ -48,6 +48,18 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
     x->prop_dog_pose = dog_pose;
     x->prop_dog_pos = dog_pos;
     x->prop_dog_yaw = dog_yaw;
+    /* THE HELD POSTER's collider (batch 7 refinement): a thin card is held by precision pinch —
+       thumb pad on the front face, fingers behind (lateral prehension / palmar pinch in the
+       grasp taxonomy). Registering the card as a yawed box BEFORE the actors draw lets the
+       solver curl the cradling fingers onto its faces instead of through the paper. Centre and
+       extents mirror the props_post staging (0.44 x 0.58 card at pa + fd*0.34, y+1.04). */
+    if (sh->poster_on > 0.5f || getenv("WU_POSTER_TEST")) {
+        const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
+        const float sA = x->A ? x->A->s : 1.0f;
+        grasp_add(&(GraspCollider){ GRASP_BOX,
+            v3(x->pa.x + fx * 0.14f * sA, x->pa.y + 1.12f * sA, x->pa.z + fz * 0.14f * sA),
+            v3(0.22f * sA, 0.29f * sA, 0.012f * sA), 0, 0, x->ayaw });
+    }
     /* THE KEYBOARD (film_keyboard): the lead's mark is ON the board, so his ground rises by the
        keycap top before he draws. WU_KB_TEST puts the board under him with a beating spacebar. */
     x->prop_kb_on = sh->kb_on;
@@ -227,7 +239,8 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (poster_on > 0.5f) {
             float sA = x->A ? x->A->s : 1.0f;
             V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
-            V3 pp2 = v3(x->pa.x + fd.x * 0.34f * sA, x->pa.y + 1.04f * sA, x->pa.z + fd.z * 0.34f * sA);
+            V3 pp2 = v3(x->pa.x + fd.x * 0.14f * sA, x->pa.y + 1.12f * sA, x->pa.z + fd.z * 0.14f * sA);
+            if (getenv("WU_POSTERDBG")) { float sx2, sy2, sz2; cam_project(&x->c, cam_view(&x->c, pp2), &sx2, &sy2, &sz2); fprintf(stderr, "posterdbg pp2 %.2f %.2f %.2f proj %.1f %.1f z %.2f eye %.2f %.2f %.2f\n", pp2.x, pp2.y, pp2.z, sx2, sy2, sz2, x->c.eye.x, x->c.eye.y, x->c.eye.z); }
             film_gag_poster(x->f, &x->c, pp2, x->ayaw);
         }
     }
