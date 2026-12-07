@@ -10,6 +10,9 @@
    solver was never self-contained, it only looked that way from inside one file. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_mesh.h"
+
+/* Default alpha for emitted quads (value unchanged). */
+#define MESH_OP_ALPHA 255
 #include <string.h>
 #include <stdio.h>
 
@@ -137,7 +140,7 @@ int mesh_simplify(Mesh *m, int target_quads)
         q.v[0] = v[t[i].a].p; q.v[1] = v[t[i].b].p; q.v[2] = v[t[i].c].p; q.v[3] = v[t[i].c].p;
         q.n = v3(0, 0, 1);
         q.col[0] = m->q[0].col[0]; q.col[1] = m->q[0].col[1]; q.col[2] = m->q[0].col[2];
-        q.alpha = 255;
+        q.alpha = MESH_OP_ALPHA;
         mesh_push(&out, q);
     }
     mesh_normals(&out);
@@ -153,7 +156,7 @@ Quad quad_make(V3 a, V3 b, V3 c, V3 d, V3 n, uint8_t r, uint8_t g, uint8_t bl)
     q.v[0] = a; q.v[1] = b; q.v[2] = c; q.v[3] = d;
     q.n = n;
     q.col[0] = r; q.col[1] = g; q.col[2] = bl;
-    q.alpha = 255;
+    q.alpha = MESH_OP_ALPHA;
     return q;
 }
 
