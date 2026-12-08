@@ -1328,6 +1328,31 @@ close-up ending. Devices: cheek-number identification (texture-level gag),
 sign-on-tree insert (gag plaque family), fire-grade wide (orange lighting
 + emissive windows). No watermark.
 
+## CR. Fall asleep, you float — @_robloxstories `2128519536626598319` (2026-12-08, backlog)
+
+720×1280, 113.2 s. Sleeping levitates people (and the dog). Defence is a
+rope system: tied from bed across the floor, up through skylight/porch to
+the neighbours' poles; loose ropes spin their sleepers. Beats: mother
+checking bed, rope close-up, suited man scared on converging poles, dog
+floating upside-down on the kitchen ceiling (running gag), boy tying his
+own rope, birthday kitchen scene, whole-neighborhood night aerial of tiny
+floaters on ropes, boy pulled up screaming while the dog watches from the
+bed window, final aerial of the floating suburb. Devices: anchor-rope
+staging (thin line props), ceiling-upside-down pose reuse, vertical-scale
+aerial insert. No watermark; HAPPY BIRTHDAY letters cropped in one frame.
+
+## CS. Weakest assassin, broken WINDOW skill — @_robloxstories `2128536490276008075` (2026-12-08, backlog)
+
+720×1280, 119.9 s. Academy nobody (argyle uniform, BULLY name tag, ANGIE /
+HENRY tags floating over partners) unlocks WINDOW foresight. The skill is
+explained purely in UI boxes: boss [SEES: +10 SEC] vs protagonist
+[NEED: WHOLE FIGHT][HAVE: +1 HOUR] → +12 HOURS → [LIMIT: REACHED] +24
+HOURS; clock overlays 12:00 PM → 4:00 PM mark time skips; ACADEMY RANKINGS
+board (#1 VIPER…) behind training chaos; glowing footpath preview on
+floorboards; cliffhanger "Cheat". Devices: floating name tags (hud family,
+world-anchored), stat-compare UI inserts, rankings-board insert, clock
+overlays for time skips. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
