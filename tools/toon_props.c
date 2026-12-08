@@ -263,6 +263,33 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             draw_mesh_deferred(x->f, &x->c, &wr, m, 1);
         }
     }
+    /* FLAME AURA (justblox breakfast-powers intake): toast-fire over the crown.
+       Eight spheres cycle upward (puff pattern), outer orange, inner yellow core
+       counter-phase. Pure function of t. WU_FLAME_TEST stages it. */
+    if (getenv("WU_FLAME_TEST") && x->A) {
+        static Mesh flm; static Mesh fly; static int fl_init = 0;
+        float sA = x->A->s;
+        if (!fl_init) {
+            mesh_init(&flm); mk_sphere(&flm, v3(0, 0, 0), 1.0f, 8, 6, 255, 104, 18);
+            mesh_init(&fly); mk_sphere(&fly, v3(0, 0, 0), 1.0f, 8, 6, 255, 186, 52);
+            fl_init = 1;
+        }
+        V3 crown = v3(x->pa.x, x->pa.y + 1.86f * sA, x->pa.z);
+        for (int i = 0; i < 8; ++i) {
+            float cyc = t * 1.9f + (float)i * 0.125f;
+            cyc -= floorf(cyc);
+            float fo = cyc < 0.7f ? 1.0f : 1.0f - (cyc - 0.7f) / 0.3f;
+            fo = fo * fo * (3.0f - 2.0f * fo);
+            float r = (0.04f + cyc * 0.22f) * fo * sA;
+            if (r < 0.005f) continue;
+            float ang = t * 3.1f + (float)i * 1.9f;
+            V3 pp = v3(crown.x + sinf(ang) * 0.16f * sA * (0.4f + cyc),
+                       crown.y + cyc * 0.85f * sA,
+                       crown.z + cosf(ang) * 0.16f * sA * (0.4f + cyc));
+            draw_mesh_deferred(x->f, &x->c, &flm, m4_trs(pp, 0.0f, r), 0);
+            if (i % 2 == 0) draw_mesh_deferred(x->f, &x->c, &fly, m4_trs(pp, 0.0f, r * 0.55f), 0);
+        }
+    }
     /* PUFFS: smoke curling from the lead's mouth (the goose's mouthpiece, GAPS G). Spheres grow,
        drift forward/up and shrink out smoothstep at cycle end (the stylised fade, in mesh form);
        the stream density rides the speech envelope so puffs pulse with the line. */

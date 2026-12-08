@@ -235,6 +235,15 @@ void post_process(float *rgb, int w, int h, PostParams p)
             rgb[i]     = l + (rgb[i]     - l) * k;
             rgb[i + 1] = l + (rgb[i + 1] - l) * k;
             rgb[i + 2] = l + (rgb[i + 2] - l) * k;
+            /* CLAMP NEGATIVE LIGHT. The gain drives the min channel below zero on
+               saturated colours (a pure red's blue: l + (0 - l)*1.5 < 0), and the
+               ACES rational maps negative input back POSITIVE (x*(2.51x+.03) and
+               x*(2.43x+.59)+.14 are both negative for small x<0) -- saturated
+               oranges rendered MAGENTA (measured on the flame aura: (255,0,84)
+               where (255,43,0) was meant). Negative light is meaningless; pin it. */
+            if (rgb[i] < 0.0f) rgb[i] = 0.0f;
+            if (rgb[i + 1] < 0.0f) rgb[i + 1] = 0.0f;
+            if (rgb[i + 2] < 0.0f) rgb[i + 2] = 0.0f;
         }
     for (int i = 0; i < n; ++i)
         rgb[i] = p.tonemap ? post_aces(rgb[i]) : (rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]));
