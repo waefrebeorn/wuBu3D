@@ -94,3 +94,18 @@ fill on a set that must be occluded against, at the resolution the measurement n
 remaining lever is not fewer builds and not cached geometry -- it is the near-field fill
 itself (the 0.16 ms/quad ground quads) or accepting the first-frame cost as planning overhead.
 Re-measure with `classroom_probe --bench` before chasing any further set optimization.
+
+**3. A "hope prune" (skip the refine when no angle can clear) also fails.** The coarse pass
+already scores angles 1..n-1 at half res, accurate to ~0.03, so an angle scoring below
+`RF_CLEAR - 0.05` cannot clear at full res -- prune it and confirm only the best angle once.
+Implemented behind `WU_RF_PRUNE=1` and rejected on evidence, not taste:
+
+    why 0-60   prune 15.9s md5 d042df8bca56   vs exhaustive 35.1s md5 8845e2f3be31  -> different frames
+    why 0-119  prune 129.6s md5 84ec0402c28e  vs exhaustive 120.1s md5 5edbd886c273 -> different AND slower
+
+The prune changes frames (the standing-room start lands differently) and is not faster on the
+longer run -- the extra walk it triggers costs more than the full-res refines it skips. Same
+outcome as top-N: any refinement that skips a full-res build changes the picture without
+buying time, because the fallback path is the expensive one. The exhaustive refine is kept as
+shipped. Pattern recorded: for this solver, correctness of the pick is worth more than the
+full-res builds, and the cheaper paths all route into the standing-room walk.
