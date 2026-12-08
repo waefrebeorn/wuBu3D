@@ -488,6 +488,8 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 
 /* one triangle, perspective-correct, with the barycentric operand order that matters:
    w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
+#define SHADE_MORTON_BITS 16
+#define SHADE_TILE 64   /* shade tile edge (WuBuTiling) */
 typedef struct { unsigned key; int idx; } ShadeTileKey;
 static int shade_tile_cmp(const void *a, const void *b)
 {
@@ -497,9 +499,9 @@ static int shade_tile_cmp(const void *a, const void *b)
 static unsigned shade_morton(int x, int y)
 {
     unsigned r = 0;
-    for (int i = 0; i < 16; ++i) {
-        r |= (unsigned)((x >> i) & 1) << (2 * i);
-        r |= (unsigned)((y >> i) & 1) << (2 * i + 1);
+    for (int i = 0; i < SHADE_MORTON_BITS; ++i) {
+        r |= (unsigned)((x >> i) & 1) << (i + i);
+        r |= (unsigned)((y >> i) & 1) << (i + i + 1);
     }
     return r;
 }
@@ -511,7 +513,7 @@ void shade_pass(Frame *f, Cam *cam)
        64x64 tiles visited in Z (Morton) order, so consecutive tiles are close in
        BOTH axes and a tile's G-buffer/shadow working set stays resident while it
        is shaded. Per-pixel shading is independent, so output is bit-identical. */
-    enum { SHADE_TILE = 64 };
+    /* SHADE_TILE is a #define at file scope */
     const int txs = (f->w + SHADE_TILE - 1) / SHADE_TILE;
     const int tys = (y_hi - y_lo + SHADE_TILE - 1) / SHADE_TILE;
     const int nt = txs * tys;

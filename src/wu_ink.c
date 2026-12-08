@@ -151,7 +151,8 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
                 }
                 float zz = f->zb[j];
                 if (fabsf(zz - z) / z > depth_rel) { painted++; goto write; }
-                float d = wu_f16_decode(f->gnrm[i * INK_CH]) * wu_f16_decode(f->gnrm[j * INK_CH]) + wu_f16_decode(f->gnrm[i * INK_CH + 1]) * f->gnrm[j * INK_CH + 1] +
+                float d = wu_f16_decode(f->gnrm[i * INK_CH]) * wu_f16_decode(f->gnrm[j * INK_CH]) +
+                          wu_f16_decode(f->gnrm[i * INK_CH + 1]) * wu_f16_decode(f->gnrm[j * INK_CH + 1]) +
                           wu_f16_decode(f->gnrm[i * INK_CH + 2]) * wu_f16_decode(f->gnrm[j * INK_CH + 2]);
                 if (d < normal_cos) { painted++; goto write; }
             }

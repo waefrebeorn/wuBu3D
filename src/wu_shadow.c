@@ -6,6 +6,9 @@
 #define SHADOW_NEAR_Z 0.05f
 #define SHADOW_FAR_Z 1e30f
 #include <stdio.h>
+#define SHADOW_DARKEN 0.85f   /* silhouette mask scales pixels by (1 - FULL*darkness) */
+#define SHADOW_ROUND 0.5f     /* darken-loop rounding */
+#define SHADOW_MASK_EPS 0.001f /* barycentric edge tolerance for the mask fill */
 #include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
 
@@ -130,9 +133,12 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
        the same alpha rendered the floor exactly, i.e. the triangle is written opaque either way. So the shadow IS its
        colour, and the colour has to sit just below the surface it falls on: the rail platform reads 77, a contact shadow
        belongs around 55-60. Alpha is kept in the call because the call site is shared. */
-    uint8_t col[3] = { 52, 56, 68 };
-    int salpha = (int)(255.0f * d);
-    if (salpha < 8) salpha = 8;
+    /* MASK + MULTIPLY (the fixed colour above brightened any floor darker than
+       (52,56,68) -- measured 18 -> 52 in the suite): rasterise the silhouette
+       into a mask, then scale the existing pixels down. A shadow darkens what
+       is under it, whatever the floor. */
+    unsigned char *mask = (unsigned char *)calloc((size_t)f->w * (size_t)f->h, 1);
+    if (!mask) return -1;
     int drawn = 0;
     for (int i = 0; i < m->n; ++i) {
         V3 p[4];
@@ -154,10 +160,47 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
             cam_project(cam, cam_view(cam, p[0]), &sx, &sy, &sz);
             fprintf(stderr, "planar tri %d: world y %.3f screen (%.0f,%.0f) viewz %.2f plane_y %.3f\n", i, p[0].y, sx, sy, sz, plane_y);
         }
-        /* unlit, two-sided: a shadow has no shading of its own */
-        shade_tri_x(f, cam, p[0], p[1], p[2], v3(0, 1, 0), col, salpha, 1, 1);
-        shade_tri_x(f, cam, p[0], p[2], p[3], v3(0, 1, 0), col, salpha, 1, 1);
+        /* fill the projected quad into the mask (two triangles, barycentric) */
+        for (int tri = 0; tri < 2; ++tri) {
+            V3 A = p[0], B = p[tri ? 2 : 1], C = p[tri ? 3 : 2];
+            float ax, ay, az2, bx, by, bz2, cx, cy, cz2;
+            cam_project(cam, cam_view(cam, A), &ax, &ay, &az2);
+            cam_project(cam, cam_view(cam, B), &bx, &by, &bz2);
+            cam_project(cam, cam_view(cam, C), &cx, &cy, &cz2);
+            float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+            if (fabsf(area) < 1e-7f) continue;
+            int x0 = (int)floorf(fminf(ax, fminf(bx, cx))), x1 = (int)ceilf(fmaxf(ax, fmaxf(bx, cx)));
+            int y0 = (int)floorf(fminf(ay, fminf(by, cy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, cy)));
+            if (x0 < 0) x0 = 0;
+            if (y0 < band_y0(f)) y0 = band_y0(f);
+            if (x1 > f->w - 1) x1 = f->w - 1;
+            if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
+            if (y0 > y1 || x0 > x1) continue;
+            float inv = 1.0f / area;
+            for (int yy = y0; yy <= y1; ++yy)
+                for (int xx = x0; xx <= x1; ++xx) {
+                    float px = (float)xx + 0.5f, py = (float)yy + 0.5f;
+                    float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
+                    float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
+                    float w2 = ((ax - px) * (by - py) - (bx - px) * (ay - py)) * inv;
+                    if (w0 >= -SHADOW_MASK_EPS && w1 >= -SHADOW_MASK_EPS && w2 >= -SHADOW_MASK_EPS) mask[yy * f->w + xx] = 1;
+                }
+        }
         drawn++;
     }
+    {
+        const float keep = 1.0f - SHADOW_DARKEN * d;
+        const float rnd = SHADOW_ROUND;
+        const int y_lo = band_y0(f), y_hi = band_y1(f);
+        for (int yy = y_lo; yy < y_hi; ++yy)
+            for (int xx = 0; xx < f->w; ++xx) {
+                size_t i = (size_t)yy * (size_t)f->w + (size_t)xx;
+                if (!mask[i]) continue;
+                f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3] * keep + rnd);
+                f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * keep + rnd);
+                f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * keep + rnd);
+            }
+    }
+    free(mask);
     return drawn;
 }

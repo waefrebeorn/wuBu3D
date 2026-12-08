@@ -54,8 +54,8 @@ void wu_test_pcf_1(void)
                    1-tap and 9-tap terms agreed could still shade differently, because the offset had moved both
                    samples into different texels than the capture predicted. */
                 V3 nn = v3(wu_f16_decode(a.gnrm[i * 3]), wu_f16_decode(a.gnrm[i * 3 + 1]), wu_f16_decode(a.gnrm[i * 3 + 2]));
-                s1[i] = cov ? shadow_at_n_taps(&a, wp, nn, 1, 1.0f) : 1.0f;
-                s9[i] = cov ? shadow_at_n_taps(&b, wp, nn, 9, 1.0f) : 1.0f;
+                s1[i] = cov ? shadow_at_n_taps(&a, wp, nn, 1, a.shadow.pcf_texels) : 1.0f;
+                s9[i] = cov ? shadow_at_n_taps(&b, wp, nn, 9, b.shadow.pcf_texels) : 1.0f;
             }
 
             int drawn = 0;

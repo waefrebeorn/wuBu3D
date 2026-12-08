@@ -1,6 +1,10 @@
 /* wu_cloth implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cloth.h"
+#define CLOTH_EPS 1e-6f        /* degenerate link length floor */
+#define CLOTH_VOL_EPS 1e-9f    /* volume-preservation significance floor */
+#define CLOTH_VOL_DIV 6.0f     /* divergence-theorem tetrahedron volume divisor */
+#define CLOTH_CBR_EXP (1.0f / 3.0f) /* cube-root exponent (volume -> length) */
 
 /* Link stiffnesses (shear diagonals, every-other-vertex bend) and the OOM code. */
 #define CLOTH_ERR_NOMEM -2
@@ -91,8 +95,8 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
             if (w <= 0.0f) continue;
             V3 d = vsub(b->x, a->x);
             float dist = vlen(d);
-            if (dist < 1e-6f) continue;
-            float strain = (dist - l->rest) / (l->rest > 1e-6f ? l->rest : 1.0f);
+            if (dist < CLOTH_EPS) continue;
+            float strain = (dist - l->rest) / (l->rest > CLOTH_EPS ? l->rest : 1.0f);
             if (c->tear_strain > 0.0f && strain > c->tear_strain) { l->stiff = 0.0f; continue; }
             if (c->plastic_yield > 0.0f && strain > c->plastic_yield)
                 l->rest += c->plastic_rate * (dist - l->rest);   /* permanent set */
@@ -123,10 +127,10 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
                 V3 d2 = vsub(c->p[i + c->w].x, cen), e = vsub(c->p[i + c->w + 1].x, cen);
                 vol += vdot(a, vcross(b, e)) + vdot(a, vcross(e, d2));
             }
-        vol /= 6.0f;
+        vol /= CLOTH_VOL_DIV;
         if (c->rest_vol == 0.0f) c->rest_vol = vol;
-        if (fabsf(c->rest_vol) > 1e-9f && fabsf(vol) > 1e-9f) {
-            float s = powf(fabsf(c->rest_vol / vol), 1.0f / 3.0f);
+        if (fabsf(c->rest_vol) > CLOTH_VOL_EPS && fabsf(vol) > CLOTH_VOL_EPS) {
+            float s = powf(fabsf(c->rest_vol / vol), CLOTH_CBR_EXP);
             float f = 1.0f + c->volume_keep * (s - 1.0f);
             for (int i = 0; i < c->n; ++i)
                 if (c->p[i].inv_mass > 0.0f)

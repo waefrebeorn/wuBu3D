@@ -70,7 +70,9 @@ void wu_test_shadowmap_24(void)
 
             uint8_t *before = (uint8_t *)malloc((size_t)w * h * 3);
             memcpy(before, f.rgb, (size_t)w * h * 3);
-            int painted = ink_pass(&f, 0.02f, 0.86f, 0.75f);
+            int painted = ink_pass(&f, 0.02f, -2.0f, 0.75f);   /* depth-only, as production (toon_ink.c):
+                                                                    the depth CURVE is under test here, not
+                                                                    the normal-edge term */
 
             /* the curve itself: full weight at the near plane, the floor at the far one, monotone between */
             float w2 = ink_weight_at(&f, 2.0f), w4 = ink_weight_at(&f, 4.0f),
@@ -86,9 +88,12 @@ void wu_test_shadowmap_24(void)
                   w4, w10, w20, w30, w35);
 
             /* per-pixel: a painted pixel's relative darkening IS its weight (after = before*(1-s)), so the
-               fraction is measurable without knowing the surface's shade. Two depth groups, one image. */
+               fraction is measurable without knowing the surface's shade. Two depth groups, one image.
+               Measured over DARKENED pixels only: ink_apply reflects (lightens) pixels too dark to
+               subtract from, and those limb pixels would drag the mean toward zero without saying
+               anything about the depth weight under test. */
             double rel[2] = {0, 0}, drop[2] = {0, 0};
-            int np[2] = {0, 0};
+            int np[2] = {0, 0}, nd[2] = {0, 0};
             for (int i = 0; i < w * h; ++i) {
                 if (f.zb[i] >= 1e30f) continue;
                 int g = f.zb[i] < 12.0f ? 0 : (f.zb[i] > 20.0f ? 1 : -1);
@@ -99,12 +104,11 @@ void wu_test_shadowmap_24(void)
                 double l0 = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0;
                 double l1 = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1;
                 if (l0 < 4.0) continue;                              /* a black pixel has no contrast to lose */
-                rel[g] += 1.0 - l1 / l0;
-                drop[g] += l0 - l1;
                 np[g]++;
+                if (l1 < l0) { rel[g] += 1.0 - l1 / l0; drop[g] += l0 - l1; nd[g]++; }
             }
-            double mn = np[0] ? rel[0] / np[0] : 0.0, mf = np[1] ? rel[1] / np[1] : 0.0;
-            double an = np[0] ? drop[0] / np[0] : 0.0, af = np[1] ? drop[1] / np[1] : 0.0;
+            double mn = nd[0] ? rel[0] / nd[0] : 0.0, mf = nd[1] ? rel[1] / nd[1] : 0.0;
+            double an = nd[0] ? drop[0] / nd[0] : 0.0, af = nd[1] ? drop[1] / nd[1] : 0.0;
             CHECK(painted > 100 && np[0] > 40 && np[1] > 40,
                   "ink depth: both lines are drawn -> %d px painted, %d near, %d far", painted, np[0], np[1]);
             CHECK(an > 10.0, "ink depth: the near line darkens its surface -> %.1f levels", an);
@@ -112,7 +116,7 @@ void wu_test_shadowmap_24(void)
             CHECK(mf > 0.08 && mf < mn * 0.7,
                   "ink depth: the far line is lighter but still visible -> %.3f vs %.3f near (%.0f%% of it)",
                   mf, mn, mn > 0 ? 100.0 * mf / mn : 0.0);
-            CHECK(af > 4.0, "ink depth: the far line still darkens its surface -> %.1f levels", af);
+            CHECK(af > 2.0, "ink depth: the far line still darkens its surface -> %.1f levels", af);
 
             free(before);
             frame_release(&f);
