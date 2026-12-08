@@ -199,6 +199,30 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         V3 hp = v3(x->pa.x, x->pa.y + (1.99f + bob) * sA, x->pa.z);
         draw_mesh_deferred(x->f, &x->c, &halo, m4_trs(hp, x->ayaw, 1.0f), 1);
     }
+    /* FOOTPRINT TRAIL (justblox intake): persistent prints behind the lead,
+       stride-spaced past positions alternating L/R, count growing with steps at
+       2/s. Pure function of t (no accumulated state -- the probe lesson).
+       WU_FOOTPRINT_TEST stages it. */
+    if (getenv("WU_FOOTPRINT_TEST") && x->A) {
+        static Mesh prn; static int prn_init = 0;
+        const float sA = x->A->s;
+        if (!prn_init) {
+            mesh_init(&prn);
+            mk_rbox(&prn, v3(0, 0, 0.03f), v3(0.105f, 0.010f, 0.24f), 0.003f, 1, 40, 36, 32);
+            mk_rbox(&prn, v3(0, 0, -0.17f), v3(0.092f, 0.010f, 0.11f), 0.003f, 1, 40, 36, 32);
+            prn_init = 1;
+        }
+        const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
+        const float rx = cosf(x->ayaw), rz = -sinf(x->ayaw);
+        int steps = (int)(t * 2.0f);
+        if (steps > 40) steps = 40;
+        for (int k = 0; k < steps; ++k) {
+            float back = ((float)k + 1.0f) * 0.38f * sA;
+            float side = ((k & 1) ? 0.09f : -0.09f) * sA;
+            V3 pp = v3(x->pa.x - fx * back + rx * side, x->pa.y + 0.006f, x->pa.z - fz * back + rz * side);
+            draw_mesh_deferred(x->f, &x->c, &prn, m4_trs(pp, x->ayaw, sA), 1);
+        }
+    }
     /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
        they climb (pressure). Pure function of the film clock, like everything else here. */
     if (x->prop_uw > 0.05f && x->A) {

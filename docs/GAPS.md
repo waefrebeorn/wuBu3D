@@ -707,6 +707,25 @@ matched-framing loop bookend (our shot system can author identical cam/look pair
 accumulating text surface fills, carried scale-gag props. No game mechanic — the
 loop IS the mechanic.
 
+## AV. Footprints everywhere — @justblox12 `2126189249158668387` (2026-12-07, backlog)
+
+720×1280, 153 s. The rule is a persistent decal: every step spawns a shoe-print quad
+(white sole outline, black tread) on whatever surface — pavement, checker tile,
+carpet — alternating L/R, never fading, accumulating until rooms are covered. Story
+uses: trail as evidence (followed to a key ECU on a print-covered carpet), slip
+hazard (janitor falls), cleaning failure (mop burned in the furnace, prints remain).
+Buildable here: deterministic trail quads behind the walking actor as a pure
+function of t (stride-spaced past positions), no state. Queued as next props build.
+
+## AW. Touch water = rust — @justblox12 `2126333003949596699` (2026-12-07, backlog)
+
+720×1280, 121 s. Rust replaces body parts: mottled brown blocks for feet/legs, a
+detached rusted arm presented as evidence, end-stage glowing bones in a metal box
+in a rusted wall. Water props everywhere (buckets, mug, hose, puddles); yellow-
+raincoat officials carry the buckets and remains. Buildable: rust look-swap
+(petrify sibling in toon_looks: brown palette + pattern off) + bucket prop.
+Queued after footprints.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
