@@ -1081,6 +1081,32 @@ Devices: release-repeat-cycle narration structure, crowd-as-chorus staging
 (ring formation aerial), epilogue time-jump card. Flat thick-outline style
 is adjacent to our look family. No watermark.
 
+## BX. Black door at ten — @justblox12 `2127264743169851821` (2026-12-08, backlog)
+
+720×1280, 110.2 s. A tall black door with a small gold knob appears inside a
+child's bedroom where no door should be. Beats: knob-close-up insert
+(opens on the gold circle), waiting hours in bed, a friend intercut at
+school lockers, surreal orange hallway (glowing oval windows — the door's
+other side?), yellow key extreme close-up, mother frozen in bed hand-to-
+mouth, night street outside, child hiding peeking from a wardrobe —
+cliffhanger mid-sentence. No watermark. Buildable: impossible-door prop
+(black slab + gold knob sphere on a bedroom wall is one set-dressing build),
+key insert = gag insert family, wardrobe hiding = existing furniture set.
+The knob-first cold open (abstract gold circle for 5 s before context) is
+the transferable hook device.
+
+## BY. Glowing footprints — @_robloxstories `2127435245989572701` (2026-12-08, backlog)
+
+720×1280, 137.7 s. Night rule: everyone's footprints glow cyan; RED
+footprints signal terror/the non-human. Boy (16, midnight shift, flashlight
+routine, clock insert ~11:57) follows a red trail into fog: strides get
+longer, an enormous four-legged creature walks BACKWARDS leaving red prints,
+boy turns completely around — the bun-girl behind him, eyes glowing red
+(cliffhanger). Direct extension of our §AV footprint trail: cyan-at-rest /
+red-by-state colouring + night grade is the queued variant (trail quads
+exist; emissive tint + state colour are the delta). Backwards-walking
+monster is a pose/rig reuse (reverse gait). No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
