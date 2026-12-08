@@ -1554,6 +1554,41 @@ close-up. Devices: clock-caption time pressure ("11:40" as a beat stamp),
 top-down pavement scatter shots. Filed as story; pipeline claims in the
 post text are not in the video. No watermark.
 
+## DL. Phone-hiding IQ sketch — @agbap_s `2128285587648004273` (2026-12-08, residue)
+
+1080×1920, 22.8 s. Night-bedroom loop gag: girl repeatedly sneaks in/out
+hiding her phone while the boy feigns sleep; top-left IQ HUD escalates
+−482 (red) → −159 → +267 (green) → +9126 (gold) per successful hide.
+Device: escalating score HUD with colour tiers (hud family; cf. §DE
+counters). Watermark @1G3IPS bottom.
+
+## DM. Shader-PVR Dreamcast tech demo — @jiltedvalkyrie `2125819675569279427` (2026-12-08, residue)
+
+1024×768, 157.5 s. Jules Valentine's Shader-PVR library captured on real
+Dreamcast hardware: ray-traced AO (AO OFF/BAKED/LIGHTMAP split), anisotropy
+approximation, perspective-correct shadow mapping, depth fade halo,
+real-time planar reflections (night driving segment). Retro-tech context
+for our planar pass; no story content. Credit watermark in-frame.
+
+## DN. Fruit-school bullying serial (parts 3–5) — @clipcraft7 `2125915507870048641` (2026-12-08, residue)
+
+720×720, 246.9 s. AI Pixar-style anthropomorphic fruit school drama:
+peach/apple/white-haired girls in uniform; a mottled peeling-skin condition
+transfers girl to girl (knife/flake motif, bathroom mirror beats), parents
+intervene, schoolyard crowd films the shaming; ends mid-cycle (white girl
+hiding in a stall). Serialized middle segment, no resolution in-frame.
+Watermark @fruitpop021. Out-of-lane AI serial; cyclical-contagion structure
+noted only.
+
+## DO. Mogger at the Christmas market — @memesps2 `2128455816802148837` (2026-12-08, residue)
+
+720×720, 83.6 s. Deliberate PS2-aesthetic AI sketch: chiseled "Damien"
+deadpans German Christmas-market rules ("Mm.") — bratwurst bread-as-handle,
+Reibekuchen mit Apfelmus, Glühwein €4 + €3 Pfand mug (22 years of mugs),
+gingerbread heart "Für die beste Oma der Welt" — ends on sunglasses
+DM-"PS2" CTA card. Device: deadpan one-word-answer explainer dialogue over
+reaction close-ups. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
