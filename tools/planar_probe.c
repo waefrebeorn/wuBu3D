@@ -13,12 +13,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "src/wu_frame.h"
-#include "src/wu_mesh.h"
-#include "src/wu_scene.h"
-#include "src/wu_camera.h"
-#include "src/wu_render.h"
-#include "src/wu_shade.h"
+#include "../src/wu_frame.h"
+#include "../src/wu_mesh.h"
+#include "../src/wu_scene.h"
+#include "../src/wu_camera.h"
+#include "../src/wu_render.h"
+#include "../src/wu_shade.h"
+#include "../src/wu_f16.h"
 
 typedef struct { V3 lo, hi; float col[3]; } PAABB;
 
@@ -61,7 +62,8 @@ int main(int argc, char **argv)
     node_add(s.root, box);
     scene_update(&s);
     f.lights[0] = v3(3, 5, 2); f.lint[0] = 30.0f;
-    f.amb = v3(0.25f, 0.25f, 0.28f);
+    f.amb_sky = v3(0.25f, 0.25f, 0.28f);
+    f.amb_ground = v3(0.2f, 0.18f, 0.15f);
     Cam cam = cam_make(v3(0, 2.2f, 3.5f), v3(0.3f, 0.6f, -3), 55.0f, w, h);
     render_scene_mt(&f, &cam, &s, 1, 0);
     shade_pass(&f, &cam);
@@ -87,9 +89,9 @@ int main(int argc, char **argv)
                 float ph = 6.28318f * (P.x * 1.7f + P.z * 2.3f);
                 nn = vnorm(v3(n.x + sinf(ph) * ripple, 1.0f, n.z + cosf(ph * 1.3f) * ripple));
             }
-            V3 rd = vsub(vd, vscale(nn, 2.0f * vdot(vd, nn)));
+            V3 rd = vsub(vd, vmul(nn, 2.0f * vdot(vd, nn)));
             if (rd.y <= 0.001f) continue;
-            V3 o = vadd(P, vscale(rd, 0.002f));
+            V3 o = vadd(P, vmul(rd, 0.002f));
             float best_t = 1e30f;
             const PAABB *best = NULL;
             for (size_t bi = 0; bi < sizeof(boxes) / sizeof(boxes[0]); ++bi) {

@@ -1,7 +1,10 @@
 # Planar reflection — CPU design (docs/research)
 
-Status: researched, spike not yet built. Queue item from the dormant-module
-audit + GAPS §W (elevator-mirror surveillance staging wants a real mirror).
+Status: route-C spike BUILT + gated 2026-12-08 (`tools/planar_probe.c`,
+`planar_gate`: 3175 reflection px on / 0 off; reflection eyeballed
+ geometrically aligned at the box base, inverted gradient, dimmed blend).
+Engine film-pass integration (cast/set AABB list in the toon stage) is the
+follow-up. Queue item from the dormant-module audit + GAPS §W.
 
 ## What exists
 
