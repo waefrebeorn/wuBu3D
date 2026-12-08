@@ -14,6 +14,16 @@
 #define PETRIFY_TINT_G 0.99f
 #define PETRIFY_TINT_B 1.06f
 #define PETRIFY_CLAMP 255.0f
+#define DISGUISE_HAIR_STYLE 3 /* bob */
+#define DISGUISE_HAIR_R 240   /* white wig */
+#define DISGUISE_HAIR_G 238
+#define DISGUISE_HAIR_B 232
+#define DISGUISE_SHIRT_R 232  /* pink floral dress */
+#define DISGUISE_SHIRT_G 150
+#define DISGUISE_SHIRT_B 175
+#define DISGUISE_PANTS_R 200  /* skirt */
+#define DISGUISE_PANTS_G 110
+#define DISGUISE_PANTS_B 140
 
 /* PETRIFY (frosteeze/lucy statue devices): the same look, stone. Every garment
    colour desaturates to its own luminance with a cool cast, cloth pattern goes
@@ -45,6 +55,19 @@ static void brick_look(CastLook *l)
         sets[i][2] = (unsigned char)(lum * BRICK_TINT_B);
     }
     l->pattern = 0;
+}
+
+/* DISGUISE (creativestorytv last-male-tung, GAPS BB): the lead in elderly-woman
+   disguise -- white bob wig + pink floral dress colours over the SAME body and
+   face (the gag is that the disguise is wardrobe only). Env-staged
+   (WU_DISGUISE_TEST=1 disguises A). */
+static void disguise_look(CastLook *l)
+{
+    l->hair_style = DISGUISE_HAIR_STYLE;
+    l->hair[0] = DISGUISE_HAIR_R; l->hair[1] = DISGUISE_HAIR_G; l->hair[2] = DISGUISE_HAIR_B;
+    l->shirt[0] = DISGUISE_SHIRT_R; l->shirt[1] = DISGUISE_SHIRT_G; l->shirt[2] = DISGUISE_SHIRT_B;
+    l->pants[0] = DISGUISE_PANTS_R; l->pants[1] = DISGUISE_PANTS_G; l->pants[2] = DISGUISE_PANTS_B;
+    l->pattern = 1;      /* printed floral cloth, kept */
 }
 
 int toon_build_cast(Actor **A_out, Actor **B_out)
@@ -97,6 +120,8 @@ int toon_build_cast(Actor **A_out, Actor **B_out)
     { const char *brk = getenv("WU_BRICK_TEST");
       if (brk && brk[0] && brk[0] != '0') brick_look(&james);
       if (brk && brk[0] == '2') brick_look(&wubu); }
+    { const char *dis = getenv("WU_DISGUISE_TEST");
+      if (dis && dis[0] && dis[0] != '0') disguise_look(&james); }
     /* RUST (justblox water-rust intake): the petrify sibling -- touch gone wrong.
        Flat rust-brown palette (mottling is a texture we do not have), plain cloth. */
     if (getenv("WU_RUST_TEST")) {
