@@ -687,7 +687,7 @@ film4: $(OBJS)
 # THE CACHE NEEDS A RULE. The header is derived from films/$(FILM).json by bin/filmc, but nothing rebuilt it, so adding a
 # field to ToonShot broke five films with "'ToonShot' has no member named 'crowd'" -- the renderer compiled against a stale
 # cache while the document carried the new key. A derived file without a dependency is a file that lies.
-bin/filmc: tools/filmc.c
+bin/filmc: tools/filmc.c tools/filmc_emit.c tools/filmc_json.c tools/filmc_words.c tools/filmc_shots.c tools/filmc_envelope.c tools/filmc_types.h tools/filmc_priv.h
 	$(CC) $(CFLAGS) -o bin/filmc tools/filmc.c tools/filmc_emit.c tools/filmc_json.c tools/filmc_words.c tools/filmc_shots.c tools/filmc_envelope.c -lm
 
 bin/script_check: tools/script_check.c
