@@ -1252,6 +1252,32 @@ fails; four years, no painted cow killed. No text beyond subtitles, no
 watermark. Out of lane (photoreal AI); the fake-eye paint is a texture-level
 gag only — noted, not queued.
 
+## CL. Don't step on the crack — @justblox12 `2127969075569848457` (2026-12-08, backlog)
+
+720×1280, 128.0 s. Nursery rhyme literalized: sidewalks carry glowing
+PURPLE cracks; stepping drops you into a vine/root cavern under the town
+with glowing mushrooms. Evidence beat: dropped cane + grey hat left at a
+bakery crack ("she lost…"); firefighter backstory (fire hose, the woman
+left behind, a drop). Years pass underground (trapped figures, counted
+step badges 11/3/5 as on-screen counters); firefighter leads the count
+back to the surface; girl waits on porch steps the whole time ("zero" →
+return); ending shock reaction. Devices: emissive ground-crack decals
+(footprint-trail family, purple state), underworld second-set (cavern
+relight of a wood-int set), step-count HUD badges. Signs: BAKERY,
+…ELEMENTARY. No watermark.
+
+## CM. We never stop running — @_robloxstories `2127859650175336536` (2026-12-08, backlog)
+
+720×1280, 93.1 s. Floating circular island in clouds around a central
+tower; a massive segmented orange wall runs the perimeter on cables;
+everyone runs the ring paths forever. Protagonist breaks off: tower base,
+hilltop overlook of wall+cables to a distant peak, rejoins crowd, tries to
+stop (arms spread, crowd streaming past), aerial reset = frame-1 island
+wide, ends happily running abreast with companions — loop structure, no
+resolution. Devices: ring-path crowd running (our crowd walk on a circle),
+matched-framing loop bookend (cf. §AU), wall+cable infrastructure wide.
+No watermark, no in-world signs.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
