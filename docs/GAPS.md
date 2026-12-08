@@ -1543,6 +1543,17 @@ walking. Yellow colour continuity carries every morph. Devices: escalation
 prop-morph across cuts, colour-continuity motif. VRChat-style render,
 out of lane; structure noted only. No watermark.
 
+## DK. Midnight playground horror — @styxscales `2129260762761965755` (2026-12-08, backlog)
+
+720×1280, 158.1 s. The post text advertises an agent pipeline, but the video
+itself is a narrated Roblox horror story: daytime town, mailman/church
+beats, night backyard encounter with a looming white-haired man, playground
+at 11:40 (caption + clock tower), midnight climax — black twisted
+tentacle-legs wrapping the blonde boy under the shelter, final scream
+close-up. Devices: clock-caption time pressure ("11:40" as a beat stamp),
+top-down pavement scatter shots. Filed as story; pipeline claims in the
+post text are not in the video. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
