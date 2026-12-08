@@ -907,7 +907,7 @@ Jealous queen pours expanding foam over rival (flashback insert), hospital
 rush, blame beat ("take responsibility"), twist reveal: victim self-repairs
 under the foam — stronger squishy energy. Watermarked (TrendStory.io badge).
 Out of lane (AI cartoon continuity); one structural note: the twist is
-staged as a mid392prop reveal (foam removal unfinished → she's repairing
+staged as a mid-prop reveal (foam removal unfinished → she's repairing
 herself) — reveal-by-incomplete-removal is a usable beat shape.
 
 ## BK. Three on a match (2D explainer — staging notes) — @jizelle_patriot `2126491569096397160` (2026-12-08, backlog)
@@ -921,6 +921,34 @@ glowing prop carrying every beat (rule → queue → close-up → POV → shot �
 consequence beat, (3) loop-ending on the rule restated. Stageable here:
 night trench set (classroom/woods kit), match glow = small emissive prop +
 point light, POV inserts = camera-in-prop framing. No watermark.
+
+## BL. I Was His Present — @hisytstory `2126693094540148864` (2026-12-08, backlog)
+
+720×1280, 84.2 s. AI 3D cartoon hunt story: narrator is literally offered as
+a wrapped birthday present (gift box with polka-dot ribbon insert beat);
+the friend in camo + party hat rejects it — "No… my own. Get you." — then
+hunts him: projectile (dart with pink tip, motion-blur insert), fall,
+tree climb, vines felt around, a net thrown down and tangled in the foliage
+(the trap fails on environment), climb down, run deeper, flag down a police
+officer (cliffhanger cut). No watermark (shirt logo only). Out-of-lane AI
+continuity, but beats transfer: present-box insert, tree-climb escape
+staging (vertical two-shot), net-vs-foliage trap failure — all stageable
+with prop + set pieces we have.
+
+## BM. Thanksgiving plus-one (doppelganger) — @justblox12 `2126798784525197705` (2026-12-08, backlog)
+
+720×1280, 107.6 s. Roblox horror: a tall pale entity invites itself every
+Thanksgiving, knows the family (notebook close-up of hands writing names),
+sneaks into the kitchen and impersonates — first Uncle Ray (two identical
+Rays in one frame, "same fillings"), then via Mom's apron. Detection beat:
+Grandma questions him; the tell is competence ("wasn't bad at washing a
+dish" — the fake is too helpful); reveal = entity in stained apron, head
+tilted, glowing eyes; ends mid-sentence cliffhanger (Part 1). No watermark.
+Strong transferables: (1) SAME ACTOR TWICE in frame (duplicate Ray) —
+buildable today: B with A's look-swap at a second mark; (2) impostor-tell
+staging (too-helpful action as the giveaway, detected by the elder);
+(3) apron prop-swap as the impersonation visual. The duplicate-actor
+two-shot is the queued build.
 
 ## O. Known gate state (2026-12-07)
 
