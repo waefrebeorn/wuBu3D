@@ -1589,6 +1589,16 @@ gingerbread heart "Für die beste Oma der Welt" — ends on sunglasses
 DM-"PS2" CTA card. Device: deadpan one-word-answer explainer dialogue over
 reaction close-ups. No watermark.
 
+## DP. Auto-grasp finger demos (Blender) — @blazeaddons `2127117657723793620`, @vtuberkaibou `2127749563888865450` (2026-12-08, residue)
+
+1920×1080, 29.8 s + 800×450, 11.5 s. AutoPose 2.5 and an unnamed Blender
+grasp addon pose individual fingers to object shape: elongated banana →
+wrap along curvature; cone → apex pinch; sphere → cup with thumb
+opposition; flat palm contact on a table. Wireframe bounding boxes visible
+around target props. Independent confirmation of our analytic cone-grasp
+class (toon_grasp): per-shape curl amounts, no interpenetration, close-up
+proof framing. No readable UI text. Filed as technique reference.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
