@@ -1611,6 +1611,25 @@ Mini 800M baseline. SmollerTTS: 2.81M params / 11.34 MB weights, browser-CPU
 inference demo. Next TTS candidates if the listen verdict reopens the
 choice: PiVo-1.4M (speed) and phonon-31m-en (quality).
 
+## DR. Bad prompt vs good prompt (Astra 6.2) — @0xCodder `2128922991576986012` (2026-12-08, residue)
+
+1080×1156, 22.0 s. Split-screen iteration proof: left column polished Sonic
+(clay→paint sculpt steps labeled: block in volumes, shape muzzle, taper
+quills, paint face/body), right column the rough-prompt twin — same poses,
+grey clay then lanky off-model run cycle vs chunky correct final run.
+Process-comparison format only. No watermark beyond tool header.
+
+## DS. Code-built viral Roblox (meta-tutorial) — @tryahdd `2128888374899396954` (2026-12-08, residue)
+
+640×360, 884.7 s. Screen-recorded case study of generating Roblox Shorts
+entirely by code (2231 frames built by code): identical animation scored
+25× fewer likes with different packaging; v4 pivot "built around places,
+not shots"; Claude critique loop fixing shocked-face spam, people flicker,
+blur, 50 hidden scripts; two measured story tests (burger town, eliminate-
+the-alien); lessons codified as ~75 solved problems with measured
+hits/flops. Process intel only — validates the places-first code-built
+pipeline; tutorial content itself not adopted.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
