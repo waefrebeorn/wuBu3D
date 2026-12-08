@@ -1646,6 +1646,43 @@ glowing orange star (dynamic warm point light on runner), snow particles,
 aurora finale wide. Technique reference only (fur/particles/emissive
 lighting); no text, no UI.
 
+## DV. Tech shorts batch — @fe_yukichi, @stefan_3d_ai, @vfxapprentice, @averyrunsai (2026-12-08, residue)
+
+- fe_yukichi `2122489950981779504` (658×946, 12.9 s): Blender viewport
+  turnaround of a chibi anime girl with bunny-ear headband (checker-sleeve
+  hoodie dress, "WHOP" chest logo) — six poses, eyes open/closed flip. Not
+  an animal rabbit despite the post text.
+- stefan_3d_ai `2125493150517268588` (1920×1080, 24.5 s): image-to-sculpt v3
+  proof sheet — snarling wolf head rebuilt in 8 stages against the 2D
+  reference with op counters (op 0 → 25961/32139 brush strokes; the 32,139
+  is operations, not bones). Clay-ball block-in to painted final.
+- vfxapprentice `2126014782830412001` (1920×1080, 35.4 s): real-time VFX
+  timing breakdown — spell intensity driven by curve-editor envelopes
+  (Anticipation rise → spike → plateau → cool-off fall), timeline phase
+  bars, telestration ovals. Reference for our puff/flame envelope curves.
+- averyrunsai `2129156903276089487` (1920×1080, 13.7 s): voxel teaser clip
+  titled AURA (black horned villain defeats white cube hero; red hero
+  arrives — "Dad / Myself!") — narrative trailer, not the oversaturation
+  essay its post text describes.
+
+## DW. Metadata-classified tech residue (post-text filed) — 2026-12-08
+
+Five items classified from post text + dimensions without frame perception
+(short tech demos; none is story backlog):
+
+- okapi_fukugyo `2122626196949311747` (1080\u00d71350, 20 s): list of 20 GitHub
+  repos to make Claude a pro motion studio (Japanese post).
+- assetlove `2124462395162869861` (1920\u00d71080, 22.5 s): Unity culling
+  performance sale clip (Japanese).
+- johannes_fetz `2127177978006118718` (320\u00d7240, metadata dur 0): Jo
+  Engine v2026.8 Sega Saturn release announcement.
+- happy_modeling `2127394990910610613` (680\u00d7414, metadata dur 0): Blender
+  SurfaceFlow addon clip (snap mesh to surface).
+- saccc_c `2128368640344164161` (1920\u00d71080, 13 s): code-to-video /
+  "Vibe Video" post (Chinese).
+
+With DV, the X-link intake ledger is fully drained (0 remaining).
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
