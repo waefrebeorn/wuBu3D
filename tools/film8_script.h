@@ -82,6 +82,7 @@ float sit_on;   /* ledge-seat root raise, actor-scale metres (0 = standing) */
     int   head_b;   /* 1 = head close-up frames actor B (canonical toon_shot.h tail append) */
     int   halo_on;  /* 1 = gold halo over the lead (toon_props) */
     int   cloth_on; /* 1 = cloth banner beside the lead (toon_props) */
+    int   footprint_on; /* persistent footprint trail (toon_props) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

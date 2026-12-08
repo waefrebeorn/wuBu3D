@@ -52,7 +52,8 @@
      ],
      "talker": 0,
      "expo": 0.48,
-     "mix": -15
+     "mix": -15,
+     "footprints": 1
     }
    ]
   },
@@ -204,7 +205,8 @@
      ],
      "talker": 0,
      "expo": 0.48,
-     "mix": -15
+     "mix": -15,
+     "footprints": 1
     }
    ]
   },
@@ -356,7 +358,8 @@
      ],
      "talker": 0,
      "expo": 0.48,
-     "mix": -15
+     "mix": -15,
+     "footprints": 1
     }
    ]
   },

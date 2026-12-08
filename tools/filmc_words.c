@@ -443,6 +443,7 @@ Film *film_load(const char *path)
                 q->talker = (int)j_num(sp, "talker", 0);
                 q->halo_on = (int)j_num(sp, "halo", 0);
                 q->cloth_on = (int)j_num(sp, "cloth", 0);
+                q->footprint_on = (int)j_num(sp, "footprints", 0);
                 /* {"post": 1|2|3} -- the lamp in the WOODS set. Not `lamp`: that key is the rail signal's three lenses. */
                 q->post = (int)j_num(sp, "post", 0);
                 /* {"key":[1,.86,.70]} -- THE KEY'S COLOUR, which FilmLight has carried since it was written and neither

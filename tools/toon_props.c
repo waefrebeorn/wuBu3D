@@ -203,7 +203,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
        stride-spaced past positions alternating L/R, count growing with steps at
        2/s. Pure function of t (no accumulated state -- the probe lesson).
        WU_FOOTPRINT_TEST stages it. */
-    if (getenv("WU_FOOTPRINT_TEST") && x->A) {
+    if ((getenv("WU_FOOTPRINT_TEST") || sh->footprint_on) && x->A) {
         static Mesh prn; static int prn_init = 0;
         const float sA = x->A->s;
         if (!prn_init) {
