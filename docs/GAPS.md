@@ -1466,6 +1466,17 @@ resets 0–0, subscribe end card. Devices: contained-miniature staging
 (shrunken cast inside a glass prop — shrink tech + transparent prop),
 scoreboard/phone inserts (screen family). No watermark.
 
+## DD. Ten thousand mattresses — @_robloxstories `2128850811686191364` (2026-12-08, backlog)
+
+720×1280, 120.5 s. Princess-and-the-Pea town: a 10,000-mattress tower,
+everyone exhausted (bus driver asleep at the wheel, shops empty — running
+sleep gag with Z symbols). Mayor decree from a stage, mattress #1 extreme
+close-up (blue, white stars, big "1"), frog mascot recurring on mattresses,
+MATTRESS CHECK clipboard insert inside the stack, workers lifting, boy with
+frog on shoulder reaches the canopy bed on top; years-later street, blonde
+neighbor wakes worried (loop ending). Devices: numbered-prop close-up,
+clipboard-checklist insert, seasonal aerial time-pass. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
