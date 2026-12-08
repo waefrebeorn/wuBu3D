@@ -1057,6 +1057,30 @@ gag-insert family; the quench-underwater shot is a camera-below-surface
 framing we do not yet stage (water plane + submerged cam is the §BO-adjacent
 underwater tech already built).
 
+## BV. Tung Tung pepper house (AI brainrot — out of lane) — @bueze006 `2126331133583380986` (2026-12-08, backlog)
+
+720×1280, 61.4 s. Surreal AI mashup: giant red pepper crocodile (fire-breath
+established on a lily pond), then a house tour inside a fleshy red pepper
+tunnel — the SAME hall across cuts progressively fills: empty → pink lotus
+petals → white milky floor → fully furnished Chinese living room (tea table,
+shelves, lanterns) while tiny Tung Tung walks it. Crocodile arrives in the
+doorway backlit; tea beat; green peashooter plant swallows Tung Tung (final
+gag, unresolved). Watermark "Creative DIY Brainrot" throughout. Out of lane;
+one transferable staging device: progressive set-dressing escalation across
+cuts to show time passing in one location (empty → scattered → furnished).
+
+## BW. Bailed killer / town silence (2D true-crime story) — @treyscalez `2126041304421323256` (2026-12-08, backlog)
+
+1080×1920, 102.0 s. Finished 2D cel narration (NOT a tutorial/demo despite
+the post text): heavyset attacker survives 21 court appearances on bail,
+burns a house, drinks at the bar next morning while the sheriff responds;
+street shooting into his red truck (woman bloodied in passenger seat),
+crowd forms a ring, "nobody calls" — sheriff's "Who fired?" unanswered;
+epilogue card "45 years later" with the armed crowd still gathered.
+Devices: release-repeat-cycle narration structure, crowd-as-chorus staging
+(ring formation aerial), epilogue time-jump card. Flat thick-outline style
+is adjacent to our look family. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
