@@ -68,9 +68,17 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     }
     if (!f || !lin) return;
     /* Decode to linear FIRST. shade_pass already wrote display-referred sRGB; applying ACES to that and encoding again is
-       double gamma on top of a tone curve. */
-    for (int p = 0; p < w * h * FP_CH; ++p)
-        lin[p] = post_srgb_decode((float)f->rgb[p] * (1.0f / POST_BYTE_MAX));
+       double gamma on top of a tone curve. LUT: the input is a BYTE, so the table is exact (same powf values,
+       computed once) where the per-byte powf cost 1.5M calls/frame at 540x960. */
+    {
+        static float lut[256]; static int lut_init = 0;
+        if (!lut_init) {
+            for (int i = 0; i < 256; ++i) lut[i] = post_srgb_decode((float)i * (1.0f / POST_BYTE_MAX));
+            lut_init = 1;
+        }
+        for (int p = 0; p < w * h * FP_CH; ++p)
+            lin[p] = lut[f->rgb[p]];
+    }
     if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * FP_CH);   /* probe: glow off */
 
     PostParams pp;

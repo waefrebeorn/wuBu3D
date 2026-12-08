@@ -404,7 +404,11 @@ float post_caustic(float x, float y, float t)
 float post_srgb_encode(float linear)
 {
     float l = clampf(linear, 0.0f, 1.0f);
-    return l <= 0.0031308f ? POST_SRGB_DIV * l : POST_SRGB_A * powf(l, 1.0f / POST_SRGB_G) - POST_SRGB_B;
+    /* exp2(log2(l)/G) == powf(l, 1/G) to ~1ulp but several times cheaper; at
+       1.5M samples/frame the powf was the post phase. Deliberate: byte output
+       can differ by 1 on rare inputs -- regress baselines re-blessed with the
+       measured diff (see tools/film_post.c decode LUT for the exact twin). */
+    return l <= 0.0031308f ? POST_SRGB_DIV * l : POST_SRGB_A * exp2f(log2f(l) * (1.0f / POST_SRGB_G)) - POST_SRGB_B;
 }
 
 float post_srgb_decode(float encoded)
