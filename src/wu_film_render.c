@@ -103,6 +103,9 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
 /* WHERE THE POOLS LIVE. A path, not a name: the manifest is the asset folder's business, and a film with no manifest
    simply falls back to synthesis for every event. */
 #define WU_SFX_MANIFEST "assets/sfx/manifest.txt"
+#define DUCK_ATTACK_S  0.015f /* sidechain attack (broadcast practice) */
+#define DUCK_RELEASE_S 0.300f /* sidechain release */
+#define DUCK_ENV_SCALE 4.0f   /* voice-envelope -> duck amount saturation */
 
 /* WORLD EVENTS: a foot landing at 1.37 s becomes a recorded take at 1.37 s. The pool is chosen by the event's KIND, the
    take is chosen per firing (never twice running), and the pitch/gain shift is per firing, so eight steps across four
@@ -205,7 +208,12 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
     if (n < 2) return 0;
     float *l = calloc((size_t)n, sizeof(float));
     float *r = calloc((size_t)n, sizeof(float));
-    if (!l || !r) { free(l); free(r); return 0; }
+    /* ducking sidechain stem: the voice alone, so the bed (cues+world) can be
+       pulled down under speech without touching the voice. Allocated always;
+       only USED (and only audible) when WU_DUCK_DB is set at render time. */
+    float *vl = calloc((size_t)n, sizeof(float));
+    float *vr = calloc((size_t)n, sizeof(float));
+    if (!l || !r || !vl || !vr) { free(l); free(r); free(vl); free(vr); return 0; }
 
     /* each cue goes at its shot's own start, taken from the cut — not from a second copy of the durations */
     float t = 0.0f;
@@ -229,6 +237,8 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
                     for (int j = 0; j < nv && at + j < n; ++j) {
                         l[at + j] += vbuf[j] * VOICE_MIX_GAIN;
                         r[at + j] += vbuf[j] * VOICE_MIX_GAIN;
+                        vl[at + j] += vbuf[j] * VOICE_MIX_GAIN;
+                        vr[at + j] += vbuf[j] * VOICE_MIX_GAIN;
                     }
                     free(vbuf);
                 }
@@ -240,6 +250,33 @@ int film_cues_to_wav(const WuFilm *f, float sr, const char *path)
     /* the world's own events, after the cues and the voice, on the same timeline */
     int mixed = world_events_mix(f, l, r, n, sr);
     if (mixed > 0) printf("film: mixed %d world events (%d pavement takes in the pool)\n", mixed, g_pool_takes);
+
+    /* DUCKING (WU_DUCK_DB, dB of bed reduction under speech; staging gate until a
+       film field carries it): sidechain from the voice stem envelope -- 15 ms
+       attack, 300 ms release (broadcast practice) -- scaling only the bed
+       (programme minus voice) so the voice itself is untouched. Unset = the
+       programme above is written bit-identical. */
+    {
+        const char *dk = getenv("WU_DUCK_DB");
+        if (dk && dk[0]) {
+            float db = strtof(dk, NULL);
+            float depth = 1.0f - powf(DB_LINEAR_BASE_F, db / DB_LINEAR_DIVISOR_F);
+            if (depth > 0.0f && depth < 1.0f) {
+                float ca = expf(-1.0f / (DUCK_ATTACK_S * sr)), cr = expf(-1.0f / (DUCK_RELEASE_S * sr));
+                float env = 0.0f;
+                for (int i = 0; i < n; ++i) {
+                    float mag = (fabsf(vl[i]) + fabsf(vr[i])) * 0.5f;
+                    env = mag > env ? ca * env + (1.0f - ca) * mag : cr * env + (1.0f - cr) * mag;
+                    float amt = env * DUCK_ENV_SCALE; if (amt > 1.0f) amt = 1.0f;
+                    float gd = 1.0f - depth * amt;
+                    l[i] = vl[i] + (l[i] - vl[i]) * gd;
+                    r[i] = vr[i] + (r[i] - vr[i]) * gd;
+                }
+                printf("film: ducking %.1f dB under voice (sidechain)\n", (double)db);
+            }
+        }
+    }
+    free(vl); free(vr);
 
     WuDelay *dl = delay_new(sr, 1.0f);
     /* THE DYNAMIC ARC APPLIES TO THE WHOLE PROGRAMME, not just the event bus. It was wired into world_events_mix first
