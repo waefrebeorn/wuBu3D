@@ -492,27 +492,21 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 #define SHADE_TILE 64   /* shade tile edge (WuBuTiling) */
 typedef struct { unsigned key; int idx; } ShadeTileKey;
 static int shade_tile_cmp(const void *a, const void *b)
-{
-    unsigned ka = ((const ShadeTileKey *)a)->key, kb = ((const ShadeTileKey *)b)->key;
-    return (ka > kb) - (ka < kb);
-}
+{ unsigned ka = ((const ShadeTileKey *)a)->key, kb = ((const ShadeTileKey *)b)->key; return (ka > kb) - (ka < kb); }
 static unsigned shade_morton(int x, int y)
 {
     unsigned r = 0;
-    for (int i = 0; i < SHADE_MORTON_BITS; ++i) {
-        r |= (unsigned)((x >> i) & 1) << (i + i);
-        r |= (unsigned)((y >> i) & 1) << (i + i + 1);
-    }
+    for (int i = 0; i < SHADE_MORTON_BITS; ++i)
+        r |= (unsigned)((x >> i) & 1) << (i + i) | (unsigned)((y >> i) & 1) << (i + i + 1);
     return r;
 }
 
 void shade_pass(Frame *f, Cam *cam)
 {
     const int y_lo = band_y0(f), y_hi = band_y1(f);
-    /* WUBU TILING (github.com/waefrebeorn/WuBuTiling): the frame is cut into
-       64x64 tiles visited in Z (Morton) order, so consecutive tiles are close in
-       BOTH axes and a tile's G-buffer/shadow working set stays resident while it
-       is shaded. Per-pixel shading is independent, so output is bit-identical. */
+    /* WUBU TILING (github.com/waefrebeorn/WuBuTiling): 64x64 tiles in Z (Morton)
+       order keep a tile's G-buffer/shadow working set resident; per-pixel shading
+       is independent, so output is bit-identical. */
     /* SHADE_TILE is a #define at file scope */
     const int txs = (f->w + SHADE_TILE - 1) / SHADE_TILE;
     const int tys = (y_hi - y_lo + SHADE_TILE - 1) / SHADE_TILE;
@@ -521,8 +515,7 @@ void shade_pass(Frame *f, Cam *cam)
     int tix = 0;
     for (int ty = 0; ty < tys; ++ty)
         for (int tx = 0; tx < txs; ++tx) {
-            tiles[tix].key = shade_morton(tx, ty);
-            tiles[tix].idx = tix;
+            tiles[tix].key = shade_morton(tx, ty); tiles[tix].idx = tix;
             tix++;
         }
     if (nt > 1) qsort(tiles, (size_t)nt, sizeof(ShadeTileKey), shade_tile_cmp);
