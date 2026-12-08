@@ -131,12 +131,15 @@ int toon_build_cast(Actor **A_out, Actor **B_out)
         james.hair[0] = 96; james.hair[1] = 58; james.hair[2] = 34;
         james.pattern = 0;
     }
+    /* DUPLICATE (doppelganger intake): B wears A's exact look at A's scale and blink phase -- the same person twice. */
+    int dup = 0;
+    { const char *du = getenv("WU_DUP_TEST"); if (du && du[0] && du[0] != '0') { wubu = james; dup = 1; } }
     Actor *A = toon_actor_new(&james, 1.0f);
-    Actor *B = toon_actor_new(&wubu, 1.06f);
+    Actor *B = toon_actor_new(&wubu, dup ? 1.0f : 1.06f);
     /* PHASE, NOT A SHARED CLOCK. Two characters blinking on the same frame read as one mechanism; 1.7 s apart they read as two
        people. A is the film's lead and blinks on the beat the audience is already watching. */
     if (A) A->blink_phase = 0.0f;
-    if (B) B->blink_phase = 1.70f;
+    if (B) B->blink_phase = dup ? 0.0f : 1.70f;
     if (!A || !B) return 0;
     *A_out = A; *B_out = B;
     return 1;
