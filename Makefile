@@ -37,11 +37,15 @@ PIC_OBJS = $(patsubst src/%.c,$(PICOBJ)/%.o,$(PIC_SRC)) $(PICOBJ)/wua_engine.o $
 
 $(PICOBJ)/%.o: src/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -fPIC -Isrc -I$(WUA)/src -c $< -o $@
+	$(CC) $(CFLAGS) -fPIC -Isrc -I$(WUA)/src -MMD -MP -c $< -o $@
 
 $(PICOBJ)/%.o: wua/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -fPIC -Isrc -Iwua -I$(WUA)/src -c $< -o $@
+	$(CC) $(CFLAGS) -fPIC -Isrc -Iwua -I$(WUA)/src -MMD -MP -c $< -o $@
+
+# PIC objects need the same generated header deps as the main build: without them a stale PIC object
+# compiled against an old struct layout links cleanly and crashes at runtime (abi_gate segfault, 2026-12-08).
+-include $(PIC_OBJS:.o=.d) $(PIC_WUA_OBJS:.o=.d)
 
 # Wua ships prebuilt objects that were compiled without -fPIC, and a non-relocatable object cannot go into a shared
 # object (R_X86_64_PC32 against stdout). Same sources, recompiled PIC — six files, and the alternative was to drop
