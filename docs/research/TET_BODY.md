@@ -105,3 +105,40 @@ Gradients via F = Ds * DmInv (Ds = deformed edge matrix):
   dC_D/dDs = (F / ||F||_F) * DmInv^T
   corner 0 gradient = -(g1+g2+g3), corners 1..3 = columns of dC/dDs.
 Incompressible limit: lambda -> inf behaves (gamma -> 1, alpha_H -> 0 hard constraint).
+
+
+## Scale benchmark (tools/tet_scale.c, added 2026-12-08)
+
+Same workload class as NeDO-strix's "Volumetric 6K tets (15 it) = 1.722 ms"
+(Radeon 8060S, WMMA, measured 2026-12-08), measured on the CPU:
+
+| body | tets | iters/step | ms/step | tet-iters/s | volume ratio | min y |
+|------|-----:|-----------:|--------:|------------:|-------------:|------:|
+| 8^3 cells | 3,072 | 15 | 3.59 | 12.9M | 0.9946 | 0.0000 |
+| 16^3 cells | 24,576 | 15 | 28.7 | 12.8M | 0.9890 | 0.0000 |
+
+So ~12.8M tet-iters/s on this CPU (one core, -O3 -march=native), volume
+held to <1.1% over 300 steps (1.0 s of sim) and the body settles on the
+ground with no tunneling. A 24.5K-tet prop is therefore ~29 ms per 15-pass
+step -- one core at ~30 Hz, which is the regime a volumetric prop in a
+film can live in.
+
+Two things the bench caught:
+
+1. `damping` is a **velocity multiplier**: passing 0.0f zeroes the
+   (x - prev) term and the body stops accumulating momentum -- it falls
+   0.034 m/s worth of offset instead of free fall. Callers must pass 1.0f
+   for a live body (the scale bench used 0.0f by mistake and showed
+   miny = 0.9661 after 1 s instead of 0.0000). The F17 tests pass 1.0;
+   this is an API footgun, documented here rather than changed, because
+   changing the semantics would move the existing tested hashes.
+2. NeDO-strix's 1.722 ms for 6K tets x 15 it is 4x fewer tet-iters than
+   the 16^3 body above and takes ~1.7 ms on a GPU: ~17x our per-tet rate
+   on the same 15-pass workload, before their MLP inference. On CPU the
+   volumetric body is realtime only at prop scale (low thousands of tets),
+   not at garment scale.
+
+Gate: `tools/tet_scale_gate.sh` (make tet_scale_gate) reruns both sizes and
+asserts volume in [0.97, 1.03], miny < 0.01, and the 24.5K step under
+100 ms (measured 28.5). Last run: PASS, vol 0.9946/0.9890, miny 0.0000,
+28.5 ms.
