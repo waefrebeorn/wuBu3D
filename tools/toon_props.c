@@ -26,6 +26,20 @@
 #define POSTER_Y       0.90f   /* poster centre height above the actor origin */
 #define PROPS_DOG_FWD        0.55f /* dog standing placement ahead of the actor (both branches must agree) */
 #define PROPS_DOG_CARRY_FWD  0.52f /* dog carry placement ahead of the actor */
+#define RING_PERIOD 4.0f     /* scream cycle (matches toon_actor_shrink_scale) */
+#define RING_SPAN 0.6f       /* ring visible seconds; R0/R1 ring radii (m x scale) */
+#define RING_R0 0.10f
+#define RING_R1 0.85f
+#define RING_OFF 0.12f       /* ring centre ahead of the mouth */
+#define RING_BALL 0.045f     /* bead radius; RING_FADE bead shrink over expansion */
+#define RING_FADE 0.7f
+#define RING_N 14            /* beads in the ring */
+#define RING_TAU 6.28318f    /* full turn */
+#define RING_MOUTH_FWD 0.24f /* mouth ahead of cast origin (x cast scale) */
+#define RING_MOUTH_Y 1.40f   /* mouth height (x cast scale) */
+#define RING_SEG_A 6         /* bead sphere segments */
+#define RING_SEG_B 5
+#define RING_COL 245         /* bead white */
 #define CLOTH_COLS 10
 #define CLOTH_ROWS 7
 #define CLOTH_CELL 0.18f
@@ -320,6 +334,26 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                            mouth.y + cyc * 0.30f + 0.05f * sinf(t * 2.0f + (float)i),
                            mouth.z + fd.z * (0.04f + cyc * 0.75f) + sd.z * sinf(t * 3.1f + (float)i * 2.1f) * 0.035f * cyc);
                 draw_mesh_deferred(x->f, &x->c, &pm, m4_trs(pp, 0.0f, r), 0);
+            }
+        }
+    }
+    /* SCREAM RING (GAPS BA): expanding white ring from A's mouth on the shrink
+       cycle (toon_actor_shrink_scale shares the 4 s clock). Env WU_SHRINK_TEST. */
+    if (getenv("WU_SHRINK_TEST") && x->A) {
+        float rp = fmodf(t, RING_PERIOD); if (rp < 0.0f) rp += RING_PERIOD;
+        if (rp < RING_SPAN) {
+            static Mesh rm;
+            static int rm_init = 0;
+            if (!rm_init) { mesh_init(&rm); mk_sphere(&rm, v3(0, 0, 0), 1.0f, RING_SEG_A, RING_SEG_B, RING_COL, RING_COL, RING_COL); rm_init = 1; }
+            const float sA = x->A->s;
+            const V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw)), sd = v3(fd.z, 0.0f, -fd.x);
+            const V3 mouth = v3(x->pa.x + fd.x * RING_MOUTH_FWD * sA, x->pa.y + RING_MOUTH_Y * sA, x->pa.z + fd.z * RING_MOUTH_FWD * sA);
+            const float grow = rp / RING_SPAN, rad = (RING_R0 + grow * (RING_R1 - RING_R0)) * sA;
+            const float sz = RING_BALL * (1.0f - grow * RING_FADE) * sA, aa = RING_TAU / (float)RING_N;
+            const V3 ctr = vadd(mouth, vmul(fd, RING_OFF * sA));
+            for (int i = 0; i < RING_N; ++i) {
+                const float a = (float)i * aa;
+                draw_mesh_deferred(x->f, &x->c, &rm, m4_trs(vadd(ctr, vadd(vmul(sd, cosf(a) * rad), vmul(v3(0, 1, 0), sinf(a) * rad))), 0.0f, sz), 0);
             }
         }
     }

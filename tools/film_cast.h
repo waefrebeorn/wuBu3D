@@ -139,6 +139,7 @@ void  cast_apply_pose(FilmCast *c);
 /* Draw the posed body at a world position and a yaw about y. The mesh is authored around the origin, so
    this is what puts two characters in one room without rebuilding either of them. */
 int   cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw);
+int   cast_draw_at_s(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw, float dscale);
 
 /* Translate the authored body by a delta. The film builds its body AT the spot the shot composed around, so the
    buffer the shadow pass reads is already in world space; a gait that moves the body is therefore a shift and not a

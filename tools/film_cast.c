@@ -300,14 +300,19 @@ float cast_hand_lift(const FilmCast *c)
    bigger periodic move laid ON TOP of whatever pose the shot asked for -- the speaker swings an arm and turns his head,
    the listener does a fraction of it -- and it is re-applied after the pose so it composes with it instead of replacing
    it. Amplitude is per actor: the man talking moves, the man listening mostly holds. */
-int cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw)
+int cast_draw_at_s(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw, float dscale)
 {
     if (!c || !f || !cam) return 0;
     /* m4_trs, not a hand-rolled rotation: its basis is (m[2] = +s, m[8] = -s) and a hand-written
        (m[2] = -s, m[8] = +s) is the INVERSE rotation — the body turned one way and anything placed by the
        same arithmetic turned the other, which is how a mouth ends up inside the head. */
-    draw_mesh_deferred(f, cam, &c->posed, m4_trs(pos, yaw, 1.0f), 0);
+    draw_mesh_deferred(f, cam, &c->posed, m4_trs(pos, yaw, dscale), 0);
     return c->posed.n;
+}
+
+int cast_draw_at(FilmCast *c, Frame *f, Cam *cam, V3 pos, float yaw)
+{
+    return cast_draw_at_s(c, f, cam, pos, yaw, 1.0f);
 }
 
 float cast_scale(const FilmCast *c) { return c ? c->scale : 0.0f; }

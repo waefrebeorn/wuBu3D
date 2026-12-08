@@ -1,4 +1,8 @@
 /* toon_actor — see toon_actor.h for why this is its own translation unit. */
+#define SHRINK_PERIOD 4.0f  /* scream cycle seconds */
+#define SHRINK_T0 0.4f        /* shrink starts (s into cycle) */
+#define SHRINK_T1 0.7f        /* shrink complete */
+#define SHRINK_MIN 0.25f      /* victim scale after the scream (the 1/4 bubble) */
 #include "../src/wu_render.h"
 #include "../src/wu_math.h"
 #include "../src/wu_mesh.h"
@@ -267,13 +271,13 @@ static float blink_at(float t, float phase)
     return (1.0f - x) / 0.45f;
 }
 
-void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
+void toon_actor_draw_s(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open, float dscale)
 {
     if (getenv("WU_ENVDBG") && open > 0.02f) fprintf(stderr, "env %.3f t %.2f\n", (double)open, (double)a->now);
-    cast_draw_at(a->c, fr, cam, pos, yaw);
+    cast_draw_at_s(a->c, fr, cam, pos, yaw, dscale);
     /* THE SWING, and the proof that a limb can move at all: a slow counter-phase sway about each shoulder. */
     {
-        M4 base = m4_trs(pos, yaw, a->s);
+        M4 base = m4_trs(pos, yaw, a->s * dscale);
         /* THE GESTURE. `open` is the speech envelope the mouth already rides, so the arm lifts with the voice and falls
            with it: 0.22 rad of breathing at rest, up to ~0.77 rad forward on a stressed syllable. One parameter, the
            same clock, no new state - and it is a pure function of the frame index like everything else here. */
@@ -431,6 +435,27 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
 
 /* LOOK AT SOMETHING. Adds to whatever the pose already did to the head rather than replacing it, because the pose's head
    turn is the character's attitude and this is only where his attention is. Clamped by the caller: a head cannot swivel. */
+void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open)
+{
+    toon_actor_draw_s(a, fr, cam, pos, yaw, open, 1.0f);
+}
+
+/* SCREAM-SHRINK staging scale (GAPS BA, justblox scream-shrinks intake):
+   env WU_SHRINK_TEST=1. Pure function of t: 4 s cycle, victim scale falls
+   1 -> 0.25 over phase 0.4..0.7 s (the scream lands), held tiny to cycle end. */
+float toon_actor_shrink_scale(float t)
+{
+    const char *e = getenv("WU_SHRINK_TEST");
+    if (!e || !e[0] || e[0] == '0') return 1.0f;
+    float p = fmodf(t, SHRINK_PERIOD);
+    if (p < 0.0f) p += SHRINK_PERIOD;
+    if (p < SHRINK_T0) return 1.0f;
+    if (p > SHRINK_T1) return SHRINK_MIN;
+    const float u = (p - SHRINK_T0) / (SHRINK_T1 - SHRINK_T0);
+    const float s = u < 0.5f ? 2.0f * u * u : 1.0f - 2.0f * (1.0f - u) * (1.0f - u);
+    return 1.0f + s * (SHRINK_MIN - 1.0f);
+}
+
 void toon_actor_look(Actor *a, float add_yaw, float add_pitch)
 {
     if (!a || a->head < 0) return;

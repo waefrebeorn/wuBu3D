@@ -65,6 +65,8 @@ float toon_actor_gait_drop(const Actor *a);
 int   toon_actor_gait_on(const Actor *a);
 /* Draw the body, then the mouth in the same world transform. */
 void   toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open);
+void   toon_actor_draw_s(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float open, float dscale);
+float  toon_actor_shrink_scale(float t);   /* WU_SHRINK_TEST scream-shrink staging (1.0 when off) */
 /* Two actors in one shot look at each other: 55% of the angle, clamped to 31 degrees, only inside 92 degrees of
    where each body already faces. */
 void   toon_look_pair(Actor *a, V3 pa, float ayaw, Actor *b, V3 pb, float byaw);

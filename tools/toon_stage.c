@@ -291,7 +291,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         }
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->A, x->f, &x->c, x->pa, x->ayaw, x->envA);
         toon_actor_outline(x->f, &x->c, x->A, x->pa, x->ayaw, x->INK_W);
-        if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->B, x->f, &x->c, x->pb, x->byaw, x->envB);
+        if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw_s(x->B, x->f, &x->c, x->pb, x->byaw, x->envB, toon_actor_shrink_scale(t));
         toon_actor_outline(x->f, &x->c, x->B, x->pb, x->byaw, x->INK_W);
         toon_stage_props_post(x, sh, t);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
