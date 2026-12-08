@@ -1,5 +1,12 @@
 # NeDO remainder — shattering, stitching, cloth–cloth, random-init
 
+STATUS (2026-12-08, corrected after header audit): stitching, cloth-cloth
+contact and shattering are BUILT + tested in src/wu_cloth.{h,c} +
+wu_tests_cloth_3.c (see GAPS \u00a7AZ table); random-init robustness was
+verified inline (scrambled sheet recovers). The design derivations below
+are kept as the record of how they were built. The one unbuilt form left
+is F17-proper volumetric tetrahedra (surface volume preservation only).
+
 Design derivation for the four queued §AZ builds (wu_cloth energy-term
 mechanics — plasticity/tearing/truncation/volume — already landed and
 tested in `src/wu_tests_cloth_3.c`).
