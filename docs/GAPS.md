@@ -1397,6 +1397,29 @@ words sampled); filed as a form note only — repeated-keyword caption
 rhythm over a montage of grief beats. No watermark, no legible in-world
 signs.
 
+## CX. The Long Dark — @_robloxstories `2128573232357810350` (2026-12-08, backlog)
+
+720×1280, 106.0 s. Sun/moon town after an eclipse: daylight lasts minutes,
+sun gone a year. Grey stone people stand motionless in market/street/plaza
+throughout (the petrified population — our petrify look stages this
+directly); sun/moon pictorial system on clock dial, bunting, rugs, framed
+art. Second half narrows to a family: seated white-haired woman holding a
+box in the same chair across cuts, plaid man handing the blue boy envelopes
+at a kindergarten-referenced table. Devices: stone-people staging (built),
+eclipse-over-tower wide, fixed-anchor seated figure across cuts. No
+watermark, no legible shop signs.
+
+## CY. Everyone has an Iron Man suit — @_robloxstories `2128600159789425017` (2026-12-08, backlog)
+
+720×1280, 175.9 s. School where powered suits are standard kit; FINAL SUIT
+EXAM today. Rule-sign insert (1. Scan ONE element / 2. ONE element per
+suit / 3. No flying indoors!), cafeteria menu board (TODAY'S LUNCH…),
+UPGRADE SUCCESSFUL popup, PRINCIPAL lanyard badge, MARK 0 HUD ability list
+(FIRE/WATER/EARTH/LIGHTNING — UNLOCKED), earth boy lifts the whole rock
+mountain and drops it on the school, rusty zero suit transforms to cosmic
+purple/gold. Devices: rules-sign and menu-board inserts (gag family), HUD
+ability panel (screen family), banner text. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
