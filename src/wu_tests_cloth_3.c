@@ -58,17 +58,28 @@ void wu_test_cloth_3(void)
     /* NeDO-transferable mechanics (Zhou et al. 2026): plasticity, tearing,
        penetration truncation, volume preservation -- each opt-in, legacy off. */
     {
-        /* ground truncation: a falling sheet never crosses the plane */
-        Cloth g;
-        cloth_init(&g, 5, 5, 0.4f);
-        g.ground_on = 1; g.ground_y = 0.0f;
-        for (int i = 0; i < g.n; ++i) g.p[i].x.y += 1.0f;
-        g.p[0].prev = g.p[0].x;
-        for (int s = 0; s < 120; ++s) cloth_step(&g, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 4);
-        float mn = 1e9f;
-        for (int i = 0; i < g.n; ++i) if (g.p[i].x.y < mn) mn = g.p[i].x.y;
-        CHECK(mn >= -1e-6f, "cloth+NeDO: truncation holds the sheet on the plane -> min y %.4f", mn);
-        cloth_free(&g);
+        /* ground truncation: a falling sheet rests ON the plane (never crosses, never floats or
+           explodes) -- AND the ground_off control on the identical sheet must fall THROUGH the
+           plane, so the gate can fail if gravity, the fall, or the truncation itself is broken
+           (the old version only asserted "did not cross 0", which a sheet that never fell also
+           satisfied -- the suite printed min y 53.16 for a sheet that starts at y=1.0). */
+        Cloth gc, cc;
+        cloth_init(&gc, 5, 5, 0.4f); gc.ground_on = 1; gc.ground_y = 0.0f;
+        for (int i = 0; i < gc.n; ++i) gc.p[i].x.y += 1.0f;
+        for (int i = 0; i < gc.n; ++i) gc.p[i].prev = gc.p[i].x;   /* drop from rest, not from a spurious 1 m velocity */
+        for (int s = 0; s < 120; ++s) cloth_step(&gc, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 4);
+        float mn = 1e9f, mx = -1e9f;
+        for (int i = 0; i < gc.n; ++i) { if (gc.p[i].x.y < mn) mn = gc.p[i].x.y; if (gc.p[i].x.y > mx) mx = gc.p[i].x.y; }
+        cloth_init(&cc, 5, 5, 0.4f); cc.ground_on = 0; cc.ground_y = 0.0f;
+        for (int i = 0; i < cc.n; ++i) cc.p[i].x.y += 1.0f;
+        for (int i = 0; i < cc.n; ++i) cc.p[i].prev = cc.p[i].x;   /* same: drop from rest */
+        for (int s = 0; s < 120; ++s) cloth_step(&cc, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 4);
+        float cmn = 1e9f;
+        for (int i = 0; i < cc.n; ++i) if (cc.p[i].x.y < cmn) cmn = cc.p[i].x.y;
+        CHECK(mn >= -1e-4f && mn <= 0.01f && mx <= 0.01f,
+              "cloth+NeDO: truncation holds the sheet ON the plane -> min %.4f max %.4f (expect ~0/0)", mn, mx);
+        CHECK(cmn < -0.5f, "cloth+NeDO: ground_off control falls through the plane -> min %.4f (expect < -0.5)", cmn);
+        cloth_free(&gc); cloth_free(&cc);
 
         /* plasticity: an overstretched link keeps a longer rest (permanent set) */
         Cloth pl;

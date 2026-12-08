@@ -63,7 +63,7 @@ src/wu_tests_caption_2_b.c 115
 src/wu_tests_caption_2_tail.c 61
 src/wu_tests_caption_track_27.c 15
 src/wu_tests_cast_28.c 51
-src/wu_tests_cloth_3.c 160
+src/wu_tests_cloth_3.c 173
 src/wu_tests_colour_23.c 38
 src/wu_tests_curve_11.c 60
 src/wu_tests_cut_20.c 40

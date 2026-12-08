@@ -770,6 +770,16 @@ Banner staging (`WU_CLOTH_TEST`) still uses defaults. Tet bodies landed
 2026-12-08 (`wu_tet` + `wu_tests_tet` + `tet_gate` + `tet_probe` vision:
 solid settled cube, vol ratio 0.989); film staging of tet props not yet wired.
 
+**Truncation test corrected 2026-12-08.** The first ground-truncation check
+added `+1.0` to every point's `y` but never reset `prev`, so the sheet started
+with a spurious ~1 m/s upward velocity and EXPLODED to y~53 instead of falling.
+The old weak assertion (`min y >= -1e-6`) passed vacuously because the sheet
+never crossed the plane -- it flew up. The test now drops from rest
+(`prev = x` after the offset) and asserts BOTH the on-case rests on the plane
+(min=max=0.0000) and a `ground_off` control on the identical sheet falls through
+(min -12.7851). A gate that a non-falling sheet would satisfy is not a gate.
+
+
 ## BA. Scream shrinks — @justblox12 `2126553960479928348` (2026-12-08, backlog)
 
 720×1280, 105.8 s. Rule shown by cause-effect cuts: a scream shrinks its
