@@ -8,6 +8,7 @@
    The frame is the analytic corner from wu_tests_ao_30.c — floor plus wall, ray-cast, no rasteriser — so the
    cost measured is the pass and not the renderer. 720x540 = 388,800 px, min of three CPU-time runs.
 */
+#include "wu_f16.h"
 #include "wu_ao.h"
 #include <stdio.h>
 #include <time.h>
@@ -45,11 +46,11 @@ static void build_corner(Frame *f, Cam *cam, float wall_x)
             if (hit) {
                 f->zb[i] = vdot(vsub(p, cam->eye), cam->fwd);
                 f->gwp[i * AO_CH] = p.x; f->gwp[i * AO_CH + 1] = p.y; f->gwp[i * AO_CH + 2] = p.z;
-                f->gnrm[i * AO_CH] = n.x; f->gnrm[i * AO_CH + 1] = n.y; f->gnrm[i * AO_CH + 2] = n.z;
+                f->gnrm[i * AO_CH] = wu_f16_encode(n.x); f->gnrm[i * AO_CH + 1] = wu_f16_encode(n.y); f->gnrm[i * AO_CH + 2] = wu_f16_encode(n.z);
             } else {
                 f->zb[i] = 1e30f;
                 f->gwp[i * AO_CH] = f->gwp[i * AO_CH + 1] = f->gwp[i * AO_CH + 2] = 0.0f;
-                f->gnrm[i * AO_CH] = 0; f->gnrm[i * AO_CH + 1] = 0; f->gnrm[i * AO_CH + 2] = 1;
+                f->gnrm[i * AO_CH] = 0; f->gnrm[i * AO_CH + 1] = 0; f->gnrm[i * AO_CH + 2] = 0x3C00;
             }
         }
 }

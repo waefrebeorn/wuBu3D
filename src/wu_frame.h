@@ -71,7 +71,7 @@ typedef struct Frame {
     float *hdr;
     /* deferred G-buffer: albedo, normal, world position. Only allocated when deferred is on. */
     uint8_t *alb;
-    float *gnrm;
+    uint16_t *gnrm;     /* f16 cells (wu_f16.h): half the shade-pass traffic */
     float *gwp;
     /* Emissive: what the surface gives off by itself, in linear floats per pixel. Not part of albedo because
        albedo is multiplied by light and this must not be — a lit sign reads black at night, and a self-lit sign

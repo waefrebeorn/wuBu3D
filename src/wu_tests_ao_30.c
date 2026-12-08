@@ -13,6 +13,7 @@
    above the floor). Measured means in four distance bands have to sit on that line, the open plane has to be
    exactly 1.000 (not "close"), and the rasterised scene has to show the same darkening on real geometry.
 */
+#include "wu_f16.h"
 #include "wu_tests.h"
 #include <time.h>
 
@@ -52,11 +53,11 @@ static void ao_build_corner(Frame *f, Cam *cam, float wall_x)
             if (hit) {
                 f->zb[i] = vdot(vsub(p, cam->eye), cam->fwd);
                 f->gwp[i * 3] = p.x; f->gwp[i * 3 + 1] = p.y; f->gwp[i * 3 + 2] = p.z;
-                f->gnrm[i * 3] = n.x; f->gnrm[i * 3 + 1] = n.y; f->gnrm[i * 3 + 2] = n.z;
+                f->gnrm[i * 3] = wu_f16_encode(n.x); f->gnrm[i * 3 + 1] = wu_f16_encode(n.y); f->gnrm[i * 3 + 2] = wu_f16_encode(n.z);
             } else {
                 f->zb[i] = 1e30f;
                 f->gwp[i * 3] = f->gwp[i * 3 + 1] = f->gwp[i * 3 + 2] = 0.0f;
-                f->gnrm[i * 3] = 0; f->gnrm[i * 3 + 1] = 0; f->gnrm[i * 3 + 2] = 1;
+                f->gnrm[i * 3] = 0; f->gnrm[i * 3 + 1] = 0; f->gnrm[i * 3 + 2] = 0x3C00;
             }
         }
     }
@@ -74,7 +75,7 @@ static int ao_window(const Frame *f, const Cam *cam, const AoParams *p, int wall
         for (int x = 0; x < w; ++x) {
             int i = y * w + x;
             if (!(f->zb[i] < AO_TEST_FAR)) continue;
-            int is_wall = f->gnrm[i * 3] < -0.5f;
+            int is_wall = wu_f16_decode(f->gnrm[i * 3]) < -0.5f;
             if (is_wall != wall_pixels) continue;
             if (f->gwp[i * 3 + 2] < zmin) continue;   /* the occluder has to be inside the frame to be stored */
             float d = wall_pixels ? f->gwp[i * 3 + 1] : -f->gwp[i * 3];
@@ -230,7 +231,7 @@ void wu_test_ao_30(void)
                 for (int x = 0; x < 160; ++x) {
                     int i = y * 160 + x;
                     if (!(s.zb[i] < AO_TEST_FAR)) continue;
-                    if (s.gnrm[i * 3 + 1] < 0.9f) continue;              /* floor only */
+                    if (wu_f16_decode(s.gnrm[i * 3 + 1]) < 0.9f) continue;              /* floor only */
                     float px = s.gwp[i * 3], pz = s.gwp[i * 3 + 2];
                     if (fabsf(pz + 2.5f) > 0.3f) continue;               /* level with the box */
                     float d = fabsf(px) - 0.4f;                          /* distance to the box's side plane */

@@ -1,4 +1,5 @@
 /* wu_ao implementation. See wu_ao.h for the estimator and why it has a closed form. */
+#include "wu_f16.h"
 #include "wu_ao.h"
 #include <stdio.h>
 #include <string.h>
@@ -65,7 +66,7 @@ float ao_pixel(const Frame *f, const Cam *cam, int x, int y, const AoParams *p)
     if (!(f->zb[i] < AO_FAR)) return 1.0f;               /* background is open by definition, not by test */
 
     V3 wp = v3(f->gwp[i * AO_CH], f->gwp[i * AO_CH + 1], f->gwp[i * AO_CH + 2]);
-    V3 nr = vnorm(v3(f->gnrm[i * AO_CH], f->gnrm[i * AO_CH + 1], f->gnrm[i * AO_CH + 2]));
+    V3 nr = vnorm(v3(wu_f16_decode(f->gnrm[i * AO_CH]), wu_f16_decode(f->gnrm[i * AO_CH + 1]), wu_f16_decode(f->gnrm[i * AO_CH + 2])));
 #ifdef WU_AO_NO_NORMAL
     /* The negative control (`make aoctl`). Hemisphere around the VIEW direction instead of the surface
        normal: the geometry of an open floor is unchanged, but half the hemisphere now points into the
@@ -122,7 +123,7 @@ float ao_pixel(const Frame *f, const Cam *cam, int x, int y, const AoParams *p)
            exact on a plane: a point above the floor is in front of it at every distance, and a point behind
            a wall is behind it however far away it is. */
         V3 bw = v3(f->gwp[j * AO_CH], f->gwp[j * AO_CH + 1], f->gwp[j * AO_CH + 2]);
-        V3 bn = v3(f->gnrm[j * AO_CH], f->gnrm[j * AO_CH + 1], f->gnrm[j * AO_CH + 2]);
+        V3 bn = v3(wu_f16_decode(f->gnrm[j * AO_CH]), wu_f16_decode(f->gnrm[j * AO_CH + 1]), wu_f16_decode(f->gnrm[j * AO_CH + 2]));
         float behind = -vdot(vsub(sp, bw), bn);
         if (behind > bias) occluded++;
     }

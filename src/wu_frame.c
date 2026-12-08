@@ -25,7 +25,7 @@ void frame_clear(Frame *f, uint8_t r, uint8_t g, uint8_t b)
         /* (0,0,1), not the zero vector: a zero vector is not a direction, and the ink pass reads these normals to find
            creases — clearing to zero made every uncovered pixel look like a discontinuity and the outline went from 3 px
            to 52. `nbuf` above already uses this convention for exactly that reason. */
-        if (f->gnrm) { f->gnrm[i * FR_CH] = 0; f->gnrm[i * FR_CH + 1] = 0; f->gnrm[i * FR_CH + 2] = 1; }
+        if (f->gnrm) { f->gnrm[i * FR_CH] = 0; f->gnrm[i * FR_CH + 1] = 0; f->gnrm[i * FR_CH + 2] = 0x3C00; } /* f16 1.0 */
         /* `gwp` and `alb` are NOT cleared: `alb` doubles as the ink mask (ink is written as albedo 0, and the tests read
            `alb < 20` to find it), so zeroing it turns the whole background into ink — 37 px of "hull" where 3 were
            measured. Only the buffer the export actually reads without a matching write needed fixing. */
@@ -53,7 +53,7 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->ink_far_scale = 0.22f;      /* distance thins the line; it never erases it */
     f->ink_min_contrast = 14.0f;   /* levels the line keeps at full weight, even on a black surface */
     size_t n = (size_t)w * h;
-    size_t bytes = n * (3 + 4 + 1 + (deferred ? 3 + 12 + 12 + 12 : 0));   /* emissive is 3 floats per pixel */
+    size_t bytes = n * (3 + 4 + 1 + (deferred ? 3 + 6 + 12 + 12 : 0));   /* gnrm f16: 6 B/px */   /* emissive is 3 floats per pixel */
     if (bytes > FR_MAX_BYTES) {      /* 4K deferred is 269 MB; be explicit past 512 MB */
         fprintf(stderr, "frame_alloc: %dx%d %s needs %.0f MB, over the 512 MB ceiling\n",
                 w, h, deferred ? "deferred" : "forward", (double)bytes / 1048576.0);
@@ -63,7 +63,7 @@ int frame_alloc(Frame *f, int w, int h, int deferred)
     f->zb = (float *)malloc(n * sizeof(float));
     f->nbuf = NULL;
     f->alb = deferred ? (uint8_t *)malloc(n * FR_CH) : NULL;
-    f->gnrm = deferred ? (float *)malloc(n * FR_CH * sizeof(float)) : NULL;
+    f->gnrm = deferred ? (uint16_t *)malloc(n * FR_CH * sizeof(uint16_t)) : NULL;
     f->gwp = deferred ? (float *)malloc(n * FR_CH * sizeof(float)) : NULL;
     f->emis = deferred ? (float *)calloc(n * FR_CH, sizeof(float)) : NULL;
     f->emis_z = deferred ? (float *)calloc(n, sizeof(float)) : NULL;   /* calloc: "nothing glows" is the default */

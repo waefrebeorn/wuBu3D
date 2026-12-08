@@ -1,5 +1,6 @@
 /* wu_ink implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_f16.h"
 #include "wu_ink.h"
 
 /* 8-bit full scale for the reflected-ink clamp (value unchanged). */
@@ -58,7 +59,7 @@ static void hull_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 n, const uint8_
             f->zb[i] = z;
             f->alb[i * INK_CH] = col[0]; f->alb[i * INK_CH + 1] = col[1]; f->alb[i * INK_CH + 2] = col[2];
             if (f->gnrm) {
-                f->gnrm[i * INK_CH] = n.x; f->gnrm[i * INK_CH + 1] = n.y; f->gnrm[i * INK_CH + 2] = n.z;
+                f->gnrm[i * INK_CH] = wu_f16_encode(n.x); f->gnrm[i * INK_CH + 1] = wu_f16_encode(n.y); f->gnrm[i * INK_CH + 2] = wu_f16_encode(n.z);
             }
             if (f->gwp) {
                 float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
@@ -150,8 +151,8 @@ int ink_pass(Frame *f, float depth_rel, float normal_cos, float strength)
                 }
                 float zz = f->zb[j];
                 if (fabsf(zz - z) / z > depth_rel) { painted++; goto write; }
-                float d = f->gnrm[i * INK_CH] * f->gnrm[j * INK_CH] + f->gnrm[i * INK_CH + 1] * f->gnrm[j * INK_CH + 1] +
-                          f->gnrm[i * INK_CH + 2] * f->gnrm[j * INK_CH + 2];
+                float d = wu_f16_decode(f->gnrm[i * INK_CH]) * wu_f16_decode(f->gnrm[j * INK_CH]) + wu_f16_decode(f->gnrm[i * INK_CH + 1]) * f->gnrm[j * INK_CH + 1] +
+                          wu_f16_decode(f->gnrm[i * INK_CH + 2]) * wu_f16_decode(f->gnrm[j * INK_CH + 2]);
                 if (d < normal_cos) { painted++; goto write; }
             }
             continue;

@@ -3,6 +3,7 @@
    Both render loops in film_cut.c write frames (the plain path and the shutter path), so this export is called from
    each. It used to live beside those loops; it is a device of its own — masked normals, a file name and a pass write
    — and moving it here is what keeps film_cut.c under the size gate (item 27). */
+#include "wu_f16.h"
 #include "../src/wu_frame.h"
 #include "../src/wu_exr.h"
 #include "film_exr.h"
@@ -25,9 +26,9 @@ void film_exr_frame(Frame *f, int k, int want, int w, int h)
     long covered = 0;
     for (size_t i = 0; i < n; ++i) {
         if (f->zb[i] < 1e29f) {                 /* the far sentinel frame_clear writes */
-            nrm[i * FE_CH] = f->gnrm[i * FE_CH];
-            nrm[i * FE_CH + 1] = f->gnrm[i * FE_CH + 1];
-            nrm[i * FE_CH + 2] = f->gnrm[i * FE_CH + 2];
+            nrm[i * FE_CH] = wu_f16_decode(f->gnrm[i * FE_CH]);
+            nrm[i * FE_CH + 1] = wu_f16_decode(f->gnrm[i * FE_CH + 1]);
+            nrm[i * FE_CH + 2] = wu_f16_decode(f->gnrm[i * FE_CH + 2]);
             covered++;
         }
     }

@@ -22,7 +22,9 @@ void wu_test_render_18(void)
             mesh_push(&card->mesh, q);
             node_add(s.root, card);
             scene_update(&s);
-            f.lights[0] = v3(0, 0, 2); f.lint[0] = 1.0f;
+            f.lights[0] = v3(0, 0, 2); f.lint[0] = 8.0f;   /* was 1.0: point attenuation 1/(1+d^2) at 5 m
+                                                           left the card at ~13% and red <= 28, under the
+                                                           test's own >45 measurement threshold */
             Cam cam = cam_make(v3(0, 0, 0), v3(0, 0, -1), 50.0f, w, h);
 
             /* render_scene_mt clears to its own background (26,30,40) before drawing, so "did anything

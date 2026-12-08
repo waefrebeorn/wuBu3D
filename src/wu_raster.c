@@ -1,6 +1,7 @@
 /* wu_raster implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_raster.h"
+#include "wu_f16.h"   /* gnrm f16 cells */
 
 /* Rasteriser constants (values unchanged): both entry points share the near reject,
    the shared-edge tolerance and the RGB stride. */
@@ -188,7 +189,7 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
                         f->fragments++;
                         float pw = w0 * iza * z, qw = w1 * izb * z, rw = w2 * izc * z;
                         f->alb[i * RASTER_CH] = col[0]; f->alb[i * RASTER_CH + 1] = col[1]; f->alb[i * RASTER_CH + 2] = col[2];
-                        f->gnrm[i * RASTER_CH] = nrm.x; f->gnrm[i * RASTER_CH + 1] = nrm.y; f->gnrm[i * RASTER_CH + 2] = nrm.z;
+                        f->gnrm[i * RASTER_CH] = wu_f16_encode(nrm.x); f->gnrm[i * RASTER_CH + 1] = wu_f16_encode(nrm.y); f->gnrm[i * RASTER_CH + 2] = wu_f16_encode(nrm.z);
                         f->gwp[i * RASTER_CH] = pw * wa.x + qw * wb.x + rw * wc.x;
                         f->gwp[i * RASTER_CH + 1] = pw * wa.y + qw * wb.y + rw * wc.y;
                         f->gwp[i * RASTER_CH + 2] = pw * wa.z + qw * wb.z + rw * wc.z;

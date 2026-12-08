@@ -1,5 +1,6 @@
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_f16.h"
 #include "wu_raster.h"   /* wu_rcp / wu_rsqrt: the shader is the hot half of the frame now */
 #include <stdio.h>
 #include <stdlib.h>
@@ -487,13 +488,52 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
 
 /* one triangle, perspective-correct, with the barycentric operand order that matters:
    w0 = cross(B-P, C-P) / area. The other order evaluates negative for interior points. */
+typedef struct { unsigned key; int idx; } ShadeTileKey;
+static int shade_tile_cmp(const void *a, const void *b)
+{
+    unsigned ka = ((const ShadeTileKey *)a)->key, kb = ((const ShadeTileKey *)b)->key;
+    return (ka > kb) - (ka < kb);
+}
+static unsigned shade_morton(int x, int y)
+{
+    unsigned r = 0;
+    for (int i = 0; i < 16; ++i) {
+        r |= (unsigned)((x >> i) & 1) << (2 * i);
+        r |= (unsigned)((y >> i) & 1) << (2 * i + 1);
+    }
+    return r;
+}
+
 void shade_pass(Frame *f, Cam *cam)
 {
-    int start = band_y0(f) * f->w, end = band_y1(f) * f->w;
-    for (int i = start; i < end; ++i) {
+    const int y_lo = band_y0(f), y_hi = band_y1(f);
+    /* WUBU TILING (github.com/waefrebeorn/WuBuTiling): the frame is cut into
+       64x64 tiles visited in Z (Morton) order, so consecutive tiles are close in
+       BOTH axes and a tile's G-buffer/shadow working set stays resident while it
+       is shaded. Per-pixel shading is independent, so output is bit-identical. */
+    enum { SHADE_TILE = 64 };
+    const int txs = (f->w + SHADE_TILE - 1) / SHADE_TILE;
+    const int tys = (y_hi - y_lo + SHADE_TILE - 1) / SHADE_TILE;
+    const int nt = txs * tys;
+    ShadeTileKey *tiles = (ShadeTileKey *)malloc((size_t)(nt > 0 ? nt : 1) * sizeof(ShadeTileKey));
+    int tix = 0;
+    for (int ty = 0; ty < tys; ++ty)
+        for (int tx = 0; tx < txs; ++tx) {
+            tiles[tix].key = shade_morton(tx, ty);
+            tiles[tix].idx = tix;
+            tix++;
+        }
+    if (nt > 1) qsort(tiles, (size_t)nt, sizeof(ShadeTileKey), shade_tile_cmp);
+    for (int ti = 0; ti < nt; ++ti) {
+        const int tx = tiles[ti].idx % txs, ty = tiles[ti].idx / txs;
+        const int x_lo = tx * SHADE_TILE, x_hi = x_lo + SHADE_TILE < f->w ? x_lo + SHADE_TILE : f->w;
+        const int yy_lo = y_lo + ty * SHADE_TILE, yy_hi = yy_lo + SHADE_TILE < y_hi ? yy_lo + SHADE_TILE : y_hi;
+        for (int yy = yy_lo; yy < yy_hi; ++yy)
+        for (int xx = x_lo; xx < x_hi; ++xx) {
+        const int i = yy * f->w + xx;
         if (f->zb[i] >= 1e30f) continue;
         V3 wp = v3(f->gwp[i * SHADE_CH], f->gwp[i * SHADE_CH + 1], f->gwp[i * SHADE_CH + 2]);
-        V3 nr = v3(f->gnrm[i * SHADE_CH], f->gnrm[i * SHADE_CH + 1], f->gnrm[i * SHADE_CH + 2]);
+        V3 nr = v3(wu_f16_decode(f->gnrm[i * SHADE_CH]), wu_f16_decode(f->gnrm[i * SHADE_CH + 1]), wu_f16_decode(f->gnrm[i * SHADE_CH + 2]));
         uint8_t col[3] = {f->alb[i * SHADE_CH], f->alb[i * SHADE_CH + 1], f->alb[i * SHADE_CH + 2]};
         float o[3];
         shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
@@ -518,7 +558,9 @@ void shade_pass(Frame *f, Cam *cam)
         f->rgb[i * SHADE_CH] = to8(o[0]);
         f->rgb[i * SHADE_CH + 1] = to8(o[1]);
         f->rgb[i * SHADE_CH + 2] = to8(o[2]);
+        }
     }
+    free(tiles);
 }
 
 

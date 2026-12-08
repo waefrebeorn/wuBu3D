@@ -1,6 +1,7 @@
 /* wu_tests_pcf_1 — test blocks 2..8 of the former single test function.
    Cut at top-level block boundaries only, and kept in call order with its siblings, so the suite's
    output is unchanged by the split. */
+#include "wu_f16.h"
 #include "wu_tests.h"
 
 /* Sharpness = sum of SQUARED horizontal gradient over a +-5 px window: wide enough to hold the stripe edge, narrow
@@ -52,7 +53,7 @@ void wu_test_pcf_1(void)
                    the un-offset shadow_at_taps made this invariant compare two different functions: a pixel whose
                    1-tap and 9-tap terms agreed could still shade differently, because the offset had moved both
                    samples into different texels than the capture predicted. */
-                V3 nn = v3(a.gnrm[i * 3], a.gnrm[i * 3 + 1], a.gnrm[i * 3 + 2]);
+                V3 nn = v3(wu_f16_decode(a.gnrm[i * 3]), wu_f16_decode(a.gnrm[i * 3 + 1]), wu_f16_decode(a.gnrm[i * 3 + 2]));
                 s1[i] = cov ? shadow_at_n_taps(&a, wp, nn, 1, 1.0f) : 1.0f;
                 s9[i] = cov ? shadow_at_n_taps(&b, wp, nn, 9, 1.0f) : 1.0f;
             }

@@ -14,6 +14,7 @@
 #define STAGE_CH 3
 #define STAGE_PROJ_MARGIN   40.0f
 #define WU_PROF_PHASE 1
+#include "wu_f16.h"
 #include "toon_stage.h"
 #include "../src/wu_render.h"
 #include "../src/wu_film.h"
@@ -313,7 +314,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
                   const size_t i = (size_t)py * (size_t)x->f->w + (size_t)px;
                   fprintf(stderr, "albdbg: (%d,%d) alb %d,%d,%d gnrm %.2f,%.2f,%.2f z %.2f rgb %d,%d,%d\n", px, py,
                           x->f->alb[i*3], x->f->alb[i*3+1], x->f->alb[i*3+2],
-                          (double)x->f->gnrm[i*3], (double)x->f->gnrm[i*3+1], (double)x->f->gnrm[i*3+2], (double)x->f->zb[i],
+                          (double)wu_f16_decode(x->f->gnrm[i*3]), (double)wu_f16_decode(x->f->gnrm[i*3+1]), (double)wu_f16_decode(x->f->gnrm[i*3+2]), (double)x->f->zb[i],
                           x->f->rgb[i*3], x->f->rgb[i*3+1], x->f->rgb[i*3+2]);
               }
           } }

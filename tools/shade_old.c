@@ -13,6 +13,7 @@
 */
 /* wu_shade implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_f16.h"
 #include "wu_shade.h"
 
 /* Frozen-copy constants (values unchanged, mirroring src/wu_shade.c). */
@@ -167,7 +168,7 @@ void shade_pass_old(Frame *f, Cam *cam)
     for (int i = start; i < end; ++i) {
         if (f->zb[i] >= 1e30f) continue;
         V3 wp = v3(f->gwp[i * 3], f->gwp[i * 3 + 1], f->gwp[i * 3 + 2]);
-        V3 nr = v3(f->gnrm[i * 3], f->gnrm[i * 3 + 1], f->gnrm[i * 3 + 2]);
+        V3 nr = v3(wu_f16_decode(f->gnrm[i * 3]), wu_f16_decode(f->gnrm[i * 3 + 1]), wu_f16_decode(f->gnrm[i * 3 + 2]));
         uint8_t col[3] = {f->alb[i * 3], f->alb[i * 3 + 1], f->alb[i * 3 + 2]};
         float o[3];
         shade_pixel_old(f, cam, wp, nr, col, f->zb[i], o);

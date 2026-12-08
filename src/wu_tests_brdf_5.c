@@ -1,6 +1,7 @@
 /* wu_tests_brdf_5 — test blocks 6..8 of the former single test function.
    Cut at top-level block boundaries only, and kept in call order with its siblings, so the suite's
    output is unchanged by the split. */
+#include "wu_f16.h"
 #include "wu_tests.h"
 
 void wu_test_brdf_5(void)
@@ -116,7 +117,7 @@ void wu_test_brdf_5(void)
                         /* a flat plane at z=5, with a disc at z=3 stamped into it */
                         for (int i = 0; i < 64 * 64; ++i) {
                             g.zb[i] = 5.0f;
-                            g.gnrm[i * 3] = 0.0f; g.gnrm[i * 3 + 1] = 0.0f; g.gnrm[i * 3 + 2] = 1.0f;
+                            g.gnrm[i * 3] = 0; g.gnrm[i * 3 + 1] = 0; g.gnrm[i * 3 + 2] = 0x3C00; /* f16 1.0 */
                         }
                         int cx = 32, cy = 32, rad = 10;
                         for (int y = 0; y < 64; ++y)

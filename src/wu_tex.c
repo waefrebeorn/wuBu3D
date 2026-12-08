@@ -1,4 +1,5 @@
 /* wu_tex — see wu_tex.h for why bilinear-and-clamped and why 1/z. */
+#include "wu_f16.h"
 #include "wu_raster.h"
 #include "wu_tex.h"
 #include <stdlib.h>
@@ -353,7 +354,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             f->alb[i * TEX_CH + 1] = (uint8_t)(s[1] * tint[1] * TEX_BYTE_MAX + 0.5f);
             f->alb[i * TEX_CH + 2] = (uint8_t)(s[2] * tint[2] * TEX_BYTE_MAX + 0.5f);
             if (f->gnrm) {
-                f->gnrm[i * TEX_CH] = n.x; f->gnrm[i * TEX_CH + 1] = n.y; f->gnrm[i * TEX_CH + 2] = n.z;
+                f->gnrm[i * TEX_CH] = wu_f16_encode(n.x); f->gnrm[i * TEX_CH + 1] = wu_f16_encode(n.y); f->gnrm[i * TEX_CH + 2] = wu_f16_encode(n.z);
             }
             if (f->gwp) {
                 float pw = b0 * iza * z, qw = b1 * izb * z, rw = b2 * izc * z;

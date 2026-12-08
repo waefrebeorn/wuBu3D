@@ -1,5 +1,6 @@
 /* wu_post implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_f16.h"
 #include "wu_post.h"
 
 /* Post constants (values unchanged): Rec.709 luma, sRGB transfer pieces shared by
@@ -321,9 +322,9 @@ int post_outline(Frame *f, float depth_thresh, float normal_thresh, V3 colour)
                 if (!(z2 < POST_FAR_Z)) { edge = 1; break; }        /* silhouette against nothing */
                 if (fabsf(z - z2) > depth_thresh * z) edge = 1;
                 if (f->gnrm) {
-                    float nd = f->gnrm[i * POST_CH] * f->gnrm[j * POST_CH] +
-                               f->gnrm[i * POST_CH + 1] * f->gnrm[j * POST_CH + 1] +
-                               f->gnrm[i * POST_CH + 2] * f->gnrm[j * POST_CH + 2];
+                    float nd = wu_f16_decode(f->gnrm[i * POST_CH]) * wu_f16_decode(f->gnrm[j * POST_CH]) +
+                               wu_f16_decode(f->gnrm[i * POST_CH + 1]) * wu_f16_decode(f->gnrm[j * POST_CH + 1]) +
+                               wu_f16_decode(f->gnrm[i * POST_CH + 2]) * wu_f16_decode(f->gnrm[j * POST_CH + 2]);
                     if (nd < normal_thresh) edge = 1;
                 }
             }
