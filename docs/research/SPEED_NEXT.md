@@ -6,24 +6,19 @@ levers). Prior profile (film2 0-29, pre-LUT): post 72-237 ms/f, shade
 already quarter-res (see below), so the old "bloom dominates post" reading
 is stale. Re-measure on the current tree before cutting anything.
 
-## Lever 1 (superseded): quarter-res bloom is ALREADY built
+## Already built (do not redo — verified in code 2026-12-08)
 
-src/wu_post.c:112 `bloom()` is S=4 with a max-pool threshold, radius/S,
-two blur iterations, bilinear upsample. Note the mismatch worth checking
-when profiling: `post_defaults` (line 97) carries threshold 0.0,
-strength 0.0, radius 8, while the stage passes its own bloom params, so
-the effective bloom is the stage's. The old WU_NO_BLOOM numbers
-(48-149 ms post) predate the S=4 change; re-measure rather than trust
-them. No work queued here.
+- Bloom: `src/wu_post.c:112` `bloom()` is S=4 quarter-res with a
+  max-pool threshold, radius/S, two blur iterations, bilinear upsample.
+- Fog exp: `src/wu_shade.c` has `g_exp_lut` (257 entries) + `exp_neg_core`
+  /`fast_exp_neg`, and the shade path already routes height/depth fog
+  through them (`shade.c:461-474`); there is even a cold-path test
+  (`shade_fog_inline`, WU_FOG_INLINE) so a build that dropped the table
+  is caught. The old "fog calls expf per pixel" reading was stale.
+- sRGB decode LUT, tiling, f16 normals, hive blocks all landed earlier.
 
-## Lever 2: fog exp via the existing exp LUT
-
-`shade_fog_amount` (src/wu_shade.c) calls expf twice per shaded pixel
-(height falloff + depth) while `g_exp_lut` already exists for another
-path. Route fog through a clamped-range table: exp(-x) for x in [0, 16]
-in 4096 entries + linear interp (max rel err ~1e-4), saturating outside.
-Expected sub-1-LSB pixel deltas; gate on regress + dhash 0/64 and the
-shade phase in WU_PROF before/after.
+So the re-profile is the whole job at this point: the measured split is
+from before several of these landed.
 
 ## Lever 3 (biggest remaining suspect): per-frame set build
 
