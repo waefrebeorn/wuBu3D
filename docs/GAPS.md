@@ -899,6 +899,29 @@ gold) — stageable here as an env/shot grade tint keyed to a prop's presence
 (mask = one-off prop mesh on the face). Rest photoreal-AI, discounted.
 Watermark: small circular creator mark top-left per frame.
 
+## BJ. Queen of Squishies (AI cartoon — out of lane) — @aesthetic_misss `2126376959970001074` (2026-12-08, backlog)
+
+1080×1920, 127.4 s. Glossy AI 3D melodrama: translucent jelly/squishy heads
+(candy-bead crown girl, droplet mother, ice-cube man, rainbow doctor).
+Jealous queen pours expanding foam over rival (flashback insert), hospital
+rush, blame beat ("take responsibility"), twist reveal: victim self-repairs
+under the foam — stronger squishy energy. Watermarked (TrendStory.io badge).
+Out of lane (AI cartoon continuity); one structural note: the twist is
+staged as a mid392prop reveal (foam removal unfinished → she's repairing
+herself) — reveal-by-incomplete-removal is a usable beat shape.
+
+## BK. Three on a match (2D explainer — staging notes) — @jizelle_patriot `2126491569096397160` (2026-12-08, backlog)
+
+1080×1920, 53.1 s. Flat 2D WWI explainer: why soldiers never lit three
+cigarettes on one match (each flare raises the sniper's certainty; the
+third man is shot). Round-white-face soldiers, Brodie helmets, duckboard
+trench, starry night. Devices that transfer: (1) the lit match as a single
+glowing prop carrying every beat (rule → queue → close-up → POV → shot →
+"again" loop ending), (2) first-person rifle POV insert frames as the
+consequence beat, (3) loop-ending on the rule restated. Stageable here:
+night trench set (classroom/woods kit), match glow = small emissive prop +
+point light, POV inserts = camera-in-prop framing. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
