@@ -1353,6 +1353,29 @@ floorboards; cliffhanger "Cheat". Devices: floating name tags (hud family,
 world-anchored), stat-compare UI inserts, rankings-board insert, clock
 overlays for time skips. No watermark.
 
+## CT. Tung tung tung sahur — @justblox12 `2128016559650287980` (2026-12-08, backlog)
+
+720×1280, 108.4 s. Friendly giant wooden bat-man with a photoreal face and
+a baseball bat walks the town by day; night patrol past the brick SCHOOL
+(clock ≈12:00 insert above the sign). Beats: crosswalk intro, townsfolk
+shocked as he looms, fallen yellow blob helped halfway with a bucket, low-
+angle giant feet on the sidewalk, bat-assisted lift ("helping Kevin"),
+bird-nest-on-head gag character, moonlit carry-the-bin wide, direct-to-
+camera wave "subscribe" outro. Devices: giant-actor scale contrast
+(scale machinery), midnight clock insert, nest gag prop. Hoodie text
+"in this town!". No watermark.
+
+## CU. Pirates load cheese — @no_bodytoldyou `2128120499649572967` (2026-12-08, backlog)
+
+720×1280, 74.5 s. 2D white-head stick figures on a 3D wooden ship (the
+§P/§Q style family): enemy closing, swords useless, the only ammunition is
+giant cheese wheels — storeroom chest ripped open, wheels shoved into
+every cannon (loading inserts), full barrage, wedges land on the enemy
+sail (straw-hat skull flag, One Piece parody) but every shot misses;
+protagonist ends wearing the straw hat over his "C" cap. Devices: wrong-
+ammo loading montage, miss-punchline structure. Rain/night deck alternation
+with day. No watermark beyond the cap insignia.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
