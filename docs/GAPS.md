@@ -877,6 +877,28 @@ destroyed/rebuilt/destroyed across cuts, (c) karma-final-gag framing (sole
 figure + medical prop, stare to camera). Photoreal AI continuity otherwise
 discounted.
 
+## BH. Sky-tree flag climb (photoreal AI — out of lane) — @shahzaibazhar08 `2125796901941616710` (2026-12-08, backlog)
+
+720×1280, 75.3 s. Photoreal AI animal quest: gorilla scare launches the cat
+through the sky, tiger throws him from a hut, jungle crash + golden treasure
+box, then the escalation centrepiece — one impossibly tall tree, climb from
+base wide-shot to broken summit, Palestinian flag planted above the clouds,
+glowing angels arrive for an apotheosis close-up. No text/watermark.
+Transferable staging note only: vertical escalation rhythm (each beat
+physically higher than the last; summit wide → climb close → flag insert →
+crowd-of-witnesses finale). Everything else photoreal-AI, discounted.
+
+## BI. Golden owl mask illusion (photoreal AI — out of lane, one device) — @khalidoykq `2126003234707997139` (2026-12-08, backlog)
+
+720×1280, 60.2 s. Photoreal AI fable: poor monkey finds a golden owl mask in
+ruin trash; wearing it warps the world — bed gilds, palace fantasy, a
+modern-room wearer conjures a golden king statue in white smoke — then
+collapse, empty field, mask discarded at his feet. Device worth keeping:
+prop-triggered world grade (while the mask is worn the whole frame shifts
+gold) — stageable here as an env/shot grade tint keyed to a prop's presence
+(mask = one-off prop mesh on the face). Rest photoreal-AI, discounted.
+Watermark: small circular creator mark top-left per frame.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
