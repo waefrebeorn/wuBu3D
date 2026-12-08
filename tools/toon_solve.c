@@ -91,7 +91,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        this fix) measured a lens 30 cm further out than the film's: the render's derived-framing step had pulled in, the
        solver's had not, so a shot "cleared at 1.00" rendered as SUBJECT NOT IN FRAME. */
     toon_shot_cam(cam, look, sx, sz, rq->cx, rq->cz, rq->shot->fov_deg, rq->shot->set,
-                  u, rq->t0 + u * rq->dur, rq->motion, rq->W, rq->H, rq->ins, 0);
+                  u, rq->t0 + u * rq->dur, rq->motion, probe->w, probe->h, rq->ins, 0);
     /* THE CAMERA TRAVELS WITH THE WALK (toon_stage.c): both arrays shift by the walk vector * u, before
        solve_camera's descent/aim -- the probe stayed at the shot-start eye while the loop dollied (why
        shot 13 at u=1: probe eye 2.1 m behind the drawn eye, mask totals 17605 vs 9548). */
@@ -103,13 +103,13 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
         cam[0] = sx + rx0 * cosf(az) - rz0 * sinf(az);
         cam[2] = sz + rx0 * sinf(az) + rz0 * cosf(az);
     }
-    Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, rq->W, rq->H);
+    Cam tc = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), rq->shot->fov_deg, probe->w, probe->h);
     cam_roll_apply(&tc, cam_roll_degrees(rq->roll));
     /* THE LADDER THE FRAME WILL APPLY, applied here too (toon_ladder_apply): the probe must derive the shipped
        camera, ladder included, or it optimises for a lens the film never draws. Guarded on the carried flag, not
        the define: the per-film script header never reaches this TU, so TOON_SHOT_WANT is undefined here. */
     if (rq->want_on)
-        toon_ladder_apply(&tc, look, rq->ax + (rq->bx - rq->ax) * u, rq->az + (rq->bz - rq->az) * u, rq->want, rq->shot->fov_deg, rq->W, rq->H);   /* current position, as the loop */
+        toon_ladder_apply(&tc, look, rq->ax + (rq->bx - rq->ax) * u, rq->az + (rq->bz - rq->az) * u, rq->want, rq->shot->fov_deg, probe->w, probe->h);   /* current position, as the loop */
     /* THE CAST THE FRAME WILL DRAW, from the loop's own placement rule (toon_cast_place): A on his authored path, B on
        the shot's look point, the offset on the protected body's mark, then the shoulder-width separation. */
     V3 pa, pb;
@@ -168,7 +168,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
     toon_actor_draw(rq->actor, probe, &tc, pa, wayaw, 0.0f);
     toon_actor_draw(rq->actor_b, probe, &tc, pb, wbyaw, 0.0f);
     ToonVisBody bd[2];
-    toon_vis_measure(probe, &tc, rq->W, rq->H, rq->actor, pa, wayaw, rq->actor_b, pb, wbyaw, bd);
+    toon_vis_measure(probe, &tc, probe->w, probe->h, rq->actor, pa, wayaw, rq->actor_b, pb, wbyaw, bd);
     /* THE NEGATIVE CONTROL. WU_RF_BODYA=1 restores item 30's solver: measure A and only A, whatever the frame's
        verdict would name. `make subject_gate` runs it and must see the disagreement. */
     if (getenv("WU_RF_BODYA")) bd[1].ok = 0;

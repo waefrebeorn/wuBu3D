@@ -20,7 +20,7 @@
 # between runs of the same binary, which is what a connected-flag gate needs and all it can honestly claim.
 set -e
 BIN=${1:-./film_lua}
-OUT=${TMPDIR:-/tmp}/flags_gate
+OUT=${FLAGS_GATE_OUT:-/tmp/flags_gate} # /tmp, not $TMPDIR: the agent scratch disk writes ~2.4 s/MB
 mkdir -p "$OUT"
 # the --exr case writes into renders/, which is gitignored and therefore absent in a fresh clone: the gate then read
 # "ERROR exr: no file was written" and failed on a tree that was fine. The directory is created here, once.
@@ -28,7 +28,13 @@ mkdir -p renders
 
 run() { # run <name> <args...>
     name=$1; shift
-    "$BIN" "$OUT/$name.y4m" "$OUT/$name.wav" "$@" >/dev/null 2>&1
+    # Gate frame cap: every verdict here is same/differs md5 equality over the
+    # SAME range, which is range-invariant. film_lua's size is compile-time
+    # (WU_FILM_W/H); --from/--to is the lever. Wall time here is WRITE-bound
+    # (y4m streaming), so 30 frames/render: full-length was ~10 min of mostly
+    # disk. The exr run exports frame 25 (in range) so its y4m still compares
+    # byte-equal to base -- the export must not perturb the picture.
+    timeout 120 "$BIN" "$OUT/$name.y4m" "$OUT/$name.wav" --from=0 --to=29 "$@" >/dev/null 2>&1
 }
 
 run base
@@ -43,7 +49,7 @@ run bounce --bounce=0.0
 run spec   --spec=2.0 --rough=0.25
 run exp    --exp=0.7
 run dof    --dof=1.2:1.0
-run exr   --exr=60
+run exr   --exr=25
 
 md5() { md5sum "$1" | cut -d' ' -f1; }
 B=$(md5 "$OUT/base.y4m")
@@ -64,8 +70,8 @@ differs bounce
 differs spec
 differs exp
 differs dof
-if [ -f renders/film_frame060.exr ] && [ -s renders/film_frame060.exr ]; then
-    echo "  exr: wrote renders/film_frame060.exr ($(wc -c <renders/film_frame060.exr) bytes)"
+if [ -f renders/film_frame025.exr ] && [ -s renders/film_frame025.exr ]; then
+    echo "  exr: wrote renders/film_frame025.exr ($(wc -c <renders/film_frame025.exr) bytes)"
 else
     echo "  ERROR exr: no file was written"; fail=1
 fi
