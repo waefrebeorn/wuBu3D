@@ -1029,6 +1029,34 @@ halts the advance — no sword fight. Devices: invention-reveal insert
 family, elongated), day→night→dawn lighting ramp over one wall location,
 dense-army crowd scatter (existing crowd tech). Faint centre watermark.
 
+## BT. Rich live in giant bunkers — @_robloxstories `2127077778755584504` (2026-12-08, backlog)
+
+720×1280, 135.7 s. Surface disaster (plane accident/jet crash under storm
+clouds) → billionaires' underground city: skyscrapers, mansion+pool, parks
+under a hanging artificial sun sphere, cables converging to a glowing
+reactor core (infrastructure inserts), golden-domed entrance. Poor family
+queues on the dark surface; finale: run to the doors, "OPEN TO EVERYONE"
+banner over the gate, boy ends at the mansion pool. No watermark.
+Transferables: (1) cross-section establishing shot (surface city stacked
+over bunker city in ONE frame, opening and echoing late) — stageable as a
+split-level set; (2) artificial sun = emissive sphere prop (shelter-lamp
+tech); (3) contrast structure surface-storm vs underground-daylight via
+lighting only. The gate banner is a gag-family insert.
+
+## BU. Why samurai swords are curved — @jizelle_patriot `2127043822261788720` (2026-12-08, backlog)
+
+720×1280, 66.8 s. Chibi 3D explainer of differential hardening: uniform
+sword shatters or bends (broken-pile insert), smith coats blade in thick
+mud (spine thick, edge thin — close-up insert), forge heats, quench
+(underwater blade shot, slow sink), edge hardens/spine stays tough and the
+unequal cooling pulls the curve (sori) — payoff comparison vs rival's
+sword next morning. Devices: process close-up inserts (mud coat, quench),
+failure-before-method structure, before/after prop comparison. No
+watermark, no in-world text. Stageable notes only: process inserts are our
+gag-insert family; the quench-underwater shot is a camera-below-surface
+framing we do not yet stage (water plane + submerged cam is the §BO-adjacent
+underwater tech already built).
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
