@@ -11,6 +11,7 @@
 #include "film_light.h"     /* film_underwater */
 #include "../src/wu_mesh.h" /* mk_sphere (bubbles) */
 #include "../src/wu_render.h" /* draw_mesh_deferred (bubbles) */
+#include "../src/wu_cloth.h"  /* cloth banner (verlet, pinned top row) */
 
 #include <math.h>
 #include <stdlib.h>
@@ -25,6 +26,13 @@
 #define POSTER_Y       0.90f   /* poster centre height above the actor origin */
 #define PROPS_DOG_FWD        0.55f /* dog standing placement ahead of the actor (both branches must agree) */
 #define PROPS_DOG_CARRY_FWD  0.52f /* dog carry placement ahead of the actor */
+#define CLOTH_COLS 10
+#define CLOTH_ROWS 7
+#define CLOTH_CELL 0.18f
+#define CLOTH_TOP_Y 2.05f
+#define CLOTH_DT (1.0f / 60.0f)
+#define CLOTH_GRAV_Y -3.2f
+#define CLOTH_WIND_AMP 5.0f
 
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 {
@@ -140,6 +148,46 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         if (x->kb)
             keyboard_draw(x->f, &x->c, x->kb, x->prop_kb_pos, x->prop_kb_yaw * PROPS_RAD2DEG,
                           x->prop_kb_tilt * PROPS_RAD2DEG, x->prop_kb_press);
+    }
+    /* CLOTH BANNER (wu_cloth): a pinned-top banner on two poles beside the lead,
+       stepped on a fixed 1/60 grid by catch-up from absolute film time, so any
+       rendered frame -- single-frame or in sequence -- shows the same cloth state
+       (state must be a function of t, never of how many frames this process
+       happened to render). WU_CLOTH_TEST stages it beside the lead; no shot
+       field yet. */
+    if (getenv("WU_CLOTH_TEST")) {
+        static Cloth cl; static Mesh clm; static Mesh pole; static int cl_init = 0;
+        static float cl_t = 0.0f; static V3 cl_anchor; static float cl_yaw = 0.0f;
+        const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
+        const float rx = cosf(x->ayaw), rz = -sinf(x->ayaw);
+        V3 anchor = v3(x->pa.x + rx * 1.30f, x->pa.y, x->pa.z + rz * 1.30f);
+        if (!cl_init || cl_t > t || vlen(vsub(anchor, cl_anchor)) > 0.01f || fabsf(x->ayaw - cl_yaw) > 0.001f) {
+            if (cl_init) cloth_free(&cl);
+            cloth_init(&cl, CLOTH_COLS, CLOTH_ROWS, CLOTH_CELL);
+            for (int i = 0; i < cl.n; ++i) {
+                int gx = i % cl.w, gy = i / cl.w;
+                float lx = ((float)gx - (CLOTH_COLS - 1) * 0.5f) * CLOTH_CELL;
+                float ly = CLOTH_TOP_Y - (float)gy * CLOTH_CELL;
+                cl.p[i].x = v3(anchor.x + lx * rx, anchor.y + ly, anchor.z + lx * rz);
+                cl.p[i].prev = cl.p[i].x;
+            }
+            for (int gx = 0; gx < cl.w; ++gx) cloth_pin(&cl, gx, 1);
+            if (!clm.q) mesh_init(&clm);
+            if (!pole.q) { mesh_init(&pole); mk_rbox(&pole, v3(0, 0, 0), v3(0.030f, CLOTH_TOP_Y * 0.5f, 0.030f), 0.004f, 1, 122, 120, 114); }
+            cl_anchor = anchor; cl_yaw = x->ayaw; cl_t = 0.0f; cl_init = 1;
+        }
+        while (cl_t < t - 0.0001f) {
+            float amp = (0.55f + sinf(cl_t * 3.1f) * 0.5f + sinf(cl_t * 5.7f + 1.3f) * 0.4f) * CLOTH_WIND_AMP;
+            V3 g = v3(rx * amp * 0.85f + fx * amp * 0.45f, CLOTH_GRAV_Y, rz * amp * 0.85f + fz * amp * 0.45f);
+            cloth_step(&cl, CLOTH_DT, g, 0.995f, 3);
+            cl_t += CLOTH_DT;
+        }
+        M4 idm = m4_trs(v3(0.0f, 0.0f, 0.0f), 0.0f, 1.0f);
+        draw_mesh_deferred(x->f, &x->c, &pole, m4_trs(v3(anchor.x - rx * 0.85f, anchor.y + CLOTH_TOP_Y * 0.5f, anchor.z - rz * 0.85f), x->ayaw, 1.0f), 0);
+        draw_mesh_deferred(x->f, &x->c, &pole, m4_trs(v3(anchor.x + rx * 0.85f, anchor.y + CLOTH_TOP_Y * 0.5f, anchor.z + rz * 0.85f), x->ayaw, 1.0f), 0);
+        clm.n = 0;
+        cloth_to_mesh(&cl, &clm, 198, 64, 54);
+        draw_mesh_deferred(x->f, &x->c, &clm, idm, 1);
     }
     /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
        they climb (pressure). Pure function of the film clock, like everything else here. */

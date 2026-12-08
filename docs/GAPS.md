@@ -683,6 +683,19 @@ crying over his drum), sunrise wide: the whole army a tiny retreating column up 
 valley road while villagers watch with the goats. Reveal-then-payoff wide is the
 rhythm; the sling-over-drum rig is a one-off prop build if ever staged.
 
+## AU. Dementia loop — @verityphonk via @elii.rbl `2130046270186385585` (2026-12-07, user-supplied)
+
+720×1280, 80.0 s, 2401 frames. A day-loop rendered literally: the bed wide shot
+bookends the video frame-for-frame (money-shot repetition as dementia metaphor), the
+chalkboard progressively fills with repeated "MRS. HALL" lines across the day
+(writing-lines as visual degradation), a pancake stack grows to an impossible tower
+by evening (scale gag carried as a running prop), and a suit man accompanies the boy
+through every scene unchanged. Caption keyword DEMENTIA is yellow-highlighted in
+every line; watermark is a mid-frame @elii.rbl tag (unusually centred). Devices:
+matched-framing loop bookend (our shot system can author identical cam/look pairs),
+accumulating text surface fills, carried scale-gag props. No game mechanic — the
+loop IS the mechanic.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10

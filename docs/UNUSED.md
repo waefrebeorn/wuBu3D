@@ -23,7 +23,7 @@ scope error that reads exactly like a finding.
 | module | API | what it would add | why it is dormant |
 |---|---|---|---|
 | `wu_depth` | 6 | reversed-Z, depth precision, cube UV, POM | **this row used to claim "planar reflection" and it does not contain one** — the header is depth maths and parallax occlusion. Reflection would have to be written, not wired |
-| `wu_cloth` | 5 | cloth sim | a hanging panel would give the shot motion; not wired |
+| ~~`wu_cloth`~~ | 5 | cloth sim (verlet, pinned constraints) | **RESOLVED** — env-staged banner in `tools/toon_props.c` (`WU_CLOTH_TEST`): pinned-top grid on two poles beside the lead, fixed 1/60 catch-up stepping from absolute film time (single-frame == in-sequence state), gust wind. `cloth_gate` verifies draw + sway + twin-render determinism. Left the dormant list when it gained a production consumer. |
 | `wu_vis` | 9 | order-independent transparency | nothing is translucent except additive dust, which needs no sorting |
 | ~~`wu_skin`~~ | 14 | LBS/DQS skinning, auto-rig | **RESOLVED** — `tools/film_cast.c` auto-rigs a six-box body (15 joints, one root), weights it by bone distance and skins it with `skin_lbs` every frame. It left the dormant list when it gained a production consumer, which is what `dead_modules` enforces |
 | ~~`wu_anim`~~ | 6 | clips, playback, events | **RESOLVED (item 18)** — `tools/film_gait.c` keys the walk as a `Clip` (four channels, 1.2 s, looping) and samples it by absolute time; `wu_anim`'s `MAX_CH` of 4 is why the gait is one leg's curve plus the arm, with the second leg half a cycle out of phase |

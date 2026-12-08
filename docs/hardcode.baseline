@@ -247,7 +247,7 @@ tools/toon_grasp.c 38
 tools/toon_hud.c 162
 tools/toon_ink.c 3
 tools/toon_looks.c 20
-tools/toon_props.c 187
+tools/toon_props.c 216
 tools/toon_sky.c 50
 tools/toon_solve.c 38
 tools/toon_stage.c 75

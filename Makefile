@@ -1092,7 +1092,10 @@ crowd_gate: why
 .PHONY: blocking_gate
 blocking_gate: why
 	@sh tools/blocking_gate.sh
-check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate flicker_gate workprint_gate encode_spec_gate hud_gate crowd_gate blocking_gate keyboard_gate hardcode_gate parody_gate
+.PHONY: cloth_gate
+cloth_gate: film2
+	@sh tools/cloth_gate.sh
+check: pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate flicker_gate workprint_gate encode_spec_gate hud_gate crowd_gate blocking_gate keyboard_gate hardcode_gate parody_gate cloth_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
