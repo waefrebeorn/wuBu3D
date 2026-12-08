@@ -9,7 +9,6 @@
 #define SHADOW_DARKEN 0.85f   /* silhouette mask scales pixels by (1 - FULL*darkness) */
 #define SHADOW_ROUND 0.5f     /* darken-loop rounding */
 #define SHADOW_MASK_EPS 0.001f /* barycentric edge tolerance for the mask fill */
-#include "wu_raster.h"   /* shade_tri_x, for the projected silhouette */
 #include <string.h>
 
 

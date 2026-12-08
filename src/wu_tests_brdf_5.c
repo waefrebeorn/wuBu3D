@@ -1,7 +1,6 @@
 /* wu_tests_brdf_5 — test blocks 6..8 of the former single test function.
    Cut at top-level block boundaries only, and kept in call order with its siblings, so the suite's
    output is unchanged by the split. */
-#include "wu_f16.h"
 #include "wu_tests.h"
 
 void wu_test_brdf_5(void)
