@@ -134,7 +134,11 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
       toon_actor_gait_phase(rq->actor, gait_cycle() * gu); toon_actor_gait_rate(rq->actor, sp_a); }
     toon_actor_pose(rq->actor, pose_a, rq->t0 + u * rq->dur, 0.0f, rq->motion, sp_a);
     { float gd = toon_actor_gait_drop(rq->actor); if (gd > 0.0005f) pa.y -= gd; }
-    toon_actor_pose(rq->actor_b, rq->pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion, 0.0f);
+    { float gu = 0.53f * (float)rq->index; gu -= (float)(int)gu;
+      toon_actor_gait_phase(rq->actor_b, gait_cycle() * gu); toon_actor_gait_rate(rq->actor_b, 0.0f); }
+    { int pose_b = rq->pose_b; const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp);
+      toon_actor_pose(rq->actor_b, pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion, 0.0f); }
+    { float gd = toon_actor_gait_drop(rq->actor_b); if (gd > 0.0005f) pb.y -= gd; }
     /* THE YAW THE LENS WILL ACTUALLY DRAW -- the loop's policy (toon_stage.c), not the old always-face-the-lens
        rule. Bodies keep their WORLD authored yaw; the lens-relative correction applies only under WU_LENS_YAW=1,
        and WU_FORCE_YAW pins A. The probe used to turn each body to its eye unconditionally, so on an orbited

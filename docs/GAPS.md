@@ -56,8 +56,10 @@ to a film; ours is furniture in a room.
    not put two people in a room. A B mark that carries a pose is now the other person (`cast2`, built from its own
    CastLook, drawn by `cast_draw_at`, posed by the new `cast_pose_still`: arms crossed, hands in pockets, turned away,
    phone). No document had a `pose_b`, so every existing film is unchanged — the run prints no "second body rigged"
-   line. Still missing: a *clip* for the second body (it holds one pose), and its shadow (the set builder takes one
-   mesh). `docs/research/TWO_HANDER.md`.
+   line. **Closed 2026-12-07**: B now gets A's gait machinery (`toon_actor_gait_phase/rate/drop`, phase-seeded
+   0.53 vs A's 0.37 so two-shot feet do not lockstep; proven live via WU_FORCE_POSE_B=4, drop 0.030 m) and its
+   own contact-shadow pool (guarded on pose_b > 0, the solver's two-shot test; verified in frame, no stray
+   blob in one-shots). Probe mirrors both (subject_gate film2 PASS worst 0.040). `docs/research/TWO_HANDER.md`.
 3. ~~**Sky/backdrop** — a backdrop quad and an emissive disc positioned per shot.~~ **Done** (items 16–17). The body
    is a radiance function (`src/wu_sky.c`), not a quad; the per-shot record field is `FilmShot.sky`, converted by
    `sky_from_film()` and applied in `film_draw_subframe` before the post chain. Both descriptions carry it —

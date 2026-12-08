@@ -182,7 +182,24 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             }
         }
         x->B->grasp = sh->grasp;
-        toon_actor_pose(x->B, sh->pose_b, t, x->envB, motion, 0.0f);
+        {   /* B gets the same gait machinery as A (GAPS D2: no clip for the second body). Phase-seeded at 0.53
+               (A uses 0.37) so a two-shot's feet do not march in lockstep; rate 0 because B holds his mark;
+               the gait drop lowers pb exactly as A's lowers pa. Probe mirrors this (toon_solve rf_measure). */
+            float ub = 0.53f * (float)fr.shot;
+            ub -= (float)(int)ub;
+            toon_actor_gait_phase(x->B, gait_cycle() * ub);
+            toon_actor_gait_rate(x->B, 0.0f);
+        }
+        int pose_b = sh->pose_b;
+        { const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp); }
+        toon_actor_pose(x->B, pose_b, t, x->envB, motion, 0.0f);
+        { float gd = toon_actor_gait_drop(x->B);
+          if (gd > 0.0005f) {
+              x->pb.y -= gd;
+              if (getenv("WU_GAITDBG"))
+                  fprintf(stderr, "gaitdbg B shot %d local %.3f drop %.3f pose %d\n", fr.shot, (double)t,
+                          (double)gd, pose_b);
+          } }
         if (getenv("WU_ACTOR_DEBUG")) {
             const Mesh *mm = cast_mesh(x->A->c);
             float ylo = 1e9f, yhi = -1e9f, xlo = 1e9f, xhi = -1e9f;
@@ -250,6 +267,9 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         toon_look_pair(x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
         /* the ground meets the figure: pool drawn after the set, before the body, or it paints over his shoes */
         shadow_contact_at(x->f, &x->c, x->pa.x, x->pa.y + 0.02f, x->pa.z, 1.0f, 0.45f);
+        /* B's pool too (GAPS D2): guarded on pose_b > 0, the two-shot test the solver uses -- in a one-shot pb is
+           a placeholder mark and a blob there would paint a shadow for a body the frame does not contain. */
+        if (sh->pose_b > 0) shadow_contact_at(x->f, &x->c, x->pb.x, x->pb.y + 0.02f, x->pb.z, 1.0f, 0.45f);
         /* WU_HIDE_ACTOR exists because there was no way to isolate the figure: with the set hidden a still shot
            still moved, and nothing could say whether that was the camera or the actor. A renderer without an
            isolate switch makes every motion question a guess. */
