@@ -1791,3 +1791,25 @@ insert, final space float. No watermark.
   LUA_HOST_C link), `script_gate` (parody_script.h in another host's syntax +
   stale checker binary with no rebuild dependency).
 
+## O2. Gate state 2026-12-08 (second-to-last sweep; check23 re-run pending)
+
+- F17 volumetric tet body landed: `src/wu_tet.{h,c}` (Stable Neo-Hookean
+  C_H/C_D constraint pair, XPBD, ground truncation interleaved, Kuhn
+  6-tet lattice, mass lumping) + `wu_tests_tet` (settle-without-tunneling,
+  volume ratio 0.989, stiff>soft height, squash bulge 1.032 vs 0.707 rest,
+  inversion recovery 0.999) + `tet_probe` (vision: solid settled cube,
+  160 boundary quads) + `tet_gate` in the check list. Suite 634/0.
+- `dupcheck` (near-duplicate scanner, separate from dupscan) RED once:
+  my own tet_height ~ tet_min_y (Jaccard 0.93). Fixed by merging into one
+  `tet_yrange` helper, not allowlisted. `bin/dupcheck` verified rc=0,
+  "0 finding(s)". Note: there is no `dupcheck` make target -- the gate
+  name in the check list is `dupscan`; `make dupcheck` exits 2 with
+  "No rule to make target", which is what made the first re-run look
+  red. Do not re-litigate that.
+- check22 (post-tet tree): 61 PASS / 1 FAIL (dupcheck), real 60m41s.
+- check23 launched on the fixed tree; verdict pending.
+- Speed: re-measure before cutting -- bloom is already quarter-res
+  (wu_post.c:112), so the old "bloom dominates post" reading is stale.
+  Set phase rebuilds ~324 ground quads + room/props per frame; see
+  docs/research/SPEED_NEXT.md lever 3.
+
