@@ -1205,6 +1205,29 @@ Devices: oversized-link prop chain (torus-link props), crowd pyramid of
 prone bodies (connects to the §AS prone-finale queue — same mass-prone
 build), count-card finale insert. No watermark, no in-world signs.
 
+## CH. School bus never stops — @_robloxstories `2127847280271392827` (2026-12-08, backlog)
+
+720×1280, 110.6 s. Finn boards; driver is frozen slumped over the wheel —
+seen in the rearview mirror as black blocks — bell rings uselessly,
+passengers thrown/fallen prone between green seats, controls shot with no
+hands on them, onlookers (Grandma, kids) watch it pass every stop; ends
+stomach-in-knots at the stop sign. Devices: bus-interior aisle shots,
+mirror insert (planar-reflection family — our film planar pass can stage
+the mirror reveal), empty-controls close-up as the giveaway beat. Blue
+bus-stop pictogram sign. No watermark.
+
+## CI. We all drew fan art — @hisytstory `2127644362209165793` (2026-12-08, backlog)
+
+720×1280, 105.0 s. AI 3D cartoon: orange-haired boy's classroom drawing
+("HIS STORY" stick figure with sun head — paper insert) becomes fan art of
+himself on classmates' phones (social-grid insert, four portraits), he
+recreates his favorite with shaking hands (low hand close-up), teacher
+anxiety beats, resolves by posting his own selfie/project. Devices:
+phone-screen grid inserts and paper-drawing inserts — both our screen/gag
+insert families with existing text rendering. Creator tag "woofdy" on the
+fan-art post frame only. Teacher/dad worry triangle noted; AI-continuity
+discounted, inserts transferable.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
