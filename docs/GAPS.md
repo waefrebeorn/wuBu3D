@@ -1156,6 +1156,32 @@ paper-insert props (shelter form, checklist), photo-on-shelf callback
 grade. No watermark. Stageable notes only; the pet itself is a small
 quadruped build we do not yet have (queued if ever staged).
 
+## CD. Moth as big as a house — @justblox12 `2127680085113311338` (2026-12-08, backlog)
+
+720×1280, 100.7 s. Night town under a house-sized white moth (black-spotted
+wings, glowing yellow eyes/antenna tips). Tally board insert: GONE / 312 in
+red numerals. Family keeps lights on in bed; long dining table set for four
+with figures at far ends (empty seats = the taken). Midnight: crowd gathers
+with tripod lanterns, moth lowers its head to ground level before a small
+girl (scale-contrast insert beat), everyone stands still, woman cries,
+girl smiles; ends on window-light motif. Devices: disappearance counter
+board (insert family), lantern-gathering crowd (existing crowd + lamp
+props), head-lowering giant-prop contrast (our scale machinery stages the
+size relationship). No watermark.
+
+## CE. Traffic jam since 1987 — @justblox12 `2127765131254014368` (2026-12-08, backlog)
+
+720×1280, 145.3 s. Bumper-to-bumper jam that never moves while people live
+entire lives inside it: kid laughing on a car roof, dad standing on a car
+angry, Grandma reading a newspaper in her car (headline insert CAR ON…),
+sandwiches on cardboard on a roof, school bus full of waving kids, mowing
+the verge, books stacked on a roof, laundry hung up over the jam. New
+generation = three ducklings with scarves crossing the road freely while
+cars stay stuck. Finale: engines everywhere, Mom finally drove. Devices:
+static-set time montage (same world, grown/aged cast across cuts — pose +
+scale changes only), newspaper insert, ducks-crossing overhead beat. No
+watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
