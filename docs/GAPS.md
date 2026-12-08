@@ -788,6 +788,55 @@ a flat torus/disc drawn at the mouth scaling out + fading, `1/4` bubble
 label is a gag-insert plate. Chain staging = alternating two-shots, which
 the shot system already authors.
 
+## BB. Last male tung — @creativestorytv `2126300023528779961` (2026-12-08, backlog)
+
+1080×1920, 159.4 s. Wooden-puppet world (log heads, carved faces, grain):
+news establishes ONE male tung left on Earth, search teams door-to-door.
+Protagonist disguises as an elderly woman (white curly wig + pink bow,
+floral dress) — body/face unchanged, disguise is wardrobe only. Identifier
+prop carries the plot: a gold wristwatch, matched on the WANTED poster
+(gag insert, framed on the bar wall), spotted in close-up twice ("Nice
+watch") — recognition by prop, not face. Bus gossip beats ("My cousin heard
+a male tung snoring behind…"), flee through wet cobblestone night street,
+then the lure: hooded purple figure shelters him ("Not the floor.
+Termites."), reveals as a woman — "I made that up… I got you" — over a
+rope-bound figure already on the table. No watermark. Buildable: disguise =
+look-swap (wig+dress over same cast, cf. petrify/rust family), watch is a
+one-off prop mesh, WANTED poster is a gag insert, lure/reveal is two-shot
+staging with hood-on/hood-off pose swap.
+
+## BC. Touch turns to brick (the crown shop) — @justblox12 `2126638357216436333` (2026-12-08, backlog)
+
+720×1280, 140.0 s. The town's one rule is never written — shown by
+enforcement: OPENING frames establish touch→brick transformation, then a
+crown on a pedestal behind red rope on red carpet, hinges/locks in close-up,
+and the mittens-vs-bare-hands contrast (shopkeeper's mittens vs the boy
+forced to bare hands). $10000 case establishes value. Climax chain:
+bare touch → pink ostrich appears → shopkeeper shrieks → iron → gold crown
+→ pink crown on table, shopkeeper collapsed. Grey-cap boy's shirt reads
+"eat sand SALTWATER" (same slogan family as §AV protagonist — reused
+character asset across videos). No watermark. Buildable: petrify-family
+look-swap for brick (brown block tint + pattern off), rope-barrier pedestal
+is static set dressing, mittens = hand-cover prop swap, rule-by-staging
+(no sign) matches our insert discipline — the one readable text is the
+$10000 case, a prop label.
+
+## BD. Neck Shrinking Machine — @zombieonearth_ `2125876661660889148` (2026-12-08, backlog)
+
+1080×1920, 118.4 s. Inversion of the usual rule: long necks (10–30 m,
+bending over streets, wrapping houses) are NORMAL; the normal-neck boy is
+the odd one. Cure is a machine: tall factory rig "NECK SHRINKING MACHINE"
+with glowing cyan tube chamber — worker's neck bends in, button pressed,
+instant shrink. Commercialization shown by street ads + billboard ("GET
+YOUR NORMAL NECK BACK!" with price circle) and a demonstration neck
+sky-high like a flagpole. Payoff irony: after the boy gets rich, HIS neck
+grows gigantic, pierces the mansion roof (cracked hole), head in the sky.
+No watermark. Buildable: long neck = stretched neck column via cast scale
+axis (non-uniform — needs a neck-stretch pose param, queued), machine is a
+static rig prop (tube = emissive cylinder), billboard is a gag insert,
+roof-pierce finale is column-through-roof staging. The ad-insert family
+already exists; the missing piece is anisotropic cast scaling.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
