@@ -1443,6 +1443,29 @@ this directly), evidence-prop (sawdust), neon signage. Watermark
 @thatchaosgirl19 top edge. Object-casting melodrama out of lane; shrink
 meter noted.
 
+## DB. Touch the limbo bar — @justblox12 `2128630468145041895` (2026-12-08, backlog)
+
+720×1280, 99.7 s. Twin giants (teal suits, bow ties, boater hats, striped
+pole legs) hold a glowing yellow limbo bar across the whole street; touch
+it and you join the endless conga line — karaoke night, bonfire, Mom eating
+shrimp on a lounger inside the loop. Escape attempt reaches the TOWN
+LIMITS sign and fails; next day the boy touches the bar himself; posed
+finale under a green "1 BAR!" sign. Devices: giant-operator scale staging
+(built), snake-path crowd line (crowd tech on a path), limits-sign insert.
+No watermark.
+
+## DC. Lose at home, mascot eats you — @justblox12 `2128721459065552947` (2026-12-08, backlog)
+
+720×1280, 115.3 s. Giant badger mascot with a TRANSPARENT belly window:
+the 1986 team lives miniaturized inside in rows (proof insert). Scoreboard
+inserts (HOME 21 – 1:59 – RIVERTON 24, QTR 4), fascia DON'T LOSE IT, phone
+group-chat insert, PEP RALLY poster with timer, GULP escalation (ref and
+fan eaten, belly fills with new victims), countdown placard 0:06, ear
+whisper twist — mascot releases everyone onto the field, scoreboard
+resets 0–0, subscribe end card. Devices: contained-miniature staging
+(shrunken cast inside a glass prop — shrink tech + transparent prop),
+scoreboard/phone inserts (screen family). No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
