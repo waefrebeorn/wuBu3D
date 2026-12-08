@@ -3,6 +3,30 @@
    define still lands exactly where it did when the block lived in main. */
 #include "toon_looks.h"
 #include <stdio.h>
+#include <stdlib.h>
+#define PETRIFY_LUMA_R 0.299f /* Rec.601 luma weights (petrify preserves luminance) */
+#define PETRIFY_LUMA_G 0.587f
+#define PETRIFY_LUMA_B 0.114f
+#define PETRIFY_TINT_R 0.94f  /* cool stone cast: red down, blue up */
+#define PETRIFY_TINT_G 0.99f
+#define PETRIFY_TINT_B 1.06f
+#define PETRIFY_CLAMP 255.0f
+
+/* PETRIFY (frosteeze/lucy statue devices): the same look, stone. Every garment
+   colour desaturates to its own luminance with a cool cast, cloth pattern goes
+   plain. Env-staged (WU_PETRIFY_TEST=1 petrifies A, =2 both) until a shot field
+   carries per-shot look swaps. */
+static void petrify_look(CastLook *l)
+{
+    unsigned char *sets[4] = { l->shirt, l->pants, l->hair, l->skin };
+    for (int i = 0; i < 4; ++i) {
+        float lum = PETRIFY_LUMA_R * sets[i][0] + PETRIFY_LUMA_G * sets[i][1] + PETRIFY_LUMA_B * sets[i][2];
+        sets[i][0] = (unsigned char)(lum * PETRIFY_TINT_R);
+        sets[i][1] = (unsigned char)(lum * PETRIFY_TINT_G);
+        sets[i][2] = (unsigned char)(lum * PETRIFY_TINT_B > PETRIFY_CLAMP ? PETRIFY_CLAMP : lum * PETRIFY_TINT_B);
+    }
+    l->pattern = 0;
+}
 
 int toon_build_cast(Actor **A_out, Actor **B_out)
 {
@@ -48,6 +72,9 @@ int toon_build_cast(Actor **A_out, Actor **B_out)
     wubu.skin[0] = 176;  wubu.skin[1] = 128;  wubu.skin[2] = 96;    /* warm mid-brown, not aluminium */
     wubu.hair_style = 1; wubu.face = 1;
 
+    const char *pet = getenv("WU_PETRIFY_TEST");
+    if (pet && pet[0] && pet[0] != '0') petrify_look(&james);
+    if (pet && pet[0] == '2') petrify_look(&wubu);
     Actor *A = toon_actor_new(&james, 1.0f);
     Actor *B = toon_actor_new(&wubu, 1.06f);
     /* PHASE, NOT A SHARED CLOCK. Two characters blinking on the same frame read as one mechanism; 1.7 s apart they read as two
