@@ -976,6 +976,30 @@ face = our `mood` field), (2) lesson-flashback insert structure,
 text. Stageable with existing sets (woods/street) + mood swaps; no new
 mechanism needed beyond a tea-bowl prop insert.
 
+## BP. Squishies Part 2 (foam attack in full) — @unwuchu `2126905215072833569` (2026-12-08, backlog)
+
+720×1280, 128.2 s. Direct sequel to §BJ (same cast/world): the foam attack
+shown in full (bucket pour on school lawn, accomplice girl), Ice Cube boy
+carry-rescue, authority confrontation, hospital rush (pink toy car crash
+gag insert), near-death vigil, doctor's unfinished-foam-removal reveal
+("never seen anything like it in my entire career"), sister's defeat line,
+bedside cliffhanger ending on a sealed paper sack cracking with glowing
+lightning (power-awakening tease). No watermark. Out-of-lane AI cartoon;
+noted as series continuity with §BJ (same asset reuse across parts — the
+foam attack is staged once as flashback, once in full).
+
+## BQ. Suicide knob explainer — @jizelle_patriot `2126936800812003807` (2026-12-08, backlog)
+
+720×1280, 49.8 s. Low-poly 3D + stick-figure explainer: the steering
+"suicide knob" (glowing orange knob highlighted in close-up inserts),
+one-handed proud use, older-man warning reaction cutaway, then danger demo
+(truck on cliff-edge dirt track intercut with driver panic). Devices:
+prop-highlight close-up (the knob literally glows as the subject),
+warning-face cutaway beat, peril establishing exterior repeated between
+interior reactions. No in-world text; small channel mark top-right.
+Stageable note only: glowing-prop insert is our emissive-prop + camera
+insert pattern; no new mechanism.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
