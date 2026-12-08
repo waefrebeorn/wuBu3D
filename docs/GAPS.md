@@ -27,7 +27,7 @@ to a film; ours is furniture in a room.
 |---|---|---|---|
 | ~~**Sky / backdrop body** — the Earth disc in most Moon shots, lit windows on the tower~~ | **built and wired** (items 16–17): `src/wu_sky.c` evaluates a gradient plus an antialiased sun disc where the depth buffer is still at the far plane; `FilmShot.sky` (`src/wu_film.h`) carries one per shot, `sky_from_film()` converts it, and `film_draw_subframe` applies it between the shade pass and the post chain | the disc's solid angle measured against `(1 − cos ρ)` to **2e-6**; the gradient byte-exact at both poles; the film's closing exterior fills **34,884 of 110,592** px with a **154 px** disc; `lua_gate` compares the C and Lua records at **51,094,467 B**; `make film_sky_gate` fails on a build with the call compiled out | **done** |
 | **HUD layer** — countdown "12:00"→"11:59", FINISH bar | captions only; `text_face_*` is a text path, not a layout system | `wu_sheet`/`wu_layout` exist but are dormant document tools | **missing** → **BUILT 2026-12-07**: `toon_hud_bar` (toon_hud.c) — top-centre plate with elapsed mm:ss over a FINISH progress bar, driven by shot fields `hud_on/hud_t0/hud_span` + film time and composited post-tonemap with the other HUD primitives (tag/panel/score/glitch). Vertical-stack layout (the text painter centres every line, so side-by-side timer+label cannot be placed). `hud_gate`: plate 5492 dark px, fill grows between t=2.5s and 5.0s, timer diff detected; still reads 00:04 at 1/3 fill |
-| **Narration** | `wu_audio` + `wu_space` synthesise cues and reverb; the soundtrack is generated from the record | `film_cues_to_wav`; `grep -i 'tts\|speech'` → 0 hits | **missing** — the refs are TTS-narrated over music |
+| **Narration** | `wu_audio` + `wu_space` synthesise cues and reverb; the soundtrack is generated from the record | `film_cues_to_wav`; `grep -i 'tts\|speech'` → 0 hits | **missing** — the refs are TTS-narrated over music — **asset pipeline built 2026-12-07**: `tools/voice_check.py` (edge-tts per line, trimmed, laid out with written gaps) → `vo/<film>_voice.wav` + proportional `_words.txt` + `_seconds.txt`; `filmc_build.sh` passes them to filmc (measured envelope + word track) and the renderer consumes both (env-driven mouth/talker envelopes, word-timed captions). All ten filmc films voiced; the renderer side was never the gap — the pipeline step was |
 | **Shot counts in the tens** | the record supports N shots (`film_new(cap)`, `film_add` in a loop) | `tools/film_desc.c` builds **4 shots / 6.4 s** (the references run 35–60) | **content gap**, not a capability gap |
 | **A character to look at** | see section A | the sets are `WU_SET_STAGE/SIGN/BOXES`: floor, wall, sign, boxes | **missing** |
 
@@ -70,8 +70,8 @@ to a film; ours is furniture in a room.
 5. **HUD** — a second overlay path beside captions.
 6. ~~**DOF**~~ **Done** (item 21, on the character item 18 built). The pass was correct and uncalled; the record's
    `dof` field is the caller, `film_finish` runs it before anti-aliasing and the caption, and the gate proves the plane
-   is a parameter (2 m vs 12 m) and not a switch. **Crowds (`wu_scatter`) remain** — still the only dormant module the
-   format is short of, and it needs geometry worth instancing before it is worth wiring.
+   is a parameter (2 m vs 12 m) and not a switch. **Crowds (`wu_scatter`)** — wired for the woods treeline band
+   (seeded world placement, keep-out clearing); instanced crowd geometry beyond the six-box citizens remains open.
 7. **Narration** — last, and honestly not a C11 renderer feature; it is an asset-pipeline step.
 
 ## Carried findings from the Python era (still true)
@@ -414,6 +414,121 @@ her snow-covered grave (BRAVE) bookending the opening cemetery. Devices: birth-c
 bookending, note-wall as a character's voice, fading/glowing handwriting insert, words-as-particles
 dissolve (the one literal spend), overhead grief shots (crosswalk, graveyard), repeated closed-mouth
 close-ups captioned SOUND/SILENCE. Intake: cache/scratch/intake/robloxstories_2130055499311656972/.
+
+## U. Never stop moving — @justblox12 `2126144561282224351` (2026-12-07, user-supplied backlog)
+
+576×1024, 155.8 s, 4671 frames. The town NEVER STOPS: every house, the
+school/clock tower, a train and even a pool deck ride on trailers in a dawn-to-dusk
+convoy following a GIANT SNAIL down one endless road. People live normally inside the
+moving buildings (classroom bus interior, platform porches). Enforcement: camera-pole
+trucks check nobody stops; the consequence shown is turning to STONE (grey texture
+figure mid-stride). Founder flashback in sepia (top-hat mayor, gold medallion, throne,
+glowing ascension). Karaoke single-word yellow captions, no watermark. Camera: extreme
+scale contrast is the signature — snail ECU filling the frame, tiny vehicles passing
+under it, high aerials of the convoy thread. Buildable here: trailer-mounted buildings
+are boxes+wheels over street assets (convoy set variant); giant-creature scale shots
+are scale_gag territory; petrification = grey material swap on the cast. YARDSTICK for
+a moving-world set piece.
+
+## V. Giant haystack, one golden needle — @_robloxstories `2126671692382478346` (2026-12-07, backlog)
+
+576×1024, 115.8 s, 3473 frames. Gold-rush economics played straight: COW'S HAY SHOP sells
+straw at "1 STRAW = 1 COIN" (cow head behind counter), TOOL SHOP, researched chainsaws
+and dynamite (white flash insert), a LOST & FOUND stall festooned with found junk
+(bicycle wheel, rubber duck), pitchfork crowd marching at sunset behind the top-hat
+mayor on a hay-bale podium, and the reveal — the golden needle is Grandma's HAIRPIN
+(held aloft, glowing). Day→sunset→day lighting arc inside one video; in-world signage
+carries prices and rules (our text-on-surfaces covers this); crowd-with-tools = grasp
+props in six-box hands. YARDSTICK for shop signage + crowd-with-props staging.
+
+## W. Why elevators have mirrors — @roxisstory `2126622797761847477` (2026-12-07, backlog)
+
+540×960, 73.1 s, 2193 frames. HYBRID lane style: 2D meme-head characters (big white round
+heads, stick legs, frame-by-frame expression changes) composited over a 3D Art-Deco hotel
+lobby (gold cage elevator, chandeliers, checkered marble). Story mechanics shown visually:
+operator surveilles passengers via the side mirror; guests groom instead of complaining
+(woman fixes hair, men fix ties, long-beard boredom gag vs "time feels short"); paper
+inserts ($120,000 quote ECU, FRIDAY complaints box). Camera includes a progressive push-in
+crop sequence on the manager (torso-only by the end). Relevance: mirror shots are planar
+reflection in miniature (character + reflection side-by-side, our wu_depth candidate);
+the 2D-over-3D hybrid is a style variant our ink/toon grade could approximate.
+
+## X. Still2Rig PSD — @shinshin86 `2116865301015089492` (2026-12-07, backlog, tech)
+
+1920×1080 screen recording, 59.9 s. A PSD illustration → auto-rigged VTuber avatar:
+landmark correction reticles (eye/face pivots confirmed by hand), three auto-generation
+passes (hidden parts: lids, mouth interior, hair backs), a long slider list (eye
+open/close, mouth, head angles, hair/body sway), number-key expressions, and a manual
+layer-fix loop when auto-separation breaks the hairline. Our cast is code-built mesh, so
+the transferable lesson is the PARAMETER SURFACE: per-feature sliders (lid amount, mouth
+open/round/wide — we now have jaw/round/wide ✓, blink — NOT yet, hair sway — cloth
+item) tuned against a live preview. Blink queued (periodic lid close in cast draw).
+
+## Y. 3D turntable tool — @0x_rody `2122371536115892456` (2026-12-07, backlog, tech)
+
+1080×1350, 16.4 s. Perceived and discounted: the sheet shows ONLY a finished chibi
+figurine on a turntable inside a Blender-like custom editor (timeline + audio waveform
+visible) — no modelling operation is performed in the recording. No capability taken.
+
+## Z. tiny-voca — @n4ze3m `2121799813679419515` (2026-12-07, backlog, tech)
+
+1280×720, 28.5 s. A 4.5M-parameter / 18 MB TTS that runs 70× realtime on CPU, trained
+from scratch on SYNTHETIC speech only (never a human recording), open code+weights+
+dataset at tiny-voca.n4ze3m.com; the demo is the model reading its own spec sheet in two
+voices. Candidate offline narrator for the voice pipeline (vs network edge-tts used
+today): evaluate intelligibility/speed locally and swap or A/B. Voice lane queue item.
+
+## AA. Failing pays — @justblox12 `2126242861243064687` (2026-12-07, backlog)
+
+576×1024, 480.0 s, 14400 frames (the long one). Inverted incentives as a system:
+GRADE PAYOUTS chart (F $1,000 / D $500 / C $100 / B $0 / A $0) pinned on the wall,
+a boy deliberately answering 7×8 wrong, a $1,000,000 competition with a giant prize
+check on an easel, scoreboard rule LOWEST TOTAL WINS, rounds (Spelling, Egg Drop
+with parachute payload), the SCOUT tracked robot whose POV run is presented as a
+SCOUT CAM HUD (REC, GATE 1-4 ✓, ARM 40°, backup shutdown timer, battery), E-STOP /
+DRIVE FAULT console comedy, rescue corridor, reconciliation hug, and a coda of A+
+papers pinned on the fridge next to the circled F. POV-HUD shots (robot cam) and
+scoreboard/check inserts are the transferable devices; both fit our HUD + gag-insert
+families.
+
+## AB. Outside at 3:33, you freeze — @0xfrosteeze `2125954031176560659` (2026-12-07, backlog)
+
+720×1280, 179.5 s, 5385 frames. Freeze = PETRIFICATION: whole body mottled grey
+stone, pose locked mid-scream, face still painted; the outside world desaturates
+grey-blue while interiors stay warm. Built into a circular tiered snow-globe town
+with a wall clock; dated flashbacks (1961 pajama man in pink slippers caught at the
+THRESHOLD, 1974 Santa-hat victim); survival = get inside by 3:32; a stone fragment
+kept on the table as evidence. Buildable here without new systems: petrify =
+per-shot grey CastLook swap + pose lock; desaturation = grade saturation per shot;
+threshold staging = doorway compositions. Queued as a staging device after cloth/blink.
+
+## AC. It's like Mario Kart — @hisytstory `2126602497485574254` (2026-12-07, backlog)
+
+1080×1920, 95.0 s, 2848 frames. Title bait: no karts at all — a first-drive crash
+story (mailbox flattened, garden gnome down, wheel in a mud hole, water geyser) in a
+semi-realistic CGI sub-style. Dominant shot is the interior locked-on driver close-up
+(head_frame territory ✓); inserts carry the gag beats (foot on pedal, phone on seat,
+wheel in mud). Dad arrives in a pickup; kneeling inspection; pleading two-shots.
+
+## AD. The snail (stone shoes) — @creativestorytv `2126209415661617350` (2026-12-07, backlog)
+
+1080×1920, 315.5 s, 18926 frames. Pixar-like CGI with WOODEN-LOG people (tree-ring
+heads, wood-grain bodies — a distinct cast look). Ten years dead last in cracked
+concrete stone shoes; barefoot returns; father ties the laces (ECU insert) before the
+masked No.12 reveal-race; gold-shoed rival Rocket; speed light-trails; scoreboard
+insert (No.12 1.58 s / 1262 km/h SONIC REGIONAL RECORD); father-in-stands reaction
+close-up to close; autumn leaves mark the years. Devices: light-trail speed streaks
+(additive particles), masked-identity entrance, scoreboard inserts.
+
+## AE. The tank that heals its cracks — @jizelle_patriot `2125982318125092975` (2026-12-07, backlog)
+
+1080×1920, 68.0 s. The recurring green-T watermark (speech-bubble T, top-right every
+frame) — a lane watermark variant worth noting. 2D heads over 3D town; the OBJECT is
+the protagonist (tank with spiral stair + walkway as set piece); a repairman paid
+50-per-crack CHALK-CIRCLES the cracks he claims; Bacillus cutaway inserts (capsule
+split by crack, water in, minerals seal) plus a volcano analogy insert; drill/water-
+cannon sabotage repelled; soaked-and-handcuffed final tableau. Cutaway diagram inserts
+extend our gag-insert family.
 
 ## O. Known gate state (2026-12-07)
 

@@ -142,6 +142,7 @@ typedef struct {
                                     per-film script header never reaches toon_vis.c, so the define is absent here */
     int   ins;                   /* the shot is an insert (want < 0); same reason, same carrier */
     float roll;               /* Dutch tilt degrees (probe must roll the same way) */
+    float fps;                /* film frame rate: probe samples land on the frames the loop draws (see rf_worst) */
     const float *glow_gain;
 } ToonReframeReq;
 

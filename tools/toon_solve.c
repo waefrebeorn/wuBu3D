@@ -204,7 +204,29 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
 static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float off_x, float off_z, int who_off,
                       int *samples, float *tallest, int *who_worst, float *u_worst)
 {
-    static const float U[RF_SAMPLES] = { 0.0f, 0.5f, 1.0f };
+    static const float U0[RF_SAMPLES] = { 0.0f, 0.5f, 1.0f };
+    float U[RF_SAMPLES];
+    /* SAMPLE THE FRAMES THAT SHIP, NOT THE EXACT u ENDPOINTS. The loop draws whole frames: a shot starting at
+       t0=22.808s/fps30 has its first drawn frame at t=685/30 (u=0.0156), and a thin occluder (the stand post) can
+       cross the actor between u=0.0 and that first frame -- measured on why shot 10, where the probe read 0.94 at
+       exact u=0 and the shipped frame 0.69 with the post through the torso. The gate's plan samples are the first
+       frame, the middle frame and the last frame of the shot (cut_plan), so the probe samples those same frame
+       times. Fallback {0, .5, 1} when the host did not carry an fps. */
+    for (int si = 0; si < RF_SAMPLES; ++si) U[si] = U0[si];
+    if (rq->fps > 0.01f && rq->dur > 0.01f) {
+        int f0 = (int)(rq->t0 * rq->fps + 0.5f);
+        while (f0 > 0 && (f0 - 1) / rq->fps >= rq->t0) f0--;
+        while (f0 / rq->fps < rq->t0) f0++;
+        int f1 = (int)((rq->t0 + rq->dur) * rq->fps + 0.5f);
+        while (f1 > f0 && (f1 - 1) / rq->fps >= rq->t0 + rq->dur) f1--;
+        while (f1 / rq->fps < rq->t0 + rq->dur) f1++;
+        int fl = f1 - 1; if (fl < f0) fl = f0;
+        int fm = f0 + (fl - f0) / 2;
+        U[0] = (f0 / rq->fps - rq->t0) / rq->dur;
+        U[1] = (fm / rq->fps - rq->t0) / rq->dur;
+        U[2] = (fl / rq->fps - rq->t0) / rq->dur;
+        for (int si = 0; si < RF_SAMPLES; ++si) { if (U[si] < 0.0f) U[si] = 0.0f; if (U[si] > 1.0f) U[si] = 1.0f; }
+    }
     float worst = 1.0f;
     int recorded = 0;
     *samples = 0;
