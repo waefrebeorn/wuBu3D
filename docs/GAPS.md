@@ -1743,6 +1743,40 @@ lyric (except/school/i/final/allowed/couldn't...). Devices: suit-upgrade
 HUD panels and element icons, collapse-as-scale-gag panorama, log-archive
 insert, final space float. No watermark.
 
+## DA. NeDO demo reel (the source the user linked to implement) — @0xnglif `2129962111535313288` — 2026-12-08
+
+41-frame sheet (8 rows, 6/5/5/5/5/5/5/5), the full NeDO feature matrix in one
+cut, with the training-cost banner and per-row claim banners. This is the
+linked source for the §AZ implementation; it is the more complete of the two
+NeDO videos (the §AZ announcement `2129458926328639587` is a 96 s cut; this
+one is the feature-reel version). Banners per row:
+
+- Training: `15 garments + 56 motions`, `48 min on one RTX 4090`, `Avg. 21k
+  vertices/garment`, `Trained on garments. Tested on physics it never saw`.
+- F10-12 multi-layer garment: `Generalizes to a multi-layer garment` (robot
+  arm folding a blue cloth on a platform — `Training set does not include
+  contact from robot`).
+- F14-17 plasticity: beige sheet crumples to a ball and KEEPS the shape; blue
+  cushion squished under a plate — `No plasticity energy in training at all`.
+- F18-26 tearing/fracture: metallic sphere drops through a high-tension orange
+  sheet and rips it; garment splits into hanging panels; glass mug shatters
+  into dozens of shards — `No topology change in training at all`.
+- F27-31 fluid + volumetric: water splash with surface-tension droplets; pink
+  fuzzy volumetric ball squishes volumetrically — `No volumetric bodies in
+  training at all; triangle meshes only`.
+- F32-36 stitching: rainbow multi-layer ruffled dress runs — `No stitching
+  energy in training at all`; then a magenta ribbon twists into an hourglass,
+  a spiky mesh deforms, `▶ Slow Motion`.
+- F38-41: Utah teapot wiggles/bounces (slow motion); `NeDO: Neural Deformable
+  Optimizer` evaluation shot.
+
+Devices if rebuilding: the teapot + fluid + glass-shatter + volumetric-ball are
+the four demos with no garment equivalent — they are the F17 tet body
+(`wu_tet`, 24.5K-tet props) for the teapot/volumetric ball, the shatter path
+(`shatter_on`) for the mug, and the fluid is the one with no wu_cloth equivalent
+(needs a particle/sphere-solver, out of the cloth scope). Slow-motion is the
+frame-step/duration lever already in the renderer. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
