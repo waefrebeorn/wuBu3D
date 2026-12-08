@@ -837,6 +837,46 @@ static rig prop (tube = emissive cylinder), billboard is a gag insert,
 roof-pierce finale is column-through-roof staging. The ad-insert family
 already exists; the missing piece is anisotropic cast scaling.
 
+## BE. Corridors — @moldcelibate `2124575897319583949` (2026-12-08, backlog)
+
+576×1024, 144.6 s. Roblox word-by-word horror: a huge spherical monster
+(black, white skull spots, spike crown, single circular tooth-ring mouth)
+hunts avatars through medieval alleys strung with laundry lines. Ritual
+prop: a golden bell on a stone tower, rope-pulled twice by different
+avatars ("take a turn" at the bell) — the turn/signal mechanic is shown,
+never explained. Escalation by light: grey day → dusk (two monsters) →
+near-black night (ladder climb, a small orange object fallen in the
+corridor) → empty pre-dawn aftermath: the yellow coat abandoned on a door,
+protagonist alone in a vast empty corridor ("nobody came back"). TikTok
+watermark `@tskyetherock` burned in (discount: repost-sourced). Buildable:
+monster = sphere body + cone teeth ring + leg spikes (one-off prop build),
+bell tower is static set dressing, day→night is lighting ramp over one
+alley set, abandoned-coat beat is a prop insert. The bell-as-turn-signal
+beat (rope pull close-up as scene punctuation) is the transferable device.
+
+## BF. Puppy rescue (photoreal AI — out of lane, one device) — @munnaqpj `2125729723171156305` (2026-12-08, backlog)
+
+720×1280, 98.2 s. Photoreal AI-generated rescue melodrama (cliff puppy →
+handcuffed mistakenly → reveals gang in the police car → B&W flashback →
+uncuffed/honoured with salute ceremony + CTA card). NOT buildable in our
+lane except one device: the B&W flashback (frames 10–13 desaturated cutaway
+between colour present-day beats) — our grade path can stage a desaturated
+flashback insert via the saturation env if ever needed. Otherwise filed
+and discounted: photoreal AI continuity, no staging transfer.
+
+## BG. Animal feud escalation (photoreal AI — out of lane, gag notes) — @g55628830 `2125761307953762740` (2026-12-08, backlog)
+
+720×1280, 106.1 s. AI anthropomorphic-animal slapstick loop: orange cat
+causes chaos (cucumber-car, banana-car, melon vehicle), zebra+bull
+retaliate, hippo woman dragged in, cabin explodes twice (rebuilt between),
+everyone ends bandaged — cat final gag on crutches with IV drip. Cat-head
+house (ear roof, eye windows) is the one strong visual. Transferable
+notes only: (a) injury-bandage look-swap (white wrap tint on head/arm —
+petrify family, cheap if ever staged), (b) escalation-rhythm: same cabin
+destroyed/rebuilt/destroyed across cuts, (c) karma-final-gag framing (sole
+figure + medical prop, stare to camera). Photoreal AI continuity otherwise
+discounted.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
