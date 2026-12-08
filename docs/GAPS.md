@@ -1521,6 +1521,28 @@ sold CASH TODAY. Warm-gold flashbacks vs blue-wet present grading.
 Devices: tabular ledger insert (text family), lighting-graded flashback
 structure, motif-prop recurrence (frog). No watermark.
 
+## DI. Everyone is a robot, except me — @_robloxstories `2129242643347480985` (2026-12-08, backlog)
+
+720×1280, 164.2 s. Last human hides in a patched robot suit with a bubble
+helmet among LED screen-face robots (emoji expressions swap on black
+faces). Beats: found/taken-in flashback, school/home camouflage failures,
+teal friend's LOOK chest-plate confrontation, LIVE broadcast insert
+("THE LAST HUMAN") with surveillance timecode overlays, SECURITY figure,
+mother robot covers for him, golden key close-up, helmet cliffhanger +
+FOLLOW FOR PART TWO end card. Devices: broadcast bug + timecode overlays
+(hud family), LED-face expression states (face-decal family), chest-plate
+text. No watermark.
+
+## DJ. Wet-legs over-engineering ladder — @philosophymeme0 `2128646545025179889` (2026-12-08, backlog)
+
+720×1280, 59.7 s. Caption-driven gag ladder in constant rain: yellow
+raincoat lengthens to shoes → wraps ankles → electric wheels at the hem →
+clear dome pod → engine → full yellow car → stretched office transport
+with coffee bar and moving walkway. Punchline: "solved wet legs" by never
+walking. Yellow colour continuity carries every morph. Devices: escalation
+prop-morph across cuts, colour-continuity motif. VRChat-style render,
+out of lane; structure noted only. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
