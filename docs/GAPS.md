@@ -123,14 +123,14 @@ is on the Hugging Face dataset (`docs/MEDIA.md`).
 
 | gap | where | why it matters | test that closes it |
 |---|---|---|---|
-| **The bus is unreachable** | `toon.c` reads `sh->bus_mode` under `#ifdef TOON_HAS_BUS`; `filmc` parses no `bus` key; `bus_mode` exists in `film9_script.h`/`props_probe.h` but **not** in `tools/toon_shot.h` | the story's subject cannot appear in the frame | a shot at 19–22 s with a vehicle standing at the kerb |
-| **Two definitions of the same shot struct** | `tools/toon_shot.h` vs the per-film generated header | this is *why* the bus and `film10` fail: the renderer and the emitter disagree about the record | one struct, one header, `film10` builds |
-| **`film10` does not build** | `ToonShot` has no `cover_on`/`signmode`/`cross_on` | a film in the tree cannot be rendered | `make film10` clean |
-| **A head cannot turn within a shot** | yaw is one number per shot (`byaw_deg`) | "he turned his head about an inch" is the whole point of line 6 | `byaw → byaw2` lerped by `u`, two frames different |
+| **The bus is unreachable** | (stale — see Closed row) | — | **closed**: `bus_mode` in canonical `toon_shot.h`, `#ifdef` gone, kerb frame verified (Closed table) |
+| **Two definitions of the same shot struct** | (stale) | — | **closed**: canonical `toon_shot.h` + conversion at build; film10 builds in make check |
+| **`film10` does not build** | (stale) | — | **closed**: make check green includes film10 build + gates |
+| **A head cannot turn within a shot** | (stale) | — | **closed**: `ayaw1` head-turn interpolation in loop + probe (hold 0.34, smoothstep 0.30) |
 | **The camera only ever frames the lead** | no subject key in the record | a close-up of the *other* man is not authorable; every "close-up" is a two-shot | `subj: "a" | "b"` and a frame containing one face |
 | **Crowd bodies are the leads** | background figures built from `film_cast_body.c` | in 6 of 9 board frames the leads cannot be told from the crowd | distinct low-detail crowd body — **verified built 2026-12-07**: `npc_at`/`npc_seated` in film_street_crowd.c draw six-box citizens with face plates via `film_street_box_quads`, never the cast mesh; height variation, walk swing and contact blobs included. The row was stale (written before the crowd build) |
-| **One set per film** | `twobit.json` is `set: 5` on all 16 shots | the references visit 9–10 places in one film; the cut between places is their energy | three sets in one film, one cut between each |
-| **`make check` is red** | `size_gate` fails | the repo's own gate reads as noise, so a real failure hides in it | gate green or the check deleted |
+| **One set per film** | `twobit.json` is `set: 5` on all 16 shots | the references visit 9–10 places in one film; the cut between places is their energy | three sets in one film, one cut between each — **built 2026-12-07**: `films/threesets.json` (9 beats cycling CITY/WOODS/CLASSROOM, `make threesets`), one frame per set eyeballed (both figures placed sanely in all three; woods beat retuned twice — camera-in-trunk caught by eye) |
+| **`make check` is red** | (stale) | — | **closed 2026-12-07**: full serial `make check` rc=0 (46m50s) |
 | **Only twobit has vo sidecars** | `vo/` holds twobit only | every other film still renders with a flat envelope and no word track | sidecars per film, `envprobe` non-flat |
 | **Mouth is an envelope, not phonemes** | `film_draw.c` opens the jaw on the voice envelope | references move the mouth per phoneme; `rhubarb-lip-sync` + `TLET/VRET` viseme maps are the known route | a letter→viseme table driving shapes from the word track |
 | **Eyes and hair are small/thin against the reference** | `film_cast_body.c` skull features | the reference look is a big readable silhouette with large eyes and a solid hair volume, not smaller detail | a frame compared side by side with `twelve_reference_thumbnails.png` |

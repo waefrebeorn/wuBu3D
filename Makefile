@@ -656,6 +656,11 @@ film2: $(OBJS)
 lamphill: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"thelamphill_script.h"' -o lamphill $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
 
+# threesets: the multi-set example (GAPS E "one set per film") — 9 beats cycling CITY/WOODS/CLASSROOM.
+.PHONY: threesets
+threesets: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"threesets_script.h"' -o threesets $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
+
 
 
 # twobit: the two-hander at the bus stop — nine lines, one set, one clock. This target did not exist: the binary was

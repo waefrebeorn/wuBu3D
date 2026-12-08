@@ -1,0 +1,460 @@
+{
+ "register": "sparse",
+ "width": 540,
+ "height": 960,
+ "night": 0,
+ "logline": "One conversation, three places: the cut between sets is the energy.",
+ "turn": "The same two men, street to woods to classroom, three times round.",
+ "beats": [
+  {
+   "line": "Same place we always meet.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 5,
+     "pose": 1,
+     "size": 0.3,
+     "ang": -6.0,
+     "mark": [
+      -0.4,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "ALWAYS",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 1.55,
+      "z": 2.75,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.2,
+      1.7,
+      2.4
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Then the road gives out.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 3,
+     "pose": 6,
+     "size": 0.55,
+     "ang": 0.0,
+     "mark": [
+      0.15,
+      -0.2
+     ],
+     "yaw": 0.0,
+     "cue": "ROAD",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 0.9,
+      "z": -2.0,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      0.5,
+      1.7,
+      -1.1
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Last bell. Class dismissed.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 7,
+     "pose": 6,
+     "size": 0.46,
+     "ang": -8.0,
+     "mark": [
+      0.0,
+      -3.5
+     ],
+     "yaw": 0.0,
+     "cue": "DISMISSED",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": -1.2,
+      "z": -4.5,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.6,
+      1.7,
+      -4.0
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Same place we always meet.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 5,
+     "pose": 1,
+     "size": 0.3,
+     "ang": -6.0,
+     "mark": [
+      -0.4,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "ALWAYS",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 1.55,
+      "z": 2.75,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.2,
+      1.7,
+      2.4
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Then the road gives out.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 3,
+     "pose": 6,
+     "size": 0.55,
+     "ang": 0.0,
+     "mark": [
+      0.15,
+      -0.2
+     ],
+     "yaw": 0.0,
+     "cue": "ROAD",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 0.9,
+      "z": -2.0,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      0.5,
+      1.7,
+      -1.1
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Last bell. Class dismissed.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 7,
+     "pose": 6,
+     "size": 0.46,
+     "ang": -8.0,
+     "mark": [
+      0.0,
+      -3.5
+     ],
+     "yaw": 0.0,
+     "cue": "DISMISSED",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": -1.2,
+      "z": -4.5,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.6,
+      1.7,
+      -4.0
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Same place we always meet.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 5,
+     "pose": 1,
+     "size": 0.3,
+     "ang": -6.0,
+     "mark": [
+      -0.4,
+      2.2
+     ],
+     "yaw": 0.0,
+     "cue": "ALWAYS",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 1.55,
+      "z": 2.75,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.2,
+      1.7,
+      2.4
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Then the road gives out.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 3,
+     "pose": 6,
+     "size": 0.55,
+     "ang": 0.0,
+     "mark": [
+      0.15,
+      -0.2
+     ],
+     "yaw": 0.0,
+     "cue": "ROAD",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": 0.9,
+      "z": -2.0,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      0.5,
+      1.7,
+      -1.1
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  },
+  {
+   "line": "Last bell. Class dismissed.",
+   "gap": 0.8,
+   "shots": [
+    {
+     "dur": 2.0,
+     "set": 7,
+     "pose": 6,
+     "size": 0.46,
+     "ang": -8.0,
+     "mark": [
+      0.0,
+      -3.5
+     ],
+     "yaw": 0.0,
+     "cue": "DISMISSED",
+     "why": "wide",
+     "chalk": 0,
+     "b": {
+      "x": -1.2,
+      "z": -4.5,
+      "yaw": 0.0,
+      "pose": 6
+     },
+     "key": [
+      1.0,
+      0.85,
+      0.65
+     ],
+     "fill": [
+      0.6,
+      0.7,
+      0.9
+     ],
+     "rim": [
+      0.9,
+      0.86,
+      0.75
+     ],
+     "look": [
+      -0.6,
+      1.7,
+      -4.0
+     ],
+     "talker": 0,
+     "expo": 0.48,
+     "mix": -15
+    }
+   ]
+  }
+ ]
+}
