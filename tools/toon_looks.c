@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define PETRIFY_LUMA_R 0.299f /* Rec.601 luma weights (petrify preserves luminance) */
+#define BRICK_TINT_R 1.18f  /* fired-clay tint multipliers on preserved luminance */
+#define BRICK_TINT_G 0.72f
+#define BRICK_TINT_B 0.55f
 #define PETRIFY_LUMA_G 0.587f
 #define PETRIFY_LUMA_B 0.114f
 #define PETRIFY_TINT_R 0.94f  /* cool stone cast: red down, blue up */
@@ -24,6 +27,22 @@ static void petrify_look(CastLook *l)
         sets[i][0] = (unsigned char)(lum * PETRIFY_TINT_R);
         sets[i][1] = (unsigned char)(lum * PETRIFY_TINT_G);
         sets[i][2] = (unsigned char)(lum * PETRIFY_TINT_B > PETRIFY_CLAMP ? PETRIFY_CLAMP : lum * PETRIFY_TINT_B);
+    }
+    l->pattern = 0;
+}
+
+/* BRICK (justblox touch-brick intake, GAPS BC): the petrify sibling with a warm
+   brick tint -- touch gone wrong in that town turns the victim to brickwork.
+   Same luminance-preserving desaturation, tinted (1.18, 0.72, 0.55) toward
+   fired clay. Env-staged (WU_BRICK_TEST=1 bricks A, =2 both). */
+static void brick_look(CastLook *l)
+{
+    unsigned char *sets[] = { l->shirt, l->pants, l->hair, l->skin };
+    for (int i = 0; i < (int)(sizeof(sets) / sizeof(sets[0])); ++i) {
+        float lum = PETRIFY_LUMA_R * sets[i][0] + PETRIFY_LUMA_G * sets[i][1] + PETRIFY_LUMA_B * sets[i][2];
+        sets[i][0] = (unsigned char)(lum * BRICK_TINT_R > PETRIFY_CLAMP ? PETRIFY_CLAMP : lum * BRICK_TINT_R);
+        sets[i][1] = (unsigned char)(lum * BRICK_TINT_G);
+        sets[i][2] = (unsigned char)(lum * BRICK_TINT_B);
     }
     l->pattern = 0;
 }
@@ -75,6 +94,9 @@ int toon_build_cast(Actor **A_out, Actor **B_out)
     const char *pet = getenv("WU_PETRIFY_TEST");
     if (pet && pet[0] && pet[0] != '0') petrify_look(&james);
     if (pet && pet[0] == '2') petrify_look(&wubu);
+    { const char *brk = getenv("WU_BRICK_TEST");
+      if (brk && brk[0] && brk[0] != '0') brick_look(&james);
+      if (brk && brk[0] == '2') brick_look(&wubu); }
     /* RUST (justblox water-rust intake): the petrify sibling -- touch gone wrong.
        Flat rust-brown palette (mottling is a texture we do not have), plain cloth. */
     if (getenv("WU_RUST_TEST")) {
