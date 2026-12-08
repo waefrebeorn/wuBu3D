@@ -4,8 +4,11 @@ STATUS (2026-12-08, corrected after header audit): stitching, cloth-cloth
 contact and shattering are BUILT + tested in src/wu_cloth.{h,c} +
 wu_tests_cloth_3.c (see GAPS \u00a7AZ table); random-init robustness was
 verified inline (scrambled sheet recovers). The design derivations below
-are kept as the record of how they were built. The one unbuilt form left
-is F17-proper volumetric tetrahedra (surface volume preservation only).
+are kept as the record of how they were built. F17-proper volumetric tetrahedra are also built: `src/wu_tet.{h,c}`
+(Stable Neo-Hookean constraint pair, XPBD, ground truncation interleaved) +
+`wu_tests_tet` + `tet_gate`, 2026-12-08 (drop volume ratio 0.989, squash
+bulge 1.032 vs 0.707 rest). Nothing in the §AZ list is unbuilt; the
+derivations below are retained as the record of how each was built.
 
 Design derivation for the four queued §AZ builds (wu_cloth energy-term
 mechanics — plasticity/tearing/truncation/volume — already landed and
