@@ -1228,6 +1228,30 @@ insert families with existing text rendering. Creator tag "woofdy" on the
 fan-art post frame only. Teacher/dad worry triangle noted; AI-continuity
 discounted, inserts transferable.
 
+## CJ. Dancing cows (monthly OUA OUA) — @ishimwedivine_ `2127779207585415223` (2026-12-08, backlog)
+
+720×1280, 83.1 s. First of every month every cow stands and dances except
+the narrator's (sitting, half-lidded, gold bell). Comparison ladder: the
+teacher's cow dances at SCHOOL, Grandpa's very old glasses-wearing cow
+dances, everyone else's dances. A phone-comment UI insert jokes "Is it
+loading?" (16:20 status bar, Jace comment, 47 hearts). Attempts: disco
+room (ball, colored lights, headphones on the cow), the boy dances in the
+whole town street for her; Grandpa's advice beat; night comfort under a
+full moon ("It's okay… for a long time") → she spins with sparkles,
+becomes "Best cow in town," bookends indoors on calendar page 20. Devices:
+exception-character structure, comment-UI insert (screen family), disco
+lighting ramp, calendar insert. No sheet watermark (in-frame comment UI
+only).
+
+## CK. Cows with painted eyes (photoreal AI — out of lane) — @cosmoseuropa `2126642634718323026` (2026-12-08, backlog)
+
+720×1280, 72.0 s. Photoreal AI explainer of a real practice: herder paints
+large eyes on cattle hindquarters (repaint every four weeks); lioness
+stalks from behind at sunset, freezes at the staring painted eyes, ambush
+fails; four years, no painted cow killed. No text beyond subtitles, no
+watermark. Out of lane (photoreal AI); the fake-eye paint is a texture-level
+gag only — noted, not queued.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
