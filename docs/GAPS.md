@@ -1682,7 +1682,56 @@ Five items classified from post text + dimensions without frame perception
 - saccc_c `2128368640344924161` (1920\u00d71080, 13 s): code-to-video /
   "Vibe Video" post (Chinese).
 
-With DV, the X-link intake ledger is fully drained (0 remaining).
+With DV, the X-link intake ledger is fully drained (0 remaining at that point).
+Four further word-per-frame Roblox links were fetched and filed after that
+(§CW justblox12 bakery fire, §CX walled village, §CY clock town, §CZ Mark 0
+suit exam), so the live backlog is those four less any pending sheet work.
+
+## CW. Roblox word-per-frame: bakery fire + step counter (justblox12 `2127969075569848457`, 127.985 s) — 2026-12-08
+
+32-frame sheet, 6x6. Suburban day -> bakery -> a fire left/dropped ->
+down into a dark realm -> yellow circular step counter 11 -> 5 -> 3 ->
+0 -> escape back to daylight. Rule shown, never texted: don't leave/drop
+the object at the bakery. Devices: rule-breaking portal (day to dark
+realm, hanging roots, purple floor mushrooms), counter as HUD ring
+decrement, matched day/dusk/escape bookends. Subtitles: one word per
+frame (lyric-style), no watermark.
+
+## CX. Roblox word-per-frame: walled village + floating platform (robloxstories `2127859650175336536`, 93.112 s) — 2026-12-08
+
+23-frame sheet, 6x4. Village behind a huge brown perimeter wall,
+sprint to the tower base, crowd joins, then a bird's-eye re-establish of
+a floating green circular platform in the sky. One word per frame
+(whole/all/off/other's/inside/pass/cake/they/ahead/life/past/way/turning/
+top/mountain/run/it/stop/the/there/loud/yesterday/hundred). Devices:
+perimeter-wall establish (three-shot: aerial -> low -> angle), crowd
+run-in build, aerial bookend. No watermark.
+
+## CY. Roblox word-per-frame: clock town + envelope (robloxstories `2128573232357810350`, 105.999 s) — 2026-12-08
+
+26-frame sheet, 6x4(5). Cozy fantasy town: sun/moon arches, clock tower,
+statue, bakery; then the blue-haired boy (blue hoodie) alone on a bench,
+in a chair, by pillars, in his room; then the father (plaid flannel,
+glasses) at a dining table with papers, handing him an envelope.
+Subtitles run the poem: "only of awake and who've day / on is minutes
+That's flat in / every night gone year was sun / room beside born was
+Every kindergarten / envelope every". Devices: clock-tower night
+lighting, interior-to-outside lighting contrast, hands-only handover
+insert (father's hands -> boy's hands on the envelope). No watermark.
+
+## CZ. Roblox word-per-frame: Mark 0 elemental suit exam (robloxstories `2128600159789425017`, 175.868 s) — 2026-12-08
+
+35+ frame sheet, 6x6. Summit Valley High "FINAL SUIT EXAM TODAY":
+rules poster (scan ONE element, ONE element per suit, no flying
+indoors), cafeteria upgrade tables, fire/water/earth suits, Earth suit
+flexes near weights -> mountain collapse -> buried hero with drained
+suit -> GRANDPA_LOG_001 flashback -> all four elements unlock ->
+purple-and-gold cosmic suit -> boulders levitated -> group shot ->
+space, holding a green planet. HUD: "MARK 0 // SYSTEMS ONLINE // PWR
+100%", "UPGRADE SUCCESSFUL", corner reticles. Subtitles run a 36-word
+lyric (except/school/i/final/allowed/couldn't...). Devices: suit-upgrade
+HUD panels and element icons, collapse-as-scale-gag panorama, log-archive
+insert, final space float. No watermark.
 
 ## O. Known gate state (2026-12-07)
 
