@@ -950,6 +950,32 @@ staging (too-helpful action as the giveaway, detected by the elder);
 (3) apron prop-swap as the impersonation visual. The duplicate-actor
 two-shot is the queued build.
 
+## BN. Everybody stinks (bathing banned) — @justblox12 `2126979467872817481` (2026-12-08, backlog)
+
+720×1280, 108.7 s. Rule shown by inserts: crossed-out bathtub poster
+("NO BATHS!"), closed pool, town banner "STAY STINKY, STAY S…". Liam secretly
+bathes (sparkles/foam = clean code; translucent green glow = stink code);
+fresh smell attracts brown mud monsters with glowing yellow eyes to the
+house glass; survival = mud camouflage (ends mud-covered, smiling, holding
+his stinky companion). Visual code is fully systematic: green cloud = odor,
+sparkle = clean, mud = safe. No watermark. Buildable: poster/banner are
+gag inserts; green stink cloud = puff-sphere tech tinted (exists, recolour);
+mud look-swap = petrify family brown tint; monster eyes = emissive pair
+prop. The smell-made-visible effect system is the transferable device.
+
+## BO. Spilled tea on the deadliest samurai — @emilycarteas `2126984514052440189` (2026-12-08, backlog)
+
+720×1280, 72.5 s. Flat 2D cartoon: nervous tea companion panics before a
+feared samurai, flees across a canal bridge at night, flashback to the
+master's lesson (whisking tea = sword handling; whisk close-up insert),
+returns at sunset transformed — calm half-lidded expression, katana
+stance — and offers tea with shaking hands over canal water (cliffhanger).
+Transferables: (1) expression swap as character arc (panic face → calm
+face = our `mood` field), (2) lesson-flashback insert structure,
+(3) shaking-hands offer close-up as climax beat. No watermark, no in-world
+text. Stageable with existing sets (woods/street) + mood swaps; no new
+mechanism needed beyond a tea-bowl prop insert.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
