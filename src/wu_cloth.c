@@ -85,17 +85,62 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
     for (int it = 0; it < iters; ++it) {
         for (int k = 0; k < c->nlinks; ++k) {
             ClothLink *l = &c->link[k];
+            if (l->stiff <= 0.0f) continue;              /* torn links stay torn */
             ClothPoint *a = &c->p[l->a], *b = &c->p[l->b];
             float w = a->inv_mass + b->inv_mass;
             if (w <= 0.0f) continue;
             V3 d = vsub(b->x, a->x);
             float dist = vlen(d);
             if (dist < 1e-6f) continue;
+            float strain = (dist - l->rest) / (l->rest > 1e-6f ? l->rest : 1.0f);
+            if (c->tear_strain > 0.0f && strain > c->tear_strain) { l->stiff = 0.0f; continue; }
+            if (c->plastic_yield > 0.0f && strain > c->plastic_yield)
+                l->rest += c->plastic_rate * (dist - l->rest);   /* permanent set */
             float diff = (dist - l->rest) / dist / w * l->stiff;
             a->x = vadd(a->x, vmul(d, a->inv_mass * diff));
             b->x = vsub(b->x, vmul(d, b->inv_mass * diff));
         }
+        /* PENETRATION TRUNCATION, interleaved with the solve (NeDO's named trick):
+           project out of the ground plane every iteration, not once at the end, so
+           contacts propagate through the constraint network within the step. */
+        if (c->ground_on) {
+            for (int i = 0; i < c->n; ++i)
+                if (c->p[i].inv_mass > 0.0f && c->p[i].x.y < c->ground_y) c->p[i].x.y = c->ground_y;
+        }
     }
+    /* VOLUME PRESERVATION (soft bodies): signed volume of the grid surface by the
+       divergence theorem over cell triangles; scale about the centroid toward the
+       rest volume. Meaningful for closed cloth; guarded to a no-op otherwise. */
+    if (c->volume_keep > 0.0f) {
+        float vol = 0.0f;
+        V3 cen = v3(0, 0, 0);
+        for (int i = 0; i < c->n; ++i) cen = vadd(cen, c->p[i].x);
+        if (c->n > 0) cen = vmul(cen, 1.0f / (float)c->n);
+        for (int y = 0; y + 1 < c->h; ++y)
+            for (int x = 0; x + 1 < c->w; ++x) {
+                int i = y * c->w + x;
+                V3 a = vsub(c->p[i].x, cen), b = vsub(c->p[i + 1].x, cen);
+                V3 d2 = vsub(c->p[i + c->w].x, cen), e = vsub(c->p[i + c->w + 1].x, cen);
+                vol += vdot(a, vcross(b, e)) + vdot(a, vcross(e, d2));
+            }
+        vol /= 6.0f;
+        if (c->rest_vol == 0.0f) c->rest_vol = vol;
+        if (fabsf(c->rest_vol) > 1e-9f && fabsf(vol) > 1e-9f) {
+            float s = powf(fabsf(c->rest_vol / vol), 1.0f / 3.0f);
+            float f = 1.0f + c->volume_keep * (s - 1.0f);
+            for (int i = 0; i < c->n; ++i)
+                if (c->p[i].inv_mass > 0.0f)
+                    c->p[i].x = vadd(cen, vmul(vsub(c->p[i].x, cen), f));
+        }
+    }
+}
+
+static int cloth_link_torn(const Cloth *c, int a, int b)
+{
+    for (int k = 0; k < c->nlinks; ++k)
+        if ((c->link[k].a == a && c->link[k].b == b) || (c->link[k].a == b && c->link[k].b == a))
+            return c->link[k].stiff <= 0.0f;
+    return 0;
 }
 
 int cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b)
@@ -105,6 +150,10 @@ int cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b)
     for (int y = 0; y + 1 < c->h; ++y)
         for (int x = 0; x + 1 < c->w; ++x) {
             int i = y * c->w + x;
+            /* torn topology change: a cell with a broken edge does not render */
+            if (cloth_link_torn(c, i, i + 1) || cloth_link_torn(c, i, i + c->w) ||
+                cloth_link_torn(c, i + 1, i + c->w + 1) || cloth_link_torn(c, i + c->w, i + c->w + 1))
+                continue;
             Quad q = quad_make(c->p[i].x, c->p[i + 1].x, c->p[i + c->w + 1].x, c->p[i + c->w].x,
                                v3(0, 1, 0), r, g, b);
             mesh_push(m, q);

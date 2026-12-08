@@ -40,6 +40,16 @@ typedef struct {
     int n, nlinks;
     int w, h;            /* grid dimensions */
     float spacing;
+    /* NeDO-transferable mechanics (Zhou et al. 2026: a learned solver minimises the
+       implicit-Euler incremental potential, so new physics enters as new energy
+       terms -- each knob below is one such term, off by default = legacy cloth). */
+    float plastic_yield; /* strain past which rest length grows permanently (0 = elastic) */
+    float plastic_rate;  /* rest adoption rate per solve iteration, 0..1 */
+    float tear_strain;   /* strain at which a link breaks (0 = unbreakable) */
+    float ground_y;      /* penetration-truncation plane height */
+    int   ground_on;     /* 1 = clamp y >= ground_y inside the iteration loop */
+    float volume_keep;   /* 0..1 closed-surface volume preservation strength */
+    float rest_vol;      /* captured on the first volume-preserved step */
 } Cloth;
 
 int  cloth_init(Cloth *c, int w, int h, float spacing);

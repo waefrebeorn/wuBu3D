@@ -9,7 +9,7 @@ OBJS = $(patsubst src/%.c,$(OBJ)/%.o,$(SRC))
 # There is no single translation unit to rebuild, which is the point: measured 0.10 s to rebuild one
 # module against 1.74 s to rebuild the monolith this used to be.
 wu3d: $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm -lpthread
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(WWW_SRC) -lm -lpthread
 
 # -MMD -MP: without generated header dependencies, changing a header rebuilt nothing and a stale object
 # hid a broken call site until a clean clone failed. That is exactly what happened with shade_tri_x's alpha
