@@ -191,3 +191,21 @@ re-bless. The cache must be keyed on every primary input or it will serve a
 stale set, which would pass luma gates and fail the picture -- so the key
 includes the animate-inputs (street time if the lane animates) before any
 optimisation lands.
+
+## Open question before any optimisation
+
+film_build_set builds its geometry inline per call (mk_box/mk_rbox for the
+floor strips and backdrop, into the shot's node graph), then draws it into
+the frame. Whether the 36-build cost is mesh construction or rasterisation
+into the probe frame is NOT yet separated, and the answer changes the fix:
+
+- If mesh construction dominates: cache the built geometry per
+  (shot, u, night, glow, extra) and re-draw per candidate -- large win.
+- If rasterisation dominates: each candidate genuinely needs its own render,
+  and the win is a depth-only probe pass (toon_vis_measure needs the depth
+  and normal buffers, not post/shade) or fewer candidates.
+
+The next instrument is a finer timer inside film_build_set around the mesh
+build vs the draw, not a refactor. Do not split the function on the current
+evidence: the sub-timers we have (ground / rest+street) cannot tell those
+two apart.
