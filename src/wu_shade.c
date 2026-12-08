@@ -598,9 +598,9 @@ float shade_fog_amount(float depth, float density, float height_falloff, float y
     float d = density;
     if (height_falloff > 0.0f) {
         /* fog thins with height; the exponent is clamped so a high camera cannot invert the sign */
-        float hf = expf(-height_falloff * (y > 0.0f ? y : 0.0f));
+        float hf = exp_neg_core(height_falloff * (y > 0.0f ? y : 0.0f));
         d *= hf;
     }
-    float a = 1.0f - expf(-d * depth);
+    float a = 1.0f - exp_neg_core(d * depth);
     return clampf(a, 0.0f, 1.0f);
 }
