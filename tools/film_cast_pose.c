@@ -233,8 +233,8 @@ void cast_apply_pose(FilmCast *c)
        from 0 at the collar to the full extra at the head joint's rest height --
        the neck column stretches, head+hair ride on top. Env WU_NECK_TEST = factor. */
     {
-        static float neck_stretch = -1.0f;
-        if (neck_stretch < 0.0f) { const char *ne = getenv("WU_NECK_TEST"); neck_stretch = ne ? (float)atof(ne) : 1.0f; if (!(neck_stretch > 0.0f)) neck_stretch = 1.0f; }
+        static float neck_stretch = 0.0f;
+        if (neck_stretch == 0.0f) { const char *ne = getenv("WU_NECK_TEST"); neck_stretch = ne ? (float)atof(ne) : 1.0f; if (!(neck_stretch > 0.0f)) neck_stretch = 1.0f; }
         if (neck_stretch != 1.0f) {
             int hj = -1, pj = -1;
             for (int i2 = 0; i2 < c->sk.n; ++i2) {
