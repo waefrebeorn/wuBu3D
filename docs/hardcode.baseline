@@ -249,7 +249,7 @@ tools/toon_ink.c 3
 tools/toon_looks.c 20
 tools/toon_props.c 187
 tools/toon_sky.c 50
-tools/toon_solve.c 36
+tools/toon_solve.c 38
 tools/toon_stage.c 75
 tools/toon_titles.c 63
 tools/toon_vis.c 16

@@ -267,12 +267,11 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
     float best_worst = -1.0f, best_az = 0.0f;
     int best_samples = 0, best_who = -1, room_who = -1;
     float best_u = 0.0f;
+    /* Candidate validity (woods lens-clearance): computed once for all angles -- cheap camera maths, no renders.
+       A lens inside a tree is not a shot (see the old per-candidate note, THE LAMP HILL frame 836). */
+    int valid[RF_ANGLES];
     for (int ti = 0; ti < RF_ANGLES; ++ti) {
-        int samples = 0, who = -1;
-        float tallest = 0.0f, u = 0.0f;
-        /* A LENS INSIDE A TREE IS NOT A SHOT. Visibility cannot see this: at THE LAMP HILL frame 836 a trunk covers
-           sixty percent of the frame and the subject still "reads" because a cap is showing past its edge, so the
-           solver scored the shot clear and kept a camera 0.2 m from the bark. The set is asked instead. */
+        valid[ti] = 1;
         if (rq->shot->set == WU_SET_WOODS) {
             float cq[3];
             rf_cam_at(rq, RF_DA[ti], cq);
@@ -280,20 +279,58 @@ int toon_reframe_solve(const ToonReframeReq *rq, ToonReframe *out)
             if (clr < 0.45f) {
                 if (getenv("WU_LENSCLR"))
                     fprintf(stderr, "lens clear: %.0f deg skipped, %.2f m from bark\n", (double)(RF_DA[ti] * 57.2958f), (double)clr);
-                continue;
+                valid[ti] = 0;
             }
         }
-        float worst = rf_worst(rq, &probe, RF_DA[ti], 0.0f, 0.0f, 0, &samples, &tallest, &who, &u);
-        if (samples == 0) continue;
-        if (worst > best_worst) {
-            best_worst = worst; best_az = RF_DA[ti]; best_samples = samples; best_who = who; best_u = u;
+    }
+    /* The authored angle (ti 0) is tried FIRST at full resolution, exactly as before: a shot that never had a
+       problem keeps the camera the director wrote, and clears break the search immediately. */
+    int cleared = 0;
+    if (valid[0]) {
+        int samples = 0, who = -1;
+        float tallest = 0.0f, u = 0.0f;
+        float worst = rf_worst(rq, &probe, RF_DA[0], 0.0f, 0.0f, 0, &samples, &tallest, &who, &u);
+        if (samples > 0) {
+            best_worst = worst; best_az = RF_DA[0]; best_samples = samples; best_who = who; best_u = u;
+            if (worst >= RF_CLEAR) cleared = 1;
         }
-        /* the first angle that clears at EVERY sample, not the best of five: the authored angle is tried first, so
-           a shot that never had a problem keeps the camera the director wrote.
-           `u` here is the PHASE within the shot (0.0 / 0.5 / 1.0 from the U table), NOT a screen coordinate. An earlier
-           pass read it as the subject's horizontal position and gated the search on it -- that would have changed which
-           angle wins on every shot for no reason at all, and it was reverted the moment the table was read. */
-        if (worst >= RF_CLEAR) break;
+    }
+    if (!cleared) {
+        /* COARSE-TO-FINE for the remaining angles: rank them at half resolution (visibility fractions move by
+           ~0.01-0.03 there), refine in coarse order at full resolution, first clearer wins, else best refined.
+           The full-res refine still decides -- coarse only orders the search. Choices are A/B-verified against
+           the pre-change solver per shot (film2/why autofix lines) before this behaviour ships. */
+        Frame cprobe;
+        ToonReframeReq rq2 = *rq;
+        rq2.W = rq->W / 2; rq2.H = rq->H / 2;
+        float coarse[RF_ANGLES];
+        int have_coarse = frame_alloc(&cprobe, rq2.W, rq2.H, 1) != 0;
+        for (int ti = 0; ti < RF_ANGLES; ++ti) coarse[ti] = -1.0f;
+        if (have_coarse) {
+            for (int ti = 1; ti < RF_ANGLES; ++ti) {
+                if (!valid[ti]) continue;
+                int samples = 0, who = -1;
+                float tallest = 0.0f, u = 0.0f;
+                coarse[ti] = rf_worst(&rq2, &cprobe, RF_DA[ti], 0.0f, 0.0f, 0, &samples, &tallest, &who, &u);
+                if (samples == 0) coarse[ti] = -1.0f;
+            }
+            frame_release(&cprobe);
+        }
+        int order[RF_ANGLES], nord = 0;
+        for (int ti = 1; ti < RF_ANGLES; ++ti) if (valid[ti]) order[nord++] = ti;
+        for (int a = 0; a < nord; ++a) for (int b = a + 1; b < nord; ++b)
+            if (coarse[order[b]] > coarse[order[a]]) { int t = order[a]; order[a] = order[b]; order[b] = t; }
+        for (int oi = 0; oi < nord && !cleared; ++oi) {
+            int ti = order[oi];
+            int samples = 0, who = -1;
+            float tallest = 0.0f, u = 0.0f;
+            float worst = rf_worst(rq, &probe, RF_DA[ti], 0.0f, 0.0f, 0, &samples, &tallest, &who, &u);
+            if (samples == 0) continue;
+            if (worst > best_worst) {
+                best_worst = worst; best_az = RF_DA[ti]; best_samples = samples; best_who = who; best_u = u;
+            }
+            if (worst >= RF_CLEAR) cleared = 1;   /* first clearer in coarse order */
+        }
     }
     if (best_worst < 0.0f) { frame_release(&probe); return 0; }
 
