@@ -1376,6 +1376,27 @@ protagonist ends wearing the straw hat over his "C" cap. Devices: wrong-
 ammo loading montage, miss-punchline structure. Rain/night deck alternation
 with day. No watermark beyond the cap insignia.
 
+## CV. Burglar who only moved furniture — @gracepeter89128 `2128397689075421257` (2026-12-08, backlog)
+
+720×1280, 58.4 s. Flat 2D white-head family (cf. §P/§CU): every night the
+fridge, then the sofa, then the whole room move; police peephole fisheye
+insert finds nothing; homeowner stakes out at 3 a.m. (headlamp cap, bat,
+blanket-wrapped on the sofa) and still wakes to a rearranged room; twist:
+buyer arrives holding the key, final night shot burglar settled on the
+sofa beside the cat under a SOLD/FOR SALE window sign. Devices: overnight
+set-dressing swap montage (cf. §BV progressive fill), peephole circular
+insert framing, key close-up, window-sign insert. No watermark.
+
+## CW. Lyric montage (killed/mother) — @Rebel_Roblox `2128178380608864296` (2026-12-08, backlog)
+
+720×1280, 146.4 s. Song-lyric visualization in a medieval coastal Roblox
+town: death montage (killed/kids/lightning strike), feast tables, lone
+man's boat journey and storm trauma (repeated lightning close-ups), cyan
+glow-icon motif, closing sea view. Plot is fragmentary by design (lyric
+words sampled); filed as a form note only — repeated-keyword caption
+rhythm over a montage of grief beats. No watermark, no legible in-world
+signs.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
