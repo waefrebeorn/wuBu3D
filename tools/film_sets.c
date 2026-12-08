@@ -1,4 +1,3 @@
-#define _POSIX_C_SOURCE 200809L /* clock_gettime under -std=c11 (prof timers) */
 #include "film_sets.h"
 
 /* THE MARK: a per-shot woodland prop (see draw_quad block below). Kept beside the rail properties for the same
@@ -15,12 +14,12 @@
 #include <string.h>
 
 #include "film_sets_priv.h"   /* struct FilmSets + the street lane across the seam */
-#include <time.h>              /* prof timers: local clock (wu_now lives in toon_env, not in every host) */
+#include <time.h>              /* prof timers: clock() (wu_now lives in toon_env, not in every host;
+                                  the unsplit TU amalgamates this file after other headers, so no
+                                  feature-test macro / clock_gettime -- plain C11 clock() only) */
 static double bs_now(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+    return (double)clock() / (double)CLOCKS_PER_SEC;
 }
 
 /* Shared set-tile constants, named once (values unchanged): the 16x16 floor/wall tiles, the
