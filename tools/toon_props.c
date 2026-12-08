@@ -1,8 +1,6 @@
-/* toon_props.c -- the staged props. Moved verbatim from toon_stage.c (dog + monitor blocks,
-   same floats) when the keyboard joined them and the stage file crossed the size gate; the
-   keyboard staging is new: kb_on/kb_x/kb_z/kb_yaw/kb_tilt/kb_press shot fields, or WU_KB_TEST=1
-   puts the board under the lead (his ground rises by KB_TOP_Y so he stands on the keys, and the
-   spacebar dip beats with the clock). */
+/* toon_props.c -- the staged props. Moved verbatim from toon_stage.c (dog + monitor blocks, same floats) when the keyboard joined them and the stage file crossed the
+   size gate; the keyboard staging is new: kb_on/kb_x/kb_z/kb_yaw/kb_tilt/kb_press shot fields, or WU_KB_TEST=1 puts the board under the lead (his ground rises by
+   KB_TOP_Y so he stands on the keys, and the spacebar dip beats with the clock). */
 
 #include "toon_props.h"
 #define PROPS_FAR_Z 1e29f
@@ -17,10 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Shared props constants (values unchanged): radians-to-degrees for the prop draw calls
-   (dog/monitor/keyboard take degrees), and the held-poster staging offset+height used at
-   BOTH the grasp-registration site (pre) and the draw site (post) — measured to the
-   carrier's hands, see the poster block comments. */
+/* Shared props constants (values unchanged): radians-to-degrees for the prop draw calls (dog/monitor/keyboard take degrees), and the held-poster staging offset+height
+   used at BOTH the grasp-registration site (pre) and the draw site (post) — measured to the carrier's hands, see the poster block comments. */
 #define PROPS_RAD2DEG  57.29578f
 #define POSTER_FD      0.09f   /* poster centre forward of the actor origin */
 #define POSTER_Y       0.90f   /* poster centre height above the actor origin */
@@ -51,10 +47,9 @@
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 {
     (void)t;
-    /* THE DOG (film_dog): staged from the shot record, or by WU_DOG_TEST=<pose> beside the lead for
-       staging tests. Carry puts the dog at the lead's chest, spine level, and registers its torso as a
-       grasp collider BEFORE the actors draw, so the carrier's fingers feel the dog (pose grasp intent
-       or contact) instead of closing through it. */
+    /* THE DOG (film_dog): staged from the shot record, or by WU_DOG_TEST=<pose> beside the lead for staging tests. Carry puts the dog at the lead's chest, spine level,
+       and registers its torso as a grasp collider BEFORE the actors draw, so the carrier's fingers feel the dog (pose grasp intent or contact) instead of closing
+       through it. */
     int dog_pose = sh->dog_pose;
     V3 dog_pos = v3(sh->dog_x, 0.0f, sh->dog_z);
     float dog_yaw = sh->dog_yaw;
@@ -81,11 +76,9 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
     x->prop_dog_pose = dog_pose;
     x->prop_dog_pos = dog_pos;
     x->prop_dog_yaw = dog_yaw;
-    /* THE HELD POSTER's collider (batch 7 refinement): a thin card is held by precision pinch —
-       thumb pad on the front face, fingers behind (lateral prehension / palmar pinch in the
-       grasp taxonomy). Registering the card as a yawed box BEFORE the actors draw lets the
-       solver curl the cradling fingers onto its faces instead of through the paper. Centre and
-       extents mirror the props_post staging (0.44 x 0.58 card at pa + fd*0.34, y+1.04). */
+    /* THE HELD POSTER's collider (batch 7 refinement): a thin card is held by precision pinch — thumb pad on the front face, fingers behind (lateral prehension / palmar
+       pinch in the grasp taxonomy). Registering the card as a yawed box BEFORE the actors draw lets the solver curl the cradling fingers onto its faces instead of
+       through the paper. Centre and extents mirror the props_post staging (0.44 x 0.58 card at pa + fd*0.34, y+1.04). */
     if (sh->poster_on > 0.5f || getenv("WU_POSTER_TEST")) {
         const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
         const float sA = x->A ? x->A->s : 1.0f;
@@ -111,9 +104,8 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         }
     }
     if (x->prop_kb_on) x->pa.y += KB_TOP_Y;
-    /* SEAT RAISE (sit_on): the lead sits on a ledge (props_post draws it), so his root rises by
-       the seat height and the P_SIT legs hang free below the edge. WU_SIT_TEST stages the pose
-       beside the lead for staging tests. */
+    /* SEAT RAISE (sit_on): the lead sits on a ledge (props_post draws it), so his root rises by the seat height and the P_SIT legs hang free below the edge. WU_SIT_TEST
+       stages the pose beside the lead for staging tests. */
     {
         float sit_on = sh->sit_on;
         if (getenv("WU_SIT_TEST")) sit_on = 0.55f;
@@ -163,12 +155,10 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             keyboard_draw(x->f, &x->c, x->kb, x->prop_kb_pos, x->prop_kb_yaw * PROPS_RAD2DEG,
                           x->prop_kb_tilt * PROPS_RAD2DEG, x->prop_kb_press);
     }
-    /* CLOTH BANNER (wu_cloth): a pinned-top banner on two poles beside the lead,
-       stepped on a fixed 1/60 grid by catch-up from absolute film time, so any
-       rendered frame -- single-frame or in sequence -- shows the same cloth state
-       (state must be a function of t, never of how many frames this process
-       happened to render). WU_CLOTH_TEST stages it beside the lead; no shot
-       field yet. */
+    /* CLOTH BANNER (wu_cloth): a pinned-top banner on two poles beside the lead, stepped on a fixed 1/60 grid by
+       catch-up from absolute film time, so any rendered frame -- single-frame or in sequence -- shows the same cloth
+       state (state must be a function of t, never of how many frames this process happened to render). WU_CLOTH_TEST
+       stages it beside the lead; no shot field yet. */
     if ((getenv("WU_CLOTH_TEST") || sh->cloth_on)) {
         static Cloth cl; static Mesh clm; static Mesh pole; static int cl_init = 0;
         static float cl_t = 0.0f; static V3 cl_anchor; static float cl_yaw = 0.0f;
@@ -213,9 +203,8 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         V3 hp = v3(x->pa.x, x->pa.y + (1.99f + bob) * sA, x->pa.z);
         draw_mesh_deferred(x->f, &x->c, &halo, m4_trs(hp, x->ayaw, 1.0f), 1);
     }
-    /* FOOTPRINT TRAIL (justblox intake): persistent prints behind the lead,
-       stride-spaced past positions alternating L/R, count growing with steps at
-       2/s. Pure function of t (no accumulated state -- the probe lesson).
+    /* FOOTPRINT TRAIL (justblox intake): persistent prints behind the lead, stride-spaced past positions alternating
+       L/R, count growing with steps at 2/s. Pure function of t (no accumulated state -- the probe lesson).
        WU_FOOTPRINT_TEST stages it. */
     if ((getenv("WU_FOOTPRINT_TEST") || sh->footprint_on) && x->A) {
         static Mesh prn; static int prn_init = 0;
@@ -396,9 +385,9 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             }
         }
     }
-    /* SCALE-GAG INSERTS (chart_on/gag_on/cal_on shot fields; WU_CHART_TEST / WU_GAG_TEST=n /
-       WU_CAL_TEST stage them beside the lead). Chart stands at his left on the ground, pocket
-       sign floats at his chest (insert framing; not held), calendar easel at his right. */
+    /* SCALE-GAG INSERTS (chart_on/gag_on/cal_on shot fields; WU_CHART_TEST / WU_GAG_TEST=n WU_CAL_TEST stage them
+       beside the lead). Chart stands at his left on the ground, pocket sign floats at his chest (insert framing; not
+       held), calendar easel at his right. */
     {
         float chart_on = sh->chart_on, gag_on = sh->gag_on, cal_on = sh->cal_on;
         int gag_n = sh->gag_n;
@@ -454,10 +443,10 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                 mesh_init(&cuffm); mk_rbox(&cuffm, v3(0, 0, 0), v3(0.5f, 0.5f, 0.5f), 0.02f, 2, 242, 240, 232);
                 boot_init = 1;
             }
-            /* Placement is by DRAWN geometry, not FK: measured (bootdbg) that the FK ankle/sole
-               sit at ledge-top height (y=1.18) while the drawn shin+shoe hang ~0.45 below it —
-               the drawn tip is at pa.y-0.06, just in front of the ledge face. P_SIT is a static
-               pose, so pa-relative staging is exact (same measured-staging lesson as the poster). */
+            /* Placement is by DRAWN geometry, not FK: measured (bootdbg) that the FK ankle/sole sit at ledge-top
+               height (y=1.18) while the drawn shin+shoe hang ~0.45 below it — the drawn tip is at pa.y-0.06, just in
+               front of the ledge face. P_SIT is a static pose, so pa-relative staging is exact (same measured-
+               staging lesson as the poster). */
             for (int sd2 = 0; sd2 < 2; ++sd2) {
                 const float side = sd2 ? 1.0f : -1.0f;
                 V3 sw2 = v3(x->pa.x + sd.x * 0.19f * sA * side + fd.x * 0.44f * sA,
