@@ -1303,6 +1303,31 @@ Devices: clock-insert for elapsed time (exists), dialogue-caption exchange
 beats, medal close-up payoff. Style note: flat-outline cel is adjacent to
 our ink-pass lane. No watermark.
 
+## CP. A mask follows everyone — @_robloxstories `2128189705053503736` (2026-12-08, backlog)
+
+720×1280, 160.3 s. Every towns-person is silently followed by a tall
+emaciated figure with a blank white oval mask (crescent eyes, U-grin) —
+bus, bench, soccer, square, school. A black ribbed/clawed variant is the
+active night predator. Lore delivered by newspaper insert (HOPE GAZETTE:
+"BARE CHILD GETS 13 YEARS", photo of the black figure with the little
+brother "the night before"); cracked-mask forehead close-up; clock insert;
+finale: discarded cracked masks on dark ground, then a day procession of
+people+masks receding down the road centerline. Devices: follower-figure
+staging (trailing second actor per person — crowd tech), mask-face prop
+(oval + crescent decal pair), newspaper insert. Sign: TOWN HALL. No
+watermark.
+
+## CQ. The Numbers house — @_robloxstories `2128211096561721528` (2026-12-08, backlog)
+
+720×1280, 159.8 s. Orphanage where children are numbers (980 Wes, 950, 730
+printed on cheeks), identical white pajamas, Mother staff in apron. Beats:
+knife-hand close-up insert at night, huddle planning ("A PLAN"), dining-hall
+confrontation, packing/bag on bed, birthday cake days beat, house on fire
+wide, town aerial, handwritten tree sign "TOOK YOU LONG ENOUGH", ADOPTED
+close-up ending. Devices: cheek-number identification (texture-level gag),
+sign-on-tree insert (gag plaque family), fire-grade wide (orange lighting
++ emissive windows). No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
