@@ -189,6 +189,16 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         cloth_to_mesh(&cl, &clm, 198, 64, 54);
         draw_mesh_deferred(x->f, &x->c, &clm, idm, 1);
     }
+    /* HALO (angel/demon intake devices): a gold torus hovering over the lead's
+       head, gentle bob. WU_HALO_TEST stages it; no shot field yet. */
+    if (getenv("WU_HALO_TEST") && x->A) {
+        static Mesh halo; static int halo_init = 0;
+        const float sA = x->A->s;
+        if (!halo_init) { mesh_init(&halo); mk_torus(&halo, v3(0, 0, 0), 0.21f * sA, 0.026f * sA, 20, 8, 232, 190, 74); halo_init = 1; }
+        float bob = sinf(t * 2.2f) * 0.02f * sA;
+        V3 hp = v3(x->pa.x, x->pa.y + (1.99f + bob) * sA, x->pa.z);
+        draw_mesh_deferred(x->f, &x->c, &halo, m4_trs(hp, x->ayaw, 1.0f), 1);
+    }
     /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
        they climb (pressure). Pure function of the film clock, like everything else here. */
     if (x->prop_uw > 0.05f && x->A) {
