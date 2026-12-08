@@ -726,6 +726,25 @@ raincoat officials carry the buckets and remains. Buildable: rust look-swap
 (petrify sibling in toon_looks: brown palette + pattern off) + bucket prop.
 Queued after footprints.
 
+## AX. Whistle comes back — @justblox12 `2126439738265714803` (2026-12-07, backlog)
+
+720×1280, 127 s. Quarry platform story: the whistle's return is drawn as white
+streak beams converging back across the sky (frame 39), and emission as one
+concentric ring graphic at the mouth (frame 12). Teddy Evie falls to a ledge,
+bag catches on a rusty pipe, voices escalate (shouted/squeezed-shut faces) until
+the pile-up. Buildable: expanding sound-ring prop at the mouth (torus cycles,
+pure function of t) — queued next props build.
+
+## AY. Breakfast superpowers — @justblox12 `2126513012693762196` (2026-12-07, backlog)
+
+720×1280, 155 s. Food-specific powers shown by cause-effect cuts: pancakes,
+toast (fire aura + heat ray, toast slice on head as identity), hot grapefruit
+(float over the pond), ice cream banned by mayoral sign insert. Powers expire
+at 11:59 (full-frame digital clock insert) — sad powerless boy follows. Champion
+poster insert ends it; cycle repeats. Buildable: flame-aura prop over the head
+(puff-sphere tech), expiry clock is our classroom clock + insert framing,
+sign/poster are gag-family inserts. Queued after whistle rings.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10

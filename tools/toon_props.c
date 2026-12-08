@@ -242,6 +242,27 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             draw_mesh_deferred(x->f, &x->c, &bub, m4_trs(bp, 0.0f, r), 0);
         }
     }
+    /* WHISTLE RINGS (justblox echo intake): expanding sound rings at the mouth,
+       three phase-offset torus cycles drifting forward and thinning out.
+       Pure function of t. WU_WHISTLE_TEST stages it. */
+    if (getenv("WU_WHISTLE_TEST") && x->A) {
+        static Mesh wr; static int wr_init = 0;
+        float sA = x->A->s;
+        if (!wr_init) { mesh_init(&wr); mk_torus(&wr, v3(0, 0, 0), 1.0f, 0.055f, 20, 6, 240, 240, 238); wr_init = 1; }
+        V3 fd = v3(sinf(x->ayaw), 0.0f, cosf(x->ayaw));
+        V3 mouth = v3(x->pa.x + fd.x * 0.24f * sA, x->pa.y + 1.40f * sA, x->pa.z + fd.z * 0.24f * sA);
+        for (int i = 0; i < 3; ++i) {
+            float cyc = t * 0.7f + (float)i * 0.3333f;
+            cyc -= floorf(cyc);
+            float fade = cyc > 0.8f ? 1.0f - (cyc - 0.8f) / 0.2f : 1.0f;
+            float rr = (0.05f + cyc * 0.55f) * fade * sA;
+            if (rr < 0.01f) continue;
+            V3 pp = v3(mouth.x + fd.x * (0.05f + cyc * 0.5f) * sA, mouth.y,
+                       mouth.z + fd.z * (0.05f + cyc * 0.5f) * sA);
+            M4 m = m4_mul(m4_trs(pp, x->ayaw, rr), m4_rotx(1.5708f));
+            draw_mesh_deferred(x->f, &x->c, &wr, m, 1);
+        }
+    }
     /* PUFFS: smoke curling from the lead's mouth (the goose's mouthpiece, GAPS G). Spheres grow,
        drift forward/up and shrink out smoothstep at cycle end (the stylised fade, in mesh form);
        the stream density rides the speech envelope so puffs pulse with the line. */
