@@ -1599,6 +1599,18 @@ around target props. Independent confirmation of our analytic cone-grasp
 class (toon_grasp): per-shape curl amounts, no interpenetration, close-up
 proof framing. No readable UI text. Filed as technique reference.
 
+## DQ. Tiny TTS landscape — @ericbezzam `2122998361447976989`, @dunlichan `2123125233578361156` (2026-12-08, residue)
+
+1920×1080 comparison + demo. Open TTS Leaderboard
+(hf.co/spaces/hf-audio/open_tts_leaderboard), same-sentence smallest-first
+listening: PiVo-1.4M (1.4M, WER 0.77, CPU TTFA 6.3 ms), sanoTTS-heart (2.3M,
+9.8 ms), phonon-31m-en (41M, WER 0.73, UTMOS 4.45, 28.4 ms), Paradee-8M-v1.3
+(best WER 0.69), Inflect-Mini-v3 (best UTMOS 4.49), tiny-voca M2 (4.5M, WER
+0.73, UTMOS 4.34, 387 ms — our evaluated candidate sits mid-pack), ZONOS3-
+Mini 800M baseline. SmollerTTS: 2.81M params / 11.34 MB weights, browser-CPU
+inference demo. Next TTS candidates if the listen verdict reopens the
+choice: PiVo-1.4M (speed) and phonon-31m-en (quality).
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
