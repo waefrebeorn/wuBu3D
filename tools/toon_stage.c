@@ -338,10 +338,11 @@ void toon_stage_frame(ToonStageCtx *x, int k)
           } }
         double pt4 = x->prof ? wu_now() : 0.0;
 
+        /* planar reflection on shaded bytes (env-gated inside; no-op when unset) */
+        film_planar_cast(x->f, &x->c, x->A && x->A->c ? cast_mesh(x->A->c) : NULL, m4_trs(x->pa, sh->ayaw, 1.0f));
+        if (sh->pose_b > 0) film_planar_cast(x->f, &x->c, x->B && x->B->c ? cast_mesh(x->B->c) : NULL, m4_trs(x->pb, sh->byaw, 1.0f));
         /* post last: exposure is the calibrated film value, then the fades on top of display bytes */
-        /* A SHOT'S EXPOSURE COMES FROM THE DOCUMENT, VIA TOON_EXPO. FilmShot.expo is emitted as the literal 0.850f in
-           a positional initialiser that cannot take a new column without re-pairing every argument after it (see the
-           filmc comment), so the per-shot value travels as its own table, exactly as rain, score and chalk do. */
+        /* A SHOT'S EXPOSURE COMES FROM THE DOCUMENT, VIA TOON_EXPO (the per-shot table, like rain/score/chalk). */
         float shot_expo = sh->expo;
 #ifdef TOON_HAS_EXPO
         if (fr.shot >= 0 && fr.shot < TOON_SHOT_N) shot_expo = TOON_EXPO[fr.shot];

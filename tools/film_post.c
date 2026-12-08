@@ -1,4 +1,5 @@
 /* film_post — see film_post.h for the double-gamma trap this module exists to keep in one place. */
+#include "../src/wu_f16.h"
 #include "film_post.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,6 +7,19 @@
 #include "../src/wu_glow.h"
 #include "../src/wu_post.h"
 #include "../src/wu_film.h"
+#define PLANAR_AXES 3         /* xyz components */
+#define PLANAR_PAR_EPS 1e-12f /* ray/axis parallel epsilon */
+#define PLANAR_TAU 6.28318f     /* ripple phase full turn */
+#define PLANAR_FAR 1e30f        /* ray/box far sentinels */
+#define PLANAR_CHMAX 255.0f     /* display-byte clamp */
+#define PLANAR_BANDS 3          /* albedo height bands over the cast AABB */
+#define PLANAR_CORNERS 4        /* quad corners */
+#define PLANAR_FLOOR_NY 0.9f    /* G-buffer normal.y that counts as floor */
+#define PLANAR_MIN_UP 0.001f      /* reflected ray must leave the surface */
+#define PLANAR_RAY_EPS 0.002f     /* self-hit offset along the reflected ray */
+#define PLANAR_FADE_K 0.12f       /* distance fade of the reflection blend */
+#define PLANAR_RIPPLE_KX 1.7f     /* ripple phase rates (per metre) */
+#define PLANAR_RIPPLE_KZ 2.3f
 
 /* The exterior value is not a taste: it is what makes the woodland's mean luminance match the reference's, measured with a
    three-point sweep each time the lighting changed. 0.350 measures 87.2 against a 87.1 target — see docs/METER.md. */
@@ -329,4 +343,101 @@ void film_post_accent(Frame *f, float hue_deg, float keep_deg, float world)
         q[1] = (uint8_t)(luma + (g - luma) * w2);
         q[2] = (uint8_t)(luma + (b - luma) * w2);
     }
+}
+
+/* PLANAR REFLECTION (route C): for up-facing floor pixels, reflect the view ray
+   about the floor normal and raycast the cast AABB; blend the hit colour in.
+   Env: WU_PLANAR_REFL = strength 0..1 (unset = off, bit-identical programme),
+   WU_PLANAR_RIPPLE = normal wobble amplitude. Runs on shaded bytes pre-post so
+   the grade/bloom treat the reflection like any other surface light. */
+static int film_planar_ray_box(V3 o, V3 d, V3 lo, V3 hi, float *t_out)
+{
+    float tmin = 0.0f, tmax = PLANAR_FAR;
+    const float oo[PLANAR_AXES] = { o.x, o.y, o.z }, dd[PLANAR_AXES] = { d.x, d.y, d.z };
+    const float l2[PLANAR_AXES] = { lo.x, lo.y, lo.z }, h2[PLANAR_AXES] = { hi.x, hi.y, hi.z };
+    for (int k = 0; k < PLANAR_AXES; ++k) {
+        if (fabsf(dd[k]) < PLANAR_PAR_EPS) { if (oo[k] < l2[k] || oo[k] > h2[k]) return 0; continue; }
+        float t1 = (l2[k] - oo[k]) / dd[k], t2 = (h2[k] - oo[k]) / dd[k];
+        if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return 0;
+    }
+    *t_out = tmin;
+    return 1;
+}
+
+void film_planar_cast(Frame *f, Cam *cam, const Mesh *m, M4 xform)
+{
+    const char *es = getenv("WU_PLANAR_REFL");
+    if (!es || !f || !cam || !m || m->n < 1 || !f->gnrm || !f->gwp) return;
+    const float strength = (float)atof(es);
+    if (!(strength > 0.0f)) return;
+    const char *er = getenv("WU_PLANAR_RIPPLE");
+    const float ripple = er ? (float)atof(er) : 0.0f;
+    /* cast AABB + average albedo in world space */
+    V3 lo = v3(PLANAR_FAR, PLANAR_FAR, PLANAR_FAR), hi = v3(-PLANAR_FAR, -PLANAR_FAR, -PLANAR_FAR);
+    for (int i = 0; i < m->n; ++i) {
+        const Quad *q = mesh_at(m, i);
+        for (int k = 0; k < PLANAR_CORNERS; ++k) {
+            const V3 wp = m4_point(xform, q->v[k]);
+            if (wp.x < lo.x) lo.x = wp.x;
+            if (wp.y < lo.y) lo.y = wp.y;
+            if (wp.z < lo.z) lo.z = wp.z;
+            if (wp.x > hi.x) hi.x = wp.x;
+            if (wp.y > hi.y) hi.y = wp.y;
+            if (wp.z > hi.z) hi.z = wp.z;
+        }
+    }
+    /* Height-banded albedo: a single average colour reads as a muddy shadow;
+       three bands (legs / torso / head by world y thirds of the AABB) keep the
+       reflection recognisably stacked like the probe's inverted gradient. */
+    float band_col[PLANAR_BANDS][PLANAR_AXES] = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } };
+    int band_n[PLANAR_BANDS] = { 0, 0, 0 };
+    const float band_h = (hi.y > lo.y) ? (hi.y - lo.y) / (float)PLANAR_BANDS : 1.0f;
+    for (int i = 0; i < m->n; ++i) {
+        const Quad *q = mesh_at(m, i);
+        const V3 c0 = m4_point(xform, q->v[0]);
+        int bnd = band_h > 0.0f ? (int)((c0.y - lo.y) / band_h) : 1;
+        if (bnd < 0) bnd = 0;
+        if (bnd >= PLANAR_BANDS) bnd = PLANAR_BANDS - 1;
+        band_col[bnd][0] += q->col[0];
+        band_col[bnd][1] += q->col[1];
+        band_col[bnd][2] += q->col[2];
+        band_n[bnd]++;
+    }
+    for (int bnd = 0; bnd < PLANAR_BANDS; ++bnd)
+        if (band_n[bnd] > 0)
+            for (int k = 0; k < PLANAR_AXES; ++k) band_col[bnd][k] /= (float)band_n[bnd];
+    const int y_lo = band_y0(f), y_hi = band_y1(f);
+    for (int y = y_lo; y < y_hi; ++y)
+        for (int x = 0; x < f->w; ++x) {
+            const size_t i = (size_t)y * (size_t)f->w + (size_t)x;
+            if (f->zb[i] >= PLANAR_FAR) continue;
+            V3 n = v3(wu_f16_decode(f->gnrm[i * PLANAR_AXES]), wu_f16_decode(f->gnrm[i * PLANAR_AXES + 1]), wu_f16_decode(f->gnrm[i * PLANAR_AXES + 2]));
+            if (n.y < PLANAR_FLOOR_NY) continue;
+            const V3 P = v3(f->gwp[i * PLANAR_AXES], f->gwp[i * PLANAR_AXES + 1], f->gwp[i * PLANAR_AXES + 2]);
+            const V3 vd = vnorm(vsub(P, cam->eye));
+            V3 nn = n;
+            if (ripple > 0.0f) {
+                const float ph = PLANAR_TAU * (P.x * PLANAR_RIPPLE_KX + P.z * PLANAR_RIPPLE_KZ);
+                nn = vnorm(v3(n.x + sinf(ph) * ripple, 1.0f, n.z + cosf(ph * PLANAR_RIPPLE_KX) * ripple));
+            }
+            const V3 rd = vsub(vd, vmul(nn, 2.0f * vdot(vd, nn)));
+            if (rd.y <= PLANAR_MIN_UP) continue;
+            float t;
+            if (!film_planar_ray_box(vadd(P, vmul(rd, PLANAR_RAY_EPS)), rd, lo, hi, &t)) continue;
+            const float fade = 1.0f / (1.0f + t * PLANAR_FADE_K);
+            const float mixv = strength * fade;
+            const V3 hitp = vadd(P, vmul(rd, t));
+            int hb = band_h > 0.0f ? (int)((hitp.y - lo.y) / band_h) : 1;
+            if (hb < 0) hb = 0;
+            if (hb >= PLANAR_BANDS) hb = PLANAR_BANDS - 1;
+            if (band_n[hb] == 0) hb = 1;
+            for (int k = 0; k < PLANAR_AXES; ++k) {
+                const float cur = f->rgb[i * PLANAR_AXES + k];
+                float nv = cur + (band_col[hb][k] - cur) * mixv;
+                f->rgb[i * PLANAR_AXES + k] = (uint8_t)(nv < 0.0f ? 0 : (nv > PLANAR_CHMAX ? (uint8_t)PLANAR_CHMAX : nv + 0.5f));
+            }
+        }
 }

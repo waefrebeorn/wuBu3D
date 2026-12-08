@@ -12,6 +12,8 @@
 #define FILM_POST_H
 
 #include "../src/wu_frame.h"
+#include "../src/wu_camera.h"
+#include "../src/wu_mesh.h"
 
 /* The exposure a set renders at when the caller has not asked for a specific one. Exteriors are calibrated against the
    reference's measured mean luminance; interiors keep the engine default. */
@@ -20,6 +22,10 @@ float film_post_exposure(int set, int night, float expo_override);
 /* Decode the shaded buffer to linear, composite the emissive buffer, tonemap, grade and encode back into `f->rgb`.
    `lin` is scratch of w*h*3 floats owned by the caller (allocated once, not per frame). */
 void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, float expo, unsigned seed);
+/* Planar reflection (route C, docs/research/PLANAR_REFLECTION.md): env-gated
+   (WU_PLANAR_REFL strength, WU_PLANAR_RIPPLE); no-op when unset. Reflects the
+   cast mesh (one AABB) in up-facing floor pixels of the shaded frame. */
+void film_planar_cast(Frame *f, Cam *cam, const Mesh *m, M4 xform);
 
 /* Multiply the display bytes by k (1.0 is a no-op): the opening and closing fade, applied after the grade. */
 void film_post_fade(Frame *f, float k);
