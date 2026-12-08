@@ -15,6 +15,9 @@ typedef struct {
     uint8_t col[3];
     uint8_t alpha;      /* 255 opaque; the frame's alpha_ref decides whether a fragment survives */
 } Quad;
+/* wu-opaque-exempt: Quad is a value type (returned by value from quad_make and
+   passed by value everywhere); mesh_at returns a stable pointer into Mesh block
+   storage for addressing, it does not construct a Quad. */
 /* WUBU HIVE storage (github.com/waefrebeorn/WuBuHIVE): quads live in fixed
    256-quad blocks, linked in insertion order with an O(1) block index. Block
    addresses are STABLE (no realloc copies as a mesh grows -- the old doubling

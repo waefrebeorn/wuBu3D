@@ -263,3 +263,4 @@ tools/wu_regress.c 15
 tools/www_audio_probe.c 9
 src/wu_film_render.c 2
 tools/duck_probe.c 21
+tools/planar_probe.c 65
