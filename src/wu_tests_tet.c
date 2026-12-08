@@ -3,13 +3,20 @@
 #include "wu_tests.h"
 #include "wu_tet.h"
 
+static void tet_yrange(const TetBody *b, float *mn, float *mx)
+{
+    *mn = 1e30f;
+    *mx = -1e30f;
+    for (int i = 0; i < b->n; ++i) {
+        if (b->p[i].x.y < *mn) *mn = b->p[i].x.y;
+        if (b->p[i].x.y > *mx) *mx = b->p[i].x.y;
+    }
+}
+
 static float tet_height(const TetBody *b)
 {
-    float mn = 1e30f, mx = -1e30f;
-    for (int i = 0; i < b->n; ++i) {
-        if (b->p[i].x.y < mn) mn = b->p[i].x.y;
-        if (b->p[i].x.y > mx) mx = b->p[i].x.y;
-    }
+    float mn, mx;
+    tet_yrange(b, &mn, &mx);
     return mx - mn;
 }
 
@@ -20,12 +27,7 @@ static int tet_all_finite(const TetBody *b)
     return 1;
 }
 
-static float tet_min_y(const TetBody *b)
-{
-    float mn = 1e30f;
-    for (int i = 0; i < b->n; ++i) if (b->p[i].x.y < mn) mn = b->p[i].x.y;
-    return mn;
-}
+
 
 static void tet_drop(TetBody *b, float mu, float lambda, int steps)
 {
@@ -50,9 +52,11 @@ void wu_test_tet(void)
         const float v0 = 27.0f * 0.125f; /* 3^3 cells * 0.5^3 */
         const float vr = tet_body_volume(&stiff) / v0;
         const float hs = tet_height(&stiff), hf = tet_height(&soft);
-        CHECK(tet_all_finite(&stiff) && tet_min_y(&stiff) >= -1e-4f,
+        float ymin, ymax;
+        tet_yrange(&stiff, &ymin, &ymax);
+        CHECK(tet_all_finite(&stiff) && ymin >= -1e-4f,
               "tet: dropped body settles without tunneling -> min y %.4f finite %d",
-              tet_min_y(&stiff), tet_all_finite(&stiff));
+              ymin, tet_all_finite(&stiff));
         CHECK(vr > 0.7f && vr < 1.3f,
               "tet: volume preserved after drop -> ratio %.3f (rest %.3f)", vr, v0);
         const float vrs = tet_body_volume(&soft) / v0;
