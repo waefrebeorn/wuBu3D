@@ -453,6 +453,17 @@ crop sequence on the manager (torso-only by the end). Relevance: mirror shots ar
 reflection in miniature (character + reflection side-by-side, our wu_depth candidate);
 the 2D-over-3D hybrid is a style variant our ink/toon grade could approximate.
 
+Researched 2026-12-07 (Vulkan planar-reflection tutorial, Unreal planar reflection
+docs, Cichocki SIGGRAPH 2017 PPR, three.js mirror-camera/oblique writeups): the
+CPU-feasible route for our deferred raster is TEXTURE-PROJECTED planar reflection —
+actors-only mirrored-camera pass into a reflection Frame (basis rebuilt per axis,
+never a determinant-−1 matrix: Lengyel's trap), then ground pixels sample it by
+projecting their world point (from depth) through the mirrored camera. No stencil
+needed; cost is one extra actor-only pass. NOT built yet: needs world-pos
+reconstruction from the G-buffer depth + a mirrored-camera render path in
+toon_stage. wu_depth contains no reflection (depth maths only) — must be written,
+not wired.
+
 ## X. Still2Rig PSD — @shinshin86 `2116865301015089492` (2026-12-07, backlog, tech)
 
 1920×1080 screen recording, 59.9 s. A PSD illustration → auto-rigged VTuber avatar:

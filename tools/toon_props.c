@@ -155,7 +155,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
        (state must be a function of t, never of how many frames this process
        happened to render). WU_CLOTH_TEST stages it beside the lead; no shot
        field yet. */
-    if (getenv("WU_CLOTH_TEST")) {
+    if ((getenv("WU_CLOTH_TEST") || sh->cloth_on)) {
         static Cloth cl; static Mesh clm; static Mesh pole; static int cl_init = 0;
         static float cl_t = 0.0f; static V3 cl_anchor; static float cl_yaw = 0.0f;
         const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
@@ -191,7 +191,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
     }
     /* HALO (angel/demon intake devices): a gold torus hovering over the lead's
        head, gentle bob. WU_HALO_TEST stages it; no shot field yet. */
-    if (getenv("WU_HALO_TEST") && x->A) {
+    if ((getenv("WU_HALO_TEST") || sh->halo_on) && x->A) {
         static Mesh halo; static int halo_init = 0;
         const float sA = x->A->s;
         if (!halo_init) { mesh_init(&halo); mk_torus(&halo, v3(0, 0, 0), 0.21f * sA, 0.026f * sA, 20, 8, 232, 190, 74); halo_init = 1; }

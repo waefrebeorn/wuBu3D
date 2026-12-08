@@ -191,7 +191,7 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    "%.3ff,%.3ff, %.3ff,%.3ff, %.3ff, %.3ff,%.3ff, %.3ff, %d, %d, %d, "
                    "%d, 0.000f, %d, 0.850f, 14.0f, 0.660f, \"\", \"\", \"\", 0, %d, %d, %d, \"\", "
                    "{0.000f,0.000f,0.000f}, -999.000f, 1, %.3ff, %d, %d, "
-                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff, %.3ff },\n",               /* %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
+                   "{%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, {%.3ff,%.3ff,%.3ff}, %d, %d, %.3ff, %.3ff, %.3ff, %.3ff,\n",               /* no closing brace: the tail fprintf below continues this initializer. %d %d %.3f %.3f %.3f IS bus_mode, head_frame, head_fill, bus_x, bus_z. This was
                   "%d, %.3f, %.3f, %d, %.3f" -- four positions right and the WIDTHS swapped at both ends, so head_frame
                   was formatted as a float (printing 0.000f into an int field) and bus_x as an int (1610612736, the bit
                   pattern of a float). Ordering the fields correctly was not enough while their types still disagreed. */
@@ -234,6 +234,23 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
          head_fill). Reordered to match the declaration. */
             s->bus, s->head_frame, (double)s->head_fill, (double)s->bus_x, (double)s->bus_z,
             ((double)s->yaw1_deg * 3.14159265 / 180.0));
+        /* TAIL EXTENSION, in ToonShot declaration order after ayaw1: dog_*, mon_*,
+           kb_*, uw, puff, chart/gag/cal, hud_*, roll/flash/fg, loc/bump cards,
+           poster_on, sit_on, head_b -- all zero for filmc films (stated once
+           here, the single place the tail is written) -- then halo_on/cloth_on
+           from the document. A positional row after its declaration only ever
+           stays honest if this list follows the header. */
+        fprintf(o, " 0.000f,"                                                   /* grasp (row above ends in a comma) */
+                   " 0, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f,"   /* dog_pose x z yaw wag pitch phase */
+                   " 0, 0, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f,"           /* mon_on state x z yaw tilt scale */
+                   " 0, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f,"      /* kb_on x z yaw tilt press y */
+                   " 0.000f, 0.000f, 0.000f, 0.000f, 0, 0.000f,"             /* uw puff chart gag gag_n cal */
+                   " 0.000f, 0.000f, 0.000f,"                                 /* hud_on t0 span */
+                   " 0.000f, 0.000f, 0.000f,"                                 /* roll flash fg_on */
+                   " NULL, 0.000f, 0.000f,"                                   /* loc t0 dur */
+                   " NULL, 0.000f, 0.000f,"                                   /* bump t0 dur */
+                   " 0.000f, 0.000f, 0, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth */
+                   s->halo_on, s->cloth_on);
     }
     fprintf(o, "};\n\n");
 

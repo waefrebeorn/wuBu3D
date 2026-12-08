@@ -29,6 +29,8 @@ typedef struct {
     int has_to;
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     int talker;              /* who speaks: 0 narration, 1 actor A, 2 actor B (mouth envelope + viseme) */
+    int halo_on;             /* gold halo over the lead (toon_props) */
+    int cloth_on;            /* cloth banner beside the lead (toon_props) */
     float look[3];           /* explicit look point, used by inserts; ignored otherwise */
     int has_look;
     /* PAN, in metres of subject displacement at the look distance. THE ONLY LEVER THAT MOVES A SUBJECT IN FRAME once the
@@ -96,6 +98,8 @@ typedef struct {
     float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
     int pose_a;
     int talker;              /* 0 narration, 1 A, 2 B -- emitted into the talker slot */
+    int halo_on;             /* emitted in the tail extension (after head_b) */
+    int cloth_on;            /* emitted in the tail extension (after halo_on) */
     float dur;
     int has_dur;
     float eye[3], look[3];

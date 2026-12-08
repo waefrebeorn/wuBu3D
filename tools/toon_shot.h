@@ -86,6 +86,8 @@ const char *bump;   /* logo bumper title text (circular vignette join), NULL = n
 float poster_on;  /* held-poster insert: card in the lead's hands (film_gag_poster) */
 float sit_on;   /* ledge-seat root raise, actor-scale metres (0 = standing) */
     int   head_b;   /* 1 = the head close-up frames actor B instead of A (same solve, B's mark/yaw) */
+    int   halo_on;  /* 1 = gold halo over the lead (toon_props) */
+    int   cloth_on; /* 1 = cloth banner beside the lead (toon_props) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

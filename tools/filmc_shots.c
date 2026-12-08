@@ -303,6 +303,8 @@ void make_shots(Film *f)
             }
             s->pose_a = q->pose;
             s->talker = q->talker;
+            s->halo_on = q->halo_on;
+            s->cloth_on = q->cloth_on;
             s->post = q->post;
             for (int k = 0; k < 3; ++k) { s->key[k] = q->key[k]; s->fill[k] = q->fill[k]; s->rim[k] = q->rim[k]; }
             /* THE OTHER PERSON. A B mark with no pose stays what it always was -- a walk target -- so no document
