@@ -22,6 +22,8 @@ BEGIN {
     nins = 0; insl = 0
     n = split(ins, a, " ")
     for (i = 1; i <= n; ++i) if (a[i] != "") { IS[a[i] + 0] = 1; nins++ }
+    n = split(headb, a, " ")
+    for (i = 1; i <= n; ++i) if (a[i] != "") HB[a[i] + 0] = 1
 }
 /^vis frame/ {
     # THE INSERT TEST COMES FIRST. Its frames print "SUBJECT NOT IN FRAME", which is right about the picture and wrong
@@ -29,6 +31,9 @@ BEGIN {
     # checks -- the insert lines had already been consumed and the count read 0 frames. Parse the shot, then decide.
     split($0, vv, " ")
     if ((vv[5] + 0) in IS) { insl++; lines++; sn = vv[5] + 0; if (cur != sn) { flush(); cur = sn }; nv = 0; next }
+    # HEAD_B: B is the subject -- skip A's readings (he is out of frame on purpose). The no-actor line has no
+    # "actor A" in it and still fails below, as it should.
+    if ((vv[5] + 0) in HB && index($0, "actor A")) { lines++; next }
     if (index($0, "MASK IS NOT THE DRAWN BODY")) {
         printf("  FAIL %s frame %s (shot %s): the silhouette measured is not the body drawn\n", bin, $3, $5); bad++; next
     }

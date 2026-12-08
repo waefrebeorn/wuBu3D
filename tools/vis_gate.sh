@@ -112,7 +112,12 @@ for bin in $FILMS; do
     # DECLARED as an insert, so a shot that loses its actor by accident still fails.
     ins=$(awk '/TOON_SHOT[[]/{f=1;n=0;next} f&&/^};/{f=0} f&&/^    [{]/{ n++; if ($0 ~ /-1[.]000f/) printf "%d ", n - 1 }' \
           ${SCRIPT:-tools/${bin}_script.h} 2>/dev/null)
-    report=$(awk -v bin="$bin" -v ins="$ins" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
+    # HEAD_B (subject key): a head close-up on actor B (head_b=1, the row's last field) -- judged on B's
+    # readings; A's are ignored (he is legitimately out of frame). Positional rows only; filmc rows end in a
+    # float and builder rows in sit_on 0.0f, so a last field of exactly "1" is unambiguous.
+    headb=$(awk '/TOON_SHOT[[]/{f=1;n=0;next} f&&/^};/{f=0} f&&/^    [{]/{ n++; line=$0; sub(/.*,[ ]*/, "", line); sub(/[ }].*/, "", line); if (line == "1") printf "%d ", n - 1 }' \
+          ${SCRIPT:-tools/${bin}_script.h} 2>/dev/null)
+    report=$(awk -v bin="$bin" -v ins="$ins" -v headb="$headb" -v floor="$FLOOR" -v hid="$HIDDEN" -v cover="$COVER" -v fitf="$FIT" \
                  -v area="$area" -v want="$nshots" -v per="$PER" -v planner="$plannote" \
                  -f tools/vis_gate.awk $VG/vis.txt)
     printf '%s\n' "$report" | grep -v '^VG '

@@ -5,10 +5,10 @@
 # shipped frames; a solver change that reframes a shot fails here instead of shipping silently.
 set -eu
 cd "$(dirname "$0")/.."
-timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=539 /tmp/wu/par_gate.y4m >/dev/null 2>&1
+timeout 560 ./parodyfilm --w 270 --h 480 --from=0 --to=569 /tmp/wu/par_gate.y4m >/dev/null 2>&1
 python3 - <<'EOF'
 import subprocess, sys
-for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345, 375, 405, 435, 465, 495, 525], 1):
+for i, fr in enumerate([15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345, 375, 405, 435, 465, 495, 525, 555], 1):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/wu/par_gate.y4m',
                     '-vf', f"select='eq(n\\,{fr})'", '-frames:v', '1',
                     f'/tmp/wu/par_g_{i}.ppm'], check=True)
@@ -35,7 +35,7 @@ def check(name, val, want, op):
     ok = val > want if op == '>' else val < want
     print(f"{name}: {val:.3f} (want {op} {want}) {'ok' if ok else 'FAIL'}")
     if not ok: fails += 1
-A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 19)]
+A = [load(f'/tmp/wu/par_g_{i}.ppm') for i in range(1, 20)]
 w, h, im = A[0]; check('A1 centre skin (face ECU)', frac(im, w, h, .33, .67, .25, .75, SKIN), .35, '>')
 w, h, im = A[1]; check('A2 top-third sky (worms-eye)', frac(im, w, h, 0, 1, 0, .33, SKY), .45, '>')
 w, h, im = A[2]
@@ -98,6 +98,13 @@ w, h, im = A[5]
 check('control A6 no boots lower-centre', frac(im, w, h, .25, .75, .70, .98, DARK), .20, '<')
 w, h, im = A[5]
 check('A6 no-poster centre (control)', frac(im, w, h, .2, .8, .2, .8, CREAM), .25, '<')
+# F1 B-face close-up (head_b subject key): B's saturated orange face (239,122,0 measured) fills the
+# left-centre; A's pale skin would not match this predicate, so the band proves the lens solved to B.
+ORANGEF = lambda r, g, b: r > 170 and r > g + 40 and g > b + 25
+w, h, im = A[18]
+check('F1 B orange face fills left-centre', frac(im, w, h, .1, .6, .2, .8, ORANGEF), .45, '>')   # measured .701
+w, h, im = A[0]
+check('A1 no orange face (control)', frac(im, w, h, .1, .6, .2, .8, ORANGEF), .15, '<')   # measured .095; must merely stay far below F1's .45 test
 print(f"parody_gate: {'FAIL' if fails else 'PASS'} ({fails} failures)")
 sys.exit(1 if fails else 0)
 EOF

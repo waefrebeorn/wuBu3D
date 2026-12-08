@@ -12,7 +12,7 @@
 
 #define TOON_NO_CAM_MOTION 1
 #define TOON_SHOT_WANT 1
-#define TOON_SHOT_N 18
+#define TOON_SHOT_N 19
 #define TOON_W 540
 #define TOON_H 960
 #define TOON_ENV_RATE 60
@@ -28,7 +28,7 @@
     .ax = (ax_), .az = (az_), .bx = (ax_), .bz = (az_), .ayaw = (ay_), \
     .cx = -12.0f, .cz = -12.0f, .byaw = 0.0f, .pose_a = 0, .pose_b = 0
 
-static const ToonShot TOON_SHOT[18] = {
+static const ToonShot TOON_SHOT[19] = {
     /* A1 ECU face-fill (ref ~18.2s): native head solve, fill 0.80 */
     { P_BASE(0.150f, 0.150f, 0.100f),
       .cam = {0.150f, 1.620f, 0.780f}, .look = {0.150f, 1.560f, 0.150f}, .fov = 40.0f,
@@ -115,6 +115,12 @@ static const ToonShot TOON_SHOT[18] = {
       .pose_a = 9, .sit_on = 0.55f,
       .cam = {0.650f, 0.950f, 1.850f}, .look = {0.150f, 0.780f, 0.320f}, .fov = 42.0f,
       .want = -1.0f },
+    /* F1 B-face close-up (GAPS E subject key): head_frame on actor B -- the lens solves from B's mark/yaw,
+       so the OTHER man's face fills the frame. Refusal mode: head_b=0 would frame A at (0.15,0.15). */
+    { P_BASE(0.150f, 0.150f, 0.100f),
+      .pose_b = 6, .cx = 1.350f, .cz = -2.200f, .byaw = 0.300f,
+      .cam = {1.350f, 1.620f, -0.600f}, .look = {1.350f, 1.560f, -2.200f}, .fov = 40.0f,
+      .head_frame = 1, .head_b = 1, .head_fill = 0.800f },
 };
 #undef P_BASE
 

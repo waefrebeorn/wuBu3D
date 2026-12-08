@@ -85,6 +85,7 @@ const char *bump;   /* logo bumper title text (circular vignette join), NULL = n
     float bump_dur;     /* bumper hold seconds (0 = 2.0) */
 float poster_on;  /* held-poster insert: card in the lead's hands (film_gag_poster) */
 float sit_on;   /* ledge-seat root raise, actor-scale metres (0 = standing) */
+    int   head_b;   /* 1 = the head close-up frames actor B instead of A (same solve, B's mark/yaw) */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
