@@ -1000,6 +1000,35 @@ interior reactions. No in-world text; small channel mark top-right.
 Stageable note only: glowing-prop insert is our emissive-prop + camera
 insert pattern; no new mechanism.
 
+## BR. Pause time for 10 seconds — @justblox12 `2127012491033288728` (2026-12-08, backlog)
+
+720×1280, 71.8 s. Wearable pause device: black wrist strap, glowing cyan
+circular `||` button (extreme close-up opening beat). HUD top-center:
+`||` + countdown + underline bar, resets to 10 on re-activation, turns RED
+at 2→1 s. Frozen world shown mechanically: pedestrians stopped mid-stride
+on the crosswalk, bus driver frozen mouth-open, a person thrown mid-air, a
+black bar suspended. The cyan glow transfers holder-to-holder (device is
+passed/re-grabbed under time pressure); rescue = reposition obstacles by
+inches inside the window across two pauses; clock insert 12:01 aftermath.
+No watermark. Stageable here almost verbatim: frozen crowd = held poses
+(pose_at fixed t) while the hero's pose clock runs — shot-local pose times
+already support this; HUD is the hud text family; wristband = small torus
+prop with emissive disc (puff-sphere tech). The countdown-turns-red urgency
+beat is an overlay colour swap.
+
+## BS. One cart stops an army — @emilycarteas `2127019746004767054` (2026-12-08, backlog)
+
+720×1280, 66.9 s. Low-poly 3D + stick-figure cast: outnumbered garrison,
+inventor reveals a wooden cart bearing a perforated board — dozens of
+holes, each a bamboo rocket tube, all linked by one string fuse. Overnight
+haul onto the castle wall (rainy night loading beats), dawn readiness,
+enemy closes in dense formation, string pulled: fuse splits/fans to every
+tube, simultaneous volley, one rocket's explosion in the packed formation
+halts the advance — no sword fight. Devices: invention-reveal insert
+(board close-up before cart wide), fuse-fan volley (puff/particle spray
+family, elongated), day→night→dawn lighting ramp over one wall location,
+dense-army crowd scatter (existing crowd tech). Faint centre watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
