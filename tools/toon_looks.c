@@ -75,6 +75,15 @@ int toon_build_cast(Actor **A_out, Actor **B_out)
     const char *pet = getenv("WU_PETRIFY_TEST");
     if (pet && pet[0] && pet[0] != '0') petrify_look(&james);
     if (pet && pet[0] == '2') petrify_look(&wubu);
+    /* RUST (justblox water-rust intake): the petrify sibling -- touch gone wrong.
+       Flat rust-brown palette (mottling is a texture we do not have), plain cloth. */
+    if (getenv("WU_RUST_TEST")) {
+        james.skin[0] = 150; james.skin[1] = 94; james.skin[2] = 56;
+        james.shirt[0] = 122; james.shirt[1] = 72; james.shirt[2] = 42;
+        james.pants[0] = 84; james.pants[1] = 54; james.pants[2] = 36;
+        james.hair[0] = 96; james.hair[1] = 58; james.hair[2] = 34;
+        james.pattern = 0;
+    }
     Actor *A = toon_actor_new(&james, 1.0f);
     Actor *B = toon_actor_new(&wubu, 1.06f);
     /* PHASE, NOT A SHARED CLOCK. Two characters blinking on the same frame read as one mechanism; 1.7 s apart they read as two
