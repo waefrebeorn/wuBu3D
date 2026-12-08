@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "film_sets_priv.h"   /* struct FilmSets + the street lane across the seam */
+#include "toon_env.h"          /* wu_now (prof timers) */
 
 /* Shared set-tile constants, named once (values unchanged): the 16x16 floor/wall tiles, the
    8x8 grass/dirt tiles, the stage-sign plate size, and the bark/leaf colours reused across
@@ -216,6 +217,8 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night)
 {
     (void)local;
+    const int prof_bs = getenv("WU_PROF") != NULL;
+    double bs_t0 = prof_bs ? wu_now() : 0.0, bs_t1 = 0.0;
     if (getenv("FILM_SET_DEBUG"))
         printf("film_sets: set=%d eye=(%.2f,%.2f,%.2f)\n", shot->set,
                (double)cam->eye.x, (double)cam->eye.y, (double)cam->eye.z);
@@ -317,6 +320,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         }
     }
 
+    if (prof_bs) { bs_t1 = wu_now(); fprintf(stderr, "PROFBS ground %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
     if (shot->set == WU_SET_STAGE || shot->set == WU_SET_SIGN || shot->set == WU_SET_BOXES ||
         shot->set == WU_SET_WORKSHOP) {
         /* A ROOM, not a card. The old backdrop was one tilted quad whose bottom edge stopped 10 cm under the floor
@@ -477,6 +481,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        already set by the host; this is the one call that used to be three hundred lines. */
     if (!getenv("WU_NO_SET"))   /* elimination switch: is that patch the street set at all? */
         film_street_draw(f, cam, shot, s, local, dur, extra, extra_pos);
+    if (prof_bs) { bs_t1 = wu_now(); fprintf(stderr, "PROFBS rest+street %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
 #endif
 
     if (shot->set == WU_SET_BOXES) {
