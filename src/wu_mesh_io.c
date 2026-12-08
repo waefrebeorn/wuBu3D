@@ -85,14 +85,14 @@ int mesh_save_obj(const Mesh *m, const char *path)
     int vcount = 0;
     for (int i = 0; i < m->n; ++i)
         for (int k = 0; k < 4; ++k) {
-            V3 p = m->q[i].v[k];
+            V3 p = (*mesh_at(m, i)).v[k];
             fprintf(f, "v %.6f %.6f %.6f\n", p.x, p.y, p.z);
             vcount++;
         }
     for (int i = 0; i < m->n; ++i) {
         int base = i * 4 + 1;
         /* a degenerate quad (v3 == v2) is written as the triangle it is */
-        if (vlen(vsub(m->q[i].v[3], m->q[i].v[2])) < 1e-9f)
+        if (vlen(vsub((*mesh_at(m, i)).v[3], (*mesh_at(m, i)).v[2])) < 1e-9f)
             fprintf(f, "f %d %d %d\n", base, base + 1, base + 2);
         else
             fprintf(f, "f %d %d %d %d\n", base, base + 1, base + 2, base + 3);

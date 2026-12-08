@@ -137,9 +137,9 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     for (int q = 0; q < c->body.n; ++q)
         for (int k = 0; k < 4; ++k) {
             int slot = q * 4 + k;
-            c->pos[slot * CAST_POS_CH + 0] = c->body.q[q].v[k].x;
-            c->pos[slot * CAST_POS_CH + 1] = c->body.q[q].v[k].y;
-            c->pos[slot * CAST_POS_CH + 2] = c->body.q[q].v[k].z;
+            c->pos[slot * CAST_POS_CH + 0] = (*mesh_at(&c->body, q)).v[k].x;
+            c->pos[slot * CAST_POS_CH + 1] = (*mesh_at(&c->body, q)).v[k].y;
+            c->pos[slot * CAST_POS_CH + 2] = (*mesh_at(&c->body, q)).v[k].z;
         }
 
     /* one bone per joint: the segment from its parent to itself */
@@ -253,7 +253,7 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
 
     /* the posed mesh starts as a copy so its topology and colours are identical to the rest mesh */
     mesh_init(&c->posed);
-    for (int q = 0; q < c->body.n; ++q) mesh_push(&c->posed, c->body.q[q]);
+    for (int q = 0; q < c->body.n; ++q) mesh_push(&c->posed, *mesh_at(&c->body, q));
     return c;
 }
 

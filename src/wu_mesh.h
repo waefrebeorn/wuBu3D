@@ -15,10 +15,30 @@ typedef struct {
     uint8_t col[3];
     uint8_t alpha;      /* 255 opaque; the frame's alpha_ref decides whether a fragment survives */
 } Quad;
+/* WUBU HIVE storage (github.com/waefrebeorn/WuBuHIVE): quads live in fixed
+   256-quad blocks, linked in insertion order with an O(1) block index. Block
+   addresses are STABLE (no realloc copies as a mesh grows -- the old doubling
+   realloc re-copied the whole mesh on every growth, per frame, in every set
+   builder), cleared meshes reuse their blocks, and freed blocks recycle
+   through a freelist instead of returning to malloc. */
+enum { MESH_BLOCK_QUADS = 256, MESH_BLOCK_SHIFT = 8 };
+typedef struct MeshBlock {
+    Quad quads[MESH_BLOCK_QUADS];
+    struct MeshBlock *next;
+} MeshBlock;
 typedef struct {
-    Quad *q;
-    int n, cap;
+    MeshBlock *head;        /* first block, insertion order */
+    MeshBlock *tail;        /* append target */
+    MeshBlock **blocks;     /* blocks[i] = i-th block: O(1) random access */
+    int nblocks, blocks_cap;
+    int n;                  /* quad count */
 } Mesh;
+
+/* Quad at index i (stable address; the block never moves). */
+static inline Quad *mesh_at(const Mesh *m, int i)
+{
+    return &m->blocks[i >> MESH_BLOCK_SHIFT]->quads[i & (MESH_BLOCK_QUADS - 1)];
+}
 
 void mesh_init(Mesh *);
 void mesh_free(Mesh *);

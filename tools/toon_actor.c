@@ -200,7 +200,7 @@ void toon_actor_outline(Frame *fr, Cam *cam, Actor *a, V3 pos, float yaw, float 
     src = cast_mesh(a->c);
     if (!src || src->n <= 0) return;
     a->hull.n = 0;
-    for (int i = 0; i < src->n; ++i) mesh_push(&a->hull, src->q[i]);
+    for (int i = 0; i < src->n; ++i) mesh_push(&a->hull, *mesh_at(src, i));
     mesh_transform(&a->hull, m4_trs(pos, yaw, 1.0f));
     ink_hull(fr, cam, &a->hull, width_px, v3(0.045f, 0.045f, 0.060f));
 }

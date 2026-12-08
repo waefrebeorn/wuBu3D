@@ -11,7 +11,7 @@ void wu_test_hierarchy_0_tail(void)
         float lo = 1e9f, hi = 0.0f;
         for (int i = 0; i < m.n; ++i)
             for (int k = 0; k < 4; ++k) {
-                float r = vlen(m.q[i].v[k]);
+                float r = vlen((*mesh_at(&m, i)).v[k]);
                 if (r < lo) lo = r;
                 if (r > hi) hi = r;
             }
@@ -26,7 +26,7 @@ void wu_test_hierarchy_0_tail(void)
         float top = -1e9f, bot = 1e9f, capmax = 0.0f;
         for (int i = 0; i < m.n; ++i)
             for (int k = 0; k < 4; ++k) {
-                V3 p = m.q[i].v[k];
+                V3 p = (*mesh_at(&m, i)).v[k];
                 if (p.y > top) top = p.y;
                 if (p.y < bot) bot = p.y;
                 if (p.y > 0.9f + 0.2f) {
@@ -46,7 +46,7 @@ void wu_test_hierarchy_0_tail(void)
         float err = 0.0f, minrho = 1e9f;
         for (int i = 0; i < m.n; ++i)
             for (int k = 0; k < 4; ++k) {
-                V3 p = m.q[i].v[k];
+                V3 p = (*mesh_at(&m, i)).v[k];
                 float rho = sqrtf(p.x * p.x + p.z * p.z);
                 float e = fabsf((rho - 0.9f) * (rho - 0.9f) + p.y * p.y - 0.0625f);
                 if (e > err) err = e;
@@ -63,7 +63,7 @@ void wu_test_hierarchy_0_tail(void)
         float maxr = 0.0f, maxy = -1e9f;
         for (int i = 0; i < m.n; ++i)
             for (int k = 0; k < 4; ++k) {
-                V3 p = m.q[i].v[k];
+                V3 p = (*mesh_at(&m, i)).v[k];
                 float r = sqrtf(p.x * p.x + p.z * p.z);
                 if (r > maxr) maxr = r;
                 if (p.y > maxy) maxy = p.y;

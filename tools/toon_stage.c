@@ -203,7 +203,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             const Mesh *mm = cast_mesh(x->A->c);
             float ylo = 1e9f, yhi = -1e9f, xlo = 1e9f, xhi = -1e9f;
             for (int q = 0; q < mm->n; ++q) for (int k = 0; k < 4; ++k) {
-                V3 w = m4_point(m4_trs(x->pa, sh->ayaw, 1.0f), mm->q[q].v[k]);
+                V3 w = m4_point(m4_trs(x->pa, sh->ayaw, 1.0f), (*mesh_at(mm, q)).v[k]);
                 if (w.y < ylo) ylo = w.y;
                 if (w.y > yhi) yhi = w.y;
                 if (w.x < xlo) xlo = w.x;

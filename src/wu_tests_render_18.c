@@ -36,7 +36,7 @@ void wu_test_render_18(void)
             CHECK(cut_px == 0, "alpha: a fragment under the reference is discarded -> %d px", cut_px);
 
             /* the same quad, opaque enough to survive */
-            card->mesh.q[0].alpha = 200;
+            (*mesh_at(&card->mesh, 0)).alpha = 200;
             frame_clear(&f, 0, 0, 0);
             render_scene_mt(&f, &cam, &s, 2, 0);
             int keep_px = 0;
@@ -44,7 +44,7 @@ void wu_test_render_18(void)
             CHECK(keep_px > 500, "alpha: a fragment above the reference is drawn -> %d px", keep_px);
 
             /* negative control: with the test off, alpha 40 geometry still draws */
-            card->mesh.q[0].alpha = 40;
+            (*mesh_at(&card->mesh, 0)).alpha = 40;
             f.alpha_ref = 0;
             frame_clear(&f, 0, 0, 0);
             render_scene_mt(&f, &cam, &s, 2, 0);

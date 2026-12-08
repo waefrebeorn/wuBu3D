@@ -21,10 +21,10 @@ int main(void)
     printf("quads %d\n", m.n);
     int bad = 0;
     for (int i = 0; i < m.n; ++i) {
-        V3 c = vmul(vadd(vadd(m.q[i].v[0], m.q[i].v[1]), vadd(m.q[i].v[2], m.q[i].v[3])), 0.25f);
-        float d = vdot(m.q[i].n, c);
+        V3 c = vmul(vadd(vadd((*mesh_at(m, i)).v[0], (*mesh_at(m, i)).v[1]), vadd((*mesh_at(m, i)).v[2], (*mesh_at(m, i)).v[3])), 0.25f);
+        float d = vdot((*mesh_at(m, i)).n, c);
         printf("quad %d: normal (%+.0f %+.0f %+.0f)  centroid (%+.0f %+.0f %+.0f)  dot %+.2f %s\n",
-               i, m.q[i].n.x, m.q[i].n.y, m.q[i].n.z, c.x, c.y, c.z, d, d > PB_OUT_DOT ? "ok" : "<-- WRONG");
+               i, (*mesh_at(m, i)).n.x, (*mesh_at(m, i)).n.y, (*mesh_at(m, i)).n.z, c.x, c.y, c.z, d, d > PB_OUT_DOT ? "ok" : "<-- WRONG");
         if (!(d > PB_OUT_DOT)) bad++;
     }
     printf("%d of %d normals point outward\n", m.n - bad, m.n);

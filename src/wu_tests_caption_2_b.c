@@ -12,9 +12,9 @@ void wu_test_caption_2_b(void)
         mesh_push(&m, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,1), 200,200,200));
         mesh_push(&m, quad_make(v3(0,0,0.0001f), v3(0,1,0), v3(-1,1,0), v3(-1,0,0),
                                 v3(0,0,-1), 200,200,200));
-        V3 shared_before = m.q[1].v[0];
+        V3 shared_before = (*mesh_at(&m, 1)).v[0];
         int merged = mesh_weld(&m, 0.001f);
-        V3 shared_after = m.q[1].v[0];
+        V3 shared_after = (*mesh_at(&m, 1)).v[0];
         CHECK(merged >= 2 && fabsf(shared_after.z) < 1e-6f,
               "mesh: weld snaps a duplicated seam onto its twin -> %d corners, z %.5f -> %.5f",
               merged, shared_before.z, shared_after.z);
@@ -25,7 +25,7 @@ void wu_test_caption_2_b(void)
         mesh_push(&n2, quad_make(v3(0,0,0), v3(1,0,0), v3(1,1,0), v3(0,1,0), v3(0,0,0), 1,1,1));
         mesh_push(&n2, quad_make(v3(0,0,0), v3(1,0,0), v3(1,0,1), v3(0,0,1), v3(0,0,0), 1,1,1));
         mesh_normals(&n2);
-        V3 nA = n2.q[0].n, nB = n2.q[1].n;
+        V3 nA = (*mesh_at(&n2, 0)).n, nB = (*mesh_at(&n2, 1)).n;
         CHECK(fabsf(vlen(nA) - 1.0f) < 1e-5f && fabsf(nA.z) > 0.99f &&
               fabsf(vlen(nB) - 1.0f) < 1e-5f && fabsf(nB.y) > 0.99f,
               "mesh: normals are unit and match the winding -> (%.2f,%.2f,%.2f) / (%.2f,%.2f,%.2f)",
@@ -115,7 +115,7 @@ void wu_test_caption_2_b(void)
         float err = 0.0f;
         if (back.n == src.n)
             for (int i = 0; i < src.n; ++i)
-                for (int k = 0; k < 4; ++k) err = fmaxf(err, vlen(vsub(src.q[i].v[k], back.q[i].v[k])));
+                for (int k = 0; k < 4; ++k) err = fmaxf(err, vlen(vsub((*mesh_at(&src, i)).v[k], (*mesh_at(&back, i)).v[k])));
         CHECK(err < 1e-4f, "mesh: OBJ round trip keeps the corners -> max error %.2e", err);
 
         /* a triangle in the file becomes a degenerate quad; slashes and polygon fans are handled */
@@ -132,7 +132,7 @@ void wu_test_caption_2_b(void)
         /* one triangle -> one degenerate quad; one 4-gon -> one real quad. Fanning the 4-gon would
            make it two, and a round trip would silently double the mesh every time it was saved. */
         CHECK(tri.n == 2, "mesh: a triangle and a 4-gon load as 2 quads -> %d", tri.n);
-        CHECK0(vlen(vsub(tri.q[0].v[3], tri.q[0].v[2])) < 1e-9f,
+        CHECK0(vlen(vsub((*mesh_at(&tri, 0)).v[3], (*mesh_at(&tri, 0)).v[2])) < 1e-9f,
               "mesh: a loaded triangle is a degenerate quad (v3 == v2)");
         V3 lo, hi;
         mesh_bounds(&src, &lo, &hi);

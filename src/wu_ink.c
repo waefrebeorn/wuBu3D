@@ -79,7 +79,7 @@ int ink_hull(Frame *f, Cam *cam, const Mesh *m, float width_px, V3 colour)
     static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     int painted = 0;
     for (int qi = 0; qi < m->n; ++qi) {
-        const Quad *q = &m->q[qi];
+        const Quad *q = mesh_at(m, qi);
         V3 n = vnorm(q->n);
         for (int t = 0; t < 2; ++t) {
             V3 pw[3], pv[3], pe[3];

@@ -31,7 +31,7 @@ static void bbox(const Mesh *m, V3 *mn, V3 *mx)
     mx->x = mx->y = mx->z = -KB_INF;
     for (int i = 0; i < m->n; ++i)
         for (int k = 0; k < 4; ++k) {
-            V3 v = m->q[i].v[k];
+            V3 v = (*mesh_at(m, i)).v[k];
             if (v.x < mn->x) mn->x = v.x;
             if (v.y < mn->y) mn->y = v.y;
             if (v.z < mn->z) mn->z = v.z;

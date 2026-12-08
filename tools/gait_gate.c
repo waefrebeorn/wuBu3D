@@ -166,7 +166,7 @@ int main(void)
             const Mesh *m = cast_mesh(c);
             for (int q = 0; q < m->n; ++q)
                 for (int v = 0; v < 4; ++v) {
-                    V3 p = vadd(m->q[q].v[v], g.body);
+                    V3 p = vadd((*mesh_at(m, q)).v[v], g.body);
                     hh = fnv(&p, sizeof p, hh);
                 }
         }

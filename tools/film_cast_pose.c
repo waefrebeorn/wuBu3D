@@ -161,7 +161,7 @@ int cast_joint_centroid(const FilmCast *c, int i, V3 *out)
             int slot = q * 4 + k;
             float w = c->W[(size_t)slot * (size_t)c->sk.n + (size_t)i];
             if (w <= 0.001f) continue;
-            V3 p = c->posed.q[q].v[k];
+            V3 p = (*mesh_at(&c->posed, q)).v[k];
             sx += (double)p.x * w; sy += (double)p.y * w; sz += (double)p.z * w; sw += w;
         }
     if (sw <= 0.0) return 0;
@@ -234,7 +234,7 @@ void cast_apply_pose(FilmCast *c)
     for (int q = 0; q < c->posed.n; ++q)
         for (int k = 0; k < 4; ++k) {
             int slot = q * 4 + k;
-            c->posed.q[q].v[k] = v3(out[slot * CASTP_CH], out[slot * CASTP_CH + 1], out[slot * CASTP_CH + 2]);
+            (*mesh_at(&c->posed, q)).v[k] = v3(out[slot * CASTP_CH], out[slot * CASTP_CH + 1], out[slot * CASTP_CH + 2]);
         }
     free(out);
 }

@@ -52,7 +52,7 @@ src/wu_shadow.c 16
 src/wu_sheet.c 2
 src/wu_shutter.c 2
 src/wu_sim.c 2
-src/wu_skin.c 72
+src/wu_skin.c 68
 src/wu_sky.c 29
 src/wu_space.c 35
 src/wu_tests.c 9
@@ -78,7 +78,7 @@ src/wu_tests_hierarchy_0_b.c 101
 src/wu_tests_hierarchy_0_tail.c 129
 src/wu_tests_ink_shadow_8.c 96
 src/wu_tests_mask_41.c 49
-src/wu_tests_mesh_4.c 55
+src/wu_tests_mesh_4.c 56
 src/wu_tests_mesh_4_b.c 187
 src/wu_tests_mesh_4_tail.c 74
 src/wu_tests_nav_15.c 39

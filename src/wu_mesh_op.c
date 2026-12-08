@@ -51,7 +51,7 @@ static double tri_quadric(const SVtx *v, int a, int b, int c, double *out)
 
 int mesh_simplify(Mesh *m, int target_quads)
 {
-    if (!m || !m->q || m->n < 2 || target_quads < 1) return -1;
+    if (!m || !m->head || m->n < 2 || target_quads < 1) return -1;
     int maxv = m->n * 4, maxt = m->n * 2;
     SVtx *v = (SVtx *)calloc((size_t)maxv, sizeof(SVtx));
     STri *t = (STri *)calloc((size_t)maxt, sizeof(STri));
@@ -63,7 +63,7 @@ int mesh_simplify(Mesh *m, int target_quads)
     if (!idx) { free(v); free(t); return -2; }
     for (int i = 0; i < m->n; ++i)
         for (int k = 0; k < 4; ++k) {
-            V3 p = m->q[i].v[k];
+            V3 p = (*mesh_at(m, i)).v[k];
             int hit = -1;
             for (int s = 0; s < nv; ++s) {
                 V3 d = vsub(p, v[s].p);
@@ -139,7 +139,7 @@ int mesh_simplify(Mesh *m, int target_quads)
         Quad q;
         q.v[0] = v[t[i].a].p; q.v[1] = v[t[i].b].p; q.v[2] = v[t[i].c].p; q.v[3] = v[t[i].c].p;
         q.n = v3(0, 0, 1);
-        q.col[0] = m->q[0].col[0]; q.col[1] = m->q[0].col[1]; q.col[2] = m->q[0].col[2];
+        q.col[0] = (*mesh_at(m, 0)).col[0]; q.col[1] = (*mesh_at(m, 0)).col[1]; q.col[2] = (*mesh_at(m, 0)).col[2];
         q.alpha = MESH_OP_ALPHA;
         mesh_push(&out, q);
     }

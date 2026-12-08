@@ -578,7 +578,7 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 if (n) {
                     n->has_mesh = 1;
                     mesh_init(&n->mesh);
-                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, extra->q[i]);
+                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, *mesh_at(extra, i));
                     node_add(sh.root, n);
                 }
             }

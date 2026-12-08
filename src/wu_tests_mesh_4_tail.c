@@ -25,7 +25,7 @@ void wu_test_mesh_4_tail(void)
             /* baseline: floor only, no shadow pass */
             frame_clear(&f, 10, 11, 14);
             for (int i = 0; i < floor_mesh.n; ++i) {
-                Quad q = floor_mesh.q[i];
+                Quad q = *mesh_at(&floor_mesh, i);
                 shade_tri_x(&f, &cam, q.v[0], q.v[1], q.v[2], q.n, q.col, 255, 1, 0);
                 shade_tri_x(&f, &cam, q.v[0], q.v[2], q.v[3], q.n, q.col, 255, 1, 0);
             }

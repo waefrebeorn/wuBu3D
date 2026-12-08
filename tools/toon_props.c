@@ -172,8 +172,8 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
                 cl.p[i].prev = cl.p[i].x;
             }
             for (int gx = 0; gx < cl.w; ++gx) cloth_pin(&cl, gx, 1);
-            if (!clm.q) mesh_init(&clm);
-            if (!pole.q) { mesh_init(&pole); mk_rbox(&pole, v3(0, 0, 0), v3(0.030f, CLOTH_TOP_Y * 0.5f, 0.030f), 0.004f, 1, 122, 120, 114); }
+            if (!clm.head) mesh_init(&clm);
+            if (!pole.head) { mesh_init(&pole); mk_rbox(&pole, v3(0, 0, 0), v3(0.030f, CLOTH_TOP_Y * 0.5f, 0.030f), 0.004f, 1, 122, 120, 114); }
             cl_anchor = anchor; cl_yaw = x->ayaw; cl_t = 0.0f; cl_init = 1;
         }
         while (cl_t < t - 0.0001f) {

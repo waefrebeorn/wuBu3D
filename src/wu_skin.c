@@ -1,6 +1,7 @@
 /* wu_skin implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_skin.h"
+#define SKIN_CORNERS 4   /* corners per quad (index -> quad/corner split) */
 
 /* Blend-factor chains (values unchanged): arm and leg triples repeat left/right. */
 #define SKIN_BF_ARM_UP  0.650f
@@ -223,11 +224,11 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
        other. Coincident-only adjacency welds the seams but leaves each quad an island, so a weight field
        cannot diffuse across a face — which reads as a mesh that smooths nowhere. */
     for (int i = 0; i < n; ++i) {
-        V3 pi = m->q[i / 4].v[i % 4];
+        V3 pi = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
-            int same_quad = (i / 4) == (j / 4);
-            V3 d = vsub(pi, m->q[j / 4].v[j % 4]);
+            int same_quad = (i / SKIN_CORNERS) == (j / SKIN_CORNERS);
+            V3 d = vsub(pi, (*mesh_at(m, j / SKIN_CORNERS)).v[j % SKIN_CORNERS]);
             if (same_quad || vdot(d, d) < 1e-10f) deg[i]++;
         }
     }
@@ -240,11 +241,11 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
     int *fill = (int *)calloc((size_t)n, sizeof(int));
     if (!fill) { free(deg); free(o); free(a); return -2; }
     for (int i = 0; i < n; ++i) {
-        V3 pi = m->q[i / 4].v[i % 4];
+        V3 pi = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
-            int same_quad = (i / 4) == (j / 4);
-            V3 d = vsub(pi, m->q[j / 4].v[j % 4]);
+            int same_quad = (i / SKIN_CORNERS) == (j / SKIN_CORNERS);
+            V3 d = vsub(pi, (*mesh_at(m, j / SKIN_CORNERS)).v[j % SKIN_CORNERS]);
             if (same_quad || vdot(d, d) < 1e-10f) a[o[i] + fill[i]++] = j;
         }
     }
@@ -328,13 +329,13 @@ int skin_autorig(const Mesh *m, Skeleton *out)
     static const float bf[WU_RIG_JOINTS] = {0.495f, 0.655f, 0.870f,
         SKIN_BF_ARM_UP, SKIN_BF_ARM_MID, SKIN_BF_ARM_END, SKIN_BF_ARM_UP, SKIN_BF_ARM_MID, SKIN_BF_ARM_END,
         SKIN_BF_LEG_UP, SKIN_BF_LEG_MID, SKIN_BF_LEG_END, SKIN_BF_LEG_UP, SKIN_BF_LEG_MID, SKIN_BF_LEG_END};
-    if (!m || !out || !m->q || m->n < 2) return -1;
+    if (!m || !out || !m->head || m->n < 2) return -1;
     int nv = m->n * 4;
 
     V3 lo = v3(1e30f, 1e30f, 1e30f), hi = v3(-1e30f, -1e30f, -1e30f);
     for (int i = 0; i < m->n; ++i)
         for (int k = 0; k < 4; ++k) {
-            V3 p = m->q[i].v[k];
+            V3 p = (*mesh_at(m, i)).v[k];
             lo = v3(fminf(lo.x, p.x), fminf(lo.y, p.y), fminf(lo.z, p.z));
             hi = v3(fmaxf(hi.x, p.x), fmaxf(hi.y, p.y), fmaxf(hi.z, p.z));
         }
@@ -351,7 +352,7 @@ int skin_autorig(const Mesh *m, Skeleton *out)
         sx = sz = sxl = sxr = 0.0f;
         cnt = cnl = cnr = 0;
         for (int i = 0; i < nv; ++i) {
-            V3 p = m->q[i / 4].v[i % 4];
+            V3 p = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
             if (p.y < cy - bw || p.y > cy + bw) continue;
             float x = p.x - midx;
             sx += x; sz += p.z; cnt++;

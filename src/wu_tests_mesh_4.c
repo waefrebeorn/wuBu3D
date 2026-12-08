@@ -27,7 +27,7 @@ void wu_test_mesh_4(void)
         int finite = 1;
         for (int i = 0; i < sphere.n; ++i)
             for (int k = 0; k < 4; ++k) {
-                V3 p = sphere.q[i].v[k];
+                V3 p = (*mesh_at(&sphere, i)).v[k];
                 if (!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z)) finite = 0;
             }
         CHECK0(finite, "mesh: every simplified corner is finite");
@@ -72,7 +72,7 @@ void wu_test_mesh_4(void)
            row is not a weight field, it is an absence, and the fallback bakes it to bone 0 so nothing can
            ever diffuse. That was the first version of this test. */
         for (int v = 0; v < nv; ++v) {
-            float x = m.q[v / 4].v[v % 4].x;
+            float x = (*mesh_at(&m, v / 4)).v[v % 4].x;
             W[v * 2 + (x < 2.0f ? 0 : 1)] = 1.0f;
         }
         pinned[0] = 1;

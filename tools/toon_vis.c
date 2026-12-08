@@ -53,7 +53,7 @@ static float vis_crop(const FilmCast *fc, Cam *c, int W, int H, V3 pos, float ya
 {
     const Mesh *m = fc ? cast_mesh(fc) : NULL;
     const M4 xf = m4_trs(pos, yaw, 1.0f);   /* the actor's placement: posed verts are cast-local, the draw puts them at pos/yaw (cast_draw_at) */
-    if (!m || m->n < 1 || !m->q) return 1.0f;
+    if (!m || m->n < 1 || !m->head) return 1.0f;
     float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
     int n = 0;
     for (int i = 0; i < m->n; ++i) {
@@ -62,7 +62,7 @@ static float vis_crop(const FilmCast *fc, Cam *c, int W, int H, V3 pos, float ya
             /* cam_project takes VIEW space -- its v.z is the depth. Handing it world coordinates returns the far
                sentinel for a body standing 3 m away, and the first version of this function therefore reported a crop
                of 1.00 for a man cut in half. */
-            cam_project(c, cam_view(c, m4_point(xf, m->q[i].v[k])), &sx, &sy, &d);
+            cam_project(c, cam_view(c, m4_point(xf, (*mesh_at(m, i)).v[k])), &sx, &sy, &d);
             if (d <= 0.02f) return 1.0f;
             if (sx < x0) x0 = sx;
             if (sx > x1) x1 = sx;

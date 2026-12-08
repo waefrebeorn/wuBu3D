@@ -187,7 +187,7 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             if (getenv("WU_CHALK_MAGENTA")) mk_box(&chalk, v3(0.0f, 0.0f, 0.0f), v3(0.026f, 0.19f, 0.010f), 255, 0, 255);
             else mk_box(&chalk, v3(0.0f, 0.0f, 0.0f), v3(0.026f, 0.19f, 0.010f), 240, 236, 218);
             for (int q = 0; q < chalk.n; ++q)
-                for (int v = 0; v < 4; ++v) chalk.q[q].v[v].x += chalk.q[q].v[v].y * 0.55f;   /* the slash */
+                for (int v = 0; v < 4; ++v) (*mesh_at(&chalk, q)).v[v].x += (*mesh_at(&chalk, q)).v[v].y * 0.55f;   /* the slash */
             chalk_built = 1;
         }
         draw_mesh_deferred(f, cam, &s->tree, m, 0);
@@ -309,7 +309,7 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 /* Trunk only (the first box, six quads). Putting the canopies in the shadow map made every leaf
                    underside shadow ITSELF — the bounce light was there and got multiplied to nothing. The ground
                    dappling a canopy would give is worth less than being able to see the foliage at all. */
-                for (int q = 0; q < 6 && q < s->tree.n; ++q) mesh_push(&n->mesh, s->tree.q[q]);
+                for (int q = 0; q < 6 && q < s->tree.n; ++q) mesh_push(&n->mesh, *mesh_at(&s->tree, q));
                 node_add(sh.root, n);
             }
             if (extra && extra->n > 0) {
@@ -319,7 +319,7 @@ void film_woods_build(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                 if (n) {
                     n->has_mesh = 1;
                     mesh_init(&n->mesh);
-                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, extra->q[i]);
+                    for (int i = 0; i < extra->n; ++i) mesh_push(&n->mesh, *mesh_at(extra, i));
                     node_add(sh.root, n);
                 }
             }

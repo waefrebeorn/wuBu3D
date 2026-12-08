@@ -50,7 +50,7 @@ static void warn_path(const char *fn, const char *why)
 static void mesh_quads(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int deferred, int unlit)
 {
     for (int i = 0; i < m->n; ++i) {
-        Quad q = m->q[i];
+        Quad q = *mesh_at(m, i);
         V3 w[4];
         for (int k = 0; k < 4; ++k) w[k] = m4_point(world, q.v[k]);
         V3 nrm = vnorm(m4_dir(world, q.n));

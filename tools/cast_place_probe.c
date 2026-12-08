@@ -23,7 +23,7 @@ static void bbox(FilmCast *c, float lo[CPP_DIM], float hi[CPP_DIM])
     for (int k = 0; k < CPP_DIM; ++k) { lo[k] = 1e30f; hi[k] = -1e30f; }
     for (int q = 0; q < m->n; ++q)
         for (int k = 0; k < 4; ++k) {
-            const V3 v = m->q[q].v[k];
+            const V3 v = (*mesh_at(m, q)).v[k];
             const float p[CPP_DIM] = { v.x, v.y, v.z };
             for (int a = 0; a < CPP_DIM; ++a) {
                 if (p[a] < lo[a]) lo[a] = p[a];

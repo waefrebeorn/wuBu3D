@@ -69,7 +69,7 @@ void shadow_draw(Frame *f, Node *n, M4 parent)
     M4 w = m4_mul(parent, m4_trs(n->pos, n->rot_y, n->scale));
     if (n->visible && n->has_mesh)
         for (int i = 0; i < n->mesh.n; ++i) {
-            Quad q = n->mesh.q[i];
+            Quad q = *mesh_at(&n->mesh, i);
             V3 p[4];
             for (int k = 0; k < 4; ++k) p[k] = m4_point(w, q.v[k]);
             shadow_raster_tri(f, p[0], p[1], p[2]);
@@ -108,7 +108,7 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
 int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float plane_y, float darkness)
 {
     if (!f || !cam || !m) return -1;
-    if (!m->q || m->n < 1) return 0;      /* nothing to project is not an error */
+    if (!m->head || m->n < 1) return 0;      /* nothing to project is not an error */
     float ly = light_dir.y;
     /* A planar shadow is the object projected along the light, so its size scales with 1/ly. At 1e-4 that factor is ten
        thousand: a knee-high character casts a spike that crosses the frame and reads as a black shard between the legs.
@@ -143,7 +143,7 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
     for (int i = 0; i < m->n; ++i) {
         V3 p[4];
         for (int k = 0; k < 4; ++k) {
-            V3 w = m4_point(xf, m->q[i].v[k]);
+            V3 w = m4_point(xf, (*mesh_at(m, i)).v[k]);
             /* A PROJECTION IS NOT A LONG SHADOW. Below a grazing angle 1/ly blows the silhouette out to many times the
                object's height: at ly = 0.22 the character's shadow came out four and a half times his own height and
                rendered as a black puddle lying across his hips. The stretch is clamped to two metres, which keeps the
