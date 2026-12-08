@@ -239,10 +239,10 @@ tools/test_census.c 7
 tools/tilebench.c 51
 tools/titlesprobe.c 8
 tools/toon.c 21
-tools/toon_actor.c 93
+tools/toon_actor.c 95
 tools/toon_actor_pose.c 165
 tools/toon_camera.c 91
-tools/toon_env.c 7
+tools/toon_env.c 35
 tools/toon_grasp.c 38
 tools/toon_hud.c 162
 tools/toon_ink.c 3

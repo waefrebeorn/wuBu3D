@@ -595,6 +595,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                                   "not the shot the document describes\n", fr.shot, (double)best, bu, bv);
           } }
 
-        x->envA = (sh->talker == 1) ? x->env : 0.0f;
-        x->envB = (sh->talker == 2) ? x->env : 0.0f;
+        int talker = sh->talker; { const char *ft = getenv("WU_FORCE_TALKER"); if (ft) talker = atoi(ft); }
+        x->envA = (talker == 1) ? x->env : 0.0f; x->envB = (talker == 2) ? x->env : 0.0f;
 }

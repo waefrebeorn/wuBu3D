@@ -182,9 +182,7 @@ void toon_stage_frame(ToonStageCtx *x, int k)
             }
         }
         x->B->grasp = sh->grasp;
-        {   /* B gets the same gait machinery as A (GAPS D2: no clip for the second body). Phase-seeded at 0.53
-               (A uses 0.37) so a two-shot's feet do not march in lockstep; rate 0 because B holds his mark;
-               the gait drop lowers pb exactly as A's lowers pa. Probe mirrors this (toon_solve rf_measure). */
+        {   /* B's gait, as A (GAPS D2): seed 0.53 vs A's 0.37, rate 0 (holds his mark), drop lowers pb. Probe mirrors. */
             float ub = 0.53f * (float)fr.shot;
             ub -= (float)(int)ub;
             toon_actor_gait_phase(x->B, gait_cycle() * ub);
@@ -280,6 +278,16 @@ void toon_stage_frame(ToonStageCtx *x, int k)
         if (getenv("WU_CAM2")) fprintf(stderr, "camdraw eye (%.2f,%.2f,%.2f) fov %.1f pa (%.2f,%.2f)\n",
                                        (double)x->c.eye.x,(double)x->c.eye.y,(double)x->c.eye.z,(double)sh->fov,(double)x->pa.x,(double)x->pa.z);
         toon_stage_props_pre(x, sh, t);
+        {   /* VISEME: talking actor's mouth shape from the word track (film_viseme_at); other neutral. */
+            float vj, vr, vw;
+            film_viseme_at(t, &vj, &vr, &vw);
+            { const char *vf = getenv("WU_VISEME_FORCE"); if (vf) vj = (float)atof(vf); }
+            Actor *talk = x->envA >= x->envB ? x->A : x->B;
+            Actor *other = talk == x->A ? x->B : x->A;
+            talk->mouth_jaw = vj; talk->mouth_round = vr; talk->mouth_wide = vw;
+            if (getenv("WU_VISEMEDBG")) fprintf(stderr, "viseme t %.2f jaw %.2f round %.2f wide %.2f envtalk %.3f\n", (double)t, (double)vj, (double)vr, (double)vw, (double)(talk == x->A ? x->envA : x->envB));
+            other->mouth_jaw = 1.0f; other->mouth_round = 0.0f; other->mouth_wide = 0.0f;
+        }
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->A, x->f, &x->c, x->pa, x->ayaw, x->envA);
         toon_actor_outline(x->f, &x->c, x->A, x->pa, x->ayaw, x->INK_W);
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->B, x->f, &x->c, x->pb, x->byaw, x->envB);

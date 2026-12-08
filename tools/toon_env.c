@@ -80,6 +80,78 @@ const char *film_word_at(float t)
     (void)film_word_window;      /* a film with no word track compiles the lane out; this keeps the definition used */
 #endif
     return NULL;
+}
+
+/* VISEME FROM THE WORD TRACK (GAPS E: mouth is an envelope, not phonemes). Preston Blair classes from the
+   current word's letters: the letter under the playhead (proportional within the word span, vowels weighted
+   double) blended into the next letter, so the mouth anticipates instead of snapping. Jaw is a target the
+   draw multiplies by sqrt(envelope) -- silence (no word, or env ~ 0) still closes the mouth. No word track
+   compiles to neutral (jaw 1, round 0, wide 0): the old envelope-only mouth, bit-identical. */
+static void viseme_class(const char *w, int i, float *jaw, float *round, float *wide)
+{
+    char c = w[i] ? w[i] : '\0';
+    if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+    char n = w[i + 1] ? w[i + 1] : '\0';
+    if (n >= 'A' && n <= 'Z') n = (char)(n - 'A' + 'a');
+    *jaw = 0.30f; *round = 0.0f; *wide = 0.15f;                    /* B: slightly open (k s t d n ...) */
+    if (c == 'o' && (n == 'o' || n == 'u')) { *jaw = 0.35f; *round = 0.70f; *wide = 0.10f; return; }  /* F pucker */
+    if ((c == 'e' && (n == 'e' || n == 'a')) || (c == 'i' && n == 'e')) { *jaw = 0.40f; *wide = 0.80f; return; } /* H ee */
+    if (c == 'a' && (n == 'w' || n == 'u')) { *jaw = 0.85f; *wide = 0.20f; return; }                    /* D aw */
+    if (c == 'a') { *jaw = 0.85f; *wide = 0.20f; return; }                                              /* D */
+    if (c == 'e') { *jaw = 0.60f; *wide = 0.40f; return; }                                              /* C */
+    if (c == 'i' || c == 'y') { *jaw = 0.40f; *wide = 0.85f; return; }                                  /* H */
+    if (c == 'o') { *jaw = 0.45f; *round = 0.55f; *wide = 0.10f; return; }                              /* E */
+    if (c == 'u') { *jaw = 0.45f; *round = 0.40f; *wide = 0.15f; return; }                              /* E */
+    if (c == 'm' || c == 'b' || c == 'p') { *jaw = 0.06f; *wide = 0.0f; return; }                       /* A closed */
+    if (c == 'f' || c == 'v') { *jaw = 0.22f; *wide = 0.45f; return; }                                  /* G teeth */
+    if (c == 'w') { *jaw = 0.30f; *round = 0.65f; *wide = 0.05f; return; }                              /* F */
+}
+
+void film_viseme_at(float t, float *jaw, float *round, float *wide)
+{
+    *jaw = 1.0f; *round = 0.0f; *wide = 0.0f;
+#ifdef TOON_WORD_N
+    for (int i = 0; i < TOON_WORD_N; ++i) {
+        if (!TOON_WORD[i].text || !TOON_WORD[i].text[0]) continue;
+        if (t < TOON_WORD[i].t0 || t >= TOON_WORD[i].t1) continue;
+        const char *w = TOON_WORD[i].text;
+        int len = 0;
+        while (w[len]) ++len;
+        float span = TOON_WORD[i].t1 - TOON_WORD[i].t0;
+        if (span <= 0.0f || len == 0) { *jaw = 0.30f; return; }
+        /* proportional letter position: vowels carry double weight (they are the loud, long part of a word) */
+        float pos = (t - TOON_WORD[i].t0) / span;
+        float acc = 0.0f, tot = 0.0f;
+        for (int j = 0; j < len; ++j) {
+            char c = w[j];
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+            tot += (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y') ? 2.0f : 1.0f;
+        }
+        float at = pos * tot;
+        int li = len - 1;
+        for (int j = 0; j < len; ++j) {
+            char c = w[j];
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+            float wt = (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y') ? 2.0f : 1.0f;
+            if (at < acc + wt) { li = j; break; }
+            acc += wt;
+        }
+        float j0, r0, w0, j1, r1, w1;
+        viseme_class(w, li, &j0, &r0, &w0);
+        if (li + 1 < len) {
+            viseme_class(w, li + 1, &j1, &r1, &w1);
+            char c = w[li];
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+            float wt = (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y') ? 2.0f : 1.0f;
+            float f = (at - acc) / wt;
+            if (f < 0.0f) f = 0.0f;
+            if (f > 1.0f) f = 1.0f;
+            *jaw = j0 + (j1 - j0) * f; *round = r0 + (r1 - r0) * f; *wide = w0 + (w1 - w0) * f;
+        } else { *jaw = j0; *round = r0; *wide = w0; }
+        return;
+    }
+    *jaw = 0.0f;   /* between words: closed (X), the envelope does the rest */
+#endif
 }/* after the script header: this one needs ToonShot and, where the table has one, its `want` class */
 
 static int g_env_probe = -1;

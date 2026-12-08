@@ -5,6 +5,7 @@
 const char *film_word_window(int i);
 const char *film_card_at(float t);
 const char *film_word_at(float t);
+void film_viseme_at(float t, float *jaw, float *round, float *wide);
 float env_at(const void *sh, float t_abs);
 float toon_syllable(float t);
 double wu_now(void);

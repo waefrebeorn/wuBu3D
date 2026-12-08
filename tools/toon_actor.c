@@ -74,6 +74,7 @@ Actor *toon_actor_new(const CastLook *look, float scale)
     Actor *a = calloc(1, sizeof *a);
     if (!a) return NULL;
     a->last_pose = -1;
+    a->mouth_jaw = 1.0f;   /* neutral until the stage drives a viseme (envelope-only mouth, as before) */
     a->pose_t0 = -1.0e9f;
     a->c = cast_new_look(v3(0, 0, 0), scale, look);
     if (!a->c) { free(a); return NULL; }
@@ -386,7 +387,10 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
        mouth. Speech is a squashed signal: normal speech sits near 0.2 RMS, so an envelope mapped linearly spends its
        life in the bottom fifth of the range. sqrt puts the working band in the middle, and the closed mouth is thinner
        so the opening has somewhere to go. */
-    float openc = open > 0.0f ? sqrtf(open) : 0.0f;
+    float vjaw = a->mouth_jaw;
+    if (vjaw < 0.0f) vjaw = 0.0f;
+    if (vjaw > 1.0f) vjaw = 1.0f;
+    float openc = (open > 0.0f ? sqrtf(open) : 0.0f) * vjaw;
     if (openc > 1.0f) openc = 1.0f;
     float hh = 0.012f + 0.062f * openc;
     /* THE MOUTH SAT ON THE JAW LINE. Measured in the 1080-wide street frame 598: the jaw's lower edge is at y 575 and the
@@ -407,7 +411,7 @@ void toon_actor_draw(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float ope
     /* A MOUTH OPENS INTO A SHAPE, NOT A SLOT. The jaw box was scaled on Y only, so every talking frame showed the same
        width with a taller bar under it. Narrow when closed, wider as it opens: the corners move out with the jaw, which
        is what reads as a mouth working rather than a rectangle growing. */
-    m.m[0] *= (0.82f + 0.26f * openc);
+    m.m[0] *= (0.82f + 0.26f * openc) * (1.0f + 0.22f * a->mouth_wide - 0.18f * a->mouth_round);
     /* WU_NO_AMOUTH names the layer. Two rounds of proportion edits changed the frame by nothing and by twelve bytes
        while the scarlet bar stayed exactly where it was, which means the visible mouth is not necessarily this one. A
        switch costs one build and answers in one render what a third estimate would not. */
