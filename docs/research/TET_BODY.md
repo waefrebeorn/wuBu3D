@@ -85,3 +85,23 @@ probe render; if degenerate half breaks, switch to emitting pairs.
 Module + tests first (no renderer integration), suite green, publish; mesh
 emission second with a probe render eyeballed; film staging (soft-body prop)
 only if a GAPS family needs it.
+
+
+## Equations (Macklin & Muller 2021, fetched 2026-12-08)
+
+Energy density (Eq. 1):
+  Psi_Neo = (lambda/2)(det F - 1)^2 + (mu/2)(tr(F^T F) - 3)
+Constraint form (rest-stable, Smith et al. gamma):
+  C_H = det(F) - gamma,  gamma = 1 + mu/lambda
+  C_D = sqrt(tr(F^T F))
+Compliances (per tet, volume-scaled):
+  alpha_D = 1/(mu * V_tet),  alpha_H = 1/(lambda * V_tet)
+XPBD solve per constraint (local Gauss-Seidel):
+  alpha_tilde = alpha / h^2
+  dlambda = (-C - alpha_tilde * lambda) / (sum_i w_i |grad_i C|^2 + alpha_tilde)
+  dx_i = w_i * grad_i C * dlambda
+Gradients via F = Ds * DmInv (Ds = deformed edge matrix):
+  dC_H/dDs = cof(Ds) * DmInv^T            (cofactor matrix of Ds)
+  dC_D/dDs = (F / ||F||_F) * DmInv^T
+  corner 0 gradient = -(g1+g2+g3), corners 1..3 = columns of dC/dDs.
+Incompressible limit: lambda -> inf behaves (gamma -> 1, alpha_H -> 0 hard constraint).
