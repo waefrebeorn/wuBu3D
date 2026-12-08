@@ -1420,6 +1420,29 @@ mountain and drops it on the school, rusty zero suit transforms to cosmic
 purple/gold. Devices: rules-sign and menu-board inserts (gag family), HUD
 ability panel (screen family), banner text. No watermark.
 
+## CZ. Post 7: long-neck town spotlight — @slickmanthing `2128623863915303063` (2026-12-08, backlog)
+
+720×1280, 68.8 s. Same universe as §BD (long-neck town): Wrapped-style
+spotlight on one resident ("I've just got good posture" speech bubble).
+Gags: neck bending through doors, bird nest on head by the clock tower,
+neck U-turn under a party ceiling, father climbs a ladder up the neck,
+toast bookend (bakery "Morning, son." → window "Son. Pass the toast."),
+speech-bubble dialogue throughout. Screen insert: corn BLOCKED
+prohibition card ("Corn is blocked. Nobody can switch it off"). Signs:
+PASTEL CAF[E], [BAK]ERY, [PA]RTY, doors 7/12/12A. Series continuity with
+§BD noted. No watermark.
+
+## DA. Eraser / pencil / sharpener melodrama — @thatchaosgirl9 `2128593588900765740` (2026-12-08, backlog)
+
+720×1280, 60.3 s. Glossy Pixar-object soap: the Pencil husband secretly
+visits the Sharpener ("THE SHARPENING ROOM" neon sign) and gets physically
+SHORTER each visit; Eraser wife spots sawdust evidence, follows him at
+night, confronts ("SHARPENED BY ANOTHER WOMAN"), secret-reveal cliffhanger.
+Devices: progressive shrink as relationship meter (scale machinery stages
+this directly), evidence-prop (sawdust), neon signage. Watermark
+@thatchaosgirl19 top edge. Object-casting melodrama out of lane; shrink
+meter noted.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
