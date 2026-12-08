@@ -1816,3 +1816,42 @@ insert, final space float. No watermark.
   Set phase rebuilds ~324 ground quads + room/props per frame; see
   docs/research/SPEED_NEXT.md lever 3.
 
+## O2b. Gate state 2026-12-08 (current tree, after F17 verification)
+
+- F17 gradients verified against the independent NeDO-Web-Sim reference
+  (`energyRef.ts::evalTetStableNeoHookean`): C_H/C_D agree to 4e-7, the three
+  dC_H columns to 5e-8, at rest F = I (J 0.9999998, C_D sqrt(3)), and one
+  XPBD projection along dC_D reduces C_D 2.195405 -> 0.497157. Raw dC_D
+  column equality is NOT claimed (my first JS pass disagreed by 0.05 from a
+  flat-array layout); the direction check is what is gated.
+- Scale benchmark `tools/tet_scale.c` + `tet_scale_gate`: 24,576 tets x 15
+  it = 28.7 ms/step, 12.8M tet-iters/s, volume 0.9890, miny 0.0000 (settled,
+  no tunneling); 3,072 tets = 3.59 ms. NeDO-strix's 6K-tets/15-it = 1.722 ms
+  is a GPU number; the CPU body is prop-scale realtime, not garment scale.
+  Found and documented: `damping` is a velocity multiplier -- 0.0f zeroes
+  momentum (body fell 0.034 m in 1 s instead of free fall); callers pass 1.0.
+- `tools/tet_grad_probe.c` (research tool) + `docs/research/NEDO_PORTS.md`
+  (nedo-strix benchmarks and NeDO-Web-Sim .nedw/checkpoint provenance).
+- Speed, measured not assumed: ~2-3 fps at 540x960 (10 frames 0-9 in 4.92 s,
+  200-209 in 3.13 s). The 162 ms profile was a warm run; the WU_PROF build is
+  itself slower. `docs/research/SPEED_STATE.md` has the run conditions.
+- check24 (pre-tet_scale tree): 62 PASS, rc=0, real 33m42s. check25 is the
+  full check on the current tree including the new targets/baseline; its
+  verdict replaces the check24 line when it lands.
+- check22 (61 PASS / dupcheck FAIL) and check23 (killed at pose_gate, 44 PASS)
+  were runs overlapped with in-flight edits -- the dupcheck one predates the
+  tet_yrange merge. Neither is a current-tree result.
+
+- §AZ status verified by reading the tests, not by inference: shattering
+  (`shatter_on`/`shatter_strain`, rigid fragments, rigidity err < 0.001,
+  falls to y < -3), stitching (`cloth_stitch`, 4 seams, worst seam 0.2 =
+  rest, lower sheet below upper), multi-layer contact (`hi.contact = &lo`,
+  rests at contact_thick 0.06, min dist 0.045 vs freefall through),
+  random-init (scrambled sheet recovers, max strain < 0.35 gate after 300
+  steps). All four are in `wu_tests_cloth_3.c` and the suite is green, so
+  the "four queued builds unbuilt" note in the previous checkpoint was
+  stale -- nothing in §AZ is unbuilt. Corrected in the table.
+- One precision fix owed: the robustness row claims max strain < 0.0005,
+  but the test's own gate is 0.35 and the printed value was never captured.
+  The row must carry the measured number or be reworded to the gate; it is
+  not a 0.0005 claim until the suite prints it.

@@ -219,11 +219,21 @@ void film_sets_free(FilmSets *s)
 }
 
 
+int g_film_frame = -1;
+
+void film_sets_frame(int k) { g_film_frame = k; }
+
 void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night)
 {
     (void)local;
     const int prof_bs = getenv("WU_PROF") != NULL;
+    /* Attribution: which set build is running, and with what cast. Under WU_PROF only, so the
+       build itself never pays for it. This is what answers "is the set rebuilt once per frame
+       or once per cast" by observation instead of by reading call sites. */
+    static int g_set_calls = 0;
+    if (prof_bs)
+        fprintf(stderr, "SETCALL f=%d n=%d extra=%p local=%.2f set=%d\n", g_film_frame, ++g_set_calls, (const void *)extra, local, shot->set);
     double bs_t0 = prof_bs ? bs_now() : 0.0, bs_t1 = 0.0;
     if (getenv("FILM_SET_DEBUG"))
         printf("film_sets: set=%d eye=(%.2f,%.2f,%.2f)\n", shot->set,

@@ -68,3 +68,4 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                     float local, float dur, const float glow_gain[3], const Mesh *extra, V3 extra_pos, int night);
 
 #endif
+void film_sets_frame(int k);

@@ -64,8 +64,7 @@
 
 void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmFrame fr, float u, float t,
                        float cam[3], float look[3], int placeholder, float motion, int ins, int k);
-void toon_stage_frame(ToonStageCtx *x, int k)
-{
+void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(x->fl, t);
         if (fr.shot < 0) { x->done = 1; return; }
