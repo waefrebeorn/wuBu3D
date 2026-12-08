@@ -1807,7 +1807,10 @@ insert, final space float. No watermark.
   "No rule to make target", which is what made the first re-run look
   red. Do not re-litigate that.
 - check22 (post-tet tree): 61 PASS / 1 FAIL (dupcheck), real 60m41s.
-- check23 launched on the fixed tree; verdict pending.
+- check23 was killed by a foreground 600 s cap mid-run (pose_gate, 22 PASS) — the
+  wrapper, not a gate failure; relaunched as check24.
+- check24: **CHECK_RC=0, 62 PASS, real 33m42s** on the tet tree (post baseline
+  re-bless). Full green, published 1d65651.
 - Speed: re-measure before cutting -- bloom is already quarter-res
   (wu_post.c:112), so the old "bloom dominates post" reading is stale.
   Set phase rebuilds ~324 ground quads + room/props per frame; see
