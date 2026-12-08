@@ -1107,6 +1107,27 @@ red-by-state colouring + night grade is the queued variant (trail quads
 exist; emissive tint + state colour are the delta). Backwards-walking
 monster is a pose/rig reuse (reverse gait). No watermark.
 
+## BZ. Sleep = aging — @justblox12 `2127522669084152097` (2026-12-08, backlog)
+
+720×1280, 136.8 s. Rule: sleeping skips time and ages the sleeper — wake up
+taller, outgrowing school furniture. Shown by fit gags: can't reach his
+locker, squeezed grimacing at a classroom desk, sleeping on the floor under
+FRIDAY/SUNDAY calendar inserts, Christmas ending on a living-room rug.
+Lifespan montage open (baby→1987 class→fortieth). Devices: calendar inserts
+as time-skip punctuation, size-misfit comedy (our cast scale machinery runs
+this directly — shrink tech inverted). No watermark.
+
+## CA. Rewind clock costs years — @justblox12 `2127636465463222483` (2026-12-08, backlog)
+
+720×1280, 330.0 s. Wrist device rewinds the station clock (−16 MIN → 14:01
+overlay); each rewind adds BIO AGE +8 (21→29→37 UI overlays, protagonist
+visibly greys/beards). Station clocks everywhere (13:58→14:20 boards,
+DOWNTOWN 14:00 BOARDING) make time legible in every frame; spiral glow on a
+pillar is the anomaly visual. Finale callback: the flat 2D bench photo from
+mid-video is held by the now-older pair on the same bench — photo prop as
+time-passing proof. Devices: bio-age HUD counter (hud family), repeated
+clock inserts, photo-callback finale. No watermark, no creator mark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
