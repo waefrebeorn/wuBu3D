@@ -1,48 +1,57 @@
-# Speed next — bloom pyramid + fog exp LUT
+# Speed next — re-profile first, then fog LUT and set cache
 
-Researched 2026-12-08 (during check22; baselines to re-measure after it
-lands, with tiling/f16/hive/LUT already in). Prior profile (film2 0-29,
-pre-LUT): post 72-237 ms/f, shade 36-233, set 87-328. The sRGB decode LUT
-landed since; `WU_NO_BLOOM=1` measured post dropping to 48-149 ms, so
-bloom is the largest remaining post cost.
+Researched 2026-12-08 (during check22; measured profile predates several
+levers). Prior profile (film2 0-29, pre-LUT): post 72-237 ms/f, shade
+36-233, set 87-328. The sRGB decode LUT landed since, and bloom is
+already quarter-res (see below), so the old "bloom dominates post" reading
+is stale. Re-measure on the current tree before cutting anything.
 
-## Lever 1: quarter-resolution bloom pyramid
+## Lever 1 (superseded): quarter-res bloom is ALREADY built
 
-Standard practice (Frostbite/dual-Kawase writeups; Amnetic bloom wiki:
-"half or quarter res is almost always the right call... you rarely see the
-difference, and you save a lot of fill rate"; cost scales with
-scale^2 x levels):
+src/wu_post.c:112 `bloom()` is S=4 with a max-pool threshold, radius/S,
+two blur iterations, bilinear upsample. Note the mismatch worth checking
+when profiling: `post_defaults` (line 97) carries threshold 0.0,
+strength 0.0, radius 8, while the stage passes its own bloom params, so
+the effective bloom is the stage's. The old WU_NO_BLOOM numbers
+(48-149 ms post) predate the S=4 change; re-measure rather than trust
+them. No work queued here.
 
-Current: `bloom()` in src/wu_post.c — threshold 0.92, strength 0.38,
-radius 10 separable blur at full resolution (540x960 = 518k px/pass/tap).
-
-New: threshold + extract at full res into a quarter-res buffer
-(135x240), separable blur radius ~3 there (= radius 12 full-res
-equivalent), bilinear upsample-add. Pass cost drops ~16x on the blur;
-extract/downsample is one cheap pass.
-
-Acceptance: WU_PROF post phase before/after on film2 frames 0-29;
-regress exact-hash will move (deliberate re-bless) with dhash-distance
-0/64 per frame and vision A/B of a bloom-heavy frame (street lamps);
-flags_gate/street_gate FP-tolerance behaviour unchanged in kind.
-
-Risk: bright-point shimmer at quarter res when radius is small relative
-to texel (Frostbite notes small blurs shimmer at low res). Mitigation:
-radius 3 at quarter res ~= 12 px full-res, above the shimmer regime for
-our strength 0.38; verify by eye on lamp frames + flicker gate.
-
-## Lever 2: fog exp via existing exp LUT
+## Lever 2: fog exp via the existing exp LUT
 
 `shade_fog_amount` (src/wu_shade.c) calls expf twice per shaded pixel
-(height falloff + depth), while `g_exp_lut` already exists for another
+(height falloff + depth) while `g_exp_lut` already exists for another
 path. Route fog through a clamped-range table: exp(-x) for x in [0, 16]
 in 4096 entries + linear interp (max rel err ~1e-4), saturating outside.
-Pixel deltas expected (sub-1-LSB mostly) -> regress re-bless with
-dhash 0/64 if needed; measure shade phase before/after.
+Expected sub-1-LSB pixel deltas; gate on regress + dhash 0/64 and the
+shade phase in WU_PROF before/after.
+
+## Lever 3 (biggest remaining suspect): per-frame set build
+
+film_build_set (tools/film_sets.c) draws the ground as 4 compass strips x
+9 columns x 9 exponential depths (~324 tex_quads) plus room walls, the
+ceiling strip, rug/pictures/beams/door/counter/pot/plate, for EVERY
+frame of a shot even when the camera is bit-identical. The set depends on
+the eye, not the frame index.
+
+Design: key the build on the eye; when the eye is bit-identical, reuse
+the previous frame's accumulated set contribution instead of re-drawing
+it. The right primitive is a pre-rendered set image + depth composited
+before the actors (a set-only pass through the same lights), which is a
+larger change (deferred G-buffer merge). Start with the cheap version:
+
+- locked camera (eye and target bit-identical to the previous frame):
+  render the set once into an offscreen frame, copy its pixels + depth,
+  then run the actor/deferred pass over it;
+- moving camera: keep the live per-frame build.
+
+The copy is exact, so the gate is: locked-off shots byte-identical to
+today (per-frame md5 on a static-shot film), plus the usual
+det/regress/subject/flags gates, plus vision on one locked wide and one
+moving shot. This only pays for static or slowly-static shots; measure
+the split before promising a number.
 
 ## Sequencing
 
-Re-profile first (WU_PROF film2 0-29 on the current tree) to confirm
-bloom still dominates post; then lever 1 (bigger), gate, publish;
-then lever 2. Set-phase work (per-frame geometric floor rebuild) only
-after those numbers.
+Re-profile (WU_PROF film2 0-29) on the current tree -> lever 2 (fog LUT,
+contained) -> measure the set/static split -> lever 3 if it holds.
+Each land: gate + publish, no baseline regenerated to make a red gate green.
