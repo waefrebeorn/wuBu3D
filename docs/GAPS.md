@@ -1477,6 +1477,27 @@ frog on shoulder reaches the canopy bed on top; years-later street, blonde
 neighbor wakes worried (loop ending). Devices: numbered-prop close-up,
 clipboard-checklist insert, seasonal aerial time-pass. No watermark.
 
+## DE. Trained 1,000 years in my sleep — @_robloxstories `2128899381843697686` (2026-12-08, backlog)
+
+720×1280, 139.9 s. Mocked academy student falls asleep into DREAM TRAINING:
+SYSTEM popup (SKILL AWAKENED / THUNDER FIST), desert mentor montage with
+escalating year-counter inserts (126 → 439 → 743 → 1,000 YEARS), wakes to
+one-motion arena win, rival kneels, full ACADEMY RANKINGS board insert
+(#1 KAI VALEMONT … #8 PIP ONWIN), GRAND FINAL VS screen — then back in bed
+("it?") loop ending. Devices: escalating-counter UI inserts (hud family),
+rankings board (cf. §CS), dream bookend. No watermark.
+
+## DF. Grandpa's couch → 1966 — @justblox12 `2129174903203254362` (2026-12-08, backlog)
+
+720×1280, 137.2 s. Nap on Grandpa's couch wakes the crown boy in 1966 with
+young Grandpa (SAME green zigzag sweater links kid and elder — costume
+identity across ages). Beats: couch-cushion smoke puff open, dozing lineup,
+antenna radio, moving boxes (TOYS), KEEP OUT box fort sign, stick-figure TV
+prop twice, songs/dancing, top-down squeaky-couch shot, sparkle-particle
+edit overlay throughout, closing two-shot "sixty". Devices: same-outfit
+age-link (look-swap family: identical clothes, scale/hair change), box-sign
+insert, sparkle grade. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
