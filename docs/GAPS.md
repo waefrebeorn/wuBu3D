@@ -458,11 +458,13 @@ the 2D-over-3D hybrid is a style variant our ink/toon grade could approximate.
 1920×1080 screen recording, 59.9 s. A PSD illustration → auto-rigged VTuber avatar:
 landmark correction reticles (eye/face pivots confirmed by hand), three auto-generation
 passes (hidden parts: lids, mouth interior, hair backs), a long slider list (eye
-open/close, mouth, head angles, hair/body sway), number-key expressions, and a manual
+open/close, mouth, head angles, hair sway), number-key expressions, and a manual
 layer-fix loop when auto-separation breaks the hairline. Our cast is code-built mesh, so
 the transferable lesson is the PARAMETER SURFACE: per-feature sliders (lid amount, mouth
-open/round/wide — we now have jaw/round/wide ✓, blink — NOT yet, hair sway — cloth
-item) tuned against a live preview. Blink queued (periodic lid close in cast draw).
+open/round/wide — we now have jaw/round/wide ✓, blink — built: lid-squash shutter,
+period 3.35 s ≈ 18/min with a closed plateau (toon_actor.c blink_at); one defect found
+2026-12-07: blink_phase is never seeded, so A and B blink in sync — fix queued,
+hair sway — cloth item) tuned against a live preview.
 
 ## Y. 3D turntable tool — @0x_rody `2122371536115892456` (2026-12-07, backlog, tech)
 
@@ -683,6 +685,17 @@ rhythm; the sling-over-drum rig is a one-off prop build if ever staged.
 
 ## O. Known gate state (2026-12-07)
 
+- `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
+  solver 0.94 vs frame 0.69. Root cause was frame quantization, not camera
+  derivation: the probe sampled exact u=0/0.5/1 while the loop's first drawn
+  frame of the shot lands at u≈0.0156 (shot start at a fractional frame time),
+  where the stand post crosses the actor. rf_worst now samples first/middle/
+  last FRAME times at the film fps (rq.fps carried from the stage), matching
+  cut_plan. Worst gap 0.250 → 0.010 (why), 0.040 all films. Lesson sequestered
+  in cpu-renderer-engineering/references/measurement-instruments.md.
+- `blocking_gate` FIXED this sweep: flash frame hardcoded at 93 broke when
+  voice regen moved shot boundaries (93 became shot 0's last frame, mean 90
+  vs want >250). The gate now derives shot 1's first frame from WU_SHOT_PLAN.
 - `street_gate` FIXED this sweep: (1) bus counts failed (3569 px painted,
   676 repaint) because toon_camera places the bus unconditionally from
   sh->bus_x and the props probe left it 0.0 — the coach stood at x=0 behind

@@ -213,7 +213,7 @@ static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float of
        frame, the middle frame and the last frame of the shot (cut_plan), so the probe samples those same frame
        times. Fallback {0, .5, 1} when the host did not carry an fps. */
     for (int si = 0; si < RF_SAMPLES; ++si) U[si] = U0[si];
-    if (rq->fps > 0.01f && rq->dur > 0.01f) {
+    if (rq->fps > 0.0f && rq->dur > 0.0f) {
         int f0 = (int)(rq->t0 * rq->fps + 0.5f);
         while (f0 > 0 && (f0 - 1) / rq->fps >= rq->t0) f0--;
         while (f0 / rq->fps < rq->t0) f0++;
