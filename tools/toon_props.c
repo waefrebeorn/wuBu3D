@@ -226,6 +226,17 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             mk_rbox(&prn, v3(0, 0, -0.17f), v3(0.092f, 0.010f, 0.11f), 0.003f, 1, 40, 36, 32);
             prn_init = 1;
         }
+        /* GLOW STATE (glowing-footprints intake): WU_FOOTPRINT_GLOW=1 cyan (at rest), =2 red (danger). */
+        static Mesh prn_glow; static int prn_glow_init = 0;
+        const char *gl = getenv("WU_FOOTPRINT_GLOW");
+        int glow = gl ? atoi(gl) : 0;
+        if (glow && !prn_glow_init) {
+            uint8_t gr = (uint8_t)(glow == 2 ? 235 : 30), gg = (uint8_t)(glow == 2 ? 60 : 210), gb = (uint8_t)(glow == 2 ? 40 : 235);
+            mesh_init(&prn_glow);
+            mk_rbox(&prn_glow, v3(0, 0, 0.03f), v3(0.105f, 0.010f, 0.24f), 0.003f, 1, gr, gg, gb);
+            mk_rbox(&prn_glow, v3(0, 0, -0.17f), v3(0.092f, 0.010f, 0.11f), 0.003f, 1, gr, gg, gb);
+            prn_glow_init = 1;
+        }
         const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);
         const float rx = cosf(x->ayaw), rz = -sinf(x->ayaw);
         int steps = (int)(t * 2.0f);
@@ -234,7 +245,7 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
             float back = ((float)k + 1.0f) * 0.38f * sA;
             float side = ((k & 1) ? 0.09f : -0.09f) * sA;
             V3 pp = v3(x->pa.x - fx * back + rx * side, x->pa.y + 0.006f, x->pa.z - fz * back + rz * side);
-            draw_mesh_deferred(x->f, &x->c, &prn, m4_trs(pp, x->ayaw, sA), 1);
+            draw_mesh_deferred(x->f, &x->c, glow ? &prn_glow : &prn, m4_trs(pp, x->ayaw, sA), 1);
         }
     }
     /* BUBBLES: a deterministic stream off the lead's head/mouth, rising and wobbling, growing as
