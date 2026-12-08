@@ -1278,6 +1278,31 @@ resolution. Devices: ring-path crowd running (our crowd walk on a circle),
 matched-framing loop bookend (cf. §AU), wall+cable infrastructure wide.
 No watermark, no in-world signs.
 
+## CN. Nobody leaves after dying — @ishimwedivine_ `2127852446131028306` (2026-12-08, backlog)
+
+720×1280, 115.5 s. Dead keep routines: dad drives the boy home (98.5 radio
+insert, shaking-wheel close-up), townsfolk sit in class, worker pushes a
+bench of seated figures at sunset. Reveal chain: roadside memorial at a
+tree (white cross, wreath, candles), boy looks from memorial to the driver's
+seat in shock, his own framed photo alone on a cafeteria table, his photos
+hanging on the cross, dad slumped head-down over the wheel, foggy road back
+to the tree. Devices: memorial-cross insert with hanging photo plaques
+(plaque family), ghost-normal staging (dead actor performing routine —
+petrify-family stillness inverted: full motion, wrong context), framed-photo
+on empty table absence beat. No watermark.
+
+## CO. Principal hero (flat storytime) — @thecreativesys `2127893006216819004` (2026-12-08, backlog)
+
+720×1280, 85.5 s. Completed flat 2D cel anecdote (thick outlines, grain,
+golden-hour windows): heavyset principal talks down a 16-year-old shotgun
+hostage-taker ("I want a boombox." / "Them."), officer grabs the boy from
+behind; act 2 sea rescue (rope tied around waist close-up, underwater
+drag-back); auditorium award, two-medals chest close-up payoff "won it.
+Twice." Duration is shown by a wall-clock insert ("For 40 minutes").
+Devices: clock-insert for elapsed time (exists), dialogue-caption exchange
+beats, medal close-up payoff. Style note: flat-outline cel is adjacent to
+our ink-pass lane. No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
