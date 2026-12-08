@@ -1,11 +1,13 @@
 /* wu_shadow implementation. */
 #define _POSIX_C_SOURCE 200809L
+#include "wu_f16.h"   /* gnrm decode for the floor gate */
 #include "wu_shadow.h"
 
 /* Light-space near reject for shadow-map triangles (value unchanged). */
 #define SHADOW_NEAR_Z 0.05f
 #define SHADOW_FAR_Z 1e30f
 #include <stdio.h>
+#define SHADOW_FLOOR_NY 0.7f    /* G-buffer normal.y above this counts as floor for pools */
 #define SHADOW_DARKEN 0.85f   /* silhouette mask scales pixels by (1 - FULL*darkness) */
 #define SHADOW_ROUND 0.5f     /* darken-loop rounding */
 #define SHADOW_MASK_EPS 0.001f /* barycentric edge tolerance for the mask fill */
@@ -195,6 +197,11 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
             for (int xx = 0; xx < f->w; ++xx) {
                 size_t i = (size_t)yy * (size_t)f->w + (size_t)xx;
                 if (!mask[i]) continue;
+                /* FLOOR ONLY: the projected pool assumes flat ground under the actor; where the
+                   projection crosses a wall (a ledge seat, a rising floor), the mask would stripe
+                   vertical surfaces that were never under the shadow. The G-buffer normal says
+                   which surfaces are floor: up-facing only. */
+                if (f->gnrm && wu_f16_decode(f->gnrm[i * 3 + 1]) < SHADOW_FLOOR_NY) continue;
                 f->rgb[i * 3]     = (uint8_t)(f->rgb[i * 3] * keep + rnd);
                 f->rgb[i * 3 + 1] = (uint8_t)(f->rgb[i * 3 + 1] * keep + rnd);
                 f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * keep + rnd);
