@@ -1630,6 +1630,22 @@ the-alien); lessons codified as ~75 solved problems with measured
 hits/flops. Process intel only — validates the places-first code-built
 pipeline; tutorial content itself not adopted.
 
+## DT. Reflex motion-synthesis ragdoll — @botan_cr `2127262560219217929` (2026-12-08, residue)
+
+1280×720, 101.6 s. Unity demo of the Reflex dynamic motion-synthesis
+system (branded floor/blocks): procedural walk/run, injured hunched
+locomotion with blood, fall/ragdoll prone+supine, balance captions
+("BALANCE ON LOW FRICTION MATERIALS"), holding objects, adaptation to
+uneven surfaces/stairs with carried box. Reference for gait-state
+labelling; our planted-foot solver covers the flat-ground subset.
+
+## DU. Penguin star vignette — @chetaslua `2127470136512954771` (2026-12-08, residue)
+
+1920×804, 21.3 s. CGI mood piece: fluffy penguin chick in snow discovers a
+glowing orange star (dynamic warm point light on runner), snow particles,
+aurora finale wide. Technique reference only (fur/particles/emissive
+lighting); no text, no UI.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
