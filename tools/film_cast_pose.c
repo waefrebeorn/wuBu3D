@@ -19,6 +19,7 @@ static void solve_pose(FilmCast *c);   /* defined at the end of this file; cast_
 
 /* Pose constants (values unchanged). */
 #define CAST_IDLE_RATE 1.6f /* idle sway rate shared by head and spine */
+#define NECK_COLLAR_FRAC 0.35f /* collar line up the neck bone (stretch ramp base) */
 
 /* Which side a joint is on, from its rest x (not its name). */
 static float cast_side_sgn(const FilmCast *c, int i) { return c->rest[i].x > 0.0f ? 1.0f : -1.0f; }
@@ -226,6 +227,35 @@ void cast_apply_pose(FilmCast *c)
     float *out = calloc((size_t)c->slots * CASTP_CH, sizeof(float));
     if (!out) return;
     skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+    /* NECK STRETCH (GAPS BD): skin_bone_matrix is rigid (rotation+translation,
+       segment lengths normalised away), so a longer neck bone in FK cannot move
+       skin. Post-skin vertical offset instead: verts at/above the collar ramp
+       from 0 at the collar to the full extra at the head joint's rest height --
+       the neck column stretches, head+hair ride on top. Env WU_NECK_TEST = factor. */
+    {
+        static float neck_stretch = -1.0f;
+        if (neck_stretch < 0.0f) { const char *ne = getenv("WU_NECK_TEST"); neck_stretch = ne ? (float)atof(ne) : 1.0f; if (!(neck_stretch > 0.0f)) neck_stretch = 1.0f; }
+        if (neck_stretch != 1.0f) {
+            int hj = -1, pj = -1;
+            for (int i2 = 0; i2 < c->sk.n; ++i2) {
+                const char *nm = cast_joint_name(c, i2);
+                if (nm && strcmp(nm, "Head") == 0) { hj = i2; pj = c->sk.j[i2].parent; }
+            }
+            if (hj >= 0 && pj >= 0) {
+                const float collar_y = c->rest[pj].y + (c->rest[hj].y - c->rest[pj].y) * NECK_COLLAR_FRAC;
+                const float span = c->rest[hj].y - collar_y;
+                const float extra = (neck_stretch - 1.0f) * vlen(vsub(c->rest[hj], c->rest[pj]));
+                if (span > 0.0f && extra > 0.0f)
+                    for (int s2 = 0; s2 < c->slots; ++s2) {
+                        const float ry = c->pos[s2 * CASTP_CH + 1];
+                        float u2 = (ry - collar_y) / span;
+                        if (u2 <= 0.0f) continue;
+                        if (u2 > 1.0f) u2 = 1.0f;
+                        out[s2 * CASTP_CH + 1] += extra * u2;
+                    }
+            }
+        }
+    }
     if (getenv("WU_DUMP_POSE")) {
         float mx = 0.0f;
         for (int q = 0; q < c->slots * CASTP_CH; ++q) { float d = out[q] - c->pos[q]; if (d < 0) d = -d; if (d > mx) mx = d; }
