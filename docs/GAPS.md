@@ -530,6 +530,157 @@ split by crack, water in, minerals seal) plus a volcano analogy insert; drill/wa
 cannon sabotage repelled; soaked-and-handcuffed final tableau. Cutaway diagram inserts
 extend our gag-insert family.
 
+## AF. The sword that couldn't cut an apple — @emilycarteas `2126959456617672835` (2026-12-07, backlog)
+
+1080×1920, 77.8 s. Clay-style night camp → dawn training field → dark showcase void.
+The lesson is shown, not told: a knight's plate has GAPS (visor eye slit ECU, chainmail
+rings macro full-frame), so you pierce the gap "like a needle" with a bare-handed grip —
+flash-burst impact frame, then the apple cut. Captions highlight ONE keyword in colour
+(red/yellow/cyan) per line — a caption-system extension candidate (our captions are
+single-colour; keyword tint is a small text-face change). Prop discipline: the apple
+vanishes for the whole lesson and returns for the payoff.
+
+## AG. Girls are always right — @ishimwedivine_ `2127637186333888684` (2026-12-07, backlog)
+
+576×1024, 105.1 s. Reality-rewrite rule: a girl's statement manifests (pink sky wash,
+classroom gravity flip — desks to the ceiling, a hallway flooded floor-deep with rubber
+ducks after an explosion cloud, a desk duck growing giant on "opened", a living sky
+creature climbing over the night city). Recurring markers: glowing orb in raised hand,
+pink light wash, smug close-up. Devices we already own map cleanly: gravity flip = 180°
+roll shot, duck flood = scatter-clutter mass placement, statement→world-change = per-shot
+grade/flash transitions. Permit-office beat (kneel, nod, paperwork ECU) is pure staging.
+
+## AH. The ancient jar that warned an empire — @gracepeter89128 `2128396856321519827` (2026-12-07, backlog)
+
+1080×1920, 64.9 s. 2D stick heads over a rich 3D palace; Zhang Heng's seismoscope
+(dragon heads hold balls over frog mouths around a bronze jar) demonstrated, mocked,
+dragged out of the city on a cart at sunset (silhouette wide), keeper locked out at
+the barred gate overnight, city rubble by morning. Mechanism explained with top-down
+cutaway inserts (pendulum ball + radial rods) and the finale is a literal earth
+CROSS-SECTION: strata layers splitting along a glowing fissure under the town.
+Cutaway-diagram inserts again (cf. §AE) — our gag-insert family covers the form; the
+cross-section earth shot is the one genuinely new stage picture (painted strata quad
++ emissive crack line).
+
+## AI. 18 animation Skills for Claude — @feljoy_ix `2121787138455040333` (2026-12-07, backlog, tech)
+
+1080×1350, 15.4 s screen recording. A bento-grid showcase ("One motion design studio")
+of 18 free programmatic-animation skill repos to install into Claude: Remotion Skills,
+Anime.js, Motion, Three.js, Godot, Shifty, Tween.js, LUME, Two.js, Blender, Lottie Web,
+Konva, Babylon.js, Proton, Manim, Motion Canvas (+2 illegible). URLs are in the post
+text (intake meta.json), not legible in tiles. Landscape reference only — our pipeline
+is C11-native; the useful check is whether any skill's TECHNIQUES (Manim/Motion Canvas
+timing functions, Remotion composition) are unabsorbed. No adoption planned.
+
+## AJ. "Minecraft videos with stickman for FREE" — @averyrunsai `2128502723850985934` (2026-12-07, backlog)
+
+720×1280, 21.7 s. Title bait again: the frames show a Minecraft-style 3D battle
+animation (Alex/Steve/Villager vs a purple dragon, terraced hill army) with NO tool,
+editor, UI or pricing text anywhere. Perceived and discounted as a tool demo; the
+animation itself is competent voxel work (lightning power-up frames, army scaling).
+
+## AK. Once a year, play against it — @0xfrosteeze `2126227472765112770` (2026-12-07, backlog)
+
+576×1024, 161.3 s. Rules carved on a monument tablet (ONE the kid picks the game /
+TWO it always plays fair / THREE if it loses it leaves / IF YOU LOSE IT EATS YOU —
+text insert we can match with text-on-stone). "It" is a black silhouette with a white
+toothy grin that later renders grey-fleshy with elongated limbs (form change under
+different light). Past-games montage: spelling-BACKWARDS chalkboard, night chess,
+finish-line race. This year's game: a staring contest with a mirror, creature
+contorting spider-like, Santa-hat cliffhanger. Devices: rules-tablet inserts,
+silhouette→flesh reveal, game-montage cut rhythm, mirror staring-match staging.
+
+## AL. Everyone's halo shows how good they are — @0xfrosteeze `2126589838484713896` (2026-12-07, backlog)
+
+576×1024, 152.2 s. Halos are BATTERY-POWERED (oversized AA cells in gold holders;
+flicker = low battery), silver→golden swaps are bureaucratic (Town Hall balcony,
+library placement), a chef's thick BLACK matte halo is the mystery, Inspection Day
+is a public stage event, and the mayor's bulb-studded halo FALLS off exposing the
+batteries — rechargeable twist cliffhanger. Buildable device: halo prop (emissive
+torus over cast head + bloom, battery-state flicker) as a staged prop like poster_on;
+halo type (plain/bulb/black) is a look parameter. Queued after cloth/blink.
+
+## AM. At 10pm everyone drops dead — @0xfrosteeze `2128065156449980440` (2026-12-07, backlog)
+
+720×1280, 174.0 s, 5385 frames. Bell Hollow: at 22:00 every living thing drops prone
+where it stands (dog legs-up included); survivors PLAY DEAD while the CHECKER patrols —
+a giant marshmallow-cube head on a pole neck with a wide smile, stooping face-to-face
+to check for a twitch. Mr. Fenn's mustache twitching is the tell/cliffhanger. Hall
+clock as trigger object (9:50 CU), wet cobblestone night grade, keyword-highlighted
+captions (yellow tail words). Devices: prone/lying cast pose (our pose system needs a
+prone), pole-neck tall figure = cast scale variant, checker stoop = head-solve framing
+on the inspector, twitch micro-motion as the alive tell.
+
+## AN. When a powered dies, the power jumps to the nearest kid — @0xfrosteeze `2128753673652085096` (2026-12-07, backlog)
+
+720×1280, 131.5 s. Transfer grammar, shown repeatedly: glowing chest → translucent
+energy rises → lightning storm strikes the nearest kid; colour-coded powers (Black =
+purple lightning, Captain Sun = gold aura/sun emblem, snowflake girl = sparkles).
+Billboard insert "LOOK UP. HE'S THERE.", hero poster on the attic wall, hero floating
+outside the kid's window ("hello you" → awakening explosion). Devices all exist:
+flash frames, glow/bloom auras, poster inserts, window-visit staging. The corrupted
+version (energy tendrils from Black to rows of seated heads) is a crowd-link shot.
+
+## AO. 3:33 freeze, Part 2 — @0xfrosteeze `2127675646981583006` (2026-12-07, backlog)
+
+720×1280, 144.2 s. Sequel mechanics beyond Part 1's petrification: SELECTIVE IMMUNITY
+(kids + conductor Silas walk/talk/ride while the town stays statue), PRETEND freeze
+(held toothy-smile pose vs real — tell them apart), the TRAIN is exempt and becomes a
+time vehicle (BAY VALLEY 1913 sign vs a 2015 ticket), frozen rain as suspended white
+streaks, doors opening by themselves, a dropped MIA badge persisting as evidence, and
+the smiling man still standing in the rain years later. Devices: held-smile frozen
+pose (cast pose + face), rain-streak particles frozen mid-air (particle state by
+absolute time), selective-mobility staging (some actors posed, others frozen).
+
+## AP. The town where dying was against the law — @roxisstory `2128554674433540470` (2026-12-07, backlog)
+
+720×1280, 63.4 s. 2D white-head stick figures over a 3D French town. The sign
+("IT IS FORBIDDEN TO DIE", mayor's seal line) gets a progressive zoom-crop insert
+sequence; calendar-page inserts mark WEEK 1 / WEEK 2 / END OF MONTH (Feb 2008) —
+our calendar gag covers this form; the sign then appears HUGE over the Earth/France
+(scale gag) and on TV news in a café; the judge ends dwarfed by ceiling-high file
+piles in the archive. Motivation shown top-down: the one cemetery, completely full.
+Devices largely owned; the zoom-crop sign sequence is a nice insert rhythm.
+
+## AQ. How a haircut started a war — @roxisstory `2127141953469104473` (2026-12-07, backlog)
+
+720×1280, 58.8 s. 2D stick figures over painterly 3D. Pure escalation ladder drawn
+shot by shot: fireplace bad shave → opened letter → gallows with the letter-holder →
+hat-man arrested over lice → cousin orders a humiliation haircut → snowy camp fistful
+of hair/CAPTAIN shouted at the gate → second barber, client holds a REVOLT placard to
+camera → burning coast/forts/ships panorama. Dissolve transitions ghost one scene
+into the next (our pose crossfade is the same idea at actor scale). The escalating
+shot scale (2-shot → crowd → panorama) is the reusable rhythm.
+
+## AR. How vinegar opened the Great Pyramid — @roxisstory `2127002503124549735` (2026-12-07, backlog)
+
+720×1280, 64.5 s. 2D stick figures in a low-poly desert/pyramid. The method is SHOWN:
+fire against stone → amphorae rows → steam escaping a vertical crack (ECU) → tap. Days
+pass as tally-mark groups on the wall (insert), treasure as troughs of gold and a
+floor line of ingots counted "by coin", the Caliph ending kneeling over the buried
+gold. Tally inserts and crack ECUs fit the gag-insert family; the method-montage
+(fire/pots/jars/smoke) is a processes montage we don't yet stage.
+
+## AS. The beekeeper who fed an entire army — @roxisstory `2127245472511520988` (2026-12-07, backlog)
+
+720×1280, 65.0 s. One terracotta honey pot with cream zig-zag rim appears in nearly
+every frame — prop-as-identity (the beekeeper otherwise reads by straw hat + apron;
+actual hives/bee appear once, late). Structure: forty pots line the path (establishing
+prop-line), the general demands fingertip taste-first, one-at-a-time carrying montage
+(shelf visibly depleting = time passing), spooning close-ups, then the mass-collapse
+finale: hundreds of prone soldiers in the torch-lit yard from aerials. The prone
+crowd finale wants the prone pose queued at §AM plus crowd scatter.
+
+## AT. Why an army ran from forty goats — @roxisstory `2127246120388895202` (2026-12-07, backlog)
+
+720×1280, 66.0 s. Mechanism-reveal structure: goats hung belly-in in A-frame slings
+DIRECTLY OVER DRUMS — kicking legs beat the drums all night with no drummer; the
+reveal sequence (goat over drumhead, legs dangling onto skin) is withheld until the
+payoff row. Night exhaustion montage (soldier asleep leaning on the villager, drummer
+crying over his drum), sunrise wide: the whole army a tiny retreating column up the
+valley road while villagers watch with the goats. Reveal-then-payoff wide is the
+rhythm; the sling-over-drum rig is a one-off prop build if ever staged.
+
 ## O. Known gate state (2026-12-07)
 
 - `street_gate` FIXED this sweep: (1) bus counts failed (3569 px painted,

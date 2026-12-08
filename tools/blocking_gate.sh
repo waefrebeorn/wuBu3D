@@ -7,7 +7,12 @@ cd "$(dirname "$0")/.."
 timeout 300 ./why --w 270 --h 480 --from=60 --to=60 /tmp/wu/bl_base.y4m >/dev/null 2>&1
 WU_ROLL_TEST=25 timeout 300 ./why --w 270 --h 480 --from=60 --to=60 /tmp/wu/bl_roll.y4m >/dev/null 2>&1
 WU_FG_TEST=1 timeout 300 ./why --w 270 --h 480 --from=60 --to=60 /tmp/wu/bl_fg.y4m >/dev/null 2>&1
-WU_FLASH_TEST=1 timeout 300 ./why --w 270 --h 480 --from=93 --to=93 /tmp/wu/bl_flash.y4m >/dev/null 2>&1
+# The flash frame is shot 1's FIRST frame, derived from the sampling plan (WU_SHOT_PLAN): hardcoding the
+# frame number broke when voice regen changed shot durations -- frame 93 stopped being a shot head
+# (it became shot 0's last frame, local 3.1 s, no flash) and the gate measured a normal frame.
+FLASH_FRAME=$(WU_SHOT_PLAN=3 ./why /tmp/wu/bl_plan.y4m /tmp/wu/bl_plan.wav --from=0 --to=0 2>/dev/null | sed -n 's/^plan frame \([0-9]\{1,\}\) shot 1$/\1/p' | head -1)
+[ -n "$FLASH_FRAME" ] || { echo "blocking_gate: no plan frame for shot 1"; exit 1; }
+WU_FLASH_TEST=1 timeout 300 ./why --w 270 --h 480 --from=$FLASH_FRAME --to=$FLASH_FRAME /tmp/wu/bl_flash.y4m >/dev/null 2>&1
 for n in base roll fg flash; do ffmpeg -v error -y -i /tmp/wu/bl_$n.y4m -frames:v 1 /tmp/wu/bl_$n.ppm; done
 python3 - <<'EOF'
 import sys

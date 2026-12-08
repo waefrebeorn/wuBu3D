@@ -405,8 +405,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             rq.dur = sh->dur; rq.t0 = t - fr.local;
             rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
             rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.ayaw1 = sh->ayaw1; rq.motion = motion;
-            rq.fps = (float)FPS;
-            rq.glow_gain = x->glow_gain;
+            rq.fps = (float)FPS; rq.glow_gain = x->glow_gain;
             rq.ins = ins;         /* carried to the probe: toon_vis.c never sees the script header (see toon_vis.h) */
 #ifdef TOON_SHOT_WANT
             rq.want = sh->want;   /* the ladder the probe must reproduce (toon_ladder_apply) */
