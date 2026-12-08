@@ -552,6 +552,8 @@ tet_scale_gate: tet_scale
 	@sh tools/tet_scale_gate.sh
 tet_scale: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ tools/tet_scale.c $(HOST_OBJS) $(WWW_SRC) -lm -lpthread
+tet_grad_probe: $(OBJS)
+	$(CC) $(CFLAGS) -o $@ tools/tet_grad_probe.c $(filter-out build/wu_tet.o,$(HOST_OBJS)) $(WWW_SRC) -lm -lpthread
 
 planar_gate: planar_probe
 	@sh tools/planar_gate.sh

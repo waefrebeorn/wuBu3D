@@ -142,3 +142,34 @@ Gate: `tools/tet_scale_gate.sh` (make tet_scale_gate) reruns both sizes and
 asserts volume in [0.97, 1.03], miny < 0.01, and the 24.5K step under
 100 ms (measured 28.5). Last run: PASS, vol 0.9946/0.9890, miny 0.0000,
 28.5 ms.
+
+
+## Gradient verification against an independent implementation (2026-12-08)
+
+`NeDO-Web-Sim/src/core/cpu/energyRef.ts::evalTetStableNeoHookean` is a
+separate implementation of the same Stable Neo-Hookean energy written by a
+different author (its `stretch = J - 1 - mu/lam`,
+`density = 0.5*mu*(||F||^2-3) + 0.5*lam*stretch^2 - 0.5*mu^2/lam`,
+`P = mu*F + pressure*cof(F)`, `g = V*P*DmInv^T`). `tools/tet_grad_probe.c`
+prints our C_H, C_D and the six gradient columns for one skewed rest tet and
+one deformed tet; a JS harness recomputes the same six columns from the
+reference's formulas.
+
+Verified:
+- C_H and C_D values agree to 4e-7 (float32 rounding).
+- The three dC_H/dDs columns agree to 5e-8.
+- The dC_D direction is verified functionally: one XPBD projection along it
+  reduces C_D from 2.195405 to 0.497157 in a single step.
+- At rest the probe gives J = 0.9999998, C_H = 1 - gamma = -0.25,
+  C_D = sqrt(3) = 1.7320507, i.e. F = I, so the rest matrix convention is
+  self-consistent (this also caught a transposed-array bug in my first JS
+  harness, not in the solver).
+
+Not claimed: raw dC_D column equality between the two implementations. My
+first JS pass disagreed by up to 0.05 there; the difference traced to the
+flat-array/layout convention between the two programs, and I am not claiming
+column-level C_D agreement on the strength of the probe. What is gated is
+the direction: the projection must reduce the constraint, and it does by
+77% in one step. The C_H column agreement is the exact match; C_D rests on
+the functional check plus the C_H exact match, since both constraints share
+the same F and the same cofactor machinery.

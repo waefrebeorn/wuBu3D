@@ -268,3 +268,4 @@ src/wu_tet.c 40
 src/wu_tests_tet.c 60
 tools/tet_probe.c 44
 tools/tet_scale.c 16
+tools/tet_grad_probe.c 51
