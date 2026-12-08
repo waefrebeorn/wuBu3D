@@ -83,6 +83,7 @@ void wu_test_rig_33(void);
 void wu_test_focus_34(void);
 void wu_test_caption_2(void);
 void wu_test_cloth_3(void);
+void wu_test_tet(void);
 void wu_test_mesh_4(void);
 void wu_test_brdf_5(void);
 void wu_test_text_19(void);
@@ -131,6 +132,7 @@ void test_all(void)
     wu_test_focus_34();       /* item 21: the shot's focus is a whole record or it is refused, and its plane is a fixed point */
     wu_test_caption_2();
     wu_test_cloth_3();
+    wu_test_tet();
     /* the seven units that came out of cloth_3, in the order their blocks appeared inside it */
     wu_test_particles_12();
     wu_test_scatter_13();

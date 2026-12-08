@@ -757,7 +757,7 @@ inventory maps onto the `wu_cloth` mechanics implemented from the paper
 |---|---|---|
 | Plasticity (F10–12, "no plasticity energy in training") | `plastic_yield`/`plastic_rate`: rest length grows past yield strain | BUILT + tested |
 | Tearing (F13–15, "no topology change") | `tear_strain`: links break (`stiff=0`), torn cells skipped in `cloth_to_mesh` | BUILT + tested |
-| Volumetric (F17, 181K tetrahedra) | `volume_keep`: divergence-theorem signed volume, centroid rescale | BUILT (surface form) + tested |
+| Volumetric (F17, 181K tetrahedra) | `volume_keep` surface form, plus `src/wu_tet.{h,c}` proper tet body (Stable Neo-Hookean constraint pair, XPBD) | BUILT (both forms) + tested |
 | Robot/ground contact (F9, F18–19) | `ground_on`/`ground_y`: penetration truncation interleaved per iteration | BUILT + tested |
 | Shattering (F16, glass cup) | `shatter_on`/`shatter_strain`: torn components become rigid fragments (frozen offsets, gravity-driven centroids) | BUILT + tested (2026-12-08) |
 | Stitching (F18–19, patchwork dress) | `cloth_stitch()`: cross-cloth distance constraints solved interleaved | BUILT + tested (2026-12-08) |
@@ -766,8 +766,9 @@ inventory maps onto the `wu_cloth` mechanics implemented from the paper
 
 All eight terms are the paper's "new physics = new energy term in the
 incremental potential" recipe, as opt-in fields (0 = legacy bit-identical).
-Banner staging (`WU_CLOTH_TEST`) still uses defaults. Volumetric tet bodies
-(F17 proper) remain the one unbuilt form — surface volume preservation only.
+Banner staging (`WU_CLOTH_TEST`) still uses defaults. Tet bodies landed
+2026-12-08 (`wu_tet` + `wu_tests_tet` + `tet_gate` + `tet_probe` vision:
+solid settled cube, vol ratio 0.989); film staging of tet props not yet wired.
 
 ## BA. Scream shrinks — @justblox12 `2126553960479928348` (2026-12-08, backlog)
 
