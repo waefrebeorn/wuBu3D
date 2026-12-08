@@ -1128,6 +1128,34 @@ mid-video is held by the now-older pair on the same bench — photo prop as
 time-passing proof. Devices: bio-age HUD counter (hud family), repeated
 clock inserts, photo-callback finale. No watermark, no creator mark.
 
+## CB. Aqua Haven (live underwater) — @justblox12 `2126687596768288845` (2026-12-08, backlog)
+
+720×1280, 480.0 s. Glass biodomes + tube walkways on the seabed, artificial
+sun inside the main dome, surface shown barren/flooded (late reveal frame:
+ruined half-submerged towers — the reason is saved for the back half).
+Crisis chain: contamination detected at Coastal Canyon → intake fan
+stopped, emergency air reserve countdown (27 MIN) → map-room planning
+(labeled map insert: COASTAL CANYON/RIDGE/PURIFICATION PLANT/INTAKE 2) →
+sub launch overriding Ellie's objection → canyon run, rusted intake pipe,
+filter clearing (water goes lighter) → fans restart, domestic calm.
+Diegetic screen text throughout (LIFE SUPPORT CONTROL, SURFACE CAM 3,
+EMERGENCY AIR RESERVE IN USE) — control-room inserts are our hud/screen
+family; the labeled-map prop insert is the transferable device. No
+watermark.
+
+## CC. Reincarnated as a pet — @justblox12 `2127209526869049364` (2026-12-08, backlog)
+
+720×1280, 480.0 s. Long-form grief arc: puppy adopted from Maple Animal
+Shelter (box insert, shelter paper with NAME/AGE fields, notebook checklist
+prop), boy deteriorates through sleepless nights under a star projector,
+storm-memory trigger (desk photo of two figures under a blanket in
+lightning), finds the star cap → remembers Leo → names the puppy Sunny →
+calm star-watching resolution with Leo's portrait on the shelf. Devices:
+paper-insert props (shelter form, checklist), photo-on-shelf callback
+(memory object introduced early, pays off late), projector-light night
+grade. No watermark. Stageable notes only; the pet itself is a small
+quadruped build we do not yet have (queued if ever staged).
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
