@@ -34,7 +34,7 @@ typedef struct {
     float stiff;         /* 1.0 structural, 0.6 shear, 0.25 bend */
 } ClothLink;
 
-typedef struct {
+typedef struct Cloth {
     ClothPoint *p;
     ClothLink *link;
     int n, nlinks;
@@ -50,9 +50,42 @@ typedef struct {
     int   ground_on;     /* 1 = clamp y >= ground_y inside the iteration loop */
     float volume_keep;   /* 0..1 closed-surface volume preservation strength */
     float rest_vol;      /* captured on the first volume-preserved step */
+    /* Stitching (NeDO generality demo: patchwork dress): distance constraints
+       between this cloth's vertices and another cloth's, solved interleaved
+       with the link loop exactly like ordinary links (C8: |xa-xb|-rest = 0). */
+    struct ClothStitch *stitch;
+    int nstitch, stitch_cap;
+    /* Multi-layer contact (NeDO: two-layer outfit, penetration-free): points of
+       `contact` keep at least contact_thick from this cloth's points -- the hard
+       (projection) form of the IPC barrier b(d,a) = -(d-a)^2 ln(d/a), truncated
+       per iteration like the ground plane. NULL = off. */
+    struct Cloth *contact;
+    float contact_thick;
+    /* Shattering (NeDO: glass shattering): links torn past shatter_strain split
+       the sheet into connected components; unpinned components become rigid
+       fragments (translation + gravity, offsets frozen at formation). */
+    int shatter_on;
+    float shatter_strain;
+    int *frag_of;                 /* per-point fragment id, -1 = still cloth (lazy) */
+    struct ClothFrag *frag;
+    int nfrag, frag_cap;
 } Cloth;
 
+typedef struct ClothStitch {
+    struct Cloth *other;
+    int a, b;
+    float rest, stiff;
+} ClothStitch;
+
+typedef struct ClothFrag {
+    int *pts;          /* point indices (rigid offsets frozen at formation) */
+    V3 *off;           /* offsets from the fragment centroid */
+    int npts;
+    V3 cen, prev_cen;  /* verlet state of the centroid */
+} ClothFrag;
+
 int  cloth_init(Cloth *c, int w, int h, float spacing);
+int  cloth_stitch(Cloth *c, Cloth *other, int a, int b, float rest, float stiff);
 void cloth_free(Cloth *c);
 void cloth_pin(Cloth *c, int idx, int pinned);
 /* One fixed step: integrate, then solve constraints `iters` times. */

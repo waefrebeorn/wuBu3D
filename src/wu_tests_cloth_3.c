@@ -104,5 +104,119 @@ void wu_test_cloth_3(void)
         for (int s = 0; s < 3; ++s) cloth_step(&vo, 1.0f / 60.0f, v3(0, -1.0f, 0), 0.99f, 2);
         CHECK(fabsf(vo.rest_vol) > 1e-4f, "cloth+NeDO: rest volume captured -> %.4f", vo.rest_vol);
         cloth_free(&vo);
+
+        /* stitching: two sheets sewn edge to edge hang as one (cross-cloth distance constraint) */
+        {
+            Cloth sa, sb;
+            cloth_init(&sa, 4, 4, 0.5f);
+            cloth_init(&sb, 4, 4, 0.5f);
+            for (int i = 0; i < sa.n; ++i) sa.p[i].x.y += 2.0f, sa.p[i].prev = sa.p[i].x;
+            for (int i = 0; i < sb.n; ++i) sb.p[i].x.y += 0.4f, sb.p[i].prev = sb.p[i].x;
+            for (int x = 0; x < 4; ++x) cloth_pin(&sa, x, 1);
+            int sok = 0;
+            for (int x = 0; x < 4; ++x) sok += cloth_stitch(&sa, &sb, 12 + x, x, 0.2f, 1.0f) == 0;
+            for (int s = 0; s < 120; ++s) { cloth_step(&sa, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 8); cloth_step(&sb, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 8); }
+            float worst = 0.0f;
+            for (int x = 0; x < 4; ++x) { const float d = vlen(vsub(sa.p[12 + x].x, sb.p[x].x)); if (d > worst) worst = d; }
+            CHECK(sok == 4 && worst < 0.35f && sb.p[0].x.y < sa.p[12].x.y,
+                  "cloth+NeDO: stitch holds two sheets together -> worst seam %.3f (rest 0.2), lower top %.2f < upper bottom %.2f",
+                  worst, sb.p[0].x.y, sa.p[12].x.y);
+            cloth_free(&sa);
+            cloth_free(&sb);
+        }
+
+        /* multi-layer contact: a sheet dropped on a pinned sheet rests at thickness, never through it */
+        {
+            Cloth lo, hi, freefall;
+            cloth_init(&lo, 6, 6, 0.4f);
+            cloth_init(&hi, 6, 6, 0.4f);
+            cloth_init(&freefall, 6, 6, 0.4f);
+            for (int i = 0; i < lo.n; ++i) { lo.p[i].x.y -= 0.5f; lo.p[i].prev = lo.p[i].x; cloth_pin(&lo, i, 1); }
+            for (int i = 0; i < hi.n; ++i) { hi.p[i].x.y += 0.53f; hi.p[i].prev = hi.p[i].x; }
+            for (int i = 0; i < freefall.n; ++i) { freefall.p[i].x.y += 0.53f; freefall.p[i].prev = freefall.p[i].x; }
+            hi.contact = &lo;
+            hi.contact_thick = 0.06f;
+            for (int s = 0; s < 90; ++s) {
+                cloth_step(&hi, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 8);
+                cloth_step(&freefall, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 8);   /* same solver settings, contact off */
+            }
+            float mind = 1e9f;
+            for (int i = 0; i < hi.n; ++i)
+                for (int j = 0; j < lo.n; ++j) {
+                    const float d = vlen(vsub(hi.p[i].x, lo.p[j].x));
+                    if (d < mind) mind = d;
+                }
+            float cy_hi = 0.0f, cy_ff = 0.0f;
+            for (int i = 0; i < hi.n; ++i) cy_hi += hi.p[i].x.y;
+            for (int i = 0; i < freefall.n; ++i) cy_ff += freefall.p[i].x.y;
+            cy_hi /= (float)hi.n;
+            cy_ff /= (float)freefall.n;
+            CHECK(mind >= 0.045f && cy_hi > -0.5f && cy_ff < -0.5f,
+                  "cloth+NeDO: contact holds sheet at thickness -> min dist %.3f (thick 0.06), centroid %.2f vs freefall %.2f",
+                  mind, cy_hi, cy_ff);
+            cloth_free(&lo);
+            cloth_free(&hi);
+            cloth_free(&freefall);
+        }
+
+        /* shattering: an over-yanked sheet splits into rigid fragments that fall as units */
+        {
+            Cloth sh;
+            cloth_init(&sh, 6, 6, 0.5f);
+            sh.tear_strain = 0.15f;
+            sh.shatter_on = 1;
+            sh.shatter_strain = 0.6f;
+            for (int x = 0; x < 6; ++x) cloth_pin(&sh, x, 1);
+            sh.p[14].x.y -= 3.0f;
+            sh.p[14].prev = sh.p[14].x;
+            for (int s = 0; s < 60; ++s) cloth_step(&sh, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.99f, 8);
+            float rigid_err = 0.0f;
+            if (sh.nfrag > 0) {
+                const ClothFrag *fr = &sh.frag[0];
+                for (int a = 0; a < fr->npts; ++a)
+                    for (int b = a + 1; b < fr->npts; ++b) {
+                        const float dn = vlen(vsub(sh.p[fr->pts[a]].x, sh.p[fr->pts[b]].x));
+                        const float d0 = vlen(vsub(fr->off[a], fr->off[b]));
+                        const float e = fabsf(dn - d0);
+                        if (e > rigid_err) rigid_err = e;
+                    }
+            }
+            CHECK(sh.nfrag >= 1 && rigid_err < 0.001f && sh.nfrag > 0 && sh.frag[0].cen.y < -3.0f,
+                  "cloth+NeDO: shatter makes rigid falling fragments -> frags %d, rigidity err %.4f, cen y %.2f",
+                  sh.nfrag, rigid_err, sh.nfrag > 0 ? sh.frag[0].cen.y : 0.0f);
+            cloth_free(&sh);
+        }
+
+        /* robustness (NeDO recovery demo): a scrambled sheet re-forms under the solve */
+        {
+            Cloth rb;
+            cloth_init(&rb, 5, 5, 0.5f);
+            for (int x = 0; x < 5; ++x) cloth_pin(&rb, x, 1);
+            unsigned seed = 12345u;
+            for (int i = 5; i < rb.n; ++i) {
+                seed = seed * 1664525u + 1013904223u;
+                const float rx = ((float)(seed >> 8 & 1023u) / 1023.0f - 0.5f) * 2.4f;
+                seed = seed * 1664525u + 1013904223u;
+                const float ry = ((float)(seed >> 8 & 1023u) / 1023.0f - 0.5f) * 2.4f;
+                seed = seed * 1664525u + 1013904223u;
+                const float rz = ((float)(seed >> 8 & 1023u) / 1023.0f - 0.5f) * 2.4f;
+                rb.p[i].x = vadd(rb.p[i].x, v3(rx, ry, rz));
+                rb.p[i].prev = rb.p[i].x;
+            }
+            for (int s = 0; s < 300; ++s) cloth_step(&rb, 1.0f / 60.0f, v3(0, -9.8f, 0), 0.98f, 10);
+            float maxstrain = 0.0f;
+            int finite_ok = 1;
+            for (int i = 0; i < rb.n; ++i)
+                if (!isfinite(rb.p[i].x.x) || !isfinite(rb.p[i].x.y) || !isfinite(rb.p[i].x.z)) finite_ok = 0;
+            for (int k = 0; k < rb.nlinks; ++k) {
+                if (rb.link[k].stiff <= 0.0f) continue;
+                const float d = vlen(vsub(rb.p[rb.link[k].b].x, rb.p[rb.link[k].a].x));
+                const float st = fabsf(d - rb.link[k].rest) / rb.link[k].rest;
+                if (st > maxstrain) maxstrain = st;
+            }
+            CHECK(finite_ok && maxstrain < 0.35f,
+                  "cloth+NeDO: scrambled init recovers rest shape -> max strain %.3f (300 steps)", maxstrain);
+            cloth_free(&rb);
+        }
     }
 }

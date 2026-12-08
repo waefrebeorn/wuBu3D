@@ -2,6 +2,12 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cloth.h"
 #define CLOTH_EPS 1e-6f        /* degenerate link length floor */
+#define CLOTH_GROWTH_MIN 16   /* smallest allocation quantum (stitch list, contact hash) */
+#define CLOTH_FRAG_MIN 8      /* first fragment-list allocation */
+#define CLOTH_HASH_LOAD 4     /* contact hash slots per point */
+#define CLOTH_HASH_X 73856093u  /* spatial-hash bit mixers (contact grid) */
+#define CLOTH_HASH_Y 19349663u
+#define CLOTH_HASH_Z 83492791u
 #define CLOTH_VOL_EPS 1e-9f    /* volume-preservation significance floor */
 #define CLOTH_VOL_DIV 6.0f     /* divergence-theorem tetrahedron volume divisor */
 #define CLOTH_CBR_EXP (1.0f / 3.0f) /* cube-root exponent (volume -> length) */
@@ -62,9 +68,168 @@ void cloth_free(Cloth *c)
     if (!c) return;
     free(c->p);
     free(c->link);
+    free(c->stitch);
+    free(c->frag_of);
+    for (int i = 0; i < c->nfrag; ++i) { free(c->frag[i].pts); free(c->frag[i].off); }
+    free(c->frag);
     c->p = NULL;
     c->link = NULL;
-    c->n = c->nlinks = 0;
+    c->stitch = NULL;
+    c->frag_of = NULL;
+    c->frag = NULL;
+    c->n = c->nlinks = c->nstitch = c->nfrag = 0;
+}
+
+int cloth_stitch(Cloth *c, Cloth *other, int a, int b, float rest, float stiff)
+{
+    if (!c || !other || a < 0 || b < 0 || a >= c->n || b >= other->n || rest <= 0.0f) return -1;
+    if (c->nstitch == c->stitch_cap) {
+        const int nc = c->stitch_cap ? c->stitch_cap * 2 : CLOTH_GROWTH_MIN;
+        ClothStitch *ns = (ClothStitch *)realloc(c->stitch, (size_t)nc * sizeof(ClothStitch));
+        if (!ns) return -1;
+        c->stitch = ns;
+        c->stitch_cap = nc;
+    }
+    c->stitch[c->nstitch++] = (ClothStitch){ other, a, b, rest, stiff };
+    return 0;
+}
+
+/* Cloth-cloth contact: every free point of c keeps contact_thick from the nearest
+   point of c->contact (uniform-grid hash, rebuilt each call -- the caller invokes
+   this per solve iteration, interleaved like ground truncation). Pushes BOTH
+   cloths apart weighted by inverse mass. Deterministic: fixed cell scan order. */
+static void cloth_contact_solve(Cloth *c)
+{
+    Cloth *o = c->contact;
+    const float th = c->contact_thick;
+    if (!o || !o->p || th <= 0.0f || c->n <= 0 || o->n <= 0) return;
+    const float inv = 1.0f / th;
+    int cap = CLOTH_GROWTH_MIN;
+    while (cap < o->n * CLOTH_HASH_LOAD) cap <<= 1;
+    int *head = (int *)malloc((size_t)cap * sizeof(int));
+    int *next = (int *)malloc((size_t)o->n * sizeof(int));
+    int *cellx = (int *)malloc((size_t)o->n * sizeof(int));
+    int *celly = (int *)malloc((size_t)o->n * sizeof(int));
+    int *cellz = (int *)malloc((size_t)o->n * sizeof(int));
+    if (!head || !next || !cellx || !celly || !cellz) { free(head); free(next); free(cellx); free(celly); free(cellz); return; }
+    for (int i = 0; i < cap; ++i) head[i] = -1;
+    for (int j = 0; j < o->n; ++j) {
+        const int ix = (int)floorf(o->p[j].x.x * inv), iy = (int)floorf(o->p[j].x.y * inv), iz = (int)floorf(o->p[j].x.z * inv);
+        cellx[j] = ix; celly[j] = iy; cellz[j] = iz;
+        const unsigned hh = ((unsigned)ix * CLOTH_HASH_X) ^ ((unsigned)iy * CLOTH_HASH_Y) ^ ((unsigned)iz * CLOTH_HASH_Z);
+        const int slot = (int)(hh & (unsigned)(cap - 1));
+        next[j] = head[slot];
+        head[slot] = j;
+    }
+    for (int i = 0; i < c->n; ++i) {
+        if (c->p[i].inv_mass <= 0.0f) continue;
+        if (c->frag_of && c->frag_of[i] >= 0) continue;
+        const int ix = (int)floorf(c->p[i].x.x * inv), iy = (int)floorf(c->p[i].x.y * inv), iz = (int)floorf(c->p[i].x.z * inv);
+        int best = -1;
+        float best2 = th * th;
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const unsigned hh = ((unsigned)(ix + dx) * CLOTH_HASH_X) ^ ((unsigned)(iy + dy) * CLOTH_HASH_Y) ^ ((unsigned)(iz + dz) * CLOTH_HASH_Z);
+                    for (int j = head[(int)(hh & (unsigned)(cap - 1))]; j >= 0; j = next[j]) {
+                        if (cellx[j] != ix + dx || celly[j] != iy + dy || cellz[j] != iz + dz) continue;
+                        if (o->frag_of && o->frag_of[j] >= 0) continue;
+                        const V3 d = vsub(c->p[i].x, o->p[j].x);
+                        const float d2 = vdot(d, d);
+                        if (d2 < best2) { best2 = d2; best = j; }
+                    }
+                }
+        if (best < 0) continue;
+        const float dist = sqrtf(best2);
+        V3 dir = dist > CLOTH_EPS ? vmul(vsub(c->p[i].x, o->p[best].x), 1.0f / dist) : v3(0, 1, 0);
+        const float corr = th - dist;
+        const float wsum = c->p[i].inv_mass + o->p[best].inv_mass;
+        if (wsum <= 0.0f) continue;
+        c->p[i].x = vadd(c->p[i].x, vmul(dir, corr * (c->p[i].inv_mass / wsum)));
+        o->p[best].x = vsub(o->p[best].x, vmul(dir, corr * (o->p[best].inv_mass / wsum)));
+    }
+    free(head); free(next); free(cellx); free(celly); free(cellz);
+}
+
+/* Shatter formation: flood-fill connected components over intact links; a component
+   with no pinned point becomes a rigid fragment (offsets frozen), its centroid
+   continues under gravity as a free verlet body. */
+static void cloth_shatter_form(Cloth *c, float dt)
+{
+    if (!c->frag_of) {
+        c->frag_of = (int *)malloc((size_t)c->n * sizeof(int));
+        if (!c->frag_of) return;
+        for (int i = 0; i < c->n; ++i) c->frag_of[i] = -1;
+    }
+    int *seen = (int *)calloc((size_t)c->n, sizeof(int));
+    int *stack = (int *)malloc((size_t)c->n * sizeof(int));
+    int *comp = (int *)malloc((size_t)c->n * sizeof(int));
+    if (!seen || !stack || !comp) { free(seen); free(stack); free(comp); return; }
+    for (int s0 = 0; s0 < c->n; ++s0) {
+        if (seen[s0] || c->frag_of[s0] >= 0) continue;
+        int nc = 0, sp = 0, pinned = 0;
+        stack[sp++] = s0;
+        seen[s0] = 1;
+        while (sp > 0) {
+            const int u = stack[--sp];
+            comp[nc++] = u;
+            if (c->p[u].inv_mass <= 0.0f) pinned = 1;
+            for (int k = 0; k < c->nlinks; ++k) {
+                if (c->link[k].stiff <= 0.0f) continue;
+                int v = -1;
+                if (c->link[k].a == u) v = c->link[k].b;
+                else if (c->link[k].b == u) v = c->link[k].a;
+                if (v < 0 || seen[v] || c->frag_of[v] >= 0) continue;
+                seen[v] = 1;
+                stack[sp++] = v;
+            }
+        }
+        if (pinned) continue;
+        if (c->nfrag == c->frag_cap) {
+            const int ncap = c->frag_cap ? c->frag_cap * 2 : CLOTH_FRAG_MIN;
+            ClothFrag *nf = (ClothFrag *)realloc(c->frag, (size_t)ncap * sizeof(ClothFrag));
+            if (!nf) continue;
+            c->frag = nf;
+            c->frag_cap = ncap;
+        }
+        ClothFrag *fr = &c->frag[c->nfrag];
+        fr->pts = (int *)malloc((size_t)nc * sizeof(int));
+        fr->off = (V3 *)malloc((size_t)nc * sizeof(V3));
+        if (!fr->pts || !fr->off) { free(fr->pts); free(fr->off); continue; }
+        fr->npts = nc;
+        V3 cen = v3(0, 0, 0), vel = v3(0, 0, 0);
+        for (int q = 0; q < nc; ++q) {
+            fr->pts[q] = comp[q];
+            cen = vadd(cen, c->p[comp[q]].x);
+            vel = vadd(vel, vsub(c->p[comp[q]].x, c->p[comp[q]].prev));
+        }
+        cen = vmul(cen, 1.0f / (float)nc);
+        vel = vmul(vel, 1.0f / ((float)nc * (dt > 0.0f ? dt : 1.0f)));
+        for (int q = 0; q < nc; ++q) {
+            fr->off[q] = vsub(c->p[comp[q]].x, cen);
+            c->frag_of[comp[q]] = c->nfrag;
+        }
+        fr->cen = cen;
+        fr->prev_cen = vsub(cen, vmul(vel, dt > 0.0f ? dt : 0.0f));
+        c->nfrag++;
+    }
+    free(seen); free(stack); free(comp);
+}
+
+static void cloth_shatter_update(Cloth *c, float dt, V3 gravity, float damping)
+{
+    const float dt2 = dt * dt;
+    for (int fi = 0; fi < c->nfrag; ++fi) {
+        ClothFrag *fr = &c->frag[fi];
+        V3 vel = vmul(vsub(fr->cen, fr->prev_cen), damping);
+        fr->prev_cen = fr->cen;
+        fr->cen = vadd(fr->cen, vadd(vel, vmul(gravity, dt2)));
+        for (int q = 0; q < fr->npts; ++q) {
+            ClothPoint *pt = &c->p[fr->pts[q]];
+            pt->x = vadd(fr->cen, fr->off[q]);
+            pt->prev = pt->x;
+        }
+    }
 }
 
 void cloth_pin(Cloth *c, int idx, int pinned)
@@ -78,18 +243,25 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
 {
     if (!c || !c->p || dt <= 0.0f) return;
     float dt2 = dt * dt;
+    if (c->shatter_on && !c->frag_of) {
+        c->frag_of = (int *)malloc((size_t)c->n * sizeof(int));
+        if (c->frag_of) for (int i = 0; i < c->n; ++i) c->frag_of[i] = -1;
+    }
     for (int i = 0; i < c->n; ++i) {
         ClothPoint *q = &c->p[i];
+        if (c->frag_of && c->frag_of[i] >= 0) { q->prev = q->x; continue; }  /* driven by its fragment */
         if (q->inv_mass <= 0.0f) { q->prev = q->x; continue; }
         V3 vel = vmul(vsub(q->x, q->prev), damping);
         q->prev = q->x;
         q->x = vadd(q->x, vadd(vel, vmul(gravity, dt2)));
     }
     if (iters < 1) iters = 1;
+    int shatter_tears = 0;
     for (int it = 0; it < iters; ++it) {
         for (int k = 0; k < c->nlinks; ++k) {
             ClothLink *l = &c->link[k];
             if (l->stiff <= 0.0f) continue;              /* torn links stay torn */
+            if (c->frag_of && (c->frag_of[l->a] >= 0 || c->frag_of[l->b] >= 0)) continue;
             ClothPoint *a = &c->p[l->a], *b = &c->p[l->b];
             float w = a->inv_mass + b->inv_mass;
             if (w <= 0.0f) continue;
@@ -97,6 +269,7 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
             float dist = vlen(d);
             if (dist < CLOTH_EPS) continue;
             float strain = (dist - l->rest) / (l->rest > CLOTH_EPS ? l->rest : 1.0f);
+            if (c->shatter_on && c->shatter_strain > 0.0f && strain > c->shatter_strain) { l->stiff = 0.0f; shatter_tears++; continue; }
             if (c->tear_strain > 0.0f && strain > c->tear_strain) { l->stiff = 0.0f; continue; }
             if (c->plastic_yield > 0.0f && strain > c->plastic_yield)
                 l->rest += c->plastic_rate * (dist - l->rest);   /* permanent set */
@@ -111,11 +284,32 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
             for (int i = 0; i < c->n; ++i)
                 if (c->p[i].inv_mass > 0.0f && c->p[i].x.y < c->ground_y) c->p[i].x.y = c->ground_y;
         }
+        /* STITCHING: cross-cloth distance constraints, same projection as links */
+        for (int si = 0; si < c->nstitch; ++si) {
+            const ClothStitch *st = &c->stitch[si];
+            if (!st->other || !st->other->p) continue;
+            if (c->frag_of && c->frag_of[st->a] >= 0) continue;
+            if (st->other->frag_of && st->other->frag_of[st->b] >= 0) continue;
+            ClothPoint *a = &c->p[st->a], *b = &st->other->p[st->b];
+            const float w = a->inv_mass + b->inv_mass;
+            if (w <= 0.0f) continue;
+            const V3 d = vsub(b->x, a->x);
+            const float dist = vlen(d);
+            if (dist < CLOTH_EPS) continue;
+            const float diff = (dist - st->rest) / dist / w * st->stiff;
+            a->x = vadd(a->x, vmul(d, a->inv_mass * diff));
+            b->x = vsub(b->x, vmul(d, b->inv_mass * diff));
+        }
+        /* MULTI-LAYER CONTACT: thickness projection interleaved with the solve */
+        if (c->contact) cloth_contact_solve(c);
     }
+    /* SHATTER: move existing fragments, then form new ones from this step's tears */
+    if (c->nfrag > 0) cloth_shatter_update(c, dt, gravity, damping);
+    if (c->shatter_on && shatter_tears > 0) cloth_shatter_form(c, dt);
     /* VOLUME PRESERVATION (soft bodies): signed volume of the grid surface by the
        divergence theorem over cell triangles; scale about the centroid toward the
        rest volume. Meaningful for closed cloth; guarded to a no-op otherwise. */
-    if (c->volume_keep > 0.0f) {
+    if (c->volume_keep > 0.0f && c->nfrag == 0) {
         float vol = 0.0f;
         V3 cen = v3(0, 0, 0);
         for (int i = 0; i < c->n; ++i) cen = vadd(cen, c->p[i].x);

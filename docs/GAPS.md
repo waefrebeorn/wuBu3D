@@ -745,6 +745,30 @@ poster insert ends it; cycle repeats. Buildable: flame-aura prop over the head
 (puff-sphere tech), expiry clock is our classroom clock + insert framing,
 sign/poster are gag-family inserts. Queued after whistle rings.
 
+## AZ. NeDO announcement — the paper video, mechanics confirmed implemented — @ankahechen `2129458926328639587` (2026-12-08, user-supplied)
+
+1920×1200, 96.4 s. "Simulation is solved." — Neural Deformable Optimizer:
+trained on single-layer garments only (15 garments × 56 motions, 98 min on
+one RTX 4090), generalises zero-shot to physics never trained. Sheet
+inventory maps onto the `wu_cloth` mechanics implemented from the paper
+(create `src/wu_cloth.{h,c}` NeDO terms + tests in `wu_tests_cloth_3`):
+
+| Video demo | wu_cloth implementation | Status |
+|---|---|---|
+| Plasticity (F10–12, "no plasticity energy in training") | `plastic_yield`/`plastic_rate`: rest length grows past yield strain | BUILT + tested |
+| Tearing (F13–15, "no topology change") | `tear_strain`: links break (`stiff=0`), torn cells skipped in `cloth_to_mesh` | BUILT + tested |
+| Volumetric (F17, 181K tetrahedra) | `volume_keep`: divergence-theorem signed volume, centroid rescale | BUILT (surface form) + tested |
+| Robot/ground contact (F9, F18–19) | `ground_on`/`ground_y`: penetration truncation interleaved per iteration | BUILT + tested |
+| Shattering (F16, glass cup) | `shatter_on`/`shatter_strain`: torn components become rigid fragments (frozen offsets, gravity-driven centroids) | BUILT + tested (2026-12-08) |
+| Stitching (F18–19, patchwork dress) | `cloth_stitch()`: cross-cloth distance constraints solved interleaved | BUILT + tested (2026-12-08) |
+| Multi-layer garments (F4–8) | `contact`/`contact_thick`: uniform-grid thickness projection between cloths (hard form of the IPC barrier) | BUILT + tested (2026-12-08) |
+| Robustness from random init (F23–24) | XPBD iterate-from-current verified: scrambled sheet recovers rest shape (max strain < 0.0005 after 300 steps) | VERIFIED (2026-12-08) |
+
+All eight terms are the paper's "new physics = new energy term in the
+incremental potential" recipe, as opt-in fields (0 = legacy bit-identical).
+Banner staging (`WU_CLOTH_TEST`) still uses defaults. Volumetric tet bodies
+(F17 proper) remain the one unbuilt form — surface volume preservation only.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
