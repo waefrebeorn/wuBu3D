@@ -220,8 +220,8 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    bus/head_frame row eight lines below, and it survived because a positional initialiser cannot tell you
                    it is one field out. The document has no speaker field yet, so the honest value is 0 = narration, and
                    line_t0 (which the renderer never reads) is written as an explicit 0.0 rather than left to swallow the
-                   night flag. Adding "talker" to the document parser is the follow-up that makes this a real field. */
-                s->pose_a, s->pose_b, 0, s->line, s->night,
+                   night flag. talker is now parsed from the document ("talker": 1|2) and carried here. */
+                s->pose_a, s->pose_b, s->talker, s->line, s->night,
                 s->lamp, s->train_x10, s->train_two, s->want, s->crowd, s->post,
                 (double)s->key[0], (double)s->key[1], (double)s->key[2],
                 (double)s->fill[0], (double)s->fill[1], (double)s->fill[2],
