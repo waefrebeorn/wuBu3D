@@ -265,5 +265,5 @@ src/wu_film_render.c 2
 tools/duck_probe.c 21
 tools/planar_probe.c 68
 src/wu_tet.c 40
-src/wu_tests_tet.c 61
+src/wu_tests_tet.c 60
 tools/tet_probe.c 44
