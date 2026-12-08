@@ -1498,6 +1498,29 @@ edit overlay throughout, closing two-shot "sixty". Devices: same-outfit
 age-link (look-swap family: identical clothes, scale/hair change), box-sign
 insert, sparkle grade. No watermark.
 
+## DG. Twisted town: farm animals — @i `2129023013337391455` (2026-12-08, backlog)
+
+720×1280, 133.0 s. Inverted farm rule: you PLANT animals — sheep in soil
+plots, a "snapdragon" dragon — water them and they grow. Hero raises the
+frog Dingle through seasons (snow, sunset buckets) to a wooden DAY 100 sign
+insert; it becomes a giant golden plant, then a rainbow phoenix raining
+gold on the town, cosmic watering-can cutaway — final-night twist: horned
+cracked demon-dragon and spider monster over his house, hero smiling
+unaware. Posters: GROW!, SAVE! with rising chart; +1 popup. Devices:
+day-counter sign inserts, seasonal growth montage (scale growth across
+cuts — built), poster pair. No watermark.
+
+## DH. Every memory has a price — @gracepeter89128 `2129060284908351999` (2026-12-08, backlog)
+
+720×1280, 77.9 s. 2D white-head lane (cf. §CV): memory shops buy birthdays/
+summers/years for cash; memories weighed on a HAPPINESS scale dial, jarred
+in windows, entered in a ledger. Ledger insert is fully legible: YEAR
+2025–2016 SOLD with prices, YEAR 2018 ★ unsold (the frog year — pin, toy,
+cap motifs recur). Signs: BOUGHT & SOLD, WE BUY SUMMERS, MEMORY bought &
+sold CASH TODAY. Warm-gold flashbacks vs blue-wet present grading.
+Devices: tabular ledger insert (text family), lighting-graded flashback
+structure, motif-prop recurrence (frog). No watermark.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
