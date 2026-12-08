@@ -1182,6 +1182,29 @@ static-set time montage (same world, grown/aged cast across cuts — pose +
 scale changes only), newspaper insert, ducks-crossing overhead beat. No
 watermark.
 
+## CF. Rich vs the poor (surveillance hill) — @_robloxstories `2127120680009564346` (2026-12-08, backlog)
+
+720×1280, 175.8 s. Medieval town split by a steep cobbled hill: patched
+poor in a dim cottage below, cane-carrying Mister in a gold/red-carpet
+mansion above. Beats: birthday cake in the cottage, boy sharpens a red-
+handled knife (insert), climbs to the mansion, discovers the surveillance
+wall — monitor inserts labeled LIVE COTTAGE / LIVE CAM 391 showing the
+poor family's own rooms — cracked-gold-floor orb room, a padlock extreme
+close-up on a gate, cliffhanger in the control room. Devices: screen-in-
+frame surveillance inserts (our hud/screen family), vertical class-divide
+staging (hill as set geometry), padlock close-up. No watermark.
+
+## CG. The Chain (498 links) — @_robloxstories `2127808669962105040` (2026-12-08, backlog)
+
+720×1280, 143.4 s. Pastoral → snowfield: contest announced at a wooden
+desk, walk to the edge of the land (cloud-mountain horizon), meeting the
+Shouter, then a snow arena where oversized chain rings are hauled and a
+human pyramid of backs (hundreds) piles beside a giant wheel/lever
+mechanism; lone figure stands before it "for them"; final count card 498.
+Devices: oversized-link prop chain (torus-link props), crowd pyramid of
+prone bodies (connects to the §AS prone-finale queue — same mass-prone
+build), count-card finale insert. No watermark, no in-world signs.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
