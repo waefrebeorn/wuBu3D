@@ -769,6 +769,25 @@ incremental potential" recipe, as opt-in fields (0 = legacy bit-identical).
 Banner staging (`WU_CLOTH_TEST`) still uses defaults. Volumetric tet bodies
 (F17 proper) remain the one unbuilt form — surface volume preservation only.
 
+## BA. Scream shrinks — @justblox12 `2126553960479928348` (2026-12-08, backlog)
+
+720×1280, 105.8 s. Rule shown by cause-effect cuts: a scream shrinks its
+target. Trigger made visible — white oval sound-ring from the screamer's
+mouth ("Aaaaaaah") — effect cued by white puff clouds at the victim, then a
+hard scale drop labelled on screen (`1/4` in a transparent bubble over the
+tiny pumpkin). Chain reaction is the structure: pink-haired protagonist
+screams, Kobi screams, the police officer screams "Desperately" and shrinks
+himself; each scream gets its own cut + aftermath reveal (tiny yellow/blue
+blocks where people/a bus were, tiny bus vs normal bus `12 CITY` contrast).
+Finale: worker falls directly onto a tiny flattened victim on a plate.
+Intercut home beats (electricity bill $864.19 insert, 3-tier birthday cake)
+reset scale normally between scream cycles. No watermark.
+Buildable now: scale-down is cast height scale over ~0.3 s (existing `sA`
+machinery), puff cue is the mouth-puff sphere tech scaled up, sound-ring is
+a flat torus/disc drawn at the mouth scaling out + fading, `1/4` bubble
+label is a gag-insert plate. Chain staging = alternating two-shots, which
+the shot system already authors.
+
 ## O. Known gate state (2026-12-07)
 
 - `subject_gate` FIXED this sweep (was RED on the voice-regen tree): why shot 10
