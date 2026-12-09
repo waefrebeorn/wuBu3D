@@ -709,6 +709,14 @@ Next from this research, in order: persistent tile thread pool
     amb_from_sky 0 = legacy path exactly). Verified: 8/8 identical renders,
     stage_gate PASS, suite/regress/det PASS. Pre-existing latent bug, not a
     regression from this session's work.
+78. **Set-build caching researched, deferred**: retained display lists
+    (record draw calls, replay pre-transformed verts) save transform+clip
+    only; our set cost is fill-bound raster (road tex_tri ~59 ms steady,
+    towers ~19 ms of the ~138 ms set span), which replay recomputes
+    identically. The only bigger win -- caching rasterized set layers --
+    changes pixels (depth/AA depend on camera), so it is not a
+    byte-identical path. Shadow maps already cache (adaptive arena,
+    item 31); geometry transform was never the term to attack.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
