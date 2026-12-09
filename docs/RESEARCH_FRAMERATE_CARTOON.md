@@ -419,6 +419,12 @@ Next from this research, in order: persistent tile thread pool
     in min-of-N A/B (5.9-6.0 vs 4.8 ms at 720x1280): indexed table gathers
     defeat the vectorised formula stream. Literature fixed-point routes
     also change rounding (+-1 LSB) -- rejected on determinism. Reverted.
+41. **Visual QA with all defaults on** (boil, secondary motion, on-twos):
+    twobit frames 24-47 (crossing walk) and 556-561 (static hold) rendered
+    fresh and inspected as images: feet planted with contact shadows in
+    both, no floating/smeared/broken geometry, captions legible and
+    stepping per word ("here"/"but"/"stayed"), hold frames correctly
+    identical. Full check (item 40) green on the same tree.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

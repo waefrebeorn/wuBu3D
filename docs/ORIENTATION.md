@@ -171,3 +171,17 @@ deferred (unmeasurable on a ~1-effective-core box). Gates re-verified
 after the changes: subject (worst gap 0.030), framing, pose, overlap,
 stage, titles, gait (both secondary modes), cloth, det, regress, neck,
 alloc, flicker, workprint, audio — all PASS.
+
+Second status update (2026-12-09, items 28-41 in
+docs/RESEARCH_FRAMERATE_CARTOON.md): line boil in the film ink pass
+(WU_BOIL); size-gate splits (wu_shadow_sample.c, toon_stage_sanitize.c);
+negative-control builds link WWW_SRC; adaptive shadow-cache arena with
+tombstone ghosts + WU_SHADOW_PROFILE hot-tier preload; thread-local
+scratch in wu_blur/wu_dof; FR_CH in wu_frame.h; sky sun-hoist; PROFBS/
+PROFST/PROFPP/PROFPOST/PROFFIN phase attribution; post_encode 65536-cell
+LUT (encode 23.2->7.7ms, post total 62->~34ms); bloom extract/upsample
+(10.1->8.5); film_grade_look byte LUT (8.9->4.4); anton glyph coverage
+cache (overlay 14.4->6.8); three measured-and-reverted negatives
+(pass fusion, FXAA luma buffer, y4m tables) and three latent
+uninitialized-alb test bugs fixed by sentinels. Full make check green
+end-to-end (item 40). Published head: see git log on the remote.
