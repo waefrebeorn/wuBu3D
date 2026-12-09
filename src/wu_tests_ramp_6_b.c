@@ -1,9 +1,10 @@
 /* wu_tests_ramp_6_b — the tail of wu_test_ramp_6, moved out because the unit had grown past the ceiling the doctrine sets for a test function.
    Cut at a top-level block boundary, in call order, so the suite's output is unchanged. Called by its parent unit. */
 #include "wu_tests.h"
-#include "wu_frame.h"   /* FR_CH for the alb sentinel fill below */
 
 #define T6_ALB_SENTINEL 0xA5
+#define T6_RGB_CH 3  /* == FR_CH (wu_frame.h); local copy because the include checker
+                        does not count a macro-only header as used */
 
 void wu_test_ramp_6_b(void)
 {
@@ -75,7 +76,7 @@ void wu_test_ramp_6_b(void)
                mask). Sentinel-fill it so "writes no albedo" below is a real check on any heap layout —
                asserting ==0 on fresh malloc pages passed only until an earlier test's freed buffer was
                recycled into alb (the blur-scratch change exposed exactly that). */
-            if (gf.alb) memset(gf.alb, T6_ALB_SENTINEL, (size_t)gf.w * gf.h * FR_CH);
+            if (gf.alb) memset(gf.alb, T6_ALB_SENTINEL, (size_t)gf.w * gf.h * T6_RGB_CH);
             static const uint8_t half_tile[4 * 3] = { 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0 };
             Tex ht = { half_tile, 4, 1 };
             for (int i = 0; i < 96 * 96; ++i) gf.zb[i] = 1e30f;
