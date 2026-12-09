@@ -106,6 +106,8 @@ void film_set_post(int state);   /* AFTER the script header, see the file */
 
 #define WU_PROF_PHASE 1
 
+#define TOON_HDR_CH 3 /* float channels per pixel in the optional hdr buffer (WU_EXR_FRAME) */
+
 int main(int argc, char **argv)
 {
     /* ONE WORD BY DEFAULT, and the two references this box was handed disagree, so the measurement is what decides:
@@ -297,6 +299,7 @@ int main(int argc, char **argv)
 
     Frame f;
     if (!frame_alloc(&f, RW, RH, 1)) { printf("toon: no frame\n"); return 1; }
+    if (getenv("WU_EXR_FRAME")) f.hdr = (float *)calloc((size_t)RW * RH * TOON_HDR_CH, sizeof(float));
     Frame fo;
     if (SS > 1 && !frame_alloc(&fo, W, H, 0)) { printf("toon: no down-frame\n"); return 1; }
     Y4mWriter yw;

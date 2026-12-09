@@ -10,9 +10,12 @@
 
 /* RGB/normal stride in the channel-split copy below. */
 #define FE_CH 3
+#define EXR_STAGE_UNSET (-2) /* want sentinel before first env read */
+#define EXR_DIR_MODE 0777        /* renders/ export dir mode */
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 
 void film_exr_frame(Frame *f, int k, int want, int w, int h)
 {
@@ -37,4 +40,15 @@ void film_exr_frame(Frame *f, int k, int want, int w, int h)
     int rc = exr_write_passes(path, f->hdr, f->zb, nrm, w, h);
     printf("film_exr: %s -> %d (%ld of %zu px covered)\n", path, rc, covered, n);
     free(nrm);
+}
+
+/* Toon-pipeline entry (WU_EXR_FRAME=<global frame>): the toon driver allocates f->hdr only when the env is set,
+   and calls this right after shade_pass -- and on held frames too, from the reused buffer (hdr rides along). */
+void film_exr_stage_export(Frame *f, int k, int w, int h)
+{
+    static int want = EXR_STAGE_UNSET;
+    if (want == EXR_STAGE_UNSET) { const char *e = getenv("WU_EXR_FRAME"); want = e ? atoi(e) : -1; }
+    if (want < 0 || !f || !f->hdr) return;
+    mkdir("renders", EXR_DIR_MODE);
+    film_exr_frame(f, k, want, w, h);
 }

@@ -554,6 +554,15 @@ Next from this research, in order: persistent tile thread pool
     scratch/spans, glow/ink spans, spec hoist): CHECK_RC:0, 69 PASS.
     The span family (items 42, 51, 56, 57) is verified end-to-end
     byte-identical, not just by targeted gates.
+60. **Toon EXR export (WU_EXR_FRAME)**: the beauty+Z+normals EXR existed
+    only in film_cut. The toon driver now allocates f->hdr only when
+    WU_EXR_FRAME=<global frame> is set, and film_exr_stage_export (in
+    film_exr.c, now also in TOONSRC) writes renders/film_frameNNN.exr
+    right after shade_pass -- and on held frames from the reused buffer.
+    Verified: frames 104 (drawn) and 105 (held) both export, read back
+    via exr_read (720x1280, meanR 0.289, Z coverage identical on the pair).
+    Default path unchanged (no env -> no alloc, no writes); suite/
+    regress/det/size/hardcode PASS; film_lua still links.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

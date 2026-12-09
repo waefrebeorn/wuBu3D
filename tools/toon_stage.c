@@ -20,6 +20,7 @@
 #include "../src/wu_light.h"
 #include "../src/wu_frame.h"
 #include "toon_ink.h"
+#include "film_exr.h"
 #include "toon_grasp.h"     /* grasp_add: the carried dog's torso is a grasp collider */
 #include "film_dog.h"
 #include "../src/wu_camera.h"
@@ -61,7 +62,6 @@
 #include <time.h>
 #include <string.h>
 #include "toon_env.h"
-
 void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmFrame fr, float u, float t,
                        float cam[3], float look[3], int placeholder, float motion, int ins, int k);
 void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
@@ -81,7 +81,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
                 const Frame *wfr = x->SS > 1 ? x->fo : x->f;
                 if (!y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
                 (*x->drawn)++;
-                x->held_count++;
+                x->held_count++; film_exr_stage_export(x->f, k, x->RW, x->RH);
                 x->last_k = k;
                 return;
             }
@@ -306,7 +306,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             toon_vis_report(x->f, &x->c, x->RW, x->RH, vid, x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
         double pt2 = x->prof ? wu_now() : 0.0;
 
-        shade_pass(x->f, &x->c);
+        shade_pass(x->f, &x->c); film_exr_stage_export(x->f, k, x->RW, x->RH);
         { const char *e = getenv("WU_ALBDBG");
           if (e) {
               int px = 0, py = 0;

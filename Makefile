@@ -350,7 +350,7 @@ street_gate: why film2 toon why_unsplit film2_unsplit toon_unsplit build/film2_n
 # (toon_sky.c). Every recipe that used to name the first two by hand names this instead, so the next device to leave
 # toon.c is one edit here and no edit in fifteen recipes.
 TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_actor_pose.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c tools/toon_vis.c tools/toon_solve.c \
-	  tools/film_clutter.c tools/toon_env.c tools/toon_looks.c tools/toon_stage.c tools/toon_stage_sanitize.c tools/toon_camera.c tools/toon_grasp.c tools/film_gag.c tools/toon_props.c tools/toon_tet.c
+	  tools/film_clutter.c tools/toon_env.c tools/toon_looks.c tools/toon_stage.c tools/toon_stage_sanitize.c tools/toon_camera.c tools/toon_grasp.c tools/film_gag.c tools/toon_props.c tools/toon_tet.c tools/film_exr.c
 
 # The sources every film host links. The non-PHONY binaries below — the unsplit twins and the props probes — name them
 # in the recipe but, until item 23, not in the prerequisite line. That is not a style point. Item 23's first `make
