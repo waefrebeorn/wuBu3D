@@ -387,6 +387,12 @@ Next from this research, in order: persistent tile thread pool
     the saved memory round-trips on this box. Same lesson as split-loop
     frame_clear (item 29): measure, don't intuit pass counts. Restored
     byte-identical from the publish clone; suite/regress/det PASS.
+36. **Encode grid 4096 -> 65536 cells**: encode was still 17.8ms -- prevalent
+    flat-fill values sitting in unsafe boundary cells forced exact fallbacks
+    at scale. Finer grid (unsafe cells 0.4% of the domain) drops encode to
+    7.7ms steady. Total post now ~= decode 1.4 + glow 3-5 + post_process ~19
+    + grade 2.7 + encode 7.7 ~= 34ms (was 62 at PROFPP introduction).
+    Byte-identical: harness PASS, suite/regress/det PASS.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

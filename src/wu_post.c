@@ -24,8 +24,8 @@
    rounds the same way (encode is monotonic; interior wobble is ulp-scale
    against a 1/255 byte cell). Unsafe cells and out-of-range/NaN inputs call
    the exact function -- byte-identical output by construction. */
-#define POST_ENC_GRID 4096
-#define POST_ENC_GRID_F 4096.0f
+#define POST_ENC_GRID 65536
+#define POST_ENC_GRID_F 65536.0f
 #define POST_ENC_MARGIN 0.01f
 static uint8_t g_enc_lut[POST_ENC_GRID + 1];
 static uint8_t g_enc_safe[POST_ENC_GRID];
