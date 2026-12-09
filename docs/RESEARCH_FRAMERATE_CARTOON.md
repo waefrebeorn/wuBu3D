@@ -591,6 +591,16 @@ Next from this research, in order: persistent tile thread pool
     (its dust/pose state is frame-seeded, not integrator-carried across
     the range start). The pre-roll need was toon-specific (head spring +
     crossfade in toon_actor_pose).
+64. **Hair cards researched, deferred as style-mismatched**: production
+    hair cards are alpha-tested textured strips fitted tight to the
+    silhouette. Two blockers here: textures are RGB-only (Tex{w,h,px},
+    tex_sample writes out[3] -- no alpha channel to test), and cast hair
+    is deliberately clustered boxes (film_cast_body build_hair: "a single
+    box reads as a helmet", hair categorised separately from the head) --
+    the voxel cast language. Cards would fight the established look.
+    If ever pursued: RGBA texture format + alpha-test discard in tex_tri
+    (the enabling primitive, also useful for cutout foliage/signage) +
+    a procedural strand atlas + cast variants, judged by eye.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
