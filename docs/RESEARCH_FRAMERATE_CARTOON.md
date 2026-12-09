@@ -472,6 +472,13 @@ Next from this research, in order: persistent tile thread pool
     speeds spec renders; suite/regress/det PASS byte-identical. Magnitude
     unmeasured: box throttled (load notwithstanding, wall spans inflated
     ~4x quiet values); claimed only as strictly-less-work.
+48. **Daylight grounding (design note, no change yet)**: full-film QA
+    (item 46) found daylight contact shadows weak while night shadows read
+    clearly. The engine uses planar projected silhouettes at alpha 0.22;
+    blob-shadow literature defaults cluster near alpha 0.38 for the
+    soft-disc form. Options: raise planar alpha, or supplement with a
+    feet blob. Either is a look change: A/B by eye after the next check,
+    re-bless regress only after visual inspection. Not changed blind.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
