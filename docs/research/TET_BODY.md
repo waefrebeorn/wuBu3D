@@ -216,11 +216,10 @@ Verified:
   self-consistent (this also caught a transposed-array bug in my first JS
   harness, not in the solver).
 
-Not claimed: raw dC_D column equality between the two implementations. My
-first JS pass disagreed by up to 0.05 there; the difference traced to the
-flat-array/layout convention between the two programs, and I am not claiming
-column-level C_D agreement on the strength of the probe. What is gated is
-the direction: the projection must reduce the constraint, and it does by
-77% in one step. The C_H column agreement is the exact match; C_D rests on
-the functional check plus the C_H exact match, since both constraints share
-the same F and the same cofactor machinery.
+Resolved (2026-12-09): the earlier 0.05 dC_D disagreement was a transpose bug in the JS cross-check, not the solver. `nedo_tet_grad.mjs` computed `DmInv*(F/C_D)` where the correct per-corner gradient is column c of `(F/C_D)*DmInv^T` (= `DmInv*(F/C_D)^T`); the missing transpose on the F factor produced the 0.05 spread. After the one-line fix the JS reproduces the C probe's dC_D columns to 0.00e+00, and the body's `grad_cols` (which feeds M by column, i.e. computes `DmInv*(F/C_D)^T`) is confirmed correct.
+
+Both constraints are now verified against numerical differentiation of the constraint itself (perturb each corner's world position, recompute C, central-difference) -- independent of any implementation:
+- dC_H: body `gc[c] = cof(Ds)[c]*det(DmInv)` matches finite-difference d(det F - gamma)/dX[c+1] to 1.1e-10 / 2.2e-10 / 1.2e-10 (corners 1/2/3); its dC_H/dDs columns are exact (0.00e+00 vs the formula).
+- dC_D: body `grad_cols` output matches finite-difference dC_D/dX[c+1] to 2.3e-10 / 1.3e-10 / 1.8e-10, and equals the columns of the documented `(F/||F||)*DmInv^T` to 0.00e+00.
+
+So the body's per-corner gradients are the exact analytic gradients of C_H and C_D -- the documented Stable Neo-Hookean constraints -- verified three ways: against the independent JS (exact), against the documented formula (exact), and against finite differences (~1e-10). The functional projection check (C_D 2.195 -> 0.497, 77% in one step) is retained as a sanity gate. The old caveat ("not claiming column-level C_D agreement") no longer applies.
