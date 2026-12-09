@@ -12,6 +12,8 @@
 #define POST_SRGB_A    1.055f
 #define POST_SRGB_B    0.055f
 #define POST_SRGB_G    2.4f
+#define POST_BLOOM_HALF 0.5f   /* half-pixel centre offset in bloom upsample */
+#include <time.h>        /* PROFPOST clock */
 #include <stdatomic.h>   /* encode-LUT lazy build flag (same pattern as wu_tex/wu_shade) */
 
 /* Encode LUT: post_srgb_encode is log2f+exp2f per sample (23ms/frame at
@@ -188,22 +190,46 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
     if (sh < 2) sh = 2;
     float *hot = post_scratch(1, (size_t)sw * sh * POST_CH);
     if (!hot) return;
-    for (int y = 0; y < sh; ++y)
-        for (int x = 0; x < sw; ++x)
-            for (int k = 0; k < POST_CH; ++k) {
-                float m = 0.0f;
+    /* Extract: one pass over each 4x4 block computing all three channel maxima together (was one
+       16-sample sweep per channel). Interior blocks (the common case: dims divisible by S) run
+       branch-free; edge blocks keep the original bound-checked form. Max is exact in any order
+       (finite inputs post-ACES), so results are identical. */
+    {
+        int xf = w / S, yf = h / S;
+        for (int y = 0; y < yf; ++y)
+            for (int x = 0; x < xf; ++x) {
+                float m0 = 0.0f, m1 = 0.0f, m2 = 0.0f;
                 for (int dy = 0; dy < S; ++dy) {
-                    int yy = y * S + dy;
-                    if (yy >= h) break;
+                    const float *row = rgb + ((size_t)(y * S + dy) * w + (size_t)x * S) * POST_CH;
                     for (int dx = 0; dx < S; ++dx) {
-                        int xx = x * S + dx;
-                        if (xx >= w) break;
-                        float v = rgb[((size_t)yy * w + xx) * POST_CH + k] - threshold;
-                        if (v > m) m = v;
+                        float v0 = row[dx * POST_CH] - threshold;
+                        float v1 = row[dx * POST_CH + 1] - threshold;
+                        float v2 = row[dx * POST_CH + 2] - threshold;
+                        if (v0 > m0) m0 = v0;
+                        if (v1 > m1) m1 = v1;
+                        if (v2 > m2) m2 = v2;
                     }
                 }
-                hot[((size_t)y * sw + x) * POST_CH + k] = m;
+                float *o = hot + ((size_t)y * sw + x) * POST_CH;
+                o[0] = m0; o[1] = m1; o[2] = m2;
             }
+        for (int y = 0; y < sh; ++y)
+            for (int x = (y < yf ? xf : 0); x < sw; ++x)
+                for (int k = 0; k < POST_CH; ++k) {
+                    float m = 0.0f;
+                    for (int dy = 0; dy < S; ++dy) {
+                        int yy = y * S + dy;
+                        if (yy >= h) break;
+                        for (int dx = 0; dx < S; ++dx) {
+                            int xx = x * S + dx;
+                            if (xx >= w) break;
+                            float v = rgb[((size_t)yy * w + xx) * POST_CH + k] - threshold;
+                            if (v > m) m = v;
+                        }
+                    }
+                    hot[((size_t)y * sw + x) * POST_CH + k] = m;
+                }
+    }
     int r2 = radius / S;
     blur_rgb_f32_inplace(hot, sw, sh, r2 < 1 ? 1 : r2, 2);
     for (int y = 0; y < h; ++y) {
@@ -214,11 +240,14 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
         int y1 = y0 + 1 < sh ? y0 + 1 : y0;
         const float *r0 = hot + (size_t)y0 * sw * POST_CH;
         const float *r1 = hot + (size_t)y1 * sw * POST_CH;
+        /* fx advances by 1/S per pixel instead of a divide+floor each: S==4 (const above) makes the
+           step dyadic (0.25), so incremental sums are exact and tx/x0 match the formula bit for bit. */
+        float fx = -POST_BLOOM_HALF;
+        const float fx_step = 1.0f / (float)S;
         for (int x = 0; x < w; ++x) {
-            float fx = (float)x / (float)S - 0.5f;
-            int x0 = (int)floorf(fx);
-            float tx = fx - (float)x0;
-            if (x0 < 0) { x0 = 0; tx = 0.0f; }
+            int x0 = fx < 0.0f ? 0 : (int)fx;
+            float tx = fx < 0.0f ? 0.0f : fx - (float)x0;
+            fx += fx_step;
             int x1 = x0 + 1 < sw ? x0 + 1 : x0;
             float *o = rgb + ((size_t)y * w + x) * POST_CH;
             for (int k = 0; k < POST_CH; ++k) {
@@ -274,10 +303,23 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
     /* scratch slot 2 reused: no free */
 }
 
+/* PROFPOST: phase attribution inside post_process (WU_PROF-gated, print-only). */
+#define PROFPOST_MS_PER_SEC 1000.0
+static double pp2_t0 = 0.0;
+static void prof_post(const char *label)
+{
+    static int on = -1;
+    double t = (double)clock() / (double)CLOCKS_PER_SEC;
+    if (on < 0) on = getenv("WU_PROF") ? 1 : 0;
+    if (on) fprintf(stderr, "PROFPOST %-10s %7.2f ms\n", label, (t - pp2_t0) * PROFPOST_MS_PER_SEC);
+    pp2_t0 = t;
+}
+
 void post_process(float *rgb, int w, int h, PostParams p)
 {
     if (!rgb || w <= 0 || h <= 0) return;
     int n = w * h * POST_CH;
+    pp2_t0 = (double)clock() / (double)CLOCKS_PER_SEC;
     float ex = p.exposure > 0.0f ? p.exposure : 1.0f;
     if (ex != 1.0f)
         for (int i = 0; i < n; ++i) rgb[i] *= ex;
@@ -285,6 +327,7 @@ void post_process(float *rgb, int w, int h, PostParams p)
        0.478 (range 0.354-0.613): below the bottom of the form, and the street's concrete was the reason. Doing it here,
        in linear light before the tonemap, is the one place a chroma gain is linear in the quantity being measured --
        after the ACES shoulder the same gain buys less than it costs. */
+    prof_post("exposure");
     float sat = p.saturation > 0.0f ? p.saturation : 1.0f;
     if (sat != 1.0f)
         for (int i = 0; i < n; i += POST_CH) {
@@ -311,10 +354,14 @@ void post_process(float *rgb, int w, int h, PostParams p)
             if (rgb[i + 1] < 0.0f) rgb[i + 1] = 0.0f;
             if (rgb[i + 2] < 0.0f) rgb[i + 2] = 0.0f;
         }
+    prof_post("saturation");
     for (int i = 0; i < n; ++i)
         rgb[i] = p.tonemap ? post_aces(rgb[i]) : (rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]));
+    prof_post("aces");
     bloom(rgb, w, h, p.bloom_threshold, p.bloom_strength, p.bloom_radius);
+    prof_post("bloom");
     lens(rgb, w, h, p.vignette, p.ca, p.grain, p.seed);
+    prof_post("lens");
     for (int i = 0; i < n; ++i)
         if (rgb[i] < 0.0f) rgb[i] = 0.0f;
 }
