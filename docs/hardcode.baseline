@@ -1,6 +1,7 @@
 # Unnamed-number counts per file (tools/hardcode_scan.c, fixed scanner). The gate fails if any count
 # CHANGES in either direction: growth is new hardcoding, shrinkage means re-bless this file deliberately.
 # Files not listed must scan at zero. Zero entries lock files that have been fully named.
+# Re-blessed 2026-12-09 (sets): film_sets +2 (PROFBS room/sign checkpoints; attribution for the set-fill item below)
 # Re-blessed 2026-12-08: cloth_3 30->71 (NeDO test staging), render_18 16->17 (alpha light), shadowmap_24 77->76 (ink depth config)
 # Re-blessed 2026-12-09: cartoon/framerate session -- cartoon +1 (hold_time epsilon), cut +1 (hold_time routing),
 #   post +1 (scratch slots), shade 36->27 + shadow_sample 14 (TU split moved the numbers), shadow +1 (cache key mix;
@@ -169,7 +170,7 @@ tools/film_light.c 256
 tools/film_monitor.c 241
 tools/film_opts.c 7
 tools/film_post.c 95
-tools/film_sets.c 320
+tools/film_sets.c 322
 tools/film_sets_woods.c 126
 tools/film_shadow.c 18
 tools/film_sheet.c 87

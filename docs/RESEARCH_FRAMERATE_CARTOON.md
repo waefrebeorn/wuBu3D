@@ -289,6 +289,30 @@ Next from this research, in order: persistent tile thread pool
     texture binds?) — a cache keyed like the shadow cache only after the
     expensive ingredient is named. Camera-relative floor strips also bound
     what is cacheable: on twos the eye is static per drawing, not per frame.
+    ANSWERED: finer PROFBS (kept in film_sets: ground/room/sign+woods+class/
+    street) + temporary PROFST/PROFCT checkpoints (removed after use) put
+    the 135ms in film_street_city: dress 36ms, road+walk 35ms, towers+ends
+    22ms, rest ~14ms. All immediate tex_quad/box_quads into the G-buffer --
+    construction is trivial arithmetic; the cost is raster FILL + per-pixel
+    texture sampling of background coverage. No retained-geometry cache can
+    recover fill, and the camera drifts per frame so no G-buffer reuse is
+    valid either. The existing held-frame reuse is the correct lever and
+    already skips all of it on twos. Closed: no set cache to build.
+28. **Video-codec data compression (McNabb PTSD-CV, user-sent X link
+    2130556509377695892)**: cloth XYZ+normals and pre-rendered RTX GI encoded
+    as dual 12-bit MP4 streams, GPU-decoded (NVDEC) to a 98K-tri animated
+    mesh at 60fps -- 500KB total, 43.7x, cloth RMSE 1.98mm, GI 37.4dB.
+    Family: VAT (Houdini Labs), geom caches (Cryo .cax/Alembic), geometry
+    images (Gu et al. SIGGRAPH'02); the novel part is using lossy video
+    codecs + hardware decode as the transport, and shipping baked GI as a
+    second stream. wuBu fit, honestly: the win depends on free GPU decode,
+    which contradicts the CPU-only/libm+libc identity for the CORE -- but
+    as an EXPORT format it fits perfectly (wuBu already writes every frame
+    as y4m; an exporter writing XYZ/normal/GI passes as 10/12-bit video is
+    an add-on, no core change). Internally, a VAT-style cloth cache would
+    trade today's catch-up-from-t=0 re-sim for storage; re-sim is cheap and
+    deterministic here, so no internal win. Verdict: sequestered as the
+    export-format reference; revisit if a GPU-viewer export is ever wanted.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

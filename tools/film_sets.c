@@ -471,6 +471,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             }
         }
     }
+    if (prof_bs) { bs_t1 = bs_now(); fprintf(stderr, "PROFBS room %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
     if (shot->set == WU_SET_SIGN) {
         /* CENTRED ON THE MARK, NOT ON THE WALL. The board used to run x -2.3..1.1 while the actor's marks sit at
            0.0..0.5, so every camera aimed at him put the sign's left third outside the frame -- measured on the
@@ -492,12 +493,13 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         film_classroom_build(f, cam, shot, s, local, dur, glow_gain, extra, extra_pos, night);
     }
 
+    if (prof_bs) { bs_t1 = bs_now(); fprintf(stderr, "PROFBS sign+woods+class %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
 #ifndef WU_NO_STREET_LANE
     /* WU_SET_RAIL, WU_SET_CITY and WU_SET_WORKSHOP live in tools/film_street.c. The per-shot switches were
        already set by the host; this is the one call that used to be three hundred lines. */
     if (!getenv("WU_NO_SET"))   /* elimination switch: is that patch the street set at all? */
         film_street_draw(f, cam, shot, s, local, dur, extra, extra_pos);
-    if (prof_bs) { bs_t1 = bs_now(); fprintf(stderr, "PROFBS rest+street %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
+    if (prof_bs) { bs_t1 = bs_now(); fprintf(stderr, "PROFBS street %6.1f ms\n", 1000.0 * (bs_t1 - bs_t0)); bs_t0 = bs_t1; }
 #endif
 
     if (shot->set == WU_SET_BOXES) {
