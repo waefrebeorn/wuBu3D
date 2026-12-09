@@ -550,6 +550,10 @@ Next from this research, in order: persistent tile thread pool
     breaks every baseline for interop we do not currently use. Revisit
     only if EXR interchange with external compositing becomes a goal;
     then linear EXR output is the first step, not a G-buffer rewrite.
+59. **Third full check green**: make check on the item-57 tree (shadow
+    scratch/spans, glow/ink spans, spec hoist): CHECK_RC:0, 69 PASS.
+    The span family (items 42, 51, 56, 57) is verified end-to-end
+    byte-identical, not just by targeted gates.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
