@@ -358,9 +358,19 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
        (52,56,68) -- measured 18 -> 52 in the suite): rasterise the silhouette
        into a mask, then scale the existing pixels down. A shadow darkens what
        is under it, whatever the floor. */
-    unsigned char *mask = (unsigned char *)calloc((size_t)f->w * (size_t)f->h, 1);
-    if (!mask) return -1;
+    /* Thread-local grow-only mask scratch (was calloc+free of the whole frame, twice per frame). */
+    static _Thread_local unsigned char *s_mask;
+    static _Thread_local size_t s_mask_cap;
+    if ((size_t)f->w * (size_t)f->h > s_mask_cap) {
+        unsigned char *nm = (unsigned char *)realloc(s_mask, (size_t)f->w * (size_t)f->h);
+        if (!nm) return -1;
+        s_mask = nm;
+        s_mask_cap = (size_t)f->w * (size_t)f->h;
+    }
+    unsigned char *mask = s_mask;
+    memset(mask, 0, (size_t)f->w * (size_t)f->h);
     int drawn = 0;
+    int bx0 = f->w, by0 = band_y1(f), bx1 = -1, by1 = -1;   /* union of drawn quads, for the multiply loop below */
     for (int i = 0; i < m->n; ++i) {
         V3 p[4];
         for (int k = 0; k < 4; ++k) {
@@ -397,6 +407,10 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
             if (x1 > f->w - 1) x1 = f->w - 1;
             if (y1 > band_y1(f) - 1) y1 = band_y1(f) - 1;
             if (y0 > y1 || x0 > x1) continue;
+            if (x0 < bx0) bx0 = x0;
+            if (x1 > bx1) bx1 = x1;
+            if (y0 < by0) by0 = y0;
+            if (y1 > by1) by1 = y1;
             float inv = 1.0f / area;
             for (int yy = y0; yy <= y1; ++yy)
                 for (int xx = x0; xx <= x1; ++xx) {
@@ -409,12 +423,12 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
         }
         drawn++;
     }
-    {
+    if (bx1 >= 0) {
         const float keep = 1.0f - SHADOW_DARKEN * d;
         const float rnd = SHADOW_ROUND;
-        const int y_lo = band_y0(f), y_hi = band_y1(f);
+        const int y_lo = by0, y_hi = by1 + 1;
         for (int yy = y_lo; yy < y_hi; ++yy)
-            for (int xx = 0; xx < f->w; ++xx) {
+            for (int xx = bx0; xx <= bx1; ++xx) {
                 size_t i = (size_t)yy * (size_t)f->w + (size_t)xx;
                 if (!mask[i]) continue;
                 /* FLOOR ONLY: the projected pool assumes flat ground under the actor; where the
@@ -427,6 +441,6 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
                 f->rgb[i * 3 + 2] = (uint8_t)(f->rgb[i * 3 + 2] * keep + rnd);
             }
     }
-    free(mask);
+    /* mask scratch reused: no free (bottom bracket is the bx1>=0 block above) */
     return drawn;
 }

@@ -496,6 +496,12 @@ Next from this research, in order: persistent tile thread pool
     rounding and could flip edge pixels (crawl at grazing angles). The
     ~10 ms theoretical saving is not worth non-byte-identical output here.
     Same family as item 43; revisit only with a visual-rebless appetite.
+51. **shadow_planar scratch + bbox multiply**: the per-call full-frame
+    calloc/free mask (twice per frame) became thread-local grow-only
+    scratch, and the darken loop -- which scanned the whole frame checking
+    mask bytes -- now runs only over the union bbox of drawn quads
+    (identical writes: outside the bbox the mask is zero). Overlay span
+    6.8 -> 5.8 ms min; suite/regress/det/street/hardcode/size PASS.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
