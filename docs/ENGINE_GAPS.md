@@ -22,7 +22,7 @@ repository, with the command that produced the number where one exists.
 | shadows | all | shadow maps with cascades, or ray-traced | **done.** one shadow map with 3x3 PCF, normal-offset sampling and an adaptive LFU arena cache (`wu_shadow`), plus planar projected contact shadows. No cascades |
 | ambient occlusion | UE/Unity/Houdini | SSAO or baked AO | **partial.** ground-contact AO cones baked into the cast mesh + hemispheric ambient in shade; no screen-space AO |
 | volumetrics | UE, Cycles, Houdini 21 ("sparse GPU Pyro FX solver", reaction-diffusion, [source](https://www.sidefx.com/products/whats-new-in-h21/)) | participating media, god rays, fire and smoke | **partial.** depth fog inline in the shader; no participating media |
-| particles / VFX | UE Niagara, Unity VFX Graph, Houdini | GPU particle systems with curves, collisions, sprites | **partial.** CPU point particles (`wu_particles`: gravity, drag, splat), dust wired into film finish. No sprites, curves, or collisions |
+| particles / VFX | UE Niagara, Unity VFX Graph, Houdini | GPU particle systems with curves, collisions, sprites | **partial.** CPU particles (`wu_particles`: emitters, gravity/drag, colour ramps, sized disc splats with subpixel coverage; lit/additive modes), dust wired into film finish. Discs are hard-edged (no soft falloff), no textured/rotated sprites, curves, or collisions |
 | cloth / soft body | Houdini Vellum, Blender, UE Chaos | position-based dynamics | **partial.** PBD cloth (`wu_cloth`), ground + self collision, gated and deterministic. No body collision (see item 32 design note) |
 | hair / groom | all films pipelines | strand or card hair | **none.** hair is four boxes |
 | retargeting | Houdini KineFX, UE | map a captured performance onto another skeleton ([Houdini 21 "Autorig Builder", motion mixer](https://www.sidefx.com/products/whats-new-in-h21/)) | **none.** poses only apply to our own joint names |
@@ -38,7 +38,7 @@ repository, with the command that produced the number where one exists.
 
 1. **Colour management.** ACES-fit tonemap + exact sRGB LUT ship in post; what remains is the
    scene-linear/OCIO workflow Blender 5 has. Honest remaining gap, shrinking.
-2. **Particles.** Points + dust exist; sprites/curves/collisions do not. Still the thinnest VFX area.
+2. **Particles.** Sized-disc splats + dust exist; soft/textured sprites, curves and collisions do not. Still the thinnest VFX area.
 3. **Motion blur in the toon pipeline.** film_cut accumulates subframes; toon films do not, so a fast
    pan in a toon film still strobes.
 4. **Cloth on bodies / hair** — cloth exists but collides only with ground and itself; hair is boxes.

@@ -563,6 +563,13 @@ Next from this research, in order: persistent tile thread pool
     via exr_read (720x1280, meanR 0.289, Z coverage identical on the pair).
     Default path unchanged (no env -> no alloc, no writes); suite/
     regress/det/size/hardcode PASS; film_lua still links.
+61. **Particle sprites already exist (cell correction)**: ps_splat draws
+    sized discs (radius from size x focal / z, subpixel coverage scaling,
+    optional frame-lit and additive modes) -- not points. The ENGINE_GAPS
+    particle cell (item 53) overstated this as "no sprites"; corrected to
+    hard-edged discs. Remaining delta is soft-edge falloff / textured
+    sprites, deferred: film use is dust at 1-3 px radii where a hard edge
+    is invisible; fire/smoke-scale content would justify the work.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
