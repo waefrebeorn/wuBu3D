@@ -448,6 +448,15 @@ Next from this research, in order: persistent tile thread pool
     bench timing asserts remain flaky under box contention (one 88 ms
     spike failed) while pixel identity is exact. A full-film twobit render
     was launched as long-run integration evidence.
+45. **Band-parallel tex draws: design confirmed, deferred on measurement**:
+    literature (scene-band rasterizers) matches the plan: disjoint Y bands,
+    every worker draws every primitive clipped to its band, per-pixel draw
+    order preserved, strict-less depth ties resolve identically. tex_tri
+    already clamps to band_y0/band_y1 -- the seam exists. Deferred because
+    this box (~1 effective core) cannot measure the gain (item 19
+    doctrine); implement when a multicore measurement machine exists.
+    Preconditions noted: mipcache lazy-build must become atomic/oneshot,
+    and set draws need a collected job list instead of immediate emission.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
