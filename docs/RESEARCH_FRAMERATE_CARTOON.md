@@ -337,6 +337,24 @@ Next from this research, in order: persistent tile thread pool
     slot, depths byte-identical to cache-off builds in every phase. Suite 649,
     regress/det/size/hardcode PASS. Policy never changes pixels (pure
     memoization); WU_SHADOW_CACHE=0 still disables.
+32. **SDF body collision for cloth (user-sent NodeAI post)**: constrain cloth
+    particles to the OUTSIDE of a signed-distance field measured from the real
+    body mesh (thigh-to-sock), instead of capsule colliders + spring pushback
+    (which tunnels on fast kicks/sitting). Claims: ankle-length skirt survives
+    a 95-degree high kick, UE5 60fps at 0.05ms GPU; zero-gap (hand pinched to
+    thigh) handled by denting flesh a few mm + easing the arm away. Literature
+    confirms the family: Bolt (single union SDF, winding-number inside/outside,
+    gradient pushes), shallow per-bone SDFs for kinematic bodies, Bridson
+    push-out along the travelled path. wuBu fit: cloth_step is a PBD solver
+    whose per-iteration projection loop already does ground-plane truncation --
+    an SDF push-out pass (query, if inside push along gradient to surface+
+    margin) slots in identically. Body SDF source: posed cast mesh changes per
+    drawing, so either a per-drawing banded grid SDF (voxelize posed mesh near
+    surface only) or per-bone bind-pose SDFs blended by skin weights (Obi's
+    route); closest-triangle queries are the brute fallback for small sheets.
+    No current film needs cloth-on-body (banner cloth is free-hanging), so this
+    is sequestered as the design for skirt/cape work, not built. The zero-gap
+    flesh-dent half does not transfer: wuBu casts are kinematic/pose-driven.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

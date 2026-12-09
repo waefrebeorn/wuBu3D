@@ -2,8 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_frame.h"
 
-/* Frame constants (values unchanged). */
-#define FR_CH        3 /* RGB channels per pixel (stride of every colour buffer) */
+/* Frame constants (values unchanged). FR_CH lives in wu_frame.h now (the ramp_6_b test needs it). */
 #define FR_MAX_BYTES ((size_t)512 * 1024 * 1024) /* allocation ceiling, 512 MB */
 #include <stdio.h>
 #include <string.h>

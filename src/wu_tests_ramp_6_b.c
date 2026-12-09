@@ -1,6 +1,7 @@
 /* wu_tests_ramp_6_b — the tail of wu_test_ramp_6, moved out because the unit had grown past the ceiling the doctrine sets for a test function.
    Cut at a top-level block boundary, in call order, so the suite's output is unchanged. Called by its parent unit. */
 #include "wu_tests.h"
+#include "wu_frame.h"   /* FR_CH for the alb sentinel fill below */
 
 #define T6_ALB_SENTINEL 0xA5
 

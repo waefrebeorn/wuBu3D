@@ -10,6 +10,8 @@
 #include "wu_camera.h"
 #include "wu_shadow_map.h"
 
+#define FR_CH 3 /* RGB channels per pixel (stride of every colour buffer) */
+
 
 /* the tag is named so other headers can forward-declare `struct Frame` instead of including this one — the reason
    wu_light.h does not drag the whole frame contract into every caller that only wants a rig */
