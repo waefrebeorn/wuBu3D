@@ -138,7 +138,7 @@ $(OBJSH):
 .PHONY: shadowctl
 shadowctl: wu3d_shadow0
 wu3d_shadow0: $(SHOBJS)
-	$(CC) $(CFLAGS) -DWU_SHADOW_EARLY=0 -o $@ $(SHOBJS) -lm -lpthread
+	$(CC) $(CFLAGS) -DWU_SHADOW_EARLY=0 -o $@ $(SHOBJS) $(WWW_SRC) -lm -lpthread
 
 # vecctl: the item-14 negative control. Same sources with WU_SHADOW_VEC=0 — the 3x3 block walks the nine scalar
 # taps, the vector path is never entered — in its own object directory, so the shipped objects are untouched. The
@@ -153,7 +153,7 @@ $(OBJV):
 .PHONY: vecctl
 vecctl: wu3d_vec0
 wu3d_vec0: $(VOBJS)
-	$(CC) $(CFLAGS) -DWU_SHADOW_VEC=0 -o $@ $(VOBJS) -lm -lpthread
+	$(CC) $(CFLAGS) -DWU_SHADOW_VEC=0 -o $@ $(VOBJS) $(WWW_SRC) -lm -lpthread
 
 # aoctl: the item-15 negative control. WU_AO_NO_NORMAL orients the hemisphere by the VIEW direction instead of the
 # surface normal — the mistake a screen-space estimate makes when it has a depth buffer and no normals. On an open
@@ -169,7 +169,7 @@ $(OBJA):
 .PHONY: aoctl
 aoctl: wu3d_ao0
 wu3d_ao0: $(AOBJS)
-	$(CC) $(CFLAGS) -DWU_AO_NO_NORMAL -o $@ $(AOBJS) -lm -lpthread
+	$(CC) $(CFLAGS) -DWU_AO_NO_NORMAL -o $@ $(AOBJS) $(WWW_SRC) -lm -lpthread
 
 # skyctl: the item-16 negative control. WU_SKY_NO_RAY makes sky_ray() return the camera's forward direction for every
 # pixel — the sky as a flat plate of clear colour, which is exactly what the engine had. The pure-function tests (the

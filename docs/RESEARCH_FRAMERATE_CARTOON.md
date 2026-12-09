@@ -273,6 +273,12 @@ Next from this research, in order: persistent tile thread pool
     (shade_pixel's WU_SHADOW_EARLY call now extern shadow_at_n_core), stage
     sanitise block -> tools/toon_stage_sanitize.c (+mini-header, TOONSRC).
     size_gate PASS (largest exactly 600); suite/regress/det byte-identical.
+25. **Negative-control link rules were broken pre-session**: wu3d_shadow0/
+    vec0/ao0 link lines omitted $(WWW_SRC) after wb_atmos refs entered
+    wu_film_render (identical rule at 8189df0). Fixed all three (shadowab
+    already had it). Controls verified semantically: shadow0 fails only
+    its 2 sampler-count checks (647 pass), vec0 only its 3 path-count
+    checks (646 pass) — the split sampler respects -D flips across TUs.
 19. **SIMD across pixels: evaluated, deferred with reason** (research:
     SSE/AVX lighting studies show 2-4x only with SoA data layout across
     lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer
