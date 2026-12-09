@@ -14,6 +14,7 @@
 #define SHADOW_DARKEN 0.85f   /* silhouette mask scales pixels by (1 - FULL*darkness) */
 #define SHADOW_ROUND 0.5f     /* darken-loop rounding */
 #define SHADOW_MASK_EPS 0.001f /* barycentric edge tolerance for the mask fill */
+#define SHADOW_SPAN_INF 1e30   /* per-row span sentinel (planar mask fill) */
 #include <string.h>
 
 
@@ -412,14 +413,37 @@ int shadow_planar(Frame *f, Cam *cam, const Mesh *m, M4 xf, V3 light_dir, float 
             if (y0 < by0) by0 = y0;
             if (y1 > by1) by1 = y1;
             float inv = 1.0f / area;
-            for (int yy = y0; yy <= y1; ++yy)
-                for (int xx = x0; xx <= x1; ++xx) {
-                    float px = (float)xx + 0.5f, py = (float)yy + 0.5f;
-                    float w0 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) * inv;
-                    float w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv;
-                    float w2 = ((ax - px) * (by - py) - (bx - px) * (ay - py)) * inv;
+            for (int yy = y0; yy <= y1; ++yy) {
+                /* Per-row span restriction (same argument as tex_tri, item 42): the row's true
+                   interval from edge intersections in double, widened 1px, is a superset of every
+                   pixel whose barycentric weights could pass -- identical mask writes. */
+                double py = (double)yy + 0.5, lo = SHADOW_SPAN_INF, hi = -SHADOW_SPAN_INF;
+                const double exx[3] = { ax, bx, cx }, eyy[3] = { ay, by, cy };
+                int nv = (int)(sizeof(exx) / sizeof(exx[0]));
+                for (int e = 0; e < nv; ++e) {
+                    double X0 = exx[e], Y0 = eyy[e], X1 = exx[(e + 1) % nv], Y1 = eyy[(e + 1) % nv];
+                    if (Y0 == Y1) continue;
+                    double tt = (py - Y0) / (Y1 - Y0);
+                    if (tt < 0.0 || tt > 1.0) continue;
+                    double xi = X0 + tt * (X1 - X0);
+                    if (xi < lo) lo = xi;
+                    if (xi > hi) hi = xi;
+                }
+                if (lo > hi) continue;
+                /* The mask test tolerates -SHADOW_MASK_EPS of barycentric area outside each edge, i.e.
+                   ~eps x altitude pixels: the 1px widening must grow with triangle size to stay a superset. */
+                int marg = 1 + (int)(SHADOW_MASK_EPS * (double)((x1 - x0) > (y1 - y0) ? (x1 - x0) : (y1 - y0)));
+                int sx0 = (int)floor(lo) - marg, sx1 = (int)ceil(hi) + marg;
+                if (sx0 < x0) sx0 = x0;
+                if (sx1 > x1) sx1 = x1;
+                for (int xx = sx0; xx <= sx1; ++xx) {
+                    float px = (float)xx + 0.5f, pyf = (float)yy + 0.5f;
+                    float w0 = ((bx - px) * (cy - pyf) - (cx - px) * (by - pyf)) * inv;
+                    float w1 = ((cx - px) * (ay - pyf) - (ax - px) * (cy - pyf)) * inv;
+                    float w2 = ((ax - px) * (by - pyf) - (bx - px) * (ay - pyf)) * inv;
                     if (w0 >= -SHADOW_MASK_EPS && w1 >= -SHADOW_MASK_EPS && w2 >= -SHADOW_MASK_EPS) mask[yy * f->w + xx] = 1;
                 }
+            }
         }
         drawn++;
     }

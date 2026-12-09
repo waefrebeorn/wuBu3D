@@ -522,6 +522,20 @@ Next from this research, in order: persistent tile thread pool
     accumulation in film_cut_setup) renders 4 frames RC0 on the current
     tree. The second pipeline had not been exercised this session;
     no bit-rot found. (Binary removed after the check.)
+55. **Toon motion blur: accumulation rejected for the toon pipeline**:
+    film_cut's shutter accumulation (item 54) blurs everything uniformly
+    and costs 4-10x per frame; on twos it also fights the exposure design
+    (a held pair would need per-frame accumulation, breaking buffer reuse,
+    and the solver probe renders single poses). Literature agrees:
+    cartoons use designed smears -- directional, one frame, shot on ones
+    even in twos shows (SMEAR, HAL 04576817). A toon smear rig (velocity-
+    stretched cast along trajectory) is a future capability, not a quick
+    port. film_cut accumulation remains the tool for non-toon content.
+56. **shadow_planar mask spans**: the projected-silhouette fill got the
+    same per-row span restriction as tex_tri (item 42), with the margin
+    widened by eps x triangle size because the mask test tolerates
+    -0.001 barycentric area outside each edge. Overlay 5.8 -> 5.4 ms min;
+    suite/regress/det/street/hardcode/size PASS byte-identical.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
