@@ -236,6 +236,39 @@ static float anton_cov(const unsigned char *a, float sx, float sy)
     return v * (1.0f / 255.0f);
 }
 
+
+/* Coverage cache: anton_cov is a bilinear atlas sample per output pixel, recomputed for every
+   glyph of every frame -- and the outline pass draws each glyph (2*thick+1)^2 times. A glyph's
+   scaled coverage depends only on (glyph, scale), so cache the bitmap and reuse the identical
+   floats. 128-slot FIFO ring bounds memory (~10KB/slot at caption sizes); a caption repeats for
+   many frames at one scale, so hit rates are high where it matters. Main-thread text only. */
+#define TEXT_GLYPH_CACHE_N 128
+typedef struct { int g; unsigned scale_bits; int dw, dh; float *cov; } TextGlyphSlot;
+static TextGlyphSlot g_glyph_cache[TEXT_GLYPH_CACHE_N];
+static int g_glyph_cache_next;
+static const float *anton_glyph_cov(int g, float scale, int dw, int dh, const unsigned char *a)
+{
+    unsigned bits;
+    memcpy(&bits, &scale, sizeof bits);
+    for (int i = 0; i < TEXT_GLYPH_CACHE_N; ++i) {
+        TextGlyphSlot *s = &g_glyph_cache[i];
+        if (s->cov && s->g == g && s->scale_bits == bits) return s->cov;
+    }
+    TextGlyphSlot *s = &g_glyph_cache[g_glyph_cache_next];
+    g_glyph_cache_next = (g_glyph_cache_next + 1) % TEXT_GLYPH_CACHE_N;
+    float *cov = (float *)realloc(s->cov, (size_t)dw * (size_t)dh * sizeof(float));
+    if (!cov) return NULL;
+    for (int yy = 0; yy < dh; ++yy) {
+        float sy = (float)wu_anton_y[g] + ((float)yy + 0.5f) / scale;
+        for (int xx = 0; xx < dw; ++xx) {
+            float sx = (float)wu_anton_x[g] + ((float)xx + 0.5f) / scale;
+            cov[yy * dw + xx] = anton_cov(a, sx, sy);
+        }
+    }
+    s->g = g; s->scale_bits = bits; s->dw = dw; s->dh = dh; s->cov = cov;
+    return cov;
+}
+
 static int anton_ink(TextTarget *t, const char *s, int x0, int y_base, float scale,
                      const uint8_t col[3], int ox, int oy)
 {
@@ -255,15 +288,19 @@ static int anton_ink(TextTarget *t, const char *s, int x0, int y_base, float sca
                Using the atlas row as a bearing put every glyph 256px below the frame and drew nothing. */
             int px0 = pen + ox + (int)((float)wu_anton_bx[g] * scale);
             int py0 = y_base + oy + (int)((float)wu_anton_by[g] * scale);
+            const float *gc = anton_glyph_cov(g, scale, dw, dh, a);
             for (int yy = 0; yy < dh; ++yy) {
                 int fy = py0 + yy;
                 if (fy < 0 || fy >= t->h) continue;
-                float sy = (float)wu_anton_y[g] + ((float)yy + 0.5f) / scale;
                 for (int xx = 0; xx < dw; ++xx) {
                     int fx2 = px0 + xx;
                     if (fx2 < 0 || fx2 >= t->w) continue;
-                    float sx = (float)wu_anton_x[g] + ((float)xx + 0.5f) / scale;
-                    float cov = anton_cov(a, sx, sy);
+                    float cov = gc ? gc[yy * dw + xx] : 0.0f;
+                    if (!gc) {   /* cache alloc failed: exact per-pixel path */
+                        float sx = (float)wu_anton_x[g] + ((float)xx + 0.5f) / scale;
+                        float sy = (float)wu_anton_y[g] + ((float)yy + 0.5f) / scale;
+                        cov = anton_cov(a, sx, sy);
+                    }
                     if (cov <= 0.004f) continue;
                     uint8_t *p = t->px + ((size_t)fy * t->w + fx2) * TEXT_CH;
                     for (int k = 0; k < 3; ++k)

@@ -405,6 +405,12 @@ Next from this research, in order: persistent tile thread pool
     value; a 256-entry float LUT built per call (identical expressions)
     replaces per-sample div/mul chains. Grade 8.9 -> 4.4 ms. Suite/regress/
     det/hardcode PASS.
+39. **Caption glyph coverage cache**: overlay ablation (min wall) priced
+    captions at ~11ms/frame -- anton_ink recomputed bilinear atlas coverage
+    per glyph pixel per frame, times (2*thick+1)^2 outline passes.
+    (glyph,scale) coverage bitmaps now cached in a 128-slot FIFO ring inside
+    anton_ink (identical cov floats; exact fallback on alloc failure).
+    Overlay 14.4 -> 6.8 ms min; suite/regress/det PASS (byte-identical).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
