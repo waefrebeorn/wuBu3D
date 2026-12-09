@@ -485,6 +485,10 @@ Next from this research, in order: persistent tile thread pool
     gap. The earlier "weak daylight shadows" was a tile-downsampling
     artifact. Raising planar alpha 0.22 -> 0.38 would stack on the AO cones
     toward the documented luma-0 "hole" failure. NO CHANGE.
+49. **Max-resolution verification**: 2160x3840 single frame (frame 100) on
+    the current tree: RC0, 24.9 MB y4m frame, 4.03 s wall under throttle
+    (9x the pixels of 720x1280). Note --w/--h are space-separated tokens;
+    the --w=2160 form is silently ignored (parsed as unknown and skipped).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
