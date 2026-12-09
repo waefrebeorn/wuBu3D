@@ -688,6 +688,27 @@ Next from this research, in order: persistent tile thread pool
     threshold as a named constant. Trigger: first asset that needs
     cutout (hair-card revisit or foliage style shift) -- current voxel
     foliage/hair are deliberate style, so no build today.
+76. **Motion vectors researched, trigger-gated with the smear rig**:
+    camera-only reprojection (unproject zb through current cam, project
+    through previous cam) is exact for static geometry and cheap here
+    (Cam is eye/fwd/right/up + f). Object motion needs a velocity buffer:
+    re-rasterize cast poses at t and t-dt -- the item-62 pre-roll proves
+    pose-only replay at t-dt works. Consumers decide: TAA is unneeded
+    (FXAA + SSAA shipped, and TAA fights on-twos held frames), post
+    motion blur rejected for toon (item 55), the smear rig
+    (item 66) wants vertex velocity directly. Build the velocity buffer
+    when the smear rig builds; a camera-only pass alone serves no
+    pending decision.
+77. **Bug found: `lr.sky` uninitialized in film_cut.c (stage_gate flake,
+    root-caused)**. `FilmLightReq.sky` was added for amb_from_sky; the toon
+    driver sets it (toon_camera.c:550) but film_cut.c never assigned it, so
+    `film_light_build` dereferenced stack garbage -- film_lua frames flipped
+    between two grades ~50/50 run to run (det_gate's zero-vs-pattern builds
+    never saw it: toon path clean). Bisected by `-ftrivial-auto-var-init=zero`
+    per TU (culprit = film_cut.c), fixed with `lr.sky = &sh.sky` (zero sky =
+    amb_from_sky 0 = legacy path exactly). Verified: 8/8 identical renders,
+    stage_gate PASS, suite/regress/det PASS. Pre-existing latent bug, not a
+    regression from this session's work.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

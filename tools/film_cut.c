@@ -317,6 +317,9 @@ int main(int argc, char **argv)
         lr.key[0] = kc[0]; lr.key[1] = kc[1]; lr.key[2] = kc[2];
         lr.fill[0] = fc[0]; lr.fill[1] = fc[1]; lr.fill[2] = fc[2];
         lr.rim[0] = rc[0]; lr.rim[1] = rc[1]; lr.rim[2] = rc[2];
+        lr.sky = &sh.sky;   /* amb_from_sky lives on the shot; was never assigned here, so film_light_build
+                               dereferenced stack garbage -- the film_lua frame flipped between two grades
+                               run to run (stage_gate flake). NULL/zero-sky = the legacy path exactly. */
         rig_free(rig);
         rig = film_light_build(&f, &cam, &lr);
         rig_apply(rig, &f);
