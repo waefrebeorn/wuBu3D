@@ -457,6 +457,13 @@ Next from this research, in order: persistent tile thread pool
     doctrine); implement when a multicore measurement machine exists.
     Preconditions noted: mipcache lazy-build must become atomic/oneshot,
     and set draws need a collected job list instead of immediate emission.
+46. **Full-film integration render**: twobit complete, 741 frames (366
+    held on twos), audio written, RC0, 526 s wall under box throttle.
+    Frames 300/520/700/738 inspected as images: grounded with contact
+    shadows (clear at night; weak in flat daylight -- known planar-shadow
+    look, not a regression), no broken/smeared/corrupt geometry, captions
+    legible per word, day-to-night cut and final fade read intentional.
+    Render deleted after inspection (2.0 GB y4m).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
