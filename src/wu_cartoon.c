@@ -48,7 +48,11 @@ float ease(float t, int kind)
 float hold_time(float t, float fps, int hold)
 {
     if (hold <= 1) return t;
-    float frame = t * fps;
+    /* The 1e-4-of-a-frame epsilon is not cosmetic (same rationale as
+       cut_frame): a tick that should land exactly on frame 2 computes
+       1.9999999 in float and would quantize to frame 0. Far below one
+       sample, far above float error at these magnitudes. */
+    float frame = t * fps + 1e-4f;
     float q = floorf(frame / (float)hold) * (float)hold;
     return q / fps;
 }

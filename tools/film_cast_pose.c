@@ -237,7 +237,17 @@ void cast_apply_pose(FilmCast *c)
        every slot, and squash/neck read+write the same buffer */
     float *out = c->outbuf;
     if (!out) { out = (float *)calloc((size_t)c->slots * CASTP_CH, sizeof(float)); if (!out) return; c->outbuf = out; }
-    skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+    /* Skinning: LBS by default (byte-identical history); WU_SKIN_DQS=1 selects
+       dual-quaternion skinning (wu_skin, gated in the suite) — same signature,
+       keeps a twisted joint rigid where LBS candy-wraps. Opt-in because DQS
+       re-blesses every film's silhouette; the linkage exists so the choice is
+       a flag, not a code edit. */
+    {
+        static int use_dqs = -1;
+        if (use_dqs < 0) { const char *e = getenv("WU_SKIN_DQS"); use_dqs = (e && e[0] == '1') ? 1 : 0; }
+        if (use_dqs) skin_dqs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+        else         skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+    }
     /* SQUASH & STRETCH (secondary motion): volume-preserving post-skin scale
        about the ground pivot at the cast origin — y by sy, x/z by sxz, with
        sy*sxz*sxz == 1 from wu_cartoon's squash_stretch. The pivot is where

@@ -1,5 +1,6 @@
 /* wu_cut implementation. */
 #include "wu_cut.h"
+#include "wu_cartoon.h"   /* hold_time: the one hold quantization (see cut_frame) */
 #include <stdlib.h>
 #include <string.h>
 
@@ -115,7 +116,10 @@ int cut_frame(const WuCut *c, float t, float fps)
        above float error at these magnitudes. */
     int f = (int)(local * fps + 1e-4f);
     int hold = c->s[i].hold;
-    if (hold > 1) f -= f % hold;
+    /* the snap IS hold_time (wu_cartoon): one definition of "the drawing this
+       tick belongs to", shared with every other hold consumer. The +1e-4 on
+       the way back undoes the q/fps rounding so the integer is exact. */
+    if (hold > 1) f = (int)(hold_time(local, fps, hold) * fps + 1e-4f);
     return f;
 }
 

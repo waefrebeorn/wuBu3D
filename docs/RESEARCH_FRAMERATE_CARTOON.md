@@ -241,6 +241,14 @@ Next from this research, in order: persistent tile thread pool
     matte (the engine's cartoon target); smooth-gradient/specular-heavy
     scenes keep the depth/normal guards and remain opt-in. Default stays
     off (byte-identical doctrine), now with motion evidence behind opt-in use.
+20. **hold_time is now the one hold quantization**: cut_frame's integer snap
+    routed through wu_cartoon hold_time (which gained cut_frame's 1e-4
+    boundary epsilon, with rationale). Equivalence is exact for shot-local
+    times (the function's domain); suite 649/649, regress, det PASS.
+21. **skin_dqs linked into cast pose as WU_SKIN_DQS=1 opt-in** (was suite/
+    demo-only): same signature as skin_lbs, gait_gate PASS both modes
+    (planted foot 0.0 mm), visual sheet: bodies intact, no candy-wrapper,
+    feet planted. Default LBS unchanged (byte-identical).
 19. **SIMD across pixels: evaluated, deferred with reason** (research:
     SSE/AVX lighting studies show 2-4x only with SoA data layout across
     lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer
