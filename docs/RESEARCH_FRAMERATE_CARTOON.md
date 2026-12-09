@@ -443,6 +443,11 @@ Next from this research, in order: persistent tile thread pool
     not worth the churn. Literature confirms the shape: scanline/edge-walk
     spans exist precisely to skip bbox waste; our tex_tri now does the
     same while keeping direct-formula rounding.
+44. **Determinism re-verified after items 42-43**: --bench 1T vs 4T still
+    "4 threads equal 1 thread, bit for bit -> max diff 0" (both runs); the
+    bench timing asserts remain flaky under box contention (one 88 ms
+    spike failed) while pixel identity is exact. A full-film twobit render
+    was launched as long-run integration evidence.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
