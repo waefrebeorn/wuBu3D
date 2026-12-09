@@ -1,14 +1,29 @@
 #include "film_finish.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
+#include <time.h>
 #include "film_grade.h"
 #include "../src/wu_aa.h"
 #include "../src/wu_text.h"
 
 
+/* PROFFIN: attribution inside film_finish_frame (WU_PROF-gated, print-only). */
+#define PROFFIN_MS_PER_SEC 1000.0
+static double pf_t0 = 0.0;
+static void prof_fin(const char *label)
+{
+    static int on = -1;
+    double t = (double)clock() / (double)CLOCKS_PER_SEC;
+    if (on < 0) on = getenv("WU_PROF") ? 1 : 0;
+    if (on) fprintf(stderr, "PROFFIN %-10s %7.2f ms\n", label, (t - pf_t0) * PROFFIN_MS_PER_SEC);
+    pf_t0 = t;
+}
+
 int film_finish_frame(Frame *f, const FilmFinishReq *r)
 {
     int dust_px = 0;
+    pf_t0 = (double)clock() / (double)CLOCKS_PER_SEC;
 #ifndef WU_FILM_NO_DOF
     /* FOCUS FIRST: the shaded, tone-mapped frame, before a single neighbour-touching step. film_light_dof answers 0 for
        every shot that never asked for focus, so this block is inert on all of them and their bytes do not move. */
@@ -26,7 +41,9 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         ps_step(r->dust, 1.0f / (float)r->fps);
         dust_px = ps_splat(f, r->cam, r->dust);
     }
+    prof_fin("dof/dust");
     aa_fxaa(f, 0.12f);
+    prof_fin("fxaa");
 
     if (r->ref && r->set_frame >= 0 && (r->set_override < 0 || r->set_own == r->set_frame)) {
         if (r->tgt) film_grade_match(f->rgb, f->w, f->h, r->tgt);
@@ -60,6 +77,7 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
         if (grade_on) film_grade_look(f->rgb, f->w, f->h, ge, gc, gs);
     }
     if (r->lut) lut_apply_frame(r->lut, f, r->grade);
+    prof_fin("grade+lut");
 
     if (r->fl) {
         float cap_a = 0.0f;

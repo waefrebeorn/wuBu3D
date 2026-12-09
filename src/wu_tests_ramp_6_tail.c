@@ -8,6 +8,11 @@ void wu_test_ramp_6_tail(void)
         /* ---- inverted hull: the outline is DRAWN, not detected ---- */
         Frame hf;
         if (frame_alloc(&hf, 128, 128, 1)) {
+            /* alb is malloc-uninitialized BY DESIGN (ink is albedo 0, see frame_clear: zeroing turns the
+               whole background into ink). Sentinel-fill with a non-ink byte so the hull reads below do
+               not depend on heap history -- retained scratch elsewhere shifted the layout and recycled
+               bytes started reading as ink (same bug class as ramp_6_b). */
+            if (hf.alb) memset(hf.alb, 0xA5, (size_t)hf.w * hf.h * FR_CH);
             Mesh box;
             mesh_init(&box);
             mk_box(&box, v3(0, 0, 0), v3(1, 1, 1), 200, 200, 200);
@@ -118,6 +123,9 @@ void wu_test_ramp_6_tail(void)
            would put the colour seam in visibly the wrong place. */
         Frame xf;
         if (frame_alloc(&xf, 160, 120, 1)) {
+            /* alb background is uninitialized by design: zero it so the start/seam scan below finds the
+               card, not recycled heap bytes (same class as the hf fix above). */
+            if (xf.alb) memset(xf.alb, 0, (size_t)xf.w * xf.h * FR_CH);
             /* Two wrong versions of this test before it was right, both worth recording because both are the
                kind of thing that looks correct while being wrong:
                  1. far corners at world z = 10 with the eye at z = 8 — BEHIND the camera, so the near-clip guard

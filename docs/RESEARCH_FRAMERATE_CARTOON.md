@@ -393,6 +393,14 @@ Next from this research, in order: persistent tile thread pool
     7.7ms steady. Total post now ~= decode 1.4 + glow 3-5 + post_process ~19
     + grade 2.7 + encode 7.7 ~= 34ms (was 62 at PROFPP introduction).
     Byte-identical: harness PASS, suite/regress/det PASS.
+37. **Finish attribution + FXAA luma-buffer measured neutral, reverted**:
+    PROFFIN split of film_finish_frame: fxaa 26.7 / grade+lut 8.9 / rest ~0.
+    Precomputing a luma buffer (each pixel's lum8 was recomputed up to 5x)
+    measured 24.4-24.5 vs 24.6 ms in a min-of-N standalone A/B, output
+    identical -- lum8 is cheap and cache-hot; loop/index/branch costs
+    dominate. Reverted to the simpler form. The attempt's retained heap
+    exposed two more heap-history test bugs (ramp_6_tail hf/xf alb scans):
+    sentinel-filled (0xA5 for the ink scan, 0 for the seam scan). Suite 649.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
