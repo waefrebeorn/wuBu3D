@@ -185,6 +185,11 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
             int idx = y * f->w + x;
             if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
             float a = col[3];
+            if (ps->soft_depth > 0.0f) {
+                float g = (f->zb[idx] - sz) / ps->soft_depth;
+                g = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
+                a *= g * g * (PS_SOFT_CURVE - 2.0f * g);
+            }
             if (soft > 0.0f) {
                 float rr = sqrtf(dx * dx + dy * dy) / rad;
                 float tt = 1.0f - rr < 0.0f ? 0.0f : 1.0f - rr;

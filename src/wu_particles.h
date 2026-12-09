@@ -65,6 +65,10 @@ typedef struct {
     /* Radial soft-edge amount 0..1 (0 = hard disc, default byte-identical): per-pixel alpha follows
        a smoothstep profile from centre to rim (zero gradient at the rim, no visible edge ring). */
     float soft;
+    /* Depth-soft fade distance in world units (0 = off): stamps fade out where they meet opaque
+       geometry (scene depth within soft_depth of the stamp depth), the standard soft-particle
+       intersection fade. The disc depth is constant (billboard), the scene depth varies per pixel. */
+    float soft_depth;
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
        discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
     int trail;

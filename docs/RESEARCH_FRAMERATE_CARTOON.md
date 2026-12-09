@@ -641,6 +641,14 @@ Next from this research, in order: persistent tile thread pool
     disc model has one depth per stamp, so an honest depth fade needs
     billboard-plane depth first). Vision A/B: hard disc vs soft disc
     edge difference unambiguous. Suite/regress/det PASS.
+71. **Depth-soft particles implemented (opt-in)**: correcting item 70's
+    deferral -- the billboard disc has constant depth but scene depth
+    varies per pixel, which is exactly the NVIDIA soft-particle model
+    (fade = smoothstep of scene-minus-particle depth). ParticleSystem
+    .soft_depth (world units, 0=off) fades stamps where they meet opaque
+    geometry. Vision harness over a depth ramp: monotonic fade gradient
+    across the disc. Dust default unchanged -- no visible intersection
+    defect shot in hand to justify flipping it yet.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
