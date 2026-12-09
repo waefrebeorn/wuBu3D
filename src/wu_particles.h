@@ -62,6 +62,9 @@ typedef struct {
        occlude, but for dust it is what turned a lowered ramp into black specks on a lit floor — the sprite subtracted
        the floor. 0 = alpha-over (legacy), 1 = additive. */
     int additive;
+    /* Radial soft-edge amount 0..1 (0 = hard disc, default byte-identical): per-pixel alpha follows
+       a smoothstep profile from centre to rim (zero gradient at the rim, no visible edge ring). */
+    float soft;
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
        discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
     int trail;

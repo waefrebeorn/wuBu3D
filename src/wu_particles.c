@@ -6,6 +6,7 @@
 #define PS_CH    3
 #define PS_CHMAX 255.0f
 #define PS_TRAIL_MAXSEG 64   /* cap on interpolated stamps per trail segment */
+#define PS_SOFT_CURVE 3.0f    /* smoothstep profile coefficient (t*t*(C - 2t)) */
 #include "wu_num.h"
 
 int ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed)
@@ -172,6 +173,7 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
     if (y0 < 0) y0 = 0;
     if (x1 >= f->w) x1 = f->w - 1;
     if (y1 >= f->h) y1 = f->h - 1;
+    float soft = clampf(ps->soft, 0.0f, 1.0f);
     float lit = ps->light_scale > 0.0f ? ps_lit(f, pos) * ps->light_scale : 1.0f;
     if (lit > 1.0f) lit = 1.0f;
     lit *= cov;
@@ -182,11 +184,18 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
             if (dx * dx + dy * dy > rad * rad) continue;
             int idx = y * f->w + x;
             if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
+            float a = col[3];
+            if (soft > 0.0f) {
+                float rr = sqrtf(dx * dx + dy * dy) / rad;
+                float tt = 1.0f - rr < 0.0f ? 0.0f : 1.0f - rr;
+                float fall = tt * tt * (PS_SOFT_CURVE - 2.0f * tt);
+                a *= 1.0f - soft + soft * fall;
+            }
             for (int c = 0; c < PS_CH; ++c) {
                 float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * PS_CHMAX * lit;
                 float dst = (float)f->rgb[idx * PS_CH + c];
-                float out = ps->additive ? dst + src * col[3]                       /* scattering adds */
-                                         : dst * (1.0f - col[3]) + src * col[3];    /* smoke occludes */
+                float out = ps->additive ? dst + src * a                            /* scattering adds */
+                                         : dst * (1.0f - a) + src * a;              /* smoke occludes */
                 f->rgb[idx * PS_CH + c] = (uint8_t)(clampf(out, 0.0f, PS_CHMAX) + 0.5f);
             }
             painted++;
