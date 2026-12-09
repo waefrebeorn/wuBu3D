@@ -13,5 +13,6 @@
 
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t);
 void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t);
+void toon_tet_prop(ToonStageCtx *x, const ToonShot *sh, float t);  /* F17 volumetric prop (WU_TET_TEST) */
 
 #endif /* TOON_PROPS_H */

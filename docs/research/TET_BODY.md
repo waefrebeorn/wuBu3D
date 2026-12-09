@@ -83,8 +83,9 @@ probe render; if degenerate half breaks, switch to emitting pairs.
 ## Sequencing
 
 Module + tests first (no renderer integration), suite green, publish; mesh
-emission second with a probe render eyeballed; film staging (soft-body prop)
-only if a GAPS family needs it.
+emission second with a probe render eyeballed; film staging third (done --
+`toon_tet.c` prop, `make tet_film_gate`, PASS); a shot field to author the prop
+is the remaining plumbing.
 
 
 ## Equations (Macklin & Muller 2021, fetched 2026-12-08)
@@ -142,6 +143,45 @@ Gate: `tools/tet_scale_gate.sh` (make tet_scale_gate) reruns both sizes and
 asserts volume in [0.97, 1.03], miny < 0.01, and the 24.5K step under
 100 ms (measured 28.5). Last run: PASS, vol 0.9946/0.9890, miny 0.0000,
 28.5 ms.
+
+
+## Film staging: the volumetric body as a prop (2026-12-08)
+
+`tools/toon_tet.c` stages a small body as an on-screen prop in the film path
+(`tools/toon_props.c` calls `toon_tet_prop` every frame; the function self-gates
+on `getenv("WU_TET_TEST")`, so it is off by default and the base programme is
+bit-identical without it -- proved by `det_gate` and `regress`, both PASS after
+the move). Configuration mirrors the proven F17 config:
+`tet_body_init(&tb, 5,5,5, 0.12f, 60.0f, 240.0f)` (216 points on a 6x6x6 lattice,
+~750 tets -- small enough to be realtime, unlike the 24.5K-tet scale bench),
+`dt = 1/300`, 25 iterations, ground on at y=0. The body is dropped 1.0 m and
+released 1.25 m to the side of the lead along the camera-right (`TET_OFFSET` /
+`TET_DROP`).
+
+Placement rule (the bug this caught): the body must be moved as a **rigid
+translate** of an already-initialised body -- `p[i].x += drop; p[i].prev += drop;`
+-- never by re-seating points by index into a grid. The lattice is 6x6x6 (216
+points); re-seating into a 5x5x5 grid (125 slots) desynchronised 91 points and
+the mesh collapsed (volume 3.2 -> 0.08, prop invisible). The mass `inv_mass`
+comes from `tet_body_init`'s own lumping and must NOT be rebuilt per index.
+Re-init only on a shot-level anchor jump (> `TET_JUMP`) or a time gap.
+
+`tet_to_mesh(&tb, &tm, 224, 150, 48)` (300 quads) draws it amber (0.80, 0.40, 0.06)
+with the ground truncation absorbing impacts.
+
+Proven (`make tet_film_gate`, film2 + `tools/tet_film_gate.sh`): drops
+miny 1.000 -> 0.0000, settles vol 0.2147/0.2160 = 0.994 over 61-frame settle runs
+(per-frame vol 0.2002-0.2181), no tunneling, present as a compact blob
+(present_px 3699, bbox span 60/270 px), and the twin render is byte-identical
+(deterministic). Gate prints `rows=91 drop_max=1.000 min_miny=0.0000
+best_settle_run=61f vol=[0.2002,0.2181] rest=0.2160 quads=300.0` /
+`present_px=3699 bbox_x_span=60/270` / `deterministic (twin render identical)` /
+PASS.
+
+A prop at this size (~750 tets) is a few ms per step -- realtime on the same
+core as the scale bench's 24.5K-tet (28.7 ms/step) by ~4x. The staging is
+env-gated; the next step is a shot field (`sh->tet_on` + props) to author it
+like the other props, which is plumbing, not physics.
 
 
 ## Gradient verification against an independent implementation (2026-12-08)

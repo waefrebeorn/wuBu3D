@@ -768,7 +768,10 @@ All eight terms are the paper's "new physics = new energy term in the
 incremental potential" recipe, as opt-in fields (0 = legacy bit-identical).
 Banner staging (`WU_CLOTH_TEST`) still uses defaults. Tet bodies landed
 2026-12-08 (`wu_tet` + `wu_tests_tet` + `tet_gate` + `tet_probe` vision:
-solid settled cube, vol ratio 0.989); film staging of tet props not yet wired.
+solid settled cube, vol ratio 0.989). Film staging of tet props is now wired
+2026-12-08 (`tools/toon_tet.c`, `make tet_film_gate` PASS: drops, settles
+vol 0.994, no tunneling, present, deterministic; default off = base programme
+bit-identical, proved by det_gate + regress).
 
 **Truncation test corrected 2026-12-08.** The first ground-truncation check
 added `+1.0` to every point's `y` but never reset `prev`, so the sheet started

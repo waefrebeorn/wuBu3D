@@ -112,8 +112,7 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
         x->prop_sit_on = sit_on;
         if (sit_on > 0.01f) x->pa.y += sit_on * (x->A ? x->A->s : 1.0f);
     }
-    /* UNDERWATER (film_underwater): the shot's uw amount, or WU_UW_TEST. Applied here, after the
-       look preset set the air fog, before shade_pass reads it back. Bubbles draw in post. */
+    /* UNDERWATER (film_underwater): the shot's uw amount, or WU_UW_TEST; applied after the look preset set the air fog, before shade_pass reads it back. Bubbles draw in post. */
     {
         float uw = sh->uw;
         const char *ue = getenv("WU_UW_TEST");
@@ -125,6 +124,7 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 
 void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
 {
+    toon_tet_prop(x, sh, t);
     if (x->prop_dog_pose > 0 && x->dog) {
         DogPose dp;
         memset(&dp, 0, sizeof dp);
