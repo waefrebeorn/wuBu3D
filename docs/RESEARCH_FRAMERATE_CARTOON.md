@@ -411,6 +411,14 @@ Next from this research, in order: persistent tile thread pool
     (glyph,scale) coverage bitmaps now cached in a 128-slot FIFO ring inside
     anton_ink (identical cov floats; exact fallback on alloc failure).
     Overlay 14.4 -> 6.8 ms min; suite/regress/det PASS (byte-identical).
+40. **Full check green end-to-end; y4m tables measured slower, reverted**:
+    make check on the item-39 tree: CHECK_RC:0, 69 PASS lines (the probe
+    FAIL lines inside are expected-negative controls in passing gates).
+    y4m RGB->YUV per-channel product tables were byte-identical (same
+    products, same accumulation order; 2.7MB plane memcmp-equal) but SLOWER
+    in min-of-N A/B (5.9-6.0 vs 4.8 ms at 720x1280): indexed table gathers
+    defeat the vectorised formula stream. Literature fixed-point routes
+    also change rounding (+-1 LSB) -- rejected on determinism. Reverted.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
