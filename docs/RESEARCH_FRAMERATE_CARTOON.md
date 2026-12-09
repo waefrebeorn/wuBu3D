@@ -479,6 +479,12 @@ Next from this research, in order: persistent tile thread pool
     soft-disc form. Options: raise planar alpha, or supplement with a
     feet blob. Either is a look change: A/B by eye after the next check,
     re-bless regress only after visual inspection. Not changed blind.
+    RESOLVED by crop inspection (day frames 24-35, feet crop): the AO blob
+    cones under the shoes ARE present and reading -- medium-dark oval per
+    character plus darker contact spots per shoe, soles flush with no light
+    gap. The earlier "weak daylight shadows" was a tile-downsampling
+    artifact. Raising planar alpha 0.22 -> 0.38 would stack on the AO cones
+    toward the documented luma-0 "hole" failure. NO CHANGE.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
