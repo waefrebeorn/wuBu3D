@@ -60,6 +60,15 @@ int ps_step(ParticleSystem *ps, float dt)
         q->vel = vadd(q->vel, vmul(ps->e.wind, dt));
         q->vel = vmul(q->vel, clampf(1.0f - ps->e.drag * dt, 0.0f, 1.0f));
         q->pos = vadd(q->pos, vmul(q->vel, dt));
+        if (ps->floor_on && q->pos.y < ps->floor_y) {
+            q->pos.y = ps->floor_y;
+            if (q->vel.y < 0.0f) {
+                float vin = -q->vel.y;
+                q->vel.y = vin >= ps->floor_sleep ? vin * ps->floor_rest : 0.0f;
+            }
+            q->vel.x *= ps->floor_friction;
+            q->vel.z *= ps->floor_friction;
+        }
     }
     /* spawn */
     ps->spawn_acc += ps->e.rate * dt;

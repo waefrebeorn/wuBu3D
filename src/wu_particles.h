@@ -69,6 +69,12 @@ typedef struct {
        geometry (scene depth within soft_depth of the stamp depth), the standard soft-particle
        intersection fade. The disc depth is constant (billboard), the scene depth varies per pixel. */
     float soft_depth;
+    /* Ground-plane collision (off by default): particles clamp to floor_y on contact.
+       floor_rest is restitution 0..1 (0 = settle dead); impacts slower than floor_sleep
+       (m/s) do not bounce, they settle (the standard bounce-threshold rule); floor_friction
+       is tangential velocity retention on contact (0 = grips dead, 1 = frictionless). */
+    int floor_on;
+    float floor_y, floor_rest, floor_sleep, floor_friction;
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
        discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
     int trail;

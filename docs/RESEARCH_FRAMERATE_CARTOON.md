@@ -668,6 +668,14 @@ Next from this research, in order: persistent tile thread pool
     hack shoved in-plane, aero correctly does not. Front-on stills cannot
     show z-billow (vision reads flat); harness numbers carry the proof.
     cloth_gate/regress/det PASS; fifth full check green pre-change.
+74. **Particle ground collision built (opt-in)**: floor_on/floor_y/
+    floor_rest/floor_sleep/floor_friction per the standard ground-plane
+    model (restitution + bounce-threshold settle + tangential friction).
+    Harness: settle mode rests exactly (y=0, v=0), bounce mode rebounds
+    0.46 m, legacy off sinks unchanged. Dust default not flipped:
+    particles resting exactly on the floor plane sit inside the splat
+    depth epsilon and would flicker -- settle is for content that wants
+    accumulation (snow/debris), not ambient motes.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
