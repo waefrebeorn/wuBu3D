@@ -464,6 +464,14 @@ Next from this research, in order: persistent tile thread pool
     look, not a regression), no broken/smeared/corrupt geometry, captions
     legible per word, day-to-night cut and final fade read intentional.
     Render deleted after inspection (2.0 GB y4m).
+47. **Specular view-vector hoist**: shade_core recomputed the normalised
+    view vector (vsub + vdot + rsqrt + vmul) inside the per-light specular
+    block -- up to eight identical copies per pixel. Hoisted above the
+    light loop (computed only when spec_gain > 0); identical values per
+    light. Spec is off by default (--spec=0 in film_opts), so this only
+    speeds spec renders; suite/regress/det PASS byte-identical. Magnitude
+    unmeasured: box throttled (load notwithstanding, wall spans inflated
+    ~4x quiet values); claimed only as strictly-less-work.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

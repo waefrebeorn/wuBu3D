@@ -198,6 +198,14 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
         }
     }
     float sr = 0.09f, sg = 0.09f, sb = 0.09f;
+    /* Normalised view vector, hoisted: the specular block below recomputed vsub+rsqrt(vdot)+vmul for EVERY
+       light (up to eight identical copies per pixel). eye and wp do not change across the loop, so the hoisted
+       value is bit-identical per light. Computed only when specular is on. */
+    V3 vspec = { 0.0f, 0.0f, 0.0f };
+    if (f->spec_gain > 0.0f) {
+        V3 vd2 = vsub(cam->eye, wp);
+        vspec = vmul(vd2, wu_rsqrt(vdot(vd2, vd2) + SHADE_EPS_SQ));
+    }
     for (int l = 0; l < 8; ++l) {
         float inten = f->lint[l];
         if (inten <= 0.0f) continue;
@@ -225,9 +233,7 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            standard 1/(4·n·l·n·v) denominator. `spec_gain == 0` skips the whole block, so a frame that does not ask for
            it is byte-identical to the build before this existed. */
         if (f->spec_gain > 0.0f) {
-            V3 vd2 = vsub(cam->eye, wp);
-            float vinv = wu_rsqrt(vdot(vd2, vd2) + SHADE_EPS_SQ);
-            V3 v = vmul(vd2, vinv);
+            V3 v = vspec;
             V3 h = vadd(vmul(d, 1.0f / dist), v);
             h = vmul(h, wu_rsqrt(vdot(h, h) + SHADE_EPS_SQ));
             float ndoth = vdot(nrm, h);
