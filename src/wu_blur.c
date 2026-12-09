@@ -10,8 +10,18 @@ void NAME(const T *src, T *dst, int w, int h, int r)                            
 {                                                                                               \
     if (!src || !dst || w <= 0 || h <= 0) return;                                               \
     if (r < 1) { if (src != dst) memcpy(dst, src, (size_t)w * h * BLUR_CH * sizeof(T)); return; }     \
-    T *tmp = (T *)malloc((size_t)w * h * BLUR_CH * sizeof(T));                                        \
-    if (!tmp) { if (src != dst) memcpy(dst, src, (size_t)w * h * BLUR_CH * sizeof(T)); return; }      \
+    /* Thread-local grow-only scratch instead of malloc/free per call (the post/shade pattern): the \
+       horizontal pass writes every texel of tmp before the vertical pass reads it, and this function \
+       never recurses, so one buffer per instantiation is sound. Failure keeps the copy fallback. */ \
+    static _Thread_local T *s_tmp; \
+    static _Thread_local size_t s_tmp_cap; \
+    size_t need = (size_t)w * h * BLUR_CH; \
+    if (need > s_tmp_cap) { \
+        T *nb = (T *)realloc(s_tmp, need * sizeof(T)); \
+        if (!nb) { if (src != dst) memcpy(dst, src, (size_t)w * h * BLUR_CH * sizeof(T)); return; } \
+        s_tmp = nb; s_tmp_cap = need; \
+    } \
+    T *tmp = s_tmp;                                                                                  \
     const int span = 2 * r + 1;                                                                 \
     for (int y = 0; y < h; ++y) {                                                               \
         const T *row = src + (size_t)y * w * BLUR_CH;                                                 \
@@ -67,7 +77,7 @@ void NAME(const T *src, T *dst, int w, int h, int r)                            
             }                                                                                     \
         }                                                                                         \
     }                                                                                             \
-    free(tmp);                                                                                  \
+    /* scratch reused: no free(tmp) */ \
 }
 
 WU_BLUR_BODY(uint8_t, blur_rgb8, int)

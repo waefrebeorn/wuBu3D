@@ -90,9 +90,10 @@ void shadow_draw(Frame *f, Node *n, M4 parent)
    light state AND the caster geometry, reuse the depth buffer on a hit.
    The hash covers exactly what shadow_draw reads — node visible/pos/rot_y/
    scale chain and every quad's four vertex positions — so a moved caster,
-   a moved light, or a resized map all miss and rebuild. Single entry,
-   process-lifetime: film renders are one scene at a time, and a miss
-   costs one memcpy into the cache. WU_SHADOW_CACHE=0 disables.
+   a moved light, or a resized map all miss and rebuild. Multi-entry adaptive
+   arena below (was single-entry; alternating static scenes now hit instead of
+   thrashing). Process-lifetime: film renders are one scene at a time, and a
+   miss costs one memcpy into the cache. WU_SHADOW_CACHE=0 disables.
    shadow_build is called from the main thread only (bands read the map
    afterwards), so the cache needs no lock. */
 static unsigned long g_shadow_hits = 0, g_shadow_misses = 0;
@@ -129,11 +130,150 @@ static uint64_t shadow_hash_node(uint64_t h, const Node *n)
     for (const Node *c = n->child; c; c = c->sibling) h = shadow_hash_node(h, c);
     return h;
 }
-static uint64_t g_shadow_key = 0;
-static float *g_shadow_depth = NULL;
-static size_t g_shadow_n = 0;
-static int g_shadow_written = 0;
-static int g_shadow_valid = 0;
+/* ---- adaptive arena ----------------------------------------------------------
+   The cache grew from one entry to an 8-slot arena with LFU+recency victim
+   scoring (W-TinyLFU family, researched 2026-12-09): each entry carries a
+   saturating frequency count and a last-access tick; eviction takes the coldest
+   (lowest freq, then oldest tick). Frequencies decay by halving every
+   SHADOW_CACHE_DECAY_EVERY accesses (TinyLFU reset), so stale popularity fades
+   instead of pinning a slot forever. Evicted entries leave tombstones: the slot
+   keeps key+freq as a ghost until reused, and a small ghost ring retains the
+   (key,freq) of a LIVE slot recycled directly -- a returning key re-enters with
+   its history instead of starting at zero. Offline expert profile:
+   WU_SHADOW_PROFILE=<file> of "<key> <freq>" decimal lines seeds the ghost ring
+   at first use (the hot tier), so profiled scenes win admission before they
+   have been seen in this process. Output is identical under every policy: the
+   cache is pure memoization of shadow_draw, so hit/miss/evict patterns never
+   change a pixel. WU_SHADOW_CACHE=0 disables. */
+
+#define SHADOW_CACHE_SLOTS 8
+#define SHADOW_CACHE_GHOSTS 8
+#define SHADOW_CACHE_FREQ_MAX 255u
+#define SHADOW_CACHE_DECAY_EVERY 1024u
+
+enum { SLOT_EMPTY = 0, SLOT_LIVE = 1, SLOT_TOMB = 2 };
+
+typedef struct {
+    int state;
+    uint64_t key;
+    float *depth;      /* this slot's arena buffer, grow-only */
+    size_t n;
+    int written;
+    unsigned freq;     /* saturating LFU count; decay-halved */
+    unsigned tick;     /* last-access ordinal (recency) */
+    unsigned gen;      /* bumped on every reuse; a tombstone is the previous generation's ghost */
+} ShadowSlot;
+
+static ShadowSlot g_shadow_slots[SHADOW_CACHE_SLOTS];
+static unsigned g_shadow_clock = 0;
+static unsigned long g_shadow_evictions = 0;
+static struct { uint64_t key; unsigned freq; } g_shadow_ghosts[SHADOW_CACHE_GHOSTS];
+static unsigned g_shadow_ghost_head = 0;
+static int g_shadow_profile_loaded = 0;
+
+static void shadow_cache_decay(void)
+{
+    for (int i = 0; i < SHADOW_CACHE_SLOTS; ++i) g_shadow_slots[i].freq >>= 1;
+    for (int i = 0; i < SHADOW_CACHE_GHOSTS; ++i) g_shadow_ghosts[i].freq >>= 1;
+}
+
+static void shadow_cache_touch(ShadowSlot *sl)
+{
+    if (!(++g_shadow_clock % SHADOW_CACHE_DECAY_EVERY)) shadow_cache_decay();
+    if (sl->freq < SHADOW_CACHE_FREQ_MAX) sl->freq++;
+    sl->tick = g_shadow_clock;
+}
+
+static void shadow_ghost_push(uint64_t key, unsigned freq)
+{
+    g_shadow_ghosts[g_shadow_ghost_head].key = key;
+    g_shadow_ghosts[g_shadow_ghost_head].freq = freq;
+    g_shadow_ghost_head = (g_shadow_ghost_head + 1) % SHADOW_CACHE_GHOSTS;
+}
+
+static unsigned shadow_ghost_freq(uint64_t key)
+{
+    for (int i = 0; i < SHADOW_CACHE_GHOSTS; ++i)
+        if (g_shadow_ghosts[i].key == key) return g_shadow_ghosts[i].freq;
+    return 0;
+}
+
+static void shadow_cache_load_profile(void)
+{
+    if (g_shadow_profile_loaded) return;
+    g_shadow_profile_loaded = 1;
+    const char *path = getenv("WU_SHADOW_PROFILE");
+    if (!path || !path[0]) return;
+    FILE *fp = fopen(path, "r");
+    if (!fp) return;
+    unsigned long long k;
+    unsigned fr;
+    while (fscanf(fp, "%llu %u", &k, &fr) == 2) {
+        if (fr > SHADOW_CACHE_FREQ_MAX) fr = SHADOW_CACHE_FREQ_MAX;
+        shadow_ghost_push((uint64_t)k, fr);
+    }
+    fclose(fp);
+}
+
+static int shadow_cache_lookup(Frame *f, uint64_t key, size_t nn)
+{
+    shadow_cache_load_profile();
+    for (int i = 0; i < SHADOW_CACHE_SLOTS; ++i) {
+        ShadowSlot *sl = &g_shadow_slots[i];
+        if (sl->state == SLOT_LIVE && sl->key == key && sl->n == nn && sl->depth) {
+            memcpy(f->shadow.smap, sl->depth, nn * sizeof(float));
+            shadow_cache_touch(sl);
+            g_shadow_hits++;
+            return sl->written;
+        }
+    }
+    g_shadow_misses++;
+    return -1;
+}
+
+static void shadow_cache_store(Frame *f, uint64_t key, size_t nn, int written)
+{
+    shadow_cache_load_profile();
+    ShadowSlot *pick = NULL;
+    unsigned base_freq = shadow_ghost_freq(key);
+    for (int i = 0; i < SHADOW_CACHE_SLOTS && !pick; ++i)
+        if (g_shadow_slots[i].state == SLOT_LIVE && g_shadow_slots[i].key == key) pick = &g_shadow_slots[i];
+    if (!pick)
+        for (int i = 0; i < SHADOW_CACHE_SLOTS && !pick; ++i)
+            if (g_shadow_slots[i].state == SLOT_EMPTY) pick = &g_shadow_slots[i];
+    if (!pick) {
+        int best = -1;
+        for (int i = 0; i < SHADOW_CACHE_SLOTS; ++i) {
+            ShadowSlot *sl = &g_shadow_slots[i];
+            if (sl->state == SLOT_TOMB && sl->key == key) { pick = sl; base_freq = sl->freq; break; }
+            if (sl->state == SLOT_TOMB && (best < 0 || sl->freq < g_shadow_slots[best].freq ||
+                (sl->freq == g_shadow_slots[best].freq && sl->tick < g_shadow_slots[best].tick)))
+                best = i;
+        }
+        if (!pick && best >= 0) { pick = &g_shadow_slots[best]; base_freq = pick->freq; }
+    }
+    if (!pick) {   /* all LIVE: evict the coldest (LFU, then oldest tick); its history survives as a ghost */
+        int best = 0;
+        for (int i = 1; i < SHADOW_CACHE_SLOTS; ++i) {
+            ShadowSlot *sl = &g_shadow_slots[i], *bs = &g_shadow_slots[best];
+            if (sl->freq < bs->freq || (sl->freq == bs->freq && sl->tick < bs->tick)) best = i;
+        }
+        pick = &g_shadow_slots[best];
+        shadow_ghost_push(pick->key, pick->freq);
+        g_shadow_evictions++;
+    }
+    float *nd = (float *)realloc(pick->depth, nn * sizeof(float));
+    if (!nd) { pick->state = SLOT_TOMB; pick->gen++; return; }  /* keep the ghost; pixels already correct */
+    memcpy(nd, f->shadow.smap, nn * sizeof(float));
+    pick->depth = nd;
+    pick->n = nn;
+    pick->key = key;
+    pick->written = written;
+    pick->freq = base_freq;
+    pick->state = SLOT_LIVE;
+    pick->gen++;
+    shadow_cache_touch(pick);
+}
 
 static uint64_t shadow_cache_key(Scene *s, V3 light, V3 centre, int size, float fov_deg, float bias)
 {
@@ -172,29 +312,17 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
     f->shadow.smap = (float *)malloc(nn * sizeof(float));
     if (!f->shadow.smap) return 0;
 
-    if (use_cache && g_shadow_valid && key == g_shadow_key && g_shadow_n == nn && g_shadow_depth) {
-        memcpy(f->shadow.smap, g_shadow_depth, nn * sizeof(float));
-        g_shadow_hits++;
-        return g_shadow_written;
+    if (use_cache) {
+        int hit = shadow_cache_lookup(f, key, nn);
+        if (hit >= 0) return hit;
     }
-    g_shadow_misses++;
     for (size_t i = 0; i < nn; ++i) f->shadow.smap[i] = SHADOW_FAR_Z;
 
     shadow_draw(f, s->root, m4_identity());
     int written = 0;
     for (size_t i = 0; i < nn; ++i) written += f->shadow.smap[i] < SHADOW_FAR_Z;
 
-    if (use_cache) {
-        float *nd = (float *)realloc(g_shadow_depth, nn * sizeof(float));
-        if (nd) {
-            memcpy(nd, f->shadow.smap, nn * sizeof(float));
-            g_shadow_depth = nd;
-            g_shadow_n = nn;
-            g_shadow_key = key;
-            g_shadow_written = written;
-            g_shadow_valid = 1;
-        }
-    }
+    if (use_cache) shadow_cache_store(f, key, nn, written);
     return written;
 }
 

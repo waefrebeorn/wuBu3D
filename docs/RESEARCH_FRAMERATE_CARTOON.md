@@ -320,6 +320,23 @@ Next from this research, in order: persistent tile thread pool
     Kept: sky_apply sun hoist (vnorm(s->sun) was 2x per background pixel;
     now once per call, disc/glow comparison strictness preserved exactly).
     Byte-identical: notforme sky frames MD5 unchanged, suite 649, regress.
+30. **Blur + DOF scratch** (same playbook): wu_blur tmp and wu_dof level/output
+    buffers are thread-local grow-only now. Exposed a latent test bug: the glow
+    texel test asserted alb==0 on malloc-uninitialized memory (alb is unzeroed
+    BY DESIGN -- it is the ink mask); heap-layout shift from retained scratch
+    made it flaky-fail. Test now sentinel-fills alb (0xA5) -- strictly stronger,
+    passes on any heap layout. Suite 649, dof/regress/det PASS.
+31. **Adaptive shadow arena (user-directed design, researched)**: single-entry
+    shadow cache -> 8-slot arena, LFU+recency victim scoring (W-TinyLFU family:
+    saturating freq + last-access tick, decay-halving every 1024 accesses),
+    tombstone ghosts + ghost ring so evicted keys keep their history, and an
+    offline expert profile (WU_SHADOW_PROFILE=<file>, "<key> <freq>" lines)
+    that preloads the hot tier into the ghost ring. Harness PASS: alternating
+    A/B scenes hit (0.003 vs 0.039 ms/build cache-off), hot entry survives
+    eviction pressure from 9 distinct scenes, moved caster invalidates only its
+    slot, depths byte-identical to cache-off builds in every phase. Suite 649,
+    regress/det/size/hardcode PASS. Policy never changes pixels (pure
+    memoization); WU_SHADOW_CACHE=0 still disables.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

@@ -56,21 +56,28 @@ int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
     int w = f->w, h = f->h, n = w * h * DOF_CH;
     int levels = p.levels < 1 ? 1 : (p.levels > WU_DOF_LEVELS ? WU_DOF_LEVELS : p.levels);
 
-    uint8_t *lvl[WU_DOF_LEVELS] = {0};
-    for (int i = 0; i < levels; ++i) {
-        lvl[i] = malloc((size_t)n);
-        if (!lvl[i]) {
-            for (int k = 0; k < i; ++k) free(lvl[k]);
-            return 0;
+    /* Thread-local grow-only level/output buffers instead of malloc/free per call (the post/shade
+       pattern): every level is fully written by blur_rgb8 before the composite reads it, and the
+       composite writes every byte of out before the memcpy back. Grow failure returns 0 with the
+       frame untouched, exactly as the malloc version did. */
+    static _Thread_local uint8_t *s_lvl[WU_DOF_LEVELS];
+    static _Thread_local uint8_t *s_out;
+    static _Thread_local size_t s_cap;
+    if ((size_t)n > s_cap) {
+        for (int i = 0; i < WU_DOF_LEVELS; ++i) {
+            uint8_t *nb = (uint8_t *)realloc(s_lvl[i], (size_t)n);
+            if (!nb) return 0;
+            s_lvl[i] = nb;
         }
+        uint8_t *nb = (uint8_t *)realloc(s_out, (size_t)n);
+        if (!nb) return 0;
+        s_out = nb;
+        s_cap = (size_t)n;
+    }
+    uint8_t **lvl = s_lvl;
+    uint8_t *out = s_out;
+    for (int i = 0; i < levels; ++i)
         blur_rgb8(f->rgb, lvl[i], w, h, dof_level_radius(p, i));
-    }
-
-    uint8_t *out = malloc((size_t)n);
-    if (!out) {
-        for (int i = 0; i < levels; ++i) free(lvl[i]);
-        return 0;
-    }
 
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
@@ -110,7 +117,6 @@ int dof_pass_stats(Frame *f, DofParams p, DofStats *st)
 
     memcpy(f->rgb, out, (size_t)n);
     if (st && st->px > 0) st->coc_mean /= (float)st->px;
-    free(out);
-    for (int i = 0; i < levels; ++i) free(lvl[i]);
+    /* scratch reused: no free(out)/free(lvl) */
     return 1;
 }

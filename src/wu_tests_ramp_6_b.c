@@ -2,6 +2,8 @@
    Cut at a top-level block boundary, in call order, so the suite's output is unchanged. Called by its parent unit. */
 #include "wu_tests.h"
 
+#define T6_ALB_SENTINEL 0xA5
+
 void wu_test_ramp_6_b(void)
 {
     {
@@ -68,6 +70,11 @@ void wu_test_ramp_6_b(void)
                where the tile is bright, so this is the gate that would have caught it: a half-bright tile must
                produce a hot half and a cold half, and no depth must be written. */
             glow_clear(&gf);
+            /* alb is malloc-uninitialized BY DESIGN (frame_clear must not zero it: it doubles as the ink
+               mask). Sentinel-fill it so "writes no albedo" below is a real check on any heap layout —
+               asserting ==0 on fresh malloc pages passed only until an earlier test's freed buffer was
+               recycled into alb (the blur-scratch change exposed exactly that). */
+            if (gf.alb) memset(gf.alb, T6_ALB_SENTINEL, (size_t)gf.w * gf.h * FR_CH);
             static const uint8_t half_tile[4 * 3] = { 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0 };
             Tex ht = { half_tile, 4, 1 };
             for (int i = 0; i < 96 * 96; ++i) gf.zb[i] = 1e30f;
@@ -77,7 +84,7 @@ void wu_test_ramp_6_b(void)
             float hotv = gf.emis[((48 * 96) + 20) * 3];      /* left third of the quad: bright texels */
             float coldv = gf.emis[((48 * 96) + 76) * 3];     /* right third: dark texels */
             int zb_untouched = (gf.zb[(48 * 96) + 48] > 1e29f);
-            int alb_untouched = (gf.alb[((48 * 96) + 20) * 3] == 0);
+            int alb_untouched = (gf.alb[((48 * 96) + 20) * 3] == T6_ALB_SENTINEL);
             CHECK(epx > 1000 && fabsf(hotv - 2.0f) < 1e-4f && fabsf(coldv) < 1e-4f &&
                   zb_untouched && alb_untouched,
                   "glow: a texel-wise emitter lights only its bright texels (%.2f vs %.2f), writes no depth, no albedo",
