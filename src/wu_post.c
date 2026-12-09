@@ -12,6 +12,39 @@
 #define POST_SRGB_A    1.055f
 #define POST_SRGB_B    0.055f
 #define POST_SRGB_G    2.4f
+#include <stdatomic.h>   /* encode-LUT lazy build flag (same pattern as wu_tex/wu_shade) */
+
+/* Encode LUT: post_srgb_encode is log2f+exp2f per sample (23ms/frame at
+   720x1280 measured by PROFPP). The output is a BYTE, so a grid LUT built FROM
+   post_srgb_encode itself is exact wherever a cell is safe: endpoint bytes
+   equal and both endpoints' scaled values at least POST_ENC_MARGIN (in byte
+   units, ~600x the libm ulp error) from a rounding boundary, the whole cell
+   rounds the same way (encode is monotonic; interior wobble is ulp-scale
+   against a 1/255 byte cell). Unsafe cells and out-of-range/NaN inputs call
+   the exact function -- byte-identical output by construction. */
+#define POST_ENC_GRID 4096
+#define POST_ENC_GRID_F 4096.0f
+#define POST_ENC_MARGIN 0.01f
+static uint8_t g_enc_lut[POST_ENC_GRID + 1];
+static uint8_t g_enc_safe[POST_ENC_GRID];
+static _Atomic int g_enc_lut_ready = 0;
+static void post_enc_lut_build(void)
+{
+    if (atomic_load(&g_enc_lut_ready)) return;
+    for (int k = 0; k <= POST_ENC_GRID; ++k) {
+        float scaled = post_srgb_encode((float)k * (1.0f / POST_ENC_GRID_F)) * POST_CHMAX + 0.5f;
+        g_enc_lut[k] = (uint8_t)scaled;
+    }
+    for (int k = 0; k < POST_ENC_GRID; ++k) {
+        float s0 = post_srgb_encode((float)k * (1.0f / POST_ENC_GRID_F)) * POST_CHMAX + 0.5f;
+        float s1 = post_srgb_encode((float)(k + 1) * (1.0f / POST_ENC_GRID_F)) * POST_CHMAX + 0.5f;
+        float f0 = s0 - (float)(int)s0, f1 = s1 - (float)(int)s1;
+        g_enc_safe[k] = (uint8_t)(g_enc_lut[k] == g_enc_lut[k + 1] &&
+                                  f0 > POST_ENC_MARGIN && f0 < 1.0f - POST_ENC_MARGIN &&
+                                  f1 > POST_ENC_MARGIN && f1 < 1.0f - POST_ENC_MARGIN);
+    }
+    atomic_store(&g_enc_lut_ready, 1);
+}
 
 static float post_luma(const float *p)
 {
@@ -62,11 +95,24 @@ void post_linearise(const uint8_t *in, float *out, int n)
 void post_encode(const float *in, uint8_t *out, int n)
 {
     if (!in || !out) return;
+    post_enc_lut_build();
+    uint8_t b;
     for (int i = 0; i < n * POST_CH; ++i) {
         /* Exact sRGB, not a 2.2 power. They agree near white and diverge in the toe: linear 0.01 encodes to
            0.0999 under sRGB and 0.1233 under 2.2, so the approximation lifts every shadow by about a fifth —
-           visible as washed-out blacks on a dark frame, invisible on a bright one. */
-        out[i] = (uint8_t)(post_srgb_encode(in[i]) * POST_CHMAX + 0.5f);
+           visible as washed-out blacks on a dark frame, invisible on a bright one.
+           The LUT above shortcuts safe cells; everything else is this same expression.
+           (A last-value cache measured SLOWER here: per-pixel grain means consecutive floats almost
+           never repeat, so it was pure branch overhead -- reverted, item 34.) */
+        float e = in[i];
+        if (e >= 0.0f && e <= 1.0f) {
+            int k = (int)(e * POST_ENC_GRID_F);
+            if (k >= POST_ENC_GRID) k = POST_ENC_GRID - 1;
+            b = g_enc_safe[k] ? g_enc_lut[k] : (uint8_t)(post_srgb_encode(e) * POST_CHMAX + 0.5f);
+        } else {
+            b = (uint8_t)(post_srgb_encode(e) * POST_CHMAX + 0.5f);
+        }
+        out[i] = b;
     }
 }
 

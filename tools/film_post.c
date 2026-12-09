@@ -3,6 +3,19 @@
 #include "film_post.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
+/* PROFPP: attribution inside film_post_frame (decode/glow/post_process/grade), WU_PROF-gated
+   like PROFBS/PROFST. Print-only; no arithmetic changes. */
+static double pp_t0 = 0.0;
+#define PROFPP_MS_PER_SEC 1000.0
+static void prof_pp(const char *label)
+{
+    static int on = -1;
+    double t = (double)clock() / (double)CLOCKS_PER_SEC;
+    if (on < 0) on = getenv("WU_PROF") ? 1 : 0;
+    if (on) fprintf(stderr, "PROFPP %-12s %7.2f ms\n", label, (t - pp_t0) * PROFPP_MS_PER_SEC);
+    pp_t0 = t;
+}
 #include <stdlib.h>
 #include "../src/wu_glow.h"
 #include "../src/wu_post.h"
@@ -81,6 +94,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
         }
     }
     if (!f || !lin) return;
+    pp_t0 = (double)clock() / (double)CLOCKS_PER_SEC;
     /* Decode to linear FIRST. shade_pass already wrote display-referred sRGB; applying ACES to that and encoding again is
        double gamma on top of a tone curve. LUT: the input is a BYTE, so the table is exact (same powf values,
        computed once) where the per-byte powf cost 1.5M calls/frame at 540x960. */
@@ -93,7 +107,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
         for (int p = 0; p < w * h * FP_CH; ++p)
             lin[p] = lut[f->rgb[p]];
     }
+    prof_pp("decode");
     if (!getenv("WU_NO_GLOW")) glow_add(f, lin, w * h * FP_CH);   /* probe: glow off */
+    prof_pp("glow");
 
     PostParams pp;
     post_defaults(&pp);
@@ -130,6 +146,7 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
     }
     pp.seed = seed;                      /* quantised upstream, or the grain re-rolls on a held frame */
     post_process(lin, w, h, pp);
+    prof_pp("postproc");
 
     /* THE CHROMA OF THE STREET GRADE WAS APPLIED TO EVERY FILM. The ×1.62 gain is the exposure lift every set was tuned
        against -- gating it off took thelamphill from 85.9 mean luma to 63.1, below the 75 floor -- but the 1.42 chroma push
@@ -166,7 +183,9 @@ void film_post_frame(Frame *f, float *lin, int w, int h, int set, int night, flo
         lin[p2 * FP_CH + 1] = g < 0.0f ? 0.0f : g;
         lin[p2 * FP_CH + 2] = b < 0.0f ? 0.0f : b;
     }
+    prof_pp("grade");
     post_encode(lin, f->rgb, w * h);
+    prof_pp("encode");
 }
 
 /* The opening and closing fade, on DISPLAY bytes and after the grade — a cartoon that cuts from a black frame to a

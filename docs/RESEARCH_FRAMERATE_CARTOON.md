@@ -366,6 +366,15 @@ Next from this research, in order: persistent tile thread pool
     the single-run full check on the post-fix tree is VERIFIED (the FAIL
     lines in its log are overlap_gate's/UOVL control builds failing by
     design). This closes the aggregate claim in item 27 with one run.
+34. **Post attribution + encode LUT**: PROFPP split of film_post_frame
+    (720x1280): decode 1.4 / glow 3-5 / post_process 21 / grade 2.7 /
+    encode 23.2 ms. post_encode now uses a 4096-cell grid LUT built from
+    post_srgb_encode itself, exact-function fallback in unsafe cells
+    (endpoint bytes differ or scaled value within 0.01 byte-units of a
+    rounding boundary) and for out-of-range/NaN -- byte-identical verified
+    over 1.2M sweep+random samples and specials; encode 23.2 -> 17.8 ms.
+    A last-value cache on top measured SLOWER (20.4-21.6: per-pixel grain
+    defeats repeats) and was reverted. Suite 649, regress/det/hardcode PASS.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
