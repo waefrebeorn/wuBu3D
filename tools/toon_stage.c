@@ -77,11 +77,12 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
            actually rendered (k == last_k+1) in the same shot and cut_changed says this
            tick is not a new drawing. WU_HOLD=1 (authored in toon.c) disables both. */
         if (film_hold_of(x->fl, fr.shot) > 1) {
-            if (x->have_prev && k == x->last_k + 1 && fr.shot == x->last_shot && !fr.changed) {
+            if (!x->nowrite && x->have_prev && k == x->last_k + 1 && fr.shot == x->last_shot && !fr.changed) {
+                if (x->preroll) { x->last_k = k; return; }   /* held in a full run too: no pose advances, no write */
                 const Frame *wfr = x->SS > 1 ? x->fo : x->f;
-                if (!y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
+                if (!x->nowrite && !y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
                 (*x->drawn)++;
-                x->held_count++; film_exr_stage_export(x->f, k, x->RW, x->RH);
+                x->held_count++; film_exr_stage_export(x->f, k, x->RW, x->RH); if (getenv("WU_VIS")) { ToonVisId vid = { (unsigned)k, fr.shot }; toon_vis_report(x->f, &x->c, x->RW, x->RH, vid, x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw); }
                 x->last_k = k;
                 return;
             }
@@ -100,7 +101,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         /* THE BACKDROP COMES FROM THE DOCUMENT. FilmSky and sky_apply both existed and no film could reach them: the shot
            record's sky was always zero, so the pass never ran. It is parsed from the film JSON, emitted beside the shot
            table, and set here for every shot of the film.
-
            Copied UNCONDITIONALLY, which it was not: the copy used to sit inside `#if TOON_SKY_ON`, so a document that
            asked its ambient to follow its sky (FilmSky.amb_from_sky) while leaving the backdrop off got a zeroed record
            and no tint -- the switch would have read 1 and changed nothing. Drawing the backdrop is still gated on
@@ -191,7 +191,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         }
         int pose_b = sh->pose_b;
         { const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp); }
-        toon_actor_pose(x->B, pose_b, t, x->envB, motion, 0.0f);
+        toon_actor_pose(x->B, pose_b, t, x->envB, motion, 0.0f); if (x->preroll) return;
         { float gd = toon_actor_gait_drop(x->B);
           if (gd > 0.0005f) {
               x->pb.y -= gd;
@@ -593,7 +593,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         /* THE WRITE WAS THE LARGEST PHASE AND IT WAS NOT IN THE PROFILE. set/actor/shade/finish/post summed to ~136 ms of a
            370 ms frame: the other 230 ms were the y4m encode, the audio mix and the per-frame script, none of them timed. */
         double pt5b = x->prof ? wu_now() : 0.0;
-        if (!y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
+        if (!x->nowrite && !y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
         if (x->prof) fprintf(stderr, "PROF write %6.1f ms\n", 1000*(wu_now()-pt5b));
         (*x->drawn)++;
         if ((k % 60) == 0) printf("toon: frame %d/%d\n", k, x->frames);

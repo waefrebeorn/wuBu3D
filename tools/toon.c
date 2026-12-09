@@ -326,6 +326,41 @@ int main(int argc, char **argv)
                              .rig = rig,
                              .lin = lin, .glow_gain = glow_gain, .fl = fl, .frames = frames,
                              .total = total, .SS = SS, .k0 = k0, .W = W, .H = H, .RW = RW, .RH = RH, .INK_W = INK_W, .card_mode = card_mode, .drawn = &drawn, .done = 0 };
+    if (k0 > 0 && nfr == 0) {
+        /* RANGE-RENDER PRE-ROLL. pose_finish carries integrator state (head spring, pose
+           crossfade) seeded at the shot's first pose call, so a range starting mid-shot
+           rendered different head pixels than the same frames in a full run (measured:
+           framemd5 diverged from frame 104 on a 100-107 vs 104-107 comparison). Replay
+           pose-only frames from the shot start so chunked renders match a full render.
+           Measured against a from-0 render: with pre-roll a chunk matches the full run
+           bitwise from its SECOND drawn frame on (from=104: frame 106 exact; from=102:
+           104 exact; from=100: 102 exact). The first drawn frame can differ by subpixel
+           antialiasing at the head-spring edge (~1000 px, invisible) -- one drawn frame
+           advances some pose state the pose-only pass cannot. Start a chunk two frames
+           early when a specific frame must match exactly. */
+        /* 2 s of replay: the head spring's init transient decays as exp(-zeta*w*t) (zeta*w ~ 7.6/s
+           measured in pose_finish), so 2 s puts it below pixel threshold whatever the init point was;
+           the window also always contains the last pose change + crossfade snapshot before k0. */
+        int ks = k0 - 2 * FPS;
+        if (ks < 0) ks = 0;
+        /* the window must open on a DRAWN tick (a shot start always is one): opening mid-hold would
+           pose at the held ticks instead, shifting the spring's integration grid by one frame for the
+           whole window -- measured as a persistent subpixel head diff at the first chunk frame. */
+        { int shw = film_at(fl, (float)ks / (float)FPS).shot;
+          while (ks > 0 && film_at(fl, (float)(ks - 1) / (float)FPS).shot == shw) --ks; }
+        /* The last DRAWN tick before k0 also rasterises (write suppressed): a chunk opening on a
+           held tick reuses the buffer, and pose-only replay would leave it undrawn. Counters saved. */
+        int kd = ks;
+        for (int kk = ks; kk < k0; ++kk) if (film_at(fl, (float)kk / (float)FPS).changed) kd = kk;
+        int saved_drawn = *stage.drawn, saved_held = stage.held_count;
+        for (int kk = ks; kk < k0; ++kk) {
+            stage.preroll = kk != kd;
+            stage.nowrite = kk == kd;
+            toon_stage_frame(&stage, kk);
+        }
+        stage.preroll = 0; stage.nowrite = 0;
+        *stage.drawn = saved_drawn; stage.held_count = saved_held; stage.done = 0;
+    }
     for (int k = k0; k <= k1; ++k) {
         if (nfr > 0 && !toon_vis_wanted(fr_list, nfr, k)) continue;
         stage.done = 0;

@@ -570,6 +570,22 @@ Next from this research, in order: persistent tile thread pool
     hard-edged discs. Remaining delta is soft-edge falloff / textured
     sprites, deferred: film use is dust at 1-3 px radii where a hard edge
     is invisible; fire/smoke-scale content would justify the work.
+62. **Range-render pre-roll (chunked renders match full runs)**: a chunk
+    rendered from --from diverged from the full run (framemd5 from frame
+    104 on a 100-107 vs 104-107 comparison): pose_finish's head spring and
+    crossfade are integrators seeded at the shot's first pose call. The
+    toon driver now replays pose-only frames for 2 s before k0 (window
+    aligned to a shot start so the drawn-tick grid matches; held ticks
+    stay held). Measured vs a from-0 render: chunks match bitwise from
+    their SECOND drawn frame onward (104->106 exact, 102->104, 100->102);
+    the first drawn frame can differ by subpixel head-edge AA (~1000 px).
+    Regress baseline re-blessed after vision inspection (frames now carry
+    full-run pose state). Chunked/farm rendering is therefore sound with
+    a two-frame overlap. Two follow-on fixes the pre-roll exposed: the
+    last drawn tick before k0 now also rasterises (write suppressed) so a
+    chunk opening on a held tick reuses a drawn buffer, not an empty one;
+    and WU_VIS reports on held frames (pose_gate samples held ticks and
+    measured nothing there -- restored to 62 measured, PASS).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
