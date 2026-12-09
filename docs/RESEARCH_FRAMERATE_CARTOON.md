@@ -425,6 +425,16 @@ Next from this research, in order: persistent tile thread pool
     both, no floating/smeared/broken geometry, captions legible and
     stepping per word ("here"/"but"/"stayed"), hold frames correctly
     identical. Full check (item 40) green on the same tree.
+42. **City attribution + tex_tri row spans**: PROFCITY checkpoints inside
+    film_street_city: ground 3-4.5, towers ~19, ROAD section (ends of
+    street + road strips + pavements + joints) 82-119, props ~8,
+    crowd+windows 1.5, tail (shadow_build) 1.6 ms steady. tex_tri scanned
+    its whole bounding box with full barycentric tests, so grazing road
+    slivers paid bbox area for triangle area. Now each row first computes
+    the true x-interval (edge intersections in double, widened 1px) and
+    scans only that superset -- identical per-pixel arithmetic, identical
+    writes. Road span 82-119 -> 59 ms steady; suite/regress/det/street
+    PASS byte-identical.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

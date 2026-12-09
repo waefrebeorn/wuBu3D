@@ -19,6 +19,7 @@
    second copy of "one box, six textured quads" is exactly what a split must not do.
 */
 #include "film_sets_priv.h"
+#include <time.h>
 #include "film_street_local.h"   /* FS, CAR and FC per-prop constants */
 
 #include "../src/wu_math.h"
@@ -29,6 +30,18 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* PROFCITY: section attribution inside film_street_city (WU_PROF-gated, print-only). */
+#define PROFCITY_MS_PER_SEC 1000.0
+static double pc_t0 = 0.0;
+static void prof_city(const char *label)
+{
+    static int on = -1;
+    double t = (double)clock() / (double)CLOCKS_PER_SEC;
+    if (on < 0) on = getenv("WU_PROF") ? 1 : 0;
+    if (on) fprintf(stderr, "PROFCITY %-10s %7.2f ms\n", label, (t - pc_t0) * PROFCITY_MS_PER_SEC);
+    pc_t0 = t;
+}
 
 static float g_car_x = -999.0f;
 static int g_stand_on = 1;
@@ -130,6 +143,7 @@ void film_set_bus_place(float x, float z) { g_bus_x = x; g_bus_z = z; }
 void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                        float local, const Mesh *extra, V3 extra_pos)
 {
+    pc_t0 = (double)clock() / (double)CLOCKS_PER_SEC;
     film_street_crowd_lead(extra_pos);   /* the crowd's clearance test runs in film_street_crowd.c */
     if (getenv("WU_CITYDBG")) fprintf(stderr, "citydbg ENTER set %d local %.2f\n", (int)shot->set, (double)local);
     /* MAIN STREET. The reference's street is the film's whole world, so it has to survive being shot from six
@@ -203,6 +217,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     static const float tw[8][3] = { { -13.5f, 11.0f, -30.0f }, { -9.2f, 15.0f, -26.0f }, { -5.4f, 9.5f, -31.0f },
                                     { -1.2f, 13.0f, -27.0f }, { 3.0f, 10.0f, -30.5f }, { 7.0f, 16.0f, -25.0f },
                                     { 11.0f, 12.0f, -29.0f }, { 15.0f, 9.0f, -24.0f } };
+    prof_city("ground");
     for (int i = 0; i < 8; ++i) {
         float x = tw[i][0], h = tw[i][1], z = tw[i][2], wdt = 3.4f, dep = 4.2f;
         V3 front[4] = { v3(x - wdt / 2, 0, z + dep / 2), v3(x + wdt / 2, 0, z + dep / 2),
@@ -216,6 +231,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         tex_quad_uv(f, cam, &s->wall_tex, lid, v3(0, 1, 0), (const float[3]){ CITY_ROOF_R, CITY_ROOF_G, CITY_ROOF_B }, 0, 0, 0, wdt * u4, dep * u4);
     }
 
+    prof_city("towers");
     /* THE ENDS OF THE STREET. Closing the far side and the near side still left the two ends open, so a lens looking
        down the street axis (the SIDE beats again) framed a lead on a large paved lot with sky where a city block should
        be -- the second thing eleven looked-at frames found and no gate prints. Three blocks at each end, fronts facing
@@ -345,6 +361,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     }
     const float pav_y = 0.14f; /* pavement top height: kerb face + ground tiles */
     V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, pav_y, -1.60f), v3(-12, pav_y, -1.60f) };
+    prof_city("road");
     /* Same rule one surface over: the kerb face is the pavement's stone again, lighter still at 1.33x, instead of a
        typed 0.46/0.45/0.43 that happened to be near it. */
     tex_quad_uv(f, cam, &s->floor_tex, curb, v3(0, 0, 1),
@@ -503,6 +520,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        22 cm UNDER it -- the legs were not hovering, they were cut off at the knee by the ground plane, which looks exactly
        like hovering in a still. */
     const float GY = 0.22f;
+    prof_city("pre-crowd");
     film_street_crowd(f, cam, &s->wall_tex, local, GY);   /* crowd, walkers, bench: film_street_crowd.c */
 
     /* WINDOWS WITH A FLOOR LINE. Pale panels on a bare facade read as rectangles floating on a slab: they had no
@@ -526,6 +544,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         }
     }
 
+    prof_city("crowd+win");
     /* the car, moving on the same clock as everything else */
     {
         float phase = fmodf(local * 0.34f, 1.0f);
@@ -567,4 +586,5 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     } else if (sh.root) {
         node_free(sh.root);
     }
+    prof_city("tail");
 }

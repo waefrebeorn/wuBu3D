@@ -15,6 +15,7 @@
 #define TEX_CH      3        /* RGB stride in the G-buffer writeback */
 #define TEX_BYTE_MAX 255.0f /* byte scale/clamp in the texel conversions */
 #define TEX_EPS      1e-6f /* affine-test + barycentric-skip tolerance */
+#define TEX_SPAN_INF 1e30   /* per-row span sentinel (tex_tri) */
 
 /* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off.
    ATOMIC because band threads race this parse (TSan, 2026-12-09): every
@@ -309,7 +310,33 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                     fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row);
             }
         }
-        for (int x = x0; x <= x1; ++x) {
+        /* PER-ROW SPAN RESTRICTION. The scan below is the triangle's bounding box; for a grazing
+           road quad the box is mostly outside the sliver, and every outside pixel paid the full
+           barycentric test to be rejected. The row's true x-interval (edge intersections at the
+           pixel-centre scanline, computed in double) widened by one pixel each side is a superset
+           of every pixel the barycentric test could accept, so restricting the loop to it writes
+           exactly the same pixels with exactly the same arithmetic. */
+        int sx0 = x0, sx1 = x1;
+        {
+            double py = (double)y + 0.5, lo = TEX_SPAN_INF, hi = -TEX_SPAN_INF;
+            const double exx[3] = { ax, bx, cx2 }, eyy[3] = { ay, by, cy2 };
+            int nv = (int)(sizeof(exx) / sizeof(exx[0]));
+            for (int e = 0; e < nv; ++e) {
+                double x_0 = exx[e], y_0 = eyy[e], x_1 = exx[(e + 1) % nv], y_1 = eyy[(e + 1) % nv];
+                if (y_0 == y_1) continue;
+                double tt = (py - y_0) / (y_1 - y_0);
+                if (tt < 0.0 || tt > 1.0) continue;
+                double xi = x_0 + tt * (x_1 - x_0);
+                if (xi < lo) lo = xi;
+                if (xi > hi) hi = xi;
+            }
+            if (lo > hi) continue;
+            sx0 = (int)floor(lo) - 1;
+            sx1 = (int)ceil(hi) + 1;
+            if (sx0 < x0) sx0 = x0;
+            if (sx1 > x1) sx1 = x1;
+        }
+        for (int x = sx0; x <= sx1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
             float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
             float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
