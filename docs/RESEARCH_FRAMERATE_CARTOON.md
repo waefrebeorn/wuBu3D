@@ -536,6 +536,12 @@ Next from this research, in order: persistent tile thread pool
     widened by eps x triangle size because the mask test tolerates
     -0.001 barycentric area outside each edge. Overlay 5.8 -> 5.4 ms min;
     suite/regress/det/street/hardcode/size PASS byte-identical.
+57. **wu_glow + wu_ink spans**: the remaining direct-formula rasterizers
+    got the same per-row span restriction (strict-inside tests, 1px
+    margin). Glow steady ~2.8 ms (PROFPP; was 3.0-5.3); ink hulls likewise
+    bbox-trimmed. Suite/regress/det/hardcode/size/include PASS
+    byte-identical. That closes the span family: tex_tri, shadow_planar
+    mask, glow, ink -- only wu_raster keeps bbox scans (item 50).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

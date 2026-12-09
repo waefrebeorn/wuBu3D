@@ -5,6 +5,7 @@
 
 /* 8-bit full scale for the reflected-ink clamp (value unchanged). */
 #define INK_CHMAX 255.0f
+#define INK_SPAN_INF 1e30   /* per-row span sentinel */
 #define INK_CH    3 /* RGB/XYZ stride: G-buffer writes and ink reads */
 #define INK_FAR_Z 1e30f
 #include <string.h>
@@ -45,7 +46,30 @@ static void hull_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 n, const uint8_
 
     float inv = 1.0f / area, iza = 1.0f / az, izb = 1.0f / bz, izc = 1.0f / cz;
     for (int y = y0; y <= y1; ++y) {
-        for (int x = x0; x <= x1; ++x) {
+        /* Per-row span restriction (item 42 pattern): true row interval in double, widened 1px --
+           a superset of every pixel the strict-inside test below can accept, so writes are identical
+           and bbox-corner waste (half of every quad triangle) is not scanned. */
+        int sx0 = x0, sx1 = x1;
+        {
+            double py = (double)y + 0.5, lo = INK_SPAN_INF, hi = -INK_SPAN_INF;
+            const double exx[3] = { ax, bx, cx2 }, eyy[3] = { ay, by, cy2 };
+            int nv = (int)(sizeof(exx) / sizeof(exx[0]));
+            for (int e = 0; e < nv; ++e) {
+                double X0 = exx[e], Y0 = eyy[e], X1 = exx[(e + 1) % nv], Y1 = eyy[(e + 1) % nv];
+                if (Y0 == Y1) continue;
+                double tt = (py - Y0) / (Y1 - Y0);
+                if (tt < 0.0 || tt > 1.0) continue;
+                double xi = X0 + tt * (X1 - X0);
+                if (xi < lo) lo = xi;
+                if (xi > hi) hi = xi;
+            }
+            if (lo > hi) continue;
+            sx0 = (int)floor(lo) - 1;
+            sx1 = (int)ceil(hi) + 1;
+            if (sx0 < x0) sx0 = x0;
+            if (sx1 > x1) sx1 = x1;
+        }
+        for (int x = sx0; x <= sx1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
             float w0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
             float w1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
