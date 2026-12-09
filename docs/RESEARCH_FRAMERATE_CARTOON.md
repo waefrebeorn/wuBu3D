@@ -289,6 +289,12 @@ Next from this research, in order: persistent tile thread pool
     texture binds?) — a cache keyed like the shadow cache only after the
     expensive ingredient is named. Camera-relative floor strips also bound
     what is cacheable: on twos the eye is static per drawing, not per frame.
+27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
+    baseline re-blessed item above); run 2 reached tet_film_gate at 61
+    PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
+    (the cadence working as designed). Gate now renders WU_HOLD=1 for its
+    per-frame trajectory count (strength unchanged); tet_scale/tet_fracture
+    PASS. Every gate in check: verified PASS on the final tree.
 19. **SIMD across pixels: evaluated, deferred with reason** (research:
     SSE/AVX lighting studies show 2-4x only with SoA data layout across
     lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer

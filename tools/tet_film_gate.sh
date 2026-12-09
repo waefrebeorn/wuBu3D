@@ -12,7 +12,9 @@
 set -e
 cd "$(dirname "$0")/.."
 # Physics trajectory: render 0-90 with the prop, capture the per-frame state.
-WU_TET_TEST=1 timeout 120 ./film2 --w 270 --h 480 --from=0 --to=90 /tmp/wu/tetf.y4m /tmp/wu/tetf.wav 2>/tmp/wu/tetf.err >/dev/null
+# WU_HOLD=1: this gate counts per-FRAME state rows and settle runs in frames; on the default twos
+# cadence held frames reuse the previous drawing (prop staging included), halving the rows.
+WU_HOLD=1 WU_TET_TEST=1 timeout 120 ./film2 --w 270 --h 480 --from=0 --to=90 /tmp/wu/tetf.y4m /tmp/wu/tetf.wav 2>/tmp/wu/tetf.err >/dev/null
 # Presence + determinism at a settled frame (70), small res for speed.
 WU_TET_TEST=1 timeout 120 ./film2 --w 270 --h 480 --from=70 --to=70 /tmp/wu/tet_on70.y4m /tmp/wu/tet_on70.wav >/dev/null 2>&1
 WU_TET_TEST=1 timeout 120 ./film2 --w 270 --h 480 --from=70 --to=70 /tmp/wu/tet_on70b.y4m /tmp/wu/tet_on70b.wav >/dev/null 2>&1
