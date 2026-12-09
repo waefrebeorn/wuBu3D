@@ -649,6 +649,25 @@ Next from this research, in order: persistent tile thread pool
     geometry. Vision harness over a depth ramp: monotonic fade gradient
     across the disc. Dust default unchanged -- no visible intersection
     defect shot in hand to justify flipping it yet.
+72. **Cloth aero wind design (researched)**: current wind is a caller hack
+    (toon_props modulates the gravity vector uniformly -- pushes edge-on
+    cloth as hard as face-on). The standard form is per-triangle aero
+    force F = 0.5*Cd*A*(n.v_rel)|n.v_rel|*n distributed to its 3 points,
+    v_rel = wind - mean triangle velocity (Verlet (x-prev)/dt), gusts from
+    a seeded few-sine field. Plan: Cloth.wind/wind_cd (0=off, byte-identical
+    default), cloth-owned accel scratch, grid-quad triangles (n==w*h
+    guard); toon_props then sets pure gravity + gust wind vector instead
+    of the modulated-gravity hack. Build after check10 lands.
+73. **Cloth aero wind built**: Cloth.wind/wind_cd + cloth-owned accel
+    scratch; per-grid-triangle aero force in cloth_step (off by default,
+    byte-identical legacy path). Harness sweep (pinned sheet, face-on
+    wind 4 m/s): bottom-row deflection 0 / 0.26 / 0.43 / 0.61 / 0.74 /
+    0.82 m at cd 0/6/12/24/48/96, link stretch <=1.3 mm. toon_props now
+    sets pure gravity + gust wind (cd=16): replicated gust run peaks at
+    0.35 m normal deflection with only 1.4 cm in-plane drift -- the old
+    hack shoved in-plane, aero correctly does not. Front-on stills cannot
+    show z-billow (vision reads flat); harness numbers carry the proof.
+    cloth_gate/regress/det PASS; fifth full check green pre-change.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

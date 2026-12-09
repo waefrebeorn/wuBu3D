@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "wu_cloth.h"
 #define CLOTH_EPS 1e-6f        /* degenerate link length floor */
+#define CLOTH_TRI_SHARE (1.0f / 3.0f)  /* one triangle's force/velocity share per point */
 #define CLOTH_GROWTH_MIN 16   /* smallest allocation quantum (stitch list, contact hash) */
 #define CLOTH_FRAG_MIN 8      /* first fragment-list allocation */
 #define CLOTH_HASH_LOAD 4     /* contact hash slots per point */
@@ -70,6 +71,7 @@ void cloth_free(Cloth *c)
     free(c->link);
     free(c->stitch);
     free(c->frag_of);
+    free(c->acc);
     free(c->hash_head); free(c->hash_next); free(c->hash_cellx); free(c->hash_celly); free(c->hash_cellz);
     for (int i = 0; i < c->nfrag; ++i) { free(c->frag[i].pts); free(c->frag[i].off); }
     free(c->frag);
@@ -77,6 +79,7 @@ void cloth_free(Cloth *c)
     c->link = NULL;
     c->stitch = NULL;
     c->frag_of = NULL;
+    c->acc = NULL; c->acc_cap = 0;
     c->hash_head = c->hash_next = c->hash_cellx = c->hash_celly = c->hash_cellz = NULL;
     c->hash_cap = c->hash_on_cap = 0;
     c->frag = NULL;
@@ -269,13 +272,49 @@ void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters)
         c->frag_of = (int *)malloc((size_t)c->n * sizeof(int));
         if (c->frag_of) for (int i = 0; i < c->n; ++i) c->frag_of[i] = -1;
     }
+    /* Aerodynamic wind accel (opt-in): per-grid-triangle force from the relative wind,
+       distributed over the triangle's free points. Zero when wind_cd == 0 (legacy path). */
+    int use_acc = 0;
+    if (c->wind_cd > 0.0f && c->w > 1 && c->h > 1 && c->n == c->w * c->h) {
+        if (c->acc_cap < c->n) {
+            V3 *na = (V3 *)realloc(c->acc, (size_t)c->n * sizeof(V3));
+            if (na) { c->acc = na; c->acc_cap = c->n; }
+        }
+        if (c->acc && c->acc_cap >= c->n) {
+            use_acc = 1;
+            for (int i = 0; i < c->n; ++i) c->acc[i] = v3(0.0f, 0.0f, 0.0f);
+            for (int gy = 0; gy + 1 < c->h; ++gy)
+                for (int gx = 0; gx + 1 < c->w; ++gx) {
+                    int a = gy * c->w + gx, b = a + 1, d = a + c->w, e = d + 1;
+                    const int tris[2][3] = { {a, b, d}, {b, e, d} };
+                    for (int tt = 0; tt < 2; ++tt) {
+                        int ia = tris[tt][0], ib = tris[tt][1], ic = tris[tt][2];
+                        V3 cr = vcross(vsub(c->p[ib].x, c->p[ia].x), vsub(c->p[ic].x, c->p[ia].x));
+                        float a2 = vlen(cr);
+                        if (a2 < CLOTH_EPS) continue;
+                        V3 nrm = vmul(cr, 1.0f / a2);
+                        V3 tv = vadd(vadd(vsub(c->p[ia].x, c->p[ia].prev), vsub(c->p[ib].x, c->p[ib].prev)), vsub(c->p[ic].x, c->p[ic].prev));
+                        tv = vmul(tv, CLOTH_TRI_SHARE / dt);
+                        float fn = vdot(nrm, vsub(c->wind, tv));
+                        float fm = 0.5f * c->wind_cd * (0.5f * a2) * fn * (fn < 0.0f ? -fn : fn);
+                        V3 fv = vmul(nrm, fm * CLOTH_TRI_SHARE);
+                        int idxs[3] = { ia, ib, ic };
+                        for (int k = 0; k < (int)(sizeof(idxs) / sizeof(idxs[0])); ++k)
+                            if (c->p[idxs[k]].inv_mass > 0.0f)
+                                c->acc[idxs[k]] = vadd(c->acc[idxs[k]], vmul(fv, c->p[idxs[k]].inv_mass));
+                    }
+                }
+        }
+    }
     for (int i = 0; i < c->n; ++i) {
         ClothPoint *q = &c->p[i];
         if (c->frag_of && c->frag_of[i] >= 0) { q->prev = q->x; continue; }  /* driven by its fragment */
         if (q->inv_mass <= 0.0f) { q->prev = q->x; continue; }
         V3 vel = vmul(vsub(q->x, q->prev), damping);
         q->prev = q->x;
-        q->x = vadd(q->x, vadd(vel, vmul(gravity, dt2)));
+        V3 tot = gravity;
+        if (use_acc) tot = vadd(tot, c->acc[i]);
+        q->x = vadd(q->x, vadd(vel, vmul(tot, dt2)));
     }
     if (iters < 1) iters = 1;
     int shatter_tears = 0;

@@ -50,6 +50,14 @@ typedef struct Cloth {
     int   ground_on;     /* 1 = clamp y >= ground_y inside the iteration loop */
     float volume_keep;   /* 0..1 closed-surface volume preservation strength */
     float rest_vol;      /* captured on the first volume-preserved step */
+    /* Aerodynamic wind (off by default = legacy gravity-only step): per-triangle force
+       F = 0.5*wind_cd*A*(n.vrel)|n.vrel|*n spread over the triangle's points; wind_cd absorbs
+       air density and point mass (per-point mass is 1/inv_mass). Gusts are the caller's job:
+       set wind per step from any seeded field -- a pure function of sim time keeps seeking exact. */
+    V3 wind;
+    float wind_cd;
+    V3 *acc;          /* cloth-owned aero accel scratch (grow-only), NULL while wind_cd == 0 */
+    int acc_cap;
     /* Stitching (NeDO generality demo: patchwork dress): distance constraints
        between this cloth's vertices and another cloth's, solved interleaved
        with the link loop exactly like ordinary links (C8: |xa-xb|-rest = 0). */

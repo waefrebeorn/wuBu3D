@@ -1,7 +1,6 @@
 /* toon_props.c -- the staged props. Moved verbatim from toon_stage.c (dog + monitor blocks, same floats) when the keyboard joined them and the stage file crossed the
    size gate; the keyboard staging is new: kb_on/kb_x/kb_z/kb_yaw/kb_tilt/kb_press shot fields, or WU_KB_TEST=1 puts the board under the lead (his ground rises by
    KB_TOP_Y so he stands on the keys, and the spacebar dip beats with the clock). */
-
 #include "toon_props.h"
 #define PROPS_FAR_Z 1e29f
 #include "film_gag.h"         /* scale-gag inserts: chart, pocket sign, calendar */
@@ -43,7 +42,7 @@
 #define CLOTH_DT (1.0f / 60.0f)
 #define CLOTH_GRAV_Y -3.2f
 #define CLOTH_WIND_AMP 5.0f
-
+#define CLOTH_WIND_CD 16.0f   /* aero drag coefficient (absorbs density/point mass; harness-tuned) */
 void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 {
     (void)t;
@@ -182,8 +181,8 @@ void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
         }
         while (cl_t < t - 0.0001f) {
             float amp = (0.55f + sinf(cl_t * 3.1f) * 0.5f + sinf(cl_t * 5.7f + 1.3f) * 0.4f) * CLOTH_WIND_AMP;
-            V3 g = v3(rx * amp * 0.85f + fx * amp * 0.45f, CLOTH_GRAV_Y, rz * amp * 0.85f + fz * amp * 0.45f);
-            cloth_step(&cl, CLOTH_DT, g, 0.995f, 3);
+            cl.wind = v3(rx * amp * 0.85f + fx * amp * 0.45f, 0, rz * amp * 0.85f + fz * amp * 0.45f); cl.wind_cd = CLOTH_WIND_CD;  /* aero wind; pure gravity below */
+            cloth_step(&cl, CLOTH_DT, v3(0, CLOTH_GRAV_Y, 0), 0.995f, 3);
             cl_t += CLOTH_DT;
         }
         M4 idm = m4_trs(v3(0.0f, 0.0f, 0.0f), 0.0f, 1.0f);
