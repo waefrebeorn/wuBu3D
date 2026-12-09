@@ -2,6 +2,10 @@
 # CHANGES in either direction: growth is new hardcoding, shrinkage means re-bless this file deliberately.
 # Files not listed must scan at zero. Zero entries lock files that have been fully named.
 # Re-blessed 2026-12-08: cloth_3 30->71 (NeDO test staging), render_18 16->17 (alpha light), shadowmap_24 77->76 (ink depth config)
+# Re-blessed 2026-12-09: cartoon/framerate session -- cartoon +1 (hold_time epsilon), cut +1 (hold_time routing),
+#   post +1 (scratch slots), shade 36->27 + shadow_sample 14 (TU split moved the numbers), shadow +1 (cache key mix;
+#   FNV constants named), tex +2 (atomic pick sentinels), cast_pose +4 (squash pivot + DQS switch), gait +0 (named),
+#   toon.c +2 (WU_HOLD clamp), toon_ink +2 net (boil constants named; seed offset remains), toon_solve +2 (env mirror).
 # Re-blessed 2026-12-07: all current files locked at their scanned counts (18 lane files had never
 # been baselined, so the gate was red unnoticed). Naming passes shrink a file's count + re-bless here.
 src/wu_aa.c 26
@@ -11,9 +15,9 @@ src/wu_audio.c 46
 src/wu_blur.c 1
 src/wu_brdf.c 12
 src/wu_camera.c 19
-src/wu_cartoon.c 25
+src/wu_cartoon.c 26
 src/wu_cloth.c 1
-src/wu_cut.c 2
+src/wu_cut.c 3
 src/wu_denoise.c 30
 src/wu_depth.c 9
 src/wu_dof.c 4
@@ -39,7 +43,7 @@ src/wu_mix.c 1
 src/wu_nav.c 4
 src/wu_particles.c 8
 src/wu_place.c 1
-src/wu_post.c 55
+src/wu_post.c 56
 src/wu_proc.c 16
 src/wu_ramp.c 1
 src/wu_raster.c 11
@@ -47,8 +51,9 @@ src/wu_render.c 82
 src/wu_scatter.c 2
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
-src/wu_shade.c 36
-src/wu_shadow.c 16
+src/wu_shade.c 27
+src/wu_shadow.c 17
+src/wu_shadow_sample.c 14
 src/wu_sheet.c 2
 src/wu_shutter.c 2
 src/wu_sim.c 2
@@ -105,7 +110,7 @@ src/wu_tests_y4m_7_a_tail.c 66
 src/wu_tests_y4m_7_b.c 128
 src/wu_tests_y4m_7_b_tail.c 75
 src/wu_tests_y4m_7_c.c 150
-src/wu_tex.c 27
+src/wu_tex.c 29
 src/wu_text.c 36
 src/wu_vis.c 10
 src/wu_voice.c 84
@@ -144,7 +149,7 @@ tools/film_camera.c 3
 tools/film_cast.c 42
 tools/film_cast2.c 11
 tools/film_cast_body.c 288
-tools/film_cast_pose.c 37
+tools/film_cast_pose.c 41
 tools/film_cast_torso.c 29
 tools/film_classroom.c 245
 tools/film_clutter.c 14
@@ -239,18 +244,18 @@ tools/story_shape.c 5
 tools/test_census.c 7
 tools/tilebench.c 51
 tools/titlesprobe.c 8
-tools/toon.c 21
+tools/toon.c 23
 tools/toon_actor.c 95
 tools/toon_actor_pose.c 165
 tools/toon_camera.c 91
 tools/toon_env.c 35
 tools/toon_grasp.c 38
 tools/toon_hud.c 162
-tools/toon_ink.c 3
+tools/toon_ink.c 5
 tools/toon_looks.c 33
 tools/toon_props.c 314
 tools/toon_sky.c 50
-tools/toon_solve.c 38
+tools/toon_solve.c 40
 tools/toon_stage.c 75
 tools/toon_titles.c 63
 tools/toon_vis.c 16

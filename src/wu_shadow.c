@@ -6,6 +6,8 @@
 /* Light-space near reject for shadow-map triangles (value unchanged). */
 #define SHADOW_NEAR_Z 0.05f
 #define SHADOW_FAR_Z 1e30f
+#define SHADOW_CACHE_FNV_OFFSET 1469598103934665603ULL
+#define SHADOW_CACHE_FNV_PRIME 1099511628211ULL
 #include <stdio.h>
 #define SHADOW_NY_STRIDE 3      /* gnrm floats per pixel (matches Frame FR_CH) */
 #define SHADOW_FLOOR_NY 0.7f    /* G-buffer normal.y above this counts as floor for pools */
@@ -98,7 +100,7 @@ static unsigned long g_shadow_hits = 0, g_shadow_misses = 0;
 static uint64_t shadow_fnv(const void *data, size_t n, uint64_t h)
 {
     const unsigned char *p = (const unsigned char *)data;
-    for (size_t i = 0; i < n; ++i) { h ^= (uint64_t)p[i]; h *= 1099511628211ULL; }
+    for (size_t i = 0; i < n; ++i) { h ^= (uint64_t)p[i]; h *= SHADOW_CACHE_FNV_PRIME; }
     return h;
 }
 static uint64_t shadow_hash_f(uint64_t h, float v) { return shadow_fnv(&v, sizeof(v), h); }
@@ -135,7 +137,7 @@ static int g_shadow_valid = 0;
 
 static uint64_t shadow_cache_key(Scene *s, V3 light, V3 centre, int size, float fov_deg, float bias)
 {
-    uint64_t h = 1469598103934665603ULL; /* FNV offset basis */
+    uint64_t h = SHADOW_CACHE_FNV_OFFSET; /* FNV offset basis */
     h = shadow_hash_v3(h, light);
     h = shadow_hash_v3(h, centre);
     h = shadow_hash_f(h, fov_deg);

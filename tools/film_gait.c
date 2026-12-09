@@ -1,6 +1,10 @@
 /* film_gait — see film_gait.h. */
 #include "film_gait.h"
 
+#define GAIT_ARM_LAG_S 0.05f        /* secondary: arm curve sampled this far behind the legs (~1 frame) */
+#define GAIT_SQUASH_K 0.30f         /* secondary: body-velocity -> squash gain (wu_cartoon squash_stretch) */
+#define GAIT_SQUASH_DT_S 0.02f      /* central-difference step for the body_y velocity estimate */
+
 #include "../src/wu_anim.h"
 #include "../src/wu_cartoon.h"   /* EaseKind for the clip channels below */
 #include "../src/wu_ik.h"
@@ -140,14 +144,14 @@ int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out)
        volume-preserving squash_stretch. WU_SECONDARY=0 turns both off. */
     const char *sece = getenv("WU_SECONDARY");
     const int secondary = !(sece && sece[0] == '0');
-    const float arm = clip_channel(cl, "arm", t + phase - (secondary ? 0.05f : 0.0f));
+    const float arm = clip_channel(cl, "arm", t + phase - (secondary ? GAIT_ARM_LAG_S : 0.0f));
 
     cast_pose_clear(c);
     float squash_y = 1.0f, squash_xz = 1.0f;
     if (secondary) {
-        const float dt = 0.02f;
+        const float dt = GAIT_SQUASH_DT_S;
         float vy = (clip_channel(cl, "body_y", t + phase + dt) - clip_channel(cl, "body_y", t + phase - dt)) / (2.0f * dt);
-        Squash sq = squash_stretch(vy, 0.30f);
+        Squash sq = squash_stretch(vy, GAIT_SQUASH_K);
         squash_y = sq.sy;
         squash_xz = sq.sx;
         cast_set_squash(c, squash_y, squash_xz);

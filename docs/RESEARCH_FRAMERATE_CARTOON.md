@@ -279,6 +279,16 @@ Next from this research, in order: persistent tile thread pool
     already had it). Controls verified semantically: shadow0 fails only
     its 2 sampler-count checks (647 pass), vec0 only its 3 path-count
     checks (646 pass) — the split sampler respects -D flips across TUs.
+26. **Static-set rebuild: research done, attribution first** (retained-scene
+    pattern is unanimous online: rebuild only on input change — margoengine
+    kernel 2.6-4x, Mudlet scene build 1130ms/frame -> on-change-only; luma.gl
+    ANARI: reuse model per surface, never retessellate per frame). wuBu's
+    film_build_set writes geometry per frame; WU_PROF splits it only into
+    ground (28ms) vs rest+street (135ms at 720x1280). Next step when the tree
+    is quiet: finer PROFBS split inside rest+street (props? scatter search?
+    texture binds?) — a cache keyed like the shadow cache only after the
+    expensive ingredient is named. Camera-relative floor strips also bound
+    what is cacheable: on twos the eye is static per drawing, not per frame.
 19. **SIMD across pixels: evaluated, deferred with reason** (research:
     SSE/AVX lighting studies show 2-4x only with SoA data layout across
     lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer

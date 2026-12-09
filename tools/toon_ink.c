@@ -6,6 +6,10 @@
 #include <math.h>
 #include <stdlib.h>
 
+#define BOIL_DEFAULT_AMP 0.15f      /* WU_BOIL default: fractional depth-threshold wobble per drawing */
+#define BOIL_FLOOR_FRAC 0.7f        /* the wobble may not take depth_rel below this fraction of itself */
+#define BOIL_SEED_MULT 104729u      /* shot -> boil seed mixer (prime near 2^17) */
+
 float toon_ink_width(void)
 {
     const char *e = getenv("WU_INK");
@@ -29,11 +33,11 @@ void toon_ink_interior(Frame *f, unsigned drawing, unsigned shot)
        a hostile env from reaching the 0.6% surface-flood regime above. */
     {
         static float boil_amp = -1.0f;
-        if (boil_amp < 0.0f) { const char *e = getenv("WU_BOIL"); boil_amp = e ? (float)atof(e) : 0.15f; }
+        if (boil_amp < 0.0f) { const char *e = getenv("WU_BOIL"); boil_amp = e ? (float)atof(e) : BOIL_DEFAULT_AMP; }
         if (boil_amp > 0.0f) {
-            float w = boil_offset(drawing, shot * 104729u + 7u, 1.0f).x;
+            float w = boil_offset(drawing, shot * BOIL_SEED_MULT + 7u, 1.0f).x;
             float dr = depth_rel * (1.0f + boil_amp * w);
-            float floor_dr = depth_rel * 0.7f;
+            float floor_dr = depth_rel * BOIL_FLOOR_FRAC;
             depth_rel = dr < floor_dr ? floor_dr : dr;
         }
     }
