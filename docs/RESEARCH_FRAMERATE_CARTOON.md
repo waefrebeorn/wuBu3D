@@ -313,6 +313,13 @@ Next from this research, in order: persistent tile thread pool
     trade today's catch-up-from-t=0 re-sim for storage; re-sim is cheap and
     deterministic here, so no internal win. Verdict: sequestered as the
     export-format reference; revisit if a GPU-viewer export is ever wanted.
+29. **Clear + sky micro-opts, measured honestly**: steady-state clear+sky+
+    light span is 5.8ms (the 70ms first frame is template build). Split-loop
+    frame_clear measured SLOWER in a standalone A/B (0.61-0.67 vs fused
+    0.47ms at 720x1280, values identical) -- reverted, locality wins.
+    Kept: sky_apply sun hoist (vnorm(s->sun) was 2x per background pixel;
+    now once per call, disc/glow comparison strictness preserved exactly).
+    Byte-identical: notforme sky frames MD5 unchanged, suite 649, regress.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

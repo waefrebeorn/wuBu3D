@@ -106,19 +106,35 @@ float sky_disc_cover(const Sky *s, V3 dir)
     return (s->sun_radius - ang) / s->sun_soft + 0.5f;
 }
 
-/* gradient -> disc -> halo, the order the pass composes them in. Returns the coverage it used. */
-static V3 sky_sample(const Sky *s, V3 dir, float *cover_out)
+/* Disc coverage with the sun's unit vector supplied by the caller: sky_apply hoists vnorm(s->sun) out of
+   the per-pixel loop (it was recomputed twice per pixel). The arithmetic is otherwise the public
+   sky_disc_cover's, including its own vnorm of an already-unit direction — kept so results are identical. */
+static float disc_cover_u(const Sky *s, V3 d, V3 sun_unit)
+{
+    V3 dd = vnorm(d);
+    float cs = clampf(vdot(dd, sun_unit), -1.0f, 1.0f);
+    float ang = acosf(cs);
+    float half = 0.5f * s->sun_soft;
+    if (s->sun_soft <= 0.0f) return ang <= s->sun_radius ? 1.0f : 0.0f;
+    if (ang <= s->sun_radius - half) return 1.0f;
+    if (ang >= s->sun_radius + half) return 0.0f;
+    return (s->sun_radius - ang) / s->sun_soft + 0.5f;
+}
+
+/* gradient -> disc -> halo, the order the pass composes them in. Returns the coverage it used.
+   The _u form takes the pre-hoisted sun unit vector (see disc_cover_u); sky_sample is its wrapper. */
+static V3 sky_sample_u(const Sky *s, V3 dir, V3 sun_unit, int has_sun, int sun_glow, float *cover_out)
 {
     V3 d = vnorm(dir);
     V3 c = sky_gradient(s, d);
-    float cov = sky_disc_cover(s, d);
+    float cov = has_sun ? disc_cover_u(s, d, sun_unit) : 0.0f;
     if (cov > 0.0f) {
         c.x = ramp(c.x, s->sun_col.x, cov);
         c.y = ramp(c.y, s->sun_col.y, cov);
         c.z = ramp(c.z, s->sun_col.z, cov);
     }
-    if (s->glow > 0.0f && vlen(s->sun) > 1e-9f) {
-        float cs = clampf(vdot(d, vnorm(s->sun)), 0.0f, 1.0f);
+    if (s->glow > 0.0f && sun_glow) {
+        float cs = clampf(vdot(d, sun_unit), 0.0f, 1.0f);
         float g = s->glow * powf(cs, s->glow_pow > 0.0f ? s->glow_pow : 1.0f);
         c.x += g; c.y += g; c.z += g;
     }
@@ -127,6 +143,12 @@ static V3 sky_sample(const Sky *s, V3 dir, float *cover_out)
     c.z = clampf(c.z, 0.0f, SKY_CHMAX);
     if (cover_out) *cover_out = cov;
     return c;
+}
+
+static V3 sky_sample(const Sky *s, V3 dir, float *cover_out)
+{
+    int has_sun = vlen(s->sun) >= 1e-9f;
+    return sky_sample_u(s, dir, has_sun ? vnorm(s->sun) : v3(0.0f, 0.0f, 0.0f), has_sun, vlen(s->sun) > 1e-9f, cover_out);
 }
 
 V3 sky_radiance(const Sky *s, V3 dir)
@@ -164,6 +186,9 @@ int sky_apply(Frame *f, const Cam *cam, const Sky *s, SkyStats *st)
     if (s->strength <= 0.0f) return 0;
 
     float k = clampf(s->strength, 0.0f, 1.0f);
+    int has_sun = vlen(s->sun) >= 1e-9f;
+    int sun_glow = vlen(s->sun) > 1e-9f;   /* disc and glow used different comparisons; keep both exact */
+    V3 sun_unit = has_sun ? vnorm(s->sun) : v3(0.0f, 0.0f, 0.0f);   /* hoisted: was 2 vnorms per pixel */
     int y0 = band_y0(f), y1 = band_y1(f), w = f->w;
     long written = 0, covered = 0, disc = 0;
     double lum = 0.0;
@@ -172,7 +197,7 @@ int sky_apply(Frame *f, const Cam *cam, const Sky *s, SkyStats *st)
             size_t i = (size_t)y * (size_t)w + (size_t)x;
             if (f->zb[i] < SKY_FAR) { covered++; continue; }
             float cov = 0.0f;
-            V3 c = sky_sample(s, sky_ray(cam, x, y), &cov);
+            V3 c = sky_sample_u(s, sky_ray(cam, x, y), sun_unit, has_sun, sun_glow, &cov);
             uint8_t *p = f->rgb + i * 3;
             if (k >= 1.0f) {
                 p[0] = to8(c.x); p[1] = to8(c.y); p[2] = to8(c.z);
