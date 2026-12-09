@@ -12,16 +12,18 @@ repository, with the command that produced the number where one exists.
 
 | capability | who ships it | what they say it does | wubu3d |
 |---|---|---|---|
-| wide-gamut / HDR colour | Blender 5.0 | "overhauled colour management pipeline that natively supports wide-gamut and HDR colour spaces", ACES 1.3 and 2.0 views ([source](https://www.blender.org/download/releases/5-0/)) | **none.** sRGB bytes throughout, grade is a LAB statistics match, no tonemap and no OCIO |
-| motion blur | UE Movie Render Pipeline, Unity HDRP | subframe accumulation / velocity-based blur ([UE docs](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-cinematics-in-unreal-engine), [Unity pipeline comparison](https://docs.unity3d.com/6/Documentation/Manual/render-pipelines-feature-comparison.html)) | **none.** no velocity pass; a fast pan strobes |
+| wide-gamut / HDR colour | Blender 5.0 | "overhauled colour management pipeline that natively supports wide-gamut and HDR colour spaces", ACES 1.3 and 2.0 views ([source](https://www.blender.org/download/releases/5-0/)) | **partial.** ACES-fit tonemap and an exact sRGB LUT live in post (`wu_post`); exit encode is byte-exact. No OCIO, no scene-linear workflow |
+
+> Column corrected 2026-12-09 against the tree (items 42-52 of RESEARCH_FRAMERATE_CARTOON): shadow maps, cloth, particles, EXR and ACES all shipped after this table was written. |
+| motion blur | UE Movie Render Pipeline, Unity HDRP | subframe accumulation / velocity-based blur ([UE docs](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-cinematics-in-unreal-engine), [Unity pipeline comparison](https://docs.unity3d.com/6/Documentation/Manual/render-pipelines-feature-comparison.html)) | **partial.** subframe-accumulation shutter in film_cut (`wu_shutter`, 180 deg); no velocity pass, and the toon pipeline does not accumulate |
 | depth of field | UE, Unity HDRP, Cycles | physical camera DOF with aperture/focus distance | **done.** `render_shaded.dof` from the z-buffer, three-tap CoC; bg variance 57 -> 42 |
-| specular / material response | all | PBR or Blinn-Phong with roughness | **partial.** Blinn-Phong with a gloss exponent, measured 0 -> 3180 highlight px; no roughness map, no metalness |
+| specular / material response | all | PBR or Blinn-Phong with roughness | **partial.** GGX microfacet (opt-in `--spec`, roughness scalar); Blinn-Phong fallback path remains. No roughness/metalness maps |
 | textures | all | sampled albedo/PBR from UVs | **done.** `wubu_tex`, perspective-correct UVs: detail 0.82 -> 4.30 |
-| shadows | all | shadow maps with cascades, or ray-traced | **none.** a contact ellipse stands in; nothing occludes light |
-| ambient occlusion | UE/Unity/Houdini | SSAO or baked AO | **partial.** ground-contact darkening only |
-| volumetrics | UE, Cycles, Houdini 21 ("sparse GPU Pyro FX solver", reaction-diffusion, [source](https://www.sidefx.com/products/whats-new-in-h21/)) | participating media, god rays, fire and smoke | **partial.** depth fog only; no participating media |
-| particles / VFX | UE Niagara, Unity VFX Graph, Houdini | GPU particle systems with curves, collisions, sprites | **none.** 47 Gumroad products sell this; it is our largest gap |
-| cloth / soft body | Houdini Vellum, Blender, UE Chaos | position-based dynamics | **none** |
+| shadows | all | shadow maps with cascades, or ray-traced | **done.** one shadow map with 3x3 PCF, normal-offset sampling and an adaptive LFU arena cache (`wu_shadow`), plus planar projected contact shadows. No cascades |
+| ambient occlusion | UE/Unity/Houdini | SSAO or baked AO | **partial.** ground-contact AO cones baked into the cast mesh + hemispheric ambient in shade; no screen-space AO |
+| volumetrics | UE, Cycles, Houdini 21 ("sparse GPU Pyro FX solver", reaction-diffusion, [source](https://www.sidefx.com/products/whats-new-in-h21/)) | participating media, god rays, fire and smoke | **partial.** depth fog inline in the shader; no participating media |
+| particles / VFX | UE Niagara, Unity VFX Graph, Houdini | GPU particle systems with curves, collisions, sprites | **partial.** CPU point particles (`wu_particles`: gravity, drag, splat), dust wired into film finish. No sprites, curves, or collisions |
+| cloth / soft body | Houdini Vellum, Blender, UE Chaos | position-based dynamics | **partial.** PBD cloth (`wu_cloth`), ground + self collision, gated and deterministic. No body collision (see item 32 design note) |
 | hair / groom | all films pipelines | strand or card hair | **none.** hair is four boxes |
 | retargeting | Houdini KineFX, UE | map a captured performance onto another skeleton ([Houdini 21 "Autorig Builder", motion mixer](https://www.sidefx.com/products/whats-new-in-h21/)) | **none.** poses only apply to our own joint names |
 | autorig | Houdini 21, Blender addons | fit a skeleton to a mesh | **done.** `src/rig.c` band analysis, mean joint error 0.031 body units |
@@ -29,20 +31,18 @@ repository, with the command that produced the number where one exists.
 | scattering | UE/Unity foliage tools, Houdini | Poisson or mask-driven instancing | **done.** `src/scatter.c`, min pair == radius, exclusions honoured |
 | sequencer / timeline | UE Sequencer, Unity Timeline, Houdini Solaris Shot Builder | shots, cuts, camera rigs in one timeline | **partial.** a shot list in Python with absolute times, no editor |
 | render farm / resume | Movie Render Queue, Deadline | queue, chunk, resume | **none.** one process, no resume |
-| output formats | all | EXR (multichannel), ProRes, and the rest | **partial.** PNG frames + h264 via ffmpeg; no EXR, no ProRes, no data passes (depth/normal/motion) |
+| output formats | all | EXR (multichannel), ProRes, and the rest | **partial.** y4m (primary), a multichannel EXR writer (`wu_exr`), h264 via ffmpeg; no ProRes |
 | compositing inside the tool | Nuke, Fusion, AE | layers, mattes, grade, god rays | **partial.** `plate.py`: matte, contact shadow, plate-key relight, composite, measured edge break 0.010 |
 
 ## Ranked by what a paused frame shows
 
-1. **Colour management.** Blender 5 ships ACES in the box; we clip sRGB. Every graded frame is a
-   compromise until there is a scene-linear pipeline with a tonemap. This is the largest honest gap
-   and it is invisible until compared side by side.
-2. **Particles.** 47 products sell them on Gumroad, every engine has a system, and a "VFX for video"
-   tool with none is a cartoon renderer only.
-3. **Shadows.** No shadow maps means light passes through walls. A contact ellipse fakes grounding,
-   not occlusion.
-4. **Motion blur.** A cartoon at 24 fps with fast cuts reads fine without it; a camera pan does not.
-5. **Cloth / soft body / hair** — the three that make a character look alive rather than rigid.
+1. **Colour management.** ACES-fit tonemap + exact sRGB LUT ship in post; what remains is the
+   scene-linear/OCIO workflow Blender 5 has. Honest remaining gap, shrinking.
+2. **Particles.** Points + dust exist; sprites/curves/collisions do not. Still the thinnest VFX area.
+3. **Motion blur in the toon pipeline.** film_cut accumulates subframes; toon films do not, so a fast
+   pan in a toon film still strobes.
+4. **Cloth on bodies / hair** — cloth exists but collides only with ground and itself; hair is boxes.
+   The SDF body-collision design is sequestered (RESEARCH item 32).
 
 ## What we do have, that an engine would need a plugin for
 

@@ -502,6 +502,21 @@ Next from this research, in order: persistent tile thread pool
     mask bytes -- now runs only over the union bbox of drawn quads
     (identical writes: outside the bbox the mask is zero). Overlay span
     6.8 -> 5.8 ms min; suite/regress/det/street/hardcode/size PASS.
+52. **Fixed per-render overhead measured, not pursued**: 1-frame render
+    569 ms vs 12-frame (6 drawn + 6 held) 2281 ms under throttle implies
+    ~300 ms fixed (audio synth + BS.1770 loudness over the full mix,
+    texture mip builds, font atlas) + ~265 ms/drawn frame. Amortized to
+    <1 ms/frame on full films; only gate-style short renders notice, and
+    they pass. No audio-skip env exists; adding one is CLI surface for
+    ~30 s off a ~50 min check -- not worth it.
+53. **ENGINE_GAPS column corrected**: the "ours" cells claimed no shadow
+    maps, no cloth, no particles, no EXR, no tonemap -- all false in the
+    current tree (wu_shadow arena, wu_cloth, wu_particles, wu_exr, ACES in
+    wu_post, shutter accumulation in film_cut). Cells rewritten to verified
+    partial/done states with module names; vendor citations untouched.
+    Remaining honest gaps per the corrected ranking: scene-linear/OCIO
+    colour workflow, particle sprites/curves, toon-pipeline motion blur,
+    body cloth collision, hair.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
