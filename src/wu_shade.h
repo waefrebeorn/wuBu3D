@@ -18,6 +18,7 @@ float shadow_at(Frame *, V3);
 /* Receiver offset along its own normal, in shadow texels. See shadow_at_n(). */
 #define SHADOW_NORMAL_OFFSET 1.5f
 float shadow_at_n(Frame *, V3 , V3);
+float shadow_at_n_core(Frame *, V3 , V3);   /* extern: defined in wu_shadow_sample.c, called by shade_pixel */
 float shadow_at_n_taps(Frame *, V3 , V3 , int , float);
 void shade_pixel(Frame *, Cam *, V3 , V3 , const uint8_t col[3], float , float o[3]);
 

@@ -249,6 +249,30 @@ Next from this research, in order: persistent tile thread pool
     demo-only): same signature as skin_lbs, gait_gate PASS both modes
     (planted foot 0.0 mm), visual sheet: bodies intact, no candy-wrapper,
     feet planted. Default LBS unchanged (byte-identical).
+22. **WU_COARSE default-on: rejected on evidence.** With WU_COARSE=2 the
+    suite goes 649 -> 648: wu_tests_pcf_1 pins that pixels sharing unchanged
+    shading terms shade IDENTICALLY (max diff 42 under coarse). That is a
+    is a real invariant of the default path, not a stale expectation; buying
+    ~25% of shade time (~8% of frame) by breaking it + every pixel baseline
+    is a bad trade. Coarse remains opt-in, motion-verified (item 18).
+23. **Line boil wired into the film ink pass** (research: boil = per-drawing
+    seeded jitter, camera/lighting stay smooth — jejestudios/mg-video/
+    persian-motion-director technique refs): toon_ink_interior now takes the
+    quantized drawing index + shot, wobbles depth_rel +-15% via
+    boil_offset(drawing, shot-seeded) (WU_BOIL, default on, 0 disables,
+    floored at 0.7x to stay out of the surface-flood regime). Held frames
+    reuse the buffer so boil steps per drawing, never per output frame.
+    Measured: ~271px/frame flip on the walk (subtle in stills, clean
+    linework by vision), held pairs still byte-identical, full sequence
+    deterministic across reruns, flicker_gate PASS. Regress baseline
+    re-blessed after visual inspection of 556-561 (dhash unchanged).
+24. **Size gate restored by house-style splits**: my session's edits pushed
+    wu_shade.c 599->668, toon_stage.c 599->623, toon_camera.c 600->603 (all
+    were at/under the 600 cap pre-session, verified in the publish clone's
+    history). Split per precedent: shadow sampler -> src/wu_shadow_sample.c
+    (shade_pixel's WU_SHADOW_EARLY call now extern shadow_at_n_core), stage
+    sanitise block -> tools/toon_stage_sanitize.c (+mini-header, TOONSRC).
+    size_gate PASS (largest exactly 600); suite/regress/det byte-identical.
 19. **SIMD across pixels: evaluated, deferred with reason** (research:
     SSE/AVX lighting studies show 2-4x only with SoA data layout across
     lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer

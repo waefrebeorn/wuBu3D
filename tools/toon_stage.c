@@ -9,7 +9,6 @@
 #define FPS TOON_FPS
 /* Stage constants (values unchanged): placeholder-mark radius, rad->deg for debug
    prints, and the off-frame projection margin for contact shadows. */
-#define STAGE_PLACEHOLDER_R 15.0f
 #define STAGE_RAD2DEG       57.2958f
 #define STAGE_CH 3
 #define STAGE_PROJ_MARGIN   40.0f
@@ -52,6 +51,7 @@
 #define TOON_SCRIPT_FILE "toon_script.h"
 #endif
 #include TOON_SCRIPT_FILE
+#include "toon_stage_sanitize.h"  /* sanitise block split out (size gate) */
 #include "toon_props.h"     /* toon_stage_props_pre/post: dog/monitor/keyboard staging (after the script header: guards make the second include a no-op) */
 #include "toon_insert.h"
 #include "toon_size.h"
@@ -92,31 +92,8 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         x->have_prev = 1;
         x->last_k = k;
         x->last_shot = fr.shot;
-        /* SANITISE THE SHOT BEFORE ANYTHING USES IT. Several rows stage their cast at (40.00, 40.00) -- a placeholder, 56 m
-           from a six-metre set. The camera block runs BEFORE the actor position is computed, so it derived the lens from that
-           placeholder and put the eye 37 m out, where film_build_set drew nothing and every ground strip wrote zero pixels.
-           Fixing it after the fact (clamping the eye, snapping pa) could not work: both read a value that had already been
-           used. The row is copied once, placeholders are replaced with the shot's own look point, and every later consumer --
-           camera, cast, shadow, debug -- sees the same corrected shot. */
         ToonShot shc = TOON_SHOT[fr.shot];
-        int placeholder = (sqrtf(shc.ax * shc.ax + shc.az * shc.az) > STAGE_PLACEHOLDER_R &&
-                           sqrtf(shc.bx * shc.bx + shc.bz * shc.bz) > STAGE_PLACEHOLDER_R);
-        /* BOTH MARKERS OUTSIDE THE SET is the (40,40) placeholder: no mark of the shot's own. The snap below puts the
-           cast at the look point so the camera has a target; `placeholder` says the position is the renderer's, which
-           is what lets the standing-room search move it and forbids it from touching an authored mark. */
-        {
-            float oa = sqrtf(shc.ax * shc.ax + shc.az * shc.az);
-            float ob = sqrtf(shc.bx * shc.bx + shc.bz * shc.bz);
-            if (oa > STAGE_PLACEHOLDER_R || ob > STAGE_PLACEHOLDER_R) {
-                if (getenv("FILM_FRAMING_DEBUG"))
-                    printf("toon: shot %d stages its cast at (%.0f,%.0f)/(%.0f,%.0f); snapped to the look point\n",
-                           fr.shot, (double)shc.ax, (double)shc.az, (double)shc.bx, (double)shc.bz);
-                if (oa > STAGE_PLACEHOLDER_R) { shc.ax = shc.look[0]; shc.az = shc.look[2]; }
-                if (ob > STAGE_PLACEHOLDER_R) { shc.bx = shc.look[0]; shc.bz = shc.look[2]; }
-                if (fabsf(shc.cx) > STAGE_PLACEHOLDER_R) shc.cx = shc.look[0];
-                if (fabsf(shc.cz) > STAGE_PLACEHOLDER_R) shc.cz = shc.look[2];
-            }
-        }
+        int placeholder = toon_stage_sanitize(&shc, fr.shot);
         const ToonShot *sh = &shc;
         FilmShot fs;
         if (!film_shot(x->fl, fr.shot, &fs)) { x->done = 1; return; }
@@ -341,7 +318,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
                           x->f->rgb[i*3], x->f->rgb[i*3+1], x->f->rgb[i*3+2]);
               }
           } }
-        toon_ink_interior(x->f);
+        toon_ink_interior(x->f, (unsigned)fr.frame, (unsigned)fr.shot);
         double pt3 = x->prof ? wu_now() : 0.0;
 
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the

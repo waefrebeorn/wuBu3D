@@ -156,3 +156,18 @@ Paradigm, stated plainly: deterministic, tile-deferred, CPU-only;
 **time is data** (`WuCut`), a held drawing is a render avoided, static
 work is cached per shot, and preview/final differ only in budget knobs
 on the identical path — byte-gated at final quality.
+
+## Status update (2026-12-09, later sessions)
+
+Items 1-5 above are implemented and published (see
+`docs/RESEARCH_FRAMERATE_CARTOON.md` items 1-22 for measurements,
+verification, and honest rejections): per-segment easing, on-twos by
+default (`WU_HOLD`, halves rendered frames), persistent band pool,
+shadow-map cache, thread-local/grow-only scratch everywhere hot,
+secondary motion (arm lag + volume-preserving squash), env-aware
+solver probe, `hold_time` as the single hold quantization, DQS opt-in.
+Item 6 evaluated and rejected for this fill-bound rasterizer; item 7
+deferred (unmeasurable on a ~1-effective-core box). Gates re-verified
+after the changes: subject (worst gap 0.030), framing, pose, overlap,
+stage, titles, gait (both secondary modes), cloth, det, regress, neck,
+alloc, flicker, workprint, audio — all PASS.
