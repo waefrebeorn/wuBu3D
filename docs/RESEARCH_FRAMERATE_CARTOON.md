@@ -435,6 +435,14 @@ Next from this research, in order: persistent tile thread pool
     scans only that superset -- identical per-pixel arithmetic, identical
     writes. Road span 82-119 -> 59 ms steady; suite/regress/det/street
     PASS byte-identical.
+43. **Rasterizer bbox audit** (post item 42): wu_raster edge-steps with
+    accumulated increments from the bbox left edge -- restricting its start
+    pixel would change accumulation rounding, so it stays (its outside
+    pixels cost 3 adds + reject). wu_shadow/wu_ink/wu_glow use direct
+    barycentric formulas (span-safe like tex_tri) but sub-ms/me frame;
+    not worth the churn. Literature confirms the shape: scanline/edge-walk
+    spans exist precisely to skip bbox waste; our tex_tri now does the
+    same while keeping direct-formula rounding.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
