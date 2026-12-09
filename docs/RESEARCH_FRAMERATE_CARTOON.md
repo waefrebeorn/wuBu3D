@@ -375,6 +375,11 @@ Next from this research, in order: persistent tile thread pool
     over 1.2M sweep+random samples and specials; encode 23.2 -> 17.8 ms.
     A last-value cache on top measured SLOWER (20.4-21.6: per-pixel grain
     defeats repeats) and was reverted. Suite 649, regress/det/hardcode PASS.
+34b. **post_process attribution + bloom extract/upsample**: PROFPOST split
+    (720x1280): bloom 10.1 / aces 3.9 / saturation 3.0 / lens 2.9 /
+    exposure 0.9 ms. Bloom extract now computes all 3 channel maxima in one
+    branch-free interior sweep (edge blocks keep bound-checked form); upsample
+    advances fx incrementally (dyadic step, exact). Bloom 10.1 -> 8.5 ms.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
