@@ -185,3 +185,17 @@ cache (overlay 14.4->6.8); three measured-and-reverted negatives
 (pass fusion, FXAA luma buffer, y4m tables) and three latent
 uninitialized-alb test bugs fixed by sentinels. Full make check green
 end-to-end (item 40). Published head: see git log on the remote.
+
+Third status update (2026-12-09, items 42-65 in
+docs/RESEARCH_FRAMERATE_CARTOON.md): per-row span restriction closes the
+bbox-waste family in tex_tri (road 82-119 -> 59 ms), shadow_planar mask,
+wu_glow and wu_ink (wu_raster alone keeps bbox scans -- its incremental
+accumulation makes spans non-byte-identical); ENGINE_GAPS "ours" column
+corrected to tree reality; film_lua pipeline verified alive incl.
+--blur shutter accumulation; toon EXR export (WU_EXR_FRAME, held-frame
+correct); range-render pre-roll so chunked renders match full runs from
+the second drawn frame (seed rasterisation + held-frame vis reporting;
+pose_gate restored to 62 measured); scene-linear/OCIO, hair cards and
+toon accumulation deferred with reasons (items 55, 58, 64). Four full
+make checks green end-to-end (items 40, 59, 65 + check7). Published
+head: see git log on the remote.

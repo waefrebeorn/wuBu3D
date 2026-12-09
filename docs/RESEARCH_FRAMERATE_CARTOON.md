@@ -604,6 +604,15 @@ Next from this research, in order: persistent tile thread pool
 65. **Fourth full check green**: make check on the EXR + pre-roll tree:
     CHECK_RC:0, 69 PASS, pose_gate 62 measured inside it (held-frame vis
     reporting verified end-to-end).
+66. **Smear rig design (from SMEAR, HAL 04576817 + OpenToonz docs)**:
+    OpenToonz motion blur is a post effect on column movement -- not a
+    smear. The designed-smear route for wuBu3D: after cast_apply_pose,
+    offset posed verts along per-vertex velocity (posed(t) vs posed(t-dt)
+    from the persistent outbuf) weighted by speed with a threshold, so
+    only fast parts elongate (limb tips in a punch/whip). Trigger
+    content does not exist yet (current films are walks/talks); build
+    when a fast-action shot lands, judged by eye. On twos: smear frames
+    must force a drawn tick (ones), matching the drawn-smear doctrine.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
