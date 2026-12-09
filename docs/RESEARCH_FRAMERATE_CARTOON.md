@@ -542,6 +542,14 @@ Next from this research, in order: persistent tile thread pool
     bbox-trimmed. Suite/regress/det/hardcode/size/include PASS
     byte-identical. That closes the span family: tex_tri, shadow_planar
     mask, glow, ink -- only wu_raster keeps bbox scans (item 50).
+58. **Scene-linear/OCIO gap researched, deferred with reasons**: OCIO's
+    value is shared configs across tools in one pipeline. wuBu3D is a
+    closed pipeline (byte textures, own grade, own EXR writer) with an
+    ACES-fit tonemap and byte-exact sRGB exit; a true scene-linear working
+    space means a float G-buffer (alb is uint8 today) -- a refactor that
+    breaks every baseline for interop we do not currently use. Revisit
+    only if EXR interchange with external compositing becomes a goal;
+    then linear EXR output is the first step, not a G-buffer rewrite.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
