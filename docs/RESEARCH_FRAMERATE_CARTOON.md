@@ -676,6 +676,18 @@ Next from this research, in order: persistent tile thread pool
     particles resting exactly on the floor plane sit inside the splat
     depth epsilon and would flicker -- settle is for content that wants
     accumulation (snow/debris), not ambient motes.
+75. **RGBA cutout researched, deferred (no consumer)**: alpha-test discard
+    is the right fit for a deferred G-buffer (correct depth, no sorting --
+    the standard reason deferred engines alpha-test). The known failure
+    is mip alpha erosion (box-filtered alpha variance shrinks coverage
+    with distance); the literature fixes are per-level thresholds or
+    sampling alpha always from mip level 0, plus premultiplied storage
+    to kill halos. Build shape if triggered: Tex gains ch=4 (constructors
+    default 3), tex_tri takes an optional cutout texture with level-0
+    alpha discard inside the existing loop (no duplicated rasterizer),
+    threshold as a named constant. Trigger: first asset that needs
+    cutout (hair-card revisit or foliage style shift) -- current voxel
+    foliage/hair are deliberate style, so no build today.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
