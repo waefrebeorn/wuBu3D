@@ -15,6 +15,10 @@
 typedef struct {
     const char *channel;        /* "y", "rot_y", "x", "scale" */
     int nkeys;
+    int ease;                   /* wu_cartoon EaseKind per segment: 0 = linear (default).
+                                   Easing is chosen per segment for a reason (gravity ease-in,
+                                   muscle ease-out, camera ease-in-out; a planted foot must
+                                   stay LINEAR through stance so it tracks the ground). */
     float t[MAX_KEYS];
     float v[MAX_KEYS];
 } Channel;

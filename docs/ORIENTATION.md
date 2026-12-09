@@ -1,0 +1,158 @@
+# wubu3d orientation — verified 2026-12-09
+
+> Addendum (later same day): easing per clip segment, on-twos holds
+> (WU_HOLD, default 2), persistent band thread pool, shadow-map cache
+> (WU_SHADOW_CACHE), per-thread shade scratch, opt-in coarse shading
+> (WU_COARSE=2), and two TSan race fixes landed — see
+> `docs/RESEARCH_FRAMERATE_CARTOON.md` "Implemented" items 1–9.
+
+One engine, three entry stacks, and a gap literature that no longer matches the
+tree. This file is the map as measured this session (`./wu3d`, `./wu3d --bench`),
+not as the older docs describe it.
+
+## What it is
+
+A general C11 CPU **video** renderer: `Frame.w/h` is resolution, the `WuCut`
+shot list is length. No GL/Vulkan/driver — `ldd wu3d` = libm + libc only.
+Offline-first: every frame must survive a pause. Realtime/interactive use is
+not currently met (see Framerate) and is not what the code optimises for.
+
+Verified this session:
+
+- `./wu3d` → **649 passed, 0 failed**
+- Bench, 540x960, 41 prims, 20 frames: forward 176 ms/f, deferred 124 ms/f
+  (4 threads; 236/180 ms at 1 thread). Raster+lighting split ≈ 64+61 ms.
+  Overdraw 1.55x. 4 threads byte-identical to 1.
+- Tree: `src/` core = 63 `.c` + 64 `.h` (~13k lines excl. tests/font),
+  plus 52 `wu_tests_*.c` fragments, `src/www/` audio (`wb_atmos` etc.),
+  `tools/` = 153 C + 104 py + 70 h (the film builders live here),
+  `py/` = Blender spec compiler, `wua/` Lua host, `wet/` applet host,
+  `docs/` = 115 md files.
+
+`README.md` still says "55 modules / 409 assertions" and
+`docs/ENGINE_GAPS.md` / `docs/GAPS_100.md` still list shadows, cloth,
+particles, LUT, EXR, DOF, skinning-DQS as **[gap]**. All exist in `src/`.
+**The gap lists are themselves a gap**: audit them against `grep` before
+believing any row (the LUT row was already caught this way in FILM_GAPS.md).
+
+## The actual render linkage
+
+```
+script header (tools/*_script.h: TOON_W/H, shots, captions)
+  -> tools/toon.c | tools/film_cut.c          (two competing film drivers)
+  -> WuFilm/WuCut (src/wu_film.c, wu_cut.c)    ONE clock: dur/hold/cues/events
+  -> film_at(t) -> FilmFrame{shot, frame(quantised), changed}
+  -> sets + cast + gait + camera solve        (tools/film_sets*, film_cast*,
+                                                film_gait.c, toon_*.c)
+  -> render_scene_mt (src/wu_render.c)         forward, or deferred G-buffer
+       threads = pthread_create per call, equal row bands
+  -> shade_pass (src/wu_shade.c)               GGX-ish BRDF, shadow map taps,
+                                                64px Morton tiles, malloc+sort/frame
+  -> finish                                    ink / DOF / post(ACES,bloom) /
+                                                LUT / SSAO / EXR / captions
+  -> y4m frames + wav (src/wu_y4m.c, wu_film_render.c: cues, voice, events,
+                        FDN reverb, loudness) -- audio time = picture time
+```
+
+Parallel, not joined-up, stacks:
+
+1. **C film path** (`tools/film_cut.c`, `toon.c`, `film_*`) — the real films.
+2. **Python/Blender path** (`py/wubu3d.py` + `wubu3d_spec.py`, 2.4k lines)
+   — generates a Blender `scene.py` and subprocesses Blender/ffmpeg. Shares
+   almost nothing with (1) except name and `ctypes` sidecars that recompile
+   a tiny `.so` per import (`py/wubu3d_c11.py`, `_ik.py`, `_mesh.py`, ...),
+   with box paths hardcoded (`/opt/data/...`).
+3. **Lua/WET hosts** (`wua/`, `wet/`) — byte-identical film record, the
+   cohesion proof, but not how features get built.
+
+## Cartoon skills: built, tested, barely used
+
+`src/wu_cartoon.c` is good vocabulary with near-zero production callers
+(grep this session, tests excluded):
+
+| function | production callers |
+|---|---|
+| `ease()` (7 curves) | **0** |
+| `squash_stretch()` | **0** (hand-squash in `toon_actor.c` eyelids instead) |
+| `spring_step()` (follow-through) | **0** |
+| `hold_time()` | **0** — `wu_cut.c` re-implements hold quantisation inline |
+| `boil_offset()` | 1 (`tools/film_camera.c`) |
+| `skin_dqs()` | **0** — films use `skin_lbs` only (`film_cast_pose.c`) |
+| `cloth_step()` | 1 (`toon_props.c`) |
+| `ps_step()` | 1 (dust, `film_finish.c`) |
+| `ink_pass()` | demo + `toon_ink.c`, not the default `wu_film_render` chain |
+| `shadow_build()` | per-set hand calls in `tools/film_sets*.c`, each with its
+  own hand-tuned bias/resolution/target — no rig in `FilmShot` |
+
+Consequences: motion timing is hand-rolled per film (`film_gait.c` clip
+channels, `toon_actor_pose.c` envelopes) instead of clip+ease+spring;
+the main toon driver hardcodes `film_add(fl, dur, 1, &s)` — **hold=1,
+on ones** — so the on-twos economy that `film_cut.c` already implements
+(held frames written without rendering) never fires on the flagship film.
+CARTOON_CRAFT.md's measured form (2.5-head loaf, no neck, no outlines,
+60-90% framing, ~1.15 s cuts) is documented, partially reflected in
+`toon_actor/toon_camera`, but not enforced by any gate a new film must pass.
+
+## Gaps, triaged against the tree
+
+**Closed but still documented open** (do not re-build): shadow maps+PCF,
+SSAO, DOF, ACES post + bloom + lens, LUT `.cube`, EXR beauty+Z+normals,
+cloth (verlet), particles, scatter/instancing, nav A*, skin LBS+DQS,
+heat weights, tet fracture, shutter sub-frames, loudness, spatial audio
+events, Lua/WET hosts, `vis_cull` occlusion culling.
+
+**Still genuinely absent** (grep-verified): shadow cascades/PCSS/contact
+shadows, motion-vector pass (TAA/motion-blur-from-velocity), BVH, mesh
+LOD selection in the C raster path, hair/fur strands (flat-lid hair,
+per README), ragdoll solver (tet+cloth exist, no joint solver), deep
+compositing, node-graph comp, render resume/farm, C-core glTF import
+(py/Blender path only), foot-plant/IK in gait (wu_ik exists, gait uses
+channels), OCIO-grade colour management (sRGB bytes + ACES curve),
+light rig authored as data (README admits `f->lights[]` is hand-filled).
+
+**Meta-gaps costing more than any of these**: 134 docs with no index
+of record; env-var zoo (`WU_*`, no registry/`--help`); one-off film
+targets/binaries per short in the Makefile; `make check` scope vs the
+many `*_gate` targets that are the real gates.
+
+## Framerate: the true-CPU paradigm, and the distance to it
+
+Budget: 24 fps = 41.7 ms/frame. Current bench (trivial 41-prim scene):
+124 ms deferred at 540x960 ⇒ ~5-8 fps; at 720x1280 scale by pixels
+(1.78x) ⇒ ~3-4 fps; SSAA=2 divides by 4 again. Real films are heavier.
+`WU_WORKPRINT` (half-res, SS off) exists — preview is a knob already,
+it is just not the fast path by default.
+
+Ranked levers, in expected-win order for *this* code:
+
+1. **Make holds the default render plan.** Shot hold=2 (authored style,
+   `wu_cut` already quantises) + the `film_cut.c` skip-held-write path
+   in *every* driver: halves render count for free and is cartoon-correct.
+   Hold=3 for background action. This is the single largest CPU-paradigm
+   win: don't rasterise a drawing that doesn't change.
+2. **Cache everything static per shot:** shadow map (static casters),
+   sky, set G-buffer plates. Rebuild only on shot/light change.
+3. **Tiered budget, one codepath:** preview = workprint res + no DOF/
+   bloom/SSAA + fewer PCF taps; final = full. Same `FilmShot`, different
+   knobs — never a second renderer.
+4. **Zero per-frame allocation:** `shade_pass` mallocs+sorts tiles every
+   call; `wu_post` mallocs float buffers; `film_cast_pose` callocs per
+   frame. Move scratch into `Frame`/arena, precomputed tile order.
+5. **Persistent tile thread pool** replacing per-call `pthread_create`
+   + equal row bands (load-imbalanced). 64px Morton tiles already order
+   the shade pass; schedule tiles, not rows. (This box has ~1 effective
+   core: expect little here locally, large on real multicore.)
+6. **Early-z + span work in deferred:** opaque front-to-back prepass so
+   shade runs once per visible pixel (bench overdraw 1.55x, real sets
+   worse); flat-shaded spans for cartoon surfaces (per-span constant
+   lighting, per-pixel only on gradients) — fill-bound per RASTER_PERF.md.
+7. **SIMD where measured:** shadow taps and rsqrt already SSE; extend to
+   the shade inner loop / post passes only behind A/B gates
+   (`shadeab`/`shadowab` pattern), never on faith.
+8. **Dirty-tile temporal reuse for preview:** static-camera shots only
+   re-shade changed tiles; camera moves invalidate by tile projection.
+
+Paradigm, stated plainly: deterministic, tile-deferred, CPU-only;
+**time is data** (`WuCut`), a held drawing is a render avoided, static
+work is cached per shot, and preview/final differ only in budget knobs
+on the identical path — byte-gated at final quality.

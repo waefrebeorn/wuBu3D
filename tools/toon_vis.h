@@ -143,6 +143,9 @@ typedef struct {
     int   ins;                   /* the shot is an insert (want < 0); same reason, same carrier */
     float roll;               /* Dutch tilt degrees (probe must roll the same way) */
     float fps;                /* film frame rate: probe samples land on the frames the loop draws (see rf_worst) */
+    int   hold;               /* shot hold (frames per drawing): probe samples quantize like the shipped pose */
+    const WuFilm *fl;         /* the film: probe samples the caption envelope at sample time, as the loop does */
+    int   talker;             /* who speaks (sh->talker): gates the envelope per body, as the loop does */
     const float *glow_gain;
 } ToonReframeReq;
 

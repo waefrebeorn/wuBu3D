@@ -1,6 +1,7 @@
 /* wu_anim implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_anim.h"
+#include "wu_cartoon.h"   /* ease(): per-segment slow-in/out, the channel's own choice */
 #include <stdio.h>
 #include <string.h>
 
@@ -20,7 +21,10 @@ float clip_sample_ch(const Channel *ch, float t)
     for (int i = 0; i < ch->nkeys - 1; ++i) {
         if (t >= ch->t[i] && t <= ch->t[i + 1]) {
             float u = (t - ch->t[i]) / (ch->t[i + 1] - ch->t[i] + 1e-9f);
-            return ch->v[i] + (ch->v[i + 1] - ch->v[i]) * u;
+            /* Per-segment easing (wu_cartoon): the channel names its kind, 0 is linear.
+               This was a plain lerp for the engine's whole life, which is the single most
+               common reason keyframed motion reads stiff: no slow-in, no slow-out. */
+            return ch->v[i] + (ch->v[i + 1] - ch->v[i]) * ease(u, ch->ease);
         }
     }
     return ch->v[ch->nkeys - 1];

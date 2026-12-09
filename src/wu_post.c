@@ -17,6 +17,25 @@ static float post_luma(const float *p)
 {
     return 0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2];
 }
+
+/* Per-thread grow-only scratch (research: reuse one block per frame-sized
+   buffer instead of malloc/free per frame — the arena/scratch pattern).
+   Slots: 0 rays hot, 1 bloom hot, 2 lens copy, 3 linearise buffer. Every
+   caller fully writes its buffer before reading, so stale contents are
+   never observed. NULL on allocation failure, as the mallocs were. */
+typedef struct { float *p; size_t cap; } PostScratch;
+static _Thread_local PostScratch g_post_scratch[4];
+static float *post_scratch(int slot, size_t nfloats)
+{
+    PostScratch *s = &g_post_scratch[slot];
+    if (nfloats > s->cap) {
+        float *np = (float *)realloc(s->p, nfloats * sizeof(float));
+        if (!np) return NULL;
+        s->p = np;
+        s->cap = nfloats;
+    }
+    return s->p;
+}
 #include "wu_glow.h"
 #include <stdlib.h>
 #include <stdio.h>   /* emission is added in linear light, before exposure and tonemap */
@@ -55,7 +74,7 @@ void post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, fl
                int samples, float decay)
 {
     if (!rgb || strength <= 0.0f || samples < 2 || w <= 0 || h <= 0) return;
-    float *hot = (float *)malloc((size_t)(w * h) * sizeof(float));
+    float *hot = post_scratch(0, (size_t)(w * h));
     if (!hot) return;
     for (int i = 0; i < w * h; ++i) {
         float l = post_luma(rgb + i * POST_CH);
@@ -81,7 +100,7 @@ void post_rays(float *rgb, int w, int h, float lx, float ly, float threshold, fl
             rgb[i] += acc; rgb[i + 1] += acc; rgb[i + 2] += acc;
         }
     }
-    free(hot);
+    /* scratch slot 0 reused: no free */
 }
 
 void post_accum(float *acc, const float *frame, int n, int index, int total)
@@ -121,7 +140,7 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
     int sw = w / S, sh = h / S;
     if (sw < 2) sw = 2;
     if (sh < 2) sh = 2;
-    float *hot = (float *)calloc((size_t)sw * sh * POST_CH, sizeof(float));
+    float *hot = post_scratch(1, (size_t)sw * sh * POST_CH);
     if (!hot) return;
     for (int y = 0; y < sh; ++y)
         for (int x = 0; x < sw; ++x)
@@ -163,7 +182,7 @@ static void bloom(float *rgb, int w, int h, float threshold, float strength, int
             }
         }
     }
-    free(hot);
+    /* scratch slot 1 reused: no free */
 }
 
 /* vignette, chromatic aberration, grain. CA is a per-channel radial scale: at the edge red samples a
@@ -174,7 +193,7 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
     float inv_r = 1.0f / sqrtf(cx * cx + cy * cy);
     float *copy = NULL;
     if (ca > 0.0f) {
-        copy = (float *)malloc((size_t)w * h * POST_CH * sizeof(float));
+        copy = post_scratch(2, (size_t)w * h * POST_CH);
         if (copy) memcpy(copy, rgb, (size_t)w * h * POST_CH * sizeof(float));
     }
     for (int y = 0; y < h; ++y) {
@@ -206,7 +225,7 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
             }
         }
     }
-    free(copy);
+    /* scratch slot 2 reused: no free */
 }
 
 void post_process(float *rgb, int w, int h, PostParams p)
@@ -277,7 +296,7 @@ int post_frame(Frame *f, PostParams p)
         }
     }
     int n = f->w * f->h;
-    float *buf = (float *)malloc((size_t)n * POST_CH * sizeof(float));
+    float *buf = post_scratch(3, (size_t)n * POST_CH);
     if (!buf) return -2;
     post_linearise(f->rgb, buf, n);
     /* Emission joins the linear buffer here, not after the tonemap: added later it would be clipped to white
@@ -286,7 +305,7 @@ int post_frame(Frame *f, PostParams p)
     glow_add(f, buf, n * POST_CH);
     post_process(buf, f->w, f->h, p);
     post_encode(buf, f->rgb, n);
-    free(buf);
+    /* scratch slot 3 reused: no free */
     return 0;
 }
 

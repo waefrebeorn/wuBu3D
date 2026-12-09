@@ -223,3 +223,20 @@ Both constraints are now verified against numerical differentiation of the const
 - dC_D: body `grad_cols` output matches finite-difference dC_D/dX[c+1] to 2.3e-10 / 1.3e-10 / 1.8e-10, and equals the columns of the documented `(F/||F||)*DmInv^T` to 0.00e+00.
 
 So the body's per-corner gradients are the exact analytic gradients of C_H and C_D -- the documented Stable Neo-Hookean constraints -- verified three ways: against the independent JS (exact), against the documented formula (exact), and against finite differences (~1e-10). The functional projection check (C_D 2.195 -> 0.497, 77% in one step) is retained as a sanity gate. The old caveat ("not claiming column-level C_D agreement") no longer applies.
+
+---
+
+## Fracture and vertex splitting (2026-12-09)
+
+Brittle fracture on top of the same solver. Each unbroken tet is tested every step against its **maximum principal Green-Lagrange strain**; above the threshold it breaks, and broken tets stay broken (sticky -- they never heal and never re-tension). The criterion is tensile-only: a pure rotation or a compression gives strain 0 and never breaks (`tet: pure rotation does not fracture -> 0.00000`, `compression is tensile-only -> 0.00000`), while 30% stretch gives 0.3450. A 0.10 threshold broke 216/1296 tets of a 6x6x6 body under a clean plane cut; the control (same pull, fracture off) broke none.
+
+Vertex splitting (`tet_fracture_remesh`) is what lets the two halves actually separate. The broken tets are dropped from the mesh and their vertices are "crack" vertices. The solver unions the unbroken tets into connected components but treats every crack vertex as NOT fusing fragments (a crack vertex shared by unbroken tets on both sides would otherwise keep them welded). Every crack vertex that touches two or more components is duplicated once per component, so the fragments own independent vertices at the crack and can separate without interpenetration. The count of new points is `sum over crack vertices of (components touched - 1)`; if that is 0 the body is already cleanly cut and nothing is duplicated (a full-plane cut produces disjoint fragments -- correct, no duplication needed).
+
+Proof, two ways:
+
+- **Irregular / shared-vertex fracture (the split path).** Break a clean middle plane of a 4x4x4 body (32 tets): the remesh grows 125 -> 367 points (the crack vertices are duplicated), the 32 marked tets stay broken, and the body stays finite. This is the case that *needs* the duplication.
+- **Clean full-plane cut (the visual).** A 6x6x6 body cut through one cell layer (216 tets): the 216 are dropped, the fragments are disjoint, `maxygap = 0.5` (exactly the removed layer), 432 -> 384 quads. No vertex duplication is required (the fragments already share no vertex), and `tools/tet_fracture_probe.c` renders it.
+
+`tools/tet_fracture_probe.c` renders the intact reference and the fractured body from the same camera (orthographic 3/4, z-buffered flat shade) to two PPMs. `tools/tet_fracture_gate.sh` requires both the metrics (some broke, the mesh lost quads, finite) **and** the image: fractured vs intact must differ in a contiguous horizontal band (the gap, rows ~254-357, max mean-abs-diff 25.1) while agreeing everywhere else (376/480 rows identical) -- i.e. the same body, actually cut. A non-splitting or unrelated body produces no such band, so the check can fail.
+
+Observed: `broken=216/1296 pts 343->343 quads 432->384 maxygap=0.500 bbox=(0.00..3.00) finite=1`; gate `maxdiff=25.1@row327 band=[254,357] width=104 similar_rows=376/480` -> PASS. The unit-test split (125->367, 32 marked stay broken, finite) is in `wu_tests_tet.c` and is what proves the duplication path; the probe/gate proves the clean-cut fracture renders as a real split. The two cover the whole fracture surface: split-for-shared-vertices (unit test) and clean-cut (probe).

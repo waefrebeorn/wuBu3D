@@ -20,9 +20,12 @@ struct FilmCast {
     float    *W;                       /* n_slots * bones */
     float    *mats;                    /* 16 * bones */
     float    *pos;                     /* 3 * n_slots */
+    float    *outbuf;                  /* 3 * n_slots posed scratch, allocated once (was calloc per apply) */
     int       slots;
     V3        origin;
     float     scale;
+    float     squash_y;    /* post-skin volume-preserving squash (1 = none), set by the gait */
+    float     squash_xz;
     int       leg[2][4];   /* hip, knee, ankle, and the SOLE this module adds at the ankle — see cast_new */
     int       arm[2][3];   /* upper arm, lower arm, hand — the swing needs all three (see cast_arm_joints) */
 };

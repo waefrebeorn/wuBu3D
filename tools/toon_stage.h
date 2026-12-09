@@ -45,6 +45,10 @@ typedef struct {
     float INK_W;       /* outline width in device px */
     int card_mode;     /* caption lane selector (main local in toon.c) */
     int done;      /* the loop body asked to stop: end of film, bad shot record, or a failed frame write */
+    int have_prev; /* a previous frame was actually rendered (held-frame reuse is only sound then) */
+    int last_k;    /* the last rendered frame index */
+    int last_shot; /* the last rendered shot index */
+    int held_count;/* frames written without rendering (on-twos holds) */
     int *drawn;    /* main's drawn-frame counter (incremented by the loop body, read by the tail) */
     Cam c;         /* the solved lens for this frame (toon_camera.c writes, the draw half reads) */
     V3 pa, pb;     /* cast placements for this frame */

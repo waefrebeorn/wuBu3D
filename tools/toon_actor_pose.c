@@ -31,22 +31,25 @@ static void pose_finish(Actor *a, float t)
     cast_joint_rotation(a->c, a->head, &hy, &hp);
     float dt = t - a->last_t;
     if (!a->spring_init || dt <= 0.0f || dt > 0.25f) {
-        a->head_lag_y = hy; a->head_lag_p = hp;
-        a->head_lag_vy = a->head_lag_vp = 0.0f;
+        a->head_sy = (Spring){ .x = hy, .v = 0.0f, .target = hy, .stiff = 0.0f, .damp = 0.0f };
+        a->head_sp = (Spring){ .x = hp, .v = 0.0f, .target = hp, .stiff = 0.0f, .damp = 0.0f };
         a->spring_init = 1;
     } else {
+        /* the head-lag spring IS wu_cartoon's spring_step (stiff = w^2, damp = 2*zeta*w,
+           semi-implicit Euler) -- it was a hand-rolled copy of the same integrator; fold it
+           onto the shared vocabulary so the two cannot drift. Same substepping (h <= ~0.0083). */
         const float w = 13.82f, z = 0.55f;
+        a->head_sy.target = hy; a->head_sy.stiff = w * w; a->head_sy.damp = 2.0f * z * w;
+        a->head_sp.target = hp; a->head_sp.stiff = w * w; a->head_sp.damp = 2.0f * z * w;
         int n = (int)(dt / 0.0083f) + 1;
         if (n > 8) n = 8;
         float h = dt / (float)n;
         for (int i = 0; i < n; ++i) {
-            float ay = w * w * (hy - a->head_lag_y) - 2.0f * z * w * a->head_lag_vy;
-            float ap = w * w * (hp - a->head_lag_p) - 2.0f * z * w * a->head_lag_vp;
-            a->head_lag_vy += ay * h; a->head_lag_y += a->head_lag_vy * h;
-            a->head_lag_vp += ap * h; a->head_lag_p += a->head_lag_vp * h;
+            spring_step(&a->head_sy, h);
+            spring_step(&a->head_sp, h);
         }
     }
-    cast_joint_rotate(a->c, a->head, a->head_lag_y, a->head_lag_p);
+    cast_joint_rotate(a->c, a->head, a->head_sy.x, a->head_sp.x);
     if (a->blend_on) {
         float u = (t - a->pose_t0) / 0.12f;
         if (u >= 1.0f || u < 0.0f) {

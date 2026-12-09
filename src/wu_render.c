@@ -138,6 +138,99 @@ void *band_worker(void *arg)
     return NULL;
 }
 
+/* Persistent band pool: threads are created once (grow-only, to the widest
+   nthreads ever asked for) and reused for every frame, instead of a
+   pthread_create/pthread_join pair per band per frame. Research basis:
+   persistent tile pools with an immutable job array outperform
+   spawn-per-frame scheduling and keep output deterministic because each
+   band writes only its own rows (docs/RESEARCH_FRAMERATE_CARTOON.md §4).
+   The job array is filled by the submitting thread, read by workers while
+   it waits, and only rewritten after `remaining` reaches zero under the
+   mutex — so there is no data race, and counters are read back after the
+   done signal, exactly as after pthread_join before.
+   Reentrancy (render_scene_mt called from a worker, or two callers at
+   once) falls back to running the bands inline on the calling thread. */
+typedef struct BandPool BandPool;
+typedef struct { BandPool *p; int idx; unsigned seen; } BandWorkerArg;
+struct BandPool {
+    pthread_t th[64];
+    BandWorkerArg args[64];
+    int n;
+    pthread_mutex_t mu;
+    pthread_cond_t cv_work, cv_done;
+    BandJob *jobp; /* caller's array: workers run its bands in place, so the
+                      caller's counters are the ones that move (no copy) */
+    int njobs, remaining, active;
+    unsigned gen;
+};
+static BandPool g_bands;
+static pthread_once_t g_bands_once = PTHREAD_ONCE_INIT;
+
+static void band_pool_init(void)
+{
+    pthread_mutex_init(&g_bands.mu, NULL);
+    pthread_cond_init(&g_bands.cv_work, NULL);
+    pthread_cond_init(&g_bands.cv_done, NULL);
+    g_bands.n = 0;
+    g_bands.gen = 0;
+    g_bands.active = 0;
+}
+
+static void *band_pool_worker(void *argp)
+{
+    BandWorkerArg *a = (BandWorkerArg *)argp;
+    BandPool *p = a->p;
+    for (;;) {
+        pthread_mutex_lock(&p->mu);
+        while (p->gen == a->seen)
+            pthread_cond_wait(&p->cv_work, &p->mu);
+        a->seen = p->gen;
+        if (a->idx >= p->njobs) { pthread_mutex_unlock(&p->mu); continue; }
+        BandJob *j = &p->jobp[a->idx];
+        pthread_mutex_unlock(&p->mu);
+        band_worker(j);
+        pthread_mutex_lock(&p->mu);
+        if (--p->remaining == 0)
+            pthread_cond_broadcast(&p->cv_done);
+        pthread_mutex_unlock(&p->mu);
+    }
+    return NULL;
+}
+
+/* Submit njobs band jobs to the pool and return how many bands the pool
+   ran (0..njobs); the caller runs any remainder inline. 0 means the pool
+   is busy (reentrant/concurrent caller). Deterministic: band i always
+   runs job i, in the caller's own jobs array. */
+static int band_pool_submit(BandJob *jobs, int njobs)
+{
+    pthread_once(&g_bands_once, band_pool_init);
+    BandPool *p = &g_bands;
+    pthread_mutex_lock(&p->mu);
+    if (p->active) { pthread_mutex_unlock(&p->mu); return 0; }
+    while (p->n < njobs) {
+        int i = p->n;
+        p->args[i].p = p;
+        p->args[i].idx = i;
+        p->args[i].seen = p->gen;
+        if (pthread_create(&p->th[i], NULL, band_pool_worker, &p->args[i]) != 0)
+            break; /* creation failed: run what we have, caller patches the rest */
+        p->n++;
+    }
+    int pooled = p->n < njobs ? p->n : njobs;
+    if (pooled == 0) { pthread_mutex_unlock(&p->mu); return 0; }
+    p->jobp = jobs;
+    p->njobs = pooled;
+    p->remaining = pooled;
+    p->active = 1;
+    p->gen++;
+    pthread_cond_broadcast(&p->cv_work);
+    while (p->remaining > 0)
+        pthread_cond_wait(&p->cv_done, &p->mu);
+    p->active = 0;
+    pthread_mutex_unlock(&p->mu);
+    return pooled; /* bands [pooled, njobs) are still owed by the caller */
+}
+
 void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
 {
     /* the fog table's lazy init is not thread-safe by itself: two workers could interleave a write with
@@ -161,7 +254,6 @@ void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
         return;
     }
 
-    pthread_t th[64];
     BandJob jobs[64];
     int rows = f->h / nthreads;
     for (int i = 0; i < nthreads; ++i) {
@@ -174,10 +266,12 @@ void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
         jobs[i].scene = s;
         jobs[i].deferred = f->deferred;
         jobs[i].shade = shade;
-        pthread_create(&th[i], NULL, band_worker, &jobs[i]);
     }
+    /* Persistent pool first; inline fallback for a busy pool or any band
+       the pool could not take. Counters live in jobs[] either way. */
+    int pooled = band_pool_submit(jobs, nthreads);
+    for (int i = pooled; i < nthreads; ++i) band_worker(&jobs[i]);
     for (int i = 0; i < nthreads; ++i) {
-        pthread_join(th[i], NULL);
         f->fragments += jobs[i].f.fragments;
         f->tris_culled += jobs[i].f.tris_culled;
     }

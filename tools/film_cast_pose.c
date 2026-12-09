@@ -174,6 +174,15 @@ void cast_pose_clear(FilmCast *c)
 {
     if (!c) return;
     for (int i = 0; i < c->sk.n; ++i) { c->rot[i] = 0.0f; c->pit[i] = 0.0f; }
+    c->squash_y = 1.0f;   /* a fresh pose has no velocity, therefore no squash */
+    c->squash_xz = 1.0f;
+}
+
+void cast_set_squash(FilmCast *c, float sy, float sxz)
+{
+    if (!c) return;
+    c->squash_y = sy > 0.05f ? sy : 0.05f;
+    c->squash_xz = sxz > 0.05f ? sxz : 0.05f;
 }
 
 void cast_joint_rotate(FilmCast *c, int i, float yaw, float pitch)
@@ -224,9 +233,24 @@ void cast_apply_pose(FilmCast *c)
                 if (j >= 0) { c->rot[j] = 0.0f; c->pit[j] = 0.0f; }
             }
     solve_pose(c);
-    float *out = calloc((size_t)c->slots * CASTP_CH, sizeof(float));
-    if (!out) return;
+    /* persistent posed scratch (allocated once in cast_new): skin_lbs writes
+       every slot, and squash/neck read+write the same buffer */
+    float *out = c->outbuf;
+    if (!out) { out = (float *)calloc((size_t)c->slots * CASTP_CH, sizeof(float)); if (!out) return; c->outbuf = out; }
     skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
+    /* SQUASH & STRETCH (secondary motion): volume-preserving post-skin scale
+       about the ground pivot at the cast origin — y by sy, x/z by sxz, with
+       sy*sxz*sxz == 1 from wu_cartoon's squash_stretch. The pivot is where
+       weight rests (the feet at origin height barely move; the head rides
+       the full amount). Set by the gait; 1/1 = untouched. */
+    if (c->squash_y != 1.0f || c->squash_xz != 1.0f) {
+        for (int s2 = 0; s2 < c->slots; ++s2) {
+            float *v = &out[s2 * CASTP_CH];
+            v[0] = c->origin.x + (v[0] - c->origin.x) * c->squash_xz;
+            v[1] = c->origin.y + (v[1] - c->origin.y) * c->squash_y;
+            v[2] = c->origin.z + (v[2] - c->origin.z) * c->squash_xz;
+        }
+    }
     /* NECK STRETCH (GAPS BD): skin_bone_matrix is rigid (rotation+translation,
        segment lengths normalised away), so a longer neck bone in FK cannot move
        skin. Post-skin vertical offset instead: verts at/above the collar ramp
@@ -266,7 +290,7 @@ void cast_apply_pose(FilmCast *c)
             int slot = q * 4 + k;
             (*mesh_at(&c->posed, q)).v[k] = v3(out[slot * CASTP_CH], out[slot * CASTP_CH + 1], out[slot * CASTP_CH + 2]);
         }
-    free(out);
+    /* outbuf is cast-owned and reused: no free */
 }
 
 /* Place the body in the world. The mesh is authored around the origin, so a character can stand anywhere

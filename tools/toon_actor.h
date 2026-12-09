@@ -9,6 +9,7 @@
 
 #include "../src/wu_render.h"     /* Frame, Cam */
 #include "../src/wu_mesh.h"       /* Mesh */
+#include "../src/wu_cartoon.h"    /* Spring (head secondary, stepped by spring_step) */
 #include "film_cast.h"            /* FilmCast, CastLook */
 
 typedef struct {
@@ -29,7 +30,8 @@ typedef struct {
        initialised in toon_actor_new (det_gate: pattern-init builds must not leak). */
     float     prev_rot[24], prev_pit[24], prev_ap[4];
     int       last_pose, blend_on, spring_init;
-    float     pose_t0, last_t, head_lag_y, head_lag_p, head_lag_vy, head_lag_vp;
+    float     pose_t0, last_t;
+    Spring    head_sy, head_sp;   /* head-lag springs (wu_cartoon spring_step): x lag angle, v velocity */
     float     blink_phase;
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */

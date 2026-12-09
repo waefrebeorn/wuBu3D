@@ -69,6 +69,10 @@ typedef struct Cloth {
     int *frag_of;                 /* per-point fragment id, -1 = still cloth (lazy) */
     struct ClothFrag *frag;
     int nfrag, frag_cap;
+    /* Contact-hash scratch, allocated once and grown on demand (was five
+       malloc/free per solve iteration in cloth_contact_solve). */
+    int *hash_head, *hash_next, *hash_cellx, *hash_celly, *hash_cellz;
+    int hash_cap, hash_on_cap;
 } Cloth;
 
 typedef struct ClothStitch {

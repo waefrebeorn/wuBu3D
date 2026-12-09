@@ -4,6 +4,7 @@
 #include "wu_tex.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdatomic.h>
 
 /* Sampler constants (values unchanged): the 8.8 fixed-point weight range and the
    footprint->tap-count thresholds shared by tex_sample_avg and the rasterisers. */
@@ -15,29 +16,37 @@
 #define TEX_BYTE_MAX 255.0f /* byte scale/clamp in the texel conversions */
 #define TEX_EPS      1e-6f /* affine-test + barycentric-skip tolerance */
 
-/* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off. */
-static int pick_x_px = -1, pick_y_px = -1;
+/* `WU_PICK=x,y` is read once, lazily: -1 means not read yet, -2 means off.
+   ATOMIC because band threads race this parse (TSan, 2026-12-09): every
+   racer resolves to the same value, but plain ints made that a data race. */
+static atomic_int pick_x_px = ATOMIC_VAR_INIT(-1), pick_y_px = ATOMIC_VAR_INIT(-1);
 /* THE PICK PIXEL, ONCE. wu_raster.c had its own copy of this parser for the mesh path, which dupcheck scored as an
    identical body -- 13 tokens, Jaccard 1.00 -- and two copies of a lazily-parsed environment variable is two answers
    to "is a pick active". The textured path owns the state; the mesh path asks. */
 int wu_pick_xy(int *x, int *y)
 {
-    if (pick_x_px == -1) {
-        pick_x_px = pick_y_px = -2;
+    if (atomic_load(&pick_x_px) == -1) {
+        int px = -2, py = -2;
         const char *e = getenv("WU_PICK");
-        if (e && sscanf(e, "%d,%d", &pick_x_px, &pick_y_px) != 2) pick_x_px = pick_y_px = -2;
+        if (e && sscanf(e, "%d,%d", &px, &py) != 2) px = py = -2;
+        atomic_store(&pick_x_px, px);
+        atomic_store(&pick_y_px, py);
     }
-    if (pick_x_px < 0) return 0;
-    if (x) *x = pick_x_px;
-    if (y) *y = pick_y_px;
+    int vx = atomic_load(&pick_x_px), vy = atomic_load(&pick_y_px);
+    if (vx < 0) return 0;
+    if (x) *x = vx;
+    if (y) *y = vy;
     return 1;
 }
 static void pick_parse(void)
 {
-    if (pick_x_px != -1) return;
-    pick_x_px = pick_y_px = -2;
+    /* parse into locals, publish atomically — see pick_x_px above */
+    if (atomic_load(&pick_x_px) != -1) return;
+    int px = -2, py = -2;
     const char *e = getenv("WU_PICK");
-    if (e && sscanf(e, "%d,%d", &pick_x_px, &pick_y_px) != 2) pick_x_px = pick_y_px = -2;
+    if (e && sscanf(e, "%d,%d", &px, &py) != 2) px = py = -2;
+    atomic_store(&pick_x_px, px);
+    atomic_store(&pick_y_px, py);
 }
 
 int tex_sample(const Tex *t, float u, float v, float out[3])
@@ -344,7 +353,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                own depth and its interpolated world position -- not the quad's bounding box and centroid, which is what
                the first version reported and why it named a 25 m backdrop panel as the object 5 m from the camera.
                `WU_PICK=x,y`. */
-            if (pick_x_px >= 0 && x == pick_x_px && y == pick_y_px)
+            if (atomic_load(&pick_x_px) >= 0 && x == atomic_load(&pick_x_px) && y == atomic_load(&pick_y_px))
                 fprintf(stderr, "PICK tex %dx%d tint %.2f %.2f %.2f z %.3f world %.2f %.2f %.2f\n",
                         t ? t->w : 0, t ? t->h : 0, (double)tint[0], (double)tint[1], (double)tint[2], (double)z,
                         (double)(b0 * w[0].x + b1 * w[1].x + b2 * w[2].x),

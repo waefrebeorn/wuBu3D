@@ -68,6 +68,30 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(x->fl, t);
         if (fr.shot < 0) { x->done = 1; return; }
+        /* ON TWOS (the cartoon standard: 12 drawings/s at 24 fps): a held frame is not
+           rendered, it is rewritten. Two things make that sound rather than a smear:
+           (1) pose time is QUANTIZED before anything reads it — fr.local is replaced by
+           the shot's quantized frame time and t follows, so gait, camera sway/drift,
+           titles and set dressing all see the same held drawing a re-render would
+           produce (the film_cut rule); (2) reuse only when the previous frame was
+           actually rendered (k == last_k+1) in the same shot and cut_changed says this
+           tick is not a new drawing. WU_HOLD=1 (authored in toon.c) disables both. */
+        if (film_hold_of(x->fl, fr.shot) > 1) {
+            if (x->have_prev && k == x->last_k + 1 && fr.shot == x->last_shot && !fr.changed) {
+                const Frame *wfr = x->SS > 1 ? x->fo : x->f;
+                if (!y4m_frame(x->yw, wfr)) { printf("toon: frame %d failed\n", k); x->done = 1; return; }
+                (*x->drawn)++;
+                x->held_count++;
+                x->last_k = k;
+                return;
+            }
+            float qlocal = (float)fr.frame / (float)FPS;
+            t += qlocal - fr.local;
+            fr.local = qlocal;
+        }
+        x->have_prev = 1;
+        x->last_k = k;
+        x->last_shot = fr.shot;
         /* SANITISE THE SHOT BEFORE ANYTHING USES IT. Several rows stage their cast at (40.00, 40.00) -- a placeholder, 56 m
            from a six-metre set. The camera block runs BEFORE the actor position is computed, so it derived the lens from that
            placeholder and put the eye 37 m out, where film_build_set drew nothing and every ground strip wrote zero pixels.

@@ -1879,6 +1879,17 @@ frame-step/duration lever already in the renderer. No watermark.
   momentum (body fell 0.034 m in 1 s instead of free fall); callers pass 1.0.
 - `tools/tet_grad_probe.c` (research tool) + `docs/research/NEDO_PORTS.md`
   (nedo-strix benchmarks and NeDO-Web-Sim .nedw/checkpoint provenance).
+- **Fracture + vertex splitting (2026-12-09)**: brittle max-principal-strain
+  fracture (tensile-only -- rotation/compression never break), sticky broken
+  tets, and `tet_fracture_remesh` (crack vertices duplicated per connected
+  component so fragments separate). Irregular/shared-vertex split proven in
+  `wu_tests_tet` (125 -> 367 pts, 32 marked stay broken, finite); clean
+  full-plane cut proven in `tools/tet_fracture_probe.c` + `tet_fracture_gate`
+  (216/1296 broken, 432 -> 384 quads, maxygap 0.5, and an image check: a
+  contiguous fractured-vs-intact difference band = the gap, same body elsewhere).
+  Naming pass: every fracture parameter and the structural tet constants
+  (TET_VERTS/TET_DIM) named; baseline re-blessed wu_tet.c 40->45,
+  wu_tests_tet.c 60->74, new tools/tet_fracture_probe.c 51.
 - Speed, measured not assumed: ~2-3 fps at 540x960 (10 frames 0-9 in 4.92 s,
   200-209 in 3.13 s). The 162 ms profile was a warm run; the WU_PROF build is
   itself slower. `docs/research/SPEED_STATE.md` has the run conditions.

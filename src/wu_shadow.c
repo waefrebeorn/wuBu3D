@@ -80,16 +80,81 @@ void shadow_draw(Frame *f, Node *n, M4 parent)
     for (Node *c = n->child; c; c = c->sibling) shadow_draw(f, c, w);
 }
 
+/* ---- shadow-map cache -----------------------------------------------------
+   Static casters re-rasterized every frame are pure waste: the same depth
+   map is rebuilt hundreds of times per shot (every film_sets call site).
+   Research pattern (SparkEngine ShadowCacheEntry, Unreal VSM static pages,
+   Babylon-Lite CSM static cache): key the cache on an FNV-1a hash of the
+   light state AND the caster geometry, reuse the depth buffer on a hit.
+   The hash covers exactly what shadow_draw reads — node visible/pos/rot_y/
+   scale chain and every quad's four vertex positions — so a moved caster,
+   a moved light, or a resized map all miss and rebuild. Single entry,
+   process-lifetime: film renders are one scene at a time, and a miss
+   costs one memcpy into the cache. WU_SHADOW_CACHE=0 disables.
+   shadow_build is called from the main thread only (bands read the map
+   afterwards), so the cache needs no lock. */
+static unsigned long g_shadow_hits = 0, g_shadow_misses = 0;
+
+static uint64_t shadow_fnv(const void *data, size_t n, uint64_t h)
+{
+    const unsigned char *p = (const unsigned char *)data;
+    for (size_t i = 0; i < n; ++i) { h ^= (uint64_t)p[i]; h *= 1099511628211ULL; }
+    return h;
+}
+static uint64_t shadow_hash_f(uint64_t h, float v) { return shadow_fnv(&v, sizeof(v), h); }
+static uint64_t shadow_hash_v3(uint64_t h, V3 v)
+{
+    h = shadow_hash_f(h, v.x); h = shadow_hash_f(h, v.y); return shadow_hash_f(h, v.z);
+}
+static uint64_t shadow_hash_node(uint64_t h, const Node *n)
+{
+    if (!n) return h;
+    /* node fields shadow_draw actually consumes */
+    unsigned char vis = n->visible ? 1 : 0, hm = n->has_mesh ? 1 : 0;
+    h = shadow_fnv(&vis, 1, h);
+    h = shadow_fnv(&hm, 1, h);
+    h = shadow_hash_v3(h, n->pos);
+    h = shadow_hash_f(h, n->rot_y);
+    h = shadow_hash_f(h, n->scale);
+    if (n->has_mesh) {
+        h = shadow_fnv(&n->mesh.n, sizeof(n->mesh.n), h);
+        for (int i = 0; i < n->mesh.n; ++i) {
+            const Quad *q = mesh_at(&n->mesh, i);
+            for (int k = 0; k < 4; ++k) h = shadow_hash_v3(h, q->v[k]);
+            h = shadow_fnv(&q->alpha, sizeof(q->alpha), h);
+        }
+    }
+    for (const Node *c = n->child; c; c = c->sibling) h = shadow_hash_node(h, c);
+    return h;
+}
+static uint64_t g_shadow_key = 0;
+static float *g_shadow_depth = NULL;
+static size_t g_shadow_n = 0;
+static int g_shadow_written = 0;
+static int g_shadow_valid = 0;
+
+static uint64_t shadow_cache_key(Scene *s, V3 light, V3 centre, int size, float fov_deg, float bias)
+{
+    uint64_t h = 1469598103934665603ULL; /* FNV offset basis */
+    h = shadow_hash_v3(h, light);
+    h = shadow_hash_v3(h, centre);
+    h = shadow_hash_f(h, fov_deg);
+    h = shadow_hash_f(h, bias);
+    h = shadow_fnv(&size, sizeof(size), h);
+    return shadow_hash_node(h, s ? s->root : NULL);
+}
+
 /* returns the number of shadow texels written */
 int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_deg, float bias)
 {
-    free(f->shadow.smap);
+    const char *ce = getenv("WU_SHADOW_CACHE");
+    int use_cache = !(ce && ce[0] == '0');
+    uint64_t key = use_cache ? shadow_cache_key(s, light, centre, size, fov_deg, bias) : 0;
+    size_t nn = (size_t)size * (size_t)size;
+
     f->shadow.ssize = size;
     f->shadow.bias = bias;
     f->shadow.tan = tanf(fov_deg * PI / 360.0f);
-    f->shadow.smap = (float *)malloc((size_t)size * size * sizeof(float));
-    if (!f->shadow.smap) return 0;
-    for (int i = 0; i < size * size; ++i) f->shadow.smap[i] = SHADOW_FAR_Z;
 
     V3 fwd = vnorm(vsub(centre, light));
     V3 ref = v3(0, 1, 0);
@@ -101,9 +166,33 @@ int shadow_build(Frame *f, Scene *s, V3 light, V3 centre, int size, float fov_de
     f->shadow.mat[4] = u.x; f->shadow.mat[5] = u.y; f->shadow.mat[6] = u.z;  f->shadow.mat[7] = -vdot(u, light);
     f->shadow.mat[8] = fwd.x; f->shadow.mat[9] = fwd.y; f->shadow.mat[10] = fwd.z; f->shadow.mat[11] = -vdot(fwd, light);
 
+    free(f->shadow.smap);
+    f->shadow.smap = (float *)malloc(nn * sizeof(float));
+    if (!f->shadow.smap) return 0;
+
+    if (use_cache && g_shadow_valid && key == g_shadow_key && g_shadow_n == nn && g_shadow_depth) {
+        memcpy(f->shadow.smap, g_shadow_depth, nn * sizeof(float));
+        g_shadow_hits++;
+        return g_shadow_written;
+    }
+    g_shadow_misses++;
+    for (size_t i = 0; i < nn; ++i) f->shadow.smap[i] = SHADOW_FAR_Z;
+
     shadow_draw(f, s->root, m4_identity());
     int written = 0;
-    for (int i = 0; i < size * size; ++i) written += f->shadow.smap[i] < SHADOW_FAR_Z;
+    for (size_t i = 0; i < nn; ++i) written += f->shadow.smap[i] < SHADOW_FAR_Z;
+
+    if (use_cache) {
+        float *nd = (float *)realloc(g_shadow_depth, nn * sizeof(float));
+        if (nd) {
+            memcpy(nd, f->shadow.smap, nn * sizeof(float));
+            g_shadow_depth = nd;
+            g_shadow_n = nn;
+            g_shadow_key = key;
+            g_shadow_written = written;
+            g_shadow_valid = 1;
+        }
+    }
     return written;
 }
 

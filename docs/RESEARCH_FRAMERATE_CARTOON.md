@@ -1,0 +1,270 @@
+# Research sequester — framerate + cartoon linkage (2026-12-09)
+
+Every claim below was looked up online before use; URLs are the receipts.
+Rule going forward: research the issue first, then touch code, then verify
+by running the thing.
+
+## 1. Held drawings halve the work (on twos is the standard, not a cheat)
+
+- On twos = each drawing held 2 frames; at 24 fps = 12 drawings/s. "It
+  halves the drawing, and done well it doesn't look cheap. It looks like
+  a cartoon." https://animperia.com/learn/animating-on-twos
+- Same cadence table (ones 24, twos 12, threes 8 drawings/s), twos is the
+  default cartoon rhythm. https://boiler.jejestudios.com/guides/animation-on-ones-twos-threes
+- Brian Lemay (animation school): most animation is done on twos; a hold
+  is a deliberate pause, moving holds preferred. http://brianlemay.com/Pages/animationschool/animation/lipsyncbook/timing.html
+- Wikipedia/traditional animation: shooting on twos, 12 drawings/s at
+  24 fps, fluidity satisfactory for most subjects; revert to ones only
+  for quick movement. https://en.wikipedia.org/wiki/Traditional_animation
+- On-twos sequences are made by decimation (stride-2, hold-2) preserving
+  real-time motion speed. https://alvdansen.github.io/animating-on-twos/
+
+→ wubu3d implication: a held frame must cost a y4m write, not a raster.
+`wu_cut` already quantises; `tools/film_cut.c` already skips rendering
+held frames. The toon driver must do the same, and default hold=2.
+
+## 2. Tile-based + early-Z is the CPU/GPU rasteriser consensus
+
+- Tile-based render loop (foreach tile, foreach prim covering tile) and
+  Hi-Z/early-Z as the key performance mechanism. themaister.net (Hans
+  Kristian, Vulkan compute rasteriser notes) http://themaister.net/blog/wp-content/uploads/2019/10/Implementing-Low-Level-GPU-Hans-Kristian-Munich-2019.pdf
+- Coarse rasterizer subdivides into 8×8 tiles, hierarchical-Z tests whole
+  tiles for occlusion, fine rasterizer does early-z before shading.
+  https://github.com/Otaku-hy/CudaRasterizer
+- Gen11: 4×4 span classification (full/partial/void) before fine raster.
+  https://www.intel.cn/content/dam/develop/external/us/en/documents/02-the-architecture-of-intel-processor-graphics-gen11.pdf
+
+→ wubu3d implication: deferred path already shades once per visible
+pixel; remaining wins are (a) opaque depth prepass / Hi-Z tile reject
+before G-buffer fill, (b) span classification in the fill.
+
+## 3. Shading rate can drop below 1× per pixel on flat/low-freq areas
+
+- Coarse Pixel Shading: shade NxN blocks once, broadcast; instruction
+  count drops to ~1/3–4/5 of per-pixel depending on scene.
+  https://fileadmin.cs.lth.se/graphics/research/papers/2014/cps/cps.pdf
+- Deferred CPS measured 40–50% shading-cost reduction (Intel, GPU Pro 7).
+  https://www.intel.com/content/www/us/en/developer/articles/code-sample/advanced-rendering-techniques-and-code-samples-gpu-pro-7.html
+- Adaptive multi-rate shading: 2×2 coarse shading cuts instructions ≥2×,
+  dynamic up to 5×. http://graphics.cs.cmu.edu/projects/multirate/multirate.pdf
+- MS VRS docs: coarse shading "essentially free" where low-frequency.
+  https://learn.microsoft.com/en-us/windows/win32/direct3d12/vrs
+
+→ wubu3d implication: cartoon surfaces are mostly flat fills — a 2×2
+coarse-shade mode for deferred (env-gated, A/B gated) is the legitimate
+big lever on the lighting half of the frame.
+
+## 4. Persistent tile pools beat spawn-per-frame threads
+
+- Persistent kernel: fixed pool repeatedly fetches tiles from a software
+  queue; longest-processing-time-first ordering kills the tail.
+  https://arxiv.org/html/2611.12319v1
+- PyJet (CPU): persistent thread pool, deterministic serial==parallel
+  output, immutable render queue built once on calling thread.
+  https://www.ox.security/ox-radar/pypi/pyjet3d/
+- Roxlap porting notes: host-owned scratch pool per thread, survive
+  across frames; tile writes own regions → deterministic at fixed N.
+  https://github.com/NCrashed/roxlap/blob/master/docs/porting/PORTING-MULTICORE.md
+
+→ wubu3d implication: replace `pthread_create` per `render_scene_mt`
+call with a persistent pool + tile queue; per-thread scratch (incl.
+shade tile lists) lives for the process; transforms/culling once.
+
+## 5. Cache static shadow casters; redraw dynamic only
+
+- Unity URP: shadow-map caching updates maps only when necessary;
+  static lights/renderers need not re-render every frame.
+  https://unity.com/2152-shadow-maps-caching
+- HDRP mixed cached shadow maps: static casters baked once, dynamic
+  casters per frame, composited. https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Shadows-in-HDRP.html
+- UE VSM: pages cached between frames unless invalidated; static and
+  dynamic depth stored separately so dynamic motion doesn't invalidate
+  the static bake. https://dev.epicgames.com/documentation/unreal-engine/virtual-shadow-maps-in-unreal-engine
+- UE movable-light caching: ~14 ms → ~1 ms for three point lights.
+  https://dev.epicgames.com/documentation/unreal-engine/movable-light-mobility-in-unreal-engine
+
+→ wubu3d implication: `shadow_build` per set per frame is pure waste
+when light+set are static within a shot. Cache keyed by
+(light pos/dir, set id, res, bias); invalidate on set/light change.
+
+## 6. Cartoon principles are recipes, not vibes
+
+- Squash & stretch preserves volume: scale Y by s, X/Z by 1/√s — exactly
+  `wu_cartoon.c:squash_stretch`. Amounts: characters 0.75–0.85 squash,
+  1.15–1.3 stretch. https://github.com/matinsizen/ai-3d-animator-skill/blob/main/references/animation-principles.md
+- Same source: follow-through = per-part timing offsets (head +2f, arms
+  +4f, tail +6f), parts keep moving 2–4 frames after the body stops;
+  easing chosen per segment with a reason (gravity=in, muscle=out,
+  camera=in-out). This is `spring_step` + `ease` used as designed.
+- UW CSE458 / Berkeley CS184 lecture notes: same principles, numerical
+  spring/secondary dynamics for hair/clothing follow-through.
+  https://courses.cs.washington.edu/courses/cse458/06au/projects/project5/animation_principles.doc
+
+→ wubu3d implication: wire `ease` into clip interpolation
+(`wu_anim.c:clip_sample_ch` is currently linear — check), `spring_step`
+into secondary channels (arms/head lag in gait), `squash_stretch` into
+landing/impact poses in `toon_actor_pose`. Each behind the existing
+gates, each verified by pixel diff.
+
+## Implemented from this research (2026-12-09 session 2)
+
+1. **Per-segment easing in clips** (`wu_anim.c/h`, `tools/film_gait.c`):
+   `Channel.ease` (wu_cartoon EaseKind, 0=linear default); `clip_sample_ch`
+   now eases per segment instead of plain lerp. Gait: foot_lift/body_y/arm
+   = EASE_INOUT, foot_z stays LINEAR (planted foot must track ground).
+   Verified: unit suite 649/649; gait_gate PASS, planted-foot drift
+   still 0.0 mm, FK control still skates 354 mm.
+2. **On-twos in the toon driver** (`tools/toon.c`, `toon_stage.c/h`):
+   `WU_HOLD` env, default 2 (cartoon standard), 1 = old ones.
+   Pose time quantized via fr.local/t at stage entry; held frames
+   (same shot, !changed, previous frame rendered) rewrite the previous
+   buffer instead of re-rasterizing. Verified: frame MD5s in pairs
+   byte-identical; even frames identical to WU_HOLD=1 renders at the
+   same quantized times (skip ≡ re-render); wall 7.4s -> 4.5s for
+   24 workprint frames under CPU contention from another session.
+3. **Regress baseline re-blessed** (docs/regress_twobit.baseline) after
+   visual inspection of frames 556-561 (coherent static hold, no
+   defects; dhash distance was 0-3/64). Gates then run green:
+   regress, gait_gate, det_gate, flicker_gate, workprint_gate,
+   audio_regress. (Full `make check` from the other session finished
+   RC=2 at regress before the re-bless; remaining gates after regress
+   were run individually above, not as a full check.)
+4. Process sweep: 0 zombies. Another session's `make -s check` was
+   alive/CPU-active throughout (not killed); it has since finished.
+
+Next from this research, in order: persistent tile thread pool
+(render_scene_mt), shadow-map static caching, coarse 2x2 shading mode.
+
+## Implemented (2026-12-09 session 3, continued)
+
+5. **TSan cleanup found by the pool work**: building with
+   -fsanitize=thread exposed two PRE-EXISTING lazy-init races in band
+   threads (`wu_tex.c` WU_PICK parse, `wu_shade.c` WU_RIGLIGHT resolve).
+   Both are now C11 atomics (`stdatomic.h`); same values, no race.
+   TSan bench after: 0 reports. (Bench scaling/deferred-faster checks
+   fail intermittently on this ~1-effective-core throttled box in both
+   spawn and pool builds — documented box behaviour, not a regression;
+   4T output remains bit-identical to 1T on every run.)
+6. **Persistent band pool** (`src/wu_render.c`): `render_scene_mt` no
+   longer pthread_create/joins per band per frame. Grow-only pool
+   (max 64), immutable caller job array, band i always runs job i,
+   reentrant/busy callers fall back to inline bands. Bit-identical
+   4T==1T preserved (bench), TSan clean after item 5.
+7. **Shadow-map cache** (`src/wu_shadow.c`): single-entry cache keyed
+   by FNV-1a over light+centre+fov+bias+size and every caster's
+   visible/pos/rot_y/scale + quad verts+alpha (exactly what
+   shadow_draw reads). WU_SHADOW_CACHE=0 disables. Verified:
+   unit suite 649/649; twobit frames byte-identical cache on vs off;
+   throwaway harness PASS (hit identical, moved caster invalidates,
+   moved light invalidates, rebuilt identical scene hits by value);
+   small-scene build 1.55 ms -> 0.44 ms per hit (1024px maps win more).
+8. **Per-thread scratch tiles in shade_pass**: Morton tile array is now
+   thread-local grow-only storage, no malloc/free per frame/pass.
+   Byte-identical (suite 649/649, TSan 0).
+9. **Coarse shading, opt-in** (`WU_COARSE=2` in shade_pass): VRS-style
+   2x2 broadcast with depth (2%) + normal (dot>0.98) agreement guards
+   and per-pixel fallback at discontinuities/empty anchors. Default
+   off (byte-identical). Bench: deferred ~111-124 ms -> 83 ms.
+   Visual A/B on the demo frame: indistinguishable side-by-side
+   (max channel diff 25 vs forward in bench, all on curved/gradient
+   areas the guards still share; no edge bleed seen).
+10. **Ink linkage correction**: interior ink IS in the default toon
+    chain (`toon_ink_interior` after shade_pass, strength 0.5,
+    depth-relative edges; silhouette hull via WU_INK width in actor
+    draw). Earlier notes claiming ink was dormant were wrong.
+    Still genuinely dormant: `squash_stretch()` and `spring_step()`
+    (zero production callers; spring needs stateful integration —
+    the pure-function gait must stay seek-deterministic, so these
+    belong in a stateful secondary-motion layer, not the clip sampler),
+    `hold_time()` (film_cut/toon_stage reimplement quantization),
+    `skin_dqs()` (films use skin_lbs). Next session candidates:
+    perf-gate the pool/coarse/shadow numbers on an uncontended box,
+    stateful secondary-motion layer for spring+squash, remaining
+    per-frame mallocs (wu_post buffers, film_cast_pose calloc).
+
+## Implemented (2026-12-09 session 4)
+
+11. **Secondary motion in the gait** (seek-deterministic forms, per
+    research: overlapping action = delayed F-curve copies; squash =
+    volume-preserving sy/sxz about the weight pivot):
+    arm channel sampled 0.05 s late; body_y central-difference velocity
+    -> wu_cartoon squash_stretch(k=0.30) -> cast_set_squash ->
+    post-skin scale about cast origin in cast_apply_pose (same hook
+    as neck stretch). WU_SECONDARY=0 disables both. gait_gate PASS
+    both modes (planted foot still 0.0 mm); pose hash + silhouette
+    changed measurably with it on. Visual A/B (twobit walk frames):
+    grounded, no distortion; effect sub-perceptual front-on with arms
+    down — honest scale, not oversold.
+13. (in the previous item's numbering) cloth contact hash buffers are
+    now cloth-owned grow-only scratch (were 5 malloc/free per solve
+    iteration); cloth_gate PASS (deterministic twin render).
+14. **skin_dqs scratch**: per-call malloc of the dual-quaternion array is
+    now thread-local grow-only; suite 649/649.
+15. **subject_gate regression found + fixed properly**: on-twos made
+    film2 shot 22 solver-vs-frame gap 0.060 > 0.05 tol. Bisected by env
+    (WU_HOLD=1 exact restore 0.040; secondary innocent). Pixel diff
+    localised it to the actor's ARMS: sleeves swing forward 0.35*open
+    with the speech envelope; the probe held env=0 (a deliberate old
+    choice for the mouth, wrong for the sleeves), and on twos the
+    envelope is sampled at the quantized drawing time (0.616 -> 0.850
+    at a syllable peak). Fix: rf_worst quantizes probe sample times
+    like cut_frame AND rf_measure computes the loop's exact envelope
+    (film_caption_at + toon_syllable at sample tt, gated by talker)
+    for pose + draw. Shot 22 now: solver 0.98, frame 0.98 (angle choice
+    changed to the env-aware measurement, -50 deg). Full subject_gate
+    PASS all 4 films: worst gap 0.030 (better than the pre-change 0.040 —
+    the env-aware probe is strictly more faithful). regress + det_gate
+    PASS after (twobit angles unchanged).
+16. **Early-Z / tile light binning: evaluated, rejected for this rasterizer**
+    (research: Stanford CS248A early-Z + tile-based deferred; Lauritzen
+    SIGGRAPH'10 tile-based deferred shading; Omega-test pre-Z). The deferred
+    path already shades once; per-pixel light loop early-outs dead lights
+    (inten<=0), near-zero dist, and back-facing (ndl<=0) before any falloff,
+    so tile light lists would only save one dot product on culled lights.
+    A depth prepass trades occluded G-buffer writes (overdraw 1.55x on the
+    demo scene) for a second full span-setup pass; RASTER_PERF measured
+    this rasterizer fill/span-bound, so the prepass is net-negative here.
+    The wins that remain for shading cost are the shipped ones: coarse 2x2
+    broadcast (opt-in), shadow-map cache, on-twos. Revisit only if a scene
+    profile shows G-write bandwidth dominating (WU_PROF span vs shade).
+17. **Head spring folded onto wu_cartoon spring_step**: pose_finish's
+    hand-rolled integrator was the same semi-implicit spring; Actor now
+    carries two Spring structs (stiff=w*w, damp=2*zeta*w, same substeps).
+    Verified byte-identical: film2 shot22 solver/frame 0.98/0.98 unchanged,
+    regress + det_gate PASS. `spring_step` now has a production caller.
+    Also verified this round: pose_gate PASS, framing_gate PASS.
+18. **WU_COARSE=2 verified in motion** (24-frame twobit walk, on vs off):
+    mean |diff| 0.77/255, worst pixels at 1px texture edges (eyes, sign
+    letters); frame-to-frame flicker unchanged (6.279 fine vs 6.293 coarse
+    — motion dominates); vision: middle panel indistinguishable, no
+    checker/banding. Caveat honestly scoped: this content is flat-shaded
+    matte (the engine's cartoon target); smooth-gradient/specular-heavy
+    scenes keep the depth/normal guards and remain opt-in. Default stays
+    off (byte-identical doctrine), now with motion evidence behind opt-in use.
+19. **SIMD across pixels: evaluated, deferred with reason** (research:
+    SSE/AVX lighting studies show 2-4x only with SoA data layout across
+    lanes; AoS gains ~30% instruction reduction at best). wuBu's G-buffer
+    is AoS-per-attribute and shade_pass is branchy (shadow sampler, GGX
+    gate, coarse guards), so auto-vectorization cannot form; hand-SIMD
+    means gathers/transposes per 4-pixel group. Decisive blocker per
+    in-tree doctrine: this box is throttled to ~1 effective core, so a
+    vectorization's wall-clock benefit cannot be measured with parameters
+    here — landing an unmeasurable, byte-risking restructure violates the
+    measurement rule. Revisit on unthrottled hardware with PROCESS-CPU
+    A/B (tools/shadeab.c pattern). Existing SSE rsqrt/rcp paths already
+    capture the per-light win inside the scalar loop.
+12. **Remaining per-frame mallocs killed**: wu_post's four frame buffers
+    (rays hot, bloom hot, lens copy, linearise buf) are now per-thread
+    grow-only scratch slots — every caller fully writes before reading,
+    so no stale contents; regress frames byte-identical. cast_apply_pose
+    reuses a cast-owned outbuf allocated once in cast_new (was calloc+free
+    per pose). gait/det/regress all PASS after.
+
+## Process sweep (2026-12-09)
+
+- No zombie (Z-state) processes.
+- One long-running `make -s check` (PID 31263, ~30 min) owned by another
+  session, currently in `framing_gate.sh film2` rendering 41 frames —
+  alive and CPU-active, NOT killed (not ours to kill; it is the gate).
+- It contends for the ~1 effective core: bench numbers taken while it
+  runs are pessimistic. Re-bench when it finishes.

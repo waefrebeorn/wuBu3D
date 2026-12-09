@@ -70,12 +70,15 @@ void cloth_free(Cloth *c)
     free(c->link);
     free(c->stitch);
     free(c->frag_of);
+    free(c->hash_head); free(c->hash_next); free(c->hash_cellx); free(c->hash_celly); free(c->hash_cellz);
     for (int i = 0; i < c->nfrag; ++i) { free(c->frag[i].pts); free(c->frag[i].off); }
     free(c->frag);
     c->p = NULL;
     c->link = NULL;
     c->stitch = NULL;
     c->frag_of = NULL;
+    c->hash_head = c->hash_next = c->hash_cellx = c->hash_celly = c->hash_cellz = NULL;
+    c->hash_cap = c->hash_on_cap = 0;
     c->frag = NULL;
     c->n = c->nlinks = c->nstitch = c->nfrag = 0;
 }
@@ -106,12 +109,31 @@ static void cloth_contact_solve(Cloth *c)
     const float inv = 1.0f / th;
     int cap = CLOTH_GROWTH_MIN;
     while (cap < o->n * CLOTH_HASH_LOAD) cap <<= 1;
-    int *head = (int *)malloc((size_t)cap * sizeof(int));
-    int *next = (int *)malloc((size_t)o->n * sizeof(int));
-    int *cellx = (int *)malloc((size_t)o->n * sizeof(int));
-    int *celly = (int *)malloc((size_t)o->n * sizeof(int));
-    int *cellz = (int *)malloc((size_t)o->n * sizeof(int));
-    if (!head || !next || !cellx || !celly || !cellz) { free(head); free(next); free(cellx); free(celly); free(cellz); return; }
+    /* grow-only owned scratch (was 5 mallocs per solve iteration) */
+    if (cap > c->hash_cap) {
+        int *nh = (int *)realloc(c->hash_head, (size_t)cap * sizeof(int));
+        if (!nh) return;
+        c->hash_head = nh;
+        c->hash_cap = cap;
+    }
+    if (o->n > c->hash_on_cap) {
+        int *nn = (int *)realloc(c->hash_next, (size_t)o->n * sizeof(int));
+        int *nx = (int *)realloc(c->hash_cellx, (size_t)o->n * sizeof(int));
+        int *ny = (int *)realloc(c->hash_celly, (size_t)o->n * sizeof(int));
+        int *nz = (int *)realloc(c->hash_cellz, (size_t)o->n * sizeof(int));
+        if (!nn || !nx || !ny || !nz) {
+            /* keep whichever reallocs succeeded (each freed its old block) */
+            if (nn) c->hash_next = nn;
+            if (nx) c->hash_cellx = nx;
+            if (ny) c->hash_celly = ny;
+            if (nz) c->hash_cellz = nz;
+            return;
+        }
+        c->hash_next = nn; c->hash_cellx = nx; c->hash_celly = ny; c->hash_cellz = nz;
+        c->hash_on_cap = o->n;
+    }
+    int *head = c->hash_head, *next = c->hash_next;
+    int *cellx = c->hash_cellx, *celly = c->hash_celly, *cellz = c->hash_cellz;
     for (int i = 0; i < cap; ++i) head[i] = -1;
     for (int j = 0; j < o->n; ++j) {
         const int ix = (int)floorf(o->p[j].x.x * inv), iy = (int)floorf(o->p[j].x.y * inv), iz = (int)floorf(o->p[j].x.z * inv);
@@ -148,7 +170,7 @@ static void cloth_contact_solve(Cloth *c)
         c->p[i].x = vadd(c->p[i].x, vmul(dir, corr * (c->p[i].inv_mass / wsum)));
         o->p[best].x = vsub(o->p[best].x, vmul(dir, corr * (o->p[best].inv_mass / wsum)));
     }
-    free(head); free(next); free(cellx); free(celly); free(cellz);
+    /* hash scratch is cloth-owned and reused: no frees */
 }
 
 /* Shatter formation: flood-fill connected components over intact links; a component

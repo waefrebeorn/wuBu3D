@@ -12,6 +12,7 @@
 #include "toon_lens.h"
 #include "film_sets.h"        /* film_woods_lens_clear: a lens inside a tree is not a shot */
 #include "film_gait.h"        /* gait_cycle: the loop's per-shot gait phase seed (also via toon_vis.h) */
+#include "toon_env.h"         /* toon_syllable: the caption envelope shape the loop rides */
 
 /* ---------------------------------------------------------------- the reframe decision
 
@@ -119,9 +120,12 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        the loop poses the cast for this frame, so an unposed solve measured the previous frame's pose: on ./film10 shot
        2 the sample at u=0.5 read 113849 px after shot 1 had been drawn and 114596 px in a fresh process, which was
        enough to sit either side of 0.90 and flip the chosen angle. The pose is applied here from the shot's own pose
-       and the sample's own time, so the measurement does not depend on what was rendered before it. (env is the mouth
-       envelope; it is passed as 0 because the mouth moves the silhouette by a few dozen pixels and a fixed value is
-       the only one that makes this independent of render order.) */
+       and the sample's own time, so the measurement does not depend on what was rendered before it. (env is the mouth envelope, a pure
+       function of t through film_caption_at + toon_syllable -- the loop's own formula, toon_camera.c -- so it
+       is passed at the sample's time, not held at 0: holding it at 0 was measured film2 shot 22, solver 0.94
+       vs shipped frame 0.88, because the DRAWN sleeves swing forward 0.35*open with the voice and a probe at
+       open 0 measures arms the film never draws; on twos the envelope is sampled at the quantized drawing
+       time, which is exactly the tt computed here.) */
     /* THE LOOP'S POSE PATH FOR A (toon_stage.c): a travelling figure is posed P_WALK (unless talking),
        with the per-shot gait phase seed and clip rate, and the gait drop lowers the placement. The probe
        used to pose rq->pose raw at inline speed -- a standing figure where the film drew a walking one:
@@ -130,14 +134,23 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
     if (fabsf(rq->bx - rq->ax) + fabsf(rq->bz - rq->az) > 0.15f && pose_a != P_TALK) pose_a = P_WALK;
     { const char *fp = getenv("WU_FORCE_POSE"); if (fp) pose_a = atoi(fp); }
     float sp_a = sqrtf((rq->bx - rq->ax) * (rq->bx - rq->ax) + (rq->bz - rq->az) * (rq->bz - rq->az)) / (rq->dur > 0.01f ? rq->dur : 0.01f);
+    const float tt_s = rq->t0 + u * rq->dur;
+    float env_a = 0.0f, env_b = 0.0f;
+    if (rq->fl) {
+        float al = 0.0f;
+        const char *cap = film_caption_at(rq->fl, tt_s, &al);
+        float e = (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(tt_s) : 0.0f;
+        env_a = (rq->talker == 1) ? e : 0.0f;
+        env_b = (rq->talker == 2) ? e : 0.0f;
+    }
     { float gu = 0.37f * (float)rq->index; gu -= (float)(int)gu;
       toon_actor_gait_phase(rq->actor, gait_cycle() * gu); toon_actor_gait_rate(rq->actor, sp_a); }
-    toon_actor_pose(rq->actor, pose_a, rq->t0 + u * rq->dur, 0.0f, rq->motion, sp_a);
+    toon_actor_pose(rq->actor, pose_a, tt_s, env_a, rq->motion, sp_a);
     { float gd = toon_actor_gait_drop(rq->actor); if (gd > 0.0005f) pa.y -= gd; }
     { float gu = 0.53f * (float)rq->index; gu -= (float)(int)gu;
       toon_actor_gait_phase(rq->actor_b, gait_cycle() * gu); toon_actor_gait_rate(rq->actor_b, 0.0f); }
     { int pose_b = rq->pose_b; const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp);
-      toon_actor_pose(rq->actor_b, pose_b, rq->t0 + u * rq->dur, 0.0f, rq->motion, 0.0f); }
+      toon_actor_pose(rq->actor_b, pose_b, tt_s, env_b, rq->motion, 0.0f); }
     { float gd = toon_actor_gait_drop(rq->actor_b); if (gd > 0.0005f) pb.y -= gd; }
     /* THE YAW THE LENS WILL ACTUALLY DRAW -- the loop's policy (toon_stage.c), not the old always-face-the-lens
        rule. Bodies keep their WORLD authored yaw; the lens-relative correction applies only under WU_LENS_YAW=1,
@@ -165,8 +178,8 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        never fire in the solver; and one actor's silhouette counted as "seen" even where the other body stood in front
        of it, which is part of why the solver read 0.93 on `why` shot 3 while the same frames' verdict read 0.94. With
        both drawn, the solver measures the frame the film ships. */
-    toon_actor_draw(rq->actor, probe, &tc, pa, wayaw, 0.0f);
-    toon_actor_draw(rq->actor_b, probe, &tc, pb, wbyaw, 0.0f);
+    toon_actor_draw(rq->actor, probe, &tc, pa, wayaw, env_a);
+    toon_actor_draw(rq->actor_b, probe, &tc, pb, wbyaw, env_b);
     ToonVisBody bd[2];
     toon_vis_measure(probe, &tc, probe->w, probe->h, rq->actor, pa, wayaw, rq->actor_b, pb, wbyaw, bd);
     /* THE NEGATIVE CONTROL. WU_RF_BODYA=1 restores item 30's solver: measure A and only A, whatever the frame's
@@ -222,9 +235,19 @@ static float rf_worst(const ToonReframeReq *rq, Frame *probe, float az, float of
         while (f1 / rq->fps < rq->t0 + rq->dur) f1++;
         int fl = f1 - 1; if (fl < f0) fl = f0;
         int fm = f0 + (fl - f0) / 2;
-        U[0] = (f0 / rq->fps - rq->t0) / rq->dur;
-        U[1] = (fm / rq->fps - rq->t0) / rq->dur;
-        U[2] = (fl / rq->fps - rq->t0) / rq->dur;
+        /* QUANTIZE LIKE THE SHIPPED FRAME: on twos the loop draws the pose of
+           the quantized local frame (shot-start + floor(local/hold)*hold), so
+           a probe at the raw frame time measures a pose the film never shows
+           — measured film2 shot 22: solver 0.94 vs shipped frame 0.88 solely
+           from that one-frame offset. Mirror cut_frame's arithmetic. */
+        const int hold = rq->hold > 1 ? rq->hold : 1;
+        int F[3]; F[0] = f0; F[1] = fm; F[2] = fl;
+        for (int si = 0; si < RF_SAMPLES; ++si) {
+            int lf = (int)(((float)F[si] / rq->fps - rq->t0) * rq->fps + 1e-4f);
+            if (lf < 0) lf = 0;
+            if (hold > 1) lf -= lf % hold;
+            U[si] = ((float)lf / rq->fps) / rq->dur;
+        }
         for (int si = 0; si < RF_SAMPLES; ++si) { if (U[si] < 0.0f) U[si] = 0.0f; if (U[si] > 1.0f) U[si] = 1.0f; }
     }
     float worst = 1.0f;

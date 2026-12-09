@@ -178,8 +178,17 @@ static void dq_apply(const DQ *dq, const float *p, float *out)
 void skin_dqs(const float *pos, const float *W, int n, int bones, const float *mats, float *out)
 {
     if (!pos || !W || !mats || !out) return;
-    DQ *dqs = (DQ *)malloc((size_t)bones * sizeof(DQ));
-    if (!dqs) return;
+    /* thread-local grow-only scratch: DQS ran on every call (was malloc/free
+       per skin eval); contents are rebuilt from mats at entry */
+    static _Thread_local DQ *g_dqs = NULL;
+    static _Thread_local int g_dqs_cap = 0;
+    if (bones > g_dqs_cap) {
+        DQ *np = (DQ *)realloc(g_dqs, (size_t)bones * sizeof(DQ));
+        if (!np) return;
+        g_dqs = np;
+        g_dqs_cap = bones;
+    }
+    DQ *dqs = g_dqs;
     for (int k = 0; k < bones; ++k) mat_to_dq(mats + (size_t)k * 16, &dqs[k]);
 
     for (int i = 0; i < n; ++i) {
@@ -209,7 +218,7 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
         (void)sum;
         dq_apply(&acc, p, out + (size_t)i * SKIN_CH);
     }
-    free(dqs);
+    /* thread-local scratch reused: no free */
 }
 
 /* ---------------------------------------------------------------- weight field cleanup */

@@ -66,6 +66,8 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     if (!c) return NULL;
     c->origin = origin;
     c->scale = scale;
+    c->squash_y = 1.0f;
+    c->squash_xz = 1.0f;
     cast_build_body(&c->body, origin, scale, &lk);
 
     int rc = skin_autorig(&c->body, &c->sk);
@@ -75,7 +77,8 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
     c->W = calloc((size_t)c->slots * WU_SKIN_JOINTS, sizeof(float));
     c->mats = calloc((size_t)16 * WU_SKIN_JOINTS, sizeof(float));
     c->pos = calloc((size_t)c->slots * CAST_POS_CH, sizeof(float));
-    if (!c->W || !c->mats || !c->pos) { cast_free(c); return NULL; }
+    c->outbuf = calloc((size_t)c->slots * CAST_POS_CH, sizeof(float));
+    if (!c->W || !c->mats || !c->pos || !c->outbuf) { cast_free(c); return NULL; }
 
     for (int i = 0; i < c->sk.n; ++i) { c->rest[i] = c->sk.j[i].pos; c->posed_j[i] = c->sk.j[i].pos; }
 
@@ -262,7 +265,7 @@ void cast_free(FilmCast *c)
     if (!c) return;
     mesh_free(&c->body);
     mesh_free(&c->posed);
-    free(c->W); free(c->mats); free(c->pos); free(c);
+    free(c->W); free(c->mats); free(c->pos); free(c->outbuf); free(c);
 }
 
 int cast_joints(const FilmCast *c) { return c ? c->sk.n : 0; }

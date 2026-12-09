@@ -173,6 +173,12 @@ int main(int argc, char **argv)
     const float INK_W = toon_ink_width();
     const int SS = workprint ? 1 : (getenv("WU_SSAA") ? (atoi(getenv("WU_SSAA")) < 1 ? 1 : (atoi(getenv("WU_SSAA")) > 3 ? 3 : atoi(getenv("WU_SSAA")))) : 1);
     const int RW = W * SS, RH = H * SS;
+    /* HOLD: drawings per frame. 2 is the cartoon standard (12 drawings/s at 24 fps) and,
+       with the toon_stage reuse, halves the raster work for free; 1 renders on ones
+       (WU_HOLD=1 restores the old byte-identical behaviour); 3-4 for held/background
+       action. Quick action can still be authored on ones per shot in the document. */
+    int film_hold = 2;
+    if (getenv("WU_HOLD")) { film_hold = atoi(getenv("WU_HOLD")); if (film_hold < 1) film_hold = 1; if (film_hold > 4) film_hold = 4; }
     WuFilm *fl = film_new(TOON_SHOT_N + 4, (float)FPS);
     if (!fl) { printf("toon: no film\n"); return 1; }
     for (int i = 0; i < TOON_SHOT_N; ++i) {
@@ -191,7 +197,7 @@ int main(int argc, char **argv)
 #endif
         s.light.strength = ts->light_strength;
         s.light.dist = ts->light_dist;
-        if (film_add(fl, ts->dur, 1, &s) < 0) { printf("toon: shot %d rejected\n", i); return 1; }
+        if (film_add(fl, ts->dur, film_hold, &s) < 0) { printf("toon: shot %d rejected\n", i); return 1; }
     }
     for (int i = 0; i < TOON_CAPTION_N; ++i)
         /* CAPTION ONSET LAG, measured on reference 12 (37 shots, 2506 frames): every caption lands AFTER its cut, never
@@ -326,8 +332,8 @@ int main(int argc, char **argv)
     y4m_close(&yw);
     if (!film_cues_to_wav(fl, 48000.0f, wav)) printf("toon: cue track failed\n");
     double dt = now_ms() - t0;
-    printf("toon: wrote %s (%d frames) and %s in %.0f ms (%.1f ms/frame)\n",
-           out, drawn, wav, dt, drawn ? dt / (double)drawn : 0.0);
+    printf("toon: wrote %s (%d frames, %d held on %s) and %s in %.0f ms (%.1f ms/frame)\n",
+           out, drawn, stage.held_count, film_hold > 1 ? "holds" : "ones", wav, dt, drawn ? dt / (double)drawn : 0.0);
     (void)toon_actor_new;
     /* The frame, the linear buffer and the record are heap objects and this is the only exit that owns them.
        alloc_check caught the frame (521 functions checked elsewhere; this tool is new in the box tree and not yet

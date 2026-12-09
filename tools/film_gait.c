@@ -2,6 +2,7 @@
 #include "film_gait.h"
 
 #include "../src/wu_anim.h"
+#include "../src/wu_cartoon.h"   /* EaseKind for the clip channels below */
 #include "../src/wu_ik.h"
 
 #include <math.h>
@@ -40,25 +41,35 @@ static void make_walk(void)
     walk_clip.loop = 1;
     walk_clip.nch = 4;
 
-    {   /* foot_z: straight through stance, fast through swing */
+    {   /* foot_z: straight through stance, fast through swing. LINEAR on purpose: the planted
+           foot must advance at exactly the body's rate through stance or it skates, and easing
+           the stance segment would break the plant the whole clip is built around. The swing
+           speed is already shaped by the key times (0.72 -> 1.20 in four short segments). */
         static const float t[6] = { 0.00f, 0.72f, 0.84f, 0.96f, 1.08f, 1.20f };
         static const float v[6] = { 0.185f, -0.185f, -0.146f, 0.020f, 0.146f, 0.185f };
         keys(&walk_clip.ch[0], "foot_z", t, v, 6);
+        walk_clip.ch[0].ease = EASE_LINEAR;
     }
-    {   /* foot_lift: nothing while planted, an arc while swinging */
+    {   /* foot_lift: nothing while planted, an arc while swinging. Eased in-out: the foot
+           leaves the ground and lands slowly, which is what makes the arc read as an arc
+           instead of a triangle. */
         static const float t[6] = { 0.00f, 0.72f, 0.84f, 0.96f, 1.08f, 1.20f };
         static const float v[6] = { 0.0f, 0.0f, 0.055f, 0.070f, 0.030f, 0.0f };
         keys(&walk_clip.ch[1], "foot_lift", t, v, 6);
+        walk_clip.ch[1].ease = EASE_INOUT;
     }
-    {   /* body_y: the drop. Low at the widest stride, high at mid-stance. */
+    {   /* body_y: the drop. Low at the widest stride, high at mid-stance. Eased: the bob is a
+           pendulum-ish weight shift, slow at both extremes, fast through the middle. */
         static const float t[5] = { 0.00f, 0.30f, 0.60f, 0.90f, 1.20f };
         static const float v[5] = { 0.055f, 0.018f, 0.055f, 0.018f, 0.055f };
         keys(&walk_clip.ch[2], "body_y", t, v, 5);
+        walk_clip.ch[2].ease = EASE_INOUT;
     }
-    {   /* arm: the counter-swing, in phase with the foot that is BEHIND (see gait_pose for the wiring) */
+    {   /* arm: the counter-swing. Eased for the same pendulum reason as body_y. */
         static const float t[5] = { 0.00f, 0.36f, 0.72f, 0.96f, 1.20f };
         static const float v[5] = { 0.300f, 0.0f, -0.300f, 0.0f, 0.300f };
         keys(&walk_clip.ch[3], "arm", t, v, 5);
+        walk_clip.ch[3].ease = EASE_INOUT;
     }
     walk_ready = 1;
 }
@@ -120,9 +131,27 @@ int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out)
         lift[s] = clip_channel(cl, "foot_lift", ts);
     }
     const float drop = clip_channel(cl, "body_y", t + phase);
-    const float arm  = clip_channel(cl, "arm", t + phase);
+    /* SECONDARY MOTION (overlapping action), seek-deterministic form: the arm
+       curve is the SAME F-curve delayed by ~1 frame (research: overlapping
+       action = phase-shifted copies; a stateful spring chase would break
+       --from seeking and the det gate, a pure delay cannot). Squash is
+       derived from the body's vertical velocity (central difference of the
+       clip itself, still a pure function of t) through wu_cartoon's
+       volume-preserving squash_stretch. WU_SECONDARY=0 turns both off. */
+    const char *sece = getenv("WU_SECONDARY");
+    const int secondary = !(sece && sece[0] == '0');
+    const float arm = clip_channel(cl, "arm", t + phase - (secondary ? 0.05f : 0.0f));
 
     cast_pose_clear(c);
+    float squash_y = 1.0f, squash_xz = 1.0f;
+    if (secondary) {
+        const float dt = 0.02f;
+        float vy = (clip_channel(cl, "body_y", t + phase + dt) - clip_channel(cl, "body_y", t + phase - dt)) / (2.0f * dt);
+        Squash sq = squash_stretch(vy, 0.30f);
+        squash_y = sq.sy;
+        squash_xz = sq.sx;
+        cast_set_squash(c, squash_y, squash_xz);
+    }
 
     int drove = 0;
     GaitFrame g;
@@ -186,6 +215,8 @@ int gait_pose_phased(FilmCast *c, float t, float phase, GaitFrame *out)
     const float speed = gait_speed();
     g.advance = speed * t;          /* the body travels at exactly the rate the stance foot travels back */
     g.arm = arm;
+    g.squash_y = squash_y;
+    g.squash_xz = squash_xz;
     g.drop = drop;
     g.body = v3(0.0f, -drop, g.advance);
     for (int s = 0; s < 2; ++s) {

@@ -44,6 +44,11 @@ FilmCast *cast_new(V3 origin, float scale);
 FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look);
 void      cast_free(FilmCast *);
 
+/* Secondary-motion squash: post-skin scale about the ground pivot at the
+   cast origin (volume-preserving pair sy/sxz, 1 = none). Set by the gait
+   from body vertical velocity; cleared by cast_pose_clear. */
+void cast_set_squash(FilmCast *c, float sy, float sxz);
+
 /* Idle pose at time t: arms swing about the shoulder, head turns slightly. Returns the number of joints moved. */
 int  cast_pose_idle(FilmCast *c, float t);
 

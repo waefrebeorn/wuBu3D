@@ -4,6 +4,7 @@
 #include "wu_raster.h"   /* wu_rcp / wu_rsqrt: the shader is the hot half of the frame now */
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include "wu_shade.h"
 #include "wu_brdf.h"      /* brdf_ggx_d / brdf_fresnel: the specular lobe, from the module that already had them */
 #include <string.h>
@@ -328,9 +329,12 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
        dead for this set - proven by three edits and three byte-identical frames - so the numbers that actually arrive here
        are built somewhere else and there is no way to normalise a rig you cannot see. */
     {
-        static int riglight = -1;   /* resolved once: getenv per pixel (~518k/frame) was pure overhead on a debug print */
-        if (riglight < 0) riglight = getenv("WU_RIGLIGHT") ? 1 : 0;
-        if (riglight) {
+        /* ATOMIC: band threads raced this lazy resolve (TSan 2026-12-09) — same
+           value from every racer, but a plain static made it a data race. */
+        static _Atomic int riglight = -1;   /* resolved once: getenv per pixel (~518k/frame) was pure overhead on a debug print */
+        int rl = atomic_load(&riglight);
+        if (rl < 0) { rl = getenv("WU_RIGLIGHT") ? 1 : 0; atomic_store(&riglight, rl); }
+        if (rl) {
         float sum = 0.0f;
         for (int l = 0; l < 8; ++l) {
             sum += f->lint[l] * (f->lcol[l].x > f->lcol[l].y ? (f->lcol[l].x > f->lcol[l].z ? f->lcol[l].x : f->lcol[l].z)
@@ -501,6 +505,39 @@ static unsigned shade_morton(int x, int y)
     return r;
 }
 
+/* One G-buffer pixel through shade_pixel and the write-side clip. Extracted
+   verbatim from shade_pass so coarse shading (below) reuses the identical
+   code path for the pixels it does shade per-pixel. */
+static void shade_pass_pixel(Frame *f, Cam *cam, int i)
+{
+    V3 wp = v3(f->gwp[i * SHADE_CH], f->gwp[i * SHADE_CH + 1], f->gwp[i * SHADE_CH + 2]);
+    V3 nr = v3(wu_f16_decode(f->gnrm[i * SHADE_CH]), wu_f16_decode(f->gnrm[i * SHADE_CH + 1]), wu_f16_decode(f->gnrm[i * SHADE_CH + 2]));
+    uint8_t col[3] = {f->alb[i * SHADE_CH], f->alb[i * SHADE_CH + 1], f->alb[i * SHADE_CH + 2]};
+    float o[3];
+    shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
+    if (f->hdr) {                       /* the value to8 is about to truncate, kept at full precision */
+        f->hdr[i * SHADE_CH] = o[0] / SHADE_CHMAX;
+        f->hdr[i * SHADE_CH + 1] = o[1] / SHADE_CHMAX;
+        f->hdr[i * SHADE_CH + 2] = o[2] / SHADE_CHMAX;
+    }
+    /* THE CLIP IS AT THE WRITE, NOT IN THE LIGHT SUM. Normalising the irradiance left this pixel at 255 anyway, because
+       the GGX specular highlight is added to the sum AFTER the light loop - so a face whose diffuse already sat at 228
+       gets a highlight on top and to8() pins it at 255 with the other channels riding high: cream, not a highlight.
+       The same derived rule therefore belongs at the one place the value becomes a pixel: divide by the largest channel
+       only when it exceeds 1, which compresses exactly the over-range highlight and leaves every pixel under it
+       untouched. Nothing here is a chosen number - the divisor is the value itself. */
+    {
+        float mx = o[0] > o[1] ? (o[0] > o[2] ? o[0] : o[2]) : (o[1] > o[2] ? o[1] : o[2]);
+        /* o[] IS ALREADY 0..255 HERE, not unit scale: dividing by its own maximum turned the frame black in one build
+           (rgb 1,0,0 at the probe), which is what a unit-scale assumption costs. The over-range value is whatever
+           exceeds 255, so the divisor is 255/mx and a pixel at or under the display maximum is untouched. */
+        if (mx > SHADE_CHMAX) { const float g3 = SHADE_CHMAX / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
+    }
+    f->rgb[i * SHADE_CH] = to8(o[0]);
+    f->rgb[i * SHADE_CH + 1] = to8(o[1]);
+    f->rgb[i * SHADE_CH + 2] = to8(o[2]);
+}
+
 void shade_pass(Frame *f, Cam *cam)
 {
     const int y_lo = band_y0(f), y_hi = band_y1(f);
@@ -511,7 +548,19 @@ void shade_pass(Frame *f, Cam *cam)
     const int txs = (f->w + SHADE_TILE - 1) / SHADE_TILE;
     const int tys = (y_hi - y_lo + SHADE_TILE - 1) / SHADE_TILE;
     const int nt = txs * tys;
-    ShadeTileKey *tiles = (ShadeTileKey *)malloc((size_t)(nt > 0 ? nt : 1) * sizeof(ShadeTileKey));
+    /* Per-thread scratch tiles (research: reuse one block instead of
+       malloc/free per frame — shade_pass runs on band threads, so the
+       scratch is thread-local and grow-only). Output is tile-order
+       independent, so this is byte-identical to the malloc version. */
+    static _Thread_local ShadeTileKey *g_tiles = NULL;
+    static _Thread_local int g_tiles_cap = 0;
+    if (nt > g_tiles_cap) {
+        ShadeTileKey *np = (ShadeTileKey *)realloc(g_tiles, (size_t)(nt > 0 ? nt : 1) * sizeof(ShadeTileKey));
+        if (!np) return;
+        g_tiles = np;
+        g_tiles_cap = nt;
+    }
+    ShadeTileKey *tiles = g_tiles;
     int tix = 0;
     for (int ty = 0; ty < tys; ++ty)
         for (int tx = 0; tx < txs; ++tx) {
@@ -519,43 +568,63 @@ void shade_pass(Frame *f, Cam *cam)
             tix++;
         }
     if (nt > 1) qsort(tiles, (size_t)nt, sizeof(ShadeTileKey), shade_tile_cmp);
+    /* COARSE SHADING (VRS-style, opt-in): WU_COARSE=2 shades one pixel per
+       2x2 block and broadcasts, cutting shade_pixel invocations ~4x on
+       flat areas. Nanite's coarse-quad caveat applies — blocks spanning a
+       depth discontinuity must not share shading — so a neighbour is only
+       broadcast to when its depth is within 2% of the anchor's and its
+       normal agrees (dot > 0.98); anything else shades per-pixel, incl.
+       the partially-empty block case (anchor empty: shade each member).
+       Default 1: every pixel shaded, byte-identical to before. */
+    int coarse = 1;
+    { const char *ce = getenv("WU_COARSE"); if (ce) { coarse = atoi(ce); if (coarse < 1) coarse = 1; if (coarse > 2) coarse = 2; } }
     for (int ti = 0; ti < nt; ++ti) {
         const int tx = tiles[ti].idx % txs, ty = tiles[ti].idx / txs;
         const int x_lo = tx * SHADE_TILE, x_hi = x_lo + SHADE_TILE < f->w ? x_lo + SHADE_TILE : f->w;
         const int yy_lo = y_lo + ty * SHADE_TILE, yy_hi = yy_lo + SHADE_TILE < y_hi ? yy_lo + SHADE_TILE : y_hi;
-        for (int yy = yy_lo; yy < yy_hi; ++yy)
-        for (int xx = x_lo; xx < x_hi; ++xx) {
+        for (int yy = yy_lo; yy < yy_hi; yy += coarse)
+        for (int xx = x_lo; xx < x_hi; xx += coarse) {
         const int i = yy * f->w + xx;
-        if (f->zb[i] >= 1e30f) continue;
-        V3 wp = v3(f->gwp[i * SHADE_CH], f->gwp[i * SHADE_CH + 1], f->gwp[i * SHADE_CH + 2]);
+        if (coarse == 1) {
+            if (f->zb[i] < 1e30f) shade_pass_pixel(f, cam, i);
+            continue;
+        }
+        if (f->zb[i] >= 1e30f) { /* empty anchor: members still need shading */
+            for (int dy = 0; dy < coarse; ++dy)
+            for (int dx = 0; dx < coarse; ++dx) {
+                int jx = xx + dx, jy = yy + dy;
+                if (jx >= x_hi || jy >= yy_hi) continue;
+                int j = jy * f->w + jx;
+                if (f->zb[j] < 1e30f) shade_pass_pixel(f, cam, j);
+            }
+            continue;
+        }
+        shade_pass_pixel(f, cam, i);
         V3 nr = v3(wu_f16_decode(f->gnrm[i * SHADE_CH]), wu_f16_decode(f->gnrm[i * SHADE_CH + 1]), wu_f16_decode(f->gnrm[i * SHADE_CH + 2]));
-        uint8_t col[3] = {f->alb[i * SHADE_CH], f->alb[i * SHADE_CH + 1], f->alb[i * SHADE_CH + 2]};
-        float o[3];
-        shade_pixel(f, cam, wp, nr, col, f->zb[i], o);
-        if (f->hdr) {                       /* the value to8 is about to truncate, kept at full precision */
-            f->hdr[i * SHADE_CH] = o[0] / SHADE_CHMAX;
-            f->hdr[i * SHADE_CH + 1] = o[1] / SHADE_CHMAX;
-            f->hdr[i * SHADE_CH + 2] = o[2] / SHADE_CHMAX;
+        for (int dy = 0; dy < coarse; ++dy)
+        for (int dx = 0; dx < coarse; ++dx) {
+            if (!dx && !dy) continue;
+            int jx = xx + dx, jy = yy + dy;
+            if (jx >= x_hi || jy >= yy_hi) continue;
+            int j = jy * f->w + jx;
+            if (f->zb[j] >= 1e30f) continue;
+            float dz = f->zb[j] - f->zb[i];
+            if (dz < 0.0f) dz = -dz;
+            if (dz > 0.02f * f->zb[i]) { shade_pass_pixel(f, cam, j); continue; }
+            V3 nj = v3(wu_f16_decode(f->gnrm[j * SHADE_CH]), wu_f16_decode(f->gnrm[j * SHADE_CH + 1]), wu_f16_decode(f->gnrm[j * SHADE_CH + 2]));
+            if (vdot(nr, nj) < 0.98f) { shade_pass_pixel(f, cam, j); continue; }
+            f->rgb[j * SHADE_CH] = f->rgb[i * SHADE_CH];
+            f->rgb[j * SHADE_CH + 1] = f->rgb[i * SHADE_CH + 1];
+            f->rgb[j * SHADE_CH + 2] = f->rgb[i * SHADE_CH + 2];
+            if (f->hdr) {
+                f->hdr[j * SHADE_CH] = f->hdr[i * SHADE_CH];
+                f->hdr[j * SHADE_CH + 1] = f->hdr[i * SHADE_CH + 1];
+                f->hdr[j * SHADE_CH + 2] = f->hdr[i * SHADE_CH + 2];
+            }
         }
-        /* THE CLIP IS AT THE WRITE, NOT IN THE LIGHT SUM. Normalising the irradiance left this pixel at 255 anyway, because
-           the GGX specular highlight is added to the sum AFTER the light loop - so a face whose diffuse already sat at 228
-           gets a highlight on top and to8() pins it at 255 with the other channels riding high: cream, not a highlight.
-           The same derived rule therefore belongs at the one place the value becomes a pixel: divide by the largest channel
-           only when it exceeds 1, which compresses exactly the over-range highlight and leaves every pixel under it
-           untouched. Nothing here is a chosen number - the divisor is the value itself. */
-        {
-            float mx = o[0] > o[1] ? (o[0] > o[2] ? o[0] : o[2]) : (o[1] > o[2] ? o[1] : o[2]);
-            /* o[] IS ALREADY 0..255 HERE, not unit scale: dividing by its own maximum turned the frame black in one build
-               (rgb 1,0,0 at the probe), which is what a unit-scale assumption costs. The over-range value is whatever
-               exceeds 255, so the divisor is 255/mx and a pixel at or under the display maximum is untouched. */
-            if (mx > SHADE_CHMAX) { const float g3 = SHADE_CHMAX / mx; o[0] *= g3; o[1] *= g3; o[2] *= g3; }
-        }
-        f->rgb[i * SHADE_CH] = to8(o[0]);
-        f->rgb[i * SHADE_CH + 1] = to8(o[1]);
-        f->rgb[i * SHADE_CH + 2] = to8(o[2]);
         }
     }
-    free(tiles);
+    /* scratch is thread-local and reused: no free (see g_tiles above) */
 }
 
 
