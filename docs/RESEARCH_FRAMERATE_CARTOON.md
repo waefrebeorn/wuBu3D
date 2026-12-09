@@ -380,6 +380,13 @@ Next from this research, in order: persistent tile thread pool
     exposure 0.9 ms. Bloom extract now computes all 3 channel maxima in one
     branch-free interior sweep (edge blocks keep bound-checked form); upsample
     advances fx incrementally (dyadic step, exact). Bloom 10.1 -> 8.5 ms.
+35. **Pass fusion measured SLOWER, reverted**: fusing exposure+saturation+ACES
+    into one per-pixel pass read 9.5-9.7ms steady vs 7.9ms for the three
+    separate unit-stride passes (0.84+3.04+4.00) -- the simple streams
+    vectorise; the interleaved luma/clamp/ACES loop does not, and that beats
+    the saved memory round-trips on this box. Same lesson as split-loop
+    frame_clear (item 29): measure, don't intuit pass counts. Restored
+    byte-identical from the publish clone; suite/regress/det PASS.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
