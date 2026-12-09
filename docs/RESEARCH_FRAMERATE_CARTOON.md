@@ -489,6 +489,13 @@ Next from this research, in order: persistent tile thread pool
     the current tree: RC0, 24.9 MB y4m frame, 4.03 s wall under throttle
     (9x the pixels of 720x1280). Note --w/--h are space-separated tokens;
     the --w=2160 form is silently ignored (parsed as unknown and skipped).
+50. **wu_raster span restriction considered, rejected**: ground strips
+    (PROFBS ~28 ms) split into triangles whose bbox waste is ~50%, but
+    wu_raster accumulates barycentric weights incrementally from the bbox
+    left edge; starting at a restricted span would change accumulation
+    rounding and could flip edge pixels (crawl at grazing angles). The
+    ~10 ms theoretical saving is not worth non-byte-identical output here.
+    Same family as item 43; revisit only with a visual-rebless appetite.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
