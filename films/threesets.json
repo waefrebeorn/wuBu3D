@@ -104,7 +104,8 @@
      "talker": 1,
      "expo": 0.48,
      "mix": -15,
-     "cloth": 1
+     "cloth": 1,
+     "tet": 1
     }
    ]
   },

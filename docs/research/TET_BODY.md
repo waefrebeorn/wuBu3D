@@ -179,9 +179,20 @@ best_settle_run=61f vol=[0.2002,0.2181] rest=0.2160 quads=300.0` /
 PASS.
 
 A prop at this size (~750 tets) is a few ms per step -- realtime on the same
-core as the scale bench's 24.5K-tet (28.7 ms/step) by ~4x. The staging is
-env-gated; the next step is a shot field (`sh->tet_on` + props) to author it
-like the other props, which is plumbing, not physics.
+core as the scale bench's 24.5K-tet (28.7 ms/step) by ~4x.
+
+Shot field (`tet_on`, built 2026-12-09): the call site in `tools/toon_props.c`
+stages the prop when `sh->tet_on || getenv("WU_TET_TEST")`, and `filmc` parses
+`tet` from the document and emits it as the **last** field of the shot record
+(appended last so every older header still zero-fills to 0 and compiles
+unchanged). Authorable like the other props: `"tet": 1` on a shot in
+`films/threesets.json`. Proven by the threesets A/B -- beat 1 (`tet:1`, set 3
+woods, "Then the road gives out.") renders the amber body beside the lead,
+while beat 4 (the same set and the same line, `tet:0`) has no prop on the
+ground: the flag, not the set, is what stages it. Re-verified `tet_film_gate`
+PASS after the call-site change; `det_gate` and `regress` PASS after
+regenerating all ten `films/*.json` headers with the new field (their output is
+bit-identical -- `tet_on` is 0 on every shot except that one).
 
 
 ## Gradient verification against an independent implementation (2026-12-08)

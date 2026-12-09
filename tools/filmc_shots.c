@@ -305,6 +305,7 @@ void make_shots(Film *f)
             s->talker = q->talker;
             s->halo_on = q->halo_on;
             s->cloth_on = q->cloth_on;
+            s->tet_on = q->tet_on;
             s->footprint_on = q->footprint_on;
             s->post = q->post;
             for (int k = 0; k < 3; ++k) { s->key[k] = q->key[k]; s->fill[k] = q->fill[k]; s->rim[k] = q->rim[k]; }

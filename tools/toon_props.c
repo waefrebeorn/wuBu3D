@@ -124,7 +124,7 @@ void toon_stage_props_pre(ToonStageCtx *x, const ToonShot *sh, float t)
 
 void toon_stage_props_post(ToonStageCtx *x, const ToonShot *sh, float t)
 {
-    toon_tet_prop(x, sh, t);
+    if (sh->tet_on || getenv("WU_TET_TEST")) toon_tet_prop(x, sh, t);
     if (x->prop_dog_pose > 0 && x->dog) {
         DogPose dp;
         memset(&dp, 0, sizeof dp);

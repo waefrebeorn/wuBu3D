@@ -1,5 +1,5 @@
 /* toon_tet.c -- the F17 volumetric tet body (src/wu_tet) staged in the film pipeline as an
-   env-gated prop (WU_TET_TEST): a Stable-Neo-Hookean tet cube dropped from a height beside
+   shot-field (tet_on) or env-gated (WU_TET_TEST) prop: a Stable-Neo-Hookean tet cube dropped from a height beside
    the lead and left to settle on the ground -- the volumetric sibling of the cloth banner.
    Fixed 1/300 catch-up from absolute film time, so the state is a pure function of t (two
    renders are bit-identical); re-initialises only on a shot-level anchor jump. Kept in its
@@ -33,7 +33,6 @@
 void toon_tet_prop(ToonStageCtx *x, const ToonShot *sh, float t)
 {
     (void)sh;
-    if (!getenv("WU_TET_TEST")) return;   /* staged only; env-gated like the other props */
     static TetBody tb; static Mesh tm; static int tb_init = 0;
     static float tb_t = 0.0f; static V3 tb_anchor;
     const float fx = sinf(x->ayaw), fz = cosf(x->ayaw);

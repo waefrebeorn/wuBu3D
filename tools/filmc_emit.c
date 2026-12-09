@@ -249,8 +249,8 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    " 0.000f, 0.000f, 0.000f,"                                 /* roll flash fg_on */
                    " NULL, 0.000f, 0.000f,"                                   /* loc t0 dur */
                    " NULL, 0.000f, 0.000f,"                                   /* bump t0 dur */
-                   " 0.000f, 0.000f, 0, %d, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth footprints */
-                   s->halo_on, s->cloth_on, s->footprint_on);
+                   " 0.000f, 0.000f, 0, %d, %d, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth footprints */
+                   s->halo_on, s->cloth_on, s->footprint_on, s->tet_on);
     }
     fprintf(o, "};\n\n");
 
