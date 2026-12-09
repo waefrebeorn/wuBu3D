@@ -586,6 +586,11 @@ Next from this research, in order: persistent tile thread pool
     chunk opening on a held tick reuses a drawn buffer, not an empty one;
     and WU_VIS reports on held frames (pose_gate samples held ticks and
     measured nothing there -- restored to 62 measured, PASS).
+63. **film_cut chunks already exact**: the same 100-103 chunk-vs-full
+    framemd5 comparison on film_lua matches bitwise with no pre-roll
+    (its dust/pose state is frame-seeded, not integrator-carried across
+    the range start). The pre-roll need was toon-specific (head spring +
+    crossfade in toon_actor_pose).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
