@@ -619,6 +619,11 @@ Next from this research, in order: persistent tile thread pool
     (byte-identical md5 vs a from-0 render) -- so a farm render is:
     render ranges with a 2-frame overlap, concat the y4ms, take any
     chunk's wav. No work queue needed in-tree.
+68. **SSAA chunks exact at every frame**: with WU_SSAA=2 a from-104 chunk
+    framemd5-matches the full run at 104-107 including the first drawn
+    frame (the box-filter downsample washes the subpixel head-edge diff
+    of item 62). Final-quality farm renders get exact chunks; workprint
+    chunks converge from the second drawn frame.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
