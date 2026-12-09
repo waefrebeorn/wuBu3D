@@ -624,6 +624,16 @@ Next from this research, in order: persistent tile thread pool
     frame (the box-filter downsample washes the subpixel head-edge diff
     of item 62). Final-quality farm renders get exact chunks; workprint
     chunks converge from the second drawn frame.
+69. **Particle trails implemented (opt-in)**: ps_trail_enable(ps, n)
+    records each particle's position per ps_step into a ring; ps_splat
+    stamps fading discs along the path with interpolated stamps at
+    half-disc spacing between history points (point stamps alone strobe
+    into dotted rows at speed -- vision-verified continuous comets after
+    interpolation). Lit factor hoisted out of the pixel loop in the
+    shared ps_stamp (same value per disc, byte-identical). Default
+    trail=0 keeps every existing splat identical (suite/regress/det
+    PASS); no shipped emitter enables trails yet -- first consumer
+    (fire/sparks content) judges the look.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

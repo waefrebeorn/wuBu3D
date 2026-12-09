@@ -62,12 +62,20 @@ typedef struct {
        occlude, but for dust it is what turned a lowered ramp into black specks on a lit floor — the sprite subtracted
        the floor. 0 = alpha-over (legacy), 1 = additive. */
     int additive;
+    /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
+       discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
+    int trail;
+    float *hist;      /* cap x trail x 3 */
+    int *hist_head;   /* newest ring index per particle */
+    int *hist_n;      /* recorded points per particle (<= trail) */
 } ParticleSystem;
 
 int  ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed);
 void ps_free(ParticleSystem *ps);
 /* Spawns by rate, integrates, kills the expired. Returns the alive count. */
 int  ps_step(ParticleSystem *ps, float dt);
+/* Allocates the trail ring (n points per particle) and enables recording in ps_step. */
+void ps_trail_enable(ParticleSystem *ps, int n);
 int  ps_alive(const ParticleSystem *ps);
 /* The ramp sampled at this particle's age: the whole point of the module. */
 void ps_color(const ParticleSystem *ps, int i, float out[4]);

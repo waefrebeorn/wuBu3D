@@ -5,6 +5,7 @@
 /* Composite constants (values unchanged). */
 #define PS_CH    3
 #define PS_CHMAX 255.0f
+#define PS_TRAIL_MAXSEG 64   /* cap on interpolated stamps per trail segment */
 #include "wu_num.h"
 
 int ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed)
@@ -28,7 +29,19 @@ void ps_free(ParticleSystem *ps)
     if (!ps) return;
     free(ps->p);
     ps->p = NULL;
+    free(ps->hist); free(ps->hist_head); free(ps->hist_n);
+    ps->hist = NULL; ps->hist_head = NULL; ps->hist_n = NULL; ps->trail = 0;
     ps->cap = ps->alive = 0;
+}
+
+void ps_trail_enable(ParticleSystem *ps, int n)
+{
+    if (!ps || n < 1 || ps->cap < 1) return;
+    free(ps->hist); free(ps->hist_head); free(ps->hist_n);
+    ps->hist = (float *)calloc((size_t)ps->cap * (size_t)n * PS_CH, sizeof(float));
+    ps->hist_head = (int *)calloc((size_t)ps->cap, sizeof(int));
+    ps->hist_n = (int *)calloc((size_t)ps->cap, sizeof(int));
+    ps->trail = (ps->hist && ps->hist_head && ps->hist_n) ? n : 0;
 }
 
 int ps_alive(const ParticleSystem *ps) { return ps ? ps->alive : 0; }
@@ -73,10 +86,21 @@ int ps_step(ParticleSystem *ps, float dt)
         q->age = 0.0f;
         q->life = ps->e.life_min + wu_rand01(&ps->seed) * (ps->e.life_max - ps->e.life_min);
         q->size = ps->e.size_min + wu_rand01(&ps->seed) * (ps->e.size_max - ps->e.size_min);
+        if (ps->trail > 0) { ps->hist_n[slot] = 0; ps->hist_head[slot] = 0; }
     }
     int alive = 0;
     for (int i = 0; i < ps->cap; ++i) if (ps->p[i].life > 0.0f) alive++;
     ps->alive = alive;
+    if (ps->trail > 0) {
+        for (int i = 0; i < ps->cap; ++i) {
+            if (ps->p[i].life <= 0.0f) continue;
+            int hd = (ps->hist_head[i] + 1) % ps->trail;
+            ps->hist_head[i] = hd;
+            float *hp = &ps->hist[((size_t)i * ps->trail + hd) * PS_CH];
+            hp[0] = ps->p[i].pos.x; hp[1] = ps->p[i].pos.y; hp[2] = ps->p[i].pos.z;
+            if (ps->hist_n[i] < ps->trail) ps->hist_n[i]++;
+        }
+    }
     return alive;
 }
 
@@ -124,6 +148,52 @@ float ps_lit(const Frame *f, V3 p)
     return acc > 1.0f ? 1.0f : acc;
 }
 
+/* One disc stamp at a world position (the splat workhorse; trails stamp history points through it too).
+   The lit factor is hoisted out of the pixel loop: ps_lit reads the frame at pos, the same value for
+   every pixel of this disc, so the arithmetic per pixel is unchanged. */
+static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float size, const float col[4])
+{
+    if (col[3] <= 0.001f) return 0;
+    V3 vp = cam_view(cam, pos);
+    if (vp.z <= 0.05f) return 0;                       /* behind the near plane */
+    float sx, sy, sz;
+    cam_project(cam, vp, &sx, &sy, &sz);
+    float rad_raw = size * cam->f / vp.z * 0.5f;
+    /* A mote smaller than a pixel still has to carry only the light it scatters: paint it at full strength and it is
+       a hard white pixel that the AA pass then smears into a plus sign — which is what the dust looked like at 4x
+       zoom once the acne was gone. Coverage scales the sprite's weight, not its size. */
+    float cov = rad_raw < 1.0f ? rad_raw * rad_raw : 1.0f;
+    if (cov <= 0.0f) return 0;
+    float rad = rad_raw < 0.5f ? 0.5f : rad_raw;
+    int x0 = (int)(sx - rad), x1 = (int)(sx + rad);
+    int y0 = (int)(sy - rad), y1 = (int)(sy + rad);
+    if (x1 < 0 || y1 < 0 || x0 >= f->w || y0 >= f->h) return 0;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 >= f->w) x1 = f->w - 1;
+    if (y1 >= f->h) y1 = f->h - 1;
+    float lit = ps->light_scale > 0.0f ? ps_lit(f, pos) * ps->light_scale : 1.0f;
+    if (lit > 1.0f) lit = 1.0f;
+    lit *= cov;
+    int painted = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            float dx = (float)x + 0.5f - sx, dy = (float)y + 0.5f - sy;
+            if (dx * dx + dy * dy > rad * rad) continue;
+            int idx = y * f->w + x;
+            if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
+            for (int c = 0; c < PS_CH; ++c) {
+                float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * PS_CHMAX * lit;
+                float dst = (float)f->rgb[idx * PS_CH + c];
+                float out = ps->additive ? dst + src * col[3]                       /* scattering adds */
+                                         : dst * (1.0f - col[3]) + src * col[3];    /* smoke occludes */
+                f->rgb[idx * PS_CH + c] = (uint8_t)(clampf(out, 0.0f, PS_CHMAX) + 0.5f);
+            }
+            painted++;
+        }
+    return painted;
+}
+
 int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
 {
     if (!f || !f->rgb || !f->zb || !cam || !ps) return 0;
@@ -133,43 +203,33 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
         if (q->life <= 0.0f) continue;
         float col[4];
         ps_color(ps, i, col);
-        if (col[3] <= 0.001f) continue;
-        V3 vp = cam_view(cam, q->pos);
-        if (vp.z <= 0.05f) continue;                       /* behind the near plane */
-        float sx, sy, sz;
-        cam_project(cam, vp, &sx, &sy, &sz);
-        float rad_raw = q->size * cam->f / vp.z * 0.5f;
-        /* A mote smaller than a pixel still has to carry only the light it scatters: paint it at full strength and it is
-           a hard white pixel that the AA pass then smears into a plus sign — which is what the dust looked like at 4x
-           zoom once the acne was gone. Coverage scales the sprite's weight, not its size. */
-        float cov = rad_raw < 1.0f ? rad_raw * rad_raw : 1.0f;
-        if (cov <= 0.0f) continue;
-        float rad = rad_raw < 0.5f ? 0.5f : rad_raw;
-        int x0 = (int)(sx - rad), x1 = (int)(sx + rad);
-        int y0 = (int)(sy - rad), y1 = (int)(sy + rad);
-        if (x1 < 0 || y1 < 0 || x0 >= f->w || y0 >= f->h) continue;
-        if (x0 < 0) x0 = 0;
-        if (y0 < 0) y0 = 0;
-        if (x1 >= f->w) x1 = f->w - 1;
-        if (y1 >= f->h) y1 = f->h - 1;
-        for (int y = y0; y <= y1; ++y)
-            for (int x = x0; x <= x1; ++x) {
-                float dx = (float)x + 0.5f - sx, dy = (float)y + 0.5f - sy;
-                if (dx * dx + dy * dy > rad * rad) continue;
-                int idx = y * f->w + x;
-                if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
-                float lit = ps->light_scale > 0.0f ? ps_lit(f, q->pos) * ps->light_scale : 1.0f;
-                if (lit > 1.0f) lit = 1.0f;
-                lit *= cov;
-                for (int c = 0; c < PS_CH; ++c) {
-                    float src = (c == 0 ? col[0] : c == 1 ? col[1] : col[2]) * PS_CHMAX * lit;
-                    float dst = (float)f->rgb[idx * PS_CH + c];
-                    float out = ps->additive ? dst + src * col[3]                       /* scattering adds */
-                                             : dst * (1.0f - col[3]) + src * col[3];    /* smoke occludes */
-                    f->rgb[idx * PS_CH + c] = (uint8_t)(clampf(out, 0.0f, PS_CHMAX) + 0.5f);
+        /* Trail stamps first (oldest to newest, alpha fading along the path), live disc last on top.
+           Consecutive history points are bridged with interpolated stamps at half-disc spacing --
+           stamping only the recorded points strobes at speed (measured: dotted rows, not comets). */
+        if (ps->trail > 0 && ps->hist_n && ps->hist_n[i] > 0) {
+            int hn = ps->hist_n[i];
+            for (int seg = hn; seg >= 1; --seg) {
+                /* segment age seg (older end) -> seg-1 (newer end); seg==1 ends at the live position */
+                V3 A, B;
+                float fa = (float)(hn + 1 - seg) / (float)(hn + 1), fb = (float)(hn + 2 - seg) / (float)(hn + 1);
+                {   int sa = (ps->hist_head[i] - (seg - 1) + ps->trail) % ps->trail;
+                    const float *ha = &ps->hist[((size_t)i * ps->trail + sa) * PS_CH];
+                    A = v3(ha[0], ha[1], ha[2]); }
+                if (seg == 1) { B = q->pos; fb = 1.0f; }
+                else { int sb = (ps->hist_head[i] - (seg - 2) + ps->trail) % ps->trail;
+                       const float *hb = &ps->hist[((size_t)i * ps->trail + sb) * PS_CH];
+                       B = v3(hb[0], hb[1], hb[2]); }
+                float dist = vlen(vsub(B, A));
+                int ns = (int)(dist / (q->size * 0.5f)) + 1;
+                if (ns > PS_TRAIL_MAXSEG) ns = PS_TRAIL_MAXSEG;
+                for (int j = 0; j < ns; ++j) {
+                    float u = (float)j / (float)ns;
+                    float tcol[4] = { col[0], col[1], col[2], col[3] * (fa + (fb - fa) * u) };
+                    painted += ps_stamp(f, cam, ps, vadd(A, vmul(vsub(B, A), u)), q->size, tcol);
                 }
-                painted++;
             }
+        }
+        painted += ps_stamp(f, cam, ps, q->pos, q->size, col);
     }
     return painted;
 }
