@@ -401,6 +401,10 @@ Next from this research, in order: persistent tile thread pool
     dominate. Reverted to the simpler form. The attempt's retained heap
     exposed two more heap-history test bugs (ramp_6_tail hf/xf alb scans):
     sentinel-filled (0xA5 for the ink scan, 0 for the seam scan). Suite 649.
+38. **film_grade_look byte LUT**: expo+contrast are pure functions of the byte
+    value; a 256-entry float LUT built per call (identical expressions)
+    replaces per-sample div/mul chains. Grade 8.9 -> 4.4 ms. Suite/regress/
+    det/hardcode PASS.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging

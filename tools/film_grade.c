@@ -31,14 +31,18 @@ void film_grade_look(uint8_t *rgb, int w, int h, float expo_stops, float contras
 {
     if (!rgb || w <= 0 || h <= 0) return;
     const float g = (float)pow(2.0, (double)expo_stops);
+    /* Expo+contrast are pure functions of the byte value: precompute all 256 (identical float
+       expressions/values) instead of re-deriving them for every sample of every pixel. */
+    float lut[256];
+    for (int b = 0; b < (int)(sizeof(lut) / sizeof(lut[0])); ++b) {
+        float v = (float)b / FG_BYTE_MAX * g;
+        lut[b] = (v - 0.5f) * (1.0f + contrast) + 0.5f;      /* contrast about mid grey */
+    }
     int npx = w * h;
     for (int p = 0; p < npx; ++p) {
         float c[3];
-        for (int ch = 0; ch < FG_CH; ++ch) {
-            float v = (float)rgb[p * FG_CH + ch] / FG_BYTE_MAX * g;
-            v = (v - 0.5f) * (1.0f + contrast) + 0.5f;      /* contrast about mid grey */
-            c[ch] = v;
-        }
+        for (int ch = 0; ch < FG_CH; ++ch)
+            c[ch] = lut[rgb[p * FG_CH + ch]];
         float y = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
         for (int ch = 0; ch < FG_CH; ++ch) {
             float v = y + (c[ch] - y) * (1.0f + sat);       /* saturation about luma, not about each channel */
