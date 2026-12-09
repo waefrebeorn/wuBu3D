@@ -613,6 +613,12 @@ Next from this research, in order: persistent tile thread pool
     content does not exist yet (current films are walks/talks); build
     when a fast-action shot lands, judged by eye. On twos: smear frames
     must force a drawn tick (ones), matching the drawn-smear doctrine.
+67. **Farm/chunk recipe complete**: toon chunks (item 62 pre-roll) match
+    full runs from the second drawn frame, film_cut chunks match outright
+    (item 63), and every chunk writes the identical full-length wav
+    (byte-identical md5 vs a from-0 render) -- so a farm render is:
+    render ranges with a 2-frame overlap, concat the y4ms, take any
+    chunk's wav. No work queue needed in-tree.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
