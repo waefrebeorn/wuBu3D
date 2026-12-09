@@ -601,6 +601,9 @@ Next from this research, in order: persistent tile thread pool
     If ever pursued: RGBA texture format + alpha-test discard in tex_tri
     (the enabling primitive, also useful for cutout foliage/signage) +
     a procedural strand atlas + cast variants, judged by eye.
+65. **Fourth full check green**: make check on the EXR + pre-roll tree:
+    CHECK_RC:0, 69 PASS, pose_gate 62 measured inside it (held-frame vis
+    reporting verified end-to-end).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
