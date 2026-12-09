@@ -762,7 +762,7 @@ inventory maps onto the `wu_cloth` mechanics implemented from the paper
 | Shattering (F16, glass cup) | `shatter_on`/`shatter_strain`: torn components become rigid fragments (frozen offsets, gravity-driven centroids) | BUILT + tested (2026-12-08) |
 | Stitching (F18–19, patchwork dress) | `cloth_stitch()`: cross-cloth distance constraints solved interleaved | BUILT + tested (2026-12-08) |
 | Multi-layer garments (F4–8) | `contact`/`contact_thick`: uniform-grid thickness projection between cloths (hard form of the IPC barrier) | BUILT + tested (2026-12-08) |
-| Robustness from random init (F23–24) | XPBD iterate-from-current verified: scrambled sheet recovers rest shape (max strain < 0.0005 after 300 steps) | VERIFIED (2026-12-08) |
+| Robustness from random init (F23–24) | XPBD iterate-from-current verified: scrambled sheet recovers rest shape (max strain prints 0.000 after 300 steps; gate < 0.35) | VERIFIED (2026-12-08) |
 
 All eight terms are the paper's "new physics = new energy term in the
 incremental potential" recipe, as opt-in fields (0 = legacy bit-identical).
@@ -1898,7 +1898,7 @@ frame-step/duration lever already in the renderer. No watermark.
   steps). All four are in `wu_tests_cloth_3.c` and the suite is green, so
   the "four queued builds unbuilt" note in the previous checkpoint was
   stale -- nothing in §AZ is unbuilt. Corrected in the table.
-- One precision fix owed: the robustness row claims max strain < 0.0005,
-  but the test's own gate is 0.35 and the printed value was never captured.
-  The row must carry the measured number or be reworded to the gate; it is
-  not a 0.0005 claim until the suite prints it.
+- Precision fix applied 2026-12-08: the robustness row now carries the
+  measured print (max strain 0.000 at 3-dp; gate < 0.35) instead of the
+  unsupported < 0.0005. The NeDO randomized-init recovery capability is
+  confirmed on the primary project page (zhoujingyu.com/nedo).
