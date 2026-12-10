@@ -1,6 +1,7 @@
 /* wu_particles implementation. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_particles.h"
+#include "wu_cartoon.h" /* hash_u32 for wander phases */
 
 /* Composite constants (values unchanged). */
 #define PS_CH    3
@@ -8,7 +9,16 @@
 #define PS_TRAIL_MAXSEG 64   /* cap on interpolated stamps per trail segment */
 #define PS_SOFT_CURVE 3.0f
 /* smoothstep profile coefficient (t*t*(C - 2t)) */
-#define PS_STRETCH_HALF 0.5f   /* streak half-length is half the travel over the stretch window */
+#define PS_STRETCH_HALF 0.5f
+#define PS_WANDER_DEFAULT_FREQ 1.0f
+#define PS_WANDER_HASH_SHIFT 8
+#define PS_WANDER_HASH_MULT 2654435761u
+#define PS_WANDER_HASH_DIV_F 16777216.0f
+#define PS_WANDER_F1 1.0f
+#define PS_WANDER_F2 1.31f
+#define PS_WANDER_F3 0.83f
+#define PS_WANDER_P2 1.7f
+#define PS_WANDER_P3 2.9f   /* streak half-length is half the travel over the stretch window */
 #define PS_STRETCH_Z 0.05f     /* second projection must also clear the near plane */
 #include "wu_num.h"
 
@@ -105,6 +115,18 @@ int ps_step(ParticleSystem *ps, float dt)
         if (q->age >= q->life) { q->life = 0.0f; continue; }
         q->vel = vadd(q->vel, vmul(v3(0, -ps->e.gravity, 0), dt));
         q->vel = vadd(q->vel, vmul(ps->e.wind, dt));
+        if (ps->wander > 0.0f) {
+            /* Closed-form sine wander (SimdVerletWind-style gust spectrum over per-particle phases):
+               a pure function of (age, slot), so stepped paths stay deterministic and chunk-exact.
+               Spatially coherent curl-noise gusts would need a shared sim clock, which breaks
+               chunk starts (item 63 property); phases per slot are the cheap honest form here. */
+            float fr = ps->wander_freq > 0.0f ? ps->wander_freq : PS_WANDER_DEFAULT_FREQ;
+            float ph = (float)((hash_u32((uint32_t)i * PS_WANDER_HASH_MULT) >> PS_WANDER_HASH_SHIFT) * (PS_WANDER_DEFAULT_FREQ / PS_WANDER_HASH_DIV_F)) * TAU;
+            V3 wa = v3(sinf(q->age * fr * PS_WANDER_F1 + ph),
+                       sinf(q->age * fr * PS_WANDER_F2 + ph * PS_WANDER_P2),
+                       sinf(q->age * fr * PS_WANDER_F3 + ph * PS_WANDER_P3));
+            q->vel = vadd(q->vel, vmul(wa, ps->wander * dt));
+        }
         q->vel = vmul(q->vel, clampf(1.0f - ps->e.drag * dt, 0.0f, 1.0f));
         q->pos = vadd(q->pos, vmul(q->vel, dt));
         if (ps->floor_on && q->pos.y < ps->floor_y) {

@@ -788,6 +788,16 @@ Next from this research, in order: persistent tile thread pool
     (87). The burst refactor (89) landed mid-check, so its attestation is
     the separate suite/regress run plus a clean standalone det_gate PASS
     on the final tree after the check.
+91. **Particle turbulence wander built (opt-in)**: `wander` accel amplitude
+    + `wander_freq`, closed-form per-particle sine phases (hash of slot),
+    a pure function of (age, slot) -- deterministic and chunk-exact by
+    construction. Production curl-noise over Perlin (Unity Noise module)
+    is spatially coherent but needs a shared sim clock that would break
+    chunk starts; sine spectra are the documented cheap alternative.
+    Harness: off stays at origin, on displaces, twin run identical.
+    Side finding: hardcode_scan's header claims bit shifts are exempt but
+    the code only exempts array indices -- shift literals count (named
+    PS_WANDER_HASH_SHIFT).
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

@@ -76,6 +76,7 @@ typedef struct {
     int floor_on;
     float floor_y, floor_rest, floor_sleep, floor_friction;
     float stretch;                           /* velocity stretch, seconds of travel (0 = round discs; sparks/rain) */
+    float wander, wander_freq;               /* turbulence wander: accel amplitude (0 = off) + base freq Hz (<=0 = 1); per-particle sine phases */
     float size_birth, size_death;            /* size-over-life multipliers at birth/death (<=0 = 1.0; linear in normalized age) */
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
        discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
