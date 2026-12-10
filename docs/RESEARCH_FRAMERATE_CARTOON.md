@@ -750,6 +750,15 @@ Next from this research, in order: persistent tile thread pool
 84. **Seventh full check green** (`CHECK_RC:0`, 69 PASS lines): first full
     run over the particle-stretch (item 81) and farm-script (item 82)
     tree; stage_gate deterministic inside it again.
+85. **Mipcache made thread-safe** (item-45 prerequisite): `mip_build` was a
+    plain global cache raced by band-pool threads on first use (slot claim,
+    key publish, pyramid reads all unsynchronized). Now: atomic fetch-add
+    claim, key published with release store (state 1 = building), ready
+    published with release store (state 2); matching readers spin on the
+    atomic state, field reads ordered by acquire. Duplicate pyramid builds
+    remain possible under a first-frame race (benign, pixels identical).
+    Verified: suite/regress/det PASS, 4-thread TSan hammer on fresh
+    textures reports 0 races, bench 4T==1T bit-identical (max diff 0).
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

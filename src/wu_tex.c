@@ -126,20 +126,37 @@ int tex_sample_avg(const Tex *t, float u, float v, float footprint, float out[3]
    cover 64x64, which is the widest anything here measures. */
 #define WU_MIP_MAX_LEVELS 6
 #define WU_MIP_CACHE 8
+/* Slot states: 0 unclaimed, 1 key published + pyramid being built, 2 ready. tex_tri runs on band-pool
+   threads, so first-use builds race: claim by atomic fetch-add, publish the key with a release store,
+   and spin readers until the release store of 2 -- the field reads after that acquire are ordered.
+   (C11 call_once/pthread_once fits one-shot globals, not N interchangeable slots.) */
 static struct {
     const uint8_t *key; int w, h, n;
     uint8_t *px[WU_MIP_MAX_LEVELS]; int lw[WU_MIP_MAX_LEVELS], lh[WU_MIP_MAX_LEVELS];
+    _Atomic int st;
 } g_mipcache[WU_MIP_CACHE];
-static int g_mipcache_n = 0;
+static _Atomic int g_mipcache_n;
 
 static int mip_build(const Tex *t)
 {
     if (!t || !t->px || t->w < 2 || t->h < 2) return -1;
-    for (int i = 0; i < g_mipcache_n; ++i)
-        if (g_mipcache[i].key == t->px && g_mipcache[i].w == t->w && g_mipcache[i].h == t->h) return i;
-    if (g_mipcache_n >= WU_MIP_CACHE) return -1;
-    int k = g_mipcache_n++;
+    int nc = atomic_load_explicit(&g_mipcache_n, memory_order_acquire);
+    if (nc > WU_MIP_CACHE) nc = WU_MIP_CACHE;
+    for (int i = 0; i < nc; ++i) {
+        int st = atomic_load_explicit(&g_mipcache[i].st, memory_order_acquire);
+        if (st == 1) {   /* a builder is on this slot: its key fields are already published */
+            if (g_mipcache[i].key == t->px && g_mipcache[i].w == t->w && g_mipcache[i].h == t->h) {
+                while (atomic_load_explicit(&g_mipcache[i].st, memory_order_acquire) == 1) { }
+                return i;
+            }
+            continue;
+        }
+        if (st == 2 && g_mipcache[i].key == t->px && g_mipcache[i].w == t->w && g_mipcache[i].h == t->h) return i;
+    }
+    int k = atomic_fetch_add_explicit(&g_mipcache_n, 1, memory_order_acq_rel);
+    if (k >= WU_MIP_CACHE) return -1;
     g_mipcache[k].key = t->px; g_mipcache[k].w = t->w; g_mipcache[k].h = t->h;
+    atomic_store_explicit(&g_mipcache[k].st, 1, memory_order_release);
     int w = t->w, h = t->h, n = 0;
     g_mipcache[k].px[0] = NULL; g_mipcache[k].lw[0] = w; g_mipcache[k].lh[0] = h;
     while (n + 1 < WU_MIP_MAX_LEVELS && w > 1 && h > 1) {
@@ -167,6 +184,7 @@ static int mip_build(const Tex *t)
         w = nw; h = nh;
     }
     g_mipcache[k].n = n;
+    atomic_store_explicit(&g_mipcache[k].st, 2, memory_order_release);
     return k;
 }
 
