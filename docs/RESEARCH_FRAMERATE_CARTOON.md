@@ -783,6 +783,11 @@ Next from this research, in order: persistent tile thread pool
     for immediate spawns (explosions, puffs, muzzle flashes) at scaled
     speed. Harness: rate-0 emitter, burst 40 at 2x -> vmax exactly 2.000,
     overfill capped at free slots. Suite/regress/det-pending-check14 PASS.
+90. **Eighth full check green** (`CHECK_RC:0`, 69 PASS): first full run
+    over mipcache/encode-LUT thread-safety (items 85-86) and size-over-life
+    (87). The burst refactor (89) landed mid-check, so its attestation is
+    the separate suite/regress run plus a clean standalone det_gate PASS
+    on the final tree after the check.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
