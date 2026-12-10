@@ -255,6 +255,15 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
         if (q->life <= 0.0f) continue;
         float col[4];
         ps_color(ps, i, col);
+        /* Size over life (opt-in): linear multiplier between the birth and death ends over normalized
+           age. Both ends <=0 (the memset default) means 1.0 -- constant size, the legacy splat. */
+        float sb = ps->size_birth > 0.0f ? ps->size_birth : 1.0f;
+        float sd = ps->size_death > 0.0f ? ps->size_death : 1.0f;
+        float psz = q->size;
+        if (sb != 1.0f || sd != 1.0f) {
+            float u = clampf(q->age / q->life, 0.0f, 1.0f);
+            psz = q->size * (sb + (sd - sb) * u);
+        }
         /* Trail stamps first (oldest to newest, alpha fading along the path), live disc last on top.
            Consecutive history points are bridged with interpolated stamps at half-disc spacing --
            stamping only the recorded points strobes at speed (measured: dotted rows, not comets). */
@@ -272,16 +281,16 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
                        const float *hb = &ps->hist[((size_t)i * ps->trail + sb) * PS_CH];
                        B = v3(hb[0], hb[1], hb[2]); }
                 float dist = vlen(vsub(B, A));
-                int ns = (int)(dist / (q->size * 0.5f)) + 1;
+                int ns = (int)(dist / (psz * 0.5f)) + 1;
                 if (ns > PS_TRAIL_MAXSEG) ns = PS_TRAIL_MAXSEG;
                 for (int j = 0; j < ns; ++j) {
                     float u = (float)j / (float)ns;
                     float tcol[4] = { col[0], col[1], col[2], col[3] * (fa + (fb - fa) * u) };
-                    painted += ps_stamp(f, cam, ps, vadd(A, vmul(vsub(B, A), u)), v3(0.0f, 0.0f, 0.0f), q->size, tcol);
+                    painted += ps_stamp(f, cam, ps, vadd(A, vmul(vsub(B, A), u)), v3(0.0f, 0.0f, 0.0f), psz, tcol);
                 }
             }
         }
-        painted += ps_stamp(f, cam, ps, q->pos, q->vel, q->size, col);
+        painted += ps_stamp(f, cam, ps, q->pos, q->vel, psz, col);
     }
     return painted;
 }

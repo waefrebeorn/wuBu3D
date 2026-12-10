@@ -766,6 +766,12 @@ Next from this research, in order: persistent tile thread pool
     a half-built grid. Now a 0/1/2 claim loop (weak CAS with retry, losers
     spin on state 1, winner publishes 2 with release). Suite/regress/det
     PASS byte-identical.
+87. **Particle size-over-life built (opt-in)**: `size_birth`/`size_death`
+    multipliers (<=0 = 1.0, the memset default) interpolated linearly over
+    normalized age age/life -- the standard Niagara/Unity form. Applied to
+    live stamps and trail spacing. Harness vision: age 0/mid/death discs
+    grow 0.4x -> ~1.2x -> ~2.0x. ENGINE_GAPS farm cell and particle ranking
+    corrected to tree reality in the same batch.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

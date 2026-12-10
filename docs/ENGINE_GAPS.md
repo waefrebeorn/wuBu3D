@@ -30,7 +30,7 @@ repository, with the command that produced the number where one exists.
 | skinning | all | heat/voxel weights, DQS | **done.** distance weights + Laplacian smoothing, crease 0.00442 -> 0.00240 |
 | scattering | UE/Unity foliage tools, Houdini | Poisson or mask-driven instancing | **done.** `src/scatter.c`, min pair == radius, exclusions honoured |
 | sequencer / timeline | UE Sequencer, Unity Timeline, Houdini Solaris Shot Builder | shots, cuts, camera rigs in one timeline | **partial.** a shot list in Python with absolute times, no editor |
-| render farm / resume | Movie Render Queue, Deadline | queue, chunk, resume | **none.** one process, no resume |
+| render farm / resume | Movie Render Queue, Deadline | queue, chunk, resume | **partial.** chunked range renders are bitwise-exact (toon pre-roll + 2-frame overlap; film_lua outright; chunk wav identical) and `tools/farm_render.sh` drives + splices them. No queue daemon |
 | output formats | all | EXR (multichannel), ProRes, and the rest | **partial.** y4m (primary), a multichannel EXR writer (`wu_exr`), h264 via ffmpeg; no ProRes |
 | compositing inside the tool | Nuke, Fusion, AE | layers, mattes, grade, god rays | **partial.** `plate.py`: matte, contact shadow, plate-key relight, composite, measured edge break 0.010 |
 
@@ -38,7 +38,7 @@ repository, with the command that produced the number where one exists.
 
 1. **Colour management.** ACES-fit tonemap + exact sRGB LUT ship in post; what remains is the
    scene-linear/OCIO workflow Blender 5 has. Honest remaining gap, shrinking.
-2. **Particles.** Sized-disc splats + dust exist; soft/textured sprites, curves and collisions do not. Still the thinnest VFX area.
+2. **Particles.** Sized-disc splats + dust exist; opt-in trails, radial + depth soft edges, screen-space velocity stretch and ground-plane collision all ship (items 69-74, 81). Textured/rotated sprites and emitter curves remain. Still the thinnest VFX area, less thin than ranked.
 3. **Motion blur in the toon pipeline.** film_cut accumulates subframes; toon films do not, so a fast
    pan in a toon film still strobes.
 4. **Cloth on bodies / hair** — cloth exists but collides only with ground and itself; hair is boxes.
