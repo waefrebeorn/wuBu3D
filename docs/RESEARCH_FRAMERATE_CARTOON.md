@@ -738,6 +738,14 @@ Next from this research, in order: persistent tile thread pool
     painted 30 -> 73 px, vision confirms round dot vs diagonal streak.
     No shipped emitter enables it (dust is slow motes); first consumer
     is any sparks/rain/tracer content.
+82. **Farm render script built and verified** (`tools/farm_render.sh`):
+    chunks twobit ranges with 2-frame overlap (item 62), drops each later
+    chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
+    header; this ffmpeg has no y4m muxer), copies chunk 0's wav (item 67).
+    End-to-end test on the current tree: frames 0..107 as chunks
+    0..53/52..105/104..107 -> framemd5 identical to the full render at all
+    108 frames, wav md5 identical. The printed ranges are the parallel
+    work list; film_lua chunks need no overlap (item 63).
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
