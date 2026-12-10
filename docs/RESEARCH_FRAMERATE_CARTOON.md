@@ -722,6 +722,13 @@ Next from this research, in order: persistent tile thread pool
     and lr.sky fix (item 77) tree. stage_gate passes deterministically
     inside it (8/8 identical film_lua renders post-fix). FAIL lines in the
     log remain the expected-negative controls inside passing gates.
+80. **Uninitialized-Req audit (lr.sky bug class)**: scripted scan of all
+    stack Req locals vs struct fields flags three candidates; all clean
+    (DofParams filled by film_light_dof out-param, PostParams by
+    post_defaults, Sky by sky_from_film). FilmLightReq was the only real
+    case; both drivers now assign every field. det_gate's zero-vs-pattern
+    builds remain the standing guard for the toon path; no equivalent
+    guard exists for film_lua -- stage_gate's hash comparisons are it.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
