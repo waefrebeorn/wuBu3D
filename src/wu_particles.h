@@ -75,6 +75,7 @@ typedef struct {
        is tangential velocity retention on contact (0 = grips dead, 1 = frictionless). */
     int floor_on;
     float floor_y, floor_rest, floor_sleep, floor_friction;
+    float stretch;                           /* velocity stretch, seconds of travel (0 = round discs; sparks/rain) */
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading
        discs behind the live one. trail==0 (default) keeps the plain splat byte-identical. */
     int trail;

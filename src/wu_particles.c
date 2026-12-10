@@ -6,7 +6,10 @@
 #define PS_CH    3
 #define PS_CHMAX 255.0f
 #define PS_TRAIL_MAXSEG 64   /* cap on interpolated stamps per trail segment */
-#define PS_SOFT_CURVE 3.0f    /* smoothstep profile coefficient (t*t*(C - 2t)) */
+#define PS_SOFT_CURVE 3.0f
+/* smoothstep profile coefficient (t*t*(C - 2t)) */
+#define PS_STRETCH_HALF 0.5f   /* streak half-length is half the travel over the stretch window */
+#define PS_STRETCH_Z 0.05f     /* second projection must also clear the near plane */
 #include "wu_num.h"
 
 int ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nstops, uint32_t seed)
@@ -161,7 +164,7 @@ float ps_lit(const Frame *f, V3 p)
 /* One disc stamp at a world position (the splat workhorse; trails stamp history points through it too).
    The lit factor is hoisted out of the pixel loop: ps_lit reads the frame at pos, the same value for
    every pixel of this disc, so the arithmetic per pixel is unchanged. */
-static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float size, const float col[4])
+static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, V3 vel, float size, const float col[4])
 {
     if (col[3] <= 0.001f) return 0;
     V3 vp = cam_view(cam, pos);
@@ -175,8 +178,26 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
     float cov = rad_raw < 1.0f ? rad_raw * rad_raw : 1.0f;
     if (cov <= 0.0f) return 0;
     float rad = rad_raw < 0.5f ? 0.5f : rad_raw;
-    int x0 = (int)(sx - rad), x1 = (int)(sx + rad);
-    int y0 = (int)(sy - rad), y1 = (int)(sy + rad);
+    /* Velocity stretch (opt-in, seconds of travel): the disc elongates along its SCREEN velocity, so a
+       particle flying at the camera stays round and a fast cross-screen spark streaks. stretch==0 keeps
+       the stamp a round disc, byte-identical to the unstretched splat. */
+    float ax = rad, bx = rad, dxn = 1.0f, dyn = 0.0f, boxr = rad;
+    if (ps->stretch > 0.0f) {
+        V3 vp2 = cam_view(cam, vadd(pos, vel));
+        if (vp2.z > PS_STRETCH_Z) {
+            float sx2, sy2, sz2;
+            cam_project(cam, vp2, &sx2, &sy2, &sz2);
+            float svx = sx2 - sx, svy = sy2 - sy, sl2 = svx * svx + svy * svy;
+            if (sl2 > 0.0f) {
+                float sl = sqrtf(sl2);
+                dxn = svx / sl; dyn = svy / sl;
+                ax = rad + PS_STRETCH_HALF * sl * ps->stretch;
+                boxr = ax;
+            }
+        }
+    }
+    int x0 = (int)(sx - boxr), x1 = (int)(sx + boxr);
+    int y0 = (int)(sy - boxr), y1 = (int)(sy + boxr);
     if (x1 < 0 || y1 < 0 || x0 >= f->w || y0 >= f->h) return 0;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
@@ -190,7 +211,16 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             float dx = (float)x + 0.5f - sx, dy = (float)y + 0.5f - sy;
-            if (dx * dx + dy * dy > rad * rad) continue;
+            float rr = 0.0f;
+            if (ax == bx) {
+                if (dx * dx + dy * dy > rad * rad) continue;
+                rr = sqrtf(dx * dx + dy * dy) / rad;
+            } else {
+                float u = dx * dxn + dy * dyn, v = -dx * dyn + dy * dxn;
+                float q = (u / ax) * (u / ax) + (v / bx) * (v / bx);
+                if (q > 1.0f) continue;
+                rr = sqrtf(q);
+            }
             int idx = y * f->w + x;
             if (sz > f->zb[idx] + 1e-3f) continue;     /* behind opaque geometry */
             float a = col[3];
@@ -200,7 +230,6 @@ static int ps_stamp(Frame *f, Cam *cam, const ParticleSystem *ps, V3 pos, float 
                 a *= g * g * (PS_SOFT_CURVE - 2.0f * g);
             }
             if (soft > 0.0f) {
-                float rr = sqrtf(dx * dx + dy * dy) / rad;
                 float tt = 1.0f - rr < 0.0f ? 0.0f : 1.0f - rr;
                 float fall = tt * tt * (PS_SOFT_CURVE - 2.0f * tt);
                 a *= 1.0f - soft + soft * fall;
@@ -248,11 +277,11 @@ int ps_splat(Frame *f, Cam *cam, const ParticleSystem *ps)
                 for (int j = 0; j < ns; ++j) {
                     float u = (float)j / (float)ns;
                     float tcol[4] = { col[0], col[1], col[2], col[3] * (fa + (fb - fa) * u) };
-                    painted += ps_stamp(f, cam, ps, vadd(A, vmul(vsub(B, A), u)), q->size, tcol);
+                    painted += ps_stamp(f, cam, ps, vadd(A, vmul(vsub(B, A), u)), v3(0.0f, 0.0f, 0.0f), q->size, tcol);
                 }
             }
         }
-        painted += ps_stamp(f, cam, ps, q->pos, q->size, col);
+        painted += ps_stamp(f, cam, ps, q->pos, q->vel, q->size, col);
     }
     return painted;
 }
