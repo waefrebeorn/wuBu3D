@@ -199,3 +199,21 @@ pose_gate restored to 62 measured); scene-linear/OCIO, hair cards and
 toon accumulation deferred with reasons (items 55, 58, 64). Four full
 make checks green end-to-end (items 40, 59, 65 + check7). Published
 head: see git log on the remote.
+
+Fourth status update (2026-12-09, items 66-86): smear-rig design
+sequestered (velocity-weighted posed verts, trigger = fast-action
+content); farm recipe complete and scripted (tools/farm_render.sh --
+2-frame overlap splice, verified 108/108 frames + wav identical;
+film_lua chunks exact outright, chunk wav byte-identical, SSAA chunks
+exact at every frame); particle kit finished opt-in (trails with
+interpolated stamps, radial soft edge, depth-intersection fade,
+ground-plane collision with settle, screen-space velocity stretch --
+all default-off, dust unchanged); cloth aero wind (per-triangle force,
+replaces modulated-gravity hack); RGBA cutout and CSM researched and
+deferred with triggers; BUG FIXED: lr.sky uninitialized in film_cut.c
+(film_lua grade flipped run-to-run; stage_gate flake root cause, now
+deterministic 8/8) plus an uninitialized-Req audit (clean) and
+thread-safe mipcache/encode-LUT lazy builds (TSan suite+bench 0 races,
+4T==1T bit-identical). Foot IK exists (wu_ik ik2 via cast_leg_ik in
+film_gait) -- treat any gap list saying otherwise as stale. Checks
+5-7 green end-to-end (items 73, 79, 84; 69 PASS each).
