@@ -89,6 +89,7 @@ int  ps_init(ParticleSystem *ps, int cap, Emitter e, const FxStop *ramp, int nst
 void ps_free(ParticleSystem *ps);
 /* Spawns by rate, integrates, kills the expired. Returns the alive count. */
 int  ps_step(ParticleSystem *ps, float dt);
+int  ps_burst(ParticleSystem *ps, int n, float speed_scale); /* immediate spawn of up to n (explosions, puffs); speed_scale<=0 means 1 */
 /* Allocates the trail ring (n points per particle) and enables recording in ps_step. */
 void ps_trail_enable(ParticleSystem *ps, int n);
 int  ps_alive(const ParticleSystem *ps);

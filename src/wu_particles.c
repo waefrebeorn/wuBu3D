@@ -50,6 +50,50 @@ void ps_trail_enable(ParticleSystem *ps, int n)
 
 int ps_alive(const ParticleSystem *ps) { return ps ? ps->alive : 0; }
 
+/* Spawn one particle at speed_scale times the emitter speed range (burst uses >1). Same rand
+   consumption order as the old inline spawn, so stepped paths stay byte-identical. */
+static int ps_spawn_one(ParticleSystem *ps, float speed_scale)
+{
+    int slot = -1;
+    for (int i = 0; i < ps->cap; ++i)
+        if (ps->p[i].life <= 0.0f) { slot = i; break; }
+    if (slot < 0) return 0;
+    Particle *q = &ps->p[slot];
+    float a = wu_rand01(&ps->seed) * TAU * ps->e.spread;
+    float r = sqrtf(wu_rand01(&ps->seed));
+    V3 side = vnorm(vcross(ps->e.dir, v3(0, 0, 1)));
+    if (vlen(side) < 1e-4f) side = v3(1, 0, 0);
+    V3 updir = vcross(side, ps->e.dir);
+    V3 d = vadd(vmul(side, cosf(a) * r), vmul(updir, sinf(a) * r));
+    d = vadd(vmul(ps->e.dir, 1.0f - ps->e.spread * 0.5f), d);
+    d = vnorm(d);
+    d.y += ps->e.up_bias;
+    q->pos = vadd(ps->e.origin,
+                  v3((wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.x,
+                     (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.y,
+                     (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.z));
+    q->vel = vmul(vnorm(d), (ps->e.speed_min + wu_rand01(&ps->seed) * (ps->e.speed_max - ps->e.speed_min)) * speed_scale);
+    q->age = 0.0f;
+    q->life = ps->e.life_min + wu_rand01(&ps->seed) * (ps->e.life_max - ps->e.life_min);
+    q->size = ps->e.size_min + wu_rand01(&ps->seed) * (ps->e.size_max - ps->e.size_min);
+    if (ps->trail > 0) { ps->hist_n[slot] = 0; ps->hist_head[slot] = 0; }
+    return 1;
+}
+
+int ps_burst(ParticleSystem *ps, int n, float speed_scale)
+{
+    if (!ps || !ps->p || n < 1) return 0;
+    int spawned = 0;
+    for (int i = 0; i < n; ++i) {
+        if (!ps_spawn_one(ps, speed_scale > 0.0f ? speed_scale : 1.0f)) break;
+        ++spawned;
+    }
+    int alive = 0;
+    for (int i = 0; i < ps->cap; ++i) if (ps->p[i].life > 0.0f) alive++;
+    ps->alive = alive;
+    return spawned;
+}
+
 int ps_step(ParticleSystem *ps, float dt)
 {
     if (!ps || !ps->p || dt <= 0.0f) return 0;
@@ -77,29 +121,7 @@ int ps_step(ParticleSystem *ps, float dt)
     ps->spawn_acc += ps->e.rate * dt;
     while (ps->spawn_acc >= 1.0f) {
         ps->spawn_acc -= 1.0f;
-        int slot = -1;
-        for (int i = 0; i < ps->cap; ++i)
-            if (ps->p[i].life <= 0.0f) { slot = i; break; }
-        if (slot < 0) break;                       /* full: drop the spawn rather than overwrite a life */
-        Particle *q = &ps->p[slot];
-        float a = wu_rand01(&ps->seed) * TAU * ps->e.spread;
-        float r = sqrtf(wu_rand01(&ps->seed));
-        V3 side = vnorm(vcross(ps->e.dir, v3(0, 0, 1)));
-        if (vlen(side) < 1e-4f) side = v3(1, 0, 0);
-        V3 updir = vcross(side, ps->e.dir);
-        V3 d = vadd(vmul(side, cosf(a) * r), vmul(updir, sinf(a) * r));
-        d = vadd(vmul(ps->e.dir, 1.0f - ps->e.spread * 0.5f), d);
-        d = vnorm(d);
-        d.y += ps->e.up_bias;
-        q->pos = vadd(ps->e.origin,
-                      v3((wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.x,
-                         (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.y,
-                         (wu_rand01(&ps->seed) * 2.0f - 1.0f) * ps->e.spawn_half.z));
-        q->vel = vmul(vnorm(d), ps->e.speed_min + wu_rand01(&ps->seed) * (ps->e.speed_max - ps->e.speed_min));
-        q->age = 0.0f;
-        q->life = ps->e.life_min + wu_rand01(&ps->seed) * (ps->e.life_max - ps->e.life_min);
-        q->size = ps->e.size_min + wu_rand01(&ps->seed) * (ps->e.size_max - ps->e.size_min);
-        if (ps->trail > 0) { ps->hist_n[slot] = 0; ps->hist_head[slot] = 0; }
+        if (!ps_spawn_one(ps, 1.0f)) break;        /* full: drop the spawn rather than overwrite a life */
     }
     int alive = 0;
     for (int i = 0; i < ps->cap; ++i) if (ps->p[i].life > 0.0f) alive++;

@@ -778,6 +778,11 @@ Next from this research, in order: persistent tile thread pool
     template addressed by name (cast_joint_name/joint_named), so pose
     arrays transfer across looks by construction -- gait already runs on
     multiple looks. Trigger = importing a foreign skeleton's animation.
+89. **Particle burst built**: spawn factored into `ps_spawn_one` (same rand
+    order, stepped paths byte-identical) + `ps_burst(ps, n, speed_scale)`
+    for immediate spawns (explosions, puffs, muzzle flashes) at scaled
+    speed. Harness: rate-0 emitter, burst 40 at 2x -> vmax exactly 2.000,
+    overfill capped at free slots. Suite/regress/det-pending-check14 PASS.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
