@@ -729,6 +729,15 @@ Next from this research, in order: persistent tile thread pool
     case; both drivers now assign every field. det_gate's zero-vs-pattern
     builds remain the standing guard for the toon path; no equivalent
     guard exists for film_lua -- stage_gate's hash comparisons are it.
+81. **Particle velocity stretch built (opt-in)**: `ParticleSystem.stretch`
+    in seconds of travel; the stamp elongates along SCREEN velocity
+    (second projection at pos+vel), so camera-ward particles stay round
+    and cross-screen sparks streak -- the standard shutter-time form
+    (Awaken/Remix/Taos velocity billboards). stretch==0 = round discs,
+    byte-identical; soft profile uses ellipse-normalized rr. Harness:
+    painted 30 -> 73 px, vision confirms round dot vs diagonal streak.
+    No shipped emitter enables it (dust is slow motes); first consumer
+    is any sparks/rain/tracer content.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
