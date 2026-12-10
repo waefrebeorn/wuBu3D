@@ -3,7 +3,8 @@
  * RULE, from the coding-standard literature: a magic number is a bare number whose meaning lives only in the author's
  * head; name it, and put the UNIT in the name (timeout_ms, HEAD_RADIUS_M, SPEED_OF_SOUND_MPS). Exempt, because naming
  * them hides the formula rather than revealing it: 0, 1, -1, 2, and the halves and squares inside algebra. Also exempt:
- * anything on a #define or enum line, array sizes, and bit shifts. Everything else is reported with file and line.
+ * anything on a #define or enum line, and array indices (a number right before ']'). Bit shifts are NOT exempt in
+ * the code below (the count literal is reported like any other) -- name shift amounts. Everything else is reported with file and line.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
