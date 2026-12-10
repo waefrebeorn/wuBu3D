@@ -868,6 +868,13 @@ Next from this research, in order: persistent tile thread pool
     Harness: particle shot through a capsule in one step -- discrete
     projects 0 (ends far side), swept clamps exactly to -r. Suite/
     cloth/regress/hardcode/size PASS.
+100. **FXAA fixed-point/green-luma researched, no build**: console FXAA's
+    speed comes from 1-channel green-as-luma reads. That changes colored-
+    edge behavior (quality change, not a port) -- rejected. Integer luma
+    saves arithmetic we already measured memory-bound (item 37 luma-buffer
+    neutral); the remaining src copy is ~1-2 ms. FXAA ~26 ms/frame is at
+    its floor on this box. (Profile refresh during check16 was contention
+    noise -- set 563-803 ms vs ~139 steady -- re-profile after check16.)
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
