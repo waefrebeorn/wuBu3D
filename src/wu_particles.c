@@ -139,8 +139,15 @@ int ps_step(ParticleSystem *ps, float dt)
             q->vel.z *= ps->floor_friction;
         }
     }
-    /* spawn */
-    ps->spawn_acc += ps->e.rate * dt;
+    /* spawn (rate envelope over emitter time, the Niagara Spawn Rate curve form; off by default) */
+    float env_mult = 1.0f;
+    if (ps->env_t1 > ps->env_t0) {
+        float u = clampf((ps->sim_t - ps->env_t0) / (ps->env_t1 - ps->env_t0), 0.0f, 1.0f);
+        env_mult = ps->env_a + (ps->env_b - ps->env_a) * u;
+        if (env_mult < 0.0f) env_mult = 0.0f;
+    }
+    ps->sim_t += dt;
+    ps->spawn_acc += ps->e.rate * env_mult * dt;
     while (ps->spawn_acc >= 1.0f) {
         ps->spawn_acc -= 1.0f;
         if (!ps_spawn_one(ps, 1.0f)) break;        /* full: drop the spawn rather than overwrite a life */

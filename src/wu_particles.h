@@ -76,6 +76,8 @@ typedef struct {
     int floor_on;
     float floor_y, floor_rest, floor_sleep, floor_friction;
     float stretch;                           /* velocity stretch, seconds of travel (0 = round discs; sparks/rain) */
+    float env_t0, env_t1, env_a, env_b;         /* spawn-rate envelope: multiplier ramps env_a->env_b over emitter time [t0,t1]; t1<=t0 = off (legacy constant rate) */
+    float sim_t;                                /* emitter clock, advanced by ps_step (envelope phase; chunk starts restart it) */
     float wander, wander_freq;               /* turbulence wander: accel amplitude (0 = off) + base freq Hz (<=0 = 1); per-particle sine phases */
     float size_birth, size_death;            /* size-over-life multipliers at birth/death (<=0 = 1.0; linear in normalized age) */
     /* Trail history (ps_trail_enable): ring of past positions per particle, stamped as fading

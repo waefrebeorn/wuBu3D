@@ -839,6 +839,13 @@ Next from this research, in order: persistent tile thread pool
     `cloth_set_fabric(bend_mul, shear_mul)` rescales shear/bend links by
     kind tag from base constants (silk/denim-style presets are now data).
     Suite/cloth/regress/det/hardcode/size PASS.
+97. **Particle spawn-rate envelope built (opt-in)**: rate multiplier ramps
+    env_a->env_b over emitter time [env_t0, env_t1] (Niagara Spawn Rate
+    curve form -- over effect time, never particle life). t1<=t0 = off =
+    legacy constant rate, byte-identical for shipped dust. sim_t clock
+    restarts at chunk starts, so envelope users lose chunk-exactness
+    (documented; burst/wander remain the chunk-safe tools). Harness:
+    legacy 120 alive exactly, ramped 0->0.2 over 2 s gives 11.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
