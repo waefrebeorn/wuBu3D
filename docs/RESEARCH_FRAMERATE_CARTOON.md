@@ -798,6 +798,11 @@ Next from this research, in order: persistent tile thread pool
     Side finding: hardcode_scan's header claims bit shifts are exempt but
     the code only exempts array indices -- shift literals count (named
     PS_WANDER_HASH_SHIFT).
+92. **Audio ducking verified shipped**: lookahead duck (`WU_DUCK_DB`) in
+    the cue/bed chain with `tools/duck_probe.c` + `duck_gate` -- re-run on
+    the current tree: PASS (voice+bed window -2.27 dB ducked, relative
+    -4.29 dB, bed-only window untouched modulo trim). Limiter units also
+    exist in wu_dsp. ENGINE_GAPS carries no audio row to correct.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
