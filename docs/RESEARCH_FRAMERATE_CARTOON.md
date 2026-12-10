@@ -717,6 +717,11 @@ Next from this research, in order: persistent tile thread pool
     changes pixels (depth/AA depend on camera), so it is not a
     byte-identical path. Shadow maps already cache (adaptive arena,
     item 31); geometry transform was never the term to attack.
+79. **Sixth full check green** (`CHECK_RC:0`, 69 PASS lines): first full
+    run over the cloth-aero (item 73), particle floor-collision (item 74)
+    and lr.sky fix (item 77) tree. stage_gate passes deterministically
+    inside it (8/8 identical film_lua renders post-fix). FAIL lines in the
+    log remain the expected-negative controls inside passing gates.
 27. **Full check, end to end**: run 1 stopped at hardcode_gate (44 PASSes,
     baseline re-blessed item above); run 2 reached tet_film_gate at 61
     PASSes -- rows 46 not 91 because on-twos held frames skip prop staging
