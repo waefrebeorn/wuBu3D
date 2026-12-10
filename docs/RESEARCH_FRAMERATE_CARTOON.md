@@ -747,6 +747,9 @@ Next from this research, in order: persistent tile thread pool
     (multi-map sampling = shade restructure) and grounding is carried by
     AO contact cones + planar shadows (item 48). Revisit only if subject
     shadow softness becomes the visible complaint.
+84. **Seventh full check green** (`CHECK_RC:0`, 69 PASS lines): first full
+    run over the particle-stretch (item 81) and farm-script (item 82)
+    tree; stage_gate deterministic inside it again.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
