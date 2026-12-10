@@ -32,7 +32,15 @@ static uint8_t g_enc_safe[POST_ENC_GRID];
 static _Atomic int g_enc_lut_ready = 0;
 static void post_enc_lut_build(void)
 {
-    if (atomic_load(&g_enc_lut_ready)) return;
+    for (;;) {
+        int s = atomic_load_explicit(&g_enc_lut_ready, memory_order_acquire);
+        if (s == 2) return;
+        if (s == 1) { while (atomic_load_explicit(&g_enc_lut_ready, memory_order_acquire) == 1) { } return; }
+        int expected = 0;
+        if (atomic_compare_exchange_weak_explicit(&g_enc_lut_ready, &expected, 1,
+                                                  memory_order_acq_rel, memory_order_acquire)) break;
+    }
+    /* won the claim: build, then publish. Losers spin above instead of reading a half-built grid. */
     for (int k = 0; k <= POST_ENC_GRID; ++k) {
         float scaled = post_srgb_encode((float)k * (1.0f / POST_ENC_GRID_F)) * POST_CHMAX + 0.5f;
         g_enc_lut[k] = (uint8_t)scaled;
@@ -45,7 +53,7 @@ static void post_enc_lut_build(void)
                                   f0 > POST_ENC_MARGIN && f0 < 1.0f - POST_ENC_MARGIN &&
                                   f1 > POST_ENC_MARGIN && f1 < 1.0f - POST_ENC_MARGIN);
     }
-    atomic_store(&g_enc_lut_ready, 1);
+    atomic_store_explicit(&g_enc_lut_ready, 2, memory_order_release);
 }
 
 static float post_luma(const float *p)

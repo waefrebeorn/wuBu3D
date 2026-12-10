@@ -759,6 +759,13 @@ Next from this research, in order: persistent tile thread pool
     remain possible under a first-frame race (benign, pixels identical).
     Verified: suite/regress/det PASS, 4-thread TSan hammer on fresh
     textures reports 0 races, bench 4T==1T bit-identical (max diff 0).
+    Follow-up: full TSan suite + TSan bench also report 0 races (bench
+    speed asserts fail under instrumentation, as known; bit-identical PASS).
+86. **Encode LUT lazy-build synchronized**: same class as item 85 --
+    check-then-build with an atomic flag let concurrent first callers read
+    a half-built grid. Now a 0/1/2 claim loop (weak CAS with retry, losers
+    spin on state 1, winner publishes 2 with release). Suite/regress/det
+    PASS byte-identical.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
