@@ -16,9 +16,13 @@
 /* Link stiffnesses (shear diagonals, every-other-vertex bend) and the OOM code. */
 #define CLOTH_ERR_NOMEM -2
 #define CLOTH_SHEAR_STIFF 0.6f
+#define CLOTH_CAPSULE_AXIS_EPS 1e-9f
+#define CLOTH_CAPSULE_REF_COS 0.9f
+#define CLOTH_CAPSULE_LEN_EPS 1e-12f
+#define CLOTH_CAPSULE_NORM_EPS 1e-6f
 #define CLOTH_BEND_STIFF 0.25f
 
-static int add_link(Cloth *c, int a, int b, float stiff)
+static int add_link(Cloth *c, int a, int b, float stiff, int kind)
 {
     if (c->nlinks % 1 != 0) return -1;
     ClothLink *nl = (ClothLink *)realloc(c->link, (size_t)(c->nlinks + 1) * sizeof(ClothLink));
@@ -28,6 +32,7 @@ static int add_link(Cloth *c, int a, int b, float stiff)
     c->link[c->nlinks].b = b;
     c->link[c->nlinks].rest = vlen(vsub(c->p[b].x, c->p[a].x));
     c->link[c->nlinks].stiff = stiff;
+    c->link[c->nlinks].kind = (uint8_t)kind;
     c->nlinks++;
     return 0;
 }
@@ -51,15 +56,15 @@ int cloth_init(Cloth *c, int w, int h, float spacing)
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             int i = y * w + x;
-            if (x + 1 < w) add_link(c, i, i + 1, 1.0f);
-            if (y + 1 < h) add_link(c, i, i + w, 1.0f);
+            if (x + 1 < w) add_link(c, i, i + 1, 1.0f, 0);
+            if (y + 1 < h) add_link(c, i, i + w, 1.0f, 0);
             if (x + 1 < w && y + 1 < h) {
-                add_link(c, i, i + w + 1, CLOTH_SHEAR_STIFF);
-                add_link(c, i + 1, i + w, CLOTH_SHEAR_STIFF);
+                add_link(c, i, i + w + 1, CLOTH_SHEAR_STIFF, 1);
+                add_link(c, i + 1, i + w, CLOTH_SHEAR_STIFF, 1);
             }
             /* bend: every other vertex, so it does not fight the stretch solve directly */
-            if (x + 2 < w) add_link(c, i, i + 2, CLOTH_BEND_STIFF);
-            if (y + 2 < h) add_link(c, i, i + 2 * w, CLOTH_BEND_STIFF);
+            if (x + 2 < w) add_link(c, i, i + 2, CLOTH_BEND_STIFF, 2);
+            if (y + 2 < h) add_link(c, i, i + 2 * w, CLOTH_BEND_STIFF, 2);
         }
     return 0;
 }
@@ -400,6 +405,53 @@ static int cloth_link_torn(const Cloth *c, int a, int b)
         if ((c->link[k].a == a && c->link[k].b == b) || (c->link[k].a == b && c->link[k].b == a))
             return c->link[k].stiff <= 0.0f;
     return 0;
+}
+
+void cloth_set_fabric(Cloth *c, float bend_mul, float shear_mul)
+{
+    if (!c || !c->link) return;
+    float bm = bend_mul < 0.0f ? 0.0f : bend_mul;
+    float sm = shear_mul < 0.0f ? 0.0f : shear_mul;
+    for (int i = 0; i < c->nlinks; ++i) {
+        if (c->link[i].kind == 1) c->link[i].stiff = CLOTH_SHEAR_STIFF * sm;
+        else if (c->link[i].kind == 2) c->link[i].stiff = CLOTH_BEND_STIFF * bm;
+    }
+}
+
+int cloth_collide_capsules(Cloth *c, const V3 *segs, const float *radii, int ncaps, float margin)
+{
+    if (!c || !c->p || !segs || !radii || ncaps < 1) return 0;
+    int hits = 0;
+    for (int ci = 0; ci < ncaps; ++ci) {
+        V3 a = segs[2 * ci], b = segs[2 * ci + 1];
+        V3 ab = vsub(b, a);
+        float len2 = vdot(ab, ab);
+        float r = radii[ci] + margin;
+        if (r <= 0.0f) continue;
+        for (int i = 0; i < c->n; ++i) {
+            ClothPoint *pt = &c->p[i];
+            if (pt->inv_mass <= 0.0f) continue;   /* pinned points are the caller's responsibility */
+            float t = len2 > 0.0f ? clampf(vdot(vsub(pt->x, a), ab) / len2, 0.0f, 1.0f) : 0.0f;
+            V3 q = vadd(a, vmul(ab, t));
+            V3 d = vsub(pt->x, q);
+            float dist = vlen(d);
+            if (dist >= r) continue;
+            V3 n;
+            if (dist > CLOTH_CAPSULE_AXIS_EPS) n = vmul(d, 1.0f / dist);
+            else {
+                /* exactly on the axis: any perpendicular works, pick from the segment direction */
+                V3 ref = fabsf(ab.y) < CLOTH_CAPSULE_REF_COS * (vlen(ab) + CLOTH_CAPSULE_LEN_EPS) ? v3(0, 1, 0) : v3(1, 0, 0);
+                n = vnorm(vcross(ab, ref));
+                if (vlen(n) < CLOTH_CAPSULE_NORM_EPS) n = v3(0, 1, 0);
+            }
+            V3 want = vadd(q, vmul(n, r));
+            V3 disp = vsub(want, pt->x);
+            pt->x = vadd(pt->x, disp);
+            pt->prev = vadd(pt->prev, disp);   /* keep the implied velocity: projection must not add energy */
+            ++hits;
+        }
+    }
+    return hits;
 }
 
 int cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b)

@@ -829,6 +829,16 @@ Next from this research, in order: persistent tile thread pool
     Its classic features already exist here: wu_cloth has structural +
     shear + bend links (bend last, stiff 0.25), tear_strain and shatter;
     SDF body colliders + rigid coupling remain the item-32 buildable.
+96. **Cloth body collision + fabric presets built**: `cloth_collide_capsules`
+    post-step projection out of kinematic capsule chains (closest point on
+    segment, push along normal to r+margin, prev rewritten by the same
+    delta so implied Verlet velocity is post-contact; discrete -- fast
+    capsules can tunnel, predictive contacts deferred). Harness: pinned
+    cloth draped over a horizontal capsule settles with min distance
+    exactly r+margin (0.082), zero penetration, 2091 projections.
+    `cloth_set_fabric(bend_mul, shear_mul)` rescales shear/bend links by
+    kind tag from base constants (silk/denim-style presets are now data).
+    Suite/cloth/regress/det/hardcode/size PASS.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

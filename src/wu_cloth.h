@@ -31,7 +31,8 @@ typedef struct {
 typedef struct {
     int a, b;
     float rest;
-    float stiff;         /* 1.0 structural, 0.6 shear, 0.25 bend */
+    float stiff;         /* base by kind: 1.0 structural, 0.6 shear, 0.25 bend (times fabric mul) */
+    uint8_t kind;        /* 0 structural, 1 shear, 2 bend -- fabric presets rescale by kind */
 } ClothLink;
 
 typedef struct Cloth {
@@ -102,6 +103,16 @@ void cloth_free(Cloth *c);
 void cloth_pin(Cloth *c, int idx, int pinned);
 /* One fixed step: integrate, then solve constraints `iters` times. */
 void cloth_step(Cloth *c, float dt, V3 gravity, float damping, int iters);
+/* Fabric presets: rescale shear/bend stiffness from their base constants (structural untouched).
+   bend_mul/shear_mul < 0 clamp to 0. Silk reads ~(0.4, 0.8), denim ~(1.6, 1.1), legacy (1, 1). */
+void cloth_set_fabric(Cloth *c, float bend_mul, float shear_mul);
+/* Body collision (item 32/96): post-step projection out of kinematic capsules -- segs is ncaps
+   (a,b) endpoint pairs with per-capsule radii, margin inflates every radius (SNUG-style gap).
+   Penetrating free points move to the surface along the closest-point normal and prev moves by the
+   same delta, so the implied Verlet velocity is the post-contact one. Discrete projection: a fast
+   capsule can tunnel between calls (predictive contacts are the documented follow-up). Returns the
+   number of point-projections applied. Call once per step with current capsule poses. */
+int  cloth_collide_capsules(Cloth *c, const V3 *segs, const float *radii, int ncaps, float margin);
 /* Render the cloth as quads, one per grid cell. */
 int  cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b);
 
