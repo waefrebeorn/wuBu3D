@@ -812,6 +812,13 @@ Next from this research, in order: persistent tile thread pool
     and any two-sided card seen from behind; tex_quad/tex_tri lighting is
     a separate path to audit in the same pass. Verify by before/after
     frame vision + regress re-bless if pixels move.
+94. **Ninth full check green + two-sided flip built**: check15 `CHECK_RC:0`
+    (69 PASS) over burst/wander tree. Flip landed after it: per-triangle
+    normal negation in shade_tri_x and at the raster_tri gnrm write when
+    two-sided and back-facing. Harness: front-normal and back-normal
+    two-sided quads both sample exactly 200 under a camera-side key (culled
+    control untouched). Suite/regress/det/cloth/hardcode/size PASS;
+    regress baseline unchanged (banner front-facing in those frames).
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

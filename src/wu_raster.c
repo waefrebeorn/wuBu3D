@@ -36,6 +36,9 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
        facing away rendered 0 px after culling went in. */
     V3 centroid_f = vmul(vadd(vadd(wa, wb), wc), 1.0f / 3.0f);
     if (!two_sided && vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) return;
+    /* two-sided lighting (item 93): a back face is lit by the negated normal, the gl_FrontFacing rule.
+       Per-triangle here because our normals are flat per triangle. */
+    if (two_sided && vdot(nrm, vsub(cam->eye, centroid_f)) <= 0.0f) nrm = v3(-nrm.x, -nrm.y, -nrm.z);
     /* alpha test: foliage, hair cards and chain-link are "a quad with holes". Without the discard every
        one of them renders as a sheet of paper. alpha_ref 0 disables it. */
     if (f->alpha_ref > 0 && alpha < f->alpha_ref) return;
@@ -134,6 +137,7 @@ void raster_tri(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t c
         if (band_y0(f) == 0) f->tris_culled++;
         return;
     }
+    if (two_sided && vdot(nrm, vsub(cam->eye, centroid)) <= 0.0f) nrm = v3(-nrm.x, -nrm.y, -nrm.z); /* item 93: flipped into gnrm below */
 
     /* NON-FINITE SCREEN COORDS. A degenerate quad -- a box with a 1.4 cm half-height did it -- can produce inf or NaN
        through a w division, and (int)floorf(NaN) is undefined: the scanline bounds become arbitrary ints and the inner loop
