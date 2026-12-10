@@ -846,6 +846,14 @@ Next from this research, in order: persistent tile thread pool
     restarts at chunk starts, so envelope users lose chunk-exactness
     (documented; burst/wander remain the chunk-safe tools). Harness:
     legacy 120 alive exactly, ramped 0->0.2 over 2 s gives 11.
+98. **Curl-noise turbulence built (opt-in)**: divergence-free curl of a
+    trilinear value-noise vector potential (integer lattice hash, no sin;
+    central differences at one shared epsilon so discrete divergence
+    cancels term for term -- Bridson 2007 form). Field is a pure function
+    of (pos, sim_t): spatially coherent swirl, unlike per-particle wander.
+    Harness: two identical-state particles stay bit-identical (sep=0)
+    while moving 3.75 m in 2 s; twin checksum exact. sim_t restart at
+    chunk starts is the documented caveat (same as item 97).
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

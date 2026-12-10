@@ -104,6 +104,84 @@ int ps_burst(ParticleSystem *ps, int n, float speed_scale)
     return spawned;
 }
 
+/* Curl turbulence: curl of a vector potential built from trilinear value noise (integer PCG-style
+   lattice hash, no sin -- bit-portable), central differences at ONE shared epsilon, so the discrete
+   divergence cancels term for term (Bridson 2007; Field4 curl3). A pure function of (pos, sim_t):
+   spatially coherent (nearby particles swirl together, unlike per-particle wander), and identical
+   trajectories for identical states. sim_t restarts at chunk starts, like the rate envelope. */
+#define PS_HASH_MX 374761393u
+#define PS_HASH_MY 668265263u
+#define PS_HASH_MZ 1274126177u
+#define PS_HASH_SHIFT1 13
+#define PS_HASH_SHIFT2 16
+#define PS_HASH_SHIFT3 8
+#define PS_NOISE_INV_2P24 5.9604645e-8f
+#define PS_CURL_EPS 0.1f
+#define PS_CURL_DEFAULT_FREQ 1.0f
+#define PS_CURL_OFF1 13.7f
+#define PS_CURL_OFF2 27.3f
+#define PS_CURL_OFF3 41.9f
+#define PS_CURL_DRIFT 0.21f
+#define PS_CURL_DRIFT2 1.7f
+#define PS_CURL_DRIFT3 0.6f
+#define PS_CURL_M1 (-1.0f)
+#define PS_NOISE_THREE 3.0f
+
+static float ps_hash3(int x, int y, int z)
+{
+    uint32_t h = (uint32_t)x * PS_HASH_MX + (uint32_t)y * PS_HASH_MY + (uint32_t)z * PS_HASH_MZ;
+    h = (h ^ (h >> PS_HASH_SHIFT1)) * PS_HASH_MZ;
+    h ^= h >> PS_HASH_SHIFT2;
+    return (float)(h >> PS_HASH_SHIFT3) * PS_NOISE_INV_2P24;
+}
+
+static float ps_noise3(V3 p)
+{
+    float fx = floorf(p.x), fy = floorf(p.y), fz = floorf(p.z);
+    int ix = (int)fx, iy = (int)fy, iz = (int)fz;
+    float ux = p.x - fx, uy = p.y - fy, uz = p.z - fz;
+    float sx = ux * ux * (PS_NOISE_THREE - 2.0f * ux);
+    float sy = uy * uy * (PS_NOISE_THREE - 2.0f * uy);
+    float sz = uz * uz * (PS_NOISE_THREE - 2.0f * uz);
+    float c000 = ps_hash3(ix, iy, iz),     c100 = ps_hash3(ix + 1, iy, iz);
+    float c010 = ps_hash3(ix, iy + 1, iz), c110 = ps_hash3(ix + 1, iy + 1, iz);
+    float c001 = ps_hash3(ix, iy, iz + 1),     c101 = ps_hash3(ix + 1, iy, iz + 1);
+    float c011 = ps_hash3(ix, iy + 1, iz + 1), c111 = ps_hash3(ix + 1, iy + 1, iz + 1);
+    float x00 = c000 + (c100 - c000) * sx, x10 = c010 + (c110 - c010) * sx;
+    float x01 = c001 + (c101 - c001) * sx, x11 = c011 + (c111 - c011) * sx;
+    float y0 = x00 + (x10 - x00) * sy, y1 = x01 + (x11 - x01) * sy;
+    return y0 + (y1 - y0) * sz;
+}
+
+static V3 ps_potential(V3 s, float t)
+{
+    V3 drift = v3(t * PS_CURL_DRIFT, t * PS_CURL_DRIFT * PS_CURL_DRIFT2, t * PS_CURL_DRIFT * PS_CURL_DRIFT3);
+    return v3(ps_noise3(vadd(vadd(s, drift), v3(PS_CURL_OFF1, PS_CURL_OFF1, PS_CURL_OFF1))),
+              ps_noise3(vadd(vadd(s, drift), v3(PS_CURL_OFF2, PS_CURL_OFF2, PS_CURL_OFF2))),
+              ps_noise3(vadd(vadd(s, drift), v3(PS_CURL_OFF3, PS_CURL_OFF3, PS_CURL_OFF3))));
+}
+
+static float ps_pot_comp(V3 s, float t, int comp, int axis, float sgn)
+{
+    V3 q = s;
+    if (axis == 0) q.x += sgn * PS_CURL_EPS; else if (axis == 1) q.y += sgn * PS_CURL_EPS; else q.z += sgn * PS_CURL_EPS;
+    V3 psi = ps_potential(q, t);
+    return comp == 0 ? psi.x : comp == 1 ? psi.y : psi.z;
+}
+
+static V3 ps_curl_at(V3 s, float t)
+{
+    /* curl = (dpsi_z/dy - dpsi_y/dz, dpsi_x/dz - dpsi_z/dx, dpsi_y/dx - dpsi_x/dy), central diffs */
+    float inv = 1.0f / (2.0f * PS_CURL_EPS);
+    float dzy = (ps_pot_comp(s, t, 2, 1, 1.0f) - ps_pot_comp(s, t, 2, 1, PS_CURL_M1)) * inv;
+    float dyz = (ps_pot_comp(s, t, 1, 2, 1.0f) - ps_pot_comp(s, t, 1, 2, PS_CURL_M1)) * inv;
+    float dxz = (ps_pot_comp(s, t, 0, 2, 1.0f) - ps_pot_comp(s, t, 0, 2, PS_CURL_M1)) * inv;
+    float dzx = (ps_pot_comp(s, t, 2, 0, 1.0f) - ps_pot_comp(s, t, 2, 0, PS_CURL_M1)) * inv;
+    float dyx = (ps_pot_comp(s, t, 1, 0, 1.0f) - ps_pot_comp(s, t, 1, 0, PS_CURL_M1)) * inv;
+    float dxy = (ps_pot_comp(s, t, 0, 1, 1.0f) - ps_pot_comp(s, t, 0, 1, PS_CURL_M1)) * inv;
+    return v3(dzy - dyz, dxz - dzx, dyx - dxy);
+}
+
 int ps_step(ParticleSystem *ps, float dt)
 {
     if (!ps || !ps->p || dt <= 0.0f) return 0;
@@ -126,6 +204,11 @@ int ps_step(ParticleSystem *ps, float dt)
                        sinf(q->age * fr * PS_WANDER_F2 + ph * PS_WANDER_P2),
                        sinf(q->age * fr * PS_WANDER_F3 + ph * PS_WANDER_P3));
             q->vel = vadd(q->vel, vmul(wa, ps->wander * dt));
+        }
+        if (ps->curl > 0.0f) {
+            float cf = ps->curl_freq > 0.0f ? ps->curl_freq : PS_CURL_DEFAULT_FREQ;
+            V3 wa2 = ps_curl_at(vmul(q->pos, cf), ps->sim_t);
+            q->vel = vadd(q->vel, vmul(wa2, ps->curl * dt));
         }
         q->vel = vmul(q->vel, clampf(1.0f - ps->e.drag * dt, 0.0f, 1.0f));
         q->pos = vadd(q->pos, vmul(q->vel, dt));
