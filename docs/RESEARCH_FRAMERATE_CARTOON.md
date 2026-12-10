@@ -772,6 +772,12 @@ Next from this research, in order: persistent tile thread pool
     live stamps and trail spacing. Harness vision: age 0/mid/death discs
     grow 0.4x -> ~1.2x -> ~2.0x. ENGINE_GAPS farm cell and particle ranking
     corrected to tree reality in the same batch.
+88. **Retargeting researched, no build needed**: KineFX-style transfer
+    (world-space joint matching + FBIK) targets foreign/mocap skeletons,
+    which do not exist here. Every cast shares the fixed WU_SKIN_JOINTS
+    template addressed by name (cast_joint_name/joint_named), so pose
+    arrays transfer across looks by construction -- gait already runs on
+    multiple looks. Trigger = importing a foreign skeleton's animation.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
