@@ -429,6 +429,7 @@ static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, 
     V3 nn = vnorm(n);
     V3 cen = vmul(vadd(vadd(c[0], c[1]), vadd(c[2], c[3])), 0.25f);
     if (!two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) return 0;
+    if (two_sided && vdot(nn, vsub(cam->eye, cen)) <= 0.0f) nn = v3(-nn.x, -nn.y, -nn.z); /* item 93/94: back face gets the flipped normal in gnrm */
 
     /* corner order is (0,0),(1,0),(1,1),(0,1) */
     static const float cu[4] = { 0.0f, 1.0f, 1.0f, 0.0f };

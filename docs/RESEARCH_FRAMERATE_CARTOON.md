@@ -819,6 +819,16 @@ Next from this research, in order: persistent tile thread pool
     two-sided quads both sample exactly 200 under a camera-side key (culled
     control untouched). Suite/regress/det/cloth/hardcode/size PASS;
     regress baseline unchanged (banner front-facing in those frames).
+95. **Tiny-NeDO (DEXTUNE post) researched, core rejected, features already
+    tracked**: 26.8 KB FP16 learned multigrid-V-cycle optimizer on GPU
+    (WebGPU/CUDA/Vulkan/Metal share one weights file) doing PBD-style
+    energy descent with VT+EE Planar-DAT self-contact, 64^3 SDF colliders,
+    two-way rigid-deformable coupling, Cosserat rods. Learned weights
+    violate our deterministic byte-identical CPU doctrine (hardware-
+    dependent FP16 accumulation, unmeasurable parameters) -- no build.
+    Its classic features already exist here: wu_cloth has structural +
+    shear + bend links (bend last, stiff 0.25), tear_strain and shatter;
+    SDF body colliders + rigid coupling remain the item-32 buildable.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
