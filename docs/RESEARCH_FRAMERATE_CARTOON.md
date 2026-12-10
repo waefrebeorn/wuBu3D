@@ -803,6 +803,15 @@ Next from this research, in order: persistent tile thread pool
     the current tree: PASS (voice+bed window -2.27 dB ducked, relative
     -4.29 dB, bed-only window untouched modulo trim). Limiter units also
     exist in wu_dsp. ENGINE_GAPS carries no audio row to correct.
+93. **Two-sided normal flip designed, build queued after check15**:
+    rasterizers bypass culling for two-sided meshes but light back faces
+    with the front normal. Standard fix (gl_FrontFacing negation): flip
+    the flat normal per-triangle when `two_sided && dot(nrm, eye-centroid)
+    <= 0` -- in shade_tri_x (forward) and at the gnrm write in raster_tri
+    (deferred), so shade_pass needs no change. Affects cloth banner backs
+    and any two-sided card seen from behind; tex_quad/tex_tri lighting is
+    a separate path to audit in the same pass. Verify by before/after
+    frame vision + regress re-bless if pixels move.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
