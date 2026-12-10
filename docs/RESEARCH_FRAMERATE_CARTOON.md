@@ -854,6 +854,20 @@ Next from this research, in order: persistent tile thread pool
     Harness: two identical-state particles stay bit-identical (sep=0)
     while moving 3.75 m in 2 s; twin checksum exact. sim_t restart at
     chunk starts is the documented caveat (same as item 97).
+99. **Predictive capsule contacts designed (Frostbite GDC2018 form)**:
+    discrete capsule projection (item 96) tunnels when a capsule moves
+    farther than its radius per step. Swept variant: separating axis n0 at
+    step start (closest point on the capsule), project particle and
+    capsule-point displacements onto n0; if closest approach < r+margin,
+    enforce the half-space at step end (clamp + prev rewrite). Caller
+    snapshots positions pre-step and passes capsule from/to poses. Builds
+    after check16 with a shoot-through-capsule harness (discrete misses,
+    swept catches).
+    BUILT: `cloth_collide_capsules_swept` (snapshot + from/to capsules,
+    half-space clamp along the start separating axis, prev rewrite).
+    Harness: particle shot through a capsule in one step -- discrete
+    projects 0 (ends far side), swept clamps exactly to -r. Suite/
+    cloth/regress/hardcode/size PASS.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one

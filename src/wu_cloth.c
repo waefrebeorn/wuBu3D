@@ -454,6 +454,50 @@ int cloth_collide_capsules(Cloth *c, const V3 *segs, const float *radii, int nca
     return hits;
 }
 
+int cloth_collide_capsules_swept(Cloth *c, const V3 *snap_x, const V3 *from, const V3 *to,
+                                 const float *radii, int ncaps, float margin)
+{
+    if (!c || !c->p || !snap_x || !from || !to || !radii || ncaps < 1) return 0;
+    int hits = 0;
+    for (int ci = 0; ci < ncaps; ++ci) {
+        V3 a0 = from[2 * ci], b0 = from[2 * ci + 1];
+        V3 a1 = to[2 * ci], b1 = to[2 * ci + 1];
+        V3 ab0 = vsub(b0, a0);
+        float len20 = vdot(ab0, ab0);
+        float r = radii[ci] + margin;
+        if (r <= 0.0f) continue;
+        for (int i = 0; i < c->n; ++i) {
+            ClothPoint *pt = &c->p[i];
+            if (pt->inv_mass <= 0.0f) continue;
+            V3 p0 = snap_x[i], p1 = pt->x;
+            float t0 = len20 > 0.0f ? clampf(vdot(vsub(p0, a0), ab0) / len20, 0.0f, 1.0f) : 0.0f;
+            V3 q0 = vadd(a0, vmul(ab0, t0));
+            V3 d0 = vsub(p0, q0);
+            float dist0 = vlen(d0);
+            V3 n0;
+            if (dist0 > CLOTH_CAPSULE_AXIS_EPS) n0 = vmul(d0, 1.0f / dist0);
+            else {
+                V3 ref = fabsf(ab0.y) < CLOTH_CAPSULE_REF_COS * (vlen(ab0) + CLOTH_CAPSULE_LEN_EPS) ? v3(0, 1, 0) : v3(1, 0, 0);
+                n0 = vnorm(vcross(ab0, ref));
+                if (vlen(n0) < CLOTH_CAPSULE_NORM_EPS) n0 = v3(0, 1, 0);
+            }
+            V3 q1 = vadd(a1, vmul(vsub(b1, a1), t0));
+            float d_start = dist0;
+            float d_end = d_start + vdot(vsub(vsub(p1, p0), vsub(q1, q0)), n0);
+            float dmin = d_start < d_end ? d_start : d_end;
+            if (dmin >= r) continue;                       /* no predicted contact along n0 */
+            if (d_start < r && d_end < r) continue;        /* already inside at both ends: discrete pass owns it */
+            float s = vdot(vsub(p1, q1), n0);
+            if (s >= r) continue;
+            V3 disp = vmul(n0, r - s);
+            pt->x = vadd(pt->x, disp);
+            pt->prev = vadd(pt->prev, disp);
+            ++hits;
+        }
+    }
+    return hits;
+}
+
 int cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b)
 {
     if (!c || !m || c->n < 4) return -1;

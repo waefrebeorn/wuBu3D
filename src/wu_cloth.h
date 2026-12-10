@@ -113,6 +113,13 @@ void cloth_set_fabric(Cloth *c, float bend_mul, float shear_mul);
    capsule can tunnel between calls (predictive contacts are the documented follow-up). Returns the
    number of point-projections applied. Call once per step with current capsule poses. */
 int  cloth_collide_capsules(Cloth *c, const V3 *segs, const float *radii, int ncaps, float margin);
+/* Swept variant (predictive contacts, Frostbite GDC2018): snap_x is each point's position at step
+   start (before cloth_step), from/to are the capsule endpoint pairs at step start/end. The
+   separating axis at step start predicts closest approach; predicted contacts clamp to the
+   half-space at step end, catching tunneling the discrete pass misses. Pair with the discrete
+   pass for resting contact. Returns projections applied. */
+int  cloth_collide_capsules_swept(Cloth *c, const V3 *snap_x, const V3 *from, const V3 *to,
+                                  const float *radii, int ncaps, float margin);
 /* Render the cloth as quads, one per grid cell. */
 int  cloth_to_mesh(const Cloth *c, Mesh *m, uint8_t r, uint8_t g, uint8_t b);
 
