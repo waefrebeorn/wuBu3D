@@ -738,6 +738,15 @@ Next from this research, in order: persistent tile thread pool
     painted 30 -> 73 px, vision confirms round dot vs diagonal streak.
     No shipped emitter enables it (dust is slow motes); first consumer
     is any sparks/rain/tracer content.
+83. **Cascaded shadow maps researched, deferred**: standard CSM splits the
+    camera frustum by distance with texel-snapped fits (Awaken/Babylon/
+    emeraude writeups). Our fits are per-set fixed centre/fov (street
+    1024 @ 14 deg) and toon cameras are static per shot, so texel swimming
+    cannot occur -- stability CSM buys is already free. The remaining CSM
+    gain is near-camera texel density, but Frame carries one shadow map
+    (multi-map sampling = shade restructure) and grounding is carried by
+    AO contact cones + planar shadows (item 48). Revisit only if subject
+    shadow softness becomes the visible complaint.
 82. **Farm render script built and verified** (`tools/farm_render.sh`):
     chunks twobit ranges with 2-frame overlap (item 62), drops each later
     chunk's first 2 frames, byte-splices y4m (fixed-size frames after one
