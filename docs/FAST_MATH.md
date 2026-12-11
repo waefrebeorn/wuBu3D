@@ -310,3 +310,12 @@ rcp(1+d2) was computed twice per light when spec is on. All hoisted to once per 
 lights is an exact no-op in the product chain, so every product keeps its operand order and values:
 frame 557 BYTE-IDENTICAL, suite 655/0. Wall A/B under box throttle unreadable (288-396 ms both ways;
 mins 235 new vs 289 old) -- shipped on the removed-work proof, not the clock.
+
+## Round 14 (2026-12-11): FXAA luma plane measured slower, reverted
+
+`aa_fxaa` evaluated lum8 five times per pixel (each pixel as its own centre and
+as four neighbours). A precomputed float luma plane (identical values) measured
+30.4-31.0 ms vs 27.6-29.2 ms interleaved on twobit 557 (PROFFIN fxaa):
+recompute from L1-resident bytes beats 3.7 MB of plane write + five scattered
+reads per pixel. lum8's `/255` is a compile-time reciprocal multiply, so the
+recompute was already cheap. Reverted byte-identical (suite 655/0).
