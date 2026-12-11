@@ -52,7 +52,6 @@
 #include <time.h>
 #include <string.h>
 #include "toon_env.h"
-
 /* toon_camera -- the lens/head/placement solve, split out of toon_stage.c by the size gate (the stage TU was
    1050 lines). State the draw half needs (camera, placements, envelope values) returns through
    ToonStageCtx; the shot copy itself stays owned by toon_stage_frame and arrives by pointer. */
@@ -259,8 +258,9 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                                         the last-writer one below -- and a fill change reached one while an approach change
                                         reached neither, which is the signature of editing a path that is not live. Kept as a
                                         marker so nobody re-adds a third; delete outright once the late solve is trusted. */
-            /* 0.40, not 0.30: the skull is scaled with the body when it is placed. Measured off the frame above --
-               at 0.55 m a 0.40 m head overfilled the picture, which is what a 0.30 assumption does to a 0.40 head. */
+            /* DEAD TWIN of the live head solve below: if this block is ever re-enabled, port the live constants
+               first (skull 0.52 incl. hair block, aim at head centre offset 0.03 -- the 0.16 forward aim put the
+               head half a portrait half-frame off-axis and cropped hair at any fill; 0.40 skull framed too tight). */
             const float skull = 0.40f;
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.75f;
             float hid = sh->fov * 3.14159265f / CAM_FULL_DEG;
