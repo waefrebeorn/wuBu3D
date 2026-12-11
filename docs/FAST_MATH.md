@@ -114,3 +114,27 @@ headroom is fill/lighting volume (overdraw 1.55×, per-pixel shade body), not sc
 math intrinsics — shadeab puts the unavoidable shade0 body at ~20 ns/px with zero
 lights. Next real lever is the one ORIENTATION.md already ranks: don't shade pixels
 that don't change (holds/static plates), not faster sqrt.
+
+## Round 2 (2026-12-11, researched online per item)
+
+- Degenerate-normal semantics: SH4ZAM's `normalize_safe` returns the ZERO vector and
+  `normalize_or` the caller's alternate (shz_vector.h, DeepWiki Vector C API).
+  wubu's `vnorm` returning +Y is a third semantics that hides the hole. Added
+  `vnorm_safe`/`vnorm_or` (exact path) to wu_fastmath.h; sky sun direction migrated
+  to `vnorm_safe` (byte-identical). Note `mesh_normals` independently used a +Z
+  fallback — two different silent fallbacks in one engine, now both visible in code.
+- Mesh block pool thread-safety (tcmalloc-pattern research: central freelists lock
+  only on get/put; per-thread caches need a drain path C11 TLS lacks):
+  first attempt was a lock-free Treiber stack — TSan caught it racing (pop reads
+  head->next while another thread re-pushes that block; one `next` field serves the
+  mesh chain and the pool chain across a block's life, so lock-free needs tagged
+  pointers). Replaced with a mutex locked only in get/put (once per 256-quad block).
+  Proof: 8 threads x 200 meshes x 300 boxes under TSan — Treiber: 3 race warnings;
+  mutex: rc=0, clean, all quad counts exact. Contract documented in wu_mesh.c:
+  different meshes may build concurrently; one mesh still belongs to one thread.
+- `mesh_normals` now uses wu_rsqrt (fallback +Z preserved); regress still exact.
+- Batch SIMD probe (SSE4 rsqrt_ps over 4-wide normalize batches): 21 ms vs 30 ms
+  scalar-rsqrt vs 33 ms sqrt+div per 10M — a real ~30-45% on the operation, but the
+  only bulk normalize in-tree is mesh_normals (build/load/cloth-export), not the
+  per-frame shade path, so it was NOT shipped for fps. Recorded as measured.
+- Suite now 655/0 (+3 vnorm_safe/or gates); README counts updated to the binary tally.

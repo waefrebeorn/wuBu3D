@@ -6,6 +6,8 @@
 #include <string.h>
 #include <stdio.h>   /* mesh_push reports an allocation failure on stderr */
 #include <stdatomic.h>   /* the drain-registration flag: first mesh growth can race band threads (TSan pattern) */
+#include <pthread.h>     /* the block pool lock: get/put only, once per 256-quad block */
+#include "wu_fastmath.h"   /* wu_rsqrt for mesh_normals */
 
 /* ---------------------------------------------------------------- mesh */
 
@@ -15,29 +17,50 @@
 
 /* Hive block freelist: freed blocks recycle into the next mesh that grows
    instead of churning malloc/free every frame (set builders build and drop
-   whole meshes per frame). Size is bounded by peak mesh usage. */
+   whole meshes per frame). Size is bounded by peak mesh usage.
+   The pool is guarded by one mutex, locked only in get/put: a block carries
+   256 quads, so the lock is taken once per 256 quads of build work. A plain
+   linked-list pool races under concurrent builds of DIFFERENT meshes, and a
+   lock-free Treiber stack was tried first (2026-12-11): TSan caught the pop
+   reading head->next while another thread re-pushed that same block — the
+   block's next field serves two lists (mesh chain, pool chain) across its
+   lifetime, so lock-free pop/push on it needs tagged pointers this engine
+   does not have. Central lock (the tcmalloc shape) is the correct simple
+   answer. One mesh still belongs to one thread at a time: mesh_push on the
+   SAME mesh concurrently races on its own n/blocks fields. */
 static MeshBlock *mesh_block_pool;
+static pthread_mutex_t mesh_block_pool_lock = PTHREAD_MUTEX_INITIALIZER;
 static void mesh_pool_drain(void)
 {
     /* The freelist is process-lifetime recycling by design, which makes every pooled block read as a
        leak at exit (LeakSanitizer, valgrind --leak-check). Registered once, on first allocation:
        the pool is genuinely freed before exit, so pooled != leaked in any checker. */
+    pthread_mutex_lock(&mesh_block_pool_lock);
     while (mesh_block_pool) { MeshBlock *nx = mesh_block_pool->next; free(mesh_block_pool); mesh_block_pool = nx; }
+    pthread_mutex_unlock(&mesh_block_pool_lock);
 }
 static MeshBlock *mesh_block_get(void)
 {
     static _Atomic int drain_registered;
     if (!atomic_exchange(&drain_registered, 1)) atexit(mesh_pool_drain);
+    pthread_mutex_lock(&mesh_block_pool_lock);
     MeshBlock *b = mesh_block_pool;
-    if (b) { mesh_block_pool = b->next; }
-    else {
+    if (b) mesh_block_pool = b->next;
+    pthread_mutex_unlock(&mesh_block_pool_lock);
+    if (!b) {
         b = (MeshBlock *)malloc(sizeof(MeshBlock));
         if (!b) { fprintf(stderr, "out of memory\n"); exit(1); }
     }
     b->next = NULL;
     return b;
 }
-static void mesh_block_put(MeshBlock *b) { b->next = mesh_block_pool; mesh_block_pool = b; }
+static void mesh_block_put(MeshBlock *b)
+{
+    pthread_mutex_lock(&mesh_block_pool_lock);
+    b->next = mesh_block_pool;
+    mesh_block_pool = b;
+    pthread_mutex_unlock(&mesh_block_pool_lock);
+}
 
 void mesh_init(Mesh *m) { memset(m, 0, sizeof(*m)); }
 void mesh_free(Mesh *m)
@@ -103,8 +126,9 @@ void mesh_normals(Mesh *m)
         Quad *q = mesh_at(m, i);
         V3 u = vsub(q->v[1], q->v[0]), v = vsub(q->v[3], q->v[0]);
         V3 n = vcross(u, v);
-        float l = vlen(n);
-        q->n = l > 1e-9f ? vmul(n, 1.0f / l) : v3(0, 0, 1);
+        float d = vdot(n, n);   /* rsqrt+Newton, not sqrt+div: ~20% measured isolated (docs/FAST_MATH.md).
+                                   Fallback stays +Z here — mesh_normals never adopted vnorm's +Y. */
+        q->n = d > 1e-18f ? vmul(n, wu_rsqrt(d)) : v3(0, 0, 1);
     }
 }
 

@@ -305,5 +305,10 @@ void wu_test_shade_10(void)
         CHECK(worst < 1e-5, "fastmath: vnorm_fast matches vnorm to ~1 ulp -> worst component err %.2e (want < 1e-5)", worst);
         CHECK(bad == 0, "fastmath: vnorm_fast output is unit length -> %d of 65536 off", bad);
         CHECK(z.x == 0.0f && z.y == 1.0f && z.z == 0.0f, "fastmath: vnorm_fast keeps vnorm's zero-vector -> +Y contract");
+        V3 zs = vnorm_safe(v3(0, 0, 0)), zo = vnorm_or(v3(0, 0, 0), v3(0, 0, 1));
+        V3 ns = vnorm_safe(v3(3, 4, 0));
+        CHECK(zs.x == 0.0f && zs.y == 0.0f && zs.z == 0.0f, "fastmath: vnorm_safe zero -> zero vector (sh4zam semantics, the hole stays visible)");
+        CHECK(zo.z == 1.0f && zo.x == 0.0f, "fastmath: vnorm_or zero -> caller alternate");
+        CHECK(ns.x == 0.6f && ns.y == 0.8f && ns.z == 0.0f, "fastmath: vnorm_safe matches vnorm on a real vector -> (%.3f %.3f %.3f)", ns.x, ns.y, ns.z);
     }
 }

@@ -1,6 +1,7 @@
 /* wu_sky implementation — see wu_sky.h for why the gradient and the disc are checked as laws, not as pictures. */
 #define _POSIX_C_SOURCE 200809L
 #include "wu_sky.h"
+#include "wu_fastmath.h"   /* vnorm_safe for the sun direction */
 #include <stdio.h>
 #include <string.h>
 
@@ -189,7 +190,7 @@ int sky_apply(Frame *f, const Cam *cam, const Sky *s, SkyStats *st)
     float sun_len = vlen(s->sun);
     int has_sun = sun_len >= 1e-9f;
     int sun_glow = sun_len > 1e-9f;   /* same length, both comparisons kept exact; computed once, not twice per call */
-    V3 sun_unit = has_sun ? vnorm(s->sun) : v3(0.0f, 0.0f, 0.0f);   /* hoisted: was 2 vnorms per pixel */
+    V3 sun_unit = vnorm_safe(s->sun);   /* zero sun -> zero vector: the hole is visible, not up-lit */
     int y0 = band_y0(f), y1 = band_y1(f), w = f->w;
     long written = 0, covered = 0, disc = 0;
     double lum = 0.0;

@@ -58,4 +58,22 @@ static inline V3 vnorm_fast(V3 a)
     return v3(a.x * r, a.y * r, a.z * r);
 }
 
+/* The other two degenerate contracts, named as SH4ZAM names them (normalize_safe / normalize_or,
+   researched 2026-12-11): safe returns the ZERO vector, or returns the caller's alternate. wubu's
+   vnorm returning +Y for a zero vector is a third semantics that hides a degenerate normal behind
+   an up-lit facet; callers that would rather see the hole (sky sun direction, mesh normals with a
+   +Z alternate) should say so with these names instead of a ternary. Exact sqrt+div path: callers
+   migrating from vnorm ternaries stay byte-identical. */
+static inline V3 vnorm_safe(V3 a)
+{
+    float l = vlen(a);
+    return l > 1e-9f ? vmul(a, 1.0f / l) : v3(0, 0, 0);
+}
+
+static inline V3 vnorm_or(V3 a, V3 alt)
+{
+    float l = vlen(a);
+    return l > 1e-9f ? vmul(a, 1.0f / l) : alt;
+}
+
 #endif /* WU_WU_FASTMATH_H */
