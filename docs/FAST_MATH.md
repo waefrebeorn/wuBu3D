@@ -198,3 +198,15 @@ more than the nine float mults saved on this CPU. Byte diff vs level 1 was small
 only the level-1 b-incremental remains. Lesson recorded: double accumulation is
 for drift control on the two edge functions, not a free substitute for float FMA
 attribute evaluation.
+
+## Round 6 (2026-12-11): raster_tri divss -> wu_rcp — measured flat, reverted
+
+`raster_tri` computed z as `1.0f/iz` while `shade_tri_x` uses `wu_rcp(iz)` —
+an inconsistency worth one A/B. Isolated probe (20M fragments): rcp+Newton was
+SLOWER in the serial z->pw chain (82 vs 69 ms). Real-scene A/B with tilebench
+(min-of-5, interleaved binaries, 540x960 400-node deferred): hashes identical
+(d3ac8781dcbbbfe7 both), mins 29.99 (div) vs 29.83 (rcp) ms — no measurable gain
+inside this box's contention (spikes to 161 ms observed mid-run). Reverted:
+the divss stays, deliberately. Consistency with shade_tri_x is not worth a
+rounding change at zero measured benefit; shade_tri_x's rcp was kept when its
+own A/B shipped that path.

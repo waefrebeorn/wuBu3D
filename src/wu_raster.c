@@ -76,7 +76,7 @@ void shade_tri_x(Frame *f, Cam *cam, V3 wa, V3 wb, V3 wc, V3 nrm, const uint8_t 
             if (w0 >= -eps && w1 >= -eps && w2 >= -eps) {
                 float iz = w0 * iza + w1 * izb + w2 * izc;
                 if (iz > 0.0f) {
-                    float z = wu_rcp(iz);
+                    float z = 1.0f / iz;
                     int i = y * f->w + x;
                     if (z < f->zb[i]) {
                         f->zb[i] = z;
