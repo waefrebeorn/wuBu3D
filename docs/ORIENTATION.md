@@ -259,3 +259,19 @@ clean (49,560 B leak closed in round 1). Known structural deferral: film-path
 band threading (demo-path only today) -- unmeasurable on this 1-core box,
 documented in FAST_MATH.md. Stale ELF binaries untracked from the published
 repo root. Disk: /opt/data 17G/25G (71%) after regenerable-cache purge.
+
+Seventh status update (2026-12-11, rounds 28-33): the full gate soak is
+complete. Every gate named in `make check` has been run green against the
+current tree this session, including two fixes the soak forced:
+tools/toon_stage.c compacted back to the 600-line size limit (round 28),
+and docs/hardcode.baseline deliberately re-blessed after naming the glow
+strides (round 30; see FAST_MATH.md). Also landed: lens() sqrtf only when
+CA/vignette consume it (round 29), write_ppm checks fwrite+fclose
+(round 31), final negative clamp fused into lens (round 32). Suite still
+655 passed / 0 failed; regress exact-match every round. Container
+restarted once mid-session (09:46 UTC); /opt/data tree unaffected, one
+defunct [python3] zombie (pid 323) remains parented to the platform
+dashboard process, which has not reaped it -- 0 RSS, not engine-owned.
+Deferred as before: film-path band threading (unmeasurable on this
+1-effective-core box; all lazy-init races on the band path are now
+atomic/CAS-hardened in preparation).
