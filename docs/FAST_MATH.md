@@ -210,3 +210,14 @@ inside this box's contention (spikes to 161 ms observed mid-run). Reverted:
 the divss stays, deliberately. Consistency with shade_tri_x is not worth a
 rounding change at zero measured benefit; shade_tri_x's rcp was kept when its
 own A/B shipped that path.
+
+## Round 7 (2026-12-11): raster_tri span restriction — measured flat on its judge scene, reverted
+
+Per-row span restriction (tex_tri pattern, eps-scaled widening) added to
+`raster_tri`: tilebench (the designated raster judge scene) mins 29.05 ms
+(baseline) vs 29.48 ms (span) interleaved — no win; axis-aligned box rows are
+mostly covered, so the edge-intersection overhead eats the rejected tests.
+Hash moved (06697356 vs d3ac8781) from reseeding drift, i.e. re-bless cost for
+nothing. Reverted. tex_tri keeps its restriction, where grazing road quads
+proved the win (road phase A/B, round 4). If a grazing-mesh scene ever profiles
+hot in raster_tri, the pattern is in git history with the widening math.
