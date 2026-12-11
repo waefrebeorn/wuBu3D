@@ -329,7 +329,10 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     int walk_px = street_ground(f, cam, s, walk, -12.0f, 12.0f, 7.20f, -1.60f, 0.22f, 14, 7, 2.0f, __LINE__);
     /* PAVING JOINTS. The pavement is one 4 m texture tile stretched over 24 x 3 m, so at 540 px it renders as a single flat
        lavender field with no scale cue at all -- the largest area in the frame and the emptiest. Slab joints every 1.2 m give
-       the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades. */
+       the surface a unit the eye can measure the figures against, which is the same job the window grid does on the facades.
+       These paper-thin strips (and the 24 m platform strip below) keep two_sided=1 DELIBERATELY: measured 2026-12-11,
+       culling them moved 30 strong pixels on twobit 557 along the receding joint lines -- at grazing angles the far
+       side face of a 2 mm box contributes visible slivers past the top face's edge. Every other street box is culled. */
     {
         /* LIGHTER AND THINNER. At 0.20 against a 0.30 pavement the joints were a 1:1.5 step, and the lines that run away
            from the lens converge at grazing angles -- 21 of them in the foreground read as scratches drawn on the ground, not
@@ -357,7 +360,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
                                  one horizontal line in the foreground read as cool tape while the joints around it had
                                  already been made warm. Kerb stone is the pavement's own stone, lighter: 1.22x the walk
                                  tint keeps the warmth and cannot drift from the surface it borders. */
-                              (const float[3]){ walk[0] * 1.22f, walk[1] * 1.22f, walk[2] * 1.22f }, 1);
+                              (const float[3]){ walk[0] * 1.22f, walk[1] * 1.22f, walk[2] * 1.22f }, 0);
     }
     const float pav_y = 0.14f; /* pavement top height: kerb face + ground tiles */
     V3 curb[4] = { v3(-12, 0.00f, -1.60f), v3(12, 0.00f, -1.60f), v3(12, pav_y, -1.60f), v3(-12, pav_y, -1.60f) };
@@ -422,15 +425,15 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     const float stand_z = -0.74f; /* canopy centre plane */
     const float post_y = 1.08f, post_zc = -1.02f; const V3 post_sz = v3(0.07f, 1.98f, 0.07f); /* stand post pair */
     if (g_stand_on) {
-    film_street_box_quads(f, cam, &s->wall_tex, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 1);
+    film_street_box_quads(f, cam, &s->wall_tex, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 0);
     /* THE CANOPY WAS AT 1.24 m. That is chest height on a standing figure, so the yellow stripe hung across the actor's
        face from any camera between it and the subject, and it filled the lens when the derived framing pulled the eye to
        z = -0.04 (inside the canopy's own box). A canopy is a roof: 2.15 m clears a 2.11 m figure with 4 cm to spare, and
        the posts grow to reach it. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.15f, stand_z), v3(1.78f, 0.09f, 0.98f), yellow, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.06f, stand_z), v3(1.62f, 0.12f, 0.86f), white, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, post_y, post_zc), post_sz, steel, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, post_y, post_zc), post_sz, steel, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.15f, stand_z), v3(1.78f, 0.09f, 0.98f), yellow, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(stand_x, 2.06f, stand_z), v3(1.62f, 0.12f, 0.86f), white, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-2.52f, post_y, post_zc), post_sz, steel, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-1.38f, post_y, post_zc), post_sz, steel, 0);
     {
         /* wound so the face turns toward +z. Drawn the other way round, a two-sided quad shows its texture
            MIRRORED — the first cut shipped a stand whose sign read "WNIAM 21" from every camera. */
@@ -443,7 +446,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         const float postc[3]  = { 0.30f, 0.31f, 0.30f };
         const float face[3]   = { 1.0f, 1.0f, 1.0f };
         V3 sp = v3(-1.70f, 2.05f, -4.40f);
-        film_street_box_quads(f, cam, &s->floor_tex, v3(sp.x, 1.02f, sp.z), v3(0.06f, 2.05f, 0.06f), postc, 1);
+        film_street_box_quads(f, cam, &s->floor_tex, v3(sp.x, 1.02f, sp.z), v3(0.06f, 2.05f, 0.06f), postc, 0);
         if (g_signmode == 1 || g_signmode == 2) {
             const float red[3]    = { 0.62f, 0.10f, 0.10f };
             const float yellow[3] = { 0.78f, 0.60f, 0.10f };
@@ -487,24 +490,24 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
 
     /* street furniture. Without it every wide is a person on a white field; with it the sidewalk has depth,
        occlusion and something for the eye to walk along. */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 0.90f, -1.05f), v3(0.42f, 1.05f, 0.38f), (const float[3]){ 0.20f, 0.34f, 0.62f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 1.47f, -1.05f), v3(0.46f, 0.08f, 0.42f), (const float[3]){ 0.14f, 0.24f, 0.46f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 0.90f, -1.05f), v3(0.42f, 1.05f, 0.38f), (const float[3]){ 0.20f, 0.34f, 0.62f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(4.40f, 1.47f, -1.05f), v3(0.46f, 0.08f, 0.42f), (const float[3]){ 0.14f, 0.24f, 0.46f }, 0);
     /* THE BIN, WITH A LID, A BASE AND A CONTACT PATCH. It was one 1.0 x 1.72 x 1.0 box -- taller and wider than a person's
        shoulders at this camera -- and read as a shipping container standing in the lane. The probe named it: albedo 24 38 30
        at world (-5.59, 0.68, -0.90), which is this line and not the lamp-post bin in the dress module, where I had just
        added a lid for nothing. Body 0.86 wide, lid proud of it, dark plinth, shadow on the pavement. */
     const float bin_x = -5.60f, bin_z = -1.15f; /* bin centre (body/lid/plinth/shadow) */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.58f, bin_z), v3(0.40f, 0.78f, 0.40f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 1.40f, bin_z), v3(0.45f, 0.06f, 0.45f), (const float[3]){ 0.12f, 0.21f, 0.16f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.06f, bin_z), v3(0.36f, 0.06f, 0.36f), (const float[3]){ 0.10f, 0.11f, 0.10f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.232f, bin_z), v3(0.62f, 0.004f, 0.62f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.58f, bin_z), v3(0.40f, 0.78f, 0.40f), (const float[3]){ 0.18f, 0.30f, 0.22f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 1.40f, bin_z), v3(0.45f, 0.06f, 0.45f), (const float[3]){ 0.12f, 0.21f, 0.16f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.06f, bin_z), v3(0.36f, 0.06f, 0.36f), (const float[3]){ 0.10f, 0.11f, 0.10f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(bin_x, 0.232f, bin_z), v3(0.62f, 0.004f, 0.62f), (const float[3]){ 0.10f, 0.095f, 0.09f }, 0);
     const float hyd_x = 3.02f, hyd_z = -1.12f; /* hydrant centre (body + cap) */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(hyd_x, 0.42f, hyd_z), v3(0.24f, 0.52f, 0.24f), HY_BODY[g_hy_body], 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(hyd_x, 0.70f, hyd_z), v3(0.30f, 0.08f, 0.30f), HY_CAP[g_hy_cap], 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-4.62f, 0.52f, -1.40f), v3(1.30f, 0.09f, 0.44f), (const float[3]){ 0.50f, 0.34f, 0.22f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(hyd_x, 0.42f, hyd_z), v3(0.24f, 0.52f, 0.24f), HY_BODY[g_hy_body], 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(hyd_x, 0.70f, hyd_z), v3(0.30f, 0.08f, 0.30f), HY_CAP[g_hy_cap], 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-4.62f, 0.52f, -1.40f), v3(1.30f, 0.09f, 0.44f), (const float[3]){ 0.50f, 0.34f, 0.22f }, 0);
     const float bench_y = 0.30f, bench_z = -1.40f; const V3 bench_sz = v3(0.09f, 0.45f, 0.40f); /* bench post pair */
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.10f, bench_y, bench_z), bench_sz, (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
-    film_street_box_quads(f, cam, &s->floor_tex, v3(-4.14f, bench_y, bench_z), bench_sz, (const float[3]){ 0.34f, 0.22f, 0.14f }, 1);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-5.10f, bench_y, bench_z), bench_sz, (const float[3]){ 0.34f, 0.22f, 0.14f }, 0);
+    film_street_box_quads(f, cam, &s->floor_tex, v3(-4.14f, bench_y, bench_z), bench_sz, (const float[3]){ 0.34f, 0.22f, 0.14f }, 0);
 
     /* THE SIDEWALK ITSELF. Citizens were raised to 0.22 to stand on the pavement, but the pavement was only a paint pass --
        no slab, no kerb -- so they read as hovering 22 cm above the road. This is the geometry that makes the step real. */

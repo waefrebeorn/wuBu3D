@@ -242,3 +242,19 @@ need this revisited; street_gate byte-compares street frames as the guard.
 The sibling film_street_box_quads has 68 two_sided=1 call sites — audited as
 the same pattern but NOT flipped blind: per-caller intent (interior-visible
 boxes) needs the street_gate frame set to judge, queued as its own A/B.
+
+## Round 9 (2026-12-11): street box culling, blanket flip bisected
+
+Blanket flip of all 82 two_sided=1 `film_street_box_quads` sites: REJECTED by
+measurement -- twobit 557 changed by 9831 strong px, diff mask at cloud
+undersides and building tops (dress.c: open-bottom boxes seen from below show
+inner far walls; two-sided was load-bearing there). Restored round-8 files
+from the publish clone and verified byte-identical, then flipped narrowly:
+film_street.c (27 rail/bench/fence/lamp/case sites) byte-identical alone;
+film_street_city.c (21) differed by 30 strong px tracing the receding paving
+joints. Bisected: the 2 mm joint strips and the 24 m platform strip keep
+two_sided=1 (commented in-code); the other 18 city sites flipped clean.
+Frame-level gain at 557 is ~0 ms (small props vs the 44 ms road) -- kept
+because the image is byte-identical and the wasted scans are gone per quad;
+the bus-scale win was round 8. dress.c/crowd.c/rail.c/sky.c sites untouched.
+street_gate verdict pending at publish time of this note.
