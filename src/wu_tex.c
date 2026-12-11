@@ -263,7 +263,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
            the pixel covered eight texels and the sampler read one. The rasteriser is the thing that knows the projection,
            so it measures the row's own footprint -- u and v at the row's first and last covered pixel, divided by the span
            -- and asks the sampler to average that many texels. One extra pass of the cheap barycentric test per row. */
-        static int no_filt = -1;
+        static _Atomic int no_filt = -1;   /* atomic: tex_tri runs on band threads; a plain lazy static raced (same-value writes, still a race) */
         /* DEFAULT OFF, because it is not yet a win. Measured on the rail set: the ballast's footprint is up to 25 texels
            per pixel, and a 4-tap box over that span covers 16% of the area -- it costs 15% of frame time and does not
            change the image. Tap-averaging is the wrong answer to a 25-texel footprint; that needs a mip pyramid. The
@@ -273,10 +273,11 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
            with a peak of 10 over 39 pixels, and the frame takes **9% longer** (0.86 s vs 0.78 s, best of two). The ballast
            was the aliasing case and it was already fixed by making the texture low-frequency; the pyramid only pays once
            something in frame actually covers many texels per pixel. WU_TEXFILT=1 turns it on for that comparison. */
-        if (no_filt < 0) { const char *e = getenv("WU_TEXFILT"); no_filt = (e && e[0] == '1') ? 0 : 1; }
+        int no_filt_v = atomic_load_explicit(&no_filt, memory_order_relaxed);
+        if (no_filt_v < 0) { const char *e = getenv("WU_TEXFILT"); no_filt_v = (e && e[0] == '1') ? 0 : 1; atomic_store_explicit(&no_filt, no_filt_v, memory_order_relaxed); }
         int taps_row = 1;
         float fp_row = 1.0f;
-        if (!no_filt) {
+        if (!no_filt_v) {
             int xa = -1, xb = -1;
             for (int x = x0; x <= x1; ++x) {
                 float px = (float)x + 0.5f, py = (float)y + 0.5f;
@@ -351,8 +352,9 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
            5 pairs (~5% of the 49 ms road phase), byte diff mean 1.6/255 levels max 12 over 3512 bytes, dHash
            distance 0/64 on all six regress frames, frame eyeballed intact. Baseline re-blessed for this cause.
            Downstream arithmetic is unchanged. */
-        static int tex_fast = -1;
-        if (tex_fast < 0) { const char *e = getenv("WU_TEXFAST"); tex_fast = !(e && e[0] == '0'); }   /* default on; WU_TEXFAST=0 is the direct-form A/B control */
+        static _Atomic int tex_fast = -1;   /* atomic: see no_filt above */
+        int tex_fast_v = atomic_load_explicit(&tex_fast, memory_order_relaxed);
+        if (tex_fast_v < 0) { const char *e = getenv("WU_TEXFAST"); tex_fast_v = !(e && e[0] == '0'); atomic_store_explicit(&tex_fast, tex_fast_v, memory_order_relaxed); }   /* default on; WU_TEXFAST=0 is the direct-form A/B control */
         double b0d = 0.0, b1d = 0.0, db0d = 0.0, db1d = 0.0;
         {
             double py = (double)y + 0.5, lo = TEX_SPAN_INF, hi = -TEX_SPAN_INF;
@@ -373,7 +375,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (sx0 < x0) sx0 = x0;
             if (sx1 > x1) sx1 = x1;
         }
-        if (tex_fast && sx0 <= sx1) {
+        if (tex_fast_v && sx0 <= sx1) {
             float px = (float)sx0 + 0.5f, py = (float)y + 0.5f;
             b0d = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
             b1d = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
@@ -383,7 +385,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
         for (int x = sx0; x <= sx1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
             float b0, b1;
-            if (tex_fast) {
+            if (tex_fast_v) {
                 b0 = (float)b0d; b1 = (float)b1d; b0d += db0d; b1d += db1d;
             } else {
                 b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
