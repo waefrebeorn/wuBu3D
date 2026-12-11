@@ -283,7 +283,9 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
         for (int x = 0; x < w; ++x) {
             int i = (y * w + x) * POST_CH;
             float dx = (float)x - cx, dy = (float)y - cy;
-            float rn = sqrtf(dx * dx + dy * dy) * inv_r;          /* 0 centre, 1 corner */
+            /* rn feeds only the CA scale and the vignette; when both are off (the film path: pp.ca/pp.vignette
+               stay at their 0 defaults) the per-pixel sqrtf was computed and thrown away -- 921k sqrtss a frame. */
+            float rn = (copy || vignette > 0.0f) ? sqrtf(dx * dx + dy * dy) * inv_r : 0.0f;          /* 0 centre, 1 corner */
             if (copy) {
                 for (int c = 0; c < POST_CH; ++c) {
                     float k = 1.0f + ca * (c == 0 ? 0.0035f : (c == 2 ? -0.0035f : 0.0f)) * (rn * rn);
