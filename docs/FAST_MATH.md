@@ -258,3 +258,18 @@ Frame-level gain at 557 is ~0 ms (small props vs the 44 ms road) -- kept
 because the image is byte-identical and the wasted scans are gone per quad;
 the bus-scale win was round 8. dress.c/crowd.c/rail.c/sky.c sites untouched.
 street_gate verdict pending at publish time of this note.
+
+## Round 10 (2026-12-11): per-row mip view — per-pixel cache scan gone, byte-identical
+
+`tex_sample_mip` (sole caller: tex_tri) ran `mip_build` -- an atomic-load cache
+scan over up to 8 slots -- plus `log2f(footprint)` on EVERY pixel, including all
+level-0 pixels where the scan's only outcome was the plain sample. Footprint is
+a per-row constant in tex_tri (`fp_row`), so the level is row work: new
+`tex_row_view` resolves the level's Tex view once per row; the pixel loop calls
+`tex_sample` directly. `tex_sample_mip` deleted (definition + header decl).
+Same level math/clamps, byte-identical frame 557 (old-vs-new cmp), suite 655/0.
+Interleaved A/B on twobit 557 road phase: new won 3/4 pairs, mins 42.3 vs
+46.4 ms (~9% of the road phase). Also rejected this round, measured in a
+standalone probe: float attribute-incremental (iz/u-z/v-z accumulated in float)
+-- ~4% min-based for 2.9% byte flips in synthetic triangles; round 5's double
+version already lost outright. Attribute accumulation stays rejected.

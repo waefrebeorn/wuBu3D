@@ -188,19 +188,23 @@ static int mip_build(const Tex *t)
     return k;
 }
 
-int tex_sample_mip(const Tex *t, float u, float v, float footprint, float out[3])
+/* Mip level selection is per-ROW work, not per-pixel: tex_tri resolves the level's Tex view once per row
+   (footprint is a row constant) and samples through it. The old tex_sample_mip did a mip-cache scan and a
+   log2f on EVERY pixel -- including every lvl-0 pixel, where the scan's only job was to confirm level 0.
+   Same level math, same sampler, byte-identical; the per-pixel cache scan is gone. */
+static const Tex *tex_row_view(const Tex *t, float footprint, Tex *lv_view)
 {
-    if (!t || !t->px || t->w <= 0 || t->h <= 0) return 0;
+    if (!t || !t->px || footprint <= 1.0f) return t;
     int k = mip_build(t);
-    if (k < 0) return tex_sample(t, u, v, out);
-    float lf = 0.0f;
-    if (footprint > 1.0f) lf = log2f(footprint);
-    int lvl = (int)(lf + 0.5f);
+    if (k < 0) return t;
+    int lvl = (int)(log2f(footprint) + 0.5f);
     if (lvl < 0) lvl = 0;
     if (lvl > g_mipcache[k].n) lvl = g_mipcache[k].n;
-    if (lvl == 0) return tex_sample(t, u, v, out);
-    Tex lv = { g_mipcache[k].px[lvl], g_mipcache[k].lw[lvl], g_mipcache[k].lh[lvl] };
-    return tex_sample(&lv, u, v, out);
+    if (lvl == 0) return t;
+    lv_view->px = g_mipcache[k].px[lvl];
+    lv_view->w = g_mipcache[k].lw[lvl];
+    lv_view->h = g_mipcache[k].lh[lvl];
+    return lv_view;
 }
 
 int tex_sample8(const Tex *t, float u, float v, uint8_t out[3])
@@ -328,6 +332,8 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                     fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row);
             }
         }
+        Tex lv_view;
+        const Tex *sview = tex_row_view(t, fp_row, &lv_view);   /* per-row mip view; per-pixel loop just samples */
         /* PER-ROW SPAN RESTRICTION. The scan below is the triangle's bounding box; for a grazing
            road quad the box is mostly outside the sliver, and every outside pixel paid the full
            barycentric test to be rejected. The row's true x-interval (edge intersections at the
@@ -409,7 +415,7 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (y == 60 && (x % 10) == 0) printf("  x %3d  z %.3f  u %.4f  v %.4f\n", x, (double)z, (double)uu, (double)ev);
 #endif
             float s[3];
-            if (!tex_sample_mip(t, uu, ev, fp_row, s)) return;
+            if (!tex_sample(sview, uu, ev, s)) return;
             if (emit) {
                 for (int k = 0; k < 3; ++k) f->emis[i * TEX_CH + k] += s[k] * tint[k];
                 if (f->emis_z && (f->emis_z[i] == 0.0f || z < f->emis_z[i])) f->emis_z[i] = z;
