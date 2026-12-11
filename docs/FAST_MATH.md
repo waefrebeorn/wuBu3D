@@ -407,3 +407,11 @@ suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.
   are both off (the film path never enables either: pp.ca/pp.vignette stay 0).
   rn now computed only when consumed. Byte-identical; PROFPOST lens
   3.04 -> 2.25 ms on twobit 557.
+- Round 30-32: hardcode_gate baseline deliberately re-blessed (wu_glow strides
+  named GLOW_CH first: 12 -> 9; wu_brdf 12 -> 10 pow5 unroll; wu_shade 27 -> 26
+  once-init restructure; wu_shadow_sample 14 -> 1 round-15 header-inline move;
+  wu_tests_shade_10 131 -> 146 fastmath test literals; toon_stage 75 -> 78 PROF
+  print 1000s). write_ppm now checks fwrite+fclose (was unconditional success).
+  Final negative clamp fused into lens (stream removed, byte-identical).
+  Gate soak: subject/pose/framing/hud/crowd/keyboard/blocking/gait/duck/halo/
+  petrify/planar/brick/shrink/neck/disguise/footprint/audio/capfit/ild all PASS.
