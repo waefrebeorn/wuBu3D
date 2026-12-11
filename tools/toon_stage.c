@@ -306,7 +306,11 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             toon_vis_report(x->f, &x->c, x->RW, x->RH, vid, x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
         double pt2 = x->prof ? wu_now() : 0.0;
 
-        shade_pass(x->f, &x->c); film_exr_stage_export(x->f, k, x->RW, x->RH);
+        double psh0 = x->prof ? wu_now() : 0.0;
+        shade_pass(x->f, &x->c);
+        double psh1 = x->prof ? wu_now() : 0.0;
+        film_exr_stage_export(x->f, k, x->RW, x->RH);
+        double psh2 = x->prof ? wu_now() : 0.0;
         { const char *e = getenv("WU_ALBDBG");
           if (e) {
               int px = 0, py = 0;
@@ -319,6 +323,8 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
               }
           } }
         toon_ink_interior(x->f, (unsigned)fr.frame, (unsigned)fr.shot);
+        if (x->prof) fprintf(stderr, "PROF shade_pass %6.1f  exr %6.1f  ink %6.1f ms\n",
+                             1000*(psh1-psh0), 1000*(psh2-psh1), 1000*(wu_now()-psh2));
         double pt3 = x->prof ? wu_now() : 0.0;
 
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the

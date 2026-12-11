@@ -300,3 +300,13 @@ Non-F16C builds keep the bit-trick path unchanged.
   flatters gathers -- road texels are cache-coherent per scanline, where scalar
   byte loads + prefetcher are already near memory-bound optimum. Revisit only
   with padded texture ownership, which nothing here currently offers.
+
+## Round 13 (2026-12-11): shade_pixel specular invariants hoisted out of the light loop
+
+ndotv, clamped ndv, fresnel(ndv), 1/(4*ndv) and GGX alpha^2 are per-pixel constants that were recomputed for
+every light (dot + rcp + 5-mul fresnel + clamp chain x up to 4 lights), and the point-light falloff
+rcp(1+d2) was computed twice per light when spec is on. All hoisted to once per pixel / once per light
+(`brdf_ggx_alpha2`/`brdf_ggx_d_pre` split, ggx_d refactored to compose them). att=1.0f for directional
+lights is an exact no-op in the product chain, so every product keeps its operand order and values:
+frame 557 BYTE-IDENTICAL, suite 655/0. Wall A/B under box throttle unreadable (288-396 ms both ways;
+mins 235 new vs 289 old) -- shipped on the removed-work proof, not the clock.

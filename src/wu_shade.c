@@ -202,9 +202,19 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
        light (up to eight identical copies per pixel). eye and wp do not change across the loop, so the hoisted
        value is bit-identical per light. Computed only when specular is on. */
     V3 vspec = { 0.0f, 0.0f, 0.0f };
+    /* Specular invariants are per-PIXEL, not per-light: ndotv, the clamped ndv, its fresnel, 1/(4*ndv) and the
+       GGX alpha^2 depend only on nrm/vspec/roughness. The loop below recomputed all five for every light
+       (up to four copies); hoisting them is value-identical arithmetic, paid once. */
+    float spec_ndotv = 0.0f, spec_fr = 0.0f, spec_rcp4 = 0.0f, spec_a2 = 0.0f;
     if (f->spec_gain > 0.0f) {
         V3 vd2 = vsub(cam->eye, wp);
         vspec = vmul(vd2, wu_rsqrt(vdot(vd2, vd2) + SHADE_EPS_SQ));
+        spec_ndotv = vdot(nrm, vspec);
+        {   float ndv = spec_ndotv < 0.12f ? 0.12f : spec_ndotv;
+            spec_fr = brdf_fresnel(ndv, 0.04f);
+            spec_rcp4 = wu_rcp(4.0f * ndv + SHADE_EPS_DEN);
+        }
+        spec_a2 = brdf_ggx_alpha2(f->spec_rough > 0.0f ? f->spec_rough : 0.35f);
     }
     for (int l = 0; l < 8; ++l) {
         float inten = f->lint[l];
@@ -222,7 +232,8 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            and `inten / (1.0f + d2)` are not the same rounding, and folding them into one expression moved the interior
            film's bytes when it should not have. The point-light branch is the original expression, character for
            character. */
-        float k = f->ldir[l] ? ndl * inten : ndl * inten * wu_rcp(1.0f + d2);
+        float att = f->ldir[l] ? 1.0f : wu_rcp(1.0f + d2);   /* point falloff, computed once per light (was twice when spec is on) */
+        float k = ndl * inten * att;
         sr += k * f->lcol[l].x;
         sg += k * f->lcol[l].y;
         sb += k * f->lcol[l].z;
@@ -236,19 +247,14 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
             V3 h = vadd(vmul(d, inv), v);   /* d/|d| IS d*inv: the inv above already holds it; 1.0f/dist was a divss per light per pixel */
             h = vmul(h, wu_rsqrt(vdot(h, h) + SHADE_EPS_SQ));
             float ndoth = vdot(nrm, h);
-            float ndotv = vdot(nrm, v);
-            if (ndoth > 0.0f && ndotv > 0.0f) {
-                float rough = f->spec_rough > 0.0f ? f->spec_rough : 0.35f;
-                float dd = brdf_ggx_d(ndoth, rough);
+            if (ndoth > 0.0f && spec_ndotv > 0.0f) {
+                float dd = brdf_ggx_d_pre(ndoth, spec_a2);
                 /* CLAMP the grazing denominator. brdf_fresnel -> 1 and 1/(4*ndotv) -> infinity as the view grazes a
                    surface, so a ground plane seen down a street returned a specular term thirty times its albedo: the
                    road rendered at the clear colour and every frame read as an empty pale field. A 0.12 floor is the
-                   standard normal-incidence clamp and leaves every non-grazing pixel bit-identical. */
-                float ndv = ndotv < 0.12f ? 0.12f : ndotv;
-                float fr = brdf_fresnel(ndv, 0.04f);
-                float spec = f->ldir[l]
-                    ? dd * fr * wu_rcp(4.0f * ndv + SHADE_EPS_DEN) * inten * f->spec_gain
-                    : dd * fr * wu_rcp(4.0f * ndv + SHADE_EPS_DEN) * inten * wu_rcp(1.0f + d2) * f->spec_gain;
+                   standard normal-incidence clamp and leaves every non-grazing pixel bit-identical. (The clamp now
+                   lives in the hoisted spec_fr/spec_rcp4 above; att=1 for directional lights is an exact no-op.) */
+                float spec = dd * spec_fr * spec_rcp4 * inten * att * f->spec_gain;
                 sr += spec * f->lcol[l].x;
                 sg += spec * f->lcol[l].y;
                 sb += spec * f->lcol[l].z;

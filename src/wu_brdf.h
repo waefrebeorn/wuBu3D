@@ -66,6 +66,8 @@ float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness);
  *   F(cos, f0)  = f0 + (1 - f0) (1 - cos)^5
  */
 float brdf_ggx_d(float ndoth, float roughness);
+float brdf_ggx_alpha2(float roughness);
+float brdf_ggx_d_pre(float ndoth, float a2);
 float brdf_fresnel(float cos_theta, float f0);
 
 #endif /* WU_WU_BRDF_H */
