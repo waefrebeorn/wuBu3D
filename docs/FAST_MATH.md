@@ -387,3 +387,9 @@ suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.
 - Reorganize: five stale ELF binaries (film2, film10, film_lua, toon, why --
   all Makefile targets) were tracked at the published repo root. Untracked
   via the publish path; verified 0 tracked binaries remain.
+- Fused post passes (exposure+saturation+ACES in one stream): built byte-identical, measured 8.54-8.75 ms vs
+  7.54-9.01 ms interleaved (PROFPOST, twobit 557). Separate passes autovectorize; REVERTED. (Round 21 above.)
+- Thread-safety hardening (rounds 23-25): exp_lut_init, ao_table given CAS-claim once-inits (TSan probe clean,
+  all racers identical sinks); tex_tri's no_filt/tex_fast lazy env statics made _Atomic relaxed (they run on
+  band threads). Band pool submit/wait audited: predicate waits, stale-gen workers re-wait, create-failure
+  falls back inline -- sound. Shade op counters remain plain increments, gated to audit runs; diagnostics only.
