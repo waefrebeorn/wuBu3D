@@ -104,9 +104,10 @@ int write_ppm(const char *path, Frame *f)
     FILE *fp = fopen(path, "wb");
     if (!fp) return -1;
     fprintf(fp, "P6\n%d %d\n255\n", f->w, f->h);
-    fwrite(f->rgb, 1, (size_t)f->w * f->h * RENDER_CH, fp);
-    fclose(fp);
-    return 0;
+    const size_t want = (size_t)f->w * f->h * RENDER_CH;
+    const size_t got = fwrite(f->rgb, 1, want, fp);
+    const int crc = fclose(fp);
+    return (got == want && crc == 0) ? 0 : -1;   /* a short write used to report success: the dump looked fine and the error surfaced nowhere */
 }
 
 /* one full frame of a scene through either pipeline */
