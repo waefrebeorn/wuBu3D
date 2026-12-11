@@ -221,3 +221,24 @@ Hash moved (06697356 vs d3ac8781) from reseeding drift, i.e. re-bless cost for
 nothing. Reverted. tex_tri keeps its restriction, where grazing road quads
 proved the win (road phase A/B, round 4). If a grazing-mesh scene ever profiles
 hot in raster_tri, the pattern is in git history with the widening math.
+
+## Round 8 (2026-12-11): prop boxes backface-culled — byte-identical, bus chunk -25%
+
+Profile subdivision (PROFCITY labels added in film_street_city.c: x-ing+sign,
+bus) showed the old 16.6 ms "pre-crowd" phase is the bus chunk (0.08 ms in
+bus-absent shots). Root cause in tools/film_street_box.c: `film_prop_box_quads`
+drew all five faces with two_sided=1, so every prop box rasterized its far
+faces over the same pixels the near faces cover — full tex_tri scan, depth
+rejected after the fact. For a convex opaque box viewed from outside a far
+face can never win the z-test (standard result; lisyarus tiny-rasterizer pt.6,
+datoviz depth-and-culling: culling a closed solid "can only ever save work,
+never change the picture, whenever a z-test is present").
+
+Change: two_sided 1 -> 0 in film_prop_box_quads only (the unlit flat prop
+path: bus, stand, hydrant-class boxes). Measured on twobit 557 interleaved:
+bus chunk 15.5 -> 11.4-12.6 ms; rendered frame BYTE-IDENTICAL old-vs-new.
+Caveat recorded in-code: a shot placing the camera inside a prop box would
+need this revisited; street_gate byte-compares street frames as the guard.
+The sibling film_street_box_quads has 68 two_sided=1 call sites — audited as
+the same pattern but NOT flipped blind: per-caller intent (interior-visible
+boxes) needs the street_gate frame set to judge, queued as its own A/B.

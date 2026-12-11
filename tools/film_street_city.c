@@ -393,6 +393,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* the crossing and its beacons live in film_street_props.c (item 22); the stripes are drawn here,
        after the centre line, exactly where they were inline */
     if (!getenv("WU_NO_CROSS")) film_street_crossing(f, cam, s, g_crosswalk, g_beacon);
+    prof_city("x-ing+sign");   /* PROF subdivision: crossing + sign/post/lamps */
 
     /* the sign on its post: the set's title card */
     const float post_z = -2.10f; /* sign-post plane */
@@ -460,6 +461,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     /* the school bus, in film_street_props.c since item 22: the film can repaint it, and a body that
        is the subject of its own film is a prop, not architecture */
     if (getenv("WU_NO_BUS") == NULL) film_street_bus(f, cam, s, g_bus, g_bus_x, g_bus_z);
+    prof_city("bus");   /* PROF subdivision: bus + stand/sign boxes since x-ing */
 
     /* manhole covers (film 5): a dark disc for the open hole, then the cover on top of it */
     if (g_cover_on) {

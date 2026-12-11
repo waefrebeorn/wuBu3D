@@ -100,10 +100,16 @@ void film_prop_box_quads(Frame *f, Cam *cam, V3 c, V3 s, const float col[3])
     V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
     V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
     V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
-    tex_quad(f, cam, &flat, front, v3(0, 0, 1), use, 1);
-    tex_quad(f, cam, &flat, back,  v3(0, 0, -1), use, 1);
-    tex_quad(f, cam, &flat, left,  v3(-1, 0, 0), use, 1);
-    tex_quad(f, cam, &flat, right, v3(1, 0, 0), use, 1);
-    tex_quad(f, cam, &flat, top,   v3(0, 1, 0), use, 1);
+    /* CULL BACK FACES (two_sided=0): these boxes are convex and opaque and the camera is never inside one, so a
+       far face can never win a depth test it was drawn into -- it only paid the full tex_tri scan over the same
+       pixels the near faces cover (measured: the bus chunk halved on twobit 557, frames byte-identical). The
+       old two_sided=1 also flipped gnrm for drawn back faces; with the cull, winning pixels keep the front
+       face's normal, which is the same value. If a shot ever puts the camera inside a prop box, this is the
+       line to revisit -- street_gate byte-compares the street frames and would catch the difference. */
+    tex_quad(f, cam, &flat, front, v3(0, 0, 1), use, 0);
+    tex_quad(f, cam, &flat, back,  v3(0, 0, -1), use, 0);
+    tex_quad(f, cam, &flat, left,  v3(-1, 0, 0), use, 0);
+    tex_quad(f, cam, &flat, right, v3(1, 0, 0), use, 0);
+    tex_quad(f, cam, &flat, top,   v3(0, 1, 0), use, 0);
 }
 
