@@ -66,12 +66,25 @@ int g_exp_lut_ready;
 
 /* noinline + cold: this runs once per process, and inlined into shade_pixel it put a 257-iteration expf loop
    inside the shader's hot body (the disassembly of the shipped build showed a PLT call to expf inside shade_pixel,
-   reachable only from that cold path). The hot path should hold a load, a test and — once — a call to elsewhere. */
+   reachable only from that cold path). The hot path should hold a load, a test and — once — a call to elsewhere.
+   Thread-safe once-init (2026-12-11): racer threads claim the build with a CAS; losers spin until the winner's
+   release-store publishes the finished table. Before this, two band threads first-touching fog together could
+   read a half-written table (render_scene_mt warmed it pre-spawn, which made the demo path safe by luck of
+   call order, not by construction). */
 __attribute__((noinline, cold)) void exp_lut_init(void)
 {
+    static _Atomic int building;   /* 0 uninit, 1 building, 2 built */
     if (g_exp_lut_ready) return;
-    for (int i = 0; i <= SHADE_EXP_N; ++i) g_exp_lut[i] = expf(-(float)i / SHADE_EXP_SCALE);
-    g_exp_lut_ready = 1;
+    int expected = 0;
+    if (atomic_compare_exchange_strong_explicit(&building, &expected, 1,
+                                                memory_order_acq_rel, memory_order_acquire)) {
+        for (int i = 0; i <= SHADE_EXP_N; ++i) g_exp_lut[i] = expf(-(float)i / SHADE_EXP_SCALE);
+        atomic_store_explicit(&building, 2, memory_order_release);
+        g_exp_lut_ready = 1;
+        return;
+    }
+    if (expected == 2) return;   /* a finished build beat us to it */
+    while (atomic_load_explicit(&building, memory_order_acquire) == 1) { /* the winner fills 257 entries; spin */ }
 }
 
 /* The lookup with the table known built. Item 12: a fogged pixel needs this arithmetic, not the question
