@@ -233,8 +233,9 @@ static int band_pool_submit(BandJob *jobs, int njobs)
 
 void render_scene_mt(Frame *f, Cam *cam, Scene *s, int nthreads, int shade)
 {
-    /* the fog table's lazy init is not thread-safe by itself: two workers could interleave a write with
-       a read of the same 257 floats. Warm it once, here, before any thread exists. */
+    /* Warm the fog table before any thread exists. exp_lut_init is a thread-safe CAS once-init since the
+       2026-12-11 audit, so this is belt-and-braces: it also keeps the 257-entry expf build off every
+       worker's first band. */
     exp_lut_init();
     if (nthreads < 1) nthreads = 1;
     if (nthreads > 64) nthreads = 64;
