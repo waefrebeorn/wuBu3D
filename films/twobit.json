@@ -378,7 +378,7 @@
           "b": {
             "x": 2.35,
             "z": 2.66,
-            "yaw": -10.0,
+            "yaw": -101.0,
             "pose": 6
           },
           "key": [
@@ -404,7 +404,7 @@
           "talker": 1,
           "expo": 0.48,
           "mix": -2,
-          "frame": "head",
+          "frame": "ots",
           "headfill": 0.32
         },
         {
@@ -417,14 +417,14 @@
             0.0,
             2.2
           ],
-          "yaw": 50.0,
+          "yaw": 79.0,
           "cue": "ROAD",
           "why": "him still",
           "chalk": 0,
           "b": {
             "x": 2.35,
             "z": 2.66,
-            "yaw": 20.0,
+            "yaw": -60.0,
             "pose": 6
           },
           "key": [
@@ -450,7 +450,7 @@
           "talker": 1,
           "expo": 0.48,
           "mix": -6,
-          "frame": "head",
+          "frame": "ots",
           "head_b": 1,
           "headfill": 0.34
         },
