@@ -366,3 +366,11 @@ shot then vanishes from the film silently at the descriptor level and later
 shots shift against the cut authority. All seven now use the file's own
 checked pattern (loud printf). Behaviour when adds succeed is unchanged:
 frame 557 byte-identical, suite 655/0, det_gate PASS.
+
+## Round 19 (2026-12-11): glow_add per-pixel restructure
+
+The emissive composite looped per float (n = w*h*3) and re-derived the pixel
+index with a divide per float, re-reading emis_z/zb three times per pixel for
+one occlusion test. Now per-pixel: test once, then the three channel adds in
+the same order (counters still count floats). Byte-identical frame 557,
+suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.

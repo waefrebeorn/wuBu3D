@@ -115,17 +115,25 @@ int glow_add(const Frame *f, float *linear, int n)
 {
     if (!f || !f->emis || !linear) return 0;      /* no buffer means this step does not exist, byte for byte */
     int touched = 0, skipped = 0;
-    for (int i = 0; i < n; ++i) {
+    /* Per-PIXEL loop (was per-float with pi = i/3): the occlusion test reads emis_z[pi]/zb[pi] once per pixel
+       instead of three times, and no divide remains. Adds and zeroing are per channel in the same order, so the
+       composited buffer is byte-identical; touched/skipped still count floats. */
+    int npix = n / 3;
+    for (int pi = 0; pi < npix; ++pi) {
         /* RE-TEST AGAINST THE FINISHED DEPTH BUFFER. The set is drawn before the cast, so a glow drawn behind an actor had
            already passed its depth test before the actor existed and was then composited over him -- a sign's lettering
            across a character's chest. Anything now nearer than the emitter kills the glow at that pixel. */
-        /* i COUNTS FLOATS, NOT PIXELS -- glow_add is called with n = w*h*3. Indexing the depth buffer with it read three
-           times past the end of emis_z and the occlusion test was noise; the flat buffer is indexed at i/3. */
-        const int pi = i / 3;
-        if (f->emis_z && f->emis_z[pi] != 0.0f && f->emis_z[pi] > f->zb[pi] + 1e-3f) { f->emis[i] = 0.0f; skipped++; continue; }
-        if (f->emis[i] != 0.0f) {
-            linear[i] += f->emis[i];
-            touched++;
+        if (f->emis_z && f->emis_z[pi] != 0.0f && f->emis_z[pi] > f->zb[pi] + 1e-3f) {
+            f->emis[pi * 3] = 0.0f; f->emis[pi * 3 + 1] = 0.0f; f->emis[pi * 3 + 2] = 0.0f;
+            skipped += 3;
+            continue;
+        }
+        for (int c = 0; c < 3; ++c) {
+            int i = pi * 3 + c;
+            if (f->emis[i] != 0.0f) {
+                linear[i] += f->emis[i];
+                touched++;
+            }
         }
     }
     if (getenv("WU_GLOW_DBG")) printf("glow: added %d px, occluded %d px, emis_z %s\n", touched / 3, skipped, f->emis_z ? "on" : "NULL");
