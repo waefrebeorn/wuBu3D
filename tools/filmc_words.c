@@ -402,10 +402,10 @@ Film *film_load(const char *path)
                 q->fov = (float)j_num(sp, "fov", 40.0);
                 q->orbit = (float)j_num(sp, "orbit", 0.0);
                 { const char *fr = j_str(sp, "frame", "");
-                  q->head_frame = (fr && !strcmp(fr, "head")) ? 1 : 0; }
+                  q->head_frame = (fr && !strcmp(fr, "head")) ? 1 : (fr && !strcmp(fr, "ots")) ? 2 : 0;   /* 2 = over-the-shoulder: eye behind the OTHER actor (toon_ots_eye) */ }
                 q->head_fill = (float)j_num(sp, "headfill", j_num(sp, "fill", 0.75));   /* "fill" is also the light array's key: headfill is unambiguous */
                 q->head_b = (int)j_num(sp, "head_b", 0);
-                if (q->head_b) q->head_frame = 1;   /* naming B's head IS asking for the head solve */
+                if (q->head_b && !q->head_frame) q->head_frame = 1;   /* naming B's head IS asking for the head solve (an authored "ots" already named its subject) */
                 q->bump = j_str(sp, "bump", NULL);
                 q->bump_t0 = (float)j_num(sp, "bump_t0", 0.0);
                 q->bump_dur = (float)j_num(sp, "bump_dur", 0.0);

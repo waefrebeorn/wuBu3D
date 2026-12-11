@@ -310,7 +310,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             fprintf(stderr, "shot %d ayaw %.2f rad (%.0f deg) az %.2f cam z %.2f  facing %s\n", (int)fr.shot,
                     (double)sh->ayaw, (double)(sh->ayaw * 57.2958f), (double)sh->az, (double)x->c.eye.z,
                     cosf(sh->ayaw) > 0 ? "AWAY from camera" : "TOWARD camera");
-
         FilmShot drawn_shot = *fs;
         film_set_lamp(sh->lamp);
         /* THE LAMP IN THE WOODS. `lamp` above is the rail signal's three lenses and does nothing on this set, which is
@@ -474,7 +473,11 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            stand's back-off, and finally the size ladder's re-aim at 0.30-0.65 of frame -- which, on a close-up, aims at
            the chin and hands back a body shot. This is the same solve as the one in the shot prologue, applied after the
            last cam_make in the frame's path, which is the only place an override survives. */
-        if (sh->head_frame) {
+        if (sh->head_frame == 2) { float oeye[3], olk[3];
+            toon_ots_eye(x->pa, x->pb, sh->ayaw, sh->byaw, sh->head_b, oeye, olk);
+            x->c = cam_make(v3(oeye[0], oeye[1], oeye[2]), v3(olk[0], olk[1], olk[2]), sh->fov, x->RW, x->RH);
+            if (getenv("WU_HEADDBG2")) fprintf(stderr, "otsdbg eye (%.2f,%.2f,%.2f) look (%.2f,%.2f,%.2f)\n", (double)oeye[0], (double)oeye[1], (double)oeye[2], (double)olk[0], (double)olk[1], (double)olk[2]);
+        } else if (sh->head_frame) {
             const float skull = 0.52f;   /* head BLOCK incl. hair ~0.52m; 0.40 cropped hair at portrait widths at any fill */
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.55f;
             if (getenv("WU_HEAD_FILL")) fill = (float)atof(getenv("WU_HEAD_FILL"));
@@ -512,7 +515,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
         frame_clear(x->f, 34, 38, 46);
         glow_clear(x->f);
         toon_sky_paint_night(x->f, t, sh->night);   /* night is a mode of the sky, not an absence of one */
-
         FilmLightReq lr;
         lr.set = sh->set; lr.night = sh->night;
         lr.strength = film_world_light_strength(sh->set, sh->night, sh->light_strength);
@@ -548,7 +550,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
         rig_apply(x->rig, x->f);
         film_light_after(x->f, &x->c, sh->set, sh->night);
         if (profL) fprintf(stderr, "PROF clear+sky+light %6.1f ms\n", 1000*(wu_now()-pl0));
-
         /* The character is NOT put in the shadow map: he is inside his own map at 512-1024 texels, and the blocky
            self-shadow crawling over his face is the "all of the shadows look weird" complaint. NULL means cast none,
            receive none; a flat-lit figure with a clean contact shadow reads better in this style. */
@@ -558,7 +559,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
         grasp_clear();   /* the registry is per-frame: the set rebuilt below re-registers its graspables */
         film_build_set(x->f, &x->c, &drawn_shot, x->sets, fr.local, sh->dur, x->glow_gain, NULL, x->pa, sh->night);
         x->pt1 = x->prof ? wu_now() : 0.0;
-
         /* THE LENS CAN BE INSIDE THE SET AND NOTHING SAYS SO. themark's mark insert (look target -2.43,1.6,-2.86 at size
            0.9) put the eye inside a canopy and rendered a frame of pure neon green with a brown slab across it -- a broken
            shot that no test caught, because every gate looks at luma and geometry counts, not at where the eye ended up.
@@ -590,7 +590,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                   fprintf(stderr, "toon: shot %d LENS INSIDE GEOMETRY -- nearest surface %.3f m at (%d,%d); this frame is "
                                   "not the shot the document describes\n", fr.shot, (double)best, bu, bv);
           } }
-
         int talker = sh->talker; { const char *ft = getenv("WU_FORCE_TALKER"); if (ft) talker = atoi(ft); }
         x->envA = (talker == 1) ? x->env : 0.0f; x->envB = (talker == 2) ? x->env : 0.0f;
         { float al1 = 0.0f; const char *cap1 = film_caption_at(x->fl, t + 0.133f, &al1);

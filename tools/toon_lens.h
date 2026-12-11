@@ -262,4 +262,29 @@ static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx,
     }
 }
 
+/* OVER-THE-SHOULDER EYE (frame:'ots', head_frame==2; head_b names the SUBJECT, the other actor is the
+   foreground). The head solve's camera stands FRONT-of-subject, so a partner placed between lens and subject
+   is seen edge-on from his back-quarter: three tuned marks (twobit, measured) all rendered a fragmented
+   head-lobe/neck-strip/shoulder-lobe with the subject's shoulder wedged in the notch. The OTS camera must
+   sit BEHIND the foreground partner, on his facing axis stepped back and to one side, aimed past him at the
+   subject's head centre. back/side defaults put the foreground ~14% of width at the head, ~33% at the
+   shoulder (research: 20-33% occupancy, subject face protected); WU_OTS_BACK/WU_OTS_SIDE probe them. */
+static inline void toon_ots_eye(V3 pa, V3 pb, float ayaw, float byaw, int head_b, float eye[3], float look[3])
+{
+    V3 sp = head_b ? pb : pa, fp = head_b ? pa : pb;
+    float syaw = head_b ? byaw : ayaw, fyaw = head_b ? ayaw : byaw;
+    float hy = getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f;
+    float shy = (sp.y > 0.05f ? sp.y : 0.0f) + hy, fhy = (fp.y > 0.05f ? fp.y : 0.0f) + hy;
+    float fx = sinf(fyaw), fz = cosf(fyaw);            /* foreground forward (toward subject side) */
+    float rx = fz, rz = -fx;                           /* his right */
+    float back = getenv("WU_OTS_BACK") ? (float)atof(getenv("WU_OTS_BACK")) : 0.70f;
+    float side = getenv("WU_OTS_SIDE") ? (float)atof(getenv("WU_OTS_SIDE")) : 0.38f;   /* 0.45 left the shoulder disconnected, 0.36 connected but head ~38% wide (both frame-verified) */
+    eye[0] = fp.x - fx * back + rx * side;
+    eye[1] = fhy + 0.04f;
+    eye[2] = fp.z - fz * back + rz * side;
+    look[0] = sp.x + sinf(syaw) * 0.03f;
+    look[1] = shy;
+    look[2] = sp.z + cosf(syaw) * 0.03f;
+}
+
 #endif /* TOON_LENS_H */

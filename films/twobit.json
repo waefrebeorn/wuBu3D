@@ -175,7 +175,7 @@
             0.0,
             2.2
           ],
-          "yaw": 20.0,
+          "yaw": 77.0,
           "cue": "LATE",
           "why": "me talking",
           "chalk": 0,
@@ -221,7 +221,7 @@
             0.0,
             2.2
           ],
-          "yaw": 20.0,
+          "yaw": 77.0,
           "cue": "WAIT",
           "why": "him listening",
           "chalk": 0,
@@ -254,7 +254,7 @@
           "talker": 1,
           "expo": 0.48,
           "mix": -6,
-          "frame": "head",
+          "frame": "ots",
           "head_b": 1,
           "headfill": 0.34
         }
