@@ -58,6 +58,8 @@ list so the next pass starts from evidence, not memory.
 | 5 | authored motive "him listening" played wide | converted to MCU single on B (`head_b:1`, headfill 0.55), f225 verified |
 
 | 15 | right man sliced at frame edge in the approved regress frames (size 0.5, pair 2.3 m apart) | size 0.5→0.32; frame 558 verified both men fully inside with margin |
+| — (sound, gaps) | inter-beat silences ran 0.06-2.14s (5.4s of 23.1s = dead air; one 2.14s mid-film hole) | every inter-beat gap normalized to 0.20s (sample-exact cut/insert at word boundaries, words retimed); runtime 23.12s->19.57s; regress re-blessed (frames eyeballed intact, bump re-verified at f700). Lane spec: short breaths between lines, pace over dead air |
+
 | — (sound) | narration at 1.0x with zero inter-word gaps | voice sped 1.12x (atempo, pitch preserved), words/seconds rescaled; total 25.90s→23.12s. Lane spec (VOICE_SPEC in the rblx skill): ~1.1x pace, short gaps. Regress baseline re-blessed for this + shot 15 (dHash 3-4/64 pre-bless, frames eyeballed) |
 
 | 17 | departure played at the same eye level as everything else | high angle (`eye_y` 3.4): f645 clearly looking down, tops of heads visible, both men in frame. Shot 2 low-angle (`eye_y` 0.45) was REVERTED: at wide stand-off the pitch change doesn't read (trap: eye_y effect scales as 1/distance) |
