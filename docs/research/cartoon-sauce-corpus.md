@@ -1,0 +1,53 @@
+# Cartoon sauce corpus — every link sent, categorized (2026-12-11)
+
+Harvest: all `messages` in the session store (`/opt/data/state.db`), user role, URL regex.
+2,057 raw → 1,928 cleaned distinct (token/API junk removed). Distinct X posts 236, GitHub
+repos 178, web references ~1,191. Cross-reference vs `docs/GAPS.md` (133 post ids filed):
+**97 posts were never filed. 52 of them now return 404** (deleted; mostly @stellan628605 —
+that account's lane corpus is unrecoverable except where GAPS.md already recorded it).
+42 fetched live via `api.fxtwitter.com`; only 4 carry video. This doc is the index; the
+directing rules extracted from it now live in the `animated-short-film` skill reference
+`references/lane-corpus-2026-12-11.md` (coverage grammar, acting constants, contact QA).
+
+## Why this exists
+
+"Filing" a reference (GAPS.md intake) was treated as learning it. It was not: the filed
+films were never converted into directing rules, so twobit shipped as 18 shots of one
+eye-level wide two-shot with actors sliced at the frame edges on shots 4, 5, 13 and 14 —
+defects every visibility gate passed because the predicates test centre lines, not body
+width. The fix is twofold: rules in the skills (done), and this corpus kept as the source
+list so the next pass starts from evidence, not memory.
+
+## Perceived this pass
+
+- **kurari234** (missed filing; 576x1024, 58.7s vertical): coverage variety is the craft —
+  establishing wide, eye-level MCU, overhead dinner table, low sword-raise, OTS pair,
+  stool-prop insert, aftermath. Hero face static throughout; blocking (alone/followed/
+  back-turned/separated/over fallen props) carries all emotion. Nouns pictured literally
+  (dinner→table, STOP→sign, award→ribbons). Captions placed on subjects.
+- **NodeAILive cloth skirt / mcnabbd cloth compression demos**: solver tech refs, not directing.
+- **@rblxanimates production skill** (GitHub `Harishisonline/rblx-animates-skill`, fetched
+  whole): ACTING pose-hit constants, CLEAN_ANIMATION contact QA (FLOAT 0.15u / NOTOUCH
+  0.35u / EYELINE 35°), craftee cut sequence, LOOK/ENDING/VIRAL references. Our skills now
+  carry these numbers with attribution in-file.
+
+## Fetched pages that changed skill text
+
+- canmom.art/animation/smears — smear doctrine (brief distortion along motion; blur = exposure).
+- learn.toonboom.com squash-and-stretch — volume conservation (already in skill, confirmed).
+- bloxdevguides In-This-Town guide — premise test (≤10 words / one shot / ≥5 gags), comment hook.
+- bloxdevguides narrator-voice — 1.1x speed, 0.15s line gaps, locked voice per character.
+- fiveable blocking + camera-movement notes — height-as-meaning corroboration.
+
+## Twobit fixes shipped with this pass (all frame-verified by eye)
+
+| shot | defect | fix |
+|---|---|---|
+| 4 | both leads sliced at edges | size 0.44→0.32 |
+| 5 | outer shoulders/arms sliced | size 0.40→0.32 |
+| 13 | both faces sliced (head-turn beat) | size 1.30→0.85→0.68→0.58 |
+| 14 | nearer man sliced (bus beat) | size 0.92→0.58, b.x 2.27→1.95 (separation was the lever; `pan` is not a filmc key — silently dropped) |
+
+Next build order (lane order, not yet done): shot 13 as single MCU on the turning man
+(head_b device) instead of a pulled-back two-shot; OTS dirty single for the boarding beat;
+prop insert for "He stayed"; additive idle on both men; pose-hit the head turn on the word.
