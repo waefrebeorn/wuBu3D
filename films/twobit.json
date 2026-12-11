@@ -256,7 +256,7 @@
           "mix": -6,
           "frame": "head",
           "head_b": 1,
-          "headfill": 0.4
+          "headfill": 0.34
         }
       ]
     },
@@ -353,7 +353,7 @@
           "mix": 0,
           "frame": "head",
           "head_b": 1,
-          "headfill": 0.4
+          "headfill": 0.34
         }
       ]
     },
@@ -452,7 +452,7 @@
           "mix": -6,
           "frame": "head",
           "head_b": 1,
-          "headfill": 0.4
+          "headfill": 0.34
         },
         {
           "dur": 0.252,
@@ -663,7 +663,7 @@
           "mix": -10,
           "frame": "head",
           "head_b": 1,
-          "headfill": 0.4
+          "headfill": 0.34
         }
       ]
     },
@@ -836,7 +836,7 @@
           "mix": -3,
           "frame": "head",
           "head_b": 1,
-          "headfill": 0.4
+          "headfill": 0.34
         },
         {
           "dur": 0.762,

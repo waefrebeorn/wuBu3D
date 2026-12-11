@@ -479,7 +479,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            the chin and hands back a body shot. This is the same solve as the one in the shot prologue, applied after the
            last cam_make in the frame's path, which is the only place an override survives. */
         if (sh->head_frame) {
-            const float skull = 0.40f;
+            const float skull = 0.52f;   /* head BLOCK incl. hair ~0.52m; 0.40 cropped hair at portrait widths at any fill */
             float fill = (sh->head_fill > 0.25f && sh->head_fill < 1.10f) ? sh->head_fill : 0.55f;
             if (getenv("WU_HEAD_FILL")) fill = (float)atof(getenv("WU_HEAD_FILL"));
             float d = skull / (2.0f * tanf(sh->fov * 3.14159265f / CAM_FULL_DEG) * fill);
@@ -488,7 +488,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             V3 hp = sh->head_b ? x->pb : x->pa; float hyaw = sh->head_b ? sh->byaw : sh->ayaw;
             float hy = (hp.y > 0.05f ? hp.y : 0.0f) + (getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f);
             float fx = sinf(hyaw), fz2 = cosf(hyaw);
-            look[0] = hp.x + fx * 0.16f; look[1] = hy; look[2] = hp.z + fz2 * 0.16f;
+            look[0] = hp.x + fx * 0.03f; look[1] = hy; look[2] = hp.z + fz2 * 0.03f;   /* aim at the head CENTRE: 0.16 put the aim point half a portrait half-frame off-axis, cropping the hair on one side at any fill */
             /* STAND IN FRONT OF HIM. yaw 0 faces the lens, so the actor's own forward is (sin, cos) AWAY from the
                camera -- placing the lens there frames the back of his head, which is exactly what frame 430 showed once
                the emit/struct bug stopped overriding this path. Negated, with the 20-degree three-quarter kept. */
