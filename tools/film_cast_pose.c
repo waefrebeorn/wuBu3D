@@ -111,19 +111,53 @@ int cast_pose_at(FilmCast *c, int id, float t)
     return moved;
 }
 
+/* Asymmetric breathing (researched: inhale quicker than exhale, with a hold and a pause -- a symmetric sine
+   reads mechanical, and two actors breathing in SIN is worse: synchronised motion catches the eye faster than
+   subtle motion). Cycle 3.4 s (about 18 breaths/min, relaxed-alert). Phase is per-cast and DETERMINISTIC --
+   derived from the cast's own scale and rest centroid, never from a pointer or the clock, so two renders of one
+   binary in two processes breathe identically (det_gate) while A and B never breathe in unison. */
+float cast_breath_phase(const FilmCast *c)
+{
+    if (!c || !c->sk.n) return 0.0f;
+    float mn = c->rest[0].x, mx = c->rest[0].x;
+    for (int i = 1; i < c->sk.n; ++i) { if (c->rest[i].x < mn) mn = c->rest[i].x; if (c->rest[i].x > mx) mx = c->rest[i].x; }
+    float ph = c->scale * 7.31f + (mn + mx) * 0.5f * 0.37f;
+    return ph - floorf(ph);
+}
+
+float cast_breath01(const FilmCast *c, float t)
+{
+    float p = t / 3.4f + cast_breath_phase(c);
+    p -= floorf(p);
+    float s;
+    if (p < 0.22f) { float u = p / 0.22f; s = u * u * (3.0f - 2.0f * u); }                        /* inhale, quick */
+    else if (p < 0.35f) s = 1.0f;                                                                 /* hold */
+    else if (p < 0.70f) { float u = (p - 0.35f) / 0.35f; s = 1.0f - u * u * (3.0f - 2.0f * u); }   /* exhale, slow */
+    else s = 0.0f;                                                                                /* pause */
+    return s;
+}
+
 int cast_pose_idle(FilmCast *c, float t)
 {
     if (!c) return 0;
     int moved = 0;
     for (int i = 0; i < c->sk.n; ++i) { c->rot[i] = 0.0f; c->pit[i] = 0.0f; }
     /* Arms swing: the joints at arm height, alternating. Names come from the autotrigger where it has them. */
+    float ph = cast_breath_phase(c);
     for (int i = 0; i < c->sk.n; ++i) {
         if (c->sk.j[i].parent < 0) continue;
         if (c->rest[i].y > 0.9f * c->scale && c->rest[i].y < 1.4f * c->scale &&
             fabsf(c->rest[i].x) > 0.3f * c->scale) {
-            c->rot[i] = 0.25f * sinf(t * 2.2f + (c->rest[i].x > 0 ? 3.14159f : 0.0f));
+            c->rot[i] = 0.25f * sinf((t + ph * 2.86f) * 2.2f + (c->rest[i].x > 0 ? 3.14159f : 0.0f));
             moved++;
         }
+    }
+    /* Breathing rides the high joints (neck/head): a few degrees of pitch on the asymmetric breath curve,
+       additive on top of whatever the pose does with the head -- never replacing the pose's own head angle. */
+    {
+        float br = (cast_breath01(c, t) - 0.38f) * 0.05f;
+        for (int i = 0; i < c->sk.n; ++i)
+            if (c->rest[i].y > 1.5f * c->scale) c->pit[i] += br;
     }
     cast_apply_pose(c);
     return moved;

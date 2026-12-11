@@ -51,6 +51,8 @@ void cast_set_squash(FilmCast *c, float sy, float sxz);
 
 /* Idle pose at time t: arms swing about the shoulder, head turns slightly. Returns the number of joints moved. */
 int  cast_pose_idle(FilmCast *c, float t);
+float cast_breath_phase(const FilmCast *c);   /* per-cast breath phase 0..1 (deterministic) */
+float cast_breath01(const FilmCast *c, float t);       /* asymmetric breathing cycle, 0..1 */
 
 /* A HELD POSE, for the second person in a two-hander: no clip, no clock, the same body every frame of the shot.
    1 arms crossed, 2 hands in pockets, 3 turned away (shoulders and head), 4 a phone held up in both hands.

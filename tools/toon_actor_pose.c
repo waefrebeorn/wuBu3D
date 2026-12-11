@@ -100,9 +100,10 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     a->arm_yaw_l = a->arm_yaw_r = 0.0f;
     a->gait_drop = 0.0f;
     a->gait_on = 0;
-    float sway = sinf(t * 1.7f) * motion;   /* the body moves at the same dial as the lens */
-    float sway2 = sinf(t * 2.3f + 0.7f) * motion;
-    float breathe = 0.018f * sinf(t * 1.1f);
+    float tt = t + cast_breath_phase(a->c) * 3.4f;   /* per-cast phase: A and B never sway/breathe in unison */
+    float sway = sinf(tt * 1.7f) * motion;   /* the body moves at the same dial as the lens */
+    float sway2 = sinf(tt * 2.3f + 0.7f) * motion;
+    float breathe = (cast_breath01(a->c, t) - 0.38f) * 0.045f;   /* asymmetric breath (inhale/hold/exhale/pause), not a sine */
     if (pose == P_TALK) {
         /* the mouth is separate; the body answers to the same envelope so the line reads as effort */
         float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
