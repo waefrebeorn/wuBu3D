@@ -272,16 +272,22 @@ static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx,
 static inline void toon_ots_eye(V3 pa, V3 pb, float ayaw, float byaw, int head_b, float eye[3], float look[3])
 {
     V3 sp = head_b ? pb : pa, fp = head_b ? pa : pb;
-    float syaw = head_b ? byaw : ayaw, fyaw = head_b ? ayaw : byaw;
+    float syaw = head_b ? byaw : ayaw;
     float hy = getenv("WU_HEAD_Y") ? (float)atof(getenv("WU_HEAD_Y")) : 1.76f;
     float shy = (sp.y > 0.05f ? sp.y : 0.0f) + hy, fhy = (fp.y > 0.05f ? fp.y : 0.0f) + hy;
-    float fx = sinf(fyaw), fz = cosf(fyaw);            /* foreground forward (toward subject side) */
-    float rx = fz, rz = -fx;                           /* his right */
+    /* AXIS-based, not yaw-based: eye on the fg->subject axis, stepped back and to one side. A yaw-derived eye
+       inherits every yaw lerp in flight (measured: shot4's eye landed 0.73 m off-axis, foreground actor out of
+       frame entirely); the axis cannot drift because both heads are placed quantities. The foreground actor
+       still faces the subject (document yaw) so we see his back; the axis only places the lens. */
+    float ax = sp.x - fp.x, az = sp.z - fp.z;
+    float al = sqrtf(ax * ax + az * az);
+    if (al < 1e-3f) { ax = 1.0f; az = 0.0f; al = 1.0f; }
+    ax /= al; az /= al;
     float back = getenv("WU_OTS_BACK") ? (float)atof(getenv("WU_OTS_BACK")) : 0.70f;
     float side = getenv("WU_OTS_SIDE") ? (float)atof(getenv("WU_OTS_SIDE")) : 0.38f;   /* 0.45 left the shoulder disconnected, 0.36 connected but head ~38% wide (both frame-verified) */
-    eye[0] = fp.x - fx * back + rx * side;
+    eye[0] = fp.x - ax * back + az * side;
     eye[1] = fhy + 0.04f;
-    eye[2] = fp.z - fz * back + rz * side;
+    eye[2] = fp.z - az * back - ax * side;
     look[0] = sp.x + sinf(syaw) * 0.03f;
     look[1] = shy;
     look[2] = sp.z + cosf(syaw) * 0.03f;
