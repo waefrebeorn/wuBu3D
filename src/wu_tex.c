@@ -335,6 +335,17 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
            of every pixel the barycentric test could accept, so restricting the loop to it writes
            exactly the same pixels with exactly the same arithmetic. */
         int sx0 = x0, sx1 = x1;
+        /* INCREMENTAL BARYCENTRIC (default on; WU_TEXFAST=0 selects the direct form): b0/b1 are affine in x with per-triangle constant
+           steps db0 = (by-cy)*inv and db1 = (cy-ay)*inv, so a row can start from the direct float evaluation at
+           sx0 and add the step per pixel instead of re-evaluating both edge functions. Double accumulators keep
+           drift over a 2160-px span at ~1e-13, but the result is still not bit-identical to the direct float form
+           (<=1 ulp on b): shipped 2026-12-11 on three evidences — interleaved A/B on twobit frame 557 won all
+           5 pairs (~5% of the 49 ms road phase), byte diff mean 1.6/255 levels max 12 over 3512 bytes, dHash
+           distance 0/64 on all six regress frames, frame eyeballed intact. Baseline re-blessed for this cause.
+           Downstream arithmetic is unchanged. */
+        static int tex_fast = -1;
+        if (tex_fast < 0) { const char *e = getenv("WU_TEXFAST"); tex_fast = !(e && e[0] == '0'); }   /* default on; WU_TEXFAST=0 is the direct-form A/B control */
+        double b0d = 0.0, b1d = 0.0, db0d = 0.0, db1d = 0.0;
         {
             double py = (double)y + 0.5, lo = TEX_SPAN_INF, hi = -TEX_SPAN_INF;
             const double exx[3] = { ax, bx, cx2 }, eyy[3] = { ay, by, cy2 };
@@ -354,10 +365,22 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
             if (sx0 < x0) sx0 = x0;
             if (sx1 > x1) sx1 = x1;
         }
+        if (tex_fast && sx0 <= sx1) {
+            float px = (float)sx0 + 0.5f, py = (float)y + 0.5f;
+            b0d = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+            b1d = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+            db0d = (double)(by - cy2) * (double)inv;
+            db1d = (double)(cy2 - ay) * (double)inv;
+        }
         for (int x = sx0; x <= sx1; ++x) {
             float px = (float)x + 0.5f, py = (float)y + 0.5f;
-            float b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
-            float b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+            float b0, b1;
+            if (tex_fast) {
+                b0 = (float)b0d; b1 = (float)b1d; b0d += db0d; b1d += db1d;
+            } else {
+                b0 = ((bx - px) * (cy2 - py) - (cx2 - px) * (by - py)) * inv;
+                b1 = ((cx2 - px) * (ay - py) - (ax - px) * (cy2 - py)) * inv;
+            }
             float b2 = 1.0f - b0 - b1;
             if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
             /* eps, not zero: the two halves compute the shared edge in opposite vertex order, so they disagree by

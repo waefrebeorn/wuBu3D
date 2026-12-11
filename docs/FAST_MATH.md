@@ -161,3 +161,29 @@ Normal objects rebuilt and suite re-verified 655/0 after the experiment.
 Also: docs/UNUSED.md census corrected to the fresh gate tally (457 functions:
 235 production / 164 tests-only / 58 never called; 10 dormant modules).
 Zombie sweep: 0 zombies, load ~0.
+
+## Round 4 (2026-12-11): incremental barycentric in tex_tri, shipped
+
+Profile first (WU_PROF on twobit frame 557, 720x1280): PROFCITY road 44-49 ms of a
+~95 ms street frame — `tex_tri` perspective path dominates the street set after
+`clear+sky+light` (7 ms) and ground (13 ms). Research (CuRast, arXiv 2604.21749:
+precompute barycentric changes outside the loop, increment per pixel; fixed-point
+16.16 is the FPU-less answer, not an x86_64 float win) matched the plan.
+
+Change: `src/wu_tex.c tex_tri` now seeds b0/b1 from the direct float evaluation at
+the span start and adds constant per-triangle steps (db0=(by-cy)*inv, db1=(cy-ay)*inv)
+in double accumulators. Downstream arithmetic (iz, rcp, u/z, sampler) unchanged.
+`WU_TEXFAST=0` selects the old direct form as the A/B control.
+
+Evidence (the rebased-band triple, plus dHash):
+- Interleaved A/B, twobit frame 557, PROFCITY road: fast won 5/5 pairs
+  (min 45.5 vs 48.9 ms; medians ~47.5 vs ~49.6) — ~5% of the road phase.
+- Byte diff fast-vs-direct on that frame: 3512 of 2.76M bytes, mean magnitude
+  1.6/255 levels, max 12, 23 bytes >8 — texel-rounding flips from <=1 ulp in b.
+- dHash distance 0/64 on all six regress frames; frame 557 eyeballed intact
+  (road tiles continuous, no holes/swimming damage).
+- Named cause recorded in-code. Baseline deliberately re-blessed:
+  `wu_regress` slice 556-561 regenerated, `make regress` PASS exact on the new
+  baseline, suite 655/0.
+Next candidate in the same pattern: increment iz/u-z/v-z alongside b (they are
+affine in x too) — needs its own A/B + re-bless, not bundled with this one.
