@@ -1,9 +1,9 @@
 # Modules the product never calls
 
-**12 of 52 modules have no production consumer** — computed, not eyeballed:
+**10 of 52 modules have no production consumer** — computed, not eyeballed (fresh run 2026-12-11):
 
 ```sh
-bin/usage_audit                       # 438 public functions: 209 production, 175 tests-only, 54 never called
+bin/usage_audit                       # 457 public functions: 235 production, 164 tests-only, 58 never called
 bin/usage_audit --gate                # gates the module list against docs/dead_modules.baseline
 ```
 

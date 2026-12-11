@@ -138,3 +138,26 @@ that don't change (holds/static plates), not faster sqrt.
   only bulk normalize in-tree is mesh_normals (build/load/cloth-export), not the
   per-frame shade path, so it was NOT shipped for fps. Recorded as measured.
 - Suite now 655/0 (+3 vnorm_safe/or gates); README counts updated to the binary tally.
+
+## Round 3 (2026-12-11): -ffast-math A/B, measured and rejected
+
+Researched first (GCC docs via gcc.gnu.org patches): -ffast-math implies
+-ffinite-math-only (NaN/Inf assumed impossible — `isnan` and NaN guards become
+unreliable), -freciprocal-math, FMA contraction (rounding changes), and is an ODR
+hazard if TUs mix flags. wubu leans on NaN-safe guards (`!(d > 1e-18f)`, `l > 1e-9f`
+fallbacks, clampf) precisely because degenerate geometry produces NaNs.
+
+Measured anyway (full rebuild -ffast-math, then restored): suite 655/0 still passes;
+bench --bench 20: forward 20.41 ms/f, deferred 13.97 ms/f vs the normal build's
+21-25 / 14-16 ranges — low end, but inside this box's ±30% wall-clock throttle band,
+so not decisive. The tell that it is not free: culled triangles moved 5799 -> 6080
+and fragments 438816 -> 439950 — rounding changes geometry decisions, so the
+exact-hash regress would need a deliberate re-bless, and shadeab-style interleaved
+measurement across two binaries is not available. Verdict: rejected on
+noise-level evidence + regress/NaN-guard blast radius. The suite-passes-under-
+ffast-math result is recorded as the baseline a future attempt must beat with an
+interleaved A/B (shadeab pattern), not a wall-clock bench.
+Normal objects rebuilt and suite re-verified 655/0 after the experiment.
+Also: docs/UNUSED.md census corrected to the fresh gate tally (457 functions:
+235 production / 164 tests-only / 58 never called; 10 dormant modules).
+Zombie sweep: 0 zombies, load ~0.
