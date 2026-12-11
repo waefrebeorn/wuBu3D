@@ -374,3 +374,16 @@ index with a divide per float, re-reading emis_z/zb three times per pixel for
 one occlusion test. Now per-pixel: test once, then the three channel adds in
 the same order (counters still count floats). Byte-identical frame 557,
 suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.
+
+## Round 21 (2026-12-11): post pass fusion measured slower; repo-root binaries untracked
+
+- Fusing exposure+saturation+ACES into one pass over the linear buffer was
+  built, verified byte-identical (frame 557 cmp, suite 655/0), and measured:
+  8.54-8.75 ms vs 7.54-9.01 ms for the three separate passes interleaved
+  (PROFPOST, twobit 557). The separate passes autovectorize; the fused loop's
+  branches and call shape cost more than the two saved buffer streams.
+  REVERTED byte-identical. Same lesson as the FXAA luma plane (round 14):
+  on this CPU simple streaming loops are already at roofline.
+- Reorganize: five stale ELF binaries (film2, film10, film_lua, toon, why --
+  all Makefile targets) were tracked at the published repo root. Untracked
+  via the publish path; verified 0 tracked binaries remain.
