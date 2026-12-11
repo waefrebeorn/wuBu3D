@@ -173,11 +173,12 @@ int load_words_file(Film *f, const char *path)
             int i = 0;
             for (int b = 0; b < f->nbeats; ++b) {
                 Beat *be = &f->beats[b];
-                /* THE LAYOUT STAYS THE SYNTHESISER'S; ONLY THE CAPTIONS TAKE THE ASR'S CLOCK.
-                   Writing the ASR span into the beat itself moved the film's length from 30.95 s to 31.40 s, because the
-                   shot timing is built from these numbers -- the picture would have run 0.45 s past the voice. The beat
-                   keeps its slot and its gap; each word carries the time it was actually spoken. */
-                double lay_t0 = be->t0, lay_dur = be->dur;
+                /* ASR CLOCK (was: "the layout stays the synthesiser's"): keeping share-model lay_t0 while words carried
+                   absolute ASR times double-offset every caption by up to 2.2 s (measured twobit header vs voice) -- the
+                   picture ran past the voice because the EDIT (shot durations) was built on yet another clock. With
+                   measured words supplied, the beat IS its spoken span: t0 = first word onset, dur to the next beat's
+                   first onset. Shots are then scaled to these spans at bake, so picture and voice share one clock. */
+                double lay_t0 = all[i].t0;
                 int n = script_tokens(be->line ? be->line : "", tok, 64);
                 if (n <= 0) continue;
                 free(be->words);
@@ -190,7 +191,11 @@ int load_words_file(Film *f, const char *path)
                     i++;
                 }
                 be->t0 = lay_t0;
-                be->dur = lay_dur;
+                f->asr_clock = 1;
+                {   /* dur to the next beat's first onset (i now sits at the next beat's first word); last beat ends at its last word */
+                    double end = (i < nw) ? all[i].t0 : all[nw - 1].t1;
+                    be->dur = end - lay_t0;
+                }
                 for (int k = 0; k < be->nwords; ++k) {
                     be->words[k].t0 -= (float)be->t0;
                     be->words[k].t1 -= (float)be->t0;

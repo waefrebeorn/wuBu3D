@@ -288,7 +288,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         toon_stage_props_pre(x, sh, t);
         {   /* VISEME: talking actor's mouth shape from the word track (film_viseme_at); other neutral. */
             float vj, vr, vw;
-            film_viseme_at(t, &vj, &vr, &vw);
+            film_viseme_at(t, &vj, &vr, &vw); vj = jaw_smooth_at(t);   /* jaw pops at phoneme rate unfiltered */
             { const char *vf = getenv("WU_VISEME_FORCE"); if (vf) vj = (float)atof(vf); }
             Actor *talk = x->envA >= x->envB ? x->A : x->B;
             Actor *other = talk == x->A ? x->B : x->A;

@@ -164,6 +164,43 @@ float toon_syllable(float t)
     return sinf(3.14159265f * (f / 0.62f));
 }
 
+/* ENVELOPE FOLLOWER (stateless pure function of t; iterating past steps keeps any frame reproducible from any
+   start frame -- det-safe). The raw term (caption window x 4.6 Hz syllable gate) is 0/full at syllable rate:
+   driving jaw, arm gesture, bob and anticipation with it made the talker flap -- hand teleporting every 2 frames,
+   mouth snapping shut mid-word (measured contact sheets, twobit f132-143). Attack <=0.30/step, release x0.80/step
+   (~5-frame tail) locks the jaw/gesture through syllable gaps; motion becomes phrase-rate. WU_ENVRAW=1 = old raw. */
+static float env_raw_at(const void *fl, float t)
+{
+    float al = 0.0f;
+    const char *cap = film_caption_at((const WuFilm *)fl, t, &al);
+    return (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(t) : 0.0f;
+}
+float env_smooth_at(const void *fl, float t)
+{
+    if (getenv("WU_ENVRAW")) return env_raw_at(fl, t);
+    float s = env_raw_at(fl, t - 12.0f / 30.0f);
+    for (int k = 11; k >= 0; k--) {
+        float r = env_raw_at(fl, t - (float)k / 30.0f);
+        if (r > s) { float d = r - s; s += d < 0.30f ? d : 0.30f; }
+        else { float rel = s * 0.80f; s = r > rel ? r : rel; }
+    }
+    return s;
+}
+/* JAW follower: same shape over the viseme track (its own steps are phoneme-rate pops). */
+float jaw_smooth_at(float t)
+{
+    if (getenv("WU_ENVRAW")) { float j, r, w; film_viseme_at(t, &j, &r, &w); return j; }
+    float tj, tr, tw;
+    film_viseme_at(t - 10.0f / 30.0f, &tj, &tr, &tw);
+    float s = tj;
+    for (int k = 9; k >= 0; k--) {
+        film_viseme_at(t - (float)k / 30.0f, &tj, &tr, &tw);
+        if (tj > s) { float d = tj - s; s += d < 0.13f ? d : 0.13f; }
+        else { float rel = s * 0.84f; s = tj > rel ? tj : rel; }
+    }
+    return s;
+}
+
 float env_at(const void *sh, float t_abs)
 {
     if (g_env_probe < 0 && getenv("WU_ENVDBG")) {

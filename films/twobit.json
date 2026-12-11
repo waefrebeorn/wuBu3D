@@ -9,10 +9,10 @@
   "beats": [
     {
       "line": "Nobody here but the two of us.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 1.85,
+          "dur": 2.026,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -59,10 +59,10 @@
     },
     {
       "line": "He was already waiting when I got there.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 1.289,
+          "dur": 1.075,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -110,9 +110,9 @@
           "mix": -12
         },
         {
-          "dur": 1.127,
+          "dur": 0.941,
           "set": 5,
-          "pose": 2,
+          "pose": 1,
           "size": 0.4,
           "ang": -9.0,
           "mark": [
@@ -163,10 +163,10 @@
     },
     {
       "line": "I said the bus was late.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 1.209,
+          "dur": 0.824,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -212,7 +212,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.925,
+          "dur": 0.63,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -262,10 +262,10 @@
     },
     {
       "line": "He watched the road and said nothing.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 1.174,
+          "dur": 1.022,
           "set": 5,
           "pose": 3,
           "size": 0.34,
@@ -309,7 +309,7 @@
           "mix": -3
         },
         {
-          "dur": 0.926,
+          "dur": 0.807,
           "set": 5,
           "pose": 1,
           "size": 0.28,
@@ -359,10 +359,10 @@
     },
     {
       "line": "So I said it again, louder.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 0.641,
+          "dur": 0.563,
           "set": 5,
           "pose": 2,
           "size": 0.4,
@@ -408,7 +408,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.55,
+          "dur": 0.483,
           "set": 5,
           "pose": 1,
           "size": 0.26,
@@ -455,7 +455,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.252,
+          "dur": 0.221,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -502,7 +502,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.573,
+          "dur": 0.504,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -549,10 +549,10 @@
     },
     {
       "line": "He turned his head about an inch.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 0.976,
+          "dur": 1.332,
           "set": 5,
           "pose": 1,
           "size": 0.78,
@@ -608,7 +608,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 1.242,
+          "dur": 1.694,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -669,10 +669,10 @@
     },
     {
       "line": "The bus came. He stayed on the kerb.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 1.004,
+          "dur": 2.686,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -730,10 +730,10 @@
     },
     {
       "line": "I got on. He stayed at the stop.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 0.45,
+          "dur": 0.689,
           "set": 5,
           "pose": 1,
           "size": 0.52,
@@ -791,7 +791,7 @@
           "eye_y": 1.05
         },
         {
-          "dur": 0.57,
+          "dur": 0.872,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -846,7 +846,7 @@
           "mix": 0
         },
         {
-          "dur": 0.609,
+          "dur": 0.932,
           "set": 5,
           "pose": 3,
           "size": 0.28,
@@ -897,7 +897,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.609,
+          "dur": 0.931,
           "set": 5,
           "pose": 1,
           "size": 0.4,
@@ -949,10 +949,10 @@
     },
     {
       "line": "He was there again.",
-      "gap": 0.8,
+      "gap": 0.0,
       "shots": [
         {
-          "dur": 2.842,
+          "dur": 0.721,
           "set": 6,
           "pose": 2,
           "size": 0.44,

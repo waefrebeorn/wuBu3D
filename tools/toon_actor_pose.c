@@ -49,7 +49,7 @@ static void pose_finish(Actor *a, float t)
             spring_step(&a->head_sp, h);
         }
     }
-    cast_joint_rotate(a->c, a->head, a->head_sy.x, a->head_sp.x - 0.06f * a->anticip);   /* post-spring anticipation (see Actor.anticip) */
+    cast_joint_rotate(a->c, a->head, a->head_sy.x, a->head_sp.x - 0.16f * a->anticip);   /* post-spring anticipation 0.06->0.09 (env now smoothed, safe to push) */   /* post-spring anticipation (see Actor.anticip) */
     if (a->blend_on) {
         float u = (t - a->pose_t0) / 0.12f;
         if (u >= 1.0f || u < 0.0f) {
@@ -104,16 +104,16 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float env1, float m
     float tt = t + cast_breath_phase(a->c) * 3.4f;   /* per-cast phase: A and B never sway/breathe in unison */
     float sway = sinf(tt * 1.7f) * motion;   /* the body moves at the same dial as the lens */
     float sway2 = sinf(tt * 2.3f + 0.7f) * motion;
-    float breathe = (cast_breath01(a->c, t) - 0.38f) * 0.045f;   /* asymmetric breath (inhale/hold/exhale/pause), not a sine */
+    float breathe = (cast_breath01(a->c, t) - 0.38f) * 0.065f;   /* was 0.045: breath was subpixel at MCU scale (statue reads) */   /* asymmetric breath (inhale/hold/exhale/pause), not a sine */
     if (pose == P_TALK) {
         /* the mouth is separate; the body answers to the same envelope so the line reads as effort */
-        float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
+        float bob = 0.14f * sinf(t * 3.1f) * (0.4f + env);   /* heads bobbing sell lip-sync (researched); 0.065 was subpixel */   /* was 0.045 */
         /* ANTICIPATION (researched lane practice: a preparatory move ~4f before the hit, ~15% reversed):
            when the envelope is about to rise, the head/spine pull BACK first; the pull releases as the
            syllable lands, so the hit reads as thrust, not drift. Zero when the line is not rising. */
         float anticip = (env1 - env) * 3.0f; anticip = anticip < 0.0f ? 0.0f : (anticip > 1.0f ? 1.0f : anticip); a->anticip = anticip;
         cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f - 0.03f * anticip);
-        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2 - 0.06f * anticip);
+        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.22f * env - bob + 0.02f * sway2 - 0.06f * anticip);   /* env pitch gain 0.06->0.10: head was statue-frozen at MCU scale */
         cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
         cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
         /* the drawn sleeves take the same pitches (slice 4: gestures reach the meshes the lens sees) */

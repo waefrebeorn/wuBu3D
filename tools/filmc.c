@@ -143,6 +143,7 @@ static void run_checks(Film *f)
 
 static void place_words_on_audio(Film *f, const float *env, int nn)
 {
+    if (f->asr_clock) return;   /* measured word timings beat letter-proportion placement on a detected envelope */
     if (!env || nn < 10) return;
     const float thresh = 0.055f;
     char tok[FC_MAXTOK][64];
@@ -186,6 +187,20 @@ static void place_words_on_audio(Film *f, const float *env, int nn)
 /* ------------------------------------------------------------------ layout */
 static void timeline(Film *f, double voice_seconds)
 {
+    if (f->asr_clock) {
+        /* measured words supplied: the beats already carry ASR times (load_words_file). The film ends at the measured
+           voice length when given (last beat absorbs the tail), else at the last word's end. */
+        if (voice_seconds > 0 && f->nbeats > 0) {
+            Beat *lb = &f->beats[f->nbeats - 1];
+            double d = voice_seconds - lb->t0;
+            if (d > lb->dur) lb->dur = d;
+            f->seconds = voice_seconds;
+        } else if (f->nbeats > 0) {
+            Beat *lb = &f->beats[f->nbeats - 1];
+            f->seconds = lb->t0 + lb->dur;
+        }
+        return;
+    }
     if (f->lines_loaded) {
         /* the manifest is the timeline; just take its end as the film's length */
         double end = 0;

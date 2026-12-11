@@ -197,8 +197,8 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
         /* env lives in the ctx now (x->env): declared by the branch below */
         {
             float al = 0.0f;
-            const char *cap = film_caption_at(x->fl, t, &al);
-            x->env = (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(t) : 0.0f;
+            const char *cap = film_caption_at(x->fl, t, &al);   /* kept for the debug print below */
+            x->env = env_smooth_at(x->fl, t);   /* follower: raw syllable-gated term flapped at 4.6 Hz (see toon_env.c) */
             if (getenv("WU_ENVDBG"))
                 fprintf(stderr, "envd %d t %.2f cap '%s' alpha %.2f env %.3f\n", (int)fr.frame, (double)t,
                         cap && cap[0] ? cap : "-", (double)al, (double)x->env);
@@ -592,8 +592,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
           } }
         int talker = sh->talker; { const char *ft = getenv("WU_FORCE_TALKER"); if (ft) talker = atoi(ft); }
         x->envA = (talker == 1) ? x->env : 0.0f; x->envB = (talker == 2) ? x->env : 0.0f;
-        { float al1 = 0.0f; const char *cap1 = film_caption_at(x->fl, t + 0.133f, &al1);
-          float el = (cap1 && cap1[0] && al1 > 0.0f) ? 0.85f * al1 * toon_syllable(t + 0.133f) : 0.0f;
+        { float el = env_smooth_at(x->fl, t + 0.133f);   /* lead envelope through the SAME follower */
           /* SAME source as x->env above, 4 frames ahead (30 fps): the pose pulls back before the hit. */
           x->envA1 = (talker == 1) ? el : 0.0f; x->envB1 = (talker == 2) ? el : 0.0f; }
 }

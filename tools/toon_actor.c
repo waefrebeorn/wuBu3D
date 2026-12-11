@@ -394,9 +394,16 @@ void toon_actor_draw_s(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float o
     float vjaw = a->mouth_jaw;
     if (vjaw < 0.0f) vjaw = 0.0f;
     if (vjaw > 1.0f) vjaw = 1.0f;
-    float openc = (open > 0.0f ? sqrtf(open) : 0.0f) * vjaw;
+    /* JAW-LED: env x jaw pinned the product near 0.2 all phrase long (env decays as jaw rises), so the mouth
+       was a constant slot. The viseme jaw already carries phoneme timing; env now seasons amplitude with a
+       0.35 floor (between words jaw=0 still closes it). Measured range after: openc 0.1..0.6 across a phrase. */
+    /* CONTRAST STRETCH: raw jaw lives in 0.3..0.85 and env decays as jaw rises across a word (follower lag), so
+       the product pinned openc near-constant -- measured mouth box 11-14px flat all phrase. Stretch jaw's working
+       band (0.25..0.85 -> 0..1) so vowels open ~24px and consonants close to a line, regardless of env phase. */
+    float openc = (vjaw - 0.25f) * 2.2f * (0.5f + 0.5f * (open > 0.0f ? sqrtf(open) : 0.0f));
+    if (openc < 0.0f) openc = 0.0f; if (openc > 1.0f) openc = 1.0f;
     if (openc > 1.0f) openc = 1.0f;
-    float hh = 0.012f + 0.062f * openc;
+    float hh = 0.010f + 0.038f * openc;   /* box 0.020..0.09 m tall: closed line to full vowel (was 0.024..0.148 of mesh-scaled slot, mostly occluded) */
     /* THE MOUTH SAT ON THE JAW LINE. Measured in the 1080-wide street frame 598: the jaw's lower edge is at y 575 and the
        animated mouth's dark box ran 560..585, so its bottom three pixels were over the collar and the whole feature read as a
        slot cut in the chin rather than a mouth on a face. The anchor was authored against a head that has since been rebuilt
@@ -407,7 +414,11 @@ void toon_actor_draw_s(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float o
        the face, which is collar height, and only a close-up made that visible. Anchor it to the head the cast actually
        builds: hcy 1.76 less 0.44 of a head (0.132) puts the mouth on the lower face, and the box hangs down from its
        top edge, which is why hh is subtracted. */
-    V3 local = v3(0.0f, (1.76f - 0.132f) * a->s - hh, 0.181f * a->s);
+    /* z 0.181 was BEHIND the face decal plane (hdp 0.178 + 6mm = 0.184, film_cast_body): only the part of the
+       box hanging below the decal's bottom edge rendered, crushing the opening range to a 9-13px slot (measured
+       by NO_AMOUTH diff) -- the talker read as a statue with a printed line for a mouth. 0.190 puts the box in
+       front of the decal, the same fix the lid got. */
+    V3 local = v3(0.0f, (1.76f - 0.132f) * a->s - hh, 0.190f * a->s);
     M4 base = m4_trs(pos, yaw, 1.0f);
     V3 w = m4_point(base, local);
     M4 m = m4_trs(w, yaw, 1.0f);

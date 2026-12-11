@@ -151,6 +151,7 @@ typedef struct {
 typedef struct {
     char *name, *register_name, *text, *voice_wav;
     int lines_loaded;
+    int asr_clock;             /* measured word timings supplied: beats take the ASR clock, not the share model */
     int w, h;
     double seconds;          /* measured voice length, or the estimate */
     double wps;
