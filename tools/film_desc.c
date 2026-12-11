@@ -75,14 +75,14 @@ static void describe_portrait(WuFilm *fl)
     s.look[0] = 0.0f; s.look[1] = 0.85f; s.look[2] = -2.0f;
     s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
-    film_add(fl, DESC_DUR_ESTABLISH, 1, &s);
+    if (film_add(fl, DESC_DUR_ESTABLISH, 1, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n");
 
     /* 2. the sign, centred: in portrait the sign is the subject, and a subject at the edge of a narrow slice is a crop */
     s.set = WU_SET_SIGN;   s.cam[0] = -0.5f; s.cam[1] = 1.05f; s.cam[2] = 2.2f;
     s.look[0] = -0.35f; s.look[1] = 1.0f; s.look[2] = -3.0f;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_THUD; s.cue_gain = DESC_CUE_THUD_GAIN;
-    film_add(fl, DESC_DUR_CU, 2, &s);
+    if (film_add(fl, DESC_DUR_CU, 2, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n");
 
     /* 3. the props, from low: looking slightly up at boxes on the floor keeps the floor from eating the bottom half */
     /* first attempt put the box hard against the right edge of the slice: the camera aimed at x=0 while the props sit
@@ -91,7 +91,7 @@ static void describe_portrait(WuFilm *fl)
     s.look[0] = 0.35f; s.look[1] = 0.60f; s.look[2] = -2.2f;
     s.light.strength = DESC_PROPS_STRENGTH; s.light.dist = DESC_PROPS_DIST;
     s.cue = WU_CUE_WHOOSH; s.cue_gain = DESC_CUE_WHOOSH_GAIN;
-    film_add(fl, DESC_DUR_CU, 1, &s);
+    if (film_add(fl, DESC_DUR_CU, 1, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n");
 }
 
 int film_ref_shot_at(float t)
@@ -152,7 +152,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
     s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;      /* the wide shot: dimmer, the room reads as a room */
     /* the C description is skipped when a script supplied the film */
-    film_add(fl, DESC_DUR_ESTABLISH, 1, &s);                       /* a wide establishing shot */
+    if (film_add(fl, DESC_DUR_ESTABLISH, 1, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n"); /* a wide establishing shot */
 
     s.set = WU_SET_SIGN;   s.cam[0] = -1.2f; s.cam[1] = 1.1f; s.cam[2] = 3.4f;
     s.look[0] = -0.4f; s.look[1] = 1.0f; s.look[2] = -3.0f;
@@ -160,7 +160,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
        exposure. The Lua record memsets each shot, so the two descriptions disagreed on the field that matters most. */
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_THUD; s.cue_gain = DESC_CUE_THUD_GAIN;
-    film_add(fl, DESC_DUR_CU, 2, &s);                       /* on twos, closer, on the sign */
+    if (film_add(fl, DESC_DUR_CU, 2, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n"); /* on twos, closer, on the sign */
 
     s.set = WU_SET_BOXES;  s.cam[0] = 0.9f;  s.cam[1] = 1.5f; s.cam[2] = 4.2f;
     s.look[0] = 0.0f; s.look[1] = 0.55f; s.look[2] = -2.0f;
@@ -168,7 +168,7 @@ void film_describe_c(WuFilm *fl, int w, int h)
        the establishing shot, which is the whole reason exposure moved into the record */
     s.light.strength = DESC_PROPS_STRENGTH; s.light.dist = DESC_PROPS_DIST;
     s.cue = WU_CUE_WHOOSH; s.cue_gain = DESC_CUE_WHOOSH_GAIN;
-    film_add(fl, DESC_DUR_CU, 1, &s);                       /* and out on the props */
+    if (film_add(fl, DESC_DUR_CU, 1, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n"); /* and out on the props */
 
     /* 4. OUT ON THE WORLD, under a sky. The three room shots never show a background pixel: the stage wall fills the
        frame from top to bottom, so a backdrop in the record has nothing to paint on. The first attempt at this item
@@ -185,5 +185,5 @@ void film_describe_c(WuFilm *fl, int w, int h)
     s.look[0] = 0.0f; s.look[1] = 1.40f; s.look[2] = -8.0f;
     s.light.strength = DESC_LAMP_STRENGTH; s.light.dist = DESC_LAMP_DIST;
     s.cue = WU_CUE_HALL; s.cue_gain = DESC_CUE_HALL_GAIN;
-    film_add(fl, 2.4f, 1, &s);                       /* the closing wide */
+    if (film_add(fl, 2.4f, 1, &s) < 0) printf("film_desc: shot REJECTED (record full/OOM)\n"); /* the closing wide */
 }

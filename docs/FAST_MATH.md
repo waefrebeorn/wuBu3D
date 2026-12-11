@@ -356,3 +356,13 @@ box (~1 effective core quota; wall and CPU time coincide), and it touches the
 path all 40+ film gates exercise. Deferred until it can be A/B'd on a real
 multicore box and gated end-to-end there. Recorded so it reads as a decision,
 not an oversight.
+
+## Round 18 (2026-12-11): devil's-advocate -- unchecked film_add in film_desc.c
+
+Seven bare `film_add(...)` statements in tools/film_desc.c ignored the -1
+return (the header warns about exactly this; the same file's REF_SHOTS loop
+already checks). On OOM `film_add` refuses loud-once inside wu_film, but the
+shot then vanishes from the film silently at the descriptor level and later
+shots shift against the cut authority. All seven now use the file's own
+checked pattern (loud printf). Behaviour when adds succeed is unchanged:
+frame 557 byte-identical, suite 655/0, det_gate PASS.
