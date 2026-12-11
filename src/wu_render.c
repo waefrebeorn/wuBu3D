@@ -53,7 +53,7 @@ static void mesh_quads(Frame *f, Cam *cam, Mesh *m, M4 world, int two_sided, int
         Quad q = *mesh_at(m, i);
         V3 w[4];
         for (int k = 0; k < 4; ++k) w[k] = m4_point(world, q.v[k]);
-        V3 nrm = vnorm(m4_dir(world, q.n));
+        V3 nrm = vnorm_fast(m4_dir(world, q.n));   /* per-quad: rsqrt+Newton, not sqrt+div (docs/FAST_MATH.md) */
         V3 poly[8];
         int np = clip_near_poly(cam, w, poly);
         for (int k = 1; k + 1 < np; ++k) {
@@ -342,6 +342,7 @@ void run_bench(int frames, int threads)
 
     /* copy the forward image so the deferred run can be compared against it */
     uint8_t *ref = (uint8_t *)malloc((size_t)W * H * RENDER_CH);
+    if (!ref) { printf("bench: reference copy allocation failed\n"); frame_release(&f); return; }
     memcpy(ref, f.rgb, (size_t)W * H * RENDER_CH);
     frame_release(&f);
 
@@ -388,6 +389,7 @@ void run_bench(int frames, int threads)
     printf("  threads   ");
     double scale_t[9] = {0};
     uint8_t *ref_mt = (uint8_t *)malloc((size_t)W * H * RENDER_CH);
+    if (!ref_mt) { printf("bench: thread-reference allocation failed\n"); free(ref); frame_release(&f); return; }
     for (int t = 1; t <= 4; t *= 2) {
         double r0 = now_ms();
         for (int i = 0; i < frames; ++i) render_scene_mt(&f, &cam, s, t, 1);

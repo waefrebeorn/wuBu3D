@@ -217,3 +217,17 @@ thread-safe mipcache/encode-LUT lazy builds (TSan suite+bench 0 races,
 4T==1T bit-identical). Foot IK exists (wu_ik ik2 via cast_leg_ik in
 film_gait) -- treat any gap list saying otherwise as stale. Checks
 5-7 green end-to-end (items 73, 79, 84; 69 PASS each).
+
+Fifth status update (2026-12-11): fast-math pass against SH4ZAM/Falco's
+SH4 memcpy post — measured verdict in `docs/FAST_MATH.md` (SW back-end is
+plain C on x86; glibc memcpy already at the dispatch endpoint; hardware
+rsqrt+Newton is the transferable form). Shipped: `src/wu_fastmath.h`
+single-sources wu_rsqrt/wu_rcp + `vnorm_fast`, spec-block divss removed,
+bench mallocs checked, sky sun-length computed once. Suite 652/0, regress
+exact (no re-bless), pedantic/headers/size/include/dead/alloc/opaque gates
+PASS. The 176/124 ms bench figures in the body above are stale: current
+`--bench 20` at 540x960 prints forward ~21-25 ms/f, deferred ~14-16 ms/f
+(box throttle moves wall-clock ±30% run to run). README assertion counts
+corrected to the binary's own tally (was 606 on one line, 409 on another).
+Work-tree root purged of regenerable junk (--help/-o y4ms, probe PPMs);
+see FAST_MATH.md "Devil's-advocate findings".

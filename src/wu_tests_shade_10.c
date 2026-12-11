@@ -13,7 +13,7 @@
    The counters count the rim's reciprocal length ONLY; the light loop's own square roots are not in them and are not
    claimed to be gone. */
 
-#include "wu_tests.h"
+#include "wu_tests.h"   /* vnorm_fast reaches this TU via wu_tests.h -> wu_raster.h -> wu_fastmath.h */
 #if defined(__SSE__)
 #include <xmmintrin.h>
 #endif
@@ -289,5 +289,21 @@ void wu_test_shade_10(void)
             free(empty); free(deep);
             b.shadow.smap = NULL; c.shadow.smap = NULL;
         }
+    }
+    {
+        /* vnorm_fast: the fast-math pass's vector form. Gate = accuracy against vnorm (the exact
+           sqrt+div) over a sweep including the degenerate contract, so the tolerance has a control. */
+        double worst = 0.0; int bad = 0;
+        for (int i = 0; i < 65536; ++i) {
+            V3 a = v3((float)(i % 251) - 125.0f, (float)((i / 251) % 251) - 125.0f, (float)(i % 97) - 48.0f);
+            V3 e = vnorm(a), g = vnorm_fast(a);
+            double d = fabs((double)g.x - e.x) + fabs((double)g.y - e.y) + fabs((double)g.z - e.z);
+            if (d > worst) worst = d;
+            if (!(vdot(g, g) > 0.999f && vdot(g, g) < 1.001f)) bad++;
+        }
+        V3 z = vnorm_fast(v3(0, 0, 0));
+        CHECK(worst < 1e-5, "fastmath: vnorm_fast matches vnorm to ~1 ulp -> worst component err %.2e (want < 1e-5)", worst);
+        CHECK(bad == 0, "fastmath: vnorm_fast output is unit length -> %d of 65536 off", bad);
+        CHECK(z.x == 0.0f && z.y == 1.0f && z.z == 0.0f, "fastmath: vnorm_fast keeps vnorm's zero-vector -> +Y contract");
     }
 }

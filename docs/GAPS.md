@@ -1913,3 +1913,26 @@ frame-step/duration lever already in the renderer. No watermark.
   measured print (max strain 0.000 at 3-dp; gate < 0.35) instead of the
   unsupported < 0.0005. The NeDO randomized-init recovery capability is
   confirmed on the primary project page (zhoujingyu.com/nedo).
+
+## 2026-12-11 fast-math audit (SH4ZAM / Falco shz_memcpy post)
+
+Full record: `docs/FAST_MATH.md`. Headlines, measured on this box:
+- SH4ZAM's SW back-end on x86_64 is plain C (`1.0f/sqrtf`, `memcpy`) — importing it
+  buys nothing here; its SH4 back-end does not compile off SH4. glibc memcpy measured
+  at the dispatch endpoint (30 GB/s @128 B, 90 GB/s @2160 B rows); prefetch-chunked
+  copies within noise. No memcpy replacement, no vendored routines (upstream forbids
+  cherry-picking; whole-library only, and it would fail pedantic/size gates).
+- Shipped instead, in wu3d's idiom: `src/wu_fastmath.h` single-sources
+  wu_rsqrt/wu_rcp (were buried in wu_raster.h while vnorm paid sqrt+div) + `vnorm_fast`;
+  spec-block `1.0f/dist` divss deleted for the already-computed `inv`; sky sun-length
+  computed once; bench mallocs NULL-checked. Suite 652/0 (+3 gates), regress exact.
+- ASan+UBSan found test-harness mesh leaks (wu_tests_y4m_7_b) and the mesh block
+  freelist reading as leaked at exit; fixed with mesh_free calls + an atexit pool
+  drain in wu_mesh.c (atomic registration — first growth can race band threads).
+- Still open from this audit: vnorm's silent zero-vector -> +Y fallback (contract kept
+  deliberately, gate added; a counter is the follow-up); 58 never-called + 164
+  tests-only functions on the dead_modules census; README/ORIENTATION stale counts
+  corrected to the binary's tally.
+- Disk: work-tree root purged of regenerable junk (51 MB file named `--help`, `-o`,
+  toon.y4m, probe PPMs) and ~2.2 GB of gate/scratch renders from /opt/data/cache.
+  /opt/data 19G -> 17G used of 25G. Remaining bulk is toolchains/state by design.

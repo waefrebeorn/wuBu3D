@@ -216,7 +216,6 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            expensive instructions in the frame, repeated eight times per pixel, and both were only ever used to
            produce a normalised dot product. The 1e-6 guard moves to the squared length where it belongs. */
         float inv = wu_rsqrt(d2);
-        float dist = d2 * inv;
         float ndl = vdot(nrm, d) * inv;
         if (ndl <= 0.0f) continue;
         /* Directional lights skip the falloff. The two branches are written separately on purpose: `inten * (1/(1+d2))`
@@ -234,7 +233,7 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
            it is byte-identical to the build before this existed. */
         if (f->spec_gain > 0.0f) {
             V3 v = vspec;
-            V3 h = vadd(vmul(d, 1.0f / dist), v);
+            V3 h = vadd(vmul(d, inv), v);   /* d/|d| IS d*inv: the inv above already holds it; 1.0f/dist was a divss per light per pixel */
             h = vmul(h, wu_rsqrt(vdot(h, h) + SHADE_EPS_SQ));
             float ndoth = vdot(nrm, h);
             float ndotv = vdot(nrm, v);
@@ -248,8 +247,8 @@ void shade_pixel(Frame *f, Cam *cam, V3 wp, V3 nrm, const uint8_t col[3], float 
                 float ndv = ndotv < 0.12f ? 0.12f : ndotv;
                 float fr = brdf_fresnel(ndv, 0.04f);
                 float spec = f->ldir[l]
-                    ? dd * fr / (4.0f * ndv + SHADE_EPS_DEN) * inten * f->spec_gain
-                    : dd * fr / (4.0f * ndv + SHADE_EPS_DEN) * inten / (1.0f + d2) * f->spec_gain;
+                    ? dd * fr * wu_rcp(4.0f * ndv + SHADE_EPS_DEN) * inten * f->spec_gain
+                    : dd * fr * wu_rcp(4.0f * ndv + SHADE_EPS_DEN) * inten * wu_rcp(1.0f + d2) * f->spec_gain;
                 sr += spec * f->lcol[l].x;
                 sg += spec * f->lcol[l].y;
                 sb += spec * f->lcol[l].z;

@@ -5,6 +5,7 @@
 #define MESH_CORNERS 4 /* corners per quad */
 #include <string.h>
 #include <stdio.h>   /* mesh_push reports an allocation failure on stderr */
+#include <stdatomic.h>   /* the drain-registration flag: first mesh growth can race band threads (TSan pattern) */
 
 /* ---------------------------------------------------------------- mesh */
 
@@ -16,8 +17,17 @@
    instead of churning malloc/free every frame (set builders build and drop
    whole meshes per frame). Size is bounded by peak mesh usage. */
 static MeshBlock *mesh_block_pool;
+static void mesh_pool_drain(void)
+{
+    /* The freelist is process-lifetime recycling by design, which makes every pooled block read as a
+       leak at exit (LeakSanitizer, valgrind --leak-check). Registered once, on first allocation:
+       the pool is genuinely freed before exit, so pooled != leaked in any checker. */
+    while (mesh_block_pool) { MeshBlock *nx = mesh_block_pool->next; free(mesh_block_pool); mesh_block_pool = nx; }
+}
 static MeshBlock *mesh_block_get(void)
 {
+    static _Atomic int drain_registered;
+    if (!atomic_exchange(&drain_registered, 1)) atexit(mesh_pool_drain);
     MeshBlock *b = mesh_block_pool;
     if (b) { mesh_block_pool = b->next; }
     else {

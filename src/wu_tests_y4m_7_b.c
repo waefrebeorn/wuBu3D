@@ -149,6 +149,7 @@ void wu_test_y4m_7_b(void)
               "mesh: a lit box is not black and deferred equals forward -> covered %d, deferred %.1f, forward %.1f",
               covered, (double)def_mean, (double)fwd_mean);
         frame_release(&f);
+        mesh_free(&b);   /* ASan gate: this mesh used to leak its blocks[] + block at exit */
     }
     {
         /* ---- ASSEMBLED-FRAME GATE ----
@@ -212,6 +213,7 @@ void wu_test_y4m_7_b(void)
               "byte-identically twice -> %d", (double)mean, (double)(cover * 100.0f), identical);
         frame_release(&fa);
         frame_release(&fb);
+        mesh_free(&bx);   /* ASan gate: see the b mesh above */
 
         /* ---- and the misuse is now countable, not silent ----
            Two frames, one deferred and one forward. Each path is used correctly, then wrongly, and the counter must
@@ -236,6 +238,7 @@ void wu_test_y4m_7_b(void)
               "two misuses", w_clean - w0, w_dirty - w0);
         frame_release(&df);
         frame_release(&ff);
+        mesh_free(&bb);   /* ASan gate: see the b mesh above */
     }
     wu_test_y4m_7_b_tail();   /* the tail of this unit lives in wu_tests_y4m_7_b_tail.c */
 }

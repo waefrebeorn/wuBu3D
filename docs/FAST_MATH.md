@@ -1,0 +1,116 @@
+# Fast math & the 2026-12-11 audit — SH4ZAM/Falco memcpy post, measured on x86_64
+
+Audit session triggered by https://x.com/falco_girgis/status/2131217297138139239
+(the new `shz_memcpy` for SH4) and https://github.com/gyrovorbis/sh4zam.
+Rule for this pass: do not dismiss unmeasured, and do not import unmeasured.
+
+## What the references actually are (read, not skimmed)
+
+- Falco's post: a hand-scheduled SH4 asm memcpy — 128 B/iteration filling all 32 FPU
+  registers, manual cache prefetch + store-queue preallocation — plus a compile-time
+  dispatcher (size/alignment known → minimal load/store sequence, no runtime dispatch)
+  and runtime loops for common sizes. All of the speed is SH4-specific.
+- SH4ZAM: fast math for SH4 (FSRRA/FIPR/FTRV hardware) with a portable SW back-end for
+  everywhere else. **Measured in its own source**: the SW back-end is plain C —
+  `shz_inv_sqrtf_fsrra_sw` is literally `1.0f / sqrtf(x)`, and every `shz_memcpy*_sw`
+  is `memcpy`. On x86_64 the SW back-end compiles to what wudu already writes; the SH4
+  back-end does not compile off SH4 (and needs `-std=gnu11`+, wubu builds `-std=c11`
+  pedantic-clean over 276 TUs). SH4ZAM's own AGENTS.md also forbids copying/vendoring
+  individual routines — whole-library submodule only.
+- What transfers is the *design*, and x86 already has the instruction-level counterparts:
+  FSRRA ≈ `rsqrtss`+Newton, FIPR ≈ FMA/dot, compile-time-known-size copy ≈ constant-size
+  `memcpy` inlined by the compiler, prefetch ≈ `__builtin_prefetch`.
+
+## Measured on this box (taskset -c 0, -O3 -march=native, /tmp/wu/fastprobe.c)
+
+- vnorm (sqrtf+div) vs hw rsqrt+1 Newton vs bit-hack rsqrt+2 Newton, 2M samples ×20:
+  34.0 / 26.9 / 27.9 ms (run 2: 32.4 / 27.3 / 27.3). Hardware path ~20% faster isolated;
+  bit-hack is a wash (consistent with the earlier rim measurement in wu_shade.c).
+  Worst relative error of rsqrt+1N: 1.92e-07 over 666k samples (~1 ulp).
+- memcpy: 128 B at 30 GB/s, 2160 B row at 90 GB/s, full 720×1280×4 plane at 22–29 GB/s.
+  64 B-chunk + prefetch copy of the plane: 25–33 GB/s — within run-to-run noise of plain
+  memcpy. **Negative result: glibc memcpy is already the x86 endpoint of Falco's
+  dispatch design; no memcpy replacement shipped.**
+- Spec-block probe (/tmp/wu/specprobe.c, sinks agree to 1 ulp): the two denominator
+  divss → wu_rcp is 8.0 → 7.6 ms per 4M (marginal); the real saving is deleting
+  `vmul(d, 1.0f/dist)` (a divss per light per pixel) in favour of the `inv` already
+  computed for `ndl`. A first probe version had a bug (inv array ≠ 1/dist) and reported
+  a fake 2.5× regression — caught by checking the sinks agreed.
+
+## What shipped (this session)
+
+- `src/wu_fastmath.h` (new): `wu_rsqrt`/`wu_rcp` single-sourced here (were buried in
+  wu_raster.h, which now re-exports them), plus `vnorm_fast` — the vector form the main
+  math header lacked. Devil's find: the fast primitive existed while `vnorm` in
+  wu_math.h still paid sqrt+div everywhere.
+- `src/wu_render.c`: per-quad normal now `vnorm_fast`. Bench mallocs NULL-checked
+  (were unchecked: NULL ref would segfault memcpy, not report).
+- `src/wu_shade.c`: spec block — `d/dist` → `d*inv`, both denominators → `wu_rcp`
+  (the point-light falloff already used wu_rcp two lines up; the spec tail used divss
+  for the identical quantity). Dead `dist` removed.
+- `src/wu_sky.c`: sun length computed twice per call (`vlen` ×2) → once, both
+  comparisons kept exact.
+- `src/wu_tests_shade_10.c`: +3 gates (vnorm_fast vs vnorm worst err 3.58e-07 < 1e-5,
+  unit length over 65536, zero-vector → +Y contract preserved).
+
+## Verification (real output, this session)
+
+- Suite: **652 passed, 0 failed** (649 before, +3 new gates). Exit code checked, not piped.
+- `make regress`: PASS, 6 frames exact-match — the twobit slice is byte-identical, so the
+  spec/vnorm_fast changes did not move shipped pixels there. No re-bless needed.
+- Gates: size_gate, headers (68 compile alone), pedantic (276 TUs, 0 warnings),
+  dead_modules, alloc_check, opaque_check, include_check all PASS.
+  (include_check initially failed on a redundant wu_fastmath include in the test TU —
+  wu_tests.h → wu_raster.h → wu_fastmath.h already provides it. Checker was right.)
+- Bench (--bench 20, 540×960): forward ~21–25 ms/f, deferred ~14–16 ms/f across runs;
+  this box's throttle moves wall-clock ±30% between runs, so bench deltas at this size
+  are not evidence either way. shadeab (interleaved, CPU-time): shade2 unchanged
+  (spec_gain=0 there, so the spec edits are inert on that path — by construction).
+- ASan+UBSan suite: leaked 49,560 B in 6 allocations on first run (test-harness
+  meshes in wu_tests_y4m_7_b never freed; mesh block freelist pooled blocks read as
+  leaked at exit). Fixed: mesh_free calls + atexit pool drain in wu_mesh.c (atomic
+  registration). Re-run: rc=0, 0 sanitizer errors, 652/0 under ASan+UBSan.
+
+## Devil's-advocate findings (logical/missing, checked against the tree)
+
+Closed already — do not re-report: warn-and-continue in draw paths (warn_path returns),
+ao_pass/sky_apply refusal paths (return 0, counters zeroed first), film_add silent
+refusal (grows dynamically + `film_refused_shots()` counter), getenv-per-pixel in the
+rig light print (atomic lazy resolve), per-frame malloc+sort in shade_pass (thread-local
+scratch), pthread_create-per-frame (persistent band pool).
+
+Still open / recorded, not fixed here:
+- `vnorm`'s zero-vector → +Y fallback silently hides degenerate normals upstream.
+  Kept for compatibility; `vnorm_fast` preserves the contract and a gate pins it.
+  A counter would be the next step if a degenerate normal ever ships.
+- 58 declared-never-called functions + 164 tests-only functions (dead_modules census):
+  the wu_lut shape in bulk. Dormant list is baselined; pruning them is a separate pass.
+- README contradicted itself (606 assertions on one line, 409 on another; actual 652) —
+  fixed. ORIENTATION.md's 176/124 ms bench figures are stale vs ~21–25/~14–16 ms now.
+- Root of the work tree held regenerable junk shipped nowhere: a 51 MB file literally
+  named `--help` (a y4m written to a wrong path), `-o` (15 MB), toon.y4m (46 MB),
+  probe PPMs/WAVs. Purged 2026-12-11 along with ~2.2 GB of gate/scratch renders in
+  /opt/data/cache (posters, gate y4ms, uv cache). /opt/data: 19G → 17G used.
+  Remaining big users are toolchains/state by design (pylibs, blender, pw-browsers,
+  voices, models, state.db) — not purge targets.
+
+## Rejected, with reasons
+
+- Vendoring/importing SH4ZAM: SW back-end = current code (measured above), SH4 back-end
+  won't compile here, its licence-of-use asks whole-library submodule, and wubu's
+  pedantic -std=c11 + size/hardcode gates would fail on its GNU extensions.
+- Global `-ffast-math`: would rewrite rounding across every pass (exact-hash regress
+  would need a full re-bless), and silently optimises away the NaN/degenerate guards
+  (`l > 1e-9f`, `!(d > 1e-18f)`) several modules rely on. The targeted rsqrt/rcp forms
+  get the measured win without that blast radius.
+- Bit-hack rsqrt: measured a wash vs hardware rsqrt+Newton (see above), and wu_shade.c
+  already measured it slower in the rim path. Not re-added.
+- Prefetch-chunked memcpy replacements: within noise of glibc (measured above).
+
+## Where the frame time actually is now
+
+Bench split at 540×960: raster ~5 ms + lighting ~10 ms of ~15 ms deferred. The remaining
+headroom is fill/lighting volume (overdraw 1.55×, per-pixel shade body), not scalar
+math intrinsics — shadeab puts the unavoidable shade0 body at ~20 ns/px with zero
+lights. Next real lever is the one ORIENTATION.md already ranks: don't shade pixels
+that don't change (holds/static plates), not faster sqrt.

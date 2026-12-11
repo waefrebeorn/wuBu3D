@@ -11,7 +11,7 @@ edit. A 4K vertical frame and a 480p horizontal one take the same path, and neit
 The claim is small enough to check in a minute:
 
 ```bash
-make wu3d && ./wu3d          # 606 assertions, 0 failed, no warnings with -Wall -Wextra
+make wu3d && ./wu3d          # 652 assertions, 0 failed, no warnings with -Wall -Wextra
 make check                   # every gate below, including two that render and compare bytes
 ```
 
@@ -97,7 +97,7 @@ render **byte-identical**, 96 frames, 31,851,111 bytes.
 
 | what | number |
 |---|---|
-| assertions | **409 passing, 0 failing**, no warnings under `-Wall -Wextra` |
+| assertions | **652 passing, 0 failing**, no warnings under `-Wall -Wextra` |
 | modules | **64 translation units, 54 headers, 344 public functions**; largest hand-written file 477 lines; no function written twice |
 | C11 only | `make pedantic` — **0 warnings** across 63 units under `-std=c11 -pedantic` |
 | no god headers | every one of 54 headers compiles alone; `wu_main.h` pulls 16 project headers, not 50 |
