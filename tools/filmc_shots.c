@@ -453,7 +453,15 @@ void make_shots(Film *f)
                     cam_at(q->mark[0], q->mark[1], q->ang, q->size, s->eye, s->look, &s->want);
                     apply_pan(s, q->pan);
                     /* THE HEAD, IF THE SHOT ASKS FOR IT. 1.76 is the skull centre build_body makes at u = 1.0. */
-                    if (q->head_frame)
+                    if (q->head_frame == 2) {   /* OTS bake placeholder: same axis solve as the live path (toon_ots_eye), from marks */
+                        double sx = q->head_b && q->has_b ? q->b2[0] : q->mark[0], sz = q->head_b && q->has_b ? q->b2[1] : q->mark[1];
+                        double fx = q->head_b ? q->mark[0] : (q->has_b ? q->b2[0] : q->mark[0]), fz = q->head_b ? q->mark[1] : (q->has_b ? q->b2[1] : q->mark[1]);
+                        double ax2 = sx - fx, az2 = sz - fz, al2 = sqrt(ax2 * ax2 + az2 * az2);
+                        if (al2 < 1e-3) { ax2 = 1.0; az2 = 0.0; al2 = 1.0; }
+                        ax2 /= al2; az2 /= al2;
+                        s->eye[0] = (float)(fx - ax2 * 0.70 + az2 * 0.38); s->eye[1] = 1.80f; s->eye[2] = (float)(fz - az2 * 0.70 - ax2 * 0.38);
+                        s->look[0] = (float)sx; s->look[1] = 1.76f; s->look[2] = (float)sz;
+                    } else if (q->head_frame)
                         cam_head(q->head_b && q->has_b ? q->b2[0] : q->mark[0],
                                  q->head_b && q->has_b ? q->b2[1] : q->mark[1],
                                  q->ang, q->head_fill, 1.76f, s->eye, s->look, &s->want);
