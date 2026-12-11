@@ -400,3 +400,10 @@ suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.
   software early-z (GPU guidance: depth-first placement avoids fragment
   shading for occluded fragments); a separate depth pre-pass would double
   raster work on a CPU, so the current order stands.
+- Round 28: tools/toon_stage.c compacted 606 -> 600 lines (PROF shade-split
+  timestamps and the albdbg block joined onto fewer lines; whitespace only,
+  frame 557 byte-identical, size_gate PASS at the limit).
+- Round 29: lens() computed sqrtf per pixel for rn even when CA and vignette
+  are both off (the film path never enables either: pp.ca/pp.vignette stay 0).
+  rn now computed only when consumed. Byte-identical; PROFPOST lens
+  3.04 -> 2.25 ms on twobit 557.
