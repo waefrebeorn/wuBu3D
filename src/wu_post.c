@@ -308,6 +308,12 @@ static void lens(float *rgb, int w, int h, float vignette, float ca, float grain
                 float g = ((float)(hsh & 0xffff) / 65535.0f - 0.5f) * grain;
                 rgb[i] += g; rgb[i + 1] += g; rgb[i + 2] += g;
             }
+            /* Final negative clamp, fused (was a separate full-buffer stream in post_process after lens):
+               nothing runs between lens and that loop, and grain is the only term that can push a
+               post-ACES [0,1] value below zero, so pinning here is value-identical. */
+            if (rgb[i] < 0.0f) rgb[i] = 0.0f;
+            if (rgb[i + 1] < 0.0f) rgb[i + 1] = 0.0f;
+            if (rgb[i + 2] < 0.0f) rgb[i + 2] = 0.0f;
         }
     }
     /* scratch slot 2 reused: no free */
@@ -372,8 +378,7 @@ void post_process(float *rgb, int w, int h, PostParams p)
     prof_post("bloom");
     lens(rgb, w, h, p.vignette, p.ca, p.grain, p.seed);
     prof_post("lens");
-    for (int i = 0; i < n; ++i)
-        if (rgb[i] < 0.0f) rgb[i] = 0.0f;
+    /* the negative clamp that used to stream here now lives at the end of lens (nothing ran between) */
 }
 
 int post_frame(Frame *f, PostParams p)
