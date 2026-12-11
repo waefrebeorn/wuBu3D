@@ -961,7 +961,7 @@
             3.2,
             2.2
           ],
-          "yaw": 35.0,
+          "yaw": 90.0,
           "cue": "AGAIN",
           "why": "the stop",
           "chalk": 0,
@@ -996,7 +996,11 @@
           "mix": -12,
           "bump": "HE STAYED",
           "bump_t0": 0.3,
-          "bump_dur": 1.2
+          "bump_dur": 1.2,
+          "to": [
+            6.0,
+            2.2
+          ]
         }
       ]
     }
