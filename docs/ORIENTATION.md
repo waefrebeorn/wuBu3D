@@ -231,3 +231,31 @@ PASS. The 176/124 ms bench figures in the body above are stale: current
 corrected to the binary's own tally (was 606 on one line, 409 on another).
 Work-tree root purged of regenerable junk (--help/-o y4ms, probe PPMs);
 see FAST_MATH.md "Devil's-advocate findings".
+
+Sixth status update (2026-12-11, rounds 2-21 of the fast-math audit; full
+record in docs/FAST_MATH.md): suite 655 passed / 0 failed. Shipped since the
+fifth update: mesh block pool made thread-safe (mutex in get/put, TSan-proven;
+a lock-free Treiber attempt was TSan-refuted and reverted), vnorm_safe/
+vnorm_or degenerate-normal semantics, global -ffast-math measured and
+REJECTED (NaN-guard blast radius for noise-band gain), tex_tri incremental
+barycentric (default on, regress re-blessed with dHash-0 evidence;
+attribute-incremental variants measured slower and removed), per-row mip
+view replacing per-pixel tex_sample_mip (byte-identical), convex prop/street
+boxes backface-culled where byte-identical (paving joints and open-bottom
+dress boxes deliberately excluded, measured), F16C scalar decode (bit-exact),
+shade_pixel specular invariants hoisted per pixel, shadow tap core and BRDF
+hot trio header-inlined (wu_brdf baselined dormant in UNUSED.md with reason;
+census now 454 public = 232 production / 165 tests-only / 57 never),
+glow_add per-pixel restructure, uncached getenv pairs in tex paths cached,
+seven unchecked film_add returns in film_desc.c checked. Measured and
+REJECTED: float/double attribute-incremental texturing, raster span
+restriction, luma-plane FXAA, post pass fusion, AVX2 gather sampler
+(page-crossing hazard on unpadded textures), sky-ray recip hoist (re-bless
+cascade not worth ~1%). Gates verified green this session: regress (exact),
+pedantic (276 TUs), include_check, size_gate, dead_modules, dupscan,
+street_gate, cloth_gate, gag_gate, classroom_gate, stage_gate, film_sky_gate,
+dof_gate, titles_gate, split_gate, flags_gate, wet_gate, det_gate; ASan+UBSan
+clean (49,560 B leak closed in round 1). Known structural deferral: film-path
+band threading (demo-path only today) -- unmeasurable on this 1-core box,
+documented in FAST_MATH.md. Stale ELF binaries untracked from the published
+repo root. Disk: /opt/data 17G/25G (71%) after regenerable-cache purge.
