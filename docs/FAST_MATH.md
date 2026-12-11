@@ -393,3 +393,10 @@ suite 655/0, regress exact; PROFPP glow 5.03 -> 3.5-4.2 ms on twobit 557.
   all racers identical sinks); tex_tri's no_filt/tex_fast lazy env statics made _Atomic relaxed (they run on
   band threads). Band pool submit/wait audited: predicate waits, stale-gen workers re-wait, create-failure
   falls back inline -- sound. Shade op counters remain plain increments, gated to audit runs; diagnostics only.
+- Research cross-checks (2026-12-11): the CAS-claim 3-state once-init used for
+  exp_lut/ao_table matches the canonical published C11 pattern (claim with
+  compare-exchange acq_rel, publish state 2 with release store, losers spin on
+  acquire). tex_tri's barycentric -> iz -> depth-test -> sample order is the
+  software early-z (GPU guidance: depth-first placement avoids fragment
+  shading for occluded fragments); a separate depth pre-pass would double
+  raster work on a CPU, so the current order stands.
