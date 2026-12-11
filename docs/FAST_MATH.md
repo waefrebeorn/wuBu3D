@@ -284,3 +284,19 @@ one component exists in the shade loop. Build is -march=native by design, so
 `wu_f16_decode` now uses `_mm_cvtph_ps` under `#ifdef __F16C__` (IEEE-exact:
 bit-identical results, regress PASS exact, suite 655/0, pedantic clean).
 Non-F16C builds keep the bit-trick path unchanged.
+
+## Round 12 (2026-12-11): clearcoat powf(x,5) unrolled; sky-ray and gather-sampler rejected
+
+- `brdf_clearcoat`: `powf(x,5.0f)` -> multiplication chain (constant exponent;
+  tests-only caller today, free either way). Suite 655/0.
+- Sky ray: probe (720x400 rays) showed vnorm->vnorm_fast a wash and x*step
+  precompute ~20% of sky_ray only (~0.4 ms on a 95 ms street frame) -- not worth
+  a regress + film_sky_gate re-bless cascade. Rejected.
+- AVX2 gather bilinear sampler: bit-exact vs scalar fixed-point (integer lanes,
+  verified lane-by-lane) and 2x in a random-access probe (103 vs 202 ms / 14.4M
+  samples). REJECTED for the engine: (1) dword gathers read up to 3 B past the
+  last texel -- texture buffers are unpadded views, that is a page-crossing
+  segfault waiting for a tile at a page end; (2) the probe's random uv field
+  flatters gathers -- road texels are cache-coherent per scanline, where scalar
+  byte loads + prefetcher are already near memory-bound optimum. Revisit only
+  with padded texture ownership, which nothing here currently offers.

@@ -31,7 +31,9 @@ float brdf_clearcoat(float ndoth, float ndotv, float coat)
     float d = ndoth * ndoth * (a * a - 1.0f) + 1.0f;
     float spec = (a * a) / (PI * d * d);
     float f0 = brdf_ior_to_f0(1.5f);
-    float f = f0 + (1.0f - f0) * powf(1.0f - clampf(ndotv, 0.0f, 1.0f), 5.0f);
+    float xm = 1.0f - clampf(ndotv, 0.0f, 1.0f);
+    float xm2 = xm * xm;
+    float f = f0 + (1.0f - f0) * xm2 * xm2 * xm;   /* powf(x,5) unrolled: constant exponent, two transcendentals saved */
     return spec * f * clampf(coat, 0.0f, 1.0f);
 }
 
