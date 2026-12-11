@@ -306,25 +306,19 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             toon_vis_report(x->f, &x->c, x->RW, x->RH, vid, x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
         double pt2 = x->prof ? wu_now() : 0.0;
 
-        double psh0 = x->prof ? wu_now() : 0.0;
-        shade_pass(x->f, &x->c);
-        double psh1 = x->prof ? wu_now() : 0.0;
-        film_exr_stage_export(x->f, k, x->RW, x->RH);
+        double psh0 = x->prof ? wu_now() : 0.0; shade_pass(x->f, &x->c);
+        double psh1 = x->prof ? wu_now() : 0.0; film_exr_stage_export(x->f, k, x->RW, x->RH);
         double psh2 = x->prof ? wu_now() : 0.0;
         { const char *e = getenv("WU_ALBDBG");
-          if (e) {
-              int px = 0, py = 0;
+          if (e) { int px = 0, py = 0;
               if (sscanf(e, "%d,%d", &px, &py) == 2 && px >= 0 && py >= 0 && px < x->f->w && py < x->f->h) {
                   const size_t i = (size_t)py * (size_t)x->f->w + (size_t)px;
-                  fprintf(stderr, "albdbg: (%d,%d) alb %d,%d,%d gnrm %.2f,%.2f,%.2f z %.2f rgb %d,%d,%d\n", px, py,
-                          x->f->alb[i*3], x->f->alb[i*3+1], x->f->alb[i*3+2],
-                          (double)wu_f16_decode(x->f->gnrm[i*3]), (double)wu_f16_decode(x->f->gnrm[i*3+1]), (double)wu_f16_decode(x->f->gnrm[i*3+2]), (double)x->f->zb[i],
+                  fprintf(stderr, "albdbg: (%d,%d) alb %d,%d,%d gnrm %.2f,%.2f,%.2f z %.2f rgb %d,%d,%d\n", px, py, x->f->alb[i*3], x->f->alb[i*3+1], x->f->alb[i*3+2], (double)wu_f16_decode(x->f->gnrm[i*3]), (double)wu_f16_decode(x->f->gnrm[i*3+1]), (double)wu_f16_decode(x->f->gnrm[i*3+2]), (double)x->f->zb[i],
                           x->f->rgb[i*3], x->f->rgb[i*3+1], x->f->rgb[i*3+2]);
               }
           } }
         toon_ink_interior(x->f, (unsigned)fr.frame, (unsigned)fr.shot);
-        if (x->prof) fprintf(stderr, "PROF shade_pass %6.1f  exr %6.1f  ink %6.1f ms\n",
-                             1000*(psh1-psh0), 1000*(psh2-psh1), 1000*(wu_now()-psh2));
+        if (x->prof) fprintf(stderr, "PROF shade_pass %6.1f  exr %6.1f  ink %6.1f ms\n", 1000*(psh1-psh0), 1000*(psh2-psh1), 1000*(wu_now()-psh2));
         double pt3 = x->prof ? wu_now() : 0.0;
 
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the
