@@ -106,7 +106,6 @@ void toon_ladder_apply(Cam *c, const float look[3], float ax, float az, float wa
         *c = cam_make(c->eye, v3(look[0], ay, look[2]), fov, W, H);
     }
 }
-
 void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmFrame fr, float u, float t,
                        float cam[3], float look[3], int placeholder, float motion, int ins, int k)
 {
@@ -139,7 +138,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            where its fixed objects are, so for inserts the camera asks it. */
         if (ins) { float aim[3]; if (film_insert_aim(sh->set, aim)) { look[0] = aim[0]; look[1] = aim[1]; look[2] = aim[2]; } }
         x->c = cam_make(v3(cam[0], cam[1], cam[2]), v3(look[0], look[1], look[2]), sh->fov, x->RW, x->RH);
-
         /* AIM BY MEASUREMENT, not by authored numbers. Every camera experiment this project tried in the builder
            changed nothing, because the lens is derived here; and the guard only asks whether feet and head are
            inside the frame, which a body standing at the right edge with a shoulder outside still passes. So when
@@ -190,7 +188,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                 }
             }
         }
-
         /* THE ENVELOPE COMES FROM THE WORD ON SCREEN, NOT FROM A STALE TABLE. TOON_ENV is 1555 samples at 60 Hz for a
            25.9 s film - correct length, wrong content: nothing in the C build regenerates it, so at 30 fps frame 210
            indexes TOON_ENV[420] which is 0.000 while the caption reads "louder". tools/audio_rms.c measured the result
@@ -231,7 +228,6 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                    (double)vlen(vsub(v3(sh->ax, 1.0f, sh->az), x->c.eye)),
                    (sx0 / (double)x->RW < 0.18 || sx0 / (double)x->RW > 0.82) ? "  <- OFF CENTRE" : "");
         }
-
         /* staging: walk shots interpolate between the two marks, standing shots have them equal */
         /* stand ON the road, not behind it. Road and crossing paint sit at y = 0.02-0.032, the cast was placed at
            y = 0, so every foot was buried under the surface and the pavement drew in front of it — which reads as
@@ -597,4 +593,8 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
 
         int talker = sh->talker; { const char *ft = getenv("WU_FORCE_TALKER"); if (ft) talker = atoi(ft); }
         x->envA = (talker == 1) ? x->env : 0.0f; x->envB = (talker == 2) ? x->env : 0.0f;
+        { float al1 = 0.0f; const char *cap1 = film_caption_at(x->fl, t + 0.133f, &al1);
+          float el = (cap1 && cap1[0] && al1 > 0.0f) ? 0.85f * al1 * toon_syllable(t + 0.133f) : 0.0f;
+          /* SAME source as x->env above, 4 frames ahead (30 fps): the pose pulls back before the hit. */
+          x->envA1 = (talker == 1) ? el : 0.0f; x->envB1 = (talker == 2) ? el : 0.0f; }
 }

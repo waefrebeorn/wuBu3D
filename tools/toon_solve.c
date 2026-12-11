@@ -135,22 +135,26 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
     { const char *fp = getenv("WU_FORCE_POSE"); if (fp) pose_a = atoi(fp); }
     float sp_a = sqrtf((rq->bx - rq->ax) * (rq->bx - rq->ax) + (rq->bz - rq->az) * (rq->bz - rq->az)) / (rq->dur > 0.01f ? rq->dur : 0.01f);
     const float tt_s = rq->t0 + u * rq->dur;
-    float env_a = 0.0f, env_b = 0.0f;
+    float env_a = 0.0f, env_b = 0.0f, env1_a = 0.0f, env1_b = 0.0f;
     if (rq->fl) {
         float al = 0.0f;
         const char *cap = film_caption_at(rq->fl, tt_s, &al);
         float e = (cap && cap[0] && al > 0.0f) ? 0.85f * al * toon_syllable(tt_s) : 0.0f;
+        float al1 = 0.0f; const char *cap1 = film_caption_at(rq->fl, tt_s + 0.133f, &al1);
+        float e1 = (cap1 && cap1[0] && al1 > 0.0f) ? 0.85f * al1 * toon_syllable(tt_s + 0.133f) : 0.0f;
+        env1_a = (rq->talker == 1) ? e1 : 0.0f;
+        env1_b = (rq->talker == 2) ? e1 : 0.0f;
         env_a = (rq->talker == 1) ? e : 0.0f;
         env_b = (rq->talker == 2) ? e : 0.0f;
     }
     { float gu = 0.37f * (float)rq->index; gu -= (float)(int)gu;
       toon_actor_gait_phase(rq->actor, gait_cycle() * gu); toon_actor_gait_rate(rq->actor, sp_a); }
-    toon_actor_pose(rq->actor, pose_a, tt_s, env_a, rq->motion, sp_a);
+    toon_actor_pose(rq->actor, pose_a, tt_s, env_a, env1_a, rq->motion, sp_a);
     { float gd = toon_actor_gait_drop(rq->actor); if (gd > 0.0005f) pa.y -= gd; }
     { float gu = 0.53f * (float)rq->index; gu -= (float)(int)gu;
       toon_actor_gait_phase(rq->actor_b, gait_cycle() * gu); toon_actor_gait_rate(rq->actor_b, 0.0f); }
     { int pose_b = rq->pose_b; const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp);
-      toon_actor_pose(rq->actor_b, pose_b, tt_s, env_b, rq->motion, 0.0f); }
+      toon_actor_pose(rq->actor_b, pose_b, tt_s, env_b, env1_b, rq->motion, 0.0f); }
     { float gd = toon_actor_gait_drop(rq->actor_b); if (gd > 0.0005f) pb.y -= gd; }
     /* THE YAW THE LENS WILL ACTUALLY DRAW -- the loop's policy (toon_stage.c), not the old always-face-the-lens
        rule. Bodies keep their WORLD authored yaw; the lens-relative correction applies only under WU_LENS_YAW=1,

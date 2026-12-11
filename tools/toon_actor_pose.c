@@ -49,7 +49,7 @@ static void pose_finish(Actor *a, float t)
             spring_step(&a->head_sp, h);
         }
     }
-    cast_joint_rotate(a->c, a->head, a->head_sy.x, a->head_sp.x);
+    cast_joint_rotate(a->c, a->head, a->head_sy.x, a->head_sp.x - 0.06f * a->anticip);   /* post-spring anticipation (see Actor.anticip) */
     if (a->blend_on) {
         float u = (t - a->pose_t0) / 0.12f;
         if (u >= 1.0f || u < 0.0f) {
@@ -75,8 +75,9 @@ static void pose_finish(Actor *a, float t)
 }
 
 /* Poses. Every one of them is a function of time so nothing in the film is a still that got held. */
-void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float speed)
+void toon_actor_pose(Actor *a, int pose, float t, float env, float env1, float motion, float speed)
 {
+    a->anticip = 0.0f;   /* poses that anticipate (P_TALK) set it below; pose_finish applies it post-spring */
     float s = a->s;
     a->now = t;
     if (pose != a->last_pose) {
@@ -107,8 +108,12 @@ void toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float
     if (pose == P_TALK) {
         /* the mouth is separate; the body answers to the same envelope so the line reads as effort */
         float bob = 0.045f * sinf(t * 3.1f) * (0.4f + env);
-        cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f);
-        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2);
+        /* ANTICIPATION (researched lane practice: a preparatory move ~4f before the hit, ~15% reversed):
+           when the envelope is about to rise, the head/spine pull BACK first; the pull releases as the
+           syllable lands, so the hit reads as thrust, not drift. Zero when the line is not rising. */
+        float anticip = (env1 - env) * 3.0f; anticip = anticip < 0.0f ? 0.0f : (anticip > 1.0f ? 1.0f : anticip); a->anticip = anticip;
+        cast_joint_rotate(a->c, a->spine, breathe, -0.02f - bob * 0.5f - 0.03f * anticip);
+        cast_joint_rotate(a->c, a->head, 0.03f * sway + 0.05f * sway2, 0.06f * env - bob + 0.02f * sway2 - 0.06f * anticip);
         cast_joint_rotate(a->c, a->arm_l, 0.08f * sway, -0.16f - 0.10f * env);
         cast_joint_rotate(a->c, a->arm_r, -0.08f * sway, -0.30f - 0.22f * env);
         /* the drawn sleeves take the same pitches (slice 4: gestures reach the meshes the lens sees) */

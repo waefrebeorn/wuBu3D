@@ -54,7 +54,7 @@ typedef struct {
     int *drawn;    /* main's drawn-frame counter (incremented by the loop body, read by the tail) */
     Cam c;         /* the solved lens for this frame (toon_camera.c writes, the draw half reads) */
     V3 pa, pb;     /* cast placements for this frame */
-    float ayaw, byaw, envA, envB;
+    float ayaw, byaw, envA, envB, envA1, envB1;   /* envA1/envB1: lead envelope (t + 4 frames) for anticipation */
     float env;       /* raw envelope value at the frame clock (camera half computes, draw half reads) */
     int prof;        /* WU_PROF phase timing on/off */
     double pt0, pt1; /* profile timers crossing the camera/stage boundary */

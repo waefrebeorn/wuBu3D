@@ -32,6 +32,7 @@ typedef struct {
     int       last_pose, blend_on, spring_init;
     float     pose_t0, last_t;
     Spring    head_sy, head_sp;   /* head-lag springs (wu_cartoon spring_step): x lag angle, v velocity */
+    float     anticip;            /* P_TALK anticipation 0..1 this frame: applied POST-spring in pose_finish (speech-rate hits must not be spring-filtered to invisibility) */
     float     blink_phase;
     float     s;          /* the scale the body was built at */
     float     gait_drop;  /* metres the planted-foot solver lowered the body this frame (0 = the sine walk is driving) */
@@ -52,7 +53,7 @@ Actor *toon_actor_new(const CastLook *look, float scale);
 void   toon_actor_free(Actor *a);
 /* Apply a named pose at time t; `env` is the mouth envelope and `motion` the film's motion dial (WU_MOTION). */
 /* speed is metres per second along the shot's path: the stride has to match the ground, or the feet skate. */
-void   toon_actor_pose(Actor *a, int pose, float t, float env, float motion, float speed);
+void   toon_actor_pose(Actor *a, int pose, float t, float env, float env1, float motion, float speed);  /* env1 = envelope 4f ahead (anticipation) */
 
 /* Per-shot clip phase for the walking pose: without it every shot starts at clip time 0, so a sequence of cuts lands on
    the same footfall and reads as a stutter across the cut. */

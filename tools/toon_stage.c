@@ -169,7 +169,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
                 toon_actor_gait_rate(x->A, sp);   /* clip rate follows the mark, so the planted foot stays planted on screen */
             }
             x->A->grasp = sh->grasp;
-            toon_actor_pose(x->A, pose_a, t, x->envA, motion, sp);
+            toon_actor_pose(x->A, pose_a, t, x->envA, x->envA1, motion, sp);
             float gd = toon_actor_gait_drop(x->A);
             if (gd > 0.0005f) {
                 /* the planted-foot solver lowered the body; the mark has to follow or he sinks into the ground.
@@ -190,7 +190,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         }
         int pose_b = sh->pose_b;
         { const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp); }
-        toon_actor_pose(x->B, pose_b, t, x->envB, motion, 0.0f); if (x->preroll) return;
+        toon_actor_pose(x->B, pose_b, t, x->envB, x->envB1, motion, 0.0f); if (x->preroll) return;
         { float gd = toon_actor_gait_drop(x->B);
           if (gd > 0.0005f) {
               x->pb.y -= gd;
@@ -282,7 +282,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         /* IS THE JAW STARVED OR JUST QUIET? A still mouth on a spoken line is two different faults: an envelope that never
            varies, or one that varies and never reaches the draw. WU_ENV_DEBUG prints what is actually passed. */
         if (getenv("WU_ENV_DEBUG") && ((int)k % 3) == 0)
-            fprintf(stderr, "env frame %d shot %d A %.3f B %.3f\n", (int)k, fr.shot, (double)x->envA, (double)x->envB);
+            fprintf(stderr, "env frame %d shot %d A %.3f B %.3f A1 %.3f anticA %.3f anticB %.3f\n", (int)k, fr.shot, (double)x->envA, (double)x->envB, (double)x->envA1, (double)x->A->anticip, (double)x->B->anticip);
         if (getenv("WU_CAM2")) fprintf(stderr, "camdraw eye (%.2f,%.2f,%.2f) fov %.1f pa (%.2f,%.2f)\n",
                                        (double)x->c.eye.x,(double)x->c.eye.y,(double)x->c.eye.z,(double)sh->fov,(double)x->pa.x,(double)x->pa.z);
         toon_stage_props_pre(x, sh, t);
