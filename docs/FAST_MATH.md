@@ -344,3 +344,15 @@ wu_brdf newly dead (the audit counts extern symbols; the module's production
 half is now its header). Added to docs/dead_modules.baseline with the reason
 in docs/UNUSED.md (census refreshed: 454 public = 232 production / 165 tests
 only / 57 never), gate PASS at 11 known-dormant.
+
+## Structural, deferred (2026-12-11): film-path band threading
+
+The film path (toon/twobit) renders set + cast + shade single-threaded;
+band threading exists only in the demo path (`render_scene_mt` in
+wu_render.c, persistent pool, per-band Frame copies). shade_pass and tex_tri
+already honour band_y0/y1 and every pixel is independent, so banding the film
+frame is architecturally straightforward -- but it cannot be measured on this
+box (~1 effective core quota; wall and CPU time coincide), and it touches the
+path all 40+ film gates exercise. Deferred until it can be A/B'd on a real
+multicore box and gated end-to-end there. Recorded so it reads as a decision,
+not an oversight.
