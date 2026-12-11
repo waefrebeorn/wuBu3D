@@ -303,6 +303,7 @@ void make_shots(Film *f)
             }
             s->pose_a = q->pose;
             s->talker = q->talker;
+            s->head_b = q->head_b;
             s->halo_on = q->halo_on;
             s->cloth_on = q->cloth_on;
             s->tet_on = q->tet_on;
@@ -451,7 +452,9 @@ void make_shots(Film *f)
                     apply_pan(s, q->pan);
                     /* THE HEAD, IF THE SHOT ASKS FOR IT. 1.76 is the skull centre build_body makes at u = 1.0. */
                     if (q->head_frame)
-                        cam_head(q->mark[0], q->mark[1], q->ang, q->head_fill, 1.76f, s->eye, s->look, &s->want);
+                        cam_head(q->head_b && q->has_b ? q->b2[0] : q->mark[0],
+                                 q->head_b && q->has_b ? q->b2[1] : q->mark[1],
+                                 q->ang, q->head_fill, 1.76f, s->eye, s->look, &s->want);
                     if (q->has_eye_y && q->eye_y > 0.0f) s->eye[1] = q->eye_y;
                 }
                 /* A TWO-SHOT IS FRAMED ON THE PAIR, NOT ON ONE OF THEM. `"look"` was parsed and then honoured only for

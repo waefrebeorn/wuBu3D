@@ -489,7 +489,8 @@
           ],
           "yaw1": 32,
           "expo": 0.48,
-          "mix": -9
+          "mix": -9,
+          "headfill": 0.6
         },
         {
           "dur": 1.25,
@@ -593,7 +594,9 @@
           "orbit": 180.0,
           "fov": 58.0,
           "expo": 0.48,
-          "mix": -15
+          "mix": -15,
+          "frame": "head",
+          "headfill": 0.6
         },
         {
           "dur": 0.45,
@@ -647,7 +650,10 @@
           "orbit": 180.0,
           "fov": 58.0,
           "expo": 0.48,
-          "mix": -10
+          "mix": -10,
+          "frame": "head",
+          "head_b": 1,
+          "headfill": 0.55
         },
         {
           "dur": 1.0,
@@ -811,7 +817,10 @@
             2.2
           ],
           "expo": 0.48,
-          "mix": -3
+          "mix": -3,
+          "frame": "head",
+          "head_b": 1,
+          "headfill": 0.55
         },
         {
           "dur": 1.6,

@@ -71,6 +71,7 @@ typedef struct {
     int head_frame;           /* 1 = frame the head, not the body: the lens solves distance from the skull
                                 instead of a 2.57 m figure, which is the only way a close-up exists */
     float head_fill;          /* how much of the frame height the skull takes, 0.75 default */
+    int head_b;               /* 1 = the head solve frames B (the other man), not A */
     float orbit;             /* camera orbit around the look point, in degrees. Every shot in every film was front-on
                                 because the lens was solved from the mark and nothing else could move the eye; an
                                 orbit lets the same set be shot from the side, which is also the cheapest proof that
@@ -100,6 +101,7 @@ typedef struct {
     float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
     int pose_a;
     int talker;              /* 0 narration, 1 A, 2 B -- emitted into the talker slot */
+    int head_b;              /* emitted in the tail extension, before halo_on */
     int halo_on;             /* emitted in the tail extension (after head_b) */
     int cloth_on;            /* emitted in the tail extension (after halo_on) */
     int tet_on;              /* emitted in the tail extension (after cloth_on) */

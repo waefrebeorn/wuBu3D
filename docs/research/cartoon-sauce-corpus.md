@@ -47,6 +47,21 @@ list so the next pass starts from evidence, not memory.
 | 5 | outer shoulders/arms sliced | size 0.40→0.32 |
 | 13 | both faces sliced (head-turn beat) | size 1.30→0.85→0.68→0.58 |
 | 14 | nearer man sliced (bus beat) | size 0.92→0.58, b.x 2.27→1.95 (separation was the lever; `pan` is not a filmc key — silently dropped) |
+| 12 | turn beat opened on the same wide (beat 6) | converted to MCU single on A (`frame:"head"`, headfill 0.6) — master→single→reaction-single sequence now: 11 wide → 12 MCU A → 13 MCU B → 14 bus wide |
+| 16 | payoff "He stayed" played wide (beat 8) | converted to MCU single on B (`frame:"head"`, `head_b:1`, headfill 0.55) — payoff lands on the staying man's face (frame 587 "kerb", verified) |
+
+Engine plumbing added for the above (2026-12-11): `head_b` end-to-end (film
+types ShotPlan+Shot, JSON parser, emitter tail %d — was a literal 0; camera
+solve in toon_camera.c already consumed it) and a dedicated `headfill`
+document key, because `"fill"` is also the light-array key and the parser
+reads it twice (j_num on an array returns the default 0.75, so an authored
+scalar silently deletes the light fill). Two traps measured this pass:
+the render-time shot boundaries come from voice-timed beats, NOT the JSON
+durations (frame 497 is shot 13, not shot 12 — find spans with
+WU_ACTOR_DEBUG camera distance, camafter's shot number is not the timeline);
+and world +x appears on image LEFT when the camera looks down +z, so the
+rust man (B) reads as the left man in wides — verify identity by shirt
+pixels, never by assumed side.
 
 Next build order (lane order, not yet done): shot 13 as single MCU on the turning man
 (head_b device) instead of a pulled-back two-shot; OTS dirty single for the boarding beat;
