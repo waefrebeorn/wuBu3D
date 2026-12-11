@@ -50,6 +50,9 @@ list so the next pass starts from evidence, not memory.
 | 12 | turn beat opened on the same wide (beat 6) | converted to MCU single on A (`frame:"head"`, headfill 0.6) — master→single→reaction-single sequence now: 11 wide → 12 MCU A → 13 MCU B → 14 bus wide |
 | 16 | payoff "He stayed" played wide (beat 8) | converted to MCU single on B (`frame:"head"`, `head_b:1`, headfill 0.55) — payoff lands on the staying man's face (frame 587 "kerb", verified) |
 | 9 | beat 5 opened wide | converted to MCU single on B (`frame:"head"`, `head_b:1`) — beat 5 now cuts B-single (f408 "louder") → A-single (pre-existing shot-10 head CU) |
+| 15 | right man sliced at frame edge in the approved regress frames (size 0.5, pair 2.3 m apart) | size 0.5→0.32; frame 558 verified both men fully inside with margin |
+| — (sound) | narration at 1.0x with zero inter-word gaps | voice sped 1.12x (atempo, pitch preserved), words/seconds rescaled; total 25.90s→23.12s. Lane spec (VOICE_SPEC in the rblx skill): ~1.1x pace, short gaps. Regress baseline re-blessed for this + shot 15 (dHash 3-4/64 pre-bless, frames eyeballed) |
+
 | 18 | film ended on a plain wide, no hook | end-card bumper plumbed end-to-end in filmc (`"bump"`/`bump_t0`/`bump_dur` keys; renderer already drew it) — "HE STAYED" circular-vignette card over the final wide (f700, verified) |
 
 Engine plumbing added for the above (2026-12-11): `head_b` end-to-end (film
