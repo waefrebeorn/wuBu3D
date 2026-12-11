@@ -118,24 +118,24 @@ int glow_add(const Frame *f, float *linear, int n)
     /* Per-PIXEL loop (was per-float with pi = i/3): the occlusion test reads emis_z[pi]/zb[pi] once per pixel
        instead of three times, and no divide remains. Adds and zeroing are per channel in the same order, so the
        composited buffer is byte-identical; touched/skipped still count floats. */
-    int npix = n / 3;
+    int npix = n / GLOW_CH;
     for (int pi = 0; pi < npix; ++pi) {
         /* RE-TEST AGAINST THE FINISHED DEPTH BUFFER. The set is drawn before the cast, so a glow drawn behind an actor had
            already passed its depth test before the actor existed and was then composited over him -- a sign's lettering
            across a character's chest. Anything now nearer than the emitter kills the glow at that pixel. */
         if (f->emis_z && f->emis_z[pi] != 0.0f && f->emis_z[pi] > f->zb[pi] + 1e-3f) {
-            f->emis[pi * 3] = 0.0f; f->emis[pi * 3 + 1] = 0.0f; f->emis[pi * 3 + 2] = 0.0f;
-            skipped += 3;
+            f->emis[pi * GLOW_CH] = 0.0f; f->emis[pi * GLOW_CH + 1] = 0.0f; f->emis[pi * GLOW_CH + 2] = 0.0f;
+            skipped += GLOW_CH;
             continue;
         }
-        for (int c = 0; c < 3; ++c) {
-            int i = pi * 3 + c;
+        for (int c = 0; c < GLOW_CH; ++c) {
+            int i = pi * GLOW_CH + c;
             if (f->emis[i] != 0.0f) {
                 linear[i] += f->emis[i];
                 touched++;
             }
         }
     }
-    if (getenv("WU_GLOW_DBG")) printf("glow: added %d px, occluded %d px, emis_z %s\n", touched / 3, skipped, f->emis_z ? "on" : "NULL");
-    return touched / 3;
+    if (getenv("WU_GLOW_DBG")) printf("glow: added %d px, occluded %d px, emis_z %s\n", touched / GLOW_CH, skipped, f->emis_z ? "on" : "NULL");
+    return touched / GLOW_CH;
 }

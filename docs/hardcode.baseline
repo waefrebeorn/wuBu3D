@@ -15,7 +15,7 @@ src/wu_anim.c 1
 src/wu_ao.c 12
 src/wu_audio.c 46
 src/wu_blur.c 1
-src/wu_brdf.c 12
+src/wu_brdf.c 10
 src/wu_camera.c 19
 src/wu_cartoon.c 26
 src/wu_cloth.c 1
@@ -26,7 +26,7 @@ src/wu_dof.c 4
 src/wu_dsp.c 35
 src/wu_exr.c 51
 src/wu_frame.c 18
-src/wu_glow.c 12
+src/wu_glow.c 9
 src/wu_grab.c 5
 src/wu_grade.c 12
 src/wu_ik.c 5
@@ -53,9 +53,9 @@ src/wu_render.c 82
 src/wu_scatter.c 2
 src/wu_sfx.c 60
 src/wu_sfx_sample.c 26
-src/wu_shade.c 27
+src/wu_shade.c 26
 src/wu_shadow.c 17
-src/wu_shadow_sample.c 14
+src/wu_shadow_sample.c 1
 src/wu_sheet.c 2
 src/wu_shutter.c 2
 src/wu_sim.c 2
@@ -100,7 +100,7 @@ src/wu_tests_ramp_6_tail.c 145
 src/wu_tests_render_18.c 17
 src/wu_tests_rig_33.c 60
 src/wu_tests_scatter_13.c 21
-src/wu_tests_shade_10.c 131
+src/wu_tests_shade_10.c 146
 src/wu_tests_shadowmap_24.c 76
 src/wu_tests_shadowvec_29.c 34
 src/wu_tests_sky_31.c 90
@@ -258,7 +258,7 @@ tools/toon_looks.c 33
 tools/toon_props.c 314
 tools/toon_sky.c 50
 tools/toon_solve.c 40
-tools/toon_stage.c 75
+tools/toon_stage.c 78
 tools/toon_titles.c 63
 tools/toon_vis.c 16
 tools/underwater_probe.c 139
