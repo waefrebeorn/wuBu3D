@@ -328,8 +328,10 @@ static void tex_tri(Frame *f, Cam *cam, const Tex *t, const V3 w[3], const float
                 float fp = du > dv ? du : dv;
                 fp_row = fp;
                 taps_row = fp > TEX_TAP_HI ? 4 : fp > TEX_TAP_LO ? 3 : fp > 0.9f ? 2 : 1;
-                if (getenv("WU_TEXFILT_DEBUG") && (y % 40) == 0)
-                    fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row);
+                { static _Atomic int tfd = -1; int tfdv = atomic_load(&tfd);
+                  if (tfdv < 0) { tfdv = getenv("WU_TEXFILT_DEBUG") ? 1 : 0; atomic_store(&tfd, tfdv); }
+                  if (tfdv && (y % 40) == 0)
+                      fprintf(stderr, "texfilt y %d span %d-%d du %.2f dv %.2f fp %.2f taps %d\n", y, xa, xb, du, dv, fp, taps_row); }
             }
         }
         Tex lv_view;
@@ -466,13 +468,15 @@ static int tex_quad_mode(Frame *f, Cam *cam, const Tex *t, const V3 c[4], V3 n, 
     static const int tri[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     float ti[3] = { 1.0f, 1.0f, 1.0f };
     const float *tn = tint ? tint : ti;
-    if (getenv("WU_TINTDBG")) {
+    { static _Atomic int tintdbg = -1; int td = atomic_load(&tintdbg);
+      if (td < 0) { td = getenv("WU_TINTDBG") ? 1 : 0; atomic_store(&tintdbg, td); }
+      if (td) {
         float sm[3] = { 0, 0, 0 };
         tex_sample(t, 0.5f, 0.5f, sm);
         fprintf(stderr, "tint %.3f %.3f %.3f  tex %dx%d centre %.3f %.3f %.3f\n",
                 (double)tn[0], (double)tn[1], (double)tn[2], t->w, t->h,
                 (double)sm[0], (double)sm[1], (double)sm[2]);
-    }
+    } }
     int written = 0;
     for (int k = 0; k < 2; ++k) {
         V3 w[3];
