@@ -77,20 +77,6 @@ float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness)
     return d * vis;
 }
 
-float brdf_ggx_alpha2(float roughness)
-{
-    float a = clampf(roughness, 1e-3f, 1.0f);
-    a = a * a;
-    return a * a;
-}
-
-float brdf_ggx_d_pre(float ndoth, float a2)
-{
-    float nh = clampf(ndoth, 0.0f, 1.0f);
-    float d = nh * nh * (a2 - 1.0f) + 1.0f;
-    return a2 / (PI * d * d);
-}
-
 float brdf_ggx_d(float ndoth, float roughness)
 {
     /* alpha = roughness^2, the Disney convention: roughness is perceptual, alpha is the variance of the slopes. Using
@@ -101,13 +87,4 @@ float brdf_ggx_d(float ndoth, float roughness)
        Split into alpha2 + d_pre so a multi-light loop can hoist the per-pixel alpha2 (identical arithmetic). */
     return brdf_ggx_d_pre(ndoth, brdf_ggx_alpha2(roughness));
 }
-
-float brdf_fresnel(float cos_theta, float f0)
-{
-    /* Schlick. `1 - cos` clamped at zero matters: at grazing the reflection goes to 1, which is why a window shows the
-       sky, and a negative cosine (a light behind the surface) must not wrap back to a bright rim. */
-    float c = clampf(cos_theta, 0.0f, 1.0f);
-    float m = 1.0f - c;
-    float m2 = m * m;
-    return f0 + (1.0f - f0) * m2 * m2 * m;
-}
+/* brdf_fresnel is header-inline now (wu_brdf.h); no out-of-line copy remains. */

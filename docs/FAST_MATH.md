@@ -332,3 +332,15 @@ frame 557 byte-identical, regress exact, pedantic clean 276 TUs, dupscan +
 include_check pass. Wall A/B unreadable under throttle (mins favour new);
 shipped on the removed-calls proof (in-tree shadowab priced this call shape
 at 7.6 vs 4.7 ns/px historically).
+
+## Round 16 (2026-12-11): BRDF hot trio header-inlined; wu_brdf baselined dormant
+
+`brdf_ggx_alpha2`, `brdf_ggx_d_pre`, `brdf_fresnel` moved verbatim into
+wu_brdf.h as static inline (shade_pixel calls them per light/pixel; externs
+were out-of-line calls around ~4 multiplies). `brdf_ggx_d` still composes
+them in the .c. Byte-identical frame 557, suite 655/0, pedantic/dupscan/
+regress pass. Consequence, handled explicitly: `dead_modules` flagged
+wu_brdf newly dead (the audit counts extern symbols; the module's production
+half is now its header). Added to docs/dead_modules.baseline with the reason
+in docs/UNUSED.md (census refreshed: 454 public = 232 production / 165 tests
+only / 57 never), gate PASS at 11 known-dormant.

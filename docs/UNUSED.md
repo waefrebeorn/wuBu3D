@@ -1,9 +1,9 @@
 # Modules the product never calls
 
-**10 of 52 modules have no production consumer** — computed, not eyeballed (fresh run 2026-12-11):
+**11 of 52 modules have no production consumer** — computed, not eyeballed (fresh run 2026-12-11):
 
 ```sh
-bin/usage_audit                       # 457 public functions: 235 production, 164 tests-only, 58 never called
+bin/usage_audit                       # 454 public functions: 232 production, 165 tests-only, 57 never called
 bin/usage_audit --gate                # gates the module list against docs/dead_modules.baseline
 ```
 
@@ -22,6 +22,7 @@ scope error that reads exactly like a finding.
 
 | module | API | what it would add | why it is dormant |
 |---|---|---|---|
+| `wu_brdf` | 9 | refraction, absorption, coat/sheen/hair terms | the three hot terms (GGX alpha2/D-pre, Schlick fresnel) moved into `wu_brdf.h` as header-inline for `shade_pixel` (round 16) -- the audit counts extern symbols, so the module reads dead while its header carries production shading; the remaining `.c` externs (refract, beer-lambert, clearcoat, sheen, hair) are tests-only |
 | `wu_depth` | 6 | reversed-Z, depth precision, cube UV, POM | **this row used to claim "planar reflection" and it does not contain one** — the header is depth maths and parallax occlusion. Reflection would have to be written, not wired |
 | ~~`wu_cloth`~~ | 5 | cloth sim (verlet, pinned constraints) | **RESOLVED** — env-staged banner in `tools/toon_props.c` (`WU_CLOTH_TEST`): pinned-top grid on two poles beside the lead, fixed 1/60 catch-up stepping from absolute film time (single-frame == in-sequence state), gust wind. `cloth_gate` verifies draw + sway + twin-render determinism. Left the dormant list when it gained a production consumer. |
 | `wu_vis` | 9 | order-independent transparency | nothing is translucent except additive dust, which needs no sorting |

@@ -66,8 +66,32 @@ float brdf_sheen_charlie(V3 N, V3 L, V3 V, V3 H, float roughness);
  *   F(cos, f0)  = f0 + (1 - f0) (1 - cos)^5
  */
 float brdf_ggx_d(float ndoth, float roughness);
-float brdf_ggx_alpha2(float roughness);
-float brdf_ggx_d_pre(float ndoth, float a2);
-float brdf_fresnel(float cos_theta, float f0);
+/* GGX alpha^2, the pre-split D term, and Schlick fresnel are header-inline: shade_pixel calls
+   them per light per pixel, and as externs each was an out-of-line call around four multiplies.
+   Bodies moved verbatim; brdf_ggx_d in the .c still composes alpha2+d_pre. */
+static inline float brdf_ggx_alpha2(float roughness)
+{
+    float a = clampf(roughness, 1e-3f, 1.0f);
+    a = a * a;
+    return a * a;
+}
+
+static inline float brdf_ggx_d_pre(float ndoth, float a2)
+{
+    float nh = clampf(ndoth, 0.0f, 1.0f);
+    float d = nh * nh * (a2 - 1.0f) + 1.0f;
+    return a2 / (PI * d * d);
+}
+
+static inline float brdf_fresnel(float cos_theta, float f0)
+{
+    /* Schlick. `1 - cos` clamped at zero matters: at grazing the reflection goes to 1, which is why a window shows the
+       sky, and a negative cosine (a light behind the surface) must not wrap back to a bright rim. */
+    float c = clampf(cos_theta, 0.0f, 1.0f);
+    float m = 1.0f - c;
+    float m2 = m * m;
+    return f0 + (1.0f - f0) * m2 * m2 * m;
+}
+
 
 #endif /* WU_WU_BRDF_H */
