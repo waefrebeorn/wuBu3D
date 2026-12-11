@@ -467,6 +467,7 @@ Film *film_load(const char *path)
                     q->b2[0] = (float)j_num(b2, "x", 0.0);
                     q->b2[1] = (float)j_num(b2, "z", 0.0);
                     q->b_yaw = (float)j_num(b2, "yaw", 0.0);
+                    q->b_yaw1 = (float)j_num(b2, "yaw1", 0.0);
                     q->b_pose = (int)j_num(b2, "pose", 0);
                     q->has_b = 1;
                 }

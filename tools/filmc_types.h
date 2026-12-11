@@ -48,6 +48,7 @@ typedef struct {
     int   post;     /* the WOODS lamp post: 0 = none, 1..3 = head brightness */
     float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
+    float b_yaw1;   /* B's END yaw (degrees from lens) for an in-shot turn; 0 = no turn */
     int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
     int   has_b;    /* the shot declared a second person */
     int has_mark;
@@ -129,6 +130,8 @@ typedef struct {
     int   post;              /* the WOODS lamp post; 0 = the set has none */
     float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float byaw_deg;          /* B's body yaw, baked from the lens exactly as A's is */
+    float byaw1_auth;       /* B's end yaw in degrees from the lens; baked like byaw_auth */
+    float byaw1_deg;        /* B's end yaw, absolute degrees (emit tail, after tet_on) */
     float byaw_auth;         /* the document's own B yaw, in degrees from the lens; byaw_deg is derived from it once the
                                 eye is final (the bake used to run before the lens solver had placed the camera, and
                                 atan2 against an eye of (0,y,0) turned 168 degrees into 18) */

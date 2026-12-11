@@ -331,7 +331,7 @@ def main():
                 "    float ax, az, bx, bz, ayaw;\n    float cx, cz, byaw;\n"
                 "    int pose_a, pose_b, talker;\n    int line;\n    float line_t0;\n    int night;\n"
                 "    float light_strength, light_dist, expo;\n"
-                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n} ToonShot;\n\n")
+                "    const char *tag_a, *tag_b, *panel;\n    int fx;\n    int lamp, train_x10, train_two;\n    const char *tag_c;\n    float tagc[3];\n    float car_x;\n    int stand_on;\n    float byaw1;    /* B in-shot turn end yaw (radians); 0 = hold byaw. LAST field */\n} ToonShot;\n\n")
         f.write("typedef struct { int off, n; } ToonEnvSpan;\n")
         f.write("typedef struct { const char *text; float t0, t1; } ToonCaption;\n\n")
         f.write("static const ToonShot TOON_SHOT[%d] = {\n" % len(beats))

@@ -259,8 +259,9 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
         } else {
             fprintf(o, ", NULL, 0.000f, 0.000f,");                              /* bump t0 dur */
         }
-        fprintf(o, " 0.000f, 0.000f, %d, %d, %d, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth footprints tet */
-                s->head_b, s->halo_on, s->cloth_on, s->footprint_on, s->tet_on);
+        fprintf(o, " 0.000f, 0.000f, %d, %d, %d, %d, %d, %.6f },\n",                    /* ... tet, byaw1 (B in-shot turn end) */
+                s->head_b, s->halo_on, s->cloth_on, s->footprint_on, s->tet_on,
+                (double)(s->byaw1_deg * FE_PI_F / 180.0f));
     }
     fprintf(o, "};\n\n");
 

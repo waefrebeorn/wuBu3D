@@ -252,6 +252,7 @@ def main():
     float car_x;
     int stand_on;
     float want;
+    float byaw1;    /* B in-shot turn end yaw (radians); 0 = hold byaw. LAST field */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

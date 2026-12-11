@@ -108,7 +108,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
 #ifdef TOON_HAS_SKYREC
         fs.sky = TOON_SKY;
 #endif
-
         float u = fr.local / (sh->dur > 0 ? sh->dur : 1.0f);
         /* A HEAD THAT TURNS INSTEAD OF A HEAD THAT IS TURNED. yaw was one number per shot, so a man could face the
            road or face his neighbour but never do the thing the film is about. The turn holds for the first third of
@@ -256,7 +255,15 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             if (pu < 0.0f) pu = 0.0f;
             if (pu > 1.0f) pu = 1.0f;
             float pe = pu * pu * (3.0f - 2.0f * pu);
-            if (sh->bus_mode > 0) x->byaw += 0.12f * pe;
+            if (sh->byaw1 != 0.0f && sh->byaw1 != sh->byaw) {
+                /* B TURNS IN THE SHOT, on the lead's clock (hold a third, smoothstep over 0.30): the head
+                   solve places the eye from the STATIC byaw, so the face rotates away inside a locked frame
+                   instead of the camera orbiting with him and cancelling the turn. */
+                float p = (pu - 0.34f) / 0.30f;
+                p = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
+                float sm = p * p * (3.0f - 2.0f * p);
+                x->byaw = sh->byaw + (sh->byaw1 - sh->byaw) * sm;
+            } else if (sh->bus_mode > 0) x->byaw += 0.12f * pe;
         }
         if (getenv("WU_YAWDBG2"))
             fprintf(stderr, "yawdbg2 shot %d: ayaw %.1f deg  byaw %.1f deg  B at (%.2f,%.2f) pose_b %d\n",
@@ -305,7 +312,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         if (getenv("WU_VIS"))
             toon_vis_report(x->f, &x->c, x->RW, x->RH, vid, x->A, x->pa, x->ayaw, x->B, x->pb, x->byaw);
         double pt2 = x->prof ? wu_now() : 0.0;
-
         double psh0 = x->prof ? wu_now() : 0.0; shade_pass(x->f, &x->c);
         double psh1 = x->prof ? wu_now() : 0.0; film_exr_stage_export(x->f, k, x->RW, x->RH);
         double psh2 = x->prof ? wu_now() : 0.0;
@@ -320,7 +326,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         toon_ink_interior(x->f, (unsigned)fr.frame, (unsigned)fr.shot);
         if (x->prof) fprintf(stderr, "PROF shade_pass %6.1f  exr %6.1f  ink %6.1f ms\n", 1000*(psh1-psh0), 1000*(psh2-psh1), 1000*(wu_now()-psh2));
         double pt3 = x->prof ? wu_now() : 0.0;
-
         /* captions are NOT drawn here: they are drawn after the tonemap, or ACES eats the white and the
            type comes out grey. Dust and AA still belong before it. */
         FilmFinishReq fq;
@@ -337,7 +342,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
               }
           } }
         double pt4 = x->prof ? wu_now() : 0.0;
-
         /* planar reflection on shaded bytes (env-gated inside; no-op when unset) */
         film_planar_cast(x->f, &x->c, x->A && x->A->c ? cast_mesh(x->A->c) : NULL, m4_trs(x->pa, sh->ayaw, 1.0f));
         if (sh->pose_b > 0) film_planar_cast(x->f, &x->c, x->B && x->B->c ? cast_mesh(x->B->c) : NULL, m4_trs(x->pb, sh->byaw, 1.0f));
@@ -372,7 +376,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             fprintf(stderr, "PROF set %6.1f  actor %6.1f  shade %6.1f  finish %6.1f  post %6.1f  ms\n",
                     1000*(x->pt1-x->pt0), 1000*(pt2-x->pt1), 1000*(pt3-pt2), 1000*(pt4-pt3), 1000*(pt5-pt4));
         }
-
         /* CONTACT SHADOWS. The room sets have no shadow map, so without this both characters hover a
            centimetre above their own floor. A planar projection is the right tool: hard-edged, one pass,
            and it lands exactly where the key says it should.
@@ -461,7 +464,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
                 && (fabsf(x->pb.x - x->pa.x) > 0.05f || fabsf(x->pb.z - x->pa.z) > 0.05f))
                 if ((g_planar_shadow || getenv("WU_PLANAR")) && !getenv("WU_NO_PLANAR")) shadow_planar(x->f, &x->c, cast_mesh(x->B->c), m4_trs(x->pb, sh->byaw, 1.0f), ld_shadow, x->pb.y + 0.002f, 0.22f);
         }
-
         if (sh->fx == 1 && (k % 3) == 0) toon_hud_glitch(x->f, (unsigned)(k / 3));
 #ifdef TOON_HAS_SCORE
         /* THE RUNNING COUNTER. Reference 8 keeps a score badge at the top of frame for the whole clip; the number is a
@@ -476,7 +478,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             if (getenv("WU_HUD_TEST")) { hud_on = 1.0f; hud_t0 = 0.0f; hud_span = 12.0f; }
             if (hud_on > 0.5f) toon_hud_bar(x->f, t, hud_t0, hud_span);
         }
-
         /* TITLES. Moved to toon_titles.c (item 25): the caption line, the nametag plates and the diagnostic
            panel. The references carry no plates and no panel, but the positioning lived in this loop; the device
            now takes the head anchors and the strings and owns the switches. */
@@ -539,7 +540,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             }
             toon_titles_draw(x->f, &tq);
         }
-
         /* NO FADE IN: the first frame must be the picture, not black -- a muted autoplay feed shows that frame first. */
         float fade_in = 0.0f, fade_out = 0.5f, fk = 1.0f;
         {
@@ -571,7 +571,6 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         }
         if (x->prof) fprintf(stderr, "PROF overlay %6.1f ms\n", 1000*(wu_now()-ptv));
         double pts = x->prof ? wu_now() : 0.0;
-
         const Frame *wfr = x->f;
         if (x->SS > 1) {
             /* BOX FILTER, one pass. Four samples per output pixel at SS=2 means each output channel is the mean of a

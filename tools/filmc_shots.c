@@ -338,6 +338,7 @@ void make_shots(Film *f)
                        person in every two-hander faced the camera. The bake moved to the pass after the shots are
                        final; FILMC_YAWDBG prints both numbers. */
                     s->byaw_auth = (float)q->b_yaw;
+                    s->byaw1_auth = (float)q->b_yaw1;
                     (void)lyawb;
                     if (getenv("FILMC_YAWDBG"))
                         fprintf(stderr, "yawcalc: q->b_yaw %.2f  eye-at-this-point (%.2f,%.2f)  lyawb-would-be %.1f deg\n",

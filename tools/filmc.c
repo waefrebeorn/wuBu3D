@@ -261,6 +261,7 @@ int main(int argc, char **argv)
         if (!s->pose_b) { s->byaw_deg = 0.0f; continue; }
         const float lyawb = atan2f(s->eye[0] - s->b2[0], s->eye[2] - s->b2[1]);
         s->byaw_deg = lyawb * 57.2957795f + s->byaw_auth;
+        s->byaw1_deg = s->byaw1_auth ? lyawb * 57.2957795f + s->byaw1_auth : 0.0f;
         if (getenv("FILMC_YAWDBG"))
             fprintf(stderr, "yawbake shot %d: eye (%.2f,%.2f) b2 (%.2f,%.2f) lens-%.1f + auth %.1f = %.1f deg\n",
                     i, (double)s->eye[0], (double)s->eye[2], (double)s->b2[0], (double)s->b2[1],

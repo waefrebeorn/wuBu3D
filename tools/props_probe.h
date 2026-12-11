@@ -108,6 +108,7 @@ float sit_on;   /* ledge-seat root raise, actor-scale metres (0 = standing) */
     int   cloth_on; /* 1 = cloth banner beside the lead (toon_props) */
     int   footprint_on; /* persistent footprint trail (toon_props) */
     int   tet_on;    /* 1 = F17 volumetric body prop beside the lead (toon_tet.c) */
+    float byaw1;    /* B in-shot turn end yaw (radians); 0 = hold byaw. LAST field */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;
