@@ -273,3 +273,14 @@ Interleaved A/B on twobit 557 road phase: new won 3/4 pairs, mins 42.3 vs
 standalone probe: float attribute-incremental (iz/u-z/v-z accumulated in float)
 -- ~4% min-based for 2.9% byte flips in synthetic triangles; round 5's double
 version already lost outright. Attribute accumulation stays rejected.
+
+## Round 11 (2026-12-11): F16C scalar decode in wu_f16_decode
+
+`wu_f16_encode` already routed to the proven branchless encoder (checked, no win
+left there). Decode was the branchy bit-trick. Probe (20M decodes, taskset):
+current scalar 27.5 ms, F16C scalar 19.8 ms (-28%, 0 mismatches sampled), F16C
+8-wide 2.6 ms but gnrm is interleaved (nx,ny,nz per pixel) so no 8-wide run of
+one component exists in the shade loop. Build is -march=native by design, so
+`wu_f16_decode` now uses `_mm_cvtph_ps` under `#ifdef __F16C__` (IEEE-exact:
+bit-identical results, regress PASS exact, suite 655/0, pedantic clean).
+Non-F16C builds keep the bit-trick path unchanged.
