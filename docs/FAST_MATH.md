@@ -319,3 +319,16 @@ as four neighbours). A precomputed float luma plane (identical values) measured
 recompute from L1-resident bytes beats 3.7 MB of plane write + five scattered
 reads per pixel. lum8's `/255` is a compile-time reciprocal multiply, so the
 recompute was already cheap. Reverted byte-identical (suite 655/0).
+
+## Round 15 (2026-12-11): shadow tap core header-inlined into shade_pixel
+
+`shadow_at_n_core` was extern in wu_shadow_sample.c: shade_pixel paid two
+out-of-line calls per shaded pixel (core -> shadow_at_n_taps) around a body
+that was already `static inline` inside its home TU. Moved `shadow_taps_core`
++ `shadow_at_n_core` verbatim into wu_shade.h as static inline (the item-12
+fog pattern); wu_shadow_sample.c keeps only the public wrappers. Same
+arithmetic/order: suite 655/0 (incl. the 4096px both-images shadow check),
+frame 557 byte-identical, regress exact, pedantic clean 276 TUs, dupscan +
+include_check pass. Wall A/B unreadable under throttle (mins favour new);
+shipped on the removed-calls proof (in-tree shadowab priced this call shape
+at 7.6 vs 4.7 ns/px historically).
