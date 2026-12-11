@@ -30,6 +30,8 @@ typedef struct {
     int pose;                /* 0 stand, 1 point, 2 shrug, 3 walk, 5/6 look -- the actor's pose index */
     int talker;              /* who speaks: 0 narration, 1 actor A, 2 actor B (mouth envelope + viseme) */
     int halo_on;             /* gold halo over the lead (toon_props) */
+    const char *bump;        /* end-card bumper title ("bump": "..."), NULL = none */
+    float bump_t0, bump_dur; /* shot-local start / hold seconds (0 = renderer defaults) */
     int cloth_on;            /* cloth banner beside the lead (toon_props) */
     int tet_on;              /* 1 = F17 volumetric body prop beside the lead (toon_tet.c) */
     int footprint_on;        /* persistent footprint trail (toon_props) */
@@ -101,6 +103,8 @@ typedef struct {
     float bx, bz;            /* where he walks to: equal to (ax,az) is a standing shot */
     int pose_a;
     int talker;              /* 0 narration, 1 A, 2 B -- emitted into the talker slot */
+    const char *bump;        /* bumper title, emitted as a quoted literal in the tail */
+    float bump_t0, bump_dur;
     int head_b;              /* emitted in the tail extension, before halo_on */
     int halo_on;             /* emitted in the tail extension (after head_b) */
     int cloth_on;            /* emitted in the tail extension (after halo_on) */

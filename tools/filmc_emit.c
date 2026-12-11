@@ -247,10 +247,20 @@ void film_emit_header(Film *f, const char *out_path, const char *words_path)
                    " 0.000f, 0.000f, 0.000f, 0.000f, 0, 0.000f,"             /* uw puff chart gag gag_n cal */
                    " 0.000f, 0.000f, 0.000f,"                                 /* hud_on t0 span */
                    " 0.000f, 0.000f, 0.000f,"                                 /* roll flash fg_on */
-                   " NULL, 0.000f, 0.000f,"                                   /* loc t0 dur */
-                   " NULL, 0.000f, 0.000f,"                                   /* bump t0 dur */
-                   " 0.000f, 0.000f, %d, %d, %d, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth footprints tet */
-                   s->head_b, s->halo_on, s->cloth_on, s->footprint_on, s->tet_on);
+                   " NULL, 0.000f, 0.000f");                                   /* loc t0 dur (bump follows, branched below) */
+        if (s->bump && s->bump[0]) {
+            char esc[256]; int ei = 0;
+            for (const char *p = s->bump; *p && ei < 250; p++) {
+                if (*p == '"' || *p == '\\') esc[ei++] = '\\';
+                esc[ei++] = *p;
+            }
+            esc[ei] = 0;
+            fprintf(o, ", \"%s\", %.3ff, %.3ff,", esc, (double)s->bump_t0, (double)s->bump_dur);   /* bump t0 dur */
+        } else {
+            fprintf(o, ", NULL, 0.000f, 0.000f,");                              /* bump t0 dur */
+        }
+        fprintf(o, " 0.000f, 0.000f, %d, %d, %d, %d, %d },\n",                              /* poster_on sit_on head_b halo cloth footprints tet */
+                s->head_b, s->halo_on, s->cloth_on, s->footprint_on, s->tet_on);
     }
     fprintf(o, "};\n\n");
 

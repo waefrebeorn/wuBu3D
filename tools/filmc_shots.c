@@ -303,6 +303,7 @@ void make_shots(Film *f)
             }
             s->pose_a = q->pose;
             s->talker = q->talker;
+            s->bump = q->bump; s->bump_t0 = q->bump_t0; s->bump_dur = q->bump_dur;
             s->head_b = q->head_b;
             s->halo_on = q->halo_on;
             s->cloth_on = q->cloth_on;

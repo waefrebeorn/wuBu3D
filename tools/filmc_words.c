@@ -406,6 +406,9 @@ Film *film_load(const char *path)
                 q->head_fill = (float)j_num(sp, "headfill", j_num(sp, "fill", 0.75));   /* "fill" is also the light array's key: headfill is unambiguous */
                 q->head_b = (int)j_num(sp, "head_b", 0);
                 if (q->head_b) q->head_frame = 1;   /* naming B's head IS asking for the head solve */
+                q->bump = j_str(sp, "bump", NULL);
+                q->bump_t0 = (float)j_num(sp, "bump_t0", 0.0);
+                q->bump_dur = (float)j_num(sp, "bump_dur", 0.0);
                 q->yaw1_deg = (float)j_num(sp, "yaw1", 0.0);   /* degrees of body rotation at the END of the shot */
                 /* THE GENERIC DOOR, FIRST. props[] is what a document should say: a list of objects, each with a kind
                    and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
