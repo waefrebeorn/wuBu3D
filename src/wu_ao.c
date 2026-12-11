@@ -3,6 +3,7 @@
 #include "wu_ao.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdatomic.h>   /* ao_table once-init claim */
 
 #define AO_FAR 1e29f          /* the same "nothing here" the depth pass and the DOF test use */
 #define AO_TAU 6.2831853f
@@ -37,13 +38,24 @@ static int g_ao_tab_ready;
 
 static void ao_table(void)
 {
+    /* Thread-safe once-init (same CAS claim as exp_lut_init/post_enc_lut_build): a plain ready flag raced
+       under concurrent first use. No production caller today, so this shapes the pattern before one exists. */
+    static _Atomic int building;
     if (g_ao_tab_ready) return;
-    for (int i = 0; i < AO_MAX_SAMPLES; ++i) {
-        float a = AO_TAU * ao_vdc((uint32_t)i);
-        g_ao_tab[i][0] = cosf(a);
-        g_ao_tab[i][1] = sinf(a);
+    int expected = 0;
+    if (atomic_compare_exchange_strong_explicit(&building, &expected, 1,
+                                                memory_order_acq_rel, memory_order_acquire)) {
+        for (int i = 0; i < AO_MAX_SAMPLES; ++i) {
+            float a = AO_TAU * ao_vdc((uint32_t)i);
+            g_ao_tab[i][0] = cosf(a);
+            g_ao_tab[i][1] = sinf(a);
+        }
+        atomic_store_explicit(&building, 2, memory_order_release);
+        g_ao_tab_ready = 1;
+        return;
     }
-    g_ao_tab_ready = 1;
+    if (expected == 2) return;
+    while (atomic_load_explicit(&building, memory_order_acquire) == 1) { }
 }
 
 static V3 ao_tangent_basis(V3 n, V3 *b)
