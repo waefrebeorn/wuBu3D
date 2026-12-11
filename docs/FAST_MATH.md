@@ -187,3 +187,14 @@ Evidence (the rebased-band triple, plus dHash):
   baseline, suite 655/0.
 Next candidate in the same pattern: increment iz/u-z/v-z alongside b (they are
 affine in x too) — needs its own A/B + re-bless, not bundled with this one.
+
+## Round 5 (2026-12-11): attribute-incremental tex_tri — measured, rejected, removed
+
+Level 2 (increment iz, u/z, v/z in double alongside b — all affine in x) A/B'd
+interleaved on twobit 557: level 1 won 4/5 clean pairs (medians ~49.9 vs ~50.0 ms
+road, level 2 slower in every clean pair). Six double adds + register pressure cost
+more than the nine float mults saved on this CPU. Byte diff vs level 1 was small
+(5459 bytes, max 5 levels) but irrelevant next to a measured loss. Code removed;
+only the level-1 b-incremental remains. Lesson recorded: double accumulation is
+for drift control on the two edge functions, not a free substitute for float FMA
+attribute evaluation.
