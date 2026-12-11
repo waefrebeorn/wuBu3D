@@ -60,6 +60,8 @@ list so the next pass starts from evidence, not memory.
 | 15 | right man sliced at frame edge in the approved regress frames (size 0.5, pair 2.3 m apart) | size 0.5→0.32; frame 558 verified both men fully inside with margin |
 | — (sound) | narration at 1.0x with zero inter-word gaps | voice sped 1.12x (atempo, pitch preserved), words/seconds rescaled; total 25.90s→23.12s. Lane spec (VOICE_SPEC in the rblx skill): ~1.1x pace, short gaps. Regress baseline re-blessed for this + shot 15 (dHash 3-4/64 pre-bless, frames eyeballed) |
 
+| 17 | departure played at the same eye level as everything else | high angle (`eye_y` 3.4): f645 clearly looking down, tops of heads visible, both men in frame. Shot 2 low-angle (`eye_y` 0.45) was REVERTED: at wide stand-off the pitch change doesn't read (trap: eye_y effect scales as 1/distance) |
+
 | 18 | film ended on a plain wide, no hook | end-card bumper plumbed end-to-end in filmc (`"bump"`/`bump_t0`/`bump_dur` keys; renderer already drew it) — "HE STAYED" circular-vignette card over the final wide (f700, verified) |
 
 Engine plumbing added for the above (2026-12-11): `head_b` end-to-end (film
