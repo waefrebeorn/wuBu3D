@@ -207,7 +207,9 @@
             0.7,
             0.92
           ],
-          "mix": -6
+          "mix": -6,
+          "frame": "head",
+          "headfill": 0.5
         },
         {
           "dur": 1.3,
@@ -348,7 +350,10 @@
           ],
           "talker": 0,
           "expo": 0.48,
-          "mix": 0
+          "mix": 0,
+          "frame": "head",
+          "head_b": 1,
+          "headfill": 0.55
         }
       ]
     },
@@ -398,7 +403,9 @@
           ],
           "talker": 0,
           "expo": 0.48,
-          "mix": -2
+          "mix": -2,
+          "frame": "head",
+          "headfill": 0.5
         },
         {
           "dur": 1.2,
