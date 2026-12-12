@@ -132,6 +132,7 @@ typedef struct {
     float t0;                    /* absolute film time the shot starts */
     float ax, az, bx, bz;        /* the two marks */
     float cx, cz;                /* the second framing mark (derived framing holds either) */
+    float bx2, bz2;              /* B's end mark: probe places B on his walk, as the loop draws him */
     float stand_y;               /* the surface the cast stands on in this set */
     float ayaw;                  /* the yaw the body will be drawn at */
     float ayaw1;                 /* head-turn end yaw (0 = no turn); probe interpolates ayaw->ayaw1 at sample u,

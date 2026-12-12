@@ -32,12 +32,26 @@
 #define BUS_CREAM_G       0.92f
 #define BUS_CREAM_B       0.88f
 
+/* Per-shot set switches owned by the caller (toon_camera.c), same pattern as the bus place. */
+static int g_whiteline = 0;
+void film_set_whiteline(int on) { g_whiteline = on; }
+
 /* The crossing (film 10). Paint first, then the lamps that predate the paint: stripes are what a 1934 crossing
    got after the fact, and the beacons are what it had instead. Two flags in, no state read: the caller owns the
    per-shot switch, so this translation unit cannot disagree with film_street.c about which shot it is. */
 void film_street_crossing(Frame *f, Cam *cam, FilmSets *s, int stripes, int beacons)
 {
     const float white[3] = { 0.92f, 0.92f, 0.88f };
+    /* THE WHITE LINE (twobit): one thick painted stripe across the pavement between the waiting marks
+       (z 2.2..2.75) and the kerb (z -1.60), at the walk surface height 0.22 + 0.015. The story is about
+       crossing THIS line; before it existed the actors crossed anonymous paving joints and the event
+       never happened on screen. Per-shot like the bus: the shot says whether the line is painted. */
+    if (g_whiteline) {
+        /* an unlit box, not a textured quad: floor_tex multiplies the tint warm, so a white quad painted
+           mustard (measured on screen) -- the line must read WHITE or it is just another paving joint. */
+        film_prop_box_quads(f, cam, v3(-2.75f, 0.225f, 1.30f), v3(10.5f, 0.03f, 0.28f),
+                            (const float[3]){ 0.95f, 0.95f, 0.93f });
+    }
     if (stripes)
         for (int k = 0; k < 7; ++k) {
             float x = -4.05f + 1.35f * (float)k;

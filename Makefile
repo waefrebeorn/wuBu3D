@@ -879,7 +879,7 @@ shot_fresh: tools/shot_fresh.c
 .PHONY: regress
 regress: wu_regress twobit
 	@mkdir -p /tmp/wu
-	./twobit --w 200 --h 356 --from=478 --to=483 /tmp/wu/regress.y4m /tmp/wu/regress.wav >/dev/null
+	./twobit --w 200 --h 356 --from=710 --to=715 /tmp/wu/regress.y4m /tmp/wu/regress.wav >/dev/null
 	./wu_regress /tmp/wu/regress.y4m docs/regress_twobit.baseline
 	@rm -f /tmp/wu/regress.y4m /tmp/wu/regress.wav
 

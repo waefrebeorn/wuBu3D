@@ -281,6 +281,8 @@ void make_shots(Film *f)
                "random panning around a face" it looks like. A plan that names a second mark gets a moving shot. */
             s->fov = (q->fov > 1.0f) ? q->fov : 40.0f;
             s->bus = q->bus;
+            s->whiteline = q->whiteline;
+            if (q->has_b_to) { s->bx2 = q->b_to[0]; s->bz2 = q->b_to[1]; }
             s->bus_x = q->bus_x;
             s->orbit = q->orbit;
             s->head_frame = q->head_frame;

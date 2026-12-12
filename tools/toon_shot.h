@@ -91,6 +91,12 @@ float sit_on;   /* ledge-seat root raise, actor-scale metres (0 = standing) */
     int   footprint_on; /* persistent footprint trail (toon_props) */
     int   tet_on;    /* 1 = F17 volumetric body prop staged beside the lead (toon_tet.c) */
     float byaw1;     /* B's END yaw (radians) for an in-shot turn; 0 = hold byaw. Kept LAST: positional rows in older headers zero-fill it */
+    float whiteline; /* 1 = paint the stop's white line on the pavement (film_street_whiteline): the story's
+                        boundary object. It was missing from the engine, so a script about a line had no line to
+                        cross -- the actors crossed a paving joint the viewer could not tell from the others. */
+    float bx2, bz2;  /* B's END mark for an in-shot walk: B used to be pinned to (cx,cz) for the whole shot
+                        (gait rate hard-coded 0), so the second man's crossing could only glide between cuts.
+                        0,0 = hold the authored mark. */
 } ToonShot;
 
 typedef struct { int off, n; } ToonEnvSpan;

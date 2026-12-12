@@ -186,9 +186,9 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
             float ub = 0.53f * (float)fr.shot;
             ub -= (float)(int)ub;
             toon_actor_gait_phase(x->B, gait_cycle() * ub);
-            toon_actor_gait_rate(x->B, 0.0f);
+            toon_actor_gait_rate(x->B, (sh->bx2 != 0.0f || sh->bz2 != 0.0f) ? sqrtf((sh->bx2 - sh->cx) * (sh->bx2 - sh->cx) + (sh->bz2 - sh->cz) * (sh->bz2 - sh->cz)) / (sh->dur > 0.01f ? sh->dur : 1.0f) : 0.0f);
         }
-        int pose_b = sh->pose_b;
+        int pose_b = sh->pose_b; if ((sh->bx2 != 0.0f || sh->bz2 != 0.0f) && pose_b != P_TALK && pose_b > 0) pose_b = P_WALK;   /* B travels -> B walks, as A */
         { const char *fp = getenv("WU_FORCE_POSE_B"); if (fp) pose_b = atoi(fp); }
         toon_actor_pose(x->B, pose_b, t, x->envB, x->envB1, motion, 0.0f); if (x->preroll) return;
         { float gd = toon_actor_gait_drop(x->B);
@@ -263,7 +263,8 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
                 p = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
                 float sm = p * p * (3.0f - 2.0f * p);
                 x->byaw = sh->byaw + (sh->byaw1 - sh->byaw) * sm;
-            } else if (sh->bus_mode > 0) x->byaw += 0.12f * pe;
+            } else if (sh->bx2 != 0.0f || sh->bz2 != 0.0f) x->byaw = atan2f(sh->bx2 - sh->cx, sh->bz2 - sh->cz);   /* walks facing his path */
+            else if (sh->bus_mode > 0) x->byaw += 0.12f * pe;
         }
         if (getenv("WU_YAWDBG2"))
             fprintf(stderr, "yawdbg2 shot %d: ayaw %.1f deg  byaw %.1f deg  B at (%.2f,%.2f) pose_b %d\n",
@@ -298,8 +299,8 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         }
         if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw(x->A, x->f, &x->c, x->pa, x->ayaw, x->envA);
         toon_actor_outline(x->f, &x->c, x->A, x->pa, x->ayaw, x->INK_W);
-        if (!getenv("WU_HIDE_ACTOR")) toon_actor_draw_s(x->B, x->f, &x->c, x->pb, x->byaw, x->envB, toon_actor_shrink_scale(t));
-        toon_actor_outline(x->f, &x->c, x->B, x->pb, x->byaw, x->INK_W);
+        if (!getenv("WU_HIDE_ACTOR") && (sh->pose_b > 0 || (fabsf(sh->cx) < 30.0f && fabsf(sh->cz) < 30.0f))) toon_actor_draw_s(x->B, x->f, &x->c, x->pb, x->byaw, x->envB, toon_actor_shrink_scale(t));   /* nobody declared = no pose AND the 40,40 placeholder mark: drawing him anyway put a clamped ghost at the frame edge. An authored mark with pose 0 is a standing second person (film2's B-subject shots) and stays. */
+        if (sh->pose_b > 0 || (fabsf(sh->cx) < 30.0f && fabsf(sh->cz) < 30.0f)) toon_actor_outline(x->f, &x->c, x->B, x->pb, x->byaw, x->INK_W);
         toon_stage_props_post(x, sh, t);
         /* SUBJECT VISIBILITY, FROM THE FRAME AS DRAWN. It used to run between the two draws and with the mask at
            yaw 0: B's body was not in the depth buffer when B was measured, so every B reading was 1.00 visible with

@@ -49,6 +49,8 @@ typedef struct {
     float key[3], fill[3], rim[3];   /* this shot's light colours; zero = the renderer's default */
     float b_yaw;    /* B's body yaw in degrees from the lens, like A's */
     float b_yaw1;   /* B's END yaw (degrees from lens) for an in-shot turn; 0 = no turn */
+    float b_to[2];  /* B's END mark ({"b": {"to": [x,z]}}): B walks in-shot, as A does to his "to" */
+    int has_b_to;
     int   b_pose;   /* B's held pose: 1 arms crossed, 2 hands in pockets, 3 turned away, 4 phone */
     int   has_b;    /* the shot declared a second person */
     int has_mark;
@@ -71,6 +73,7 @@ typedef struct {
     float expo;              /* this shot's exposure scale; 0 = the film's own 0.660 */
     int bus;                 /* the prop adapter's landing field: a vehicle standing at the kerb, 0 = none */
     float bus_x, bus_z;      /* where the document puts it; the builder no longer decides */
+    float whiteline;         /* 1 = paint the stop line on the pavement this shot */
     int head_frame;           /* 1 = frame the head, not the body: the lens solves distance from the skull
                                 instead of a 2.57 m figure, which is the only way a close-up exists */
     float head_fill;          /* how much of the frame height the skull takes, 0.75 default */
@@ -139,6 +142,8 @@ typedef struct {
     float fov;               /* this shot's lens in degrees; 40 is the default every film used to be stuck with */
     int bus;                 /* a vehicle in this shot's prop set, 0 = none */
     float bus_x, bus_z;
+    float whiteline;         /* emit tail, after byaw1: pavement stop line on/off */
+    float bx2, bz2;          /* B's end mark (emit tail, after whiteline); 0,0 = B holds his mark */
     float orbit;
     int head_frame;
     float head_fill;

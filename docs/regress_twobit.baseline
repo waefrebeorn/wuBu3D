@@ -1,8 +1,8 @@
 # wu_regress 200x356
-000 exact 70d589688d083c94 dhash 55f0f07a368af88c
-001 exact 70d589688d083c94 dhash 55f0f07a368af88c
-002 exact 16d4e78ffa14176a dhash 55f0f02a368abc8c
-003 exact 16d4e78ffa14176a dhash 55f0f02a368abc8c
-004 exact be95d28bc232a3a7 dhash 55f0b22b328bbc8e
-005 exact be95d28bc232a3a7 dhash 55f0b22b328bbc8e
+000 exact 34658b02fdf704e9 dhash f1431e0a6d3efc99
+001 exact 5dd92bc4bf74e787 dhash f3431c2a4d2cfc80
+002 exact 5dd92bc4bf74e787 dhash f3431c2a4d2cfc80
+003 exact 4175475e165d4cf7 dhash f3431c0a4d3cfc80
+004 exact 4175475e165d4cf7 dhash f3431c0a4d3cfc80
+005 exact 3504c0e00fe0ca00 dhash 15433f0a4d2cfc80
 # frames 6

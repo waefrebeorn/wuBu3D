@@ -243,7 +243,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            down), then B kept a shoulder's width from A. Moving a mark 56 m off the set is a missing value, not a
            staging choice, and the rule snaps it to the look point. */
         toon_cast_place(&x->pa, &x->pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y, 0, 0.0f, 0.0f,
-                        x->c.eye.x, x->c.eye.z);
+                        x->c.eye.x, x->c.eye.z, sh->bx2, sh->bz2);
         /* A HEAD CLOSE-UP IS AIMED AT THE MAN, NOT AT THE MARK. The generator solved the lens for the authored
            mark, and the mark is not where the actor is: the walk rule interpolates him between marks, the framing
            guard re-aims, and standing room shifts him. At 8 m none of that is visible; at 0.5 m it is a picture of
@@ -354,6 +354,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
            struct had drifted, that was every film. bus_mode is in tools/toon_shot.h now, last in the record so no
            existing positional initialiser moved. */
         film_set_bus(sh->bus_mode);
+        film_set_whiteline(sh->whiteline > 0.5f);
         {
             /* THE BUS ARRIVES. The document carries ONE bus_z per shot, so the vehicle sat parked for the whole take and
                the beat whose line is "The bus came" showed a bus that had already come and stopped. The approach is derived
@@ -398,7 +399,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
             rq.index = fr.shot; rq.W = x->RW; rq.H = x->RH;
             rq.placeholder = placeholder; rq.night = sh->night; rq.pose = sh->pose_a;
             rq.dur = sh->dur; rq.t0 = t - fr.local;
-            rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz;
+            rq.ax = sh->ax; rq.az = sh->az; rq.bx = sh->bx; rq.bz = sh->bz; rq.cx = sh->cx; rq.cz = sh->cz; rq.bx2 = sh->bx2; rq.bz2 = sh->bz2;
             rq.stand_y = stand_y; rq.ayaw = sh->ayaw; rq.ayaw1 = sh->ayaw1; rq.motion = motion;
             rq.fps = (float)FPS; rq.glow_gain = x->glow_gain;
             rq.hold = film_hold_of(x->fl, fr.shot); rq.fl = x->fl; rq.talker = sh->talker; rq.ins = ins;
@@ -444,7 +445,7 @@ void toon_solve_camera(ToonStageCtx *x, ToonShot *shc, const FilmShot *fs, FilmF
                left where the other body used to be. */
             if (rf->off_x != 0.0f || rf->off_z != 0.0f)
                 toon_cast_place(&x->pa, &x->pb, sh->ax, sh->az, sh->bx, sh->bz, u, sh->cx, sh->cz, stand_y,
-                                rf->who, rf->off_x, rf->off_z, x->c.eye.x, x->c.eye.z);
+                                rf->who, rf->off_x, rf->off_z, x->c.eye.x, x->c.eye.z, sh->bx2, sh->bz2);
             if (rf->az != 0.0f) {
                 float sx = 0.5f * (sh->ax + sh->bx), sz = 0.5f * (sh->az + sh->bz);
                 float rx0 = cam[0] - sx, rz0 = cam[2] - sz, a = rf->az;

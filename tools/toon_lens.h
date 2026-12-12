@@ -230,10 +230,13 @@ static inline float toon_yaw_to_lens(float yaw, float ex, float ez, float mx, fl
    set is a missing value, not a position (see the loop's note on (40,40)). */
 static inline void toon_cast_place(V3 *pa, V3 *pb, float ax, float az, float bx, float bz, float u,
                                    float cx, float cz, float stand_y, int who, float off_x, float off_z,
-                                   float ex, float ez)
+                                   float ex, float ez, float bx2, float bz2)
 {
     pa->x = ax + (bx - ax) * u;  pa->y = stand_y;  pa->z = az + (bz - az) * u;
-    pb->x = cx;                  pb->y = stand_y;  pb->z = cz;
+    /* B walks too when the shot gives him an end mark (bx2,bz2): same linear rule as A. 0,0 = hold. */
+    if (bx2 != 0.0f || bz2 != 0.0f) { pb->x = cx + (bx2 - cx) * u; pb->z = cz + (bz2 - cz) * u; }
+    else { pb->x = cx; pb->z = cz; }
+    pb->y = stand_y;
     if (pa->x * pa->x + pa->z * pa->z > 225.0f) { pa->x = cx; pa->z = cz; }   /* 15 m: the placeholder guard */
     if (who == 0) { pa->x += off_x; pa->z += off_z; }
     if (who == 1) { pb->x += off_x; pb->z += off_z; }

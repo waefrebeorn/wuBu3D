@@ -419,6 +419,7 @@ Film *film_load(const char *path)
                    and a place. Only `bus` is wired so far; every other kind is recorded and ignored, which is the
                    honest state of the migration and is reported by FILMC_EMIT_DBG. */
                 q->bus = (int)j_num(sp, "bus", 0);
+                q->whiteline = (float)j_num(sp, "whiteline", 0);
                 q->bus_x = (float)j_num(sp, "bus_x", -6.50);
                 q->bus_z = (float)j_num(sp, "bus_z", -4.60);
                 {
@@ -475,6 +476,8 @@ Film *film_load(const char *path)
                     q->b_yaw1 = (float)j_num(b2, "yaw1", 0.0);
                     q->b_pose = (int)j_num(b2, "pose", 0);
                     q->has_b = 1;
+                    { JVal *bt = j_get(b2, "to");
+                      if (bt && bt->t == J_ARR && bt->n == 2) { q->b_to[0] = (float)bt->items[0]->num; q->b_to[1] = (float)bt->items[1]->num; q->has_b_to = 1; } }
                 }
                 JVal *lk = j_get(sp, "look");
                 if (lk && lk->t == J_ARR && lk->n == 3) {

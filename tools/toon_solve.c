@@ -115,7 +115,7 @@ static int rf_measure(const ToonReframeReq *rq, Frame *probe, float u, float az,
        the shot's look point, the offset on the protected body's mark, then the shoulder-width separation. */
     V3 pa, pb;
     toon_cast_place(&pa, &pb, rq->ax, rq->az, rq->bx, rq->bz, u, rq->cx, rq->cz, rq->stand_y,
-                    who_off, off_x, off_z, tc.eye.x, tc.eye.z);
+                    who_off, off_x, off_z, tc.eye.x, tc.eye.z, rq->bx2, rq->bz2);
     /* THE BODIES THE FRAME WILL DRAW. cast_visibility rasterises the actor's CURRENT mesh, and the solver runs before
        the loop poses the cast for this frame, so an unposed solve measured the previous frame's pose: on ./film10 shot
        2 the sample at u=0.5 read 113849 px after shot 1 had been drawn and 114596 px in a fresh process, which was
