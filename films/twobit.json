@@ -8,11 +8,11 @@
   "turn": "The silence is the character: the talker leaves thinking he won the exchange, and the film's last frame says the quiet one was waiting for something.",
   "beats": [
     {
-      "line": "Nobody talks at the last stop.",
+      "line": "Nobody crosses the white line before the bus.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 2.06,
+          "dur": 2.46,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -58,11 +58,11 @@
       ]
     },
     {
-      "line": "The bus takes whoever talks when it comes.",
+      "line": "It takes the last one over the line.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 1.227,
+          "dur": 0.992,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -110,7 +110,7 @@
           "mix": -12
         },
         {
-          "dur": 1.073,
+          "dur": 0.868,
           "set": 5,
           "pose": 1,
           "size": 0.4,
@@ -162,11 +162,11 @@
       ]
     },
     {
-      "line": "He waits here every night.",
+      "line": "Last winter it took the man beside me.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.827,
+          "dur": 1.122,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -212,7 +212,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.633,
+          "dur": 0.858,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -261,11 +261,11 @@
       ]
     },
     {
-      "line": "Talking is how you get taken.",
+      "line": "I only want to go home.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.894,
+          "dur": 0.76,
           "set": 5,
           "pose": 3,
           "size": 0.34,
@@ -309,7 +309,7 @@
           "mix": -3
         },
         {
-          "dur": 0.706,
+          "dur": 0.6,
           "set": 5,
           "pose": 1,
           "size": 0.28,
@@ -358,11 +358,11 @@
       ]
     },
     {
-      "line": "He never talks. I talk too much.",
+      "line": "So I stepped over the white line.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.776,
+          "dur": 0.321,
           "set": 5,
           "pose": 2,
           "size": 0.4,
@@ -408,7 +408,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.666,
+          "dur": 0.475,
           "set": 5,
           "pose": 1,
           "size": 0.26,
@@ -455,7 +455,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.305,
+          "dur": 0.45,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -502,7 +502,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.693,
+          "dur": 0.494,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -552,7 +552,7 @@
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.819,
+          "dur": 0.713,
           "set": 5,
           "pose": 1,
           "size": 0.78,
@@ -608,7 +608,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 1.041,
+          "dur": 0.907,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -672,7 +672,7 @@
       "gap": 0.0,
       "shots": [
         {
-          "dur": 2.26,
+          "dur": 2.0,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -729,11 +729,11 @@
       ]
     },
     {
-      "line": "I got on. He stayed at the stop.",
+      "line": "Then he stepped over the line.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.406,
+          "dur": 0.4,
           "set": 5,
           "pose": 1,
           "size": 0.52,
@@ -791,7 +791,7 @@
           "eye_y": 1.05
         },
         {
-          "dur": 0.515,
+          "dur": 0.403,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -846,10 +846,10 @@
           "mix": 0
         },
         {
-          "dur": 0.55,
+          "dur": 0.43,
           "set": 5,
           "pose": 3,
-          "size": 0.28,
+          "size": 0.5,
           "ang": 12.0,
           "mark": [
             0.0,
@@ -857,12 +857,12 @@
           ],
           "yaw": 20.0,
           "cue": "STAYED",
-          "why": "from the bus",
+          "why": "he boards",
           "chalk": 0,
           "b": {
-            "x": 2.35,
+            "x": 3.6,
             "z": 2.72,
-            "yaw": -10.0,
+            "yaw": -80.0,
             "pose": 6
           },
           "key": [
@@ -897,7 +897,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.549,
+          "dur": 0.347,
           "set": 5,
           "pose": 1,
           "size": 0.4,
@@ -908,14 +908,8 @@
           ],
           "yaw": 20.0,
           "cue": "GOT",
-          "why": "him alone",
+          "why": "him gone",
           "chalk": 0,
-          "b": {
-            "x": 2.35,
-            "z": 2.72,
-            "yaw": -10.0,
-            "pose": 6
-          },
           "key": [
             1.0,
             0.82,
@@ -948,29 +942,23 @@
       ]
     },
     {
-      "line": "I am still talking. He is still waiting.",
+      "line": "Now I am the man who waits.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 2.497,
-          "set": 6,
-          "pose": 2,
-          "size": 0.44,
-          "ang": 16.0,
+          "dur": 1.591,
+          "set": 5,
+          "pose": 1,
+          "size": 0.4,
+          "ang": -9.0,
           "mark": [
-            3.2,
+            1.6,
             2.2
           ],
-          "yaw": 90.0,
-          "cue": "AGAIN",
+          "yaw": 20.0,
+          "cue": "WAITS",
           "why": "the stop",
           "chalk": 0,
-          "b": {
-            "x": 2.35,
-            "z": 2.68,
-            "yaw": 25.0,
-            "pose": 6
-          },
           "key": [
             1.0,
             0.82,
@@ -987,20 +975,21 @@
             0.78
           ],
           "look": [
-            2.78,
-            1.72,
-            2.6
+            0.81,
+            1.62,
+            2.46
           ],
           "talker": 1,
-          "expo": 0.48,
-          "mix": -12,
-          "bump": "HE STAYED",
-          "bump_t0": 0.3,
-          "bump_dur": 1.2,
           "to": [
-            6.0,
+            3.2,
             2.2
-          ]
+          ],
+          "expo": 0.48,
+          "mix": -8,
+          "eye_y": 3.4,
+          "bump": "HE CROSSED",
+          "bump_t0": 0.3,
+          "bump_dur": 1.2
         }
       ]
     }
