@@ -8,11 +8,11 @@
   "turn": "The silence is the character: the talker leaves thinking he won the exchange, and the film's last frame says the quiet one was waiting for something.",
   "beats": [
     {
-      "line": "Nobody here but the two of us.",
+      "line": "Nobody talks at the last stop.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 2.026,
+          "dur": 2.06,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -58,11 +58,11 @@
       ]
     },
     {
-      "line": "He was already waiting when I got there.",
+      "line": "The bus takes whoever talks when it comes.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 1.075,
+          "dur": 1.227,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -110,7 +110,7 @@
           "mix": -12
         },
         {
-          "dur": 0.941,
+          "dur": 1.073,
           "set": 5,
           "pose": 1,
           "size": 0.4,
@@ -162,11 +162,11 @@
       ]
     },
     {
-      "line": "I said the bus was late.",
+      "line": "He waits here every night.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.824,
+          "dur": 0.827,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -212,7 +212,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.63,
+          "dur": 0.633,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -261,11 +261,11 @@
       ]
     },
     {
-      "line": "He watched the road and said nothing.",
+      "line": "Talking is how you get taken.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 1.022,
+          "dur": 0.894,
           "set": 5,
           "pose": 3,
           "size": 0.34,
@@ -309,7 +309,7 @@
           "mix": -3
         },
         {
-          "dur": 0.807,
+          "dur": 0.706,
           "set": 5,
           "pose": 1,
           "size": 0.28,
@@ -358,11 +358,11 @@
       ]
     },
     {
-      "line": "So I said it again, louder.",
+      "line": "He never talks. I talk too much.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.563,
+          "dur": 0.776,
           "set": 5,
           "pose": 2,
           "size": 0.4,
@@ -408,7 +408,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.483,
+          "dur": 0.666,
           "set": 5,
           "pose": 1,
           "size": 0.26,
@@ -455,7 +455,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.221,
+          "dur": 0.305,
           "set": 5,
           "pose": 1,
           "size": 0.46,
@@ -502,7 +502,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 0.504,
+          "dur": 0.693,
           "set": 5,
           "pose": 1,
           "size": 0.34,
@@ -552,7 +552,7 @@
       "gap": 0.0,
       "shots": [
         {
-          "dur": 1.332,
+          "dur": 0.819,
           "set": 5,
           "pose": 1,
           "size": 0.78,
@@ -608,7 +608,7 @@
           "headfill": 0.32
         },
         {
-          "dur": 1.694,
+          "dur": 1.041,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -668,11 +668,11 @@
       ]
     },
     {
-      "line": "The bus came. He stayed on the kerb.",
+      "line": "The bus came. It stopped for me.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 2.686,
+          "dur": 2.26,
           "set": 5,
           "pose": 1,
           "size": 0.58,
@@ -733,7 +733,7 @@
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.689,
+          "dur": 0.406,
           "set": 5,
           "pose": 1,
           "size": 0.52,
@@ -791,7 +791,7 @@
           "eye_y": 1.05
         },
         {
-          "dur": 0.872,
+          "dur": 0.515,
           "set": 5,
           "pose": 1,
           "size": 0.32,
@@ -846,7 +846,7 @@
           "mix": 0
         },
         {
-          "dur": 0.932,
+          "dur": 0.55,
           "set": 5,
           "pose": 3,
           "size": 0.28,
@@ -897,7 +897,7 @@
           "headfill": 0.34
         },
         {
-          "dur": 0.931,
+          "dur": 0.549,
           "set": 5,
           "pose": 1,
           "size": 0.4,
@@ -948,11 +948,11 @@
       ]
     },
     {
-      "line": "He was there again.",
+      "line": "I am still talking. He is still waiting.",
       "gap": 0.0,
       "shots": [
         {
-          "dur": 0.721,
+          "dur": 2.497,
           "set": 6,
           "pose": 2,
           "size": 0.44,
