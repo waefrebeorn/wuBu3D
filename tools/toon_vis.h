@@ -61,6 +61,10 @@ int toon_vis_measure(const Frame *f, Cam *c, int W, int H,
    index into the two bodies), or -1 when neither body can be believed. */
 int toon_vis_pick(const ToonVisBody b[2]);
 
+/* The solver's deterministic negative control: a synthetic A-small/B-large pair through the WU_RF_BODYA veto and
+   toon_vis_pick. Returns 0 when it picks B (correct), 1 under WU_RF_BODYA=1 (the control that must fail). */
+int toon_rf_selftest(void);
+
 /* Body's visibility, 0 when nothing was drawn. */
 float toon_vis_value(const ToonVisBody *b);
 

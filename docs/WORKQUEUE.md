@@ -18,20 +18,24 @@ Rules:
 
 ## OPEN
 
-*(one item this run measured and did not take:*
-
-*5. **`make subjectctl` no longer fails, so the reframe solver's negative control is dead.** `WU_RF_BODYA=1` restores
-item 30's solver (measure A and only A, whatever the frame names) and the Makefile says it "must fail" `subject_gate`.
-Measured at this HEAD, four films, 3 samples per shot: `PASS (107 shots in 4 films, 107 samples, 0 disagree, 19
-near-tie, worst gap 0.040)`, exit 0. The control is in the binary and still works (`bd[1].ok = 0` in
-`tools/toon_vis.c`); what has gone is the case it was built to catch -- no shot left where the two bodies differ by more
-than the 0.05 tolerance, which is the exact defect item 31 opened with (toon shot 14, A 0.00 against B 1.00). The fix
-is not a lower tolerance: it is a control that stages the disagreement itself, in a synthetic film or a unit case, so it
-does not depend on whether the current reel happens to contain a two-shot with unequal visibility. Item 69's cache does
-not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
-lines.)*
+*(empty -- items 3, 5, 6 and 7 are in DONE below.)*
 
 ## DONE
+
+### 75. `make subjectctl` fails again: the negative control stages its own disagreement
+
+Item 5's control was dead: with no reel shot left where the two bodies differed by more than the 0.05 tolerance,
+running `subject_gate` with `WU_RF_BODYA=1` (the old measure-A-only solver) exited 0 when it must fail.
+
+The control is now a synthetic unit case inside the binary. `toon_rf_selftest()` in `tools/toon_solve.c` builds a pair
+of `ToonVisBody` readings -- A small (10 px), B large (50 px), both `ok`, both fully in frame -- applies the solver's
+own control line (`if (getenv("WU_RF_BODYA")) bd[1].ok = 0;`) and then calls the shared `toon_vis_pick()`. Under the
+normal solver it prints `subject_selftest: pick B (want B)` and exits 0; under `WU_RF_BODYA=1` it prints `pick A
+(want B)` and exits 1. `tools/toon.c`'s `main` returns that result when `WU_RF_SELFTEST=1` is set, and
+`tools/subject_gate.sh` runs it before the films and fails the gate unless it picks B. This does not depend on what any
+reel happens to stage: measured here, `WU_RF_SELFTEST=1 ./film2` -> pick B, exit 0; with `WU_RF_BODYA=1` -> pick A,
+exit 1; `WU_RF_BODYA=1 sh tools/subject_gate.sh 3` -> `FAIL: staged subject self-test did not pick B`, exit 1.
+
 
 ### 74. The floating roof was a cloud, the blue street was the ground-strip tint, and MAIN ST fits the frame
 

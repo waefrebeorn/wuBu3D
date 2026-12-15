@@ -14,6 +14,28 @@
 #include "film_gait.h"        /* gait_cycle: the loop's per-shot gait phase seed (also via toon_vis.h) */
 #include "toon_env.h"         /* toon_syllable: the caption envelope shape the loop rides */
 
+#define RF_ST_ASMALL 10   /* staged control: A's drawn pixels (small body) */
+#define RF_ST_BBIG   50   /* staged control: B's drawn pixels (the larger, subject body) */
+#define RF_ST_CROP   1.0f /* staged control: fully inside the frame */
+
+/* THE NEGATIVE CONTROL STAGES ITS OWN DISAGREEMENT. `make subjectctl` runs the gate with WU_RF_BODYA=1 (the old
+   measure-A-only solver) and must see it FAIL; that stopped being true once no reel shot left the two bodies more
+   than 0.05 apart (WORKQUEUE item 5). This synthetic pair is the case item 31 opened with -- B is the larger body, A
+   is not -- and it runs through the same two lines the solver uses: the WU_RF_BODYA veto, then toon_vis_pick. With
+   the control switch set it picks A and exits 1, so subject_gate's self-test line fails deterministically without
+   depending on any film's staging. */
+int toon_rf_selftest(void)
+{
+    ToonVisBody bd[2];
+    memset(bd, 0, sizeof bd);
+    bd[0].ok = 1; bd[0].seen = RF_ST_ASMALL; bd[0].fit = RF_ST_ASMALL; bd[0].crop = RF_ST_CROP;   /* small A, visible */
+    bd[1].ok = 1; bd[1].seen = RF_ST_BBIG; bd[1].fit = RF_ST_BBIG; bd[1].crop = RF_ST_CROP;   /* larger B, visible -- the subject */
+    if (getenv("WU_RF_BODYA")) bd[1].ok = 0;                            /* the solver's control line, verbatim */
+    int pick = toon_vis_pick(bd);
+    printf("subject_selftest: pick %c (want B)\n", pick == 1 ? 'B' : pick == 0 ? 'A' : '-');
+    return pick == 1 ? 0 : 1;
+}
+
 /* ---------------------------------------------------------------- the reframe decision
 
    See toon_vis.h for the defect. The shape of the answer: a shot's orbit angle and standing-room offset are a

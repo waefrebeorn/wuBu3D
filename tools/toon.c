@@ -110,6 +110,7 @@ void film_set_post(int state);   /* AFTER the script header, see the file */
 
 int main(int argc, char **argv)
 {
+    if (getenv("WU_RF_SELFTEST")) return toon_rf_selftest();   /* subject_gate's staged control (WORKQUEUE item 5) */
     /* ONE WORD BY DEFAULT, and the two references this box was handed disagree, so the measurement is what decides:
        the yellow-raincoat short (720x1280, 60 s) sets PHRASES -- "keep your body dry", "you hit a puddle" -- white,
        outlined, lower third; the story short (720x1280, 131 s, 3943 frames) sets ONE WORD -- "lightning", "whispered",

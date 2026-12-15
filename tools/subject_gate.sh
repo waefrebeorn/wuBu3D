@@ -36,6 +36,18 @@ SG=${TMPDIR:-/tmp}/sg.$$
 mkdir -p "$SG"
 trap 'rm -rf "$SG"' EXIT
 fail=0
+# THE STAGED NEGATIVE CONTROL (WORKQUEUE item 5). The real reels no longer contain a shot whose two bodies differ by
+# more than the 0.05 tolerance, so WU_RF_BODYA=1 stopped making this gate fail and `make subjectctl` passed when it
+# must fail. The binary's own synthetic pair (A small, B large) runs through the same WU_RF_BODYA veto and
+# toon_vis_pick the solver uses; under the control switch it picks A, this line fails the gate, and under the normal
+# solver it picks B and the gate goes on to the films. Independent of what any reel happens to stage.
+BIN0=${FILMS%% *}
+st=$(WU_RF_SELFTEST=1 ./"$BIN0" 2>&1 | sed -n 's/^subject_selftest: //p')
+echo "  self-test ($BIN0, WU_RF_BODYA=${WU_RF_BODYA:-0}): ${st:-no output}"
+case "$st" in
+    "pick B (want B)") ;;
+    *) echo "  FAIL: staged subject self-test did not pick B (got '${st:-none}')"; exit 1 ;;
+esac
 films=0
 shots=0
 checks=0
