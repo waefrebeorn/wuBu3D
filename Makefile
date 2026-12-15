@@ -52,10 +52,17 @@ $(PICOBJ)/%.o: wua/%.c
 # scripting out of the library to avoid a linker error, which is a worse library.
 PIC_WUA_SRC = $(wildcard $(WUA)/src/*.c)
 PIC_WUA_OBJS = $(patsubst $(WUA)/src/%.c,$(PICOBJ)/wua/%.o,$(PIC_WUA_SRC))
+# The hive budget is linked by Wua itself but is not in $(WUA)/src/*.o; the host and the shared
+# library both need it, and the library needs a PIC copy (the shipped Wua object is non-PIC).
+WUA_HIVE_O = $(WUA)/thirdparty/wubuhive/src/wb_budget.o
+WUA_HIVE_PIC_O = $(PICOBJ)/wubuhive/wb_budget.o
+$(PICOBJ)/wubuhive/%.o: $(WUA)/thirdparty/wubuhive/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -fPIC -I$(WUA)/thirdparty/wubuhive/include -c $< -o $@
 
 $(PICOBJ)/wua/%.o: $(WUA)/src/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -fPIC -I$(WUA)/src -c $< -o $@
+	$(CC) $(CFLAGS) -fPIC -Isrc -I$(WUA)/src -I$(WUA)/thirdparty/wubuhive/include -D_POSIX_C_SOURCE=200809L -ffp-contract=off -MMD -MP -c $< -o $@
 
 # `lib` passed on a warm tree and failed on a cold one: PIC_WUA_SRC is a wildcard evaluated when this file is READ, so on
 # a fresh checkout it is empty — and the library then links build_pic/wua/*.o that were never scheduled ("cannot find
@@ -66,9 +73,9 @@ lib:
 	@test -f $(WUA)/src/wb_lv_value.c || sh scripts/fetch_wua.sh third_party
 	@$(MAKE) --no-print-directory libwu3d.so
 
-libwu3d.so: $(PIC_OBJS) $(PIC_WUA_OBJS)
+libwu3d.so: $(PIC_OBJS) $(PIC_WUA_OBJS) $(WUA_HIVE_PIC_O)
 	sh scripts/fetch_wua.sh third_party
-	$(CC) -shared -fPIC -Wl,--version-script=tools/libwu3d.map -o $@ $(PIC_OBJS) $(WWW_SRC) $(PIC_WUA_OBJS) -lm
+	$(CC) -shared -fPIC -Wl,--version-script=tools/libwu3d.map -o $@ $(PIC_OBJS) $(WWW_SRC) $(PIC_WUA_OBJS) $(WUA_HIVE_PIC_O) -lm
 
 HOST_OBJS = $(filter-out $(OBJ)/wu_main.o,$(OBJS))
 SHIP_OBJS = $(filter-out $(OBJ)/wu_main.o $(OBJ)/wu_tests.o $(OBJ)/wu_tests_%.o,$(OBJS))
@@ -80,7 +87,7 @@ WWW_SRC = $(wildcard src/www/*.c)
 host: $(OBJS) wua/wua_engine.c wua/wua_bind.c wua/wua_tests.c wua/wua_main.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -o wu3d_host wua/wua_engine.c wua/wua_bind.c \
-	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_tests.c wua/wua_main.c $(HOST_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # shadeab: the shader A/B rig. Links tools/shade_old.c — the pre-item-11 shader, frozen as its own TU — next to the
 # engine's wu_shade.c, so the two are measured against each other in one process, alternating, with the same linkage.
@@ -724,6 +731,10 @@ bin/script_check: tools/script_check.c
 bin/usage_audit: tools/usage_audit.c
 	$(CC) $(CFLAGS) -o bin/usage_audit tools/usage_audit.c
 
+bin/disk_guard: tools/disk_guard.c
+	@mkdir -p bin
+	$(CC) -O2 -std=c11 -o $@ $< -lm
+
 bin/dupcheck: tools/dupcheck.c
 	$(CC) $(CFLAGS) -o bin/dupcheck tools/dupcheck.c
 
@@ -804,22 +815,22 @@ host_gate: host
 
 # alloc_check: every frame_alloc needs its frame_release in the same function. Found by cutting a slice one line short
 # and taking the release with it — the file still balanced, still compiled, still passed its own assertion, and leaked.
-alloc_check:
+alloc_check: bin/alloccheck
 	@bin/alloccheck
 
 # include_check: a project #include that can be deleted and the file still compiles, PROVEN by deleting it and compiling.
 # src/ only — the hosts build under -DWU_HAVE_WUA, where includes that look removable are load-bearing.
-include_check:
+include_check: bin/inccheck
 	@bin/inccheck
 
 # opaque_check: a type with a constructor must not expose its fields. Handles are opaque, values are open — the rule and
 # the measurement (including why an access COUNT is unusable) are in docs/OPAQUE.md.
-opaque_check:
+opaque_check: bin/opaque_check
 	@bin/opaque_check
 
 # dead_modules: a module with no production consumer must be a decision, not an accident. Fails if the set grows OR if a
 # baseline entry becomes consumed (a stale exemption hides the next regression).
-dead_modules:
+dead_modules: bin/usage_audit
 	@bin/usage_audit --gate
 
 # abi_gate: bind to the ABI the way a P/Invoke declaration does — by name, at run time, out of the shared object. If

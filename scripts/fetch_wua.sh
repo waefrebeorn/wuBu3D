@@ -18,7 +18,9 @@ cd Wua
 # build every object: `make` also builds Wua's own test binaries, which is fine and proves the
 # runtime is healthy before we link it. Building one object and stopping leaves the rest undefined.
 # `make` alone stops at Wua's first target (a single object); `make all` builds the runtime
-make -s all
+# POSIX popen/fileno/pclose are hidden by -std=c11 unless the feature macro is set; without it
+# GCC 14 turns the implicit declarations into errors in the host build.
+make -s all CFLAGS="-std=c11 -O2 -Wall -Wextra -MMD -MP -ffp-contract=off -Isrc -Ithirdparty/wubuhive/include -D_POSIX_C_SOURCE=200809L"
 n=$(ls src/*.o 2>/dev/null | wc -l)
 [ "$n" -ge 8 ] || { echo "expected the whole Wua runtime, got $n objects" >&2; exit 1; }
 echo "wua ready: $n objects in $DEST/Wua/src"

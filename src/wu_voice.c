@@ -274,7 +274,8 @@ float wu_voice_say(const char *text, float *out, int n, int rate, float f0, floa
         /* syllable position inside this character's slot: 0..1 */
         float w_k = cum[k + 1] - cum[k];
         float sp = w_k > 0.0f ? (x - cum[k]) / w_k : 1.0f;
-        if (sp < 0.0f) sp = 0.0f; if (sp > 1.0f) sp = 1.0f;
+        if (sp < 0.0f) sp = 0.0f;
+        if (sp > 1.0f) sp = 1.0f;
         float env;
         if (sp < 0.10f)      env = sp / 0.10f;                 /* onset */
         else if (sp < 0.75f) env = 1.0f;                        /* body   */

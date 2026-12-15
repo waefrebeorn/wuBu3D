@@ -287,8 +287,7 @@ void install_wu_table(wb_lv *L)
         wb_lv_value v;
         memset(&v, 0, sizeof(v));
         v.t = WB_LV_CFUNCTION;
-        v.as.cf.f = fns[i].fn;
-        v.as.cf.ud = NULL;
+        v.as.cf = wb_lv_cf_make(L, fns[i].fn, NULL);
         wb_lv_table_set(L, t, wb_lv_str(fns[i].name), v);
     }
     wb_lv_value tv;
