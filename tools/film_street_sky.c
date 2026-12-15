@@ -9,6 +9,10 @@
 #include "../src/wu_tex.h"
 
 #define SSKY_PUFFS 7 /* boxes per cloud cluster: table and loop must agree */
+#define SKY_HALF      0.5f
+#define SKY_WHITE_R   0.92f
+#define SKY_WHITE_G   0.93f
+#define SKY_WHITE_B   0.95f
 
 /* CLOUDS. Every exterior in this film had an empty sky -- a flat gradient with nothing in it -- and none of the three
    reference shorts ever shows an empty sky; the sky is half the frame in a 9:16 shot. A cloud is five or six flattened
@@ -27,11 +31,35 @@ static void cloud_puff(Frame *f, Cam *cam, const Tex *t, float side, float out, 
     };
     const float cx = cam->eye.x + cam->fwd.x * out + cam->right.x * side;
     const float cz = cam->eye.z + cam->fwd.z * out + cam->right.z * side;
+    /* CLOUDS ARE LIGHT, NOT MASONRY. Drawn as lit boxes, the underside of every puff faced the ground and took the warm
+       ground bounce, so a white cumulus rendered as a cream slab with a dark orange underside -- in film2 frame 55 it
+       read as a roof floating in the sky with nothing under it. The emissive path (depth-read, additive) is the engine's
+       unlit surface: every face lands as the white it was authored, the silhouette is the whole shape, and buildings in
+       front still occlude it. The tint is below 1 so the sky is lifted to cloud white rather than blown out. */
+    static const uint8_t w1[3] = { 0xFF, 0xFF, 0xFF };
+    static const Tex flat = { w1, 1, 1 };
+    const float white[3] = { SKY_WHITE_R, SKY_WHITE_G, SKY_WHITE_B };
     for (int i = 0; i < SSKY_PUFFS; ++i) {
         float k = scale * off[i][2];
-        film_street_box_quads(f, cam, t,
-            v3(cx + off[i][0] * scale, up_y + off[i][1] * scale, cz),
-            v3(0.62f * k, 0.30f * k, 0.46f * k), tint, 1);
+        V3 c = v3(cx + off[i][0] * scale, up_y + off[i][1] * scale, cz);
+        V3 s = v3(0.62f * k, 0.30f * k, 0.46f * k);
+        float hx = s.x * SKY_HALF, hy = s.y * SKY_HALF, hz = s.z * SKY_HALF;
+        float x0 = c.x - hx, x1 = c.x + hx;
+        float y0 = c.y - hy, y1 = c.y + hy;
+        float z0 = c.z - hz, z1 = c.z + hz;
+        V3 front[4] = { v3(x0, y0, z1), v3(x1, y0, z1), v3(x1, y1, z1), v3(x0, y1, z1) };
+        V3 back[4]  = { v3(x1, y0, z0), v3(x0, y0, z0), v3(x0, y1, z0), v3(x1, y1, z0) };
+        V3 left[4]  = { v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0) };
+        V3 right[4] = { v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1) };
+        V3 top[4]   = { v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0) };
+        V3 bot[4]   = { v3(x0, y0, z0), v3(x1, y0, z0), v3(x1, y0, z1), v3(x0, y0, z1) };
+        (void)tint;
+        tex_quad_emit(f, cam, &flat, front, v3(0, 0, 1), white, 1);
+        tex_quad_emit(f, cam, &flat, back,  v3(0, 0, -1), white, 1);
+        tex_quad_emit(f, cam, &flat, left,  v3(-1, 0, 0), white, 1);
+        tex_quad_emit(f, cam, &flat, right, v3(1, 0, 0), white, 1);
+        tex_quad_emit(f, cam, &flat, top,   v3(0, 1, 0), white, 1);
+        tex_quad_emit(f, cam, &flat, bot,   v3(0, -1, 0), white, 1);
     }
 }
 

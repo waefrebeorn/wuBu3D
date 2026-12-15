@@ -56,6 +56,9 @@ static void scan(const char *root, const char *area)
     while ((e = readdir(d)) != NULL) {
         if (!ends_with(e->d_name, ".c") && !ends_with(e->d_name, ".h")) continue;
         if (strcmp(e->d_name, "wu_font_anton.h") == 0) continue;   /* baked bitmap, exempt by name */
+        /* font_mono.h is the same kind of artifact: tools/bake_mono.py bakes a monospace face into a 2707-line
+           header for the diagram-film typing kit (tools/wu_type.h includes it). Not hand-written C, exempt by name. */
+        if (strcmp(e->d_name, "font_mono.h") == 0) continue;
         /* A FILM HEADER IS A CACHE, NOT HAND-WRITTEN C. tools/<film>_script.h is emitted by bin/filmc from
            films/<film>.json -- the rule this project is built on is "the film is the document, the header is a cache".
            Capping a cache caps how long a film is allowed to be, which is a story decision and not a code one: THE LAMP

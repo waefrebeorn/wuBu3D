@@ -305,7 +305,11 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
         /* NEUTRAL, and 0.62 not 0.30. The tint multiplies the material, so a warm 0.30 over grey asphalt produced an olive
            mud that read as no road at all. Asphalt is a neutral surface: the warmth in a street photograph comes from the
            light, not from the pigment. The pavement keeps its own warm tint, which is what makes kerb and road separate. */
-        const float street_tint[3] = { 0.30f, 0.32f, 0.38f };
+        /* WARM-GREY, NOT BLUE-GREY. As a neutral-to-cool tint it rendered as a uniform dusk-blue field (60,66,96)
+           against daylight buildings under the blue sky ambient -- the film looked to change hour between cuts. The
+           same warm-grey as the street road tint in film_street_city.c, so whichever of the two coplanar ground
+           calls wins a pixel, the road has one colour. */
+        const float street_tint[3] = { 0.33f, 0.31f, 0.27f };
         const float *gtint = street_set ? street_tint : s->one;
         for (unsigned si = 1; si < sizeof(step_m) / sizeof(step_m[0]); ++si) {
             const float tnext = step_m[si];

@@ -18,12 +18,7 @@ Rules:
 
 ## OPEN
 
-*(two things this run measured and did not take, each worth its own run:*
-
-*3. **Every non-CLOSE beat asks 0.34, so eleven of twenty-three shots are the same wide.** The ladder only varies the
-beats in the CLOSE set; the connective beats are one distance. Measured: 11 shots at 0.302-0.417. Giving the
-connective beats a two-slot cycle (wide, medium) would vary the whole film rather than its faces, and it is the same
-kind of change item 43 made -- one table, one measurement, `make -s framing_gate` to hold it.*
+*(one item this run measured and did not take:*
 
 *5. **`make subjectctl` no longer fails, so the reframe solver's negative control is dead.** `WU_RF_BODYA=1` restores
 item 30's solver (measure A and only A, whatever the frame names) and the Makefile says it "must fail" `subject_gate`.
@@ -36,16 +31,54 @@ does not depend on whether the current reel happens to contain a two-shot with u
 not mask it -- the control's pass is rendered fresh under its own key, and the run above printed four `fresh render`
 lines.)*
 
-*6. **A roof renders with no building under it, and a sign is cut by the frame edge.** Both seen in one frame, shot 1:
-a pale slab with a dark underside floats in the sky at the top right, and `MAIN ST` runs off the right edge as `MAIN S`.
-Neither is a gate's business -- `vis_gate` scores the lead, `framing_gate` scores his size -- and both are the kind of
-thing a viewer notices before anything measured here.*
-
-*7. **Lighting drifts inside one scene.** Shot 17 renders dusk-blue and dark; shots 1, 11 and 21 of the same film render
-flat daylight. Same street, same time of day, minutes apart in the cut. Whether that is the light block varying per beat
-or the grade, the frame at shot 17 does not belong to the film it is in.*
-
 ## DONE
+
+### 74. The floating roof was a cloud, the blue street was the ground-strip tint, and MAIN ST fits the frame
+
+Three of the four open film2 defects were closed on frames, not on numbers.
+
+**The "pale slab with a dark underside" in the top right of frame 55 was a cloud.** `tools/film_street_sky.c` drew
+every cumulus puff as five lit boxes; the underside faces down, takes the warm ground bounce, and renders cream with a
+dark orange belly -- a roof floating in the sky. `cloud_puff` now draws each puff on the engine's emissive path
+(`tex_quad_emit`, depth-read, additive) in white 0.92/0.93/0.95 over a 1x1 white tile, so every face lands as cloud
+white and buildings still occlude it. Checked by eye on frame 55 (top right now reads as a white multi-lobe cloud) and
+on the full 41-shot contact sheet (clouds are white puffs in every daylight shot).
+
+**The dusk-blue ground was the generic ground strips, not the road.** `WU_PICK=270,575` on frame 540 named the road
+tint 0.30/0.31/0.34 at world y 0.02, but `WU_PICK=50,600` on frame 55 named `0.30 0.32 0.38` at z -11.48 -- the strips in
+`tools/film_sets.c` are coplanar with the street lane's own ground and win pixels where the lane loses, and the strips'
+cool blue-grey tint is what rendered as a dusk-blue field (60,66,96) beside sunlit buildings. Both coplanar paths now
+share one warm-grey daylight asphalt tint, 0.33/0.31/0.27 (`street_tint` in film_sets.c, `asphalt` in
+film_street_city.c). Checked on frames 55, 540 and 676: the road is neutral grey in all three, the kerb and gutter keep
+the pavement separation, and the blue cast is gone from the road (shadowed asphalt under the blue ambient still reads
+cool, as it should).
+
+**MAIN ST fits the frame now.** The title plate was centred at x 3.11 and 2.32 m wide; in the wide class the frame's
+right edge at the sign plane fell inside the word, so frames 55, 540 and 630 rendered "MAIN" / "MAIN S". Three candidate
+placements were rendered on the same five frames (15, 55, 540, 630, 1275) and compared by eye; centre 2.20, width
+1.80 m, height 0.45 m (still 4:1, matching the 512x128 tile) with the post at x 2.14..2.26 keeps the whole "MAIN ST"
+inside the frame in the wides and mids (55, 540, 630 verified full and legible) at the cost of the sign no longer
+peeking beside the head in the two close crops -- a clipped word is a defect, a missing sign in a close-up is just a
+close-up.
+
+**Item 3 was already done by the no-two-sizes-in-a-row step.** The generator's `abs(frac - _prev_frac) < 0.10` rule
+already steps the next beat off a duplicate size, so the 41-shot header asks 0.34 on 12 rows and 0.62 on 6 (plus 0.72
+on 4, 0.45 on 3, 1.15 on 2, and 0.88 / 1.45 / 0.56 once each); adding an explicit connector cycle in a simulation
+produced the identical ask sequence, so the edit was reverted rather than kept as a no-op.
+
+**Gates this run:** `./wu3d` 655 passed 0 failed; `make pedantic` clean (289 TUs); `make -s framing_gate` PASS (35
+shots measured, 31 asked, 0 outside 0.05, 8 tiers, 5 close-ups, 3 crops, 13 wides); `make -s street_gate` PASS (14
+frames within FP tolerance of the unsplit build, bus 41974 px, beacons 18549 px, compiled-out control differs);
+`make -s regress` re-blessed after eyeballing the 6-frame twobit slice at 200x356 (dhash distances 1,0,0,1,1,5 of 64
+-- the tint and sign moved the picture slightly, nothing was structurally different). Stale baselines from before
+this pass were also brought green deliberately: `hardcode_gate` re-blessed for 13 added diagram-film tools and 10
+drifted files (no entries removed); `audio_regress` re-blessed for twobit's 1145713-sample 23.869 s header (the old
+baseline was 1185601 samples, 24.7 s); `size_gate` exempts the baked `font_mono.h` the same way `wu_font_anton.h` is
+(named in the script, 2707 lines, generated by `tools/bake_mono.py`); `dupcheck.allow` gained `vnorm_safe vnorm`
+(different degenerate contracts) and `shadow_at_n_taps shadow_at_n_core` (explicit-taps vs default wrapper).
+Structural gates run and green: headers, capfit_gate, test_census, dead_modules, alloc_check, include_check,
+opaque_check, flags_gate, script_gate, dupscan. Not run this pass: vis_gate, subject_gate (the slow render gates).
+
 
 ### 73. Measured two reference shorts, and added the top setter the story format uses
 

@@ -286,7 +286,7 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        -16, at the height the far pavement sits at, so there is road in the shot the bus arrives on and a surface under the
        kerb they wait at. Tint is darker than the pavement on purpose: the two surfaces have to separate or the edge reads
        as one plane with a line drawn on it. */
-    const float asphalt[3] = { 0.30f, 0.31f, 0.34f };
+    const float asphalt[3] = { 0.33f, 0.31f, 0.27f };
     /* 5x3 WAS A TEST AND IT IS BACK TO 12x8. Changing the road's tile count left frame 30 BYTE-IDENTICAL (170550), which
        proves the road is not in that crop - so the near ground under the two men is drawn by something else in this file
        even though WU_NO_SET does change the frame. The road's own count is a real property: 12x8 over 24x16 m is 2 m
@@ -398,13 +398,15 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     if (!getenv("WU_NO_CROSS")) film_street_crossing(f, cam, s, g_crosswalk, g_beacon);
     prof_city("x-ing+sign");   /* PROF subdivision: crossing + sign/post/lamps */
 
-    /* the sign on its post: the set's title card */
+    /* the sign on its post: the set's title card. Moved from x=3.11, 2.32 m wide to x=2.20, 1.80 m wide (4:1 like
+       the 512x128 tile): the old plate's right edge fell outside the frame in every wide and mid (frames 55, 540,
+       630 rendered "MAIN" / "MAIN S"). Chosen by rendering five candidate placements on the same five frames. */
     const float post_z = -2.10f; /* sign-post plane */
-    V3 post[4] = { v3(3.05f, 0.0f, post_z), v3(3.17f, 0.0f, post_z), v3(3.17f, 3.30f, post_z), v3(3.05f, 3.30f, post_z) };
+    V3 post[4] = { v3(2.14f, 0.0f, post_z), v3(2.26f, 0.0f, post_z), v3(2.26f, 3.30f, post_z), v3(2.14f, 3.30f, post_z) };
     tex_quad_uv(f, cam, &s->floor_tex, post, v3(0, 0, 1), (const float[3]){ 0.30f, 0.44f, 0.34f }, 1, 0, 0, 0.2f, 1.0f);
     /* x DECREASING, like the stand card: with the tile flipped in build_street_sign, the clockwise order is
        the one whose u axis runs left-to-right on screen. Wound the other way, every plate read "TS NIAM". */
-    plate_quad(f, cam, s, v3(3.11f, 2.895f, -2.02f), 2.32f, 0.59f);
+    plate_quad(f, cam, s, v3(2.20f, 2.895f, -2.02f), 1.80f, 0.45f);
 
     /* a traffic light, because a street without one reads as a car park */
     const float tl_z = -1.95f; /* traffic-light post plane */

@@ -10,3 +10,5 @@ l_rot l_scale                  # same: rungs of the same binding table, not shar
 main main                      # wu3d (engine demo) and wu3d_host (ABI+Wua) are separate binaries; neither links both
 tex_quad tex_quad_emit          # same quad, two modes: one writes depth+colour, the other emits additively into the glow buffer
 film_event_set_pos film_event_get_pos   # getter and its setter for the event position slot; identical token sets, opposite directions
+vnorm_safe vnorm            # different degenerate contracts: safe returns zero on a zero vector, vnorm substitutes +Y
+shadow_at_n_taps shadow_at_n_core   # same tap path, one takes explicit taps/spacing, the other reads f->shadow.pcf (default wrapper)
