@@ -37,8 +37,13 @@ int toon_stage_sanitize(ToonShot *shc, int shot)
                        shot, (double)shc->ax, (double)shc->az, (double)shc->bx, (double)shc->bz);
             if (oa > STAGE_PLACEHOLDER_R) { shc->ax = shc->look[0]; shc->az = shc->look[2]; }
             if (ob > STAGE_PLACEHOLDER_R) { shc->bx = shc->look[0]; shc->bz = shc->look[2]; }
-            if (fabsf(shc->cx) > STAGE_PLACEHOLDER_R) shc->cx = shc->look[0];
-            if (fabsf(shc->cz) > STAGE_PLACEHOLDER_R) shc->cz = shc->look[2];
+            /* B'S OWN MARK STAYS A PLACEHOLDER WHEN IT WAS ONE. Snapping cx,cz to the look point (which is what this
+               block used to do) turned a solo shot's "nobody declared" into an authored mark at the lead's feet: the
+               draw test in toon_stage.c reads `pose_b > 0 || cx,cz in set`, so actor B -- the rust-shirted WUBU --
+               was drawn INSIDE actor A on every solo beat of film2 (frames 322, 565, 760...: two torsos, one body).
+               With cx,cz left at 40,40 the loop's placement leaves B out at the placeholder and the draw test skips
+               him; the camera still gets its target from ax,az, snapped above. */
+            (void)0;
         }
     }
     return placeholder;

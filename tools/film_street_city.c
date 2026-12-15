@@ -270,27 +270,12 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     film_street_dress(f, cam, s, shot);
 
     /* road, then the two sidewalks and the curb faces that make the step visible */
-    /* 1 cm above the generic ground strips: those are drawn first at exactly y=0 and win the depth test,
-       so the road was invisible from any lens close enough to be inside the strips' 12 m width — the
-       pavement rendered as the strips' white tile (the 'road looks like water' frame). */
-    /* the road runs 18 m back, not 8: at the shallow angles these lenses use, the far sidewalk sat on the
-       horizon and the generic white ground strips filled the top of the frame — film 9 was framed on a
-       white field with a talking head in it. */
-    /* In strips, not one quad. A single 40 x 18 m quad viewed at a shallow angle projects to a thin sliver and
-       the rasteriser rejects it as degenerate, so the road vanished and the sky showed through — the "white
-       ground" in film 9 was a hole, not a bright road. Twelve tiles keep every projected triangle big. */
-    /* THE ROAD WAS BEHIND THE CAMERA. This counted zero for the whole film because the road, its kerb and its gutter were
-       all built at z +7.28 and +7.52 - that is 3.2 m IN FRONT of a lens standing at z 10.53, on the near side of the
-       pavement, so the only thing beyond the two men at z 2.72 was empty clear colour. A bus stop with no road is a
-       bench, and that is why every street frame read as a plaza. The road now lies on the far side of the men, z -1.60 to
-       -16, at the height the far pavement sits at, so there is road in the shot the bus arrives on and a surface under the
-       kerb they wait at. Tint is darker than the pavement on purpose: the two surfaces have to separate or the edge reads
-       as one plane with a line drawn on it. */
+    /* ROAD: 2 cm above the generic strips, 18 m back on the far side of the men (z -1.60..-16) and tiled 12x8
+       at 2 m so every projected triangle stays big (a single 40x18 quad is rejected as degenerate at these
+       shallow angles). Warm-grey tint, shared with the strips, so the road reads daylight grey and separates
+       from the pavement by the kerb/gutter rather than by a colour jump. */
     const float asphalt[3] = { 0.33f, 0.31f, 0.27f };
-    /* 5x3 WAS A TEST AND IT IS BACK TO 12x8. Changing the road's tile count left frame 30 BYTE-IDENTICAL (170550), which
-       proves the road is not in that crop - so the near ground under the two men is drawn by something else in this file
-       even though WU_NO_SET does change the frame. The road's own count is a real property: 12x8 over 24x16 m is 2 m
-       tiles, the size a road is laid in. */
+    /* 12x8 over 24x16 m is 2 m tiles, the size a road is laid in. */
     int road_px = street_ground(f, cam, s, asphalt, -12.0f, 12.0f, -1.60f, -16.0f, 0.02f, 12, 8, 2.0f, __LINE__);
     /* the near pavement starts at the camera, not behind it: a row that straddles the eye plane is rejected whole and
        takes the entire pavement with it */
@@ -402,20 +387,20 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        the 512x128 tile): the old plate's right edge fell outside the frame in every wide and mid (frames 55, 540,
        630 rendered "MAIN" / "MAIN S"). Chosen by rendering five candidate placements on the same five frames. */
     const float post_z = -2.10f; /* sign-post plane */
-    V3 post[4] = { v3(2.14f, 0.0f, post_z), v3(2.26f, 0.0f, post_z), v3(2.26f, 3.30f, post_z), v3(2.14f, 3.30f, post_z) };
+    V3 post[4] = { v3(0.09f, 0.0f, post_z), v3(0.21f, 0.0f, post_z), v3(0.21f, 2.62f, post_z), v3(0.09f, 2.62f, post_z) };
     tex_quad_uv(f, cam, &s->floor_tex, post, v3(0, 0, 1), (const float[3]){ 0.30f, 0.44f, 0.34f }, 1, 0, 0, 0.2f, 1.0f);
     /* x DECREASING, like the stand card: with the tile flipped in build_street_sign, the clockwise order is
        the one whose u axis runs left-to-right on screen. Wound the other way, every plate read "TS NIAM". */
-    plate_quad(f, cam, s, v3(2.20f, 2.895f, -2.02f), 1.80f, 0.45f);
+    plate_quad(f, cam, s, v3(0.15f, 2.38f, -2.02f), 1.25f, 0.3125f);
 
     /* a traffic light, because a street without one reads as a car park */
-    const float tl_z = -1.95f; /* traffic-light post plane */
-    const float tl_head_z = -1.93f, tl_lamp_z = -1.90f;
-    V3 tl_post[4] = { v3(3.72f, 0.0f, tl_z), v3(3.82f, 0.0f, tl_z), v3(3.82f, 3.05f, tl_z), v3(3.72f, 3.05f, tl_z) };
+    const float tl_z = -3.60f; /* traffic-light post plane, moved right/back out of lead-centred frames */
+    const float tl_head_z = -3.58f, tl_lamp_z = -3.55f;
+    V3 tl_post[4] = { v3(5.35f, 0.0f, tl_z), v3(5.45f, 0.0f, tl_z), v3(5.45f, 3.05f, tl_z), v3(5.35f, 3.05f, tl_z) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_post, v3(0, 0, 1), (const float[3]){ 0.22f, 0.23f, 0.24f }, 1, 0, 0, 0.2f, 1.0f);
-    V3 tl_head[4] = { v3(3.62f, 2.72f, tl_head_z), v3(3.94f, 2.72f, tl_head_z), v3(3.94f, 3.22f, tl_head_z), v3(3.62f, 3.22f, tl_head_z) };
+    V3 tl_head[4] = { v3(5.25f, 2.72f, tl_head_z), v3(5.57f, 2.72f, tl_head_z), v3(5.57f, 3.22f, tl_head_z), v3(5.25f, 3.22f, tl_head_z) };
     tex_quad_uv(f, cam, &s->floor_tex, tl_head, v3(0, 0, 1), (const float[3]){ 0.12f, 0.13f, 0.14f }, 1, 0, 0, 0.2f, 0.3f);
-    V3 tl_lamp[4] = { v3(3.70f, 2.80f, tl_lamp_z), v3(3.86f, 2.80f, tl_lamp_z), v3(3.86f, 2.96f, tl_lamp_z), v3(3.70f, 2.96f, tl_lamp_z) };
+    V3 tl_lamp[4] = { v3(5.33f, 2.80f, tl_lamp_z), v3(5.49f, 2.80f, tl_lamp_z), v3(5.49f, 2.96f, tl_lamp_z), v3(5.33f, 2.96f, tl_lamp_z) };
     tex_quad_emit(f, cam, &s->floor_tex, tl_lamp, v3(0, 0, 1), (const float[3]){ 0.30f, 1.00f, 0.42f }, 1);
 
     /* the stand: a real box, so it has a lit face and a shadowed one, plus a striped canopy overhanging the
@@ -427,7 +412,13 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     const float stand_z = -0.74f; /* canopy centre plane */
     const float post_y = 1.08f, post_zc = -1.02f; const V3 post_sz = v3(0.07f, 1.98f, 0.07f); /* stand post pair */
     if (g_stand_on) {
-    film_street_box_quads(f, cam, &s->wall_tex, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 0);
+    /* cream FLAT, not wall_tex: multiplied by the brick texture the cream counter rendered as a saturated yellow
+       crate in the foreground of every stand shot. */
+    {
+        static const uint8_t cw[3] = { 255, 255, 255 };
+        static const Tex cwhite = { cw, 1, 1 };
+        film_street_box_quads(f, cam, &cwhite, v3(stand_x, 0.63f, -0.78f), v3(1.42f, 0.98f, 0.62f), cream, 0);
+    }
     /* THE CANOPY WAS AT 1.24 m. That is chest height on a standing figure, so the yellow stripe hung across the actor's
        face from any camera between it and the subject, and it filled the lens when the derived framing pulled the eye to
        z = -0.04 (inside the canopy's own box). A canopy is a roof: 2.15 m clears a 2.11 m figure with 4 cm to spare, and
@@ -439,7 +430,16 @@ void film_street_city(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
     {
         /* wound so the face turns toward +z. Drawn the other way round, a two-sided quad shows its texture
            MIRRORED — the first cut shipped a stand whose sign read "WNIAM 21" from every camera. */
-        plate_quad(f, cam, s, v3(stand_x, 0.95f, -0.455f), 1.20f, 0.30f);
+        /* NO SECOND TEXT SIGN ON THE STAND. This plate drew the same MAIN ST tile at 0.95 m; the street sign is the
+           title card and a duplicate on a counter read as clipped junk ("ST" at the frame edge) in every foreground
+           stand shot. A plain pale menu board keeps the counter from being a bare box. */
+        {
+            static const uint8_t mw[3] = { 240, 236, 224 };
+            static const Tex menu = { mw, 1, 1 };
+            V3 mq[4] = { v3(stand_x + 0.42f, 0.76f, -0.452f), v3(stand_x - 0.42f, 0.76f, -0.452f),
+                         v3(stand_x - 0.42f, 1.12f, -0.452f), v3(stand_x + 0.42f, 1.12f, -0.452f) };
+            tex_quad_uv(f, cam, &menu, mq, v3(0, 0, 1), (const float[3]){ 0.82f, 0.80f, 0.72f }, 1, 0, 0, 1.0f, 1.0f);
+        }
     }
     }
 

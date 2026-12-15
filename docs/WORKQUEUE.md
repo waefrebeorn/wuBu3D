@@ -22,6 +22,43 @@ Rules:
 
 ## DONE
 
+### 76. The look pass: no ghost double, no back-of-head, sign fits, pole gone, trees are trees
+
+A frame-by-frame pass over all 41 shots of film2 (and the 10 of twobit) found four defects a viewer sees before
+anything a gate measures.
+
+**Every solo beat had a second actor inside the first.** The sanitise block (`toon_stage_sanitize`) snaps placeholder
+marks to the look point so the camera has a target; it also snapped `cx,cz` to the look point. That turned "B has no
+mark" into an authored mark at the lead's feet, and `toon_stage.c`'s draw test (`pose_b > 0 || cx,cz in set`) then drew
+actor B -- rust-shirted WUBU -- INSIDE actor A on 11 solo rows of film2 (frames 322, 565, 760...: red torso with teal
+arms, two faces in one head). `cx,cz` now stays at the 40,40 placeholder when it was one; B's placement leaves him at the
+placeholder and the draw test skips him. Also fixes film5 (11 rows), film8 (4), film9 (12).
+
+**Twenty-five of forty-one shots showed the back of the lead's head.** The SIDE beats swing the lens 115 degrees around
+him, and the cast faces +z with its authored yaw; at that angle the "character" is a black hair slab. The camera azimuth
+is now clamped to 0.60 rad (34 deg) of the lead's authored yaw on the side it already chose (same formula added to
+`film2_build.py`; the checked-in header's 25 affected rows were recomputed from the same camera-distance/azimuth rule,
+insert rows with want<=0 restored untouched from the pre-pass header). All 41 shots now show his face; the
+insert/split rows keep their own authored cameras.
+
+**MAIN ST fits the frame and the stand stopped competing with it.** The street plate is 1.25 m x 0.3125 m at x 0.15
+behind the lead (post 0.09..0.21, plate centre y 2.38) so it reads as the title card above his head instead of a word
+cut by the left/right edge; the duplicate MAIN ST plate on the stand counter is gone (a plain pale menu board remains),
+and the counter is drawn on a white texel with the cream tint instead of `wall_tex` (the brick texture multiplied the
+cream into a saturated yellow crate in every foreground stand shot).
+
+**Pole and trees.** The traffic-light post/head/lamp moved from x 3.6-3.94, z -1.95 to x 5.25-5.57, z -3.60, out of the
+lead-centred frames (it was a 10 cm black bar across the middle of several shots). The tree crown is six overlapping
+lumps in three darker non-neon greens (0.085/0.215/0.095 .. 0.145/0.315/0.130) instead of four separated bright-green
+boxes; references checked on the 41-shot sheet.
+
+**Gates:** `./wu3d` 655 passed 0 failed; `pedantic` clean (289 TUs); `size_gate` PASS (film_street_city.c 597);
+`hardcode_gate` PASS after re-blessing city 517->534 and dress 352->366; `script_gate` 19/19; `dupscan` PASS;
+`regress` re-blessed after eyeballing the 6-frame twobit slice at 200x356 (dhash distances 0,1,1,1,1,0 of 64).
+NOT run this pass: vis_gate, subject_gate, street_gate, framing_gate (slow render gates; street_gate/framing_gate
+launched at the end of the pass and reported separately in the session).
+
+
 ### 75. `make subjectctl` fails again: the negative control stages its own disagreement
 
 Item 5's control was dead: with no reel shot left where the two bodies differed by more than the 0.05 tolerance,

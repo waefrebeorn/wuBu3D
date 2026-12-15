@@ -242,6 +242,14 @@ def main():
         # Alternate the direction so the film sees both of his sides, not one side from further away.
         if bb["name"] in SIDE:
             az += _m.radians(115.0 if (_bi % 2) else -115.0)
+        # NEVER SHOOT HIS BACK. The SIDE swing is a quarter turn around the lead, and the cast faces +z with its
+        # authored yaw, so every SIDE beat and many wide beats rendered the back of his head (huge black hair slab,
+        # no face) -- 25 of 41 shots. Clamp the camera azimuth to within 0.60 rad (34 deg) of the lead's authored yaw
+        # on whichever side it already chose; the readable face band is about +-40 deg. Applied to the finished header
+        # rows as well (same formula), because the checked-in table is the canonical timing.
+        dy = ((az - bb["a"][1] + _m.pi) % (2 * _m.pi)) - _m.pi
+        if abs(dy) > 0.60:
+            az = bb["a"][1] + _m.copysign(0.60, dy)
         eye_y = 0.92 if bb["name"] in LOW else 1.28
         look_y = 1.46 if bb["name"] in LOW else 1.26
         if frac > 1.05:

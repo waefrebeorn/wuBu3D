@@ -10,6 +10,8 @@
 #   toon.c +2 (WU_HOLD clamp), toon_ink +2 net (boil constants named; seed offset remains), toon_solve +2 (env mirror).
 # Re-blessed 2026-12-07: all current files locked at their scanned counts (18 lane files had never
 # been baselined, so the gate was red unnoticed). Naming passes shrink a file's count + re-bless here.
+# Re-blessed 2026-12-15 (street look pass): film_street_city +17 (sign/pole/stand/menu geometry), film_street_dress +14
+#   (tree crown six lumps, darker leaf palette)
 # Re-blessed 2026-12-15 (stale baseline): 12 diagram-film tools added since the lock (cardfilm..wemufilm)
 #   and 10 drifted lane/tool files refreshed -- all counts are the scanner's current output, no entries removed.
 src/wu_aa.c 26
@@ -187,9 +189,9 @@ tools/film_shadow.c 18
 tools/film_sheet.c 87
 tools/film_street.c 385
 tools/film_street_box.c 10
-tools/film_street_city.c 517
+tools/film_street_city.c 534
 tools/film_street_crowd.c 315
-tools/film_street_dress.c 352
+tools/film_street_dress.c 366
 tools/film_street_ground.c 11
 tools/film_street_props.c 125
 tools/film_street_rail.c 108
