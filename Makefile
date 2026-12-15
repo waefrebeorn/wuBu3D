@@ -220,7 +220,7 @@ tilebench: $(OBJS)
 film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -o film_lua $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # film_lua_nostage: item 26's negative control. The SAME sources with the record's staging compiled out, so the same
 # three shots that differ only in their mark render ONE picture — which is what makes the difference the record's.
@@ -228,7 +228,7 @@ film_lua: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 film_lua_nostage: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_NO_FILM_STAGE -o film_lua_nostage $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # stage_gate: item 26. A shot says where its cast stands, and the cast's contact patch is part of the body rather than a
 # blob at the world origin. Four claims: three shots that differ only in their mark render three different pictures at
@@ -313,7 +313,7 @@ film_sky_gate: film_lua film_lua_nosky
 film_lua_nosky: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_SKY -o film_lua_nosky $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # gait_gate: item 18's gate. The walk lives in tools/ (film_gait.c), so the unit suite cannot own it — it owns the rig
 # (wu_tests_rig_33). This builds the walk twice: the shipped build, which places the ankle and solves the knee with
@@ -596,7 +596,7 @@ dof_gate: film_lua film_lua_nodof
 film_lua_nodof: $(OBJS) wua/wua_engine.c wua/wua_bind.c
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_NO_DOF -o film_lua_nodof $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # film_vert: the same film on a 9:16 canvas. Every reference short measured (docs/REF_SHORTS.md) is 720x1280 or
 # 1080x1920, and a vertical film is not a crop of a wide one — the composition changes. 540x960 is the iteration size.
@@ -605,7 +605,7 @@ film_vert: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
 	      -o film_vert $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # cmp_y4m: the pixel meter — score = fraction of channel samples within TOL of a reference (docs/METER.md).
 .PHONY: cmp_y4m
@@ -619,7 +619,7 @@ film_ref: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=216 -DWU_FILM_H=384 -DWU_FILM_FPS=30 \
 	      -o film_ref $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # film_full: the target's exact canvas and rate (1080x1920 @ 30), for the streamed meter. Output goes to stdout so
 # cmp_stream can score it without ever writing 15.7 GB to disk.
@@ -628,7 +628,7 @@ film_full: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=1080 -DWU_FILM_H=1920 -DWU_FILM_FPS=30 \
 	      -o film_full $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # film_med: 540x960 @ 30 — the largest canvas whose whole 84 s fits in scratch as a y4m (2,525 x 1.55 MB = 3.9 GB),
 # so the full-length comparison can be done with files and no streaming plumbing. A stepping stone to 1080x1920.
@@ -637,7 +637,7 @@ film_med: $(OBJS)
 	sh scripts/fetch_wua.sh third_party
 	$(CC) $(CFLAGS) -Isrc -Iwua -I$(WUA)/src -DWU_HAVE_WUA -DWU_FILM_W=540 -DWU_FILM_H=960 -DWU_FILM_FPS=30 \
 	      -o film_med $(LUA_HOST_C) \
-	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 # toon: the cartoon host. Owns staging (two characters, poses, mouths on the voice envelope) and
 # renders the shot list that tools/toon_build.py generates from the measured TTS lines.
@@ -1061,7 +1061,7 @@ wet: $(OBJS)
 	      -o wu3d_wet wet/wet_host.c wet/wubu3d_wet.c third_party/WET/wet_widget.c third_party/WET/wet_layout.c \
 	      third_party/WET/wet_render.c third_party/WET/wet_controls.c third_party/WET/wet_app.c \
 	      third_party/WET/wet_input.c third_party/WET/wet_backend_vbe.c third_party/WET/hosted/vbe_shim.c \
-	      third_party/WET/wet_lua.c wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o -lm
+	      third_party/WET/wet_lua.c wua/wua_engine.c wua/wua_bind.c $(SHIP_OBJS) $(WWW_SRC) $(WUA)/src/*.o $(WUA_HIVE_O) -lm
 
 run: wu3d
 	./wu3d
