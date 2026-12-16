@@ -1,0 +1,4 @@
+id,kind,name,source,era,format,rig,anim,license,status,local_path,notes
+char001,character,Crash Bandicoot,Naughty Dog/PS1-2,<=PS2,proprietary,yes,no,copyrighted,user-provided,,reference only; no file in repo
+char002,character,Baby Shrek,meme/2026,viral,unknown,unknown,unknown,copyrighted,user-provided,,reference only; no file in repo
+level001,level,simple blockout,WuBu3D original,<=PS2 era,procedural,-,-,original,built,,in-engine kit; no ripped map
