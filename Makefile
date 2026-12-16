@@ -914,6 +914,7 @@ wu_flicker: tools/wu_flicker.c
 # dims would match the full render and the header grep fails.
 .PHONY: workprint_gate
 workprint_gate: why
+	@mkdir -p /tmp/wu
 	./why --w 270 --h 480 --from=60 --to=75 /tmp/wu/wp_full.y4m
 	cp toon_cues.wav /tmp/wu/wp_full.wav
 	WU_WORKPRINT=1 ./why --w 270 --h 480 --from=60 --to=75 /tmp/wu/wp_half.y4m
