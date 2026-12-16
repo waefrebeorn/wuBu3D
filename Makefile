@@ -674,6 +674,14 @@ $(WIZARD_BIN): tools/wizard/cast_test.c tools/wizard/wu_obj.c tools/wizard/wu_ob
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -o $@ tools/wizard/cast_test.c tools/wizard/wu_obj.c -lm
 
+# wizard_all: the muse's whole wizard suite (test_all: level/DAE/PNG/timeline/particles/
+# gait/graphics). The monitor builds the engine but not tools/wizard, so this target gates
+# the wizard layer by name; a failure here is a real regression, not a render flake.
+.PHONY: wizard_all
+wizard_all:
+	$(MAKE) -C tools/wizard test_all
+	./tools/wizard/test_all
+
 
 # det_gate's two builds: the SAME sources with toon.c's automatic variables initialised to zero and to a pattern.
 # A deterministic renderer cannot tell them apart; if it can, some local is being read before it is written. That

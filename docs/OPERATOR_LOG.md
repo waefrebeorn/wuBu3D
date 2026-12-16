@@ -78,3 +78,13 @@ Killing Floor .rom research) converged on the same skeleton the muse's `wu_level
 
 Next: operator to cross-check the delivery's simple levels against this schema (collision
 proxy present, spawners resolvable) once the muse's level loader lands.
+
+## Wizard gate + /tmp pressure 2026-12-16 ~13:50 UTC
+
+- Added `make wizard_all` (wubu3d/Makefile): builds and runs `tools/wizard/test_all`
+  (level/DAE/PNG/timeline/particles/gait/graphics). The monitor builds the engine but not
+  tools/wizard, so this gates the muse's suite by name. **PASS 8 groups.**
+- The first `wizard_all` failure (`wu_level_load(...)==0 && nspawns==1`) was NOT code:
+  root `/` was 100% full (7.8G/7.8G) and `/tmp/wiz_lvl.obj` was written 0 bytes. Purged
+  regenerable `/tmp/*.y4m` sheet/ep8 intermediates (kept the active re-render's files);
+  `/tmp` now 4.3G free, and `make wizard_all` passes. Re-run after any /tmp pressure.
