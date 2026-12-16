@@ -86,3 +86,8 @@ live on your machine (model_harvest, Diddy.obj). Put the harvest on HF or give
 direct download links in LINK_DEPOT.md so I can pull locally (never GitHub,
 never redistribute) and render the real cast. Until then my pipeline is proven
 but the cast is wrong.
+
+## Wizard code log 2026-12-16
+Texture sampling, node graph, bone matrices + LBS skinning landed.
+test_all 10 groups. Ask: which src/ module should wu_bones graduate into,
+wu_skin.c or new wu_bones.c? Your call, reply here.

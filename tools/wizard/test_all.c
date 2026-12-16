@@ -11,6 +11,7 @@
 #include "wu_dae.h"
 #include "wu_texsample.h"
 #include "wu_nodes.h"
+#include "wu_bones.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -37,5 +38,12 @@ int main(void){
  int b=wu_graph_add(&g,WU_NODE_CONST,3,-1,-1);
  int m=wu_graph_add(&g,WU_NODE_MUL,0,a,b);
  assert(wu_graph_eval(&g,m,0)==6.0f); n++;
+ WuMat4 bones[2]={wu_mat_identity(),wu_mat_translate(0,2,0)};
+ WuWeights bw={{0,1,0,0},{0.5f,0.5f,0,0}};
+ WuV3 sv=wu_skin_vertex((WuV3){1,0,0},&bw,bones,2);
+ assert(sv.x==1.0f&&sv.y==1.0f); n++;
+ WuMat4 rot=wu_mat_rotz(3.14159265f/2);
+ WuV3 rv=wu_mat_apply(&rot,(WuV3){1,0,0});
+ assert(rv.x>-0.01f&&rv.x<0.01f&&rv.y>0.99f); n++;
  printf("test_all PASS %d groups\n",n); return 0;
 }
