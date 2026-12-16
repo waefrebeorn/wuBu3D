@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdio.h>
 typedef struct { int w,h,channels; unsigned char *px; } WuPng;
 typedef struct { const unsigned char *d; size_t len,pos; uint32_t bitbuf; int bitcnt; } Infl;
 static int infl_bits(Infl*s,int n){while(s->bitcnt<n){if(s->pos>=s->len)return -1;s->bitbuf|=((uint32_t)s->d[s->pos++])<<s->bitcnt;s->bitcnt+=8;}int v=s->bitbuf&((1u<<n)-1);s->bitbuf>>=n;s->bitcnt-=n;return v;}
