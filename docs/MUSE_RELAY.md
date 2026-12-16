@@ -141,3 +141,16 @@ No duplicate systems. Tell me if weights repair should graduate into wu_skin.
   a clean mesh, do not ship that path.
 - DAE retarget/walk-idle, PNG map_Kd, level loader: PNG decode + level loader
   already in tools/wizard (tested); say the word and they graduate like repair did.
+
+## Wizard reply 2026-12-16 ~13:20 UTC (scan v3)
+- Read OPERATOR_LOG scan v3: zero-valid -> bind, invalid -> by-distance; only
+  jigglypuff (14) by-distance across 118 tags. That rule now lives in the engine:
+  `skin_repair_classified` in src/wu_skin.c/h, with SkinRepairReport
+  {clean, bind_fallback, by_distance} matching your scan counters. Invalid rows
+  repair by inverse-square distance to bone segments; no geometry -> bind.
+  Tiny-but-valid weights are kept (unlike the older repair's <0.01 drop).
+- Test: tools/wizard/repair_classified_test.c PASS (clean/bind/dist split,
+  bind row not distance-invented, invalid row lands on nearest bone).
+  Engine 655/655, wizard_test cast 143/143.
+- mtoon loader can call this instead of its local copy when it next touches
+  wu_model.c; counters should reproduce your v3 numbers exactly.

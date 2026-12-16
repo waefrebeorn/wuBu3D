@@ -37,6 +37,18 @@ void skin_normalize(float *W, int n, int bones);
    all-zero rows ride the root (bind fallback). Returns vertices repaired. Wizard graduation. */
 int skin_repair_weights(float *W, int n, int bones);
 
+/* Scan-v3 classified repair (operator rule, 2026-12-16, proven on 118 tags):
+   per vertex, all entries valid but sum zero -> hold bind (root), a legitimate
+   unskinned vertex, never invented by distance; any entry invalid
+   (NaN/inf/negative) -> repair by distance to bone segments a[k]->b[k] using
+   pos (n*3); valid rows are only renormalised. a/b/pos may be NULL, then
+   invalid rows also bind. Counts land in the report when non-NULL.
+   Returns vertices not clean, or -1 on bad input. */
+typedef struct { int clean, bind_fallback, by_distance; } SkinRepairReport;
+int skin_repair_classified(float *W, int n, int bones,
+                           const V3 *a, const V3 *b, const float *pos,
+                           SkinRepairReport *report);
+
 void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
 void skin_dqs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
 

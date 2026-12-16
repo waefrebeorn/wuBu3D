@@ -96,6 +96,46 @@ int skin_repair_weights(float *W, int n, int bones)
     return repaired;
 }
 
+int skin_repair_classified(float *W, int n, int bones,
+                           const V3 *a, const V3 *b, const float *pos,
+                           SkinRepairReport *report)
+{
+    if (!W || n < 1 || bones < 1) return -1;
+    SkinRepairReport r = {0, 0, 0};
+    for (int i = 0; i < n; ++i) {
+        float *w = W + (size_t)i * bones, sum = 0.0f;
+        int invalid = 0;
+        for (int k = 0; k < bones; ++k) {
+            if (!(w[k] >= 0.0f) || w[k] == INFINITY) invalid = 1; /* NaN, negative, inf */
+            else sum += w[k];
+        }
+        if (!invalid && sum > SKIN_EPS_WSUM) {
+            for (int k = 0; k < bones; ++k) w[k] /= sum;
+            r.clean++;
+        } else if (!invalid) {          /* zero-valid: legitimate unskinned, hold bind */
+            for (int k = 0; k < bones; ++k) w[k] = 0.0f;
+            w[0] = 1.0f;
+            r.bind_fallback++;
+        } else if (a && b && pos) {     /* invalid entry: partial corruption, by distance */
+            V3 p = v3(pos[i * SKIN_CH], pos[i * SKIN_CH + 1], pos[i * SKIN_CH + 2]);
+            float tot = 0.0f;
+            for (int k = 0; k < bones; ++k) {
+                float d = skin_seg_distance(p, a[k], b[k], NULL);
+                w[k] = 1.0f / (d * d + 1e-6f);
+                tot += w[k];
+            }
+            for (int k = 0; k < bones; ++k) w[k] /= tot;
+            r.by_distance++;
+        } else {                        /* invalid but no geometry to repair from: bind */
+            for (int k = 0; k < bones; ++k) w[k] = 0.0f;
+            w[0] = 1.0f;
+            r.bind_fallback++;
+        }
+    }
+    if (report) *report = r;
+    return r.bind_fallback + r.by_distance;
+}
+
 void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out)
 {
     if (!pos || !W || !mats || !out) return;
