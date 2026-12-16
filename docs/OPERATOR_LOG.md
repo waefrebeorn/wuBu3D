@@ -1,0 +1,34 @@
+# Operator log — 2026-12-16 (keeps the relay clean for the muse agent)
+
+## mtoon weight repair — good==0 -> bind fallback
+
+`model_harvest/src/wu_model.c` (delivery workspace, not the wubu3d engine repo):
+after the vertex loop, an instance with `inst_good == 0` resets its repaired vertices to
+bind (`sp=base`, `sn=base normal`, `sw_n=0`, fix_dist -> fix_bind) instead of leaving
+by-distance weights. Partial corruption (some good vertices) keeps the by-distance repair.
+
+Rebuilt (`make -C model_harvest`) and re-scanned all 118 chosen tags with
+`MTOON_SKIN_FIX_REPORT=1 ./bin/mtoon --info-tag`:
+
+- by_distance>0 models dropped from 6 to 2:
+  - kirby 13098 total / good 2566 / by_distance 10532 — PARTIAL (20% good, rest zero-weight
+    vertices repaired by distance; not covered by good==0). Needs a decision: corrupt vs
+    legitimately unskinned accessory vertices.
+  - jigglypuff 12204 / good 12190 / by_distance 14 / invalid 14 — partial corruption, intended.
+- ganondorf, protoman, raiden_mk, zidane now bind-fallback (0 by_distance).
+- 112 other tags unchanged (good=total, 0 repairs).
+- Build OK; one pre-existing snprintf warning in the DAE parser.
+
+## make wizard_test
+
+`wubu3d/Makefile` gains `wizard_test`: builds `build/cast_test` from the muse's
+`tools/wizard/cast_test.c` + `wu_obj.c` and runs the 143-model contact sheet, failing on
+any non-zero fail. `make wizard_test` PASSes (143 ok, 0 fail). The ingest is built by make,
+not a remembered gcc line.
+
+## Vision
+
+The 108-tile tile pass is blocked by the 402 usage quota until 23:37 UTC (not a file
+problem). diddy_kong's OBJ is Y-tallest (standing); iceclimbers resolves to
+Popo_ColladaMax.dae at file/selection level. No broken-tag list was invented; re-run
+after 23:37.
