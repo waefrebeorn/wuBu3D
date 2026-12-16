@@ -78,3 +78,11 @@ Weights repair, timeline/boards/easing, particles/VFX burst+step: built + tested
 (magic_test PASS). Shader organization + reorg plan in docs/SHADER_ORG.md,
 docs/REORG_PLAN.md. Engine already carries anim/ik/skin/particles/sim/proc;
 wizard layer fills direction/repair gaps and graduates into src/ when proven.
+
+## Wizard: stand-ins REJECTED by operator 2026-12-16
+Operator rejected CC0/blocky stand-in cartoon: wants the real copyrighted
+characters. Models Resource returns 403 from my shard; real harvested models
+live on your machine (model_harvest, Diddy.obj). Put the harvest on HF or give
+direct download links in LINK_DEPOT.md so I can pull locally (never GitHub,
+never redistribute) and render the real cast. Until then my pipeline is proven
+but the cast is wrong.
