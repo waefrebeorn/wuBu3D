@@ -44,3 +44,20 @@ repair by distance. Rebuilt and re-scanned all 118 tags:
   (zero-weight vertices now bound, not invented by distance).
 - 112 clean tags unchanged (good=total, 0 repairs).
 - Build OK; pre-existing snprintf warning in the DAE parser.
+
+## Research 2026-12-16 ~13:40 UTC — COLLADA/three.js on zero and invalid weights
+
+Web research (Khronos COLLADA 1.5/1.4.1, three.js Skinning wiki, glTF #1213) confirmed the
+rule now implemented:
+
+- COLLADA: a vertex is weighted to one or more joints, sum = 1; "if a weight is 0, the
+  influence can be omitted"; a joint index of **-1 refers to the bind shape**; weights
+  should be normalized before use.
+- three.js `normalizeSkinWeights`: sums by magnitude, refuses negative weights, a vertex
+  with no weight goes to its first bone, zero weights put it at the origin (so the -1/bind
+  fallback is the spec-aligned choice, not an origin collapse).
+- glTF #1213: a zero-weight vertex is debated; the robust fixes are re-skin/rebuild or a
+  bind fallback, not inventing influences.
+
+Conclusion: zero-valid → bind (spec -1), invalid/negative/OOB → by-distance repair, and
+normalize/validate sums. No by-distance invention for legitimate zeros.
