@@ -14,7 +14,7 @@ static void load_mtl(const char*objpath,const char*mtl){
  else snprintf(path,sizeof path,"%s",mtl);
  FILE*f=fopen(path,"r"); if(!f)return; char line[512]; Mat*cur=NULL;
  while(fgets(line,sizeof line,f)){
-  if(!strncmp(line,"newmtl ",7)&&nmats<256){cur=&mats[nmats++];snprintf(cur->name,64,"%s",line+7);cur->name[strcspn(cur->name,"\r\n")]=0;cur->kd[0]=cur->kd[1]=cur->kd[2]=0.8f;}
+  if(!strncmp(line,"newmtl ",7)&&nmats<256){cur=&mats[nmats++];snprintf(cur->name,64,"%.63s",line+7);cur->name[strcspn(cur->name,"\r\n")]=0;cur->kd[0]=cur->kd[1]=cur->kd[2]=0.8f;}
   else if(cur&&line[0]=='K'&&line[1]=='d')sscanf(line+2,"%f %f %f",&cur->kd[0],&cur->kd[1],&cur->kd[2]);
  } fclose(f);
 }
