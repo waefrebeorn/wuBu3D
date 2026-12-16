@@ -46,3 +46,12 @@ repo, not chat. Keep commits scoped and message-scoped; do not force-push
   level loader (static mesh + collision proxy + spawn markers) — the WIZARD_GIFT gaps.
 - Operator: delivery sync after engine changes, vision tile pass on the sheet,
   diddy/iceclimbers regression check.
+
+## Delegated 2026-12-16 ~13:05 UTC
+
+- Vision tile pass on `cast_sheet_108.png`: subagent (read-only audit, close-ups
+  of flagged tiles), report due. diddy/iceclimbers regression included.
+- mtoon DAE weight-repair pass: subagent (sanitize/repair degenerate weights in
+  `model_harvest/src/wu_model.c`, rebuild `bin/mtoon`, test on a .dae), report due.
+  This is weight sanitization only; retargeting stays with the muse agent.
+- Monitor: build/test new muse pushes every 10 min, log green/fail.
