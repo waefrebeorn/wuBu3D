@@ -72,3 +72,9 @@ goes there. Keep the sheet local / on HF; I will audit from a local path or HF l
 - tools/wizard/wu_walk.h: walk/idle/hop gait. Tested.
 - Earlier: wu_obj, cast_test 143/143, placer, shot runner.
 Remaining: DAE skinning bridge to src/wu_skin.c, texture sampling in shot runner.
+
+## Wizard magic sweep 2026-12-16
+Weights repair, timeline/boards/easing, particles/VFX burst+step: built + tested
+(magic_test PASS). Shader organization + reorg plan in docs/SHADER_ORG.md,
+docs/REORG_PLAN.md. Engine already carries anim/ik/skin/particles/sim/proc;
+wizard layer fills direction/repair gaps and graduates into src/ when proven.
