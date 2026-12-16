@@ -20,7 +20,8 @@ static void tri(float px[3],float py[3],float pz[3],float kd[3]){
  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
   float a=((py[1]-py[2])*(x-px[2])+(px[2]-px[1])*(y-py[2]))/den;
   float b=((py[2]-py[0])*(x-px[2])+(px[0]-px[2])*(y-py[2]))/den; float c=1-a-b;
-  if(a<0||b<0||c<0)continue; float z=a*pz[0]+b*pz[1]+c*pz[2];
+  if(a<0||b<0||c<0)continue;
+   float z=a*pz[0]+b*pz[1]+c*pz[2];
   if(z>zb[y][x]){zb[y][x]=z;for(int k=0;k<3;k++)img[y][x][k]=(unsigned char)(kd[k]*255);}}}
 int main(int argc,char**argv){
  const char*castdir=argc>1?argv[1]:"assets/cast_models";

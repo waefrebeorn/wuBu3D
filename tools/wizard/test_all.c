@@ -8,6 +8,7 @@
 #include "wu_weights.h"
 #include "wu_timeline.h"
 #include "wu_vfx.h"
+#include "wu_dae.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -22,5 +23,9 @@ int main(void){
  fprintf(f,"o ground\nv -10 0 -10\nv 10 0 -10\nv 10 0 10\nv -10 0 10\nf 1 2 3\nf 1 3 4\no spawn_1\nv 1 0 2\nv 1 0 3\nv 2 0 2\nf 5 6 7\n");
  fclose(f);
  WuLevel L; assert(wu_level_load("/tmp/wiz_lvl.obj",&L)==0&&L.nspawns==1); n++;
+ FILE*df=fopen("/tmp/wiz.dae","w");
+ fprintf(df,"<COLLADA><library_controllers><controller><skin><source><Name_array>Root Spine Head</Name_array></source><vertex_weights><vcount>1 2 1</vcount></vertex_weights></skin></controller></library_controllers><node id=\"Root\" type=\"JOINT\"/><node id=\"Spine\" type=\"JOINT\"/></COLLADA>");
+ fclose(df);
+ WuDaeInfo di; assert(wu_dae_scan("/tmp/wiz.dae",&di)==0&&di.has_skin&&di.njoints==2&&di.vcount_count==3); n++;
  printf("test_all PASS %d groups\n",n); return 0;
 }

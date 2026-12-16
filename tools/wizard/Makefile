@@ -1,6 +1,6 @@
 CC=gcc
 CFLAGS=-std=c11 -O2 -Wall -Wextra
-all: cast_test shot cartoon test_all
+all: cast_test shot cartoon test_all test_1000
 cast_test: cast_test.c wu_obj.c wu_obj.h
 	$(CC) $(CFLAGS) -o $@ cast_test.c wu_obj.c -lm
 shot: shot.c wu_obj.c wu_obj.h wu_place.h
@@ -11,6 +11,9 @@ test_all: test_all.c wu_obj.c wu_obj.h wu_png.h wu_level.h wu_walk.h wu_weights.
 	$(CC) $(CFLAGS) -o $@ test_all.c wu_obj.c -lm
 check: all
 	./test_all
+	./test_1000
 	./cast_test ../../assets/cast_models /tmp/cast_contact.ppm
 clean:
 	rm -f cast_test shot cartoon test_all
+test_1000: test_1000.c wu_weights.h wu_timeline.h wu_vfx.h wu_walk.h
+	$(CC) $(CFLAGS) -o $@ test_1000.c -lm

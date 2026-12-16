@@ -5,7 +5,8 @@
 #include <string.h>
 typedef enum { WU_EASE_LINEAR, WU_EASE_INOUT, WU_EASE_BOUNCE, WU_EASE_OVERSHOOT } WuEase;
 static inline float wu_ease(WuEase e,float t){
- if(t<0)t=0; if(t>1)t=1;
+ if(t<0)t=0;
+ if(t>1)t=1;
  switch(e){
   case WU_EASE_INOUT: return t*t*(3-2*t);
   case WU_EASE_BOUNCE: return 1.0f-fabsf(sinf(t*3.14159265f*2.5f))*(1-t);
@@ -16,8 +17,10 @@ static inline float wu_ease(WuEase e,float t){
 typedef struct { float start,dur; int cast_id; float x0,x1,y0,y1; WuEase ease; char action[24]; } WuCue;
 typedef struct { WuCue cues[256]; int n; float total; } WuTimeline;
 static inline int wu_timeline_add(WuTimeline*tl,WuCue c){
- if(tl->n>=256)return -1; tl->cues[tl->n++]=c;
- if(c.start+c.dur>tl->total)tl->total=c.start+c.dur; return 0;
+ if(tl->n>=256)return -1;
+ tl->cues[tl->n++]=c;
+ if(c.start+c.dur>tl->total)tl->total=c.start+c.dur;
+ return 0;
 }
 /* evaluate cast position at time t; returns 1 if a cue is active */
 static inline int wu_timeline_eval(const WuTimeline*tl,int cast_id,float t,float*x,float*y){

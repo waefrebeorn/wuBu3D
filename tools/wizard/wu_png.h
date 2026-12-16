@@ -40,9 +40,11 @@ static int inflate_data(const unsigned char*in,size_t inlen,unsigned char**out,s
    memcpy(buf+n,s.d+s.pos,len);n+=len;s.pos+=len;}
   else{Huff lh,dh; unsigned char lengths[320];
    if(type==1){for(int i=0;i<144;i++)lengths[i]=8;for(int i=144;i<256;i++)lengths[i]=9;
-    for(int i=256;i<280;i++)lengths[i]=7;for(int i=280;i<288;i++)lengths[i]=8;
+    for(int i=256;i<280;i++)lengths[i]=7;
+    for(int i=280;i<288;i++)lengths[i]=8;
     if(huff_build(&lh,lengths,288))goto fail;
-    for(int i=0;i<32;i++)lengths[i]=5; if(huff_build(&dh,lengths,32))goto fail;}
+    for(int i=0;i<32;i++)lengths[i]=5;
+    if(huff_build(&dh,lengths,32))goto fail;}
    else if(type==2){int hlit=infl_bits(&s,5)+257,hdist=infl_bits(&s,5)+1,hclen=infl_bits(&s,4)+4;
     static const int order[]={16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
     unsigned char cl[19]={0};
@@ -70,7 +72,7 @@ static int inflate_data(const unsigned char*in,size_t inlen,unsigned char**out,s
  *out=buf;*outlen=n;return 0;
 fail:free(buf);return -1;
 }
-static int wu_png_load(const char*path,WuPng*out){
+static int __attribute__((unused)) wu_png_load(const char*path,WuPng*out){
  memset(out,0,sizeof*out);
  FILE*f=fopen(path,"rb");if(!f)return -1;
  fseek(f,0,SEEK_END);long sz=ftell(f);fseek(f,0,SEEK_SET);
