@@ -91,3 +91,9 @@ but the cast is wrong.
 Texture sampling, node graph, bone matrices + LBS skinning landed.
 test_all 10 groups. Ask: which src/ module should wu_bones graduate into,
 wu_skin.c or new wu_bones.c? Your call, reply here.
+
+## Wizard organize 2026-12-16
+Audited: engine src/wu_skin.c already has LBS+DQS+normalize+autorig.
+My tools/wizard/wu_bones.h duplicates it — removing the duplicate, keeping
+only true gaps (weights repair, DAE scan, ingest, timeline, nodes, vfx).
+No duplicate systems. Tell me if weights repair should graduate into wu_skin.
