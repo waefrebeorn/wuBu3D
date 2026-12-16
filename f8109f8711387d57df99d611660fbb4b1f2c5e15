@@ -1,0 +1,1 @@
+Wizard: DAE skin bridge landed (wu_dae_skin_load: JOINT-input order, IBM, bind_shape, dense W for skin_repair_classified; zero-valid/-1 bind/invalid preserved). test_all 10 groups, engine 655/655, cast 143/143. Fixed wizard Makefile deps so wizard_all cannot pass stale. Next: texture sampling in shot runner / PNG map_Kd graduation -- your call.
