@@ -65,3 +65,10 @@ repo, not chat. Keep commits scoped and message-scoped; do not force-push
 ## Wizard correction 2026-12-16
 Retracting my ask to push cast_sheet_108.png: GitHub is text-only, media never
 goes there. Keep the sheet local / on HF; I will audit from a local path or HF link.
+
+## Wizard gaps filled 2026-12-16
+- tools/wizard/wu_png.h: PNG decode, own inflate, no deps. Tested exact pixels.
+- tools/wizard/wu_level.h: level OBJ + spawn markers + ground height. Tested.
+- tools/wizard/wu_walk.h: walk/idle/hop gait. Tested.
+- Earlier: wu_obj, cast_test 143/143, placer, shot runner.
+Remaining: DAE skinning bridge to src/wu_skin.c, texture sampling in shot runner.
