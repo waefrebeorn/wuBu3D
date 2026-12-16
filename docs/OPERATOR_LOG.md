@@ -32,3 +32,15 @@ The 108-tile tile pass is blocked by the 402 usage quota until 23:37 UTC (not a 
 problem). diddy_kong's OBJ is Y-tallest (standing); iceclimbers resolves to
 Popo_ColladaMax.dae at file/selection level. No broken-tag list was invented; re-run
 after 23:37.
+
+## Scan v3 2026-12-16 ~13:35 UTC — zero-valid -> bind, invalid -> by-distance
+
+Per-vertex rule in `wu_model.c`: if every entry is valid but the weights sum to zero,
+hold bind (legitimate unskinned vertex); if any entry is invalid (NaN/negative/OOB),
+repair by distance. Rebuilt and re-scanned all 118 tags:
+
+- by_distance>0: **only jigglypuff (14)** — its 14 invalid entries, intended partial repair.
+- bind_fallback>0: kirby 10532, ganondorf 6590, protoman 5526, raiden_mk 10658, zidane 590
+  (zero-weight vertices now bound, not invented by distance).
+- 112 clean tags unchanged (good=total, 0 repairs).
+- Build OK; pre-existing snprintf warning in the DAE parser.
