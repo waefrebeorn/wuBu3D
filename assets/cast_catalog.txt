@@ -1,0 +1,145 @@
+id|name|franchise|debut|era|tier|tag|shirt|pants|hair|skin|hs|face|mood|pattern|scale|notes
+c001|Mario|Super Mario Bros.|1981|arcade/classic|classic|mario|red|blue|brown|peach|4|1|0|0|1.00|mustache and hat are part of the silhouette; blocky stand-in
+c002|Luigi|Super Mario Bros.|1983|arcade/classic|classic|luigi|green|blue|brown|peach|4|1|0|0|1.00|taller brother; green shirt reads at phone size
+c003|Pac-Man|Pac-Man|1980|arcade/classic|classic|pacman|yellow|black|black|yellow|0|0|0|0|1.15|round arcade mascot; blocky stand-in keeps the yellow disc read
+c004|Sonic the Hedgehog|Sonic the Hedgehog|1991|arcade/classic|classic|sonic|blue|white|black|peach|0|1|0|0|1.05|blue spike silhouette; white muzzle/belly
+c005|Tails|Sonic the Hedgehog|1992|arcade/classic|classic|tails|yellow|yellow|black|peach|0|1|0|0|1.00|two tails are a prop note; orange boots not modelled separately
+c006|Knuckles the Echidna|Sonic the Hedgehog|1994|arcade/classic|classic|knuckles|red|red|black|peach|0|1|0|0|1.10|dreadlocks and spiky glove silhouette
+c007|Shadow the Hedgehog|Sonic the Hedgehog|2001|PS2/classic|classic|shadow|black|black|black|pale|0|1|2|0|1.05|red stripe is a prop note; black/red hover soles
+c008|Metal Sonic|Sonic the Hedgehog|1999|arcade/classic|classic|metal_sonic|blue|blue|black|pale|0|1|2|0|1.05|canronic blue machine; no organic skin
+c009|Kirby|Kirby|1992|Nintendo/classic|classic|kirby|pink|pink|pink|pink|0|1|0|0|1.20|round pink ball; red feet not a separate part
+c010|Yoshi|Yoshi's Island|1990|Nintendo/classic|classic|yoshi|green|green|green|green|0|1|0|0|1.10|long snout/tail are prop notes; green body
+c011|Donkey Kong|Donkey Kong|1981|arcade/classic|classic|donkey_kong|brown|brown|brown|brown|0|1|0|0|1.40|large ape; red tie not modelled
+c012|Diddy Kong|Donkey Kong Country|1994|Nintendo/classic|classic|diddy_kong|red|red|brown|peach|0|1|0|0|1.00|small monkey; hair tuft
+c013|Link|The Legend of Zelda|1986|Nintendo/classic|classic|link|green|green|blond|peach|0|1|0|0|1.00|green tunic and pointy hat are the read
+c014|Princess Zelda|The Legend of Zelda|1986|Nintendo/classic|classic|zelda|white|white|blond|peach|3|1|0|0|1.00|pointy hat; dress as pant colour
+c015|Ganon|The Legend of Zelda|1986|Nintendo/classic|classic|ganon|green|green|brown|peach|0|1|2|0|1.30|big boar demon; red mane not modelled
+c016|Meta Knight|Kirby|1993|Nintendo/classic|classic|meta_knight|blue|blue|black|peach|0|1|2|0|1.10|caped sword fighter; silver mask note
+c017|Geno|Mother 2|1987|Nintendo/classic|classic|geno|white|white|black|peach|5|1|0|0|1.00|ghost child; blue scarf note
+c018|Marth|Fire Emblem|1990|Nintendo/classic|classic|marth|white|white|brown|peach|5|1|0|0|1.00|blue cape and sword are prop notes
+c019|Samus Aran|Metroid|1986|Nintendo/classic|classic|samus|orange|orange|red|peach|0|1|0|0|1.00|varia suit; green visor note
+c020|Mega Man|Mega Man|1987|NES/classic|classic|mega_man|blue|blue|black|peach|0|1|0|0|1.00|blue armor; cyan arm cannon note
+c021|Crash Bandicoot|Craters?/Crash Bandicoot|1996|PS1/classic|classic|crash|red|blue|orange|orange|0|1|0|0|1.10|orange hair and blue jeans are the read; red shoes note
+c022|Spyro the Dragon|Spyro the Dragon|1998|PS1/classic|classic|spyro|purple|purple|yellow|peach|0|1|0|0|1.10|purple dragon; orange horns/wings note
+c023|Rayman|Rayman|1995|arcade/classic|classic|rayman|blue|blue|black|peach|0|1|0|0|1.10|gloves and hair are prop notes; blue body
+c024|Kratos|God of War|2005|PS2/classic|classic|kratos|red|black|bald|pale|0|1|2|0|1.25|ash-white skin and red tattoo are the read
+c025|Solid Snake|Metal Gear|1987|arcade/classic|classic|solid_snake|gray|gray|gray|pale|5|1|0|0|1.00|bandana and sneakers are prop notes
+c026|Big Boss|Metal Gear|1987|arcade/classic|classic|big_boss|black|black|bald|pale|0|1|0|0|1.10|scar and eyepatch are prop notes
+c027|Liquid Snake|Metal Gear|1998|PS1/classic|classic|liquid_snake|black|black|silver|pale|5|1|2|0|1.00|long silver hair; plague mask note
+c028|Cloud Strife|Final Fantasy VII|1997|PS1/classic|classic|cloud|white|gray|blond|peach|5|1|0|0|1.05|blond spiky hair; big sword is a prop note
+c029|Tifa Lockhart|Final Fantasy VII|1997|PS1/classic|classic|tifa|white|black|black|peach|5|1|0|0|1.00|white top and black pants; fist glove note
+c030|Squall Leonhart|Final Fantasy VIII|1999|PS1/classic|classic|squall|blue|gray|black|peach|5|1|0|0|1.00|blue hair and belt; gunblade note
+c031|Yuna Finale|Final Fantasy X|2001|PS2/classic|classic|yuna|white|black|black|peach|3|1|0|0|1.00|white dress and blue leggings; blonde notes
+c032|Vivi Ornitier|Final Fantasy IX|2000|PS1/classic|classic|vivi|black|black|black|pale|0|0|0|0|1.00|black robe; feather hat note
+c033|Leon Kennedy|Resident Evil|1998|PS1/classic|classic|leon|blue|black|brown|peach|5|1|0|0|1.00|blue jacket and pants; handgun note
+c034|Jill Valentine|Resident Evil|1996|PS1/classic|classic|jill|blue|gray|brown|peach|5|1|0|0|1.00|blue tanker top and brown pants
+c035|Albert Wesker|Resident Evil|1998|PS1/classic|classic|wesker|black|black|silver|pale|0|1|2|0|1.05|black suit and sunglasses; silver hair
+c036|Ada Wong|Resident Evil|1998|PS1/classic|classic|ada|red|black|brown|peach|5|1|0|0|1.00|red jacket and black pants; lasso note
+c037|Lara Croft|Tomb Raider|1996|PS1/classic|classic|lara|teal|brown|brown|peach|5|1|0|0|1.00|teal tank and brown shorts; twin pistols note
+c038|Master Chief|Halo|2001|PS2/classic|classic|master_chief|green|gray|gray|pale|0|1|0|0|1.15|green armor; gold helmet note
+c039|Doomguy|Doom|1993|arcade/classic|classic|doomguy|red|black|brown|pale|0|1|2|0|1.10|green armor and helmet; face not shown
+c040|Gordon Freeman|Half-Life|1998|PS1/classic|classic|gordon|orange|gray|brown|peach|0|1|0|0|1.00|orange HEV suit; glasses and crowbar notes
+c041|Alyx Vance|Half-Life 2|2004|PS2/classic|classic|alyx|blue|brown|brown|peach|5|1|0|0|1.00|blue jacket and jeans; gloves note
+c042|Ryu|Street Fighter|1987|arcade/classic|classic|ryu|white|red|brown|peach|5|1|0|0|1.00|white gi and red belt; headband note
+c043|Ken Street Fighter|Street Fighter|1991|arcade/classic|classic|ken|white|red|brown|peach|5|1|0|0|1.00|white gi; red headband
+c044|Chun-Li|Street Fighter|1991|arcade/classic|classic|chun_li|blue|blue|brown|peach|5|1|0|0|1.00|blue qipao and boots; brown hair
+c045|Cammy|Street Fighter|1991|arcade/classic|classic|cammy|green|green|brown|peach|5|1|0|0|1.00|green leotard and boots; brown hair
+c046|Sagat|Street Fighter|1991|arcade/classic|classic|sagat|red|red|black|pale|0|1|2|0|1.15|red gi; bandit mask note
+c047|Terry Bogard|Fatal Fury|1994|arcade/classic|classic|terry|blue|red|brown|peach|5|1|0|0|1.00|blue vest and red pants; red headband
+c048|Kain Highwind|Legacy of Kain|1996|PS1/classic|classic|kain|black|black|black|pale|5|1|2|0|1.10|black coat and pale skin; cape note
+c049|Ryo Hazuki|Virtua Fighter|1996|PS1/classic|classic|ryo|white|red|brown|peach|5|1|0|0|1.00|white gi and red belt
+c050|Firion|Final Fantasy II|1992|PS1/classic|classic|firion|blue|gray|brown|peach|5|1|0|0|1.00|blue cape and gray pants
+c051|Skull Kid|The Legend of Zelda|1998|N64/classic|classic|skull_kid|white|white|black|pale|0|1|2|0|1.00|skull mask; brown tunic and mask note
+c052|Ness|EarthBound|1994|SNES/classic|classic|ness|blue|gray|blond|peach|3|1|0|0|1.00|blue cap and backpack; bat note
+c053|PaRappa the Rapper|PaRappa the Rapper|1996|PS1/classic|classic|parappa|orange|orange|black|peach|0|1|0|0|1.10|orange dog; beanie note
+c054|Beat|PaRappa the Rapper|1996|PS1/classic|classic|beat|blue|blue|black|peach|0|1|0|0|1.00|blue dog; sunglasses note
+c055|Espio the Chameleon|Sonic Heroes|2001|PS2/classic|classic|espio|green|green|black|peach|0|1|0|0|1.00|green chameleon; ninja headband note
+c056|Charmy Bee|Sonic Heroes|2001|PS2/classic|classic|charmy|yellow|yellow|black|peach|0|1|0|0|0.90|small bee; yellow and black stripes note
+c057|Vector the Crocodile|Sonic Heroes|2001|PS2/classic|classic|vector|green|green|black|peach|0|1|0|0|1.10|green crocodile; headphones note
+c058|Big the Cat|Sonic the Hedgehog|2000|PS2/classic|classic|big_cat|purple|purple|black|peach|0|1|0|0|1.30|fisherman; purple fur and hook note
+c059|Dr. Eggman|Sonic the Hedgehog|1991|arcade/classic|classic|eggman|red|black|black|pale|0|1|2|0|1.15|red coat and black mustache; goggles note
+c060|Phoenix Wright|Ace Attorney|2001|PS2/classic|classic|phoenix|green|green|black|peach|5|1|0|0|1.00|green suit and tie; license badge note
+c061|Maya Fey|Ace Attorney|2001|PS2/classic|classic|maya|green|green|black|peach|3|1|0|0|1.00|green outfit and bob; spirit notes
+c062|Iori Yagami|King of Fighters|1994|arcade/classic|classic|iori|black|black|black|pale|0|1|2|0|1.05|black suit and pale skin; red flame note
+c063|Kula Diamond|King of Fighters|1999|arcade/classic|classic|kula|white|white|blond|peach|3|1|0|0|1.00|white dress and blonde; ice note
+c064|Simon Belmont|Castlevania|1986|arcade/classic|classic|simon|white|red|brown|peach|5|1|0|0|1.00|white shirt and red pants; whip note
+c065|Alucard|Castlevania: Symphony of the Night|1997|PS1/classic|classic|alucard|blue|black|black|pale|5|1|2|0|1.10|blue cape and black suit; red eyes note
+c066|Richter Belmont|Castlevania|1989|arcade/classic|classic|richter|white|red|brown|peach|5|1|0|0|1.10|white coat and red pants; whip note
+c067|Guybrush Threepwood|The Secret of Monkey Island|1990|PC/classic|classic|guybrush|white|brown|brown|peach|3|1|0|0|1.00|white shirt and brown trousers; curly beard note
+c068|Mighty the Armadillo|Sonic the Hedgehog|1993|arcade/classic|classic|mighty|blue|blue|black|peach|0|1|0|0|1.10|blue armadillo; spikes note
+c069|Amy Rose|Sonic the Hedgehog|1995|arcade/classic|classic|amy|red|white|blond|peach|3|1|0|0|1.00|red dress and white socks; pigtails note
+c070|Rouge the Bat|Sonic the Hedgehog|2001|PS2/classic|classic|rouge|purple|purple|black|pale|5|1|0|0|1.05|purple bat; black goggles note
+c071|Omega|Sonic the Hedgehog|2001|PS2/classic|classic|omega|red|black|black|pale|0|1|2|0|1.20|robot; red eye and arm cannon note
+c072|Orbot|Sonic the Hedgehog|2001|PS2/classic|classic|orbot|white|white|black|pale|0|0|0|0|0.90|floating orb; white body
+c073|Cubot|Sonic the Hedgehog|2001|PS2/classic|classic|cubot|blue|blue|black|pale|0|1|0|0|0.90|crobot; blue body and antenna note
+c076|Duke Nukem|Duke Nukem|1991|arcade/classic|classic|duke_nukem|orange|gray|brown|pale|5|1|2|0|1.20|denim/shorts; sunglasses and grin note
+c081|Riku|Kingdom Hearts|2002|PS2/classic|classic|riku|black|black|blond|pale|5|1|0|0|1.00|black outfit and blond; keyblade note
+c082|Donald Duck|Disney|1934|arcade/classic|classic|donald|blue|blue|white|peach|0|1|0|0|1.10|blue sailor shirt; white feathers note
+c083|Goofy|Disney|1952|arcade/classic|classic|goofy|orange|orange|black|peach|0|1|0|0|1.15|orange body; hat and shoes note
+c084|Minnie Mouse|Disney|1928|arcade/classic|classic|minnie|red|red|black|peach|0|1|0|0|1.00|red dress; ears and bow note
+c085|Bugs Bunny|Looney Tunes|1940|arcade/classic|classic|bugs|white|white|gray|peach|0|1|0|0|1.10|white rabbit; gray ears note
+c086|Daffy Duck|Looney Tunes|1937|arcade/classic|classic|daffy|black|black|black|peach|0|1|0|0|1.10|black duck; white gloves note
+c087|Pikachu|Pokémon|1996|arcade/classic|classic|pikachu|yellow|yellow|brown|yellow|0|1|0|0|1.00|yellow mouse; red cheeks and black ear tips note
+c088|Bulbasaur|Pokémon|1996|arcade/classic|classic|bulbasaur|green|green|green|green|0|1|0|0|1.00|green frog; red bulb note
+c089|Charmander|Pokémon|1996|arcade/classic|classic|charmander|orange|orange|orange|orange|0|1|0|0|1.00|orange lizard; tail flame note
+c090|Eevee|Pokémon|1998|arcade/classic|classic|eevee|brown|brown|brown|brown|0|1|0|0|1.00|brown fox; large ears note
+c091|Gengar|Pokémon|1996|arcade/classic|classic|gengar|purple|purple|black|pale|0|1|2|0|1.00|purple ghost; red smirk note
+c092|Snorlax|Pokémon|1996|arcade/classic|classic|snorlax|blue|blue|brown|brown|0|1|0|0|1.40|big blue slab; brown belly note
+c093|Jigglypuff|Pokémon|1996|arcade/classic|classic|jigglypuff|pink|pink|pink|pink|0|1|0|0|1.00|pink balloon; ear tips note
+c094|Scorpion|Mortal Kombat|1992|arcade/classic|classic|scorpion|yellow|black|black|pale|0|1|2|0|1.10|yellow jacket and black pants; skull note
+c095|Sub-Zero|Mortal Kombat|1992|arcade/classic|classic|sub_zero|blue|blue|black|pale|0|1|0|0|1.10|blue qi suit; ice breath note
+c096|Liu Kang|Mortal Kombat|1992|arcade/classic|classic|liu_kang|white|red|brown|peach|5|1|0|0|1.00|white gi and red headband; dragon note
+c097|Kitana|Mortal Kombat|1992|arcade/classic|classic|kitana|blue|blue|black|pale|5|1|0|0|1.00|blue mask and outfit; fans note
+c098|Jade|Mortal Kombat|1993|arcade/classic|classic|jade|green|green|black|pale|5|1|0|0|1.00|green outfit and white mask; dagger note
+c099|Raiden|Mortal Kombat|1992|arcade/classic|classic|raiden|white|gray|black|pale|0|1|2|0|1.20|white hat and gray robes; lightning note
+c104|Bowser|Super Mario Bros.|1990|Nintendo/classic|classic|bowser|green|green|orange|peach|0|1|2|0|1.30|green shell and spines; orange hair
+c105|Waluigi|Super Mario|2003|PS2/classic|classic|waluigi|purple|purple|brown|peach|4|1|2|0|1.05|tall purple lanky; white gloves note
+c106|Princess Peach|Super Mario|1985|Nintendo/classic|classic|peach|pink|pink|blond|peach|3|1|0|0|1.00|pink dress and crown; blonde
+c107|Toad|Super Mario|1985|Nintendo/classic|classic|toad|white|white|black|peach|0|1|0|0|0.90|white toad; red vest and mushroom cap note
+c113|Sly Cooper|Sly Cooper|2002|PS2/classic|classic|sly_cooper|purple|purple|brown|peach|5|1|0|0|1.00|raccoon; blue cap and cane note
+c117|Sephiroth|Final Fantasy VII|1997|PS1/classic|classic|sephiroth|black|black|silver|pale|5|1|2|0|1.15|silver long hair; black coat and huge sword note
+c118|Terra Branford|Final Fantasy VI|1994|PS1/classic|classic|terra|blue|gray|blond|peach|3|1|0|0|1.00|blue dress and gray pants; blonde
+c119|Celes Chere|Final Fantasy VI|1994|PS1/classic|classic|celes|blue|gray|blond|peach|3|1|0|0|1.00|blue outfit and cape; blonde
+c120|Paul Phoenix|Tekken|1998|arcade/classic|classic|paul_phoenix|white|red|brown|peach|5|1|0|0|1.00|white gi and red headband
+c121|Akuma|Street Fighter|1991|arcade/classic|classic|akuma|red|red|brown|pale|5|1|2|0|1.15|red gi and pale skin; dark aura note
+c122|Dhalsim|Street Fighter|1987|arcade/classic|classic|dhalsim|white|white|brown|pale|0|1|0|0|1.20|white saree and grey skin; arms note
+c123|Guile|Street Fighter|1987|arcade/classic|classic|guile|white|white|blond|peach|3|1|0|0|1.00|white uniform and blonde buzzcut; cape note
+c124|Zangief|Street Fighter|1987|arcade/classic|classic|zangief|green|green|brown|pale|0|1|0|0|1.30|green suit and brown pants; huge build
+c125|M. Bison|Street Fighter|1987|arcade/classic|classic|bison|red|red|black|pale|0|1|2|0|1.10|red suit and black hair; top note
+c126|Ermac|Soulcalibur|1998|arcade/classic|classic|ermac|white|white|black|pale|0|1|0|0|1.10|white suit and black pants; many arms note
+c127|Leifang|Street Fighter|1995|arcade/classic|classic|leifang|blue|blue|black|peach|5|1|0|0|1.00|blue qipao and black pants
+c128|Mai Shiranui|King of Fighters|1995|arcade/classic|classic|mai|red|red|blond|peach|3|1|0|0|1.00|red outfit and blonde; fan note
+c130|Epsilon Alien Soldier|Alien Soldier|1997|arcade/classic|classic|epsilon|gray|gray|black|pale|0|1|0|0|1.10|humanoid bird; guns note
+c131|Mike Haggar|Final Fight|1989|arcade/classic|classic|haggar|green|green|brown|pale|0|1|0|0|1.30|green manager shirt and brown pants; huge build
+c132|Akira Yuki|Virtua Fighter|1993|arcade/classic|classic|akira|white|red|brown|peach|5|1|0|0|1.00|white gi and red belt
+c133|Darun Mister|Street Fighter EX|1995|arcade/classic|classic|darun|green|green|brown|pale|0|1|0|0|1.15|wrestler; green gear and turban note
+c134|Cate Archer|No One Lives Forever|2001|PS2/classic|classic|cate|blue|gray|brown|peach|3|1|0|0|1.00|blue uniform and gray pants; 1960s bob
+c135|Zack Fair|Final Fantasy VII|2004|PS2/classic|classic|zack|white|gray|blond|peach|5|1|0|0|1.00|white SOLDIER uniform and gray pants; blond
+c136|Frank West|Dead Rising|2004|PS2/classic|classic|frank|orange|gray|brown|peach|5|1|0|0|1.00|orange jacket and gray pants; camera note
+c137|Bo' Rai Cho|Live and Let Die|2002|PS2/classic|classic|bo_rai_cho|orange|orange|brown|pale|0|1|0|0|1.20|drunk monk; orange pants and bald
+c138|Cindy Aurum|Final Fantasy X|2001|PS2/classic|classic|cindy|white|black|black|pale|3|1|0|0|1.00|white top and black pants; blonde
+c139|Shantotto|Final Fantasy X|2003|PS2/classic|classic|shantotto|blue|blue|black|pale|5|1|0|0|1.00|blue robes and black hair; staff note
+c140|Prishe|Final Fantasy X|2002|PS2/classic|classic|prishe|white|white|black|pale|3|1|0|0|1.00|white outfit and black hair; spear note
+
+m001|Baby Shrek|Baby Shrek meme|2026|viral/2026|meme|baby_shrek|green|green|brown|peach|4|1|1|0|1.10|viral baby ogre; Shrek dance and AI baby chaos
+m002|Shrek Dance Ogre|Shrek meme|2026|viral/2026|meme|shrek_dance|green|green|brown|peach|4|1|1|0|1.30|adult ogre version of the baby trend; green swirl
+m003|AI Baby|AI Baby Chaos|2026|viral/2026|meme|ai_baby|cream|cream|yellow|peach|3|1|0|0|1.00|AI-made baby wrecking the home; big head
+m004|Skeleton Warrior|Skyrim|2011|PS3/classic|meme|skeleton_shield|bone|bone|bone|pale|0|1|2|0|1.20|skeleton banging a shield; white bone body
+m005|Punch the Monkey|Punch the monkey|2026|viral/2026|meme|punch_monkey|brown|brown|brown|peach|0|1|0|0|1.00|young macaque star; brown fur and face
+m006|Jimothy the Raccoon|Jimothy|2026|viral/2026|meme|jimothy|gray|gray|black|peach|0|1|0|0|1.00|raccoon meme; gray fur and black mask
+m007|Kalani Bear|Kalani Bear|2026|viral/2026|meme|kalani_bear|brown|brown|brown|peach|0|1|0|0|1.20|"that's my baby" bear; brown fur
+m008|Jason Duval (Two Apples)|Grand Theft Auto VI|2026|PS5/classic|meme|two_apples|blue|white|brown|peach|5|1|0|0|1.00|GTA VI hero with two apples; blue outfit
+m009|Pord|Pord temperature meme|2026|viral/2026|meme|pord|cyan|white|gray|pale|0|1|0|0|1.00|made-up third temperature; cyan weather character
+m010|PS2 Filter Kid|PS2 filter trend|2026|viral/2026|meme|ps2_filter_kid|purple|blue|brown|peach|4|1|0|0|1.00|low-poly PS2 screenshot kid; purple/blue
+m011|Fruit Love Island Fruit|AI Fruit Love Island|2026|viral/2026|meme|fruit_island|orange|orange|orange|pale|0|1|0|0|1.00|talking vegetable/ fruit character; orange skin
+m012|Chainsaw Man Stunned|Chainsaw Man meme|2026|viral/2026|meme|chainsaw_stunned|red|black|black|peach|5|1|3|0|1.00|character stunned by his own title; red coat
+m013|Draco Malfoy Woman|Draco meme|2026|viral/2026|meme|draco_woman|white|black|blond|pale|3|1|0|0|1.00|Draco redrawn as a woman; white/black
+m014|Jean Phil (Poodle Man)|Jean Phil meme|2026|viral/2026|meme|jean_phil|brown|brown|brown|peach|3|1|0|0|1.00|curly-moustache poodle man; brown suit
+m015|Wawario|Waluigi meme|2026|viral/2026|meme|wawario|purple|purple|brown|peach|4|1|2|0|1.05|Waluigi/Wario portmanteau; purple lanky
+m016|Pierre and Chandler|Pierre/Chandler meme|2026|viral/2026|meme|pierre_chandler|red|white|brown|peach|3|1|0|0|1.00|red-and-white duo character; pale skin
+m017|Rumpelstiltskin AI|AI Rumpelstiltskin|2026|viral/2026|meme|rumpelstiltskin|purple|purple|black|pale|0|1|2|0|1.10|AI Rumpelstiltskin dance; purple
+m018|Gerald the Dolphin|Gerald the dolphin|2026|viral/2026|meme|gerald_dolphin|blue|lightblue|gray|pale|0|1|0|0|1.10|dolphin foreman; blue/gray
+m019|IShowSpeed Shrek|IShowSpeed meme|2026|viral/2026|meme|ishowspeed_shrek|red|green|brown|peach|4|1|1|0|1.00|Shrek meme shirt; red/green
+m020|Shrek Rekt Montage|Shrekt meme|2026|viral/2026|meme|shrekt|green|green|brown|peach|4|1|2|0|1.30|Shrek montage/rekt; green ogre
+c142|James|WuBu3D operator|2026|original|original|james|teal|blue|brown|peach|5|1|0|1|1.00|the human lead; checked teal shirt, printed cloth
+c143|WuBu|WuBu3D agent|2026|original|original|wubu|rust|blue|brown|peach|1|1|0|0|1.06|the agent; rust shirt, flat cap hair

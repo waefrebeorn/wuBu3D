@@ -27,6 +27,7 @@
 
 #include "film_sets_priv.h"
 #include "film_street_local.h"
+#include "film_levels.h"
 #include "toon_grasp.h"
 
 #include "../src/wu_math.h"
@@ -169,6 +170,12 @@ void film_street_draw(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
        actor failed; with the whole rail set suppressed in one render we learn whether the mass is this
        file's geometry at all before spending another render on a candidate. */
     if (getenv("WU_HIDE_ALL") && shot->set == WU_SET_RAIL) return;
+
+    /* the six blockout levels are their own lane: one mesh, built per shot, drawn deferred */
+    if (shot->set >= WU_SET_MUSHROOM && shot->set <= WU_SET_FACTORY) {
+        film_levels_draw(f, cam, shot, local, dur, extra, extra_pos);
+        return;
+    }
 
     if (shot->set == WU_SET_RAIL) {
         /* ---- a railway at dusk ------------------------------------------------------------------

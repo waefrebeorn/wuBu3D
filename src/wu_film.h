@@ -40,6 +40,12 @@ enum {
     WU_SET_CITY,          /* MAIN STREET: road, sidewalk, glass towers, a sign, a stand, a car that keeps driving past */
     WU_SET_RAIL,          /* a railway at dusk: ballast, two rails, a signal in any of three lamp states, a signal box, a train */
     WU_SET_CLASSROOM,     /* a dressed classroom down -Z: chalkboard, rules poster, clock, desk rows facing the board */
+    WU_SET_MUSHROOM,     /* blockout mushroom meadow: green ground, red caps, pipes, blocks */
+    WU_SET_DESERT,       /* blockout desert temple: sand, pyramids, palms, cacti */
+    WU_SET_ICE,          /* blockout ice cave: snow, blue pillars, pines */
+    WU_SET_CASTLE,       /* blockout castle courtyard: stone, towers, flags */
+    WU_SET_SWAMP,        /* blockout swamp: murk, trees, lily pads, reeds */
+    WU_SET_FACTORY,      /* blockout factory floor: metal, chimneys, gears, conveyor */
     WU_SET_COUNT
 };
 

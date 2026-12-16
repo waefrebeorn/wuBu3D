@@ -43,6 +43,7 @@
 #include "toon_titles.h"
 #include "toon_vis.h"
 #include "toon_actor.h"
+#include "toon_looks.h"
 #include "film_gait.h"
 #include "film_shadow.h"
 #include "toon_dial.h"
@@ -68,6 +69,12 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         float t = (float)k / (float)FPS;
         FilmFrame fr = film_at(x->fl, t);
         if (fr.shot < 0) { x->done = 1; return; }
+        /* Bind this shot's cast before anything reads A/B: the shot record names them by tag, and
+           the pool keeps every character built once. NULL tags fall back to the first two. */
+        {
+            const ToonShot *bs = &TOON_SHOT[fr.shot];
+            toon_cast_bind(bs->tag_a, bs->tag_b, &x->A, &x->B);
+        }
         /* ON TWOS (the cartoon standard: 12 drawings/s at 24 fps): a held frame is not
            rendered, it is rewritten. Two things make that sound rather than a smear:
            (1) pose time is QUANTIZED before anything reads it — fr.local is replaced by

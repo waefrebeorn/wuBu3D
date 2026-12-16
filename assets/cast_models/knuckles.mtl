@@ -1,0 +1,64 @@
+# castlib generated knuckles
+newmtl default
+Kd 0.8 0.8 0.8
+
+newmtl c_2c2b27
+Kd 0.1725 0.1686 0.1529
+
+newmtl c_1c1b18
+Kd 0.1098 0.1059 0.0941
+
+newmtl c_cc2a2a
+Kd 0.8000 0.1647 0.1647
+
+newmtl c_cec6b6
+Kd 0.8078 0.7765 0.7137
+
+newmtl c_767064
+Kd 0.4627 0.4392 0.3922
+
+newmtl c_c32828
+Kd 0.7647 0.1569 0.1569
+
+newmtl c_cec6b6
+Kd 0.8078 0.7765 0.7137
+
+newmtl c_767064
+Kd 0.4627 0.4392 0.3922
+
+newmtl c_cc2a2a
+Kd 0.8000 0.1647 0.1647
+
+newmtl c_7e1a1b
+Kd 0.4941 0.1020 0.1059
+
+newmtl c_eebc92
+Kd 0.9333 0.7373 0.5725
+
+newmtl c_eeeae4
+Kd 0.9333 0.9176 0.8941
+
+newmtl c_1e1a1c
+Kd 0.1176 0.1020 0.1098
+
+newmtl c_eeeae4
+Kd 0.9333 0.9176 0.8941
+
+newmtl c_1e1a1c
+Kd 0.1176 0.1020 0.1098
+
+newmtl c_ab8160
+Kd 0.6706 0.5059 0.3765
+
+newmtl c_684e3d
+Kd 0.4078 0.3059 0.2392
+
+newmtl c_221e1e
+Kd 0.1333 0.1176 0.1176
+
+newmtl c_c37051
+Kd 0.7647 0.4392 0.3176
+
+newmtl c_2a1e14
+Kd 0.1647 0.1176 0.0784
+

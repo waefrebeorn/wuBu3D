@@ -368,7 +368,7 @@ TOONSRC = tools/toon.c tools/toon_actor.c tools/toon_actor_pose.c tools/toon_ink
 # HOST SOURCE LISTS, DEFINED ONCE (GAPS 81). Every film-host recipe used to hand-list the same 19-24 .c files;
 # each copy drifted separately (www omitted, film_shadow.c omitted, film_street_rail.c omitted, film_gait.c
 # omitted) and the link errors arrived one target at a time. A recipe that needs the host links these variables.
-HOST_C_CORE = tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_street_box.c tools/film_street_ground.c
+HOST_C_CORE = tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c tools/film_levels.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_street_box.c tools/film_street_ground.c
 # The unsplit amalgam's concatenation order is LOAD-BEARING: it is one TU, so file order decides cross-file
 # inlining (and with it floating-point contraction), which street_gate's byte-identical claim measures. This is
 # the pre-split order (street files in their original sequence, sets last) with the extracted box/ground TUs at
@@ -647,6 +647,20 @@ TOON_RENDER_SRCS = $(filter-out tools/toon.c,$(TOONSRC)) $(HOST_C_CORE) $(HOST_T
 .PHONY: toon
 toon: $(OBJS)
 	$(CC) $(CFLAGS) -Isrc -o toon $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
+
+# cast: the same host and link line, with the edit taken from a generated cast_script.h instead of
+# toon_script.h. The catalog/levels film uses this target; toon stays the two-lead reference.
+.PHONY: cast
+cast: $(OBJS)
+	$(CC) $(CFLAGS) -Isrc -DTOON_SCRIPT_FILE='"cast_script.h"' -o cast $(TOONSRC) $(HOST_C_CORE) $(HOST_TAIL) $(SHIP_OBJS) $(WWW_SRC) -lm
+
+# castlib / cast_script_gen: the two document generators. castlib needs the mesh primitive objects;
+# the script generator needs nothing but libc.
+.PHONY: castlib cast_script_gen
+castlib: tools/castlib.c tools/film_cast_body.c tools/film_cast_torso.c
+	$(CC) $(CFLAGS) -Isrc -Itools tools/castlib.c tools/film_cast_body.c tools/film_cast_torso.c build/wu_mesh.o build/wu_mesh_prim.o build/wu_mesh_op.o -lm -o bin/castlib
+cast_script_gen: tools/cast_script.c
+	$(CC) $(CFLAGS) tools/cast_script.c -o bin/cast_script_gen
 
 
 # det_gate's two builds: the SAME sources with toon.c's automatic variables initialised to zero and to a pattern.

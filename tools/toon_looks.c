@@ -2,8 +2,49 @@
    TOON_MOOD arrive on the same compile line as toon.c (this TU travels in TOONSRC), so a per-film
    define still lands exactly where it did when the block lived in main. */
 #include "toon_looks.h"
+#include "cast_looks.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+/* THE POOL. castlib generates one CastLook per catalog row; this builds an Actor for every one of
+   them once, and the stage binds the two named by each shot. A NULL tag falls back to the first
+   two (james, wubu), so the old two-lead film still runs unchanged. */
+#define POOL_MAX 256
+static Actor *pool[POOL_MAX];
+static int pool_n;
+
+static unsigned tag_hash(const char *s)
+{
+    unsigned h = 2166136261u;
+    for (; *s; ++s) { h ^= (unsigned char)*s; h *= 16777619u; }
+    return h;
+}
+
+int toon_pool_init(void)
+{
+    if (pool_n) return 1;
+    for (int i = 0; i < TOON_POOL_N && pool_n < POOL_MAX; ++i) {
+        const CastAsset *a = &TOON_ASSETS[i];
+        Actor *ac = toon_actor_new(&a->look, a->scale);
+        if (!ac) continue;
+        ac->blink_phase = (float)(tag_hash(a->tag) % 240) / 100.0f;
+        pool[pool_n++] = ac;
+    }
+    return pool_n > 0;
+}
+
+void toon_cast_bind(const char *tag_a, const char *tag_b, Actor **A, Actor **B)
+{
+    if (!pool_n) toon_pool_init();
+    Actor *a = NULL, *b = NULL;
+    if (tag_a && tag_a[0])
+        for (int i = 0; i < pool_n; ++i) if (strcmp(TOON_ASSETS[i].tag, tag_a) == 0) { a = pool[i]; break; }
+    if (tag_b && tag_b[0])
+        for (int i = 0; i < pool_n; ++i) if (strcmp(TOON_ASSETS[i].tag, tag_b) == 0) { b = pool[i]; break; }
+    if (a) *A = a; else if (pool_n) *A = pool[0];
+    if (b) *B = b; else if (pool_n > 1) *B = pool[1]; else if (pool_n) *B = pool[0];
+}
 #define PETRIFY_LUMA_R 0.299f /* Rec.601 luma weights (petrify preserves luminance) */
 #define BRICK_TINT_R 1.18f  /* fired-clay tint multipliers on preserved luminance */
 #define BRICK_TINT_G 0.72f
@@ -72,6 +113,11 @@ static void disguise_look(CastLook *l)
 
 int toon_build_cast(Actor **A_out, Actor **B_out)
 {
+    if (toon_pool_init()) {
+        *A_out = pool[0];
+        *B_out = pool_n > 1 ? pool[1] : pool[0];
+        return *A_out != NULL;
+    }
     CastLook james, wubu;
     /* EVERY LOOK IS BUILT FROM THE DEFAULT, even one that overrides most of it. `wubu` used to be filled field by
        field and never passed through cast_look_default, so `mood` and `pattern` were whatever was on the stack:

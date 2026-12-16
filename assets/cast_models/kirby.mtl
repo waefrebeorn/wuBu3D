@@ -1,0 +1,64 @@
+# castlib generated kirby
+newmtl default
+Kd 0.8 0.8 0.8
+
+newmtl c_2c2b27
+Kd 0.1725 0.1686 0.1529
+
+newmtl c_1c1b18
+Kd 0.1098 0.1059 0.0941
+
+newmtl c_ea8aa8
+Kd 0.9176 0.5412 0.6588
+
+newmtl c_cec6b6
+Kd 0.8078 0.7765 0.7137
+
+newmtl c_767064
+Kd 0.4627 0.4392 0.3922
+
+newmtl c_e084a1
+Kd 0.8784 0.5176 0.6314
+
+newmtl c_cec6b6
+Kd 0.8078 0.7765 0.7137
+
+newmtl c_767064
+Kd 0.4627 0.4392 0.3922
+
+newmtl c_ea8aa8
+Kd 0.9176 0.5412 0.6588
+
+newmtl c_91556e
+Kd 0.5686 0.3333 0.4314
+
+newmtl c_ea8aa8
+Kd 0.9176 0.5412 0.6588
+
+newmtl c_eeeae4
+Kd 0.9333 0.9176 0.8941
+
+newmtl c_1e1a1c
+Kd 0.1176 0.1020 0.1098
+
+newmtl c_eeeae4
+Kd 0.9333 0.9176 0.8941
+
+newmtl c_1e1a1c
+Kd 0.1176 0.1020 0.1098
+
+newmtl c_a85f6e
+Kd 0.6588 0.3725 0.4314
+
+newmtl c_663946
+Kd 0.4000 0.2235 0.2745
+
+newmtl c_221e1e
+Kd 0.1333 0.1176 0.1176
+
+newmtl c_bf525e
+Kd 0.7490 0.3216 0.3686
+
+newmtl c_2a1617
+Kd 0.1647 0.0863 0.0902
+

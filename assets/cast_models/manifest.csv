@@ -1,0 +1,144 @@
+id,name,tag,obj,scale,tier
+c001,Mario,mario,mario.obj,1.00,classic
+c002,Luigi,luigi,luigi.obj,1.00,classic
+c003,Pac-Man,pacman,pacman.obj,1.15,classic
+c004,Sonic the Hedgehog,sonic,sonic.obj,1.05,classic
+c005,Tails,tails,tails.obj,1.00,classic
+c006,Knuckles the Echidna,knuckles,knuckles.obj,1.10,classic
+c007,Shadow the Hedgehog,shadow,shadow.obj,1.05,classic
+c008,Metal Sonic,metal_sonic,metal_sonic.obj,1.05,classic
+c009,Kirby,kirby,kirby.obj,1.20,classic
+c010,Yoshi,yoshi,yoshi.obj,1.10,classic
+c011,Donkey Kong,donkey_kong,donkey_kong.obj,1.40,classic
+c012,Diddy Kong,diddy_kong,diddy_kong.obj,1.00,classic
+c013,Link,link,link.obj,1.00,classic
+c014,Princess Zelda,zelda,zelda.obj,1.00,classic
+c015,Ganon,ganon,ganon.obj,1.30,classic
+c016,Meta Knight,meta_knight,meta_knight.obj,1.10,classic
+c017,Geno,geno,geno.obj,1.00,classic
+c018,Marth,marth,marth.obj,1.00,classic
+c019,Samus Aran,samus,samus.obj,1.00,classic
+c020,Mega Man,mega_man,mega_man.obj,1.00,classic
+c021,Crash Bandicoot,crash,crash.obj,1.10,classic
+c022,Spyro the Dragon,spyro,spyro.obj,1.10,classic
+c023,Rayman,rayman,rayman.obj,1.10,classic
+c024,Kratos,kratos,kratos.obj,1.25,classic
+c025,Solid Snake,solid_snake,solid_snake.obj,1.00,classic
+c026,Big Boss,big_boss,big_boss.obj,1.10,classic
+c027,Liquid Snake,liquid_snake,liquid_snake.obj,1.00,classic
+c028,Cloud Strife,cloud,cloud.obj,1.05,classic
+c029,Tifa Lockhart,tifa,tifa.obj,1.00,classic
+c030,Squall Leonhart,squall,squall.obj,1.00,classic
+c031,Yuna Finale,yuna,yuna.obj,1.00,classic
+c032,Vivi Ornitier,vivi,vivi.obj,1.00,classic
+c033,Leon Kennedy,leon,leon.obj,1.00,classic
+c034,Jill Valentine,jill,jill.obj,1.00,classic
+c035,Albert Wesker,wesker,wesker.obj,1.05,classic
+c036,Ada Wong,ada,ada.obj,1.00,classic
+c037,Lara Croft,lara,lara.obj,1.00,classic
+c038,Master Chief,master_chief,master_chief.obj,1.15,classic
+c039,Doomguy,doomguy,doomguy.obj,1.10,classic
+c040,Gordon Freeman,gordon,gordon.obj,1.00,classic
+c041,Alyx Vance,alyx,alyx.obj,1.00,classic
+c042,Ryu,ryu,ryu.obj,1.00,classic
+c043,Ken Street Fighter,ken,ken.obj,1.00,classic
+c044,Chun-Li,chun_li,chun_li.obj,1.00,classic
+c045,Cammy,cammy,cammy.obj,1.00,classic
+c046,Sagat,sagat,sagat.obj,1.15,classic
+c047,Terry Bogard,terry,terry.obj,1.00,classic
+c048,Kain Highwind,kain,kain.obj,1.10,classic
+c049,Ryo Hazuki,ryo,ryo.obj,1.00,classic
+c050,Firion,firion,firion.obj,1.00,classic
+c051,Skull Kid,skull_kid,skull_kid.obj,1.00,classic
+c052,Ness,ness,ness.obj,1.00,classic
+c053,PaRappa the Rapper,parappa,parappa.obj,1.10,classic
+c054,Beat,beat,beat.obj,1.00,classic
+c055,Espio the Chameleon,espio,espio.obj,1.00,classic
+c056,Charmy Bee,charmy,charmy.obj,0.90,classic
+c057,Vector the Crocodile,vector,vector.obj,1.10,classic
+c058,Big the Cat,big_cat,big_cat.obj,1.30,classic
+c059,Dr. Eggman,eggman,eggman.obj,1.15,classic
+c060,Phoenix Wright,phoenix,phoenix.obj,1.00,classic
+c061,Maya Fey,maya,maya.obj,1.00,classic
+c062,Iori Yagami,iori,iori.obj,1.05,classic
+c063,Kula Diamond,kula,kula.obj,1.00,classic
+c064,Simon Belmont,simon,simon.obj,1.00,classic
+c065,Alucard,alucard,alucard.obj,1.10,classic
+c066,Richter Belmont,richter,richter.obj,1.10,classic
+c067,Guybrush Threepwood,guybrush,guybrush.obj,1.00,classic
+c068,Mighty the Armadillo,mighty,mighty.obj,1.10,classic
+c069,Amy Rose,amy,amy.obj,1.00,classic
+c070,Rouge the Bat,rouge,rouge.obj,1.05,classic
+c071,Omega,omega,omega.obj,1.20,classic
+c072,Orbot,orbot,orbot.obj,0.90,classic
+c073,Cubot,cubot,cubot.obj,0.90,classic
+c076,Duke Nukem,duke_nukem,duke_nukem.obj,1.20,classic
+c081,Riku,riku,riku.obj,1.00,classic
+c082,Donald Duck,donald,donald.obj,1.10,classic
+c083,Goofy,goofy,goofy.obj,1.15,classic
+c084,Minnie Mouse,minnie,minnie.obj,1.00,classic
+c085,Bugs Bunny,bugs,bugs.obj,1.10,classic
+c086,Daffy Duck,daffy,daffy.obj,1.10,classic
+c087,Pikachu,pikachu,pikachu.obj,1.00,classic
+c088,Bulbasaur,bulbasaur,bulbasaur.obj,1.00,classic
+c089,Charmander,charmander,charmander.obj,1.00,classic
+c090,Eevee,eevee,eevee.obj,1.00,classic
+c091,Gengar,gengar,gengar.obj,1.00,classic
+c092,Snorlax,snorlax,snorlax.obj,1.40,classic
+c093,Jigglypuff,jigglypuff,jigglypuff.obj,1.00,classic
+c094,Scorpion,scorpion,scorpion.obj,1.10,classic
+c095,Sub-Zero,sub_zero,sub_zero.obj,1.10,classic
+c096,Liu Kang,liu_kang,liu_kang.obj,1.00,classic
+c097,Kitana,kitana,kitana.obj,1.00,classic
+c098,Jade,jade,jade.obj,1.00,classic
+c099,Raiden,raiden,raiden.obj,1.20,classic
+c104,Bowser,bowser,bowser.obj,1.30,classic
+c105,Waluigi,waluigi,waluigi.obj,1.05,classic
+c106,Princess Peach,peach,peach.obj,1.00,classic
+c107,Toad,toad,toad.obj,0.90,classic
+c113,Sly Cooper,sly_cooper,sly_cooper.obj,1.00,classic
+c117,Sephiroth,sephiroth,sephiroth.obj,1.15,classic
+c118,Terra Branford,terra,terra.obj,1.00,classic
+c119,Celes Chere,celes,celes.obj,1.00,classic
+c120,Paul Phoenix,paul_phoenix,paul_phoenix.obj,1.00,classic
+c121,Akuma,akuma,akuma.obj,1.15,classic
+c122,Dhalsim,dhalsim,dhalsim.obj,1.20,classic
+c123,Guile,guile,guile.obj,1.00,classic
+c124,Zangief,zangief,zangief.obj,1.30,classic
+c125,M. Bison,bison,bison.obj,1.10,classic
+c126,Ermac,ermac,ermac.obj,1.10,classic
+c127,Leifang,leifang,leifang.obj,1.00,classic
+c128,Mai Shiranui,mai,mai.obj,1.00,classic
+c130,Epsilon Alien Soldier,epsilon,epsilon.obj,1.10,classic
+c131,Mike Haggar,haggar,haggar.obj,1.30,classic
+c132,Akira Yuki,akira,akira.obj,1.00,classic
+c133,Darun Mister,darun,darun.obj,1.15,classic
+c134,Cate Archer,cate,cate.obj,1.00,classic
+c135,Zack Fair,zack,zack.obj,1.00,classic
+c136,Frank West,frank,frank.obj,1.00,classic
+c137,Bo' Rai Cho,bo_rai_cho,bo_rai_cho.obj,1.20,classic
+c138,Cindy Aurum,cindy,cindy.obj,1.00,classic
+c139,Shantotto,shantotto,shantotto.obj,1.00,classic
+c140,Prishe,prishe,prishe.obj,1.00,classic
+m001,Baby Shrek,baby_shrek,baby_shrek.obj,1.10,meme
+m002,Shrek Dance Ogre,shrek_dance,shrek_dance.obj,1.30,meme
+m003,AI Baby,ai_baby,ai_baby.obj,1.00,meme
+m004,Skeleton Warrior,skeleton_shield,skeleton_shield.obj,1.20,meme
+m005,Punch the Monkey,punch_monkey,punch_monkey.obj,1.00,meme
+m006,Jimothy the Raccoon,jimothy,jimothy.obj,1.00,meme
+m007,Kalani Bear,kalani_bear,kalani_bear.obj,1.20,meme
+m008,Jason Duval (Two Apples),two_apples,two_apples.obj,1.00,meme
+m009,Pord,pord,pord.obj,1.00,meme
+m010,PS2 Filter Kid,ps2_filter_kid,ps2_filter_kid.obj,1.00,meme
+m011,Fruit Love Island Fruit,fruit_island,fruit_island.obj,1.00,meme
+m012,Chainsaw Man Stunned,chainsaw_stunned,chainsaw_stunned.obj,1.00,meme
+m013,Draco Malfoy Woman,draco_woman,draco_woman.obj,1.00,meme
+m014,Jean Phil (Poodle Man),jean_phil,jean_phil.obj,1.00,meme
+m015,Wawario,wawario,wawario.obj,1.05,meme
+m016,Pierre and Chandler,pierre_chandler,pierre_chandler.obj,1.00,meme
+m017,Rumpelstiltskin AI,rumpelstiltskin,rumpelstiltskin.obj,1.10,meme
+m018,Gerald the Dolphin,gerald_dolphin,gerald_dolphin.obj,1.10,meme
+m019,IShowSpeed Shrek,ishowspeed_shrek,ishowspeed_shrek.obj,1.00,meme
+m020,Shrek Rekt Montage,shrekt,shrekt.obj,1.30,meme
+c142,James,james,james.obj,1.00,original
+c143,WuBu,wubu,wubu.obj,1.06,original

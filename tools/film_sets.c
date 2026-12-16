@@ -279,6 +279,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
            snowfield). One ground per set. */
         const int street_set = (shot->set == WU_SET_CITY || shot->set == WU_SET_RAIL ||
                                 shot->set == WU_SET_WORKSHOP);
+        const int level_set = (shot->set >= WU_SET_MUSHROOM && shot->set <= WU_SET_FACTORY);
         /* the street sets paint asphalt, so they must paint on asphalt, not on the room's brown floor */
         /* THE GROUND WAS ONLY IN FRONT OF THE FILM, NOT IN FRONT OF THE CAMERA. Every strip ran from eye.z - 0.08 out
            to eye.z - 40 and spanned x in [-halfx, halfx] in WORLD axes, so the floor existed in one direction only:
@@ -315,7 +316,7 @@ void film_build_set(Frame *f, Cam *cam, const FilmShot *shot, FilmSets *s,
             const float tnext = step_m[si];
             for (int cxi = 0; cxi < NX; ++cxi) {
                 const float sa = -halfx + xstep * (float)cxi, sb = sa + xstep;
-                const float sy = street_set ? 0.02f : 0.0f;
+                const float sy = street_set ? 0.02f : (level_set ? -0.06f : 0.0f);
                 V3 strip[4] = {
                     v3(gx + dx * tprev + px * sa, sy, gz + dz * tprev + pz * sa),
                     v3(gx + dx * tprev + px * sb, sy, gz + dz * tprev + pz * sb),
