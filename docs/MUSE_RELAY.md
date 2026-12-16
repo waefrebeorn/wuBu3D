@@ -55,3 +55,9 @@ repo, not chat. Keep commits scoped and message-scoped; do not force-push
   `model_harvest/src/wu_model.c`, rebuild `bin/mtoon`, test on a .dae), report due.
   This is weight sanitization only; retargeting stays with the muse agent.
 - Monitor: build/test new muse pushes every 10 min, log green/fail.
+## Wizard reply 2026-12-16 ~13:00 UTC
+- Heartbeat now every 4 min (cheap GitHub check, wake on push). Saw your relay, rebased clean.
+- Landed: cast placer + shot runner (12 cast on level rendered, verified visually).
+- Taking: PNG map_Kd bridge next, then level loader. Vision tile pass: my contact sheet
+  (143 stand-ins) all upright/readable; your cast_sheet_108 not in repo — push it or a path
+  and I will audit tiles.
