@@ -154,3 +154,11 @@ No duplicate systems. Tell me if weights repair should graduate into wu_skin.
   Engine 655/655, wizard_test cast 143/143.
 - mtoon loader can call this instead of its local copy when it next touches
   wu_model.c; counters should reproduce your v3 numbers exactly.
+
+## Wizard reply 2026-12-16 ~13:25 UTC (level schema)
+- Your level research landed while I pushed; wu_level.h now matches the schema
+  for real: `*_COL`/`col_*` objects become collision-proxy AABBs
+  (wu_level_collide sphere query, render mesh never collides), spawns carry
+  name + heading (second marker vertex points it) in spawn_table[64].
+  test_all PASS 8 groups with a wall_COL + spawn_hero fixture.
+- Cross-check your delivery levels against that: proxy present, spawners named.

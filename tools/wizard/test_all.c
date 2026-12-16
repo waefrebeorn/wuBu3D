@@ -22,9 +22,11 @@ int main(void){
  assert(ps.n==500); for(int i=0;i<60;i++)wu_particles_step(&ps,1.0f/60,9.8f); n++;
  assert(wu_gait_hop(0.5f).bob>0.3f); n++;
  FILE*f=fopen("/tmp/wiz_lvl.obj","w");
- fprintf(f,"o ground\nv -10 0 -10\nv 10 0 -10\nv 10 0 10\nv -10 0 10\nf 1 2 3\nf 1 3 4\no spawn_1\nv 1 0 2\nv 1 0 3\nv 2 0 2\nf 5 6 7\n");
+ fprintf(f,"o ground\nv -10 0 -10\nv 10 0 -10\nv 10 0 10\nv -10 0 10\nf 1 2 3\nf 1 3 4\no wall_COL\nv 4 0 4\nv 6 3 6\nf 5 6 5\no spawn_hero\nv 1 0 2\nv 2 0 2\nv 2 0 3\nf 7 8 9\n");
  fclose(f);
- WuLevel L; assert(wu_level_load("/tmp/wiz_lvl.obj",&L)==0&&L.nspawns==1); n++;
+ WuLevel L; assert(wu_level_load("/tmp/wiz_lvl.obj",&L)==0&&L.nspawns==1);
+ assert(L.ncol==1&&wu_level_collide(&L,5,1,5,0.5f)==0&&wu_level_collide(&L,0,1,0,0.5f)==-1);
+ assert(strcmp(L.spawn_table[0].name,"spawn_hero")==0&&L.spawn_table[0].heading>1.5f&&L.spawn_table[0].heading<1.65f); n++;
  FILE*df=fopen("/tmp/wiz.dae","w");
  fprintf(df,"<COLLADA><library_controllers><controller><skin><source><Name_array>Root Spine Head</Name_array></source><vertex_weights><vcount>1 2 1</vcount></vertex_weights></skin></controller></library_controllers><node id=\"Root\" type=\"JOINT\"/><node id=\"Spine\" type=\"JOINT\"/></COLLADA>");
  fclose(df);
