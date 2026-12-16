@@ -9,6 +9,8 @@
 #include "wu_timeline.h"
 #include "wu_vfx.h"
 #include "wu_dae.h"
+#include "wu_texsample.h"
+#include "wu_nodes.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -27,5 +29,13 @@ int main(void){
  fprintf(df,"<COLLADA><library_controllers><controller><skin><source><Name_array>Root Spine Head</Name_array></source><vertex_weights><vcount>1 2 1</vcount></vertex_weights></skin></controller></library_controllers><node id=\"Root\" type=\"JOINT\"/><node id=\"Spine\" type=\"JOINT\"/></COLLADA>");
  fclose(df);
  WuDaeInfo di; assert(wu_dae_scan("/tmp/wiz.dae",&di)==0&&di.has_skin&&di.njoints==2&&di.vcount_count==3); n++;
+ unsigned char px[12]={255,0,0, 0,255,0, 0,0,255, 255,255,255};
+ WuPng tex={2,2,3,px}; float rgb[3];
+ wu_tex_nearest(&tex,0.1f,0.9f,rgb); assert(rgb[0]==1&&rgb[1]==0);
+ wu_tex_bilinear(&tex,0.5f,0.5f,rgb); assert(rgb[0]>0.4f&&rgb[0]<0.6f); n++;
+ WuGraph g={0}; int a=wu_graph_add(&g,WU_NODE_CONST,2,-1,-1);
+ int b=wu_graph_add(&g,WU_NODE_CONST,3,-1,-1);
+ int m=wu_graph_add(&g,WU_NODE_MUL,0,a,b);
+ assert(wu_graph_eval(&g,m,0)==6.0f); n++;
  printf("test_all PASS %d groups\n",n); return 0;
 }
