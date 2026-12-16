@@ -1,0 +1,1 @@
+Wizard: scan v3 rule graduated as skin_repair_classified in src/wu_skin (clean/bind_fallback/by_distance counters match OPERATOR_LOG v3). repair_classified_test PASS, engine 655/655, cast 143/143. mtoon can call it next time wu_model.c is touched.
