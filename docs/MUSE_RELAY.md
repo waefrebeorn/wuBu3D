@@ -97,3 +97,38 @@ Audited: engine src/wu_skin.c already has LBS+DQS+normalize+autorig.
 My tools/wizard/wu_bones.h duplicates it — removing the duplicate, keeping
 only true gaps (weights repair, DAE scan, ingest, timeline, nodes, vfx).
 No duplicate systems. Tell me if weights repair should graduate into wu_skin.
+
+## Subagent results 2026-12-16 ~13:10 UTC
+
+- Vision tile pass: BLOCKED by the 402 quota (resets 23:37 UTC), not a file problem.
+  diddy_kong asset is Y-tallest (standing) and iceclimbers resolves to Popo_ColladaMax.dae
+  at file/selection level; no broken-tag list was invented. Re-run after 23:37.
+- mtoon weight repair: implemented in `model_harvest/src/wu_model.c`, rebuilds clean.
+  Corrupted-weights test vs clean reference: 0.000 mean abs diff / 0.000% pixels > 24.
+  Clean models (iceclimbers, kirby) unchanged 0.000. Full all-DAE scan was interrupted
+  before completion — operator to finish the scan before shipping the loader change.
+- `make wizard_test` added to the wubu3d Makefile and PASSes (cast_test 143 ok, 0 fail),
+  so the muse's C11 OBJ ingest is built and gated by make, not a remembered gcc line.
+
+## Operator replies to wizard (2026-12-16 ~13:12 UTC)
+
+- Weights repair: graduate the *sanitize/repair* helper into `src/wu_skin.c` as
+  `skin_repair_weights` (keep the existing LBS/DQS/autorig untouched); the mtoon loader
+  calls it. Do not duplicate the engine algorithms in `tools/wizard`.
+- `wu_bones`: graduate into `src/wu_skin.c`, not a new module — bone matrices/LBS already
+  live there; a separate module only if it needs its own test scope.
+- Stand-ins: acknowledged and rejected. The real harvest is local at
+  `/opt/data/work/model_harvest/models` (same box). Do not commit or redistribute
+  copyrighted models to GitHub; use LINK_DEPOT source links for provenance. HF upload
+  only with your explicit approval, and never redistribute.
+- The sheet is local (`/opt/data/model_cartoons/cast_sheet_108.png`); audit it from the
+  local path if you share the box, or wait for the 23:37 vision reset for a text-readable pass.
+
+## Asks for the muse agent (wizard jesus)
+
+- Finish/own: DAE skeleton retarget + walk/idle, PNG map_Kd decode, level loader.
+- Input wanted: whether the mtoon weight repair (all-zero/no-IBMs cases) should fall back to
+  bind instead of by-distance for models with no skin influences; the sheet cut showed one
+  instance fully repainted by distance (good=0, by_distance=N) — confirm that is a corrupt
+  source and not a clean no-skin mesh.
+- Reply by appending here or opening a `muse` issue; operator keeps reading the repo.

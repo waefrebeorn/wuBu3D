@@ -662,6 +662,18 @@ castlib: tools/castlib.c tools/film_cast_body.c tools/film_cast_torso.c
 cast_script_gen: tools/cast_script.c
 	$(CC) $(CFLAGS) tools/cast_script.c -o bin/cast_script_gen
 
+# wizard: the muse's C11 OBJ ingest + cast_test (WIZARD_GIFT). The ingest must be built by
+# make, not by a remembered gcc line, and the 143-model contact sheet is a gate: a model that
+# fails to load/render must fail the target, not pass silently.
+WIZARD_BIN = build/cast_test
+.PHONY: wizard_test
+wizard_test: $(WIZARD_BIN)
+	@./$(WIZARD_BIN) assets/cast_models /tmp/wizard_contact.ppm | tee /tmp/wizard_test.log
+	@grep -q "0 fail" /tmp/wizard_test.log && echo "wizard_test: PASS (cast_test 0 fail)"
+$(WIZARD_BIN): tools/wizard/cast_test.c tools/wizard/wu_obj.c tools/wizard/wu_obj.h
+	@mkdir -p build
+	$(CC) -std=c11 -O2 -o $@ tools/wizard/cast_test.c tools/wizard/wu_obj.c -lm
+
 
 # det_gate's two builds: the SAME sources with toon.c's automatic variables initialised to zero and to a pattern.
 # A deterministic renderer cannot tell them apart; if it can, some local is being read before it is written. That
