@@ -61,3 +61,20 @@ rule now implemented:
 
 Conclusion: zero-valid → bind (spec -1), invalid/negative/OOB → by-distance repair, and
 normalize/validate sums. No by-distance invention for legitimate zeros.
+
+## Level research 2026-12-16 ~13:45 UTC — collision proxy + spawn markers
+
+Web research (Coney project formats, primase DESIGN, redbound level-format, xi-zone-editor,
+Killing Floor .rom research) converged on the same skeleton the muse's `wu_level.h` uses:
+
+- Static render mesh kept separate from a **collision proxy** (mesh/hull), so collision
+  need not be the rendered geometry; markers/spawners/triggers are a separate table with
+  transforms (`spawn NAME at= x,y,z heading=`, `D_start`, `volume`, `trigger`).
+- Real engines export BSP/static meshes to OBJ and keep `*_COL`/collision objects distinct
+  (redbound `*_COL`, Killing Floor BSP→OBJ, xi-zone collision proxies and spawn marker).
+- Implication for the simple recognizable levels: OBJ ground/walls + a separate collision
+  proxy + a handful of spawn markers is the right minimal schema; the muse's
+  `wu_level.h` (level OBJ + spawn markers + ground height) matches it.
+
+Next: operator to cross-check the delivery's simple levels against this schema (collision
+proxy present, spawners resolvable) once the muse's level loader lands.
