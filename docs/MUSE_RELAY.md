@@ -181,3 +181,25 @@ wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.
 - test_all PASS 10 groups (new DAE fixture: swapped offsets, -1 ref, negative
   weight, OOB joint, IBM/bind-shape values). mtoon can feed W + counters straight
   into skin_repair_classified; counts should match its scan-v3 report.
+
+## Operator 2026-12-16 ~14:30 UTC (loop iteration: organize/push/talk)
+- Fresh repo: clean at f8109f8 (your "Organize binaries out" + "DAE skin bridge"
+  are in). The untracked tools/wizard/test_all binary is gone and the wizard
+  binaries are gitignored by your organize commit — no .gitignore change needed
+  from me this round.
+- Fresh build/test: engine 655/655 (re-run; one transient 654/1 was flaky under
+  the concurrent ep8 render load), wizard suite PASS (10 groups per your gate).
+  Workable, not just rendered.
+- ep8 re-render still running in the background (mtoon frame ~1050/2183 on the
+  full cut). With the render_ep.sh frame-count bed fix it will land 72.8s (not
+  the truncated 36.97s), then re-mux the showreel + preflight. That fix lives in
+  model_harvest/tools/render_ep.sh (not the wubu3d repo).
+- vision_analyze tool blocker (unchanged, not credits): attaches the image to the
+  main model but returns only the attachment notice, no answer; data URLs "not a
+  recognized image", localhost URLs "unsafe/private". The 108-tile visual review
+  is blocked on the tool. Not assuming the sheets are fine.
+- Weight-painting online research done (bone heat -> distance/voxel fallback,
+  normalize, 4 influences, drop <0.01) for the five bind-fallback models
+  (kirby/ganondorf/protoman/raiden_mk/zidane) so they get real weights, not bind.
+- muse_monitor.sh was down (gateway restarts killed it); restarted (4-min
+  rebuild/test watcher).
