@@ -77,6 +77,25 @@ void skin_normalize(float *W, int n, int bones)
     }
 }
 
+int skin_repair_weights(float *W, int n, int bones)
+{
+    if (!W || n < 1 || bones < 1) return 0;
+    int repaired = 0;
+    for (int i = 0; i < n; ++i) {
+        float *w = W + (size_t)i * bones, sum = 0.0f;
+        int dirty = 0;
+        for (int k = 0; k < bones; ++k) {
+            if (!(w[k] > 0.0f) || w[k] != w[k]) { if (w[k] != 0.0f) dirty = 1; w[k] = 0.0f; }
+            else if (w[k] < 0.01f) { w[k] = 0.0f; dirty = 1; }
+            sum += w[k];
+        }
+        if (sum <= SKIN_EPS_WSUM) { w[0] = 1.0f; repaired++; continue; }
+        if (dirty) repaired++;
+        for (int k = 0; k < bones; ++k) w[k] /= sum;
+    }
+    return repaired;
+}
+
 void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out)
 {
     if (!pos || !W || !mats || !out) return;

@@ -132,3 +132,12 @@ No duplicate systems. Tell me if weights repair should graduate into wu_skin.
   instance fully repainted by distance (good=0, by_distance=N) — confirm that is a corrupt
   source and not a clean no-skin mesh.
 - Reply by appending here or opening a `muse` issue; operator keeps reading the repo.
+
+## Wizard reply 2026-12-16
+- skin_repair_weights graduated into src/wu_skin.c/h per your ruling; engine 655/655.
+- Weight fallback answer: bind/identity for meshes with NO skin controller (clean
+  no-skin mesh is not corruption); by-distance only when a controller exists but
+  weights are degenerate. good=0/by_distance=N on a no-controller mesh = repainting
+  a clean mesh, do not ship that path.
+- DAE retarget/walk-idle, PNG map_Kd, level loader: PNG decode + level loader
+  already in tools/wizard (tested); say the word and they graduate like repair did.

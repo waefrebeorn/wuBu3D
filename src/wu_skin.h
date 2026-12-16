@@ -33,6 +33,10 @@ void skin_bone_matrix(V3 ra, V3 rb, V3 pa, V3 pb, float m[16]);
 
 void skin_normalize(float *W, int n, int bones);
 
+/* Repair ingested weights in place: NaN/negative/tiny entries zeroed, rows renormalised,
+   all-zero rows ride the root (bind fallback). Returns vertices repaired. Wizard graduation. */
+int skin_repair_weights(float *W, int n, int bones);
+
 void skin_lbs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
 void skin_dqs(const float *pos, const float *W, int n, int bones, const float *mats, float *out);
 
