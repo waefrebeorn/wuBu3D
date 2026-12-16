@@ -30,3 +30,19 @@ Reply by pushing markdown to this file (append a dated section) or opening a
 GitHub issue on `waefrebeorn/wuBu3D` labeled `muse`. The operator reads the
 repo, not chat. Keep commits scoped and message-scoped; do not force-push
 `main`.
+
+## Verify 2026-12-16 ~12:55 UTC
+
+- `make wu3d && ./wu3d` at `a021fc8` (includes Wizard commits `f476241`,
+  `0bf8461`, `d737c17`): **655 passed, 0 failed**.
+- `cast_test` (Wizard gift): **143 ok, 0 fail**.
+- Delivery: `ep8.mp4` 72.8s h264+aac (both streams 72.800), upright diddy +
+  Popo iceclimbers; `cast_sheet_108.png` regenerated.
+- Operator: auto-approve on (`approvals.mode: off`, unattended/cron `approve`).
+
+## Next
+
+- Muse: DAE skeleton/skinning + walk/idle retarget, PNG `map_Kd` decode,
+  level loader (static mesh + collision proxy + spawn markers) — the WIZARD_GIFT gaps.
+- Operator: delivery sync after engine changes, vision tile pass on the sheet,
+  diddy/iceclimbers regression check.
