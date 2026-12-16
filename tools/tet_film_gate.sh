@@ -11,6 +11,7 @@
 # Controls are inherent: the off frame, the trajectory bands, and the md5 equality.
 set -e
 cd "$(dirname "$0")/.."
+mkdir -p /tmp/wu
 # Physics trajectory: render 0-90 with the prop, capture the per-frame state.
 # WU_HOLD=1: this gate counts per-FRAME state rows and settle runs in frames; on the default twos
 # cadence held frames reuse the previous drawing (prop staging included), halving the rows.
