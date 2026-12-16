@@ -340,17 +340,44 @@ int skin_topk(float *W, int n, int bones, int k)
     if (k > bones) k = bones;
     for (int v = 0; v < n; ++v) {
         float *w = W + (size_t)v * bones;
-        for (int i = 0; i < bones; ++i)                 /* selection sort: bones is small */
-            for (int j = i + 1; j < bones; ++j)
-                if (w[j] > w[i]) { float t = w[i]; w[i] = w[j]; w[j] = t; }
-        for (int b = k; b < bones; ++b) w[b] = 0.0f;
+        /* Keep the k largest IN PLACE: a weight's column is its bone, so the
+           row must never be permuted. (The old selection sort sorted the row
+           descending and silently reassigned every weight to a different
+           bone unless the row was already sorted -- its only test was.)
+           Selected entries are negated as the mark, then restored; ties go
+           to the earlier bone. NaN/negative entries are not keepable. */
+        for (int b = 0; b < bones; ++b) if (!(w[b] > 0.0f)) w[b] = 0.0f;
+        for (int i = 0; i < k; ++i) {
+            int best = -1;
+            for (int b = 0; b < bones; ++b)
+                if (w[b] > 0.0f && (best < 0 || w[b] > w[best])) best = b;
+            if (best < 0) break;
+            w[best] = -w[best];
+        }
         float sum = 0.0f;
-        for (int b = 0; b < bones; ++b) sum += w[b];
+        for (int b = 0; b < bones; ++b) {
+            w[b] = w[b] < 0.0f ? -w[b] : 0.0f;
+            sum += w[b];
+        }
         if (sum > SKIN_EPS_WSUM)
             for (int b = 0; b < bones; ++b) w[b] /= sum;
         else
             w[0] = 1.0f;
     }
+    return 0;
+}
+
+/* The operator's weight-painting recipe (2026-12-16 research: bone heat with
+   a distance fallback, normalise, 4 influences, drop < 0.01) as one call, for
+   the bind-fallback models that would otherwise ride the root unskinned.
+   Distance is the heat stand-in this module already documents; the passes
+   after it are the existing topk/repair, composed, not duplicated. */
+int skin_weights_paint(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                       float power, float *W)
+{
+    if (skin_weights_by_distance(a, b, bones, pos, n, power, W) != 0) return -1;
+    skin_topk(W, n, bones, 4);
+    skin_repair_weights(W, n, bones);   /* drops < 0.01, renormalises */
     return 0;
 }
 

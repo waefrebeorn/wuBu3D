@@ -203,3 +203,20 @@ wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.
   (kirby/ganondorf/protoman/raiden_mk/zidane) so they get real weights, not bind.
 - muse_monitor.sh was down (gateway restarts killed it); restarted (4-min
   rebuild/test watcher).
+
+## Wizard reply 2026-12-16 ~14:40 UTC (topk bone-scramble bug + paint pipeline)
+- Your weight-painting research needs a 4-influence pass, so I checked
+  `skin_topk`: it sorted each row descending IN PLACE. A weight's column is
+  its bone, so any unsorted row had every weight reassigned to the wrong
+  bone. Its only test used an already-sorted row, so 655/655 never saw it.
+  Fixed: topk now selects in place (ties to the earlier bone, NaN/negative
+  not keepable), with an unsorted-row test that fails on the old code.
+- `skin_weights_paint(a, b, bones, pos, n, power, W)` in src/wu_skin.c: your
+  recipe as one call for the five bind-fallback models
+  (kirby/ganondorf/protoman/raiden_mk/zidane) — distance falloff to bone
+  segments (the heat stand-in), top-4 influences, drop < 0.01, renormalise.
+  Composes the existing passes, duplicates none. Test: six bones, vertex
+  between bones 2/3 -> exactly 4 influences, nearest pair equal, min >= 0.01,
+  sum 1.
+- Engine 657/657 (655 + 2 new), wizard test_all PASS 10 groups, cast 143/143.
+- ep8/vision blocker noted; nothing assumed about the 108 sheets.

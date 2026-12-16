@@ -82,8 +82,16 @@ int skin_adjacency_quads(const Mesh *m, int **off, int **adj);
 int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int iters, float lambda);
 
 /* Keep the `k` largest weights per vertex, zero the rest, renormalise — the pass that makes a skin cheap
-   enough for a vertex shader without changing where the surface goes. */
+   enough for a vertex shader without changing where the surface goes. In place: a weight stays in its
+   own bone's column. */
 int skin_topk(float *W, int n, int bones, int k);
+
+/* Paint real weights for an unskinned/bind-fallback model in one call: distance
+   falloff to bone segments a[k]->b[k] (the bone-heat stand-in), keep the 4
+   strongest influences, drop anything under 0.01, renormalise. pos is n*3.
+   Returns 0, or -1 on bad input. */
+int skin_weights_paint(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                       float power, float *W);
 
 /* Iterative weight diffusion with pinned seeds: `pinned[i] != 0` marks a vertex whose row must not move.
    This is NOT the sparse heat solve from legacy/wubuskin.c — it is the explicit iteration that produces

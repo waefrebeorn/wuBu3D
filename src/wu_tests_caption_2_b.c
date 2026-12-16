@@ -182,6 +182,35 @@ void wu_test_caption_2_b(void)
               "skin: top-2 keeps the strongest and renormalises -> (%.3f, %.3f, %.0f, %.0f)",
               row[0], row[1], row[2], row[3]);
 
+        /* top-k on an UNSORTED row: weights stay in their own bone's column.
+           The old in-place sort passed the sorted test above while handing
+           every weight to the wrong bone here. */
+        float urow[4] = {0.05f, 0.5f, 0.15f, 0.3f};
+        skin_topk(urow, 1, 4, 2);
+        CHECK(urow[0] == 0.0f && fabsf(urow[1] - 0.625f) < 1e-5f &&
+              urow[2] == 0.0f && fabsf(urow[3] - 0.375f) < 1e-5f,
+              "skin: top-2 unsorted keeps bone identity -> (%.0f, %.3f, %.0f, %.3f)",
+              urow[0], urow[1], urow[2], urow[3]);
+
+        /* paint: six bones in a row, vertex between bones 2 and 3. Real
+           weights, at most 4 influences, nothing in (0, 0.01), sum 1, and
+           the two nearest bones share the vertex equally. */
+        V3 ba[6], bb[6];
+        for (int i2 = 0; i2 < 6; ++i2) { ba[i2] = v3(i2 * 10.0f, 0, 0); bb[i2] = v3(i2 * 10.0f, 1, 0); }
+        float ppos[3] = {25.0f, 0.5f, 3.0f};
+        float pw[6] = {0, 0, 0, 0, 0, 0};
+        int prc = skin_weights_paint(ba, bb, 6, ppos, 1, 2.0f, pw);
+        int nz = 0; float psum = 0.0f, pmin = 1.0f;
+        for (int i2 = 0; i2 < 6; ++i2) {
+            if (pw[i2] > 0.0f) { nz++; if (pw[i2] < pmin) pmin = pw[i2]; }
+            psum += pw[i2];
+        }
+        CHECK(prc == 0 && nz == 4 && pw[0] == 0.0f && pw[5] == 0.0f &&
+              fabsf(pw[2] - pw[3]) < 1e-5f && pw[2] > pw[1] &&
+              pmin >= 0.01f && fabsf(psum - 1.0f) < 1e-5f,
+              "skin: paint gives 4 influences, nearest share, sum 1 -> nz %d sum %.5f",
+              nz, psum);
+
         free(off); free(adj); free(W);
         mesh_free(&m);
     }
