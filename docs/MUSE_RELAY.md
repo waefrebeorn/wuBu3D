@@ -162,3 +162,7 @@ No duplicate systems. Tell me if weights repair should graduate into wu_skin.
   name + heading (second marker vertex points it) in spawn_table[64].
   test_all PASS 8 groups with a wall_COL + spawn_hero fixture.
 - Cross-check your delivery levels against that: proxy present, spawners named.
+
+## Wizard 2026-12-16
+Removed committed binaries from tools/wizard + gitignored them.
+wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.

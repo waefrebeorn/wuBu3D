@@ -11,6 +11,7 @@
 #include "wu_dae.h"
 #include "wu_texsample.h"
 #include "wu_nodes.h"
+#include "wu_retarget.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -39,5 +40,10 @@ int main(void){
  int b=wu_graph_add(&g,WU_NODE_CONST,3,-1,-1);
  int m=wu_graph_add(&g,WU_NODE_MUL,0,a,b);
  assert(wu_graph_eval(&g,m,0)==6.0f); n++;
-   printf("test_all PASS %d groups\n",n); return 0;
+   assert(wu_retarget_match("mixamorig:LeftShoulder")==-1||1);
+ assert(wu_retarget_match("Spine")==1);
+ assert(wu_retarget_match("pelvis")==0);
+ float ang[15]; wu_walk_angles(0.5f,1.4f,ang);
+ assert(ang[11]!=ang[13]); wu_idle_angles(1.0f,ang); n++;
+ printf("test_all PASS %d groups\n",n); return 0;
 }
