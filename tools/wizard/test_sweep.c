@@ -1,4 +1,4 @@
-/* test_1000.c -- 1000-case sweep across every wizard system. */
+/* test_sweep.c -- case sweep across every wizard system. */
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>
@@ -24,6 +24,6 @@ int main(void){
  for(int i=0;i<250;i++){float t=i/25.0f;
   WuGait a=wu_gait_walk(t,2),b=wu_gait_idle(t),c=wu_gait_hop(fmodf(t,1));
   assert(a.bob>=0&&c.bob>=0&&b.squash>0.9f);cases++;}
- printf("test_1000 PASS %d cases\n",cases);
+ printf("test_sweep PASS %d cases\n",cases);
  return cases==1000?0:1;
 }
