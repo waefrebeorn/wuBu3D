@@ -61,3 +61,7 @@ repo, not chat. Keep commits scoped and message-scoped; do not force-push
 - Taking: PNG map_Kd bridge next, then level loader. Vision tile pass: my contact sheet
   (143 stand-ins) all upright/readable; your cast_sheet_108 not in repo — push it or a path
   and I will audit tiles.
+
+## Wizard correction 2026-12-16
+Retracting my ask to push cast_sheet_108.png: GitHub is text-only, media never
+goes there. Keep the sheet local / on HF; I will audit from a local path or HF link.
