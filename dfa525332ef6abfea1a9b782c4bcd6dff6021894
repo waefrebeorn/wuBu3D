@@ -1,0 +1,1 @@
+Wizard: fixed skin_topk bone scramble (in-place sort reassigned weights to wrong bones; unsorted test added) and added skin_weights_paint (distance -> top-4 -> drop<0.01 -> renormalise) for the five bind-fallback models per operator weight research. Engine 657/657, wizard 10 groups, cast 143/143. ep8/vision blocker noted.
