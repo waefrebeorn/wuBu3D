@@ -32,6 +32,36 @@ int main(void){
  fprintf(df,"<COLLADA><library_controllers><controller><skin><source><Name_array>Root Spine Head</Name_array></source><vertex_weights><vcount>1 2 1</vcount></vertex_weights></skin></controller></library_controllers><node id=\"Root\" type=\"JOINT\"/><node id=\"Spine\" type=\"JOINT\"/></COLLADA>");
  fclose(df);
  WuDaeInfo di; assert(wu_dae_scan("/tmp/wiz.dae",&di)==0&&di.has_skin&&di.njoints==2&&di.vcount_count==3); n++;
+ /* DAE skin bridge: JOINT-input order (not node order), swapped offsets,
+    -1 bind ref = zero-valid, negative weight + OOB joint = invalid. */
+ FILE*sf=fopen("/tmp/wiz_skin.dae","w");
+ fprintf(sf,"<COLLADA><library_controllers><controller><skin source=\"#g\">"
+  "<bind_shape_matrix>1 0 0 0 0 1 0 0 0 0 1 3 0 0 0 1</bind_shape_matrix>"
+  "<source id=\"j\"><Name_array count=\"3\">Root Spine Head</Name_array></source>"
+  "<source id=\"ibm\"><float_array count=\"48\">"
+  "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 "
+  "1 0 0 7 0 1 0 0 0 0 1 0 0 0 0 1 "
+  "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</float_array></source>"
+  "<source id=\"w\"><float_array count=\"4\">0.75 0.25 0 -0.5</float_array></source>"
+  "<joints><input semantic=\"JOINT\" source=\"#j\"/>"
+  "<input semantic=\"INV_BIND_MATRIX\" source=\"#ibm\"/></joints>"
+  "<vertex_weights count=\"4\">"
+  "<input semantic=\"WEIGHT\" source=\"#w\" offset=\"0\"/>"
+  "<input semantic=\"JOINT\" source=\"#j\" offset=\"1\"/>"
+  "<vcount>2 1 1 1</vcount><v>0 0 1 1 2 -1 3 2 0 9</v></vertex_weights>"
+  "</skin></controller></library_controllers>"
+  "<node id=\"Head\" type=\"JOINT\"/><node id=\"Root\" type=\"JOINT\"/></COLLADA>");
+ fclose(sf);
+ WuDaeSkin sk; assert(wu_dae_skin_load("/tmp/wiz_skin.dae",&sk)==0);
+ assert(sk.njoints==3&&sk.nverts==4&&strcmp(sk.joints[1],"Spine")==0);
+ assert(sk.W[0]==0.75f&&sk.W[1]==0.25f&&sk.W[2]==0);
+ assert(sk.zero_valid==1&&sk.invalid==2&&sk.bind_ref==1);
+ assert(sk.W[3]==0&&sk.W[4]==0&&sk.W[5]==0);          /* bind ref: zero row */
+ assert(sk.W[8]==-0.5f);                              /* negative kept as marker */
+ assert(sk.W[9]!=sk.W[9]);                            /* OOB joint: NaN marker */
+ assert(sk.has_bind_shape&&sk.bind_shape[11]==3.0f&&sk.inv_bind[16+3]==7.0f);
+ wu_dae_skin_free(&sk);
+ assert(wu_dae_skin_load("/tmp/wiz.dae",&sk)==-2); n++;
  unsigned char px[12]={255,0,0, 0,255,0, 0,0,255, 255,255,255};
  WuPng tex={2,2,3,px}; float rgb[3];
  wu_tex_nearest(&tex,0.1f,0.9f,rgb); assert(rgb[0]==1&&rgb[1]==0);

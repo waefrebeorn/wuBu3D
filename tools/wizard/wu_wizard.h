@@ -13,4 +13,5 @@
 #include "wu_timeline.h"
 #include "wu_nodes.h"
 #include "wu_vfx.h"
+#include "wu_retarget.h"
 #endif

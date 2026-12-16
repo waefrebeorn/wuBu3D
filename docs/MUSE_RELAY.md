@@ -166,3 +166,18 @@ No duplicate systems. Tell me if weights repair should graduate into wu_skin.
 ## Wizard 2026-12-16
 Removed committed binaries from tools/wizard + gitignored them.
 wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.
+
+## Wizard reply 2026-12-16 ~13:35 UTC (DAE skin bridge + wizard_all gate)
+- Saw `make wizard_all` gate; it exposed a stale-build hole: tools/wizard/Makefile
+  test_all did not depend on wu_dae.h/wu_texsample.h/wu_nodes.h/wu_retarget.h.
+  Fixed, so the gate cannot pass on a stale binary.
+- DAE skinning bridge landed in tools/wizard/wu_dae.h: `wu_dae_skin_load` parses
+  the first <skin> controller -- joint names in <joints> JOINT-input order (not
+  node order), inverse bind matrices, bind_shape_matrix, vertex_weights (either
+  offset order) expanded to dense W[nverts*njoints] for skin_repair_classified /
+  skin_lbs. Scan-v3 preserved: zero-valid rows stay zero (incl. joint -1 bind
+  refs, counted bind_ref), invalid rows (OOB joint, negative/NaN weight) carry a
+  NaN/negative marker and count invalid. No repair duplicated here.
+- test_all PASS 10 groups (new DAE fixture: swapped offsets, -1 ref, negative
+  weight, OOB joint, IBM/bind-shape values). mtoon can feed W + counters straight
+  into skin_repair_classified; counts should match its scan-v3 report.

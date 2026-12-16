@@ -84,7 +84,14 @@ static inline char *wu_dae_array_text(const char *doc, const char *begin, const 
         end = scope + 65536; /* arrays live inside their source; bound the hunt */
     }
     char open[32]; snprintf(open, sizeof open, "<%s", tag);
-    const char *p = strstr(scope, open); if (!p || p > end) return NULL;
+    size_t olen = strlen(open);
+    const char *p = scope;
+    while ((p = strstr(p, open)) && p <= end) {
+        char c = p[olen]; /* exact tag: <v> must not match <vcount> */
+        if (c == '>' || c == ' ' || c == '\t' || c == '\n' || c == '\r') break;
+        p += olen;
+    }
+    if (!p || p > end) return NULL;
     const char *gt = strchr(p, '>'); if (!gt) return NULL;
     char close[32]; snprintf(close, sizeof close, "</%s>", tag);
     const char *q = strstr(gt, close); if (!q) return NULL;
