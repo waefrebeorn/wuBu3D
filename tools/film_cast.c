@@ -218,6 +218,19 @@ FilmCast *cast_new_look(V3 origin, float scale, const CastLook *look)
             skin_weights_by_distance_masked(a, b, c->sk.n, c->pos + (size_t)i * CAST_POS_CH, 1, mask, 7.0f, c->W + (size_t)i * c->sk.n);
         }
         skin_normalize(c->W, c->slots, c->sk.n);
+        /* WU_SKIN_HEAT=1 binds by heat diffusion (Pinocchio) instead: the surface equilibrium
+           (L + H) w = H p over the body's quad corners, H = c/d^2 bone proximity with the
+           vertex->bone segment inside the volume (visibility, Pinocchio's H=0 rule). Blended by
+           design where the rigid path rigidizes, so it skips the rigidize/prune step below. */
+        if (getenv("WU_SKIN_HEAT")) {
+            int *hoff = NULL, *hadj = NULL;
+            if (skin_adjacency_quads(&c->body, &hoff, &hadj) == 0) {
+                const char *hc = getenv("WU_SKIN_HEAT_C");
+                float cval = hc ? (float)atof(hc) : 1.0f;
+                skin_weights_heatdiff(a, b, c->sk.n, c->pos, c->slots, hoff, hadj, &c->body, cval, c->W);
+                free(hoff); free(hadj);
+            }
+        } else
         /* WU_SKIN_BLEND=1 keeps the blended bind for a control render: the arm must read as a BOX with it off. */
         if (!getenv("WU_SKIN_BLEND")) skin_rigidize(c->W, c->slots, c->sk.n);
         else skin_prune_weights(c->W, c->slots, c->sk.n, keep);

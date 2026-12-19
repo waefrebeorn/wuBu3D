@@ -59,6 +59,12 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
 int skin_weights_by_distance_masked(const V3 *a, const V3 *b, int bones, const float *pos, int n,
                                     const unsigned char *mask, float power, float *W);
 
+/* Heat-diffusion weights (Pinocchio 2007): the surface equilibrium  (L + H) w = H p  with
+   H_jj = c/d(j)^2 bone proximity and p the nearest bone's own heat. Needs quad-corner adjacency
+   off/adj (skin_adjacency_quads); rows come back renormalised. */
+int skin_weights_heatdiff(const V3 *a, const V3 *b, int bones, const float *pos, int n,
+                          const int *off, const int *adj, const Mesh *m, float c, float *W);
+
 /* Hard-assign every vertex to its strongest bone: rigid parts, no blend along a limb. */
 int skin_rigidize(float *W, int n, int bones);
 

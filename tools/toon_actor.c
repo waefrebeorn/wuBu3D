@@ -427,6 +427,17 @@ void toon_actor_draw_s(Actor *a, Frame *fr, Cam *cam, V3 pos, float yaw, float o
        width with a taller bar under it. Narrow when closed, wider as it opens: the corners move out with the jaw, which
        is what reads as a mouth working rather than a rectangle growing. */
     m.m[0] *= (0.82f + 0.26f * openc) * (1.0f + 0.22f * a->mouth_wide - 0.18f * a->mouth_round);
+    /* SQUASH COMPENSATION (opt-in WU_MSQSH=1): an opening mouth stretches width and height, and the
+       Disney squash-and-stretch volume read wants the depth to give some back instead of the card
+       reading as growing paper. Depth shrinks as the opening grows, clamped off paper-thin. Off by
+       default: it re-blesses nothing until you turn it on for a control render. */
+    if (getenv("WU_MSQSH")) {
+        float sv = 0.82f + 0.26f * openc;
+        if (sv < 0.55f) sv = 0.55f;
+        float dz = 1.0f / sv;
+        if (dz < 0.5f) dz = 0.5f;
+        m.m[10] *= dz;
+    }
     /* WU_NO_AMOUTH names the layer. Two rounds of proportion edits changed the frame by nothing and by twelve bytes
        while the scarlet bar stayed exactly where it was, which means the visible mouth is not necessarily this one. A
        switch costs one build and answers in one render what a third estimate would not. */

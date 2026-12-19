@@ -532,13 +532,19 @@ void skin_swing_twist(const float q[4], const float axis[3], float swing[4], flo
     float proj = q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2];
     float twist[4] = {ax[0] * proj, ax[1] * proj, ax[2] * proj, q[3]};
     qnorm4(twist);
+    /* shortest-arc stability: a negative w twist flips whole, per the reference decomposition */
+    if (twist[3] < 0.0f) { twist[0] = -twist[0]; twist[1] = -twist[1]; twist[2] = -twist[2]; twist[3] = -twist[3]; }
     /* swing = q * twist^-1 */
     float ti[4] = {-twist[0], -twist[1], -twist[2], twist[3]};
     q_mul(q, ti, swing);
     qnorm4(swing);
     if (twist_deg) {
-        float deg = 2.0f * atan2f(fabsf(proj), twist[3]) * (180.0f / PI);
-        *twist_deg = proj < 0.0f ? -deg : deg;
+        /* 2 * atan2(|twist vector|, twist.w) at one scale: the old line paired the RAW projection
+           with the NORMALIZED scalar, a ratio off by |twist|. Sign from the final twist vector. */
+        float tvm = sqrtf(twist[0] * twist[0] + twist[1] * twist[1] + twist[2] * twist[2]);
+        float deg = 2.0f * atan2f(tvm, twist[3]) * (180.0f / PI);
+        float sgn = twist[0] * ax[0] + twist[1] * ax[1] + twist[2] * ax[2];
+        *twist_deg = sgn < 0.0f ? -deg : deg;
     }
 }
 

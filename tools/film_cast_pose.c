@@ -282,6 +282,48 @@ void cast_apply_pose(FilmCast *c)
         if (use_dqs) skin_dqs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
         else         skin_lbs(c->pos, c->W, c->slots, c->sk.n, c->mats, out);
     }
+    /* PER-JOINT DQS HYBRID (WU_SKIN_DQS_JOINTS=hip,shoulder,...): production patch problem joints
+       per-joint instead of blanket-switching (LBS default, DQS where the candy wrap shows). Both
+       blends run and each vertex lerps toward DQS by the share of its weight held by the named
+       joints — Maya's per-vertex blend between the two methods. Off unless the env names joints.
+       Joint names are re-mapped per cast: indices differ between skeletons, only the names cache. */
+    {
+        static char jnames[32][64]; static int njn = -1;
+        if (njn < 0) {
+            njn = 0;
+            const char *hl = getenv("WU_SKIN_DQS_JOINTS");
+            if (hl && hl[0]) {
+                char tmp[512]; snprintf(tmp, sizeof tmp, "%s", hl);
+                for (char *tok = strtok(tmp, ","); tok && njn < 32; tok = strtok(NULL, ",")) {
+                    while (*tok == ' ') tok++;
+                    char *e2 = tok + strlen(tok); while (e2 > tok && e2[-1] == ' ') *--e2 = 0;
+                    snprintf(jnames[njn], sizeof jnames[0], "%s", tok); njn++;
+                }
+            }
+        }
+        if (njn > 0) {
+            int jidx[32]; int nj = 0;
+            for (int q = 0; q < njn && nj < 32; ++q)
+                for (int i = 0; i < c->sk.n && nj < 32; ++i)
+                    if (!strcmp(c->sk.name[i], jnames[q])) { jidx[nj++] = i; break; }
+            if (nj > 0) {
+                float *dqb = (float *)malloc((size_t)c->slots * CASTP_CH * sizeof(float));
+                if (dqb) {
+                    skin_dqs(c->pos, c->W, c->slots, c->sk.n, c->mats, dqb);
+                    for (int s2 = 0; s2 < c->slots; ++s2) {
+                        float t = 0.0f;
+                        for (int q = 0; q < nj; ++q) t += c->W[(size_t)s2 * c->sk.n + jidx[q]];
+                        if (t > 1.0f) t = 1.0f;
+                        if (t <= 0.0f) continue;
+                        float *v = &out[s2 * CASTP_CH];
+                        float *d = &dqb[s2 * CASTP_CH];
+                        for (int k2 = 0; k2 < CASTP_CH; ++k2) v[k2] = v[k2] * (1.0f - t) + d[k2] * t;
+                    }
+                    free(dqb);
+                }
+            }
+        }
+    }
     /* SQUASH & STRETCH (secondary motion): volume-preserving post-skin scale
        about the ground pivot at the cast origin — y by sy, x/z by sxz, with
        sy*sxz*sxz == 1 from wu_cartoon's squash_stretch. The pivot is where

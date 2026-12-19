@@ -102,14 +102,41 @@ static void build_face(Mesh *m, V3 o, float u, float hcy, int with_mouth, const 
        each, offset as a whole; one mouth, offset and resized as a whole. Sad drops the brows at the outer end by
        lowering the whole brow and lengthening the face; angry raises them into a flat line; worried splits the
        difference. */
-    float brow_dy = mood == 1 ? 0.17f : mood == 2 ? -0.10f : mood == 3 ? 0.08f : 0.0f;
-    /* LIGHTER BROW. There is no rake in this code - a brow is a flat axis-aligned box - so the "angry" read on both men
-       came from WEIGHT: a heavy black bar parked 0.28 of the half-height above a large pale sclera is what the eye calls a
-       lowered brow. 0.031 at the default instead of 0.038 loses a fifth of the bar without touching the mood system. */
-    float brow_h  = mood == 2 ? 0.026f : 0.031f;
-    float mouth_dy = mood == 1 ? -0.16f : mood == 3 ? -0.09f : mood == 2 ? 0.06f : 0.0f;
-    float mouth_w = mood == 1 ? 0.22f : mood == 2 ? 0.26f : 0.24f;
-    float mouth_h = mood == 1 ? 0.030f : mood == 2 ? 0.022f : 0.026f;
+    /* EXPRESSION LIBRARY, twenty slots (FACES.md: six states exist, a sheet needs twenty). Rows 0-3 keep the
+       blessed moods byte-for-byte; 4-19 are the researched cue directions (bardotbrush expressions table,
+       emotut.pdf emotion atlas): happy grins wide, surprised opens small and high, sleepy droops, smug curls one
+       corner (one box: whole-mouth lean), scared lifts brows and opens, disgusted scrunches, bored sags. The
+       feature axes this builder has are brow offset/thickness and mouth offset/size, so each row moves those in
+       the cue's direction; eyes/lashes stay put until the eye builder grows squint and pupil-tangent controls. */
+    static const struct { float brow_dy, brow_h, mouth_dy, mouth_w, mouth_h; } moods20[20] = {
+        { 0.000f, 0.031f,  0.000f, 0.240f, 0.026f },  /* 0 neutral */
+        { 0.170f, 0.031f, -0.160f, 0.220f, 0.030f },  /* 1 sad      (blessed) */
+        { -0.100f, 0.026f, 0.060f, 0.260f, 0.022f },  /* 2 angry    (blessed) */
+        { 0.080f, 0.031f, -0.090f, 0.240f, 0.026f },  /* 3 worried  (blessed) */
+        { 0.000f, 0.031f,  0.020f, 0.280f, 0.024f },  /* 4 happy: wide grin, thin lips */
+        { 0.120f, 0.031f, -0.140f, 0.220f, 0.022f },  /* 5 surprised: brows up, small high mouth */
+        { -0.050f, 0.031f,  0.010f, 0.230f, 0.018f },  /* 6 sleepy: brow sags, mouth slack */
+        { 0.030f, 0.028f,  0.080f, 0.250f, 0.020f },  /* 7 smug: one-side lean, thin curl */
+        { 0.150f, 0.031f, -0.100f, 0.240f, 0.030f },  /* 8 scared: brows up, mouth open */
+        { -0.080f, 0.026f, -0.060f, 0.230f, 0.016f },  /* 9 disgusted: scrunch, thin tight mouth */
+        { -0.060f, 0.031f, -0.020f, 0.240f, 0.014f },  /* 10 bored: sag, slack thin mouth */
+        { 0.100f, 0.031f,  0.040f, 0.260f, 0.028f },  /* 11 grumpy: brow up-outer, mouth set */
+        { 0.000f, 0.031f, -0.040f, 0.240f, 0.024f },  /* 12 so-so: hint of not-well */
+        { 0.040f, 0.031f,  0.030f, 0.250f, 0.022f },  /* 13 proud: chin up set mouth */
+        { 0.140f, 0.028f, -0.150f, 0.220f, 0.016f },  /* 14 depressed: heavy brow, dropped mouth */
+        { -0.020f, 0.031f,  0.000f, 0.240f, 0.024f },  /* 15 thoughtful: neutral still */
+        { -0.040f, 0.031f, -0.030f, 0.235f, 0.020f },  /* 16 daydreaming: soft sag */
+        { -0.070f, 0.026f,  0.050f, 0.245f, 0.018f },  /* 17 annoyed: furrow, tight */
+        { 0.020f, 0.031f,  0.060f, 0.270f, 0.030f },  /* 18 excited: brow up, wide open grin */
+        { 0.130f, 0.028f, -0.170f, 0.215f, 0.012f },  /* 19 crying: brow wrecked, mouth small tight */
+    };
+    int mi = mood;
+    if (mi < 0 || mi > 19) mi = 0;
+    float brow_dy = moods20[mi].brow_dy;
+    float brow_h  = moods20[mi].brow_h;
+    float mouth_dy = moods20[mi].mouth_dy;
+    float mouth_w = moods20[mi].mouth_w;
+    float mouth_h = moods20[mi].mouth_h;
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float ex = o.x + (float)s2 * 0.36f * hw;
         float ey = cy + 0.18f * hh;   /* USER: "face is low". Eyes were at 0.08 of the head's half-height -- 54% up the skull --
