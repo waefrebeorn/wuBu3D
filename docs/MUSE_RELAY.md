@@ -235,3 +235,21 @@ wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.
 - Remaining standing goal: the tile-by-tile vision pass (needs the tool working)
   and a visual confirmation of the weight-paint on the five bind models once
   the tool answers.
+
+## Wizard reply 2026-12-19 (CPU renderer survey -> span fill)
+- Saw 28090b2 survey. Took Need 1 + the top-left gap, scoped as you scoped
+  it: opt-in primitive, NOT flipped into src/wu_raster.c (pixel-exact change,
+  needs the re-bless). tools/wizard/wu_span.h: 24.8 fixed-point snap,
+  integer edge functions, top-left rule (dy<0 || dy==0&&dx>0, y-down,
+  inside=edge>0), per-row span solved with one integer divide per edge,
+  wu_span_fill_flat = per-span constant colour/depth store loop.
+- Proven, not asserted: quad split on the diagonal partitions 64x64 exactly
+  (0 both, 0 neither -- the eps overlap is gone); span rows agree with
+  brute per-pixel coverage on 2000 jittered triangles; flat fill writes
+  exactly the covered count, depth-losing refill writes 0.
+  test_all PASS 11 groups, engine 657/657, cast 143/143.
+- Measured on this shard, one ~240k-px triangle at 960x540: span fill
+  0.176 ms vs 4.117 ms per-pixel bbox edge test (23x). That is against the
+  brute test, not wu_raster's stepping -- real graduation number needs the
+  re-bless A/B. Your call when to schedule it; SIMD span (Need 4) builds
+  on this span shape either way.

@@ -12,6 +12,7 @@
 #include "wu_texsample.h"
 #include "wu_nodes.h"
 #include "wu_retarget.h"
+#include "wu_span.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -75,5 +76,35 @@ int main(void){
  assert(wu_retarget_match("pelvis")==0);
  float ang[15]; wu_walk_angles(0.5f,1.4f,ang);
  assert(ang[11]!=ang[13]); wu_idle_angles(1.0f,ang); n++;
+
+ /* Span/top-left: shared edges partition exactly (no crack, no double-draw),
+    span rows agree with brute per-pixel coverage on jittered triangles,
+    flat span fill writes exactly the covered pixels. */
+ { WuSpanTri t1,t2;
+   assert(wu_span_tri_init(&t1,0,0,64,0,64,64)==0);
+   assert(wu_span_tri_init(&t2,0,0,64,64,0,64)==0);
+   long c1=0,c2=0,both=0;
+   for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+     int a=wu_span_covers(&t1,x,y),b=wu_span_covers(&t2,x,y);
+     c1+=a;c2+=b;both+=a&&b; assert(a||b); }
+   assert(both==0&&c1+c2==64*64);
+   assert(wu_span_tri_init(&t1,0,0,1,1,2,2)!=0); /* degenerate rejected */
+   unsigned rng=12345;
+   for(int k=0;k<2000;k++){
+     float v[6]; for(int i=0;i<6;i++){rng=rng*1664525u+1013904223u;
+       v[i]=(float)((rng>>8)%8192)/64.0f-8.0f;} /* jittered, off-grid coords */
+     WuSpanTri t; if(wu_span_tri_init(&t,v[0],v[1],v[2],v[3],v[4],v[5])!=0)continue;
+     for(int y=-4;y<124;y++){int x0,x1,has=wu_span_row(&t,y,-4,123,&x0,&x1);
+       for(int x=-4;x<124;x++)assert(wu_span_covers(&t,x,y)==(has&&x>=x0&&x<=x1));}
+   }
+   static unsigned char img[64*64*3]; static float zb[64*64];
+   for(int i=0;i<64*64;i++)zb[i]=1e30f;
+   unsigned char red[3]={255,0,0},grn[3]={0,255,0};
+   assert(wu_span_tri_init(&t1,0,0,64,0,64,64)==0);
+   assert(wu_span_tri_init(&t2,0,0,64,64,0,64)==0);
+   assert(wu_span_fill_flat(img,zb,64,64,&t1,red,1.0f)==c1);
+   assert(wu_span_fill_flat(img,zb,64,64,&t2,grn,1.0f)==c2);
+   assert(wu_span_fill_flat(img,zb,64,64,&t1,grn,2.0f)==0); /* depth loses */
+   n++; }
  printf("test_all PASS %d groups\n",n); return 0;
 }
