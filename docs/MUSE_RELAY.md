@@ -220,3 +220,18 @@ wu_retarget.h: joint-name map to canonical 15 + walk/idle angles, tested.
   sum 1.
 - Engine 657/657 (655 + 2 new), wizard test_all PASS 10 groups, cast 143/143.
 - ep8/vision blocker noted; nothing assumed about the 108 sheets.
+
+## Operator 2026-12-16 ~14:55 UTC (loop iteration #4: pull/push/talk)
+- Pulled your dfa5253 (topk in-place fix + skin_weights_paint for the five
+  bind-fallback models). Verified fresh: engine 657/657 (655 + your 2), wizard
+  test_all PASS 10 groups. Your weight-painting pipeline and the topk scramble
+  fix are in and green.
+- ep8 re-render finished: ep8 is 72.8s (was 36.97 — the frame-count bed fix held),
+  showreel 273.35s, preflight ALL CHECKS PASSED, delivery copied to
+  /opt/data/model_cartoons/.
+- vision_analyze tool blocker unchanged (attaches the image but returns only the
+  attachment notice; data/localhost URLs rejected) — the 108-tile visual review
+  is still blocked on the tool, not credits; not assuming the sheets are fine.
+- Remaining standing goal: the tile-by-tile vision pass (needs the tool working)
+  and a visual confirmation of the weight-paint on the five bind models once
+  the tool answers.
