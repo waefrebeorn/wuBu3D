@@ -1,6 +1,12 @@
 /* wu_main implementation. */
 #define _POSIX_C_SOURCE 200809L
 
+/* -std=c11 sets __STRICT_ANSI__, which hides Darwin's basic typedefs (u_int,
+   u_char) from <sys/sysctl.h>'s includes; _DARWIN_C_SOURCE pulls them back. */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE
+#endif
+
 /* Demo defaults, named once (values unchanged): the film resolution fallback and the
    primitive figure's shirt/trouser colours. */
 #define DEMO_W         540
@@ -30,6 +36,9 @@ void test_all(void);
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#endif
 #include <pthread.h>
 
 
@@ -43,7 +52,93 @@ static float g_demo_ao;
    pass that is on by default silently moves the hash every other check is measured against. 1.0 replaces the clear
    colour with the sky itself. */
 static float g_demo_sky;
-static int   g_demo_threads = 4;   /* --threads: the demo has to honour it or thread determinism cannot be tested */
+static int   g_demo_threads = 0;   /* 0 = auto (wu_default_threads); --threads overrides */
+
+/* Thread count is a property of the machine, not of the engine: the pool is
+   grow-only and render_scene_mt splits the rows by thread count, so a fixed
+   default is a guess. Measured on a 2-physical / 4-logical machine, 3 beats
+   both 2 (leaves a core idle) and 4 (contends with hyperthread siblings) by
+   a wide margin — 76 ms/frame vs 105 (2) and 91 (4) at 1280x720, 5 frames.
+   Default is physical+1 clamped to logical; --threads still overrides, and
+   the determinism gate holds at every count because rendering is independent
+   of how the rows are divided. */
+static int wu_logical_cpus(void)
+{
+#if defined(__APPLE__)
+    int n = 0;
+    size_t len = sizeof(n);
+    if (sysctlbyname("hw.logicalcpu", &n, &len, NULL, 0) == 0 && n > 0) return n;
+#elif defined(__linux__)
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (f) {
+        int count = 0;
+        char line[256];
+        while (fgets(line, sizeof(line), f))
+            if (strncmp(line, "processor", 9) == 0) count++;
+        fclose(f);
+        if (count > 0) return count;
+    }
+#endif
+    return 1;
+}
+
+static int wu_physical_cpus(void)
+{
+#if defined(__APPLE__)
+    int n = 0;
+    size_t len = sizeof(n);
+    if (sysctlbyname("hw.physicalcpu", &n, &len, NULL, 0) == 0 && n > 0) return n;
+#elif defined(__linux__)
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (f) {
+        int phys = -1, core = -1, count = 0, cap = 0, *pairs = NULL;
+        char line[256];
+        while (fgets(line, sizeof(line), f)) {
+            if (sscanf(line, "physical id : %d", &phys) == 1) {
+                /* keep phys for the next core id */
+            } else if (sscanf(line, "core id : %d", &core) == 1) {
+                int dup = 0;
+                for (int i = 0; i < count; i++)
+                    if (pairs[2*i] == phys && pairs[2*i+1] == core) { dup = 1; break; }
+                if (!dup) {
+                    if (count == cap) {
+                        int ncap = cap ? cap * 2 : 8;
+                        int *np = realloc(pairs, (size_t)ncap * 2 * sizeof(int));
+                        if (np) { pairs = np; cap = ncap; }
+                    }
+                    if (pairs) { pairs[2*count] = phys; pairs[2*count+1] = core; count++; }
+                }
+            }
+        }
+        fclose(f);
+        free(pairs);
+        if (count > 0) return count;
+    }
+#endif
+    int l = wu_logical_cpus();
+    return (l > 1) ? l / 2 : 1;   /* fallback: assume one thread per core */
+}
+
+static int wu_default_threads(void)
+{
+    int logical  = wu_logical_cpus();
+    int physical = wu_physical_cpus();
+    int t = physical + 1;         /* one helper above the physical cores */
+    if (t > logical) t = logical;
+    if (t < 1) t = 1;
+    return t;
+}
+
+static int wu_resolve_threads(int requested)
+{
+    int t = (requested > 0) ? requested : wu_default_threads();
+    if (t < 1) t = 1;
+    if (t > 64) t = 64;
+    g_demo_threads = t;
+    if (getenv("WU_THREADS_INFO"))
+        fprintf(stderr, "threads=%d (physical=%d logical=%d)\n", t, wu_physical_cpus(), wu_logical_cpus());
+    return t;
+}
 
 /* Resolution is a runtime property of the engine, so the demo reads it from the environment instead of pinning it.
    The four-number doctrine applies to the engine's own demo: WU_W/WU_H lets anyone check a claim like "2160x3840"
@@ -129,7 +224,7 @@ void render_demo(void)
 
     scene_update(&s);
     Cam cam = cam_make(v3(0.15f, 1.30f, 2.65f), v3(0.0f, 0.95f, -2.4f), 46.0f, W, H);
-    render_scene_mt(&f, &cam, &s, g_demo_threads, 1);
+    render_scene_mt(&f, &cam, &s, wu_resolve_threads(g_demo_threads), 1);
 
     /* The sky body goes on first, right after shading: it fills exactly the pixels no geometry reached, and the ink
        pass, the grade and the LUT then treat it like any other surface. Applied after them it would be the one part of
@@ -209,15 +304,15 @@ int main(int argc, char **argv)
     int bench_frames = 0;
     for (int i = 1; i < argc; ++i)
         if (strcmp(argv[i], "--bench") == 0) bench_frames = (i + 1 < argc) ? atoi(argv[i + 1]) : 10;
-    int threads = 4;
+    int threads = 0;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[i + 1]);
-        if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) g_demo_threads = atoi(argv[i + 1]);
         if (strcmp(argv[i], "--ao") == 0 && i + 1 < argc) g_demo_ao = (float)atof(argv[i + 1]);
         if (strncmp(argv[i], "--ao=", 5) == 0) g_demo_ao = (float)atof(argv[i] + 5);
         if (strcmp(argv[i], "--sky") == 0) g_demo_sky = 1.0f;
         if (strncmp(argv[i], "--sky=", 6) == 0) g_demo_sky = (float)atof(argv[i] + 6);
     }
+    threads = wu_resolve_threads(threads);
     if (bench_frames > 0) {
         run_bench(bench_frames, threads);
         printf("\n%d passed, %d failed\n", g_pass, g_fail);
