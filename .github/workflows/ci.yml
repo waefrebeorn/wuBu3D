@@ -1,0 +1,124 @@
+name: ci
+
+# The gate suite was one 46m50s serial run (docs/GAPS.md) and the repo had no CI to run it.
+# Splitting the same 66 targets across 6 jobs means the wall clock is the slowest single gate
+# instead of their sum. The static job also runs the 657-check unit suite.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CC: gcc
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - name: Fetch pinned runtimes
+        run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Build engine + tests
+        run: make -j4 wu3d
+      - name: Unit suite
+        run: ./wu3d
+      - name: Static gates
+        run: |
+          make -j4 tmpwu pedantic headers size_gate capfit_gate test_census dead_modules \
+            alloc_check include_check opaque_check host_gate abi_gate script_gate dupscan encode_spec_gate
+
+  gates-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Gates (visibility / staging)
+        run: make -j2 vis_gate subject_gate pose_gate overlap_gate
+
+  gates-b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Gates (framing / determinism / stage)
+        run: make -j2 framing_gate det_gate stage_gate dof_gate
+
+  gates-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Gates (renderer flags / sets / lua)
+        run: make -j2 flags_gate lua_gate film_sky_gate wet_gate street_gate split_gate titles_gate gait_gate
+
+  gates-d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Gates (regression / motion / HUD)
+        run: make -j2 regress audio_regress flicker_gate workprint_gate hud_gate crowd_gate blocking_gate keyboard_gate hardcode_gate parody_gate
+
+  gates-e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache fetched runtimes
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: thirdparty-${{ runner.os }}-${{ hashFiles('scripts/fetch_wua.sh', 'scripts/fetch_wet.sh') }}
+      - run: |
+          sh scripts/fetch_wua.sh third_party
+          sh scripts/fetch_wet.sh third_party
+      - name: Gates (props / effects)
+        run: make -j2 grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate cloth_gate duck_gate halo_gate petrify_gate planar_gate brick_gate shrink_gate neck_gate disguise_gate footprint_gate rust_gate whistle_gate flame_gate dup_gate tet_gate tet_film_gate tet_fracture_gate tet_scale_gate
