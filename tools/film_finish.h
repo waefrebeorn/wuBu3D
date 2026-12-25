@@ -50,4 +50,8 @@ typedef struct {
 /* Finishes `f` in place. Returns the number of dust pixels splatted (0 when there is no dust). */
 int film_finish_frame(Frame *f, const FilmFinishReq *r);
 
+/* SSAA box downscale: mean of each SS x SS block of src (src_stride wide) into dst's W x H.
+   Split out of toon_stage.c by the size gate; four samples per output pixel at SS=2, no kernel. */
+void film_ssaa_box(Frame *dst, const Frame *src, int W, int H, int SS, int src_stride);
+
 #endif
