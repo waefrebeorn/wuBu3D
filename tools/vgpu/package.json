@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "description": "Optional vgpu agent-graphics tooling for wuBu3D",
   "scripts": {
     "smoke": "node render-gradient.mjs"
@@ -10,5 +13,8 @@
   "dependencies": {
     "@vgpu/wgsl": "^0.7.1",
     "vgpu": "^0.7.1"
+  },
+  "overrides": {
+    "@modelcontextprotocol/server": "^2.3.0"
   }
 }

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { prepareShader } from "@vgpu/wgsl/prepare";
 import { effect, init, target } from "vgpu/node";
 
 const width = 160;
 const height = 90;
-const outputPath = process.argv[2] ?? "/opt/data/cache/scratch/vgpu_smoke.png";
+const outputPath =
+  process.argv[2] ??
+  fileURLToPath(new URL("./.vgpu-out/smoke.png", import.meta.url));
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -76,6 +80,8 @@ try {
     `Expected blue to be about 128, got ${blue}`,
   );
 
+  const outputDir = dirname(outputPath);
+  mkdirSync(outputDir, { recursive: true });
   writeFileSync(outputPath, encodePng(pixels, width, height));
   console.log(`PASS: blue=${blue} (±1 of 128); wrote ${outputPath}`);
 } catch (error) {
