@@ -108,3 +108,21 @@ int film_finish_frame(Frame *f, const FilmFinishReq *r)
     }
     return dust_px;
 }
+
+void film_ssaa_box(Frame *dst, const Frame *src, int W, int H, int SS, int src_stride)
+{
+    if (!dst || !src || SS <= 1) return;
+    for (int y = 0; y < H; ++y)
+        for (int px = 0; px < W; ++px) {
+            int acc[3] = { 0, 0, 0 };
+            for (int sy = 0; sy < SS; ++sy)
+                for (int sx = 0; sx < SS; ++sx) {
+                    const uint8_t *q = src->rgb + ((size_t)(y * SS + sy) * (size_t)src_stride + (size_t)(px * SS + sx)) * 3;
+                    acc[0] += q[0]; acc[1] += q[1]; acc[2] += q[2];
+                }
+            uint8_t *o = dst->rgb + ((size_t)y * (size_t)W + (size_t)px) * 3;
+            o[0] = (uint8_t)(acc[0] / (SS * SS));
+            o[1] = (uint8_t)(acc[1] / (SS * SS));
+            o[2] = (uint8_t)(acc[2] / (SS * SS));
+        }
+}
