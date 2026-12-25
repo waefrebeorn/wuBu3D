@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <assert.h>
 #include <string.h>
 #include "wu_obj.h"
@@ -67,6 +68,67 @@ int main(void){
  WuPng tex={2,2,3,px}; float rgb[3];
  wu_tex_nearest(&tex,0.1f,0.9f,rgb); assert(rgb[0]==1&&rgb[1]==0);
  wu_tex_bilinear(&tex,0.5f,0.5f,rgb); assert(rgb[0]>0.4f&&rgb[0]<0.6f); n++;
+ /* MTL map_Kd bridge: OBJ vt + map_Kd (options, backslash path) -> PNG
+    decode (Sub/Up unfilter) -> tri colour. PNG written by hand: stored
+    zlib block, bitwise CRC32, so the decoder is tested end to end. */
+ { assert(system("mkdir -p /tmp/wiz_tex/sub")==0);
+   static const unsigned char raw[14]={1,255,0,0,1,255,0, 2,1,0,255,255,0,255};
+   /* rows: [red green]/[blue white], filter Sub then Up */
+   unsigned char z[64]; int zn=0; z[zn++]=0x78; z[zn++]=0x01; z[zn++]=0x01;
+   z[zn++]=14; z[zn++]=0; z[zn++]=(unsigned char)~14; z[zn++]=0xff;
+   memcpy(z+zn,raw,14); zn+=14;
+   unsigned a1=1,a2=0; for(int i=0;i<14;i++){a1=(a1+raw[i])%65521;a2=(a2+a1)%65521;}
+   unsigned ad=(a2<<16)|a1;
+   z[zn++]=(unsigned char)(ad>>24); z[zn++]=(unsigned char)(ad>>16);
+   z[zn++]=(unsigned char)(ad>>8); z[zn++]=(unsigned char)ad;
+   FILE*pf=fopen("/tmp/wiz_tex/sub/tex.png","wb"); assert(pf);
+   static const unsigned char sig[8]={137,80,78,71,13,10,26,10};
+   fwrite(sig,1,8,pf);
+   struct Chunk{const char*type;const unsigned char*data;int len;} chunks[3];
+   static const unsigned char ihdr[13]={0,0,0,2,0,0,0,2,8,2,0,0,0};
+   chunks[0]=(struct Chunk){"IHDR",ihdr,13};
+   chunks[1]=(struct Chunk){"IDAT",z,zn};
+   chunks[2]=(struct Chunk){"IEND",z,0};
+   for(int ci=0;ci<3;ci++){
+     unsigned len=(unsigned)chunks[ci].len;
+     unsigned char hdr[4]={(unsigned char)(len>>24),(unsigned char)(len>>16),
+                           (unsigned char)(len>>8),(unsigned char)len};
+     fwrite(hdr,1,4,pf); fwrite(chunks[ci].type,1,4,pf);
+     if(len)fwrite(chunks[ci].data,1,len,pf);
+     unsigned crc=0xffffffffu;
+     for(int pass=0;pass<2;pass++){
+       const unsigned char*d=pass?(const unsigned char*)chunks[ci].data
+                                  :(const unsigned char*)chunks[ci].type;
+       int m=pass?chunks[ci].len:4;
+       for(int i=0;i<m;i++){crc^=d[i];
+         for(int b=0;b<8;b++)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u)));}}
+     crc^=0xffffffffu;
+     unsigned char cb[4]={(unsigned char)(crc>>24),(unsigned char)(crc>>16),
+                          (unsigned char)(crc>>8),(unsigned char)crc};
+     fwrite(cb,1,4,pf); }
+   fclose(pf);
+   FILE*mf=fopen("/tmp/wiz_tex/m.mtl","w");
+   fprintf(mf,"newmtl skin\nKd 1 0.5 1\nmap_Kd -s 1 1 1 sub\\tex.png\n"
+              "newmtl plain\nKd 0.2 0.4 0.6\n"); fclose(mf);
+   FILE*of=fopen("/tmp/wiz_tex/m.obj","w");
+   fprintf(of,"mtllib m.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+              "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n"
+              "usemtl skin\nf 1/1 2/2 3/3\n"
+              "usemtl plain\nf -4/-4 -2/-2 -1/-1\n"); fclose(of);
+   WuObj o; assert(wu_obj_load("/tmp/wiz_tex/m.obj",&o)==0);
+   assert(o.ntexs==1&&strstr(o.texs[0],"sub/tex.png"));
+   assert(o.tris[0].tex==0&&o.tris[0].uv[2][0]==1&&o.tris[0].uv[2][1]==1);
+   assert(o.tris[1].tex==-1&&o.tris[1].v[0]==0&&o.tris[1].v[1]==2&&o.tris[1].v[2]==3);
+   WuPng loaded[1]; assert(wu_obj_load_textures(&o,loaded)==1);
+   assert(loaded[0].w==2&&loaded[0].h==2&&loaded[0].channels==3);
+   assert(loaded[0].px[0]==255&&loaded[0].px[1]==0&&loaded[0].px[2]==0);
+   assert(loaded[0].px[9]==255&&loaded[0].px[10]==255&&loaded[0].px[11]==255);
+   float bary[3]={0,0,1}; /* uv (1,1): bilinear wraps, mean of 4 texels */
+   wu_tri_rgb(loaded,&o.tris[0],bary,rgb);
+   assert(rgb[0]>0.49f&&rgb[0]<0.51f&&rgb[1]>0.24f&&rgb[1]<0.26f);
+   wu_tri_rgb(loaded,&o.tris[1],bary,rgb); /* no map: flat Kd */
+   assert(rgb[0]==0.2f&&rgb[1]==0.4f&&rgb[2]==0.6f);
+   free(loaded[0].px); wu_obj_free(&o); n++; }
  WuGraph g={0}; int a=wu_graph_add(&g,WU_NODE_CONST,2,-1,-1);
  int b=wu_graph_add(&g,WU_NODE_CONST,3,-1,-1);
  int m=wu_graph_add(&g,WU_NODE_MUL,0,a,b);

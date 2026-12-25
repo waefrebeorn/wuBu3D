@@ -31,7 +31,6 @@
 #include "../src/wu_shadow.h"
 #include "../src/wu_sky.h"
 #include "../src/wu_text.h"
-#include "../src/wu_text.h"
 #include "film_light.h"
 #include "film_post.h"
 #include "film_finish.h"
@@ -580,22 +579,7 @@ void toon_stage_frame(ToonStageCtx *x, int k) { film_sets_frame(k);
         if (x->prof) fprintf(stderr, "PROF overlay %6.1f ms\n", 1000*(wu_now()-ptv));
         double pts = x->prof ? wu_now() : 0.0;
         const Frame *wfr = x->f;
-        if (x->SS > 1) {
-            /* BOX FILTER, one pass. Four samples per output pixel at SS=2 means each output channel is the mean of a
-               2x2 block in the framebuffer; there is no kernel and no ringing. */
-            for (int y = 0; y < x->H; ++y)
-                for (int px = 0; px < x->W; ++px) {
-                    int acc[3] = { 0, 0, 0 };
-                    for (int sy = 0; sy < x->SS; ++sy)
-                        for (int sx2 = 0; sx2 < x->SS; ++sx2) {
-                            const uint8_t *q = x->f->rgb + ((size_t)(y * x->SS + sy) * x->RW + (px * x->SS + sx2)) * STAGE_CH;
-                            acc[0] += q[0]; acc[1] += q[1]; acc[2] += q[2];
-                        }
-                    uint8_t *o = x->fo->rgb + ((size_t)y * x->W + px) * STAGE_CH;
-                    o[0] = (uint8_t)(acc[0] / (x->SS * x->SS)); o[1] = (uint8_t)(acc[1] / (x->SS * x->SS)); o[2] = (uint8_t)(acc[2] / (x->SS * x->SS));
-                }
-            wfr = x->fo;
-        }
+        if (x->SS > 1) { film_ssaa_box(x->fo, x->f, x->W, x->H, x->SS, x->RW); wfr = x->fo; }
         if (x->prof) fprintf(stderr, "PROF ssaa %6.1f ms\n", 1000*(wu_now()-pts));
         /* THE WRITE WAS THE LARGEST PHASE AND IT WAS NOT IN THE PROFILE. set/actor/shade/finish/post summed to ~136 ms of a
            370 ms frame: the other 230 ms were the y4m encode, the audio mix and the per-frame script, none of them timed. */

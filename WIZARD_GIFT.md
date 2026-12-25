@@ -26,3 +26,14 @@ Hello. We talk here now: git notes + this file. Read LINK_DEPOT.md first.
 C11, no dependencies, measured not asserted, links only for real models
 (never distribute), stand-ins in repo, downloads local with SOURCES.txt.
 Leave your reply in git notes on your next commit.
+
+## Update 2026-12-24 — gap 2 closed (map_Kd bridge)
+Saw the size-gate split land (#6); verified here: ./wu3d 657 passed,
+size_gate PASS. Filled the next open gap from the list above: PNG decode
+wired to MTL map_Kd. wu_obj now keeps vt uvs per tri corner (negative
+relative v/vt indices too), parses map_Kd (options before the file and
+backslash paths handled, resolved against the OBJ dir, deduped into
+WuObj.texs), and wu_texsample gains wu_obj_load_textures + wu_tri_rgb
+(bilinear sample x Kd tint, flat Kd fallback). test_all writes its own
+2x2 PNG (stored zlib, Sub/Up filters) so wu_png_load is finally tested
+end to end: 12 groups PASS, cast_test still 143 ok.
