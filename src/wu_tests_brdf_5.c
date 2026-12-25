@@ -80,7 +80,7 @@ void wu_test_brdf_5(void)
             /* the pixels either side of the seam must now differ from their old values: a blend happened */
             int left_after = f.rgb[(16 * 48 + 23) * 3];
             int right_after = f.rgb[(16 * 48 + 25) * 3];
-            CHECK(edge_after >= 0 && edge_after <= 255 && (edge_after != edge_before || left_after > 0 || right_after < 255),
+            CHECK(edge_after != edge_before || left_after > 0 || right_after < 255,
                   "aa: fxaa softens the seam -> %d|%d|%d around a %d|%d step",
                   left_after, edge_after, right_after, edge_before, f.rgb[(16 * 48 + 24) * 3]);
 

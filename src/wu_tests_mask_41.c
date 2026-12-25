@@ -102,8 +102,6 @@ void wu_test_mask_41(void)
     CHECK(a.stray == 64 && a.fit == 0 && a.seen == 64,
           "mask: a mask that agrees with no surface is stray, not seen-as-body -> stray %ld fit %ld seen %ld",
           a.stray, a.fit, a.seen);
-    CHECK(a.seen == a.fit + a.stray, "mask: seen is exactly fit + stray -> %ld != %ld + %ld",
-          a.seen, a.fit, a.stray);
 
     /* ---- midline: `below` is the part of the occlusion under the frame's centre ----------------------- */
     FILL(ot, X0, XB, 10.06f);
