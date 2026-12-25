@@ -45,13 +45,14 @@ $(PICOBJ)/%.o: wua/%.c
 
 # PIC objects need the same generated header deps as the main build: without them a stale PIC object
 # compiled against an old struct layout links cleanly and crashes at runtime (abi_gate segfault, 2026-12-08).
--include $(PIC_OBJS:.o=.d) $(PIC_WUA_OBJS:.o=.d)
 
 # Wua ships prebuilt objects that were compiled without -fPIC, and a non-relocatable object cannot go into a shared
 # object (R_X86_64_PC32 against stdout). Same sources, recompiled PIC — six files, and the alternative was to drop
 # scripting out of the library to avoid a linker error, which is a worse library.
 PIC_WUA_SRC = $(wildcard $(WUA)/src/*.c)
 PIC_WUA_OBJS = $(patsubst $(WUA)/src/%.c,$(PICOBJ)/wua/%.o,$(PIC_WUA_SRC))
+
+-include $(PIC_OBJS:.o=.d) $(PIC_WUA_OBJS:.o=.d)
 # The hive budget is linked by Wua itself but is not in $(WUA)/src/*.o; the host and the shared
 # library both need it, and the library needs a PIC copy (the shipped Wua object is non-PIC).
 WUA_HIVE_O = $(WUA)/thirdparty/wubuhive/src/wb_budget.o
@@ -374,7 +375,7 @@ HOST_C_CORE = tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c t
 # the pre-split order (street files in their original sequence, sets last) with the extracted box/ground TUs at
 # the positions their code occupied inside film_street.c/film_street_city.c. Do not "tidy" it into HOST_C_CORE
 # order -- that changed a lamp pixel at why frame 950 and failed the gate honestly.
-STREET_AMALGAM_SRCS = tools/film_street_box.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_ground.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c
+STREET_AMALGAM_SRCS = tools/film_street_box.c tools/film_street.c tools/film_street_rail.c tools/film_street_city.c tools/film_street_ground.c tools/film_street_sky.c tools/film_street_crowd.c tools/film_street_props.c tools/film_street_dress.c tools/film_sets.c tools/film_sets_woods.c tools/film_classroom.c tools/film_levels.c
 HOST_TAIL = tools/film_light.c tools/film_post.c tools/film_finish.c tools/film_grade.c tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c tools/film_gait.c tools/film_framing.c tools/film_shadow.c tools/film_dog.c tools/film_monitor.c tools/film_keyboard.c
 HOST_TAIL_NOCAST = $(filter-out tools/film_cast.c tools/film_cast2.c tools/film_cast_body.c tools/film_cast_pose.c tools/film_cast_torso.c,$(HOST_TAIL))
 TOON_VIS_ETC = $(filter-out tools/toon.c tools/toon_actor.c tools/toon_ink.c tools/toon_hud.c tools/toon_titles.c tools/toon_sky.c,$(TOONSRC))
@@ -757,12 +758,15 @@ film4: $(OBJS)
 # field to ToonShot broke five films with "'ToonShot' has no member named 'crowd'" -- the renderer compiled against a stale
 # cache while the document carried the new key. A derived file without a dependency is a file that lies.
 bin/filmc: tools/filmc.c tools/filmc_emit.c tools/filmc_json.c tools/filmc_words.c tools/filmc_shots.c tools/filmc_envelope.c tools/filmc_types.h tools/filmc_priv.h
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/filmc tools/filmc.c tools/filmc_emit.c tools/filmc_json.c tools/filmc_words.c tools/filmc_shots.c tools/filmc_envelope.c -lm
 
 bin/script_check: tools/script_check.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/script_check tools/script_check.c -lm
 
 bin/usage_audit: tools/usage_audit.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/usage_audit tools/usage_audit.c
 
 bin/disk_guard: tools/disk_guard.c
@@ -770,9 +774,11 @@ bin/disk_guard: tools/disk_guard.c
 	$(CC) -O2 -std=c11 -o $@ $< -lm
 
 bin/dupcheck: tools/dupcheck.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/dupcheck tools/dupcheck.c
 
 bin/opaque_check: tools/opaque_check.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/opaque_check tools/opaque_check.c
 
 FILM_HDR = $(if $(FILM),tools/$(FILM)_script.h,)
@@ -1054,6 +1060,7 @@ dupscan: bin/dupscan
 	@bin/dupscan src
 
 bin/dupscan: tools/dupscan.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/dupscan tools/dupscan.c
 
 # hardcode_gate: the scanner's per-file counts may not change without a deliberate re-bless (see the script).
@@ -1062,6 +1069,7 @@ hardcode_gate: bin/hardcode_scan
 	@sh tools/hardcode_gate.sh
 
 bin/hardcode_scan: tools/hardcode_scan.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/hardcode_scan tools/hardcode_scan.c
 
 .PHONY: test_census
@@ -1069,6 +1077,7 @@ test_census: bin/test_census
 	@bin/test_census src
 
 bin/test_census: tools/test_census.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/test_census tools/test_census.c
 
 # flags_gate: every film flag must change the output, and the EXR export must not. Fails on a flag that parses and does
@@ -1212,7 +1221,7 @@ flame_gate: film2
 tmpwu:
 	@mkdir -p /tmp/wu
 .PHONY: tmpwu
-check: tmpwu pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate flicker_gate workprint_gate encode_spec_gate hud_gate crowd_gate blocking_gate keyboard_gate hardcode_gate parody_gate cloth_gate duck_gate halo_gate petrify_gate planar_gate brick_gate shrink_gate neck_gate disguise_gate footprint_gate rust_gate whistle_gate flame_gate dup_gate tet_gate tet_film_gate tet_fracture_gate
+check: tmpwu pedantic headers size_gate capfit_gate test_census dead_modules alloc_check include_check opaque_check host_gate abi_gate lua_gate film_sky_gate gait_gate det_gate street_gate split_gate titles_gate stage_gate dof_gate wet_gate flags_gate script_gate vis_gate subject_gate pose_gate overlap_gate framing_gate dupscan regress audio_regress bin/dupcheck grasp_gate dog_gate monitor_gate underwater_gate puff_gate classroom_gate gag_gate flicker_gate workprint_gate encode_spec_gate hud_gate crowd_gate blocking_gate keyboard_gate hardcode_gate parody_gate cloth_gate duck_gate halo_gate petrify_gate planar_gate brick_gate shrink_gate neck_gate disguise_gate footprint_gate rust_gate whistle_gate flame_gate dup_gate tet_gate tet_film_gate tet_fracture_gate
 # dupcheck's verdict has to reach make: `python3 tools/dupcheck.py | tail -2` ended in tail, and a pipe's exit status is
 # tail's, so a 1.00 duplicate printed FAIL and `make check` exited 0. Found when it flagged this item's own two
 # Fibonacci samplers in a clean clone whose log still said EXIT=0.
@@ -1291,9 +1300,11 @@ framingctl: film2
 
 # cutscan -- measure reference films without ffmpeg's scene filter, which is loud about being wrong only at INFO level.
 bin/hdrcheck: tools/hdrcheck.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/hdrcheck tools/hdrcheck.c -lm
 
 bin/scriptcheck: tools/scriptcheck.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/scriptcheck tools/scriptcheck.c -lm
 
 bin/pixcount: tools/pixcount.c
@@ -1309,13 +1320,16 @@ bin/chanmean: tools/chanmean.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 bin/imgdiff: tools/imgdiff.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/imgdiff tools/imgdiff.c -lm
 
 
 bin/alloccheck: tools/alloccheck.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/alloccheck tools/alloccheck.c
 
 bin/inccheck: tools/inccheck.c
+	@mkdir -p bin
 	$(CC) $(CFLAGS) -o bin/inccheck tools/inccheck.c
 
 cutscan: tools/cutscan.c

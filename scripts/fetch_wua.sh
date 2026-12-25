@@ -7,12 +7,20 @@ DEST=${1:-third_party}
 TOKEN=${GH_TOKEN:-}
 mkdir -p "$DEST"
 cd "$DEST"
+# PINNED. Unpinned main is not buildable on Linux as of 2026-12-16 (wb_lv_host.c includes <direct.h>)
+# and `make check` on a fresh clone failed at the WET link. A known-good commit is part of the build
+# contract; bump this only with a green `make check` on the new commit. Override with WUA_PIN=... .
+WUA_PIN=${WUA_PIN:-9fd2abad23a84e4fb91e4901e7484e7fe8dbd131}
 if [ ! -d Wua/src ]; then
     if [ -n "$TOKEN" ]; then
-        git clone -q --depth 1 "https://${TOKEN}@github.com/waefrebeorn/Wua.git" Wua
+        URL="https://${TOKEN}@github.com/waefrebeorn/Wua.git"
     else
-        git clone -q --depth 1 "https://github.com/waefrebeorn/Wua.git" Wua
+        URL="https://github.com/waefrebeorn/Wua.git"
     fi
+    git init -q Wua
+    git -C Wua remote add origin "$URL"
+    git -C Wua fetch -q --depth 1 origin "$WUA_PIN"
+    git -C Wua checkout -q FETCH_HEAD
 fi
 cd Wua
 # build every object: `make` also builds Wua's own test binaries, which is fine and proves the

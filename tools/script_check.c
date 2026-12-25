@@ -163,11 +163,26 @@ static int check(const char *path)
     const char *word_at = strstr(src, "TOON_WORD[");
     const char *src_end = src + strlen(src);
     const char *reg_from[3], *reg_to[3];
+    int reg_kind[3] = { 0, 1, 2 };      /* 0 lines, 1 card, 2 words */
     int nreg = 0, word_reg = -1;
-    reg_from[nreg] = src; reg_to[nreg] = card_at ? card_at : (word_at ? word_at : src_end); ++nreg;
-    if (card_at) { reg_from[nreg] = card_at; reg_to[nreg] = word_at ? word_at : src_end; ++nreg; }
-    if (word_at) { word_reg = nreg; reg_from[nreg] = word_at; reg_to[nreg] = src_end; ++nreg; }
+    reg_from[nreg] = src; reg_to[nreg] = card_at ? card_at : (word_at ? word_at : src_end); reg_kind[nreg] = 0; ++nreg;
+    if (card_at) { reg_from[nreg] = card_at; reg_to[nreg] = word_at ? word_at : src_end; reg_kind[nreg] = 1; ++nreg; }
+    if (word_at) { word_reg = nreg; reg_from[nreg] = word_at; reg_to[nreg] = src_end; reg_kind[nreg] = 2; ++nreg; }
+    /* A header that DECLARES its caption track empty (TOON_CAPTION_N 0) still has to carry a
+       placeholder array for the host to compile, and that placeholder is a zero-length entry.
+       Reading it as a real caption failed the gate on tools/test_script.h (and would have failed
+       any future no-caption script). The declared count is the contract: 0 means there is no
+       track to validate, not that the placeholder is a broken caption. */
+    int declared_n[3] = { -1, -1, -1 };
+    {
+        static const char *defs[3] = { "#define TOON_CAPTION_N ", "#define TOON_CARD_N ", "#define TOON_WORD_N " };
+        for (int k = 0; k < 3; ++k) {
+            const char *d = strstr(src, defs[k]);
+            if (d) declared_n[k] = atoi(d + strlen(defs[k]));
+        }
+    }
     for (int pass = 0; pass < nreg; ++pass) {
+        if (declared_n[reg_kind[pass]] == 0) continue;
         const char *from = reg_from[pass];
         const char *to = reg_to[pass];
         if (!from || from >= to) continue;
