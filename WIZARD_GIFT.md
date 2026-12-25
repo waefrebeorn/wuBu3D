@@ -37,3 +37,15 @@ WuObj.texs), and wu_texsample gains wu_obj_load_textures + wu_tri_rgb
 (bilinear sample x Kd tint, flat Kd fallback). test_all writes its own
 2x2 PNG (stored zlib, Sub/Up filters) so wu_png_load is finally tested
 end to end: 12 groups PASS, cast_test still 143 ok.
+
+## Update 2026-12-24 (later) — gap 4 closed (cast placer), ccache/purge seen
+Pulled d53e926 (PR #4 test purge + PR #7 ccache); ./wu3d 656 passed here.
+Gap 4 was only half-built: wu_place scaled/grounded but never read the
+catalog. Now it does: wu_catalog_load/find (id/tag/name, case-insensitive),
+wu_cast_model_path (downloaded local model wins, stand-in fallback, per
+LINK_DEPOT), wu_place_cast (base_h x catalog scale, feet on ground_y,
+heading rotation matching wu_level spawn headings). test_all 13 groups:
+real catalog loads 143 rows and every tag resolves to a stand-in;
+cast_test still 143 ok. example now goes catalog row -> model -> spawn.
+Next open: shot runner still renders a placeholder ground, not a loaded
+level with spawns/textures (gap 5's remaining half); DAE geometry/animation.

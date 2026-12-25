@@ -14,6 +14,7 @@
 #include "wu_nodes.h"
 #include "wu_retarget.h"
 #include "wu_span.h"
+#include "wu_place.h"
 int main(void){
  int n=0;
  WuWeights w={{0,1,99,2},{0.6f,0.005f,5.0f,-1.0f}};
@@ -168,5 +169,37 @@ int main(void){
    assert(wu_span_fill_flat(img,zb,64,64,&t2,grn,1.0f)==c2);
    assert(wu_span_fill_flat(img,zb,64,64,&t1,grn,2.0f)==0); /* depth loses */
    n++; }
+
+ /* Cast placer (gap 4): catalog row -> model -> placed at a spawn.
+    Real catalog: 143 rows, every tag resolves to a stand-in; a local
+    downloaded model wins over the stand-in; heading pi/2 faces +X,
+    feet land on ground_y, catalog scale multiplies base height. */
+ { WuCatalog cat; assert(wu_catalog_load("../../assets/cast_catalog.txt",&cat)==0);
+   assert(cat.n==143);
+   const WuCastRow *mario=wu_catalog_find(&cat,"Mario");
+   assert(mario&&wu_catalog_find(&cat,"c001")==mario&&wu_catalog_find(&cat,"MARIO")==mario);
+   assert(wu_catalog_find(&cat,"no_such_cast")==NULL);
+   char path[512];
+   for(int i=0;i<cat.n;i++)
+     assert(wu_cast_model_path(&cat.rows[i],NULL,"../../assets/cast_models",
+                               path,sizeof path)==0);
+   assert(system("mkdir -p /tmp/wiz_local && cp ../../assets/cast_models/mario.obj /tmp/wiz_local/")==0);
+   assert(wu_cast_model_path(mario,"/tmp/wiz_local","../../assets/cast_models",
+                             path,sizeof path)==1&&strstr(path,"/tmp/wiz_local/"));
+   assert(wu_cast_model_path(mario,"/tmp/wiz_empty","../../assets/cast_models",
+                             path,sizeof path)==0);
+   WuObj o; assert(wu_obj_load(path,&o)==0);
+   WuCastRow big=*mario; big.scale=2.0f;
+   WuPlacement pl=wu_place_cast(&o,&big,1.7f,3.0f,0.5f,-2.0f,1.5707963f);
+   WuV3 feet=wu_place_apply(pl,(WuV3){pl.cx,o.bmin[1],pl.cz});
+   assert(feet.x>2.99f&&feet.x<3.01f&&feet.y==0.5f&&feet.z>-2.01f&&feet.z<-1.99f);
+   WuV3 top=wu_place_apply(pl,(WuV3){pl.cx,o.bmax[1],pl.cz});
+   assert(top.y>3.89f&&top.y<3.91f); /* 0.5 + 1.7*2 catalog scale */
+   WuV3 fwd=wu_place_apply(pl,(WuV3){pl.cx,o.bmin[1],o.bmax[2]});
+   assert(fwd.x>3.0f&&fwd.z>-2.01f&&fwd.z<-1.99f); /* +Z front -> +X */
+   WuPlacement g=wu_place_ground(&o,1.7f,0,0); /* old API unchanged */
+   WuV3 gf=wu_place_apply(g,(WuV3){g.cx,o.bmin[1],g.cz});
+   assert(gf.x==0&&gf.y==0&&gf.z==0);
+   wu_obj_free(&o); wu_catalog_free(&cat); n++; }
  printf("test_all PASS %d groups\n",n); return 0;
 }
