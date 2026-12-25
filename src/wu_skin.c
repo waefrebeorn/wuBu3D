@@ -282,47 +282,6 @@ void skin_dqs(const float *pos, const float *W, int n, int bones, const float *m
 
 /* ---------------------------------------------------------------- weight field cleanup */
 
-int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
-{
-    if (!m || !off || !adj || m->n < 1) return -1;
-    int n = m->n * 4;
-    int *deg = (int *)calloc((size_t)n, sizeof(int));
-    if (!deg) return -2;
-    /* Two corner slots are neighbours when they belong to the same quad, or sit within a hair of each
-       other. Coincident-only adjacency welds the seams but leaves each quad an island, so a weight field
-       cannot diffuse across a face — which reads as a mesh that smooths nowhere. */
-    for (int i = 0; i < n; ++i) {
-        V3 pi = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
-        for (int j = 0; j < n; ++j) {
-            if (i == j) continue;
-            int same_quad = (i / SKIN_CORNERS) == (j / SKIN_CORNERS);
-            V3 d = vsub(pi, (*mesh_at(m, j / SKIN_CORNERS)).v[j % SKIN_CORNERS]);
-            if (same_quad || vdot(d, d) < 1e-10f) deg[i]++;
-        }
-    }
-    int *o = (int *)malloc((size_t)(n + 1) * sizeof(int));
-    if (!o) { free(deg); return -2; }
-    o[0] = 0;
-    for (int i = 0; i < n; ++i) o[i + 1] = o[i] + deg[i];
-    int *a = (int *)malloc((size_t)(o[n] ? o[n] : 1) * sizeof(int));
-    if (!a) { free(deg); free(o); return -2; }
-    int *fill = (int *)calloc((size_t)n, sizeof(int));
-    if (!fill) { free(deg); free(o); free(a); return -2; }
-    for (int i = 0; i < n; ++i) {
-        V3 pi = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
-        for (int j = 0; j < n; ++j) {
-            if (i == j) continue;
-            int same_quad = (i / SKIN_CORNERS) == (j / SKIN_CORNERS);
-            V3 d = vsub(pi, (*mesh_at(m, j / SKIN_CORNERS)).v[j % SKIN_CORNERS]);
-            if (same_quad || vdot(d, d) < 1e-10f) a[o[i] + fill[i]++] = j;
-        }
-    }
-    free(deg); free(fill);
-    *off = o;
-    *adj = a;
-    return 0;
-}
-
 int skin_smooth(float *W, int n, int bones, const int *off, const int *adj, int iters, float lambda)
 {
     /* Was forty lines of the same Laplacian loop as skin_weights_diffuse, differing only in that one honoured a pinned
