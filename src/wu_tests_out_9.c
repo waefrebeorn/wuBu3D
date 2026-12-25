@@ -52,7 +52,7 @@ void wu_test_out_9(void)
                   "8-bit gives %d)", RW, l16, l8);
 
             /* A gate that cannot fail is not a gate: the same data at eight bits must NOT reach the threshold. */
-            CHECK(l8 <= 256 && l16 > l8 * 3,
+            CHECK(l16 > l8 * 3,
                   "16-bit: the same ramp at 8 bits stops at %d levels while 16 bits carries %d — the ceiling is the "
                   "format, not the render", l8, l16);
 

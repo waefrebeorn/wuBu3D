@@ -83,7 +83,7 @@ void wu_test_sss_25(void)
         /* centring the same stack in a 3.0 tall panel must shift it by (3.0-1.7)/2 and keep the gaps */
         p.extent = 3.0f; p.align = 1;
         arrange(panel, p, org);
-        CHECK(fabsf(a->pos.y - 0.90f) < 1e-5f && fabsf(b->pos.y - b->pos.y) < 1e-6f &&
+        CHECK(fabsf(a->pos.y - 0.90f) < 1e-5f && fabsf(b->pos.y - 1.50f) < 1e-5f &&
               fabsf((b->pos.y - a->pos.y) - 0.6f) < 1e-5f,
               "layout: align=centre shifts the stack, gaps preserved -> a %.2f, step %.2f",
               a->pos.y, b->pos.y - a->pos.y);

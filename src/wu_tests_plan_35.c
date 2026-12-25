@@ -42,7 +42,7 @@ void wu_test_plan_35(void)
     int plan[64];
     int n = cut_plan(cut, fps, 3, plan, 64);
     CHECK(n == 12, "plan: 3 samples x 4 shots -> %d samples", n);
-    CHECK(n == 12 && plan[0] == 0 && plan[2] == 119 && plan[3] == 120 && plan[11] == 404,
+    CHECK(plan[0] == 0 && plan[2] == 119 && plan[3] == 120 && plan[11] == 404,
           "plan: shot 0 spans 0..119 and the last sample is 404 -> %d..%d then %d, last %d",
           plan[0], plan[2], plan[3], plan[11]);
 
@@ -75,7 +75,7 @@ void wu_test_plan_35(void)
         static int all[512];
         int na = cut_plan(cut, fps, 1000, all, 512);
         CHECK(na == 405, "plan: more samples than frames yields the frames themselves -> %d (want 405)", na);
-        CHECK(na == 405 && all[0] == 0 && all[119] == 119 && all[120] == 120 && all[404] == 404,
+        CHECK(all[0] == 0 && all[119] == 119 && all[120] == 120 && all[404] == 404,
               "plan: the frame list runs 0..404 without a hole -> 0=%d 119=%d 120=%d 404=%d",
               all[0], all[119], all[120], all[404]);
     }
