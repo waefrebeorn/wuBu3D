@@ -4,8 +4,11 @@
 #include "wu_skin.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
 
 #define HD_CH 3
+#define SKIN_CORNERS 4
 #define HD_EPS_LEN 1e-9f
 
 static float hd_seg_distance(V3 p, V3 a, V3 b, V3 *nearest)
@@ -218,5 +221,113 @@ int skin_weights_heatdiff(const V3 *a, const V3 *b, int bones, const float *pos,
         else { for (int k = 0; k < bones; ++k) w[k] = 0.0f; w[0] = 1.0f; }
     }
     free(cbon); free(qlo); free(qhi); free(Hd); free(nb); free(tie); free(kt);
+    return 0;
+}
+
+/* ---------------------------------------------------------------- weight field cleanup */
+
+static int skin_int_cmp(const void *a, const void *b)
+{
+    int x = *(const int *)a, y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+
+static int skin_cell_hash(int x, int y, int z, int hsize)
+{
+    uint64_t h = ((uint64_t)(uint32_t)x * 73856093ull) ^ ((uint64_t)(uint32_t)y * 19349663ull) ^
+                 ((uint64_t)(uint32_t)z * 83492791ull);
+    h ^= h >> 33;
+    return (int)(h & (uint64_t)(hsize - 1));
+}
+
+/* Appends the neighbours of corner i: the other three corners of its quad, plus every corner whose
+   position is within 1e-5 (squared 1e-10) of it. The old loop compared i against all n corners twice
+   (degree, then fill), which is O(n^2): a 40x30 sphere is 4,800 corners and 23M distance tests per
+   pass. The hash grid finds the same coincident set in O(n); the list is sorted and de-duplicated so
+   the adjacency the diffusion sees is byte-for-byte the same as the scan produced. */
+static int skin_gather_neighbors(const V3 *pos, int i, const int *head, const int *next, int hsize,
+                                 float cell, int **tmp, int *tcap, int *tlen)
+{
+    int len = 0;
+    int quad = i / SKIN_CORNERS;
+    for (int k = 0; k < SKIN_CORNERS; ++k) {
+        int j = quad * SKIN_CORNERS + k;
+        if (j == i) continue;
+        if (len == *tcap) {
+            int ncap = *tcap ? *tcap * 2 : 16;
+            int *nt = (int *)realloc(*tmp, (size_t)ncap * sizeof(int));
+            if (!nt) return -2;
+            *tmp = nt; *tcap = ncap;
+        }
+        (*tmp)[len++] = j;
+    }
+    const int cx = (int)floorf(pos[i].x / cell), cy = (int)floorf(pos[i].y / cell), cz = (int)floorf(pos[i].z / cell);
+    for (int dx = -1; dx <= 1; ++dx) for (int dy = -1; dy <= 1; ++dy) for (int dz = -1; dz <= 1; ++dz) {
+        int h = skin_cell_hash(cx + dx, cy + dy, cz + dz, hsize);
+        for (int j = head[h]; j >= 0; j = next[j]) {
+            if (j == i) continue;
+            V3 d = vsub(pos[i], pos[j]);
+            if (vdot(d, d) >= 1e-10f) continue;
+            if (len == *tcap) {
+                int ncap = *tcap ? *tcap * 2 : 16;
+                int *nt = (int *)realloc(*tmp, (size_t)ncap * sizeof(int));
+                if (!nt) return -2;
+                *tmp = nt; *tcap = ncap;
+            }
+            (*tmp)[len++] = j;
+        }
+    }
+    /* Sorted + deduped: the caller needs ascending corner order (the old j-loop's order) so the
+       float sums in the diffusion keep their exact operand order, and a coincident corner that is
+       also in the same quad appears once. */
+    qsort(*tmp, (size_t)len, sizeof(int), skin_int_cmp);
+    int u = 0;
+    for (int k = 0; k < len; ++k) if (u == 0 || (*tmp)[k] != (*tmp)[u - 1]) (*tmp)[u++] = (*tmp)[k];
+    *tlen = u;
+    return 0;
+}
+
+int skin_adjacency_quads(const Mesh *m, int **off, int **adj)
+{
+    if (!m || !off || !adj || m->n < 1) return -1;
+    int n = m->n * 4;
+    int *deg = (int *)calloc((size_t)n, sizeof(int));
+    if (!deg) return -2;
+    V3 *pos = (V3 *)malloc((size_t)n * sizeof(V3));
+    int hsize = 1;
+    while (hsize < n * 2) hsize <<= 1;
+    int *head = (int *)malloc((size_t)hsize * sizeof(int));
+    int *next = (int *)malloc((size_t)n * sizeof(int));
+    if (!pos || !head || !next) { free(pos); free(head); free(next); free(deg); return -2; }
+    for (int i = 0; i < n; ++i) pos[i] = (*mesh_at(m, i / SKIN_CORNERS)).v[i % SKIN_CORNERS];
+    for (int b = 0; b < hsize; ++b) head[b] = -1;
+    const float cell = 1e-4f;   /* 10x the 1e-5 coincidence radius, so 27 cells cannot miss a pair */
+    for (int i = 0; i < n; ++i) {
+        int h = skin_cell_hash((int)floorf(pos[i].x / cell), (int)floorf(pos[i].y / cell),
+                               (int)floorf(pos[i].z / cell), hsize);
+        next[i] = head[h]; head[h] = i;
+    }
+    int *tmp = NULL, tcap = 0, tlen = 0;
+    for (int i = 0; i < n; ++i) {
+        if (skin_gather_neighbors(pos, i, head, next, hsize, cell, &tmp, &tcap, &tlen) != 0) {
+            free(tmp); free(pos); free(head); free(next); free(deg); return -2;
+        }
+        deg[i] = tlen;
+    }
+    int *o = (int *)malloc((size_t)(n + 1) * sizeof(int));
+    if (!o) { free(tmp); free(pos); free(head); free(next); free(deg); return -2; }
+    o[0] = 0;
+    for (int i = 0; i < n; ++i) o[i + 1] = o[i] + deg[i];
+    int *a = (int *)malloc((size_t)(o[n] ? o[n] : 1) * sizeof(int));
+    if (!a) { free(tmp); free(pos); free(head); free(next); free(deg); free(o); return -2; }
+    for (int i = 0; i < n; ++i) {
+        if (skin_gather_neighbors(pos, i, head, next, hsize, cell, &tmp, &tcap, &tlen) != 0) {
+            free(tmp); free(pos); free(head); free(next); free(deg); free(o); free(a); return -2;
+        }
+        for (int k = 0; k < tlen; ++k) a[o[i] + k] = tmp[k];
+    }
+    free(tmp); free(pos); free(head); free(next); free(deg);
+    *off = o;
+    *adj = a;
     return 0;
 }
