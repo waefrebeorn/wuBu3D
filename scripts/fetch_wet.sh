@@ -9,12 +9,20 @@ DEST=${1:-third_party}
 TOKEN=${GH_TOKEN:-}
 mkdir -p "$DEST"
 cd "$DEST"
+# PINNED. WET main has since split wet_controls*.c / wet_cil*.c into files the Makefile's link line
+# does not name, so an unpinned clone fails to link wu3d_wet. Pin the commit this Makefile builds.
+# Override with WET_PIN=... ; bump only with a green `make check` on the new commit.
+WET_PIN=${WET_PIN:-8c6c5e3f3b86129ff125b98ef97c4759af99f14e}
 if [ ! -d WET ]; then
     if [ -n "$TOKEN" ]; then
-        git clone -q --depth 1 "https://x:$TOKEN@github.com/waefrebeorn/WET.git" WET
+        URL="https://x:$TOKEN@github.com/waefrebeorn/WET.git"
     else
-        git clone -q --depth 1 "https://github.com/waefrebeorn/WET.git" WET
+        URL="https://github.com/waefrebeorn/WET.git"
     fi
+    git init -q WET
+    git -C WET remote add origin "$URL"
+    git -C WET fetch -q --depth 1 origin "$WET_PIN"
+    git -C WET checkout -q FETCH_HEAD
 fi
 [ -d Wua/src ] || { echo "fetch_wet: run scripts/fetch_wua.sh first (WET needs Wua)" >&2; exit 1; }
 rm -rf WET/externals/wua
